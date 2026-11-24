@@ -120,6 +120,23 @@ class Undone:
     tokens: frozenset[str] = frozenset()
 
 
+@dataclass(frozen=True)
+class OrphanedTokens:
+    """What `ModelAdmin.clear_orphaned_tokens` did, by engine name (never a key): the tokens it
+    removed, the engines it named that had none (the gateway answered 404, measured), and those
+    whose removal the gateway refused, which are still held. `words` is the first refusal's own
+    fixed words."""
+
+    removed: tuple[str, ...] = ()
+    none_held: tuple[str, ...] = ()
+    refused: tuple[str, ...] = ()
+    words: str | None = None
+
+    @property
+    def considered(self) -> int:
+        return len(self.removed) + len(self.none_held) + len(self.refused)
+
+
 # --- the models file ---------------------------------------------------------------------------
 
 
@@ -717,6 +734,9 @@ _EDITABLE = (
 #: A value that may be named in a refusal: shaped like a provider or a job (lower-case, short),
 #: never like a key. Everything else a person sent is replaced by "…" in what the Conduit says back.
 _NAMEABLE = re.compile(r"[a-z][a-z0-9_]{0,23}")
+
+#: More audit rows than a deployment holds: `clear_orphaned_tokens` reads the whole history once.
+_EVERY_ROW = 10_000_000
 
 #: Each job as the screen names it (`Models.tsx`'s `ALL_JOBS`): a refusal says the job, never the
 #: model name typed there (the owner's ruling 22).
@@ -2411,6 +2431,62 @@ class ModelAdmin:
         )  # fmt: skip
         if not provider.keyless:
             await self._audited(checked_by[0], "key_set", provider.name)
+
+    # --- access tokens of engines the record does not hold (AD1c) ----------------------------
+
+    def _orphan_candidates(self, named: set[str]) -> list[str]:
+        """The engines `named` that the saved record does not hold, in order: the only ones whose
+        token the clearing may remove. An engine the record holds keeps its token even while a
+        local-only deployment serves none of it (it comes back when that is switched off)."""
+        recorded = {p.name for p in self.settings.providers}
+        return sorted(n for n in named if _NAMEABLE.fullmatch(n) and n not in recorded)
+
+    async def clear_orphaned_tokens(self, by: str, engines: Sequence[str] = ()) -> OrphanedTokens:
+        """Remove the access token of every engine the record does not hold, **reading no key and
+        listing nothing**: an engine's key is derived from the master key and its name, so a name
+        is enough (`delete_engine_key`: 200 held and removed, 404 none held). The names are the
+        engines the audit has ever named (every check, Add, edit, removal and key action writes the
+        engine's name; the audit is read through `recent`, whose query is the history's own) and
+        any `engines` the administrator names, minus those in the saved record now. **Safe to run
+        twice**: a second run finds none held and audits nothing. **Audited once per token**
+        (`engine_token_removed`, with the engine's name and never a key); a refusal is audited and
+        leaves that token, and the others are still tried. Held against every other change (the
+        change lock), so it never runs between an Add's key and its record."""
+        for name in engines:
+            if not _NAMEABLE.fullmatch(name):
+                raise ModelAdminRefused(
+                    "An engine's name is lower-case letters, digits and underscores, up to 24 "
+                    "characters; nothing was removed."
+                )
+        removed: list[str] = []
+        none_held: list[str] = []
+        refused: list[str] = []
+        words: str | None = None
+        async with self._exclusive:
+            self._fresh()
+            ever = {e.engine for e in await self._audit.recent(_EVERY_ROW) if e.engine}
+            for name in self._orphan_candidates(ever | set(engines)):
+                try:
+                    held = await self._gateway.delete_engine_key(name)
+                except asyncio.CancelledError:
+                    raise
+                except ModelAdminRefused as refusal:
+                    refused.append(name)
+                    words = words or refusal.words
+                    await self._audited(
+                        by, "engine_token_removed", name, outcome="refused: " + refusal.words
+                    )
+                    continue
+                if held:
+                    removed.append(name)
+                    await self._audited(
+                        by, "engine_token_removed", name,
+                        outcome="done: the engine is not in the record, and its access token "
+                        "was removed from the gateway",
+                    )  # fmt: skip
+                else:
+                    none_held.append(name)
+        return OrphanedTokens(tuple(removed), tuple(none_held), tuple(refused), words)
 
     async def cancel_check(self, by: str, check_id: str) -> None:
         """**Cancel**: a passed check removed, and its key with it."""

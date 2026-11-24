@@ -14,8 +14,8 @@ removal route clears the token, and the 15-minute sweep removes only a check's o
   (`test_stale_engine_keys_are_named.unsaved_add`, driven the way the screen drives it), then
   `token_left` is false, no entry stands, the check is still in the file and its key is still held
   so the administrator can Cancel it;
-- `test_the_held_check_can_be_cancelled_and_added_again`: the check is not lost, and an Add after the
-  file can be written again serves the engine with a token made afresh;
+- `test_the_held_check_can_be_cancelled_and_added_again`: the check is not lost, and an Add after
+  the file can be written again serves the engine with a token made afresh;
 - `test_a_refused_removal_leaves_the_token_and_says_so_in_words`: the gateway refuses the delete
   (the stand-in's 500, which the pinned gateway gives when its database does not take a write): the
   token stays, the words say so, name the engine, and hold no key;
@@ -58,6 +58,10 @@ from services.api.model_admin import (
     credential_name,
     gateway_model_name,
 )
+
+from adapters.model_litellm.stand_in import StandInProvider
+from adapters.model_litellm.usage import engine_key
+from schemas.deployment import ModelProviderConfig
 from tests.services.api.test_stale_engine_keys_are_named import (
     ADMIN,
     CLIENT_MODEL,
@@ -71,10 +75,6 @@ from tests.services.api.test_stale_engine_keys_are_named import (
     token_left,
     unsaved_add,
 )
-
-from adapters.model_litellm.stand_in import StandInProvider
-from adapters.model_litellm.usage import engine_key
-from schemas.deployment import ModelProviderConfig
 
 NAME = "gemini"
 
@@ -325,8 +325,8 @@ async def test_a_record_saved_and_a_later_step_failing_keeps_the_token(site: Sit
 
 
 async def test_another_engines_token_is_not_removed(site: Site) -> None:
-    """The removal is of the failing Add's own engine, by its own derived key: the token of an engine
-    the record holds is untouched."""
+    """The removal is of the failing Add's own engine, by its own derived key: the token of an
+    engine the record holds is untouched."""
     other_key = a_key()
     site.gateway.providers["openai"] = StandInProvider(  # type: ignore[index]
         other_key, frozenset({CLIENT_MODEL})

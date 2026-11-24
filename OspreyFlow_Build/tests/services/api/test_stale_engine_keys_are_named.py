@@ -41,7 +41,8 @@ beside them. **No clearing route is built (the owner's ruling).**
    The specification and the sibling test's docstring are read; each must say the engine's access
    token is **not** removed when the engine leaves the record any other way, and list exactly the
    routes of the first half, the closed one included (`NAMED`; a route in the registry that the
-   text does not name is red; so is a route the text names that no driver drives). No text in the specification, either administration
+   text does not name is red; so is a route the text names that no driver drives). No text in
+   the specification, either administration
    guide or the sibling test may say that no key or access token outlives its record without naming
    each of the four. The plants (rule 15) are at the shape the text takes: the false sentence put
    back (`test_the_false_sentence_put_back_is_red`), a route in the registry and not named
@@ -50,7 +51,8 @@ beside them. **No clearing route is built (the owner's ruling).**
    route the text names that no driver shows (`test_a_route_named_that_no_driver_shows_is_red`,
    each in turn). The text also says the 15-minute sweep does not remove the fourth route's token;
    that stays true because the closed route leaves none for it to remove, and the sweep still
-   removes the check's own key (`test_the_sweep_removes_the_check_and_an_unsaved_add_left_no_token`).
+   removes the check's own key
+   (`test_the_sweep_removes_the_check_and_an_unsaved_add_left_no_token`).
 
 **The keys.** Every key is made at run time (the owner's rules): none is written in this file. After
 every route nothing the test provokes (the log, the audit, the models file, the view, the routes,
@@ -393,8 +395,9 @@ async def test_each_route_leaves_the_token_and_the_engine_is_gone(site: Site, ro
 async def test_a_closed_route_leaves_no_token_and_the_engine_is_gone(
     site: Site, route: Route
 ) -> None:
-    """AD1c: still a named route, driven the way the screen drives it, and now the undo removes the
-    token it put on the gateway (the fix's own proof is `test_add_failed_save_removes_the_token.py`)."""
+    """AD1c: still a named route, driven the way the screen drives it, and now the undo removes
+    the token it put on the gateway (the fix's own proof is
+    `test_add_failed_save_removes_the_token.py`)."""
     name = await route.leave(site)
     assert engine_is_gone(site, name), f"{route.phrase}: the engine still has entries"
     assert not token_left(site, name), f"{route.phrase}: the engine's access token is left"

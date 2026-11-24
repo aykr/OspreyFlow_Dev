@@ -10,17 +10,19 @@ engine's key from another service's. So the Conduit asks for none, and reads no 
 **How the orphans are found without a listing or a key read.** An engine's key is *derived* from the
 master key and the engine's name (`engine_key`), so a name is enough to delete its token
 (`delete_engine_key`: a 200 when the gateway held it, a 404, measured, when it held none). The names
-are the engines **the record has ever held or tried to Add**, which the audit keeps (`engine_checked`
-for every check, `engine_added`, `engine_removed` and the key actions), **plus any named on the
-command line**, minus the engines the record holds **now**. The removal is a one-off command,
+are the engines **the record has ever held or tried to Add**, which the audit keeps
+(`engine_checked` for every check, `engine_added`, `engine_removed` and the key actions), **plus
+any named on the command line**, minus the engines the record holds **now**. The removal is a
+one-off command,
 `python -m services.api.model_keys clear-orphans`, not a start-up step: it deletes keys, so it runs
-when an administrator asks, not on every start of every replica (a Conduit started against a wrong or
-empty models file would otherwise remove every engine's token); it is audited once per token
-(`engine_token_removed`, never a key), and a second run finds none.
+when an administrator asks, not on every start of every replica (a Conduit started against a
+wrong or empty models file would otherwise remove every engine's token); it is audited once per
+token (`engine_token_removed`, never a key), and a second run finds none.
 
 **What it does not reach (said in the report).** An engine the deployment declared in `osprey.yaml`
-and a re-render dropped has no audit row, so no name reaches the command except by `--engine`; and an
-engine the record still holds keeps its token (the local-only route), because the record holds it.
+and a re-render dropped has no audit row, so no name reaches the command except by `--engine`;
+and an engine the record still holds keeps its token (the local-only route), because the record
+holds it.
 
 **What each case proves**
 
@@ -63,7 +65,13 @@ from services.api.model_admin import (
     InMemoryModelAdminAudit,
     ModelAdmin,
     OrphanedTokens,
+    gateway_model_name,
 )
+
+from adapters.model_litellm.stand_in import StandInProvider
+from adapters.model_litellm.usage import engine_key
+from schemas.deployment import ModelProviderConfig
+from schemas.model_admin import EngineLimits
 from tests.services.api.test_stale_engine_keys_are_named import (
     ADMIN,
     KEYED,
@@ -77,11 +85,6 @@ from tests.services.api.test_stale_engine_keys_are_named import (
     token_left,
     unsaved_add,
 )
-
-from adapters.model_litellm.stand_in import StandInProvider
-from adapters.model_litellm.usage import engine_key
-from schemas.deployment import ModelProviderConfig
-from schemas.model_admin import EngineLimits
 
 NAME = "gemini"
 
@@ -139,9 +142,7 @@ def none_remains(site: Site, admin: ModelAdmin, also: Sequence[str] = ()) -> lis
     has a token on the gateway: the thing the slice must leave empty. Read from the stand-in's own
     state, not derived here."""
     held = {p.name for p in admin.settings.providers}
-    return sorted(
-        name for name in (audited_engines(site) | set(also)) - held if site.tokens(name)
-    )
+    return sorted(name for name in (audited_engines(site) | set(also)) - held if site.tokens(name))
 
 
 async def cleared(site: Site, engines: Sequence[str] = ()) -> tuple[ModelAdmin, OrphanedTokens]:
@@ -219,7 +220,7 @@ async def test_only_orphans_are_removed(site: Site) -> None:
     assert site.tokens("openai") == []
     assert token_left(site, NAME)
     assert result.removed == ("openai",), result
-    assert await site.call(engine_key(site.master, NAME), f"osprey-{NAME}-{MODEL}") == 200
+    assert await site.call(engine_key(site.master, NAME), gateway_model_name(NAME, MODEL)) == 200
     await finished(admin)
 
 
@@ -442,4 +443,3 @@ async def test_the_master_key_missing_refuses_every_removal_in_words(site: Site)
     assert result.removed == () and result.words and "master key" in result.words, result
     assert token_left(site, name)
     await finished(admin)
-

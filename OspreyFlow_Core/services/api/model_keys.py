@@ -8,6 +8,17 @@ API, the models file and the audit are the same code as *Admin › Models*'.
     python -m services.api.model_keys remove <name> --by <who>
     python -m services.api.model_keys move --by <who>            # NAME=KEY lines on standard input
     python -m services.api.model_keys status                      # name and set|none|lost|iam_role
+    python -m services.api.model_keys clear-orphans [--engine NAME ...] --by <who>
+                                                                  # one-off: remove the access token
+                                                                  # of an engine not in the record
+
+`clear-orphans` (AD1c) removes the access token an engine left on the gateway when it is not in the
+models file (a failed Add before the fix, a restored file). It reads no key and lists nothing: an
+engine's key is derived from the master key and its name, so each engine **the audit has named**,
+and any given with `--engine`, that the models file does not hold has its token deleted by that
+name. It is a command and not a start-up step because it deletes keys: it runs when an
+administrator asks. Each removal is audited once, a second run removes nothing, and a name that
+looks like a key is refused without being repeated.
 
 A key is read from `OSPREY_MODEL_KEY_GIVEN` (passed by name into the container) or standard input,
 never from an argument (which `ps` would show), and never printed. Every answer is in fixed words;
@@ -85,11 +96,14 @@ async def move_keys(
 
 async def _run(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(prog="python -m services.api.model_keys")
-    parser.add_argument("verb", choices=("set", "remove", "move", "status"))
+    parser.add_argument("verb", choices=("set", "remove", "move", "status", "clear-orphans"))
     parser.add_argument("name", nargs="?")
     parser.add_argument("--by", default="cli")
+    parser.add_argument("--engine", action="append", default=[], metavar="NAME")
     args = parser.parse_args(argv)
-    admin, http, audit = await _admin(reconcile=args.verb != "status")
+    # `status` only reads, and `clear-orphans` deletes tokens by name: neither makes the gateway
+    # agree with the file first (the reconcile is the Conduit's, and this is not a change to it).
+    admin, http, audit = await _admin(reconcile=args.verb not in ("status", "clear-orphans"))
     by = args.by if args.by.startswith("cli:") else f"cli:{args.by}"
     try:
         if args.verb == "status":
@@ -98,6 +112,22 @@ async def _run(argv: Sequence[str]) -> int:
                 print(f"{engine.provider.name} {engine.key_state}")
             for role, engine_name in sorted(view.defaults.items()):
                 print(f"default:{role} {engine_name}")
+        elif args.verb == "clear-orphans":
+            cleared = await admin.clear_orphaned_tokens(by, args.engine)
+            print(
+                f"engines the audit or the command line named that the models file does not hold: "
+                f"{cleared.considered}"
+            )
+            print(f"orphaned access tokens removed: {', '.join(cleared.removed) or 'none'}")
+            if cleared.none_held:
+                print(f"no token was held for: {', '.join(cleared.none_held)}")
+            if cleared.refused:
+                print(
+                    "could not be removed, so the token is still held (run it again once the "
+                    f"gateway answers): {', '.join(cleared.refused)}"
+                )
+                print(cleared.words)
+                return 1
         elif args.verb == "move":
             moved, skipped = await move_keys(admin, sys.stdin.read().splitlines(), by)
             print(f"moved into the gateway: {', '.join(moved) or 'none'}")
