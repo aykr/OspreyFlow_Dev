@@ -36,7 +36,7 @@ import os
 import re
 import secrets
 import tempfile
-from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -193,6 +193,14 @@ class ModelSettings(BaseModel):
     #: Start-up marks every engine with a note unavailable and settles the note (`_resolve`); it
     #: reads no credential, because the gateway's listing returns part of each key.
     intents: dict[str, Intent] = Field(default_factory=dict)
+    #: **Write-ahead notes of an access token** (AD1c, round 2; the owner's ruling of 24 November
+    #: 2026), by the engine's name: saved before an Add makes the engine's token on the gateway and
+    #: cleared by the save that records the engine. A note still there, for an engine the record
+    #: does not hold, means a process ended between the token and the record: start-up and the
+    #: next change remove that token (by derivation, no key read) and clear the note. It is not a
+    #: note of intent: that one is about a credential, and settling it would remove the check's key.
+    #: It holds no key.
+    token_notes: dict[str, Intent] = Field(default_factory=dict)
 
 
 #: The fields Amendment 4 added to an engine. Off `cloud-platform` every engine is a plain provider
@@ -994,6 +1002,9 @@ class ModelAdmin:
         #: lost, so it may hold a key not given for the recorded address: they get no entry from any
         #: reconcile until a later one removes it. A subset of `_unavailable`.
         self._withheld: set[str] = set()
+        #: Engines whose refused token removal was already audited by this process, so a retry
+        #: every few minutes does not write a row each time.
+        self._token_refusals_audited: set[str] = set()
 
     # --- reading --------------------------------------------------------------------------
 
@@ -1218,6 +1229,9 @@ class ModelAdmin:
                 # What a stopped change left: every note of intent settled first, so no entry is
                 # made on a credential that may hold a key it was not given for (rows 15, 16, 36).
                 outstanding = await self._resolve()
+                # A token an Add made and a process then lost the record of (a note in the file
+                # for an engine the record does not hold) is removed, by derivation.
+                tokens_held = await self._settle_token_notes()
                 current = self.settings
                 await self._say_what_disagrees(current, held)
                 # A check's own credential outlives a process stopped mid-check, with a models
@@ -1259,7 +1273,7 @@ class ModelAdmin:
                 await self._reconcile(self.settings, held, rebuilt=unpriced)
             # An engine whose credential could not be removed is tried again by the retry, with
             # the others' work already done: it is withheld and unavailable meanwhile.
-            return not self._withheld and not outstanding
+            return not self._withheld and not outstanding and not tokens_held
         except (ModelAdminRefused, OSError) as failed:
             log.warning("model engines not reconciled with the gateway: %s", _said(failed))
             return False
@@ -1450,6 +1464,9 @@ class ModelAdmin:
                 log.error("an engine's access token not removed after a failed change: %s",
                           _said(failed))  # fmt: skip
                 held.add(name)
+        # The note stays for a token the gateway would not let go (start-up and the next change
+        # try again), and goes for one removed and for an engine the record holds.
+        self._clear_token_notes(names - held)
         return frozenset(held)
 
     async def _undone(
@@ -1530,6 +1547,94 @@ class ModelAdmin:
         if name in current.intents:
             with contextlib.suppress(OSError):
                 self._save(_without_note(current, name))
+
+    # --- the write-ahead note of an engine's access token (AD1c, round 2) -----------------------
+
+    def _note_token(self, name: str, by: str) -> None:
+        """Save the note **before** `_reconcile` makes the engine's token: a file that cannot be
+        written refuses the Add here, with no token made."""
+        current = self.settings
+        notes = {**current.token_notes, name: Intent(at=self._now(), by=by)}
+        self._save_notes(current.model_copy(update={"token_notes": notes}, deep=True))
+
+    def _save_notes(self, settings: ModelSettings) -> None:
+        """`_save` for a change to the notes alone: no engine is offered or withdrawn by it, so the
+        routes are not announced again."""
+        self._file.save(settings)
+        self._settings = settings
+        self._stamp = self._file.stamp()
+
+    def _clear_token_notes(self, names: Iterable[str]) -> None:
+        """The notes for `names` cleared. A file that cannot be written leaves them, which is the
+        safe side: the next start or change finds the token already gone (404) and clears them."""
+        gone = set(names)
+        current = self.settings
+        if not gone & set(current.token_notes):
+            return
+        kept = {k: v for k, v in current.token_notes.items() if k not in gone}
+        with contextlib.suppress(OSError):
+            self._save_notes(current.model_copy(update={"token_notes": kept}, deep=True))
+
+    def _not_in_the_record(self, names: Iterable[str]) -> list[str]:
+        """Those of `names` the saved record does not hold: the only engines whose token a note
+        lets start-up remove. An engine the record holds keeps its token."""
+        recorded = {p.name for p in self.settings.providers}
+        return sorted(set(names) - recorded)
+
+    async def _settle_token_notes(self) -> frozenset[str]:
+        """Every write-ahead note settled (read from the file, under the lock, so no Add is
+        between its note and its record): the token of an engine the record does not hold removed
+        (`delete_engine_key`: derived, **no key read, nothing listed**; 404 is none held), then the
+        note cleared; a note for an engine the record holds cleared with no removal. A removal the
+        gateway refuses leaves the note, is said in words (a log line and, once, an audit row) and
+        is tried again at the next start or change. Returns the engines whose token is still
+        held."""
+        self._fresh()
+        noted = set(self.settings.token_notes)
+        if not noted:
+            return frozenset()
+        unrecorded = self._not_in_the_record(noted)
+        settled = noted - set(unrecorded)  # the record holds these: nothing to remove
+        held: set[str] = set()
+        for name in unrecorded:
+            try:
+                removed = await self._gateway.delete_engine_key(name)
+            except asyncio.CancelledError:
+                raise
+            except ModelAdminRefused as refusal:
+                held.add(name)
+                log.warning(
+                    "the access token made for engine %s could not be removed from the model "
+                    "gateway, so it may still be held there; it is tried again at the next start "
+                    "or change: %s",
+                    name, refusal.words,
+                )  # fmt: skip
+                if name not in self._token_refusals_audited:
+                    self._token_refusals_audited.add(name)
+                    await self._audited(
+                        "system", "engine_token_removed", name,
+                        outcome="refused: " + refusal.words,
+                    )  # fmt: skip
+                continue
+            if removed:
+                await self._audited(
+                    "system", "engine_token_removed", name,
+                    outcome="done: an Add was cut short before its record was saved, and the "
+                    "engine's access token was removed from the gateway",
+                )  # fmt: skip
+            self._token_refusals_audited.discard(name)
+            settled.add(name)
+        self._clear_token_notes(settled)
+        return frozenset(held)
+
+    async def _settle_token_notes_quietly(self) -> None:
+        """`_settle_token_notes` before a change: whatever it meets never stops the change."""
+        try:
+            await self._settle_token_notes()
+        except asyncio.CancelledError:
+            raise
+        except Exception as failed:  # noqa: BLE001 - told in the log, tried again at the next change
+            log.warning("write-ahead notes of access tokens not settled: %s", _said(failed))
 
     @contextlib.asynccontextmanager
     async def _intending(self, name: str, by: str) -> AsyncIterator[None]:
@@ -1659,6 +1764,7 @@ class ModelAdmin:
                 # What a stopped change left is settled first (every note of intent), so this
                 # change starts from a record and a gateway that agree about each credential.
                 await self._resolve()
+                await self._settle_token_notes_quietly()
                 current = self.settings
                 began = self._gateway.writes
                 return await work(current)
@@ -1685,6 +1791,9 @@ class ModelAdmin:
             # the words, `_why_it_stopped`).
             self._fresh()
             noted = engine is not None and engine in self.settings.intents
+            if not touched and tokens:
+                # Nothing was sent to the gateway, so no token was made: the notes are not needed.
+                self._clear_token_notes(tokens)
             undone = (
                 await self._undone(rebuilt, frozenset(tokens or ())) if touched else Undone(True)
             )
@@ -2410,12 +2519,19 @@ class ModelAdmin:
             # fails after it must not leave the token on the gateway (AD1c), so the engine is named
             # to the undo first, whatever part of the reconcile then lands or is lost.
             tokens.add(provider.name)
+            # A process killed after the token and before the record never reaches the undo, so a
+            # note is written first (no key in it): start-up removes the token of an engine that
+            # has a note and that the record does not hold. A file that cannot take the note
+            # refuses the Add here, before any token is made.
+            self._note_token(provider.name, by)
             await self._reconcile(proposed)
             keys = dict(proposed.keys)
             if not provider.keyless:
                 # The owner's key rule 3: who typed the key, and when, at the check.
                 keys[provider.name] = KeyRecord(set_at=pending.at, set_by=pending.by)
-            self._save(proposed.model_copy(update={"keys": keys}, deep=True))
+            # The save that records the engine clears its note: the record and the token agree.
+            notes = {k: v for k, v in proposed.token_notes.items() if k != provider.name}
+            self._save(proposed.model_copy(update={"keys": keys, "token_notes": notes}, deep=True))
             added.append(provider)
             checked_by.append(pending.by)
 
@@ -2549,9 +2665,10 @@ def _owner(model_id: str) -> str:
 #: removes it by derivation, reads no key and lists nothing. Never a key.
 TOKEN_HELD_WORDS = (
     "The access token made for {names} could not be removed from the model gateway, so it may "
-    "still be held there. It reaches no model while the engine has no entries. Remove it with "
+    "still be held there. It reaches no model while the engine has no entries. The Conduit "
+    "removes it again at its next change and at its next start; or remove it with "
     "python -m services.api.model_keys clear-orphans in the Conduit's container once the gateway "
-    "answers; the check is still held, and Cancel removes its key."
+    "answers. The check is still held, and Cancel removes its key."
 )
 
 #: What a person is told while an engine's gateway entries may not agree with the saved settings.

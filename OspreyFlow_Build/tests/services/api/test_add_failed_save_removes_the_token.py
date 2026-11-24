@@ -244,6 +244,21 @@ async def test_a_refused_removal_leaves_the_token_and_says_so_in_words(
     await finished(admin)
 
 
+async def test_a_refused_removal_in_the_undo_is_retried_at_the_next_start(site: Site) -> None:
+    """The in-process undo's refusal leaves the token and its note; the next start removes it."""
+    admin, check = await unwritable(site)
+    site.gateway.refuse_key_delete = 500
+    with pytest.raises(ModelAdminRefused):
+        await admin.add_checked(ADMIN, check)
+    assert token_left(site, NAME) and noted_tokens(site) == [NAME]
+    site.gateway.refuse_key_delete = None
+    fresh = site.process()
+    await fresh.start()
+    assert site.tokens(NAME) == [] and noted_tokens(site) == []
+    assert held_checks(site) == [NAME]
+    await finished(admin, fresh)
+
+
 async def test_a_refused_removal_is_audited_without_a_key(site: Site) -> None:
     admin, check = await unwritable(site)
     site.gateway.refuse_key_delete = 500
@@ -572,9 +587,22 @@ async def test_a_note_holds_no_key(site: Site, caplog: pytest.LogCaptureFixture)
     await finished(fresh)
 
 
+def deletes_seen(site: Site, admin: ModelAdmin) -> list[str]:
+    """Every `POST /key/delete` the admin sends from now on (the list fills as it does)."""
+    seen: list[str] = []
+
+    def watch(request: httpx.Request) -> httpx.Response | None:
+        if request.url.path == "/key/delete":
+            seen.append(request.url.path)
+        return None
+
+    around(site, admin, before=watch)
+    return seen
+
+
 async def test_a_note_for_an_engine_the_record_holds_removes_nothing(site: Site) -> None:
     """A note whose engine the record holds (an Add that completed and whose note was left) is
-    cleared without removal: the engine keeps its token and its entries."""
+    cleared without removal: no delete is sent, and the engine keeps its token and its entries."""
     admin = site.process()
     await admin.start()
     await site.added(admin)
@@ -582,7 +610,9 @@ async def test_a_note_for_an_engine_the_record_holds_removes_nothing(site: Site)
     write_note(site, NAME)
     assert noted_tokens(site) == [NAME], "the plant: a note for a held engine"
     fresh = site.process()
+    deleted = deletes_seen(site, fresh)
     await fresh.start()
+    assert deleted == [], "start-up sent a delete for an engine the record holds"
     assert token_left(site, NAME), "a held engine's token was removed"
     assert not engine_is_gone(site, NAME), "a held engine lost its entries"
     assert await site.call(engine_key(site.master, NAME), gateway_model_name(NAME, MODEL)) == 200
@@ -634,9 +664,9 @@ async def test_an_ordinary_add_and_a_failed_save_leave_no_note(site: Site) -> No
 async def test_a_start_up_that_ignores_the_record_would_turn_the_held_case_red(
     site: Site, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Plant: the start-up removes the token of every engine that has a note, held or not."""
-    plant = getattr(ModelAdmin, "_not_in_the_record", None)
-    assert plant is not None, "the start-up's record check has no seam to plant"
+    """Plant: start-up removes the token of every engine that has a note, held or not. (The
+    reconcile that follows makes a held engine's token again, so the proof is the delete sent.)"""
+    assert getattr(ModelAdmin, "_not_in_the_record", None) is not None, "no seam to plant"
     monkeypatch.setattr(ModelAdmin, "_not_in_the_record", lambda self, names: sorted(names))
     admin = site.process()
     await admin.start()
@@ -644,8 +674,9 @@ async def test_a_start_up_that_ignores_the_record_would_turn_the_held_case_red(
     await finished(admin)
     write_note(site, NAME)
     fresh = site.process()
+    deleted = deletes_seen(site, fresh)
     await fresh.start()
-    assert not token_left(site, NAME), "the plant did not remove the held engine's token"
+    assert deleted != [], "the plant sent no delete for the held engine: the held case is blind"
     await finished(fresh)
 
 
