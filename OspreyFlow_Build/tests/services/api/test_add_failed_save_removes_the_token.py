@@ -32,6 +32,26 @@ removal route clears the token, and the 15-minute sweep removes only a check's o
   call site (`GatewayAdmin.delete_engine_key`) is seen by the helper every case above uses, so a
   fix that stopped removing the token cannot pass.
 
+**Round 2, fault (b): a process killed between the token and the save** (the owner's ruling of
+24 November 2026). The in-process undo above never runs in a killed process, so the token it made
+stays, with nothing to remove it. **A write-ahead note** (`token_notes` in the models file: the
+engine's name, who and when, never a key) is saved *before* the token is made and cleared by the
+same save that records the engine; start-up (and the next change) removes the token of an engine
+that has a note and that the record does not hold, by derivation, and clears the note.
+
+- `test_a_killed_process_leaves_a_token_that_the_next_start_removes` (the failure table's row 5):
+  the process ends after the token landed, at two points (the save raises a process-ending
+  error; the process is dropped while the token's answer is awaited), nothing after the kill runs
+  (no undo, no audit), a fresh instance starts, the token is gone, the note is gone, the check is
+  still held;
+- `test_the_note_is_in_the_file_before_the_token_is_made`: read at the request that makes the
+  token; and `test_a_file_that_cannot_take_the_note_refuses_the_add_before_any_token_is_made`;
+- `test_a_note_holds_no_key`; `test_a_note_for_an_engine_the_record_holds_removes_nothing`;
+- `test_a_refused_removal_at_start_up_leaves_the_note_and_says_so_in_words`, and the next start
+  retries; `test_an_ordinary_add_and_a_failed_save_leave_no_note`;
+- rule 15: `test_a_start_up_that_ignores_the_record_would_turn_the_held_case_red` and
+  `test_a_start_up_that_removes_nothing_turns_the_killed_case_red`.
+
 The stand-in gateway models the real one's refusals, not only its grants
 (`test_stale_engine_keys_are_named.py::test_the_stand_in_refuses_what_the_real_gateway_refuses`).
 
@@ -45,10 +65,12 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 from pathlib import Path
 
 import httpx
 import pytest
+import yaml
 from pydantic import SecretStr
 from services.api.model_admin import (
     GatewayAdmin,
@@ -394,3 +416,248 @@ async def test_a_delete_that_does_nothing_turns_this_red(
     monkeypatch.setattr(GatewayAdmin, "delete_engine_key", does_nothing)
     name = await unsaved_add(site)
     assert token_left(site, name), "the helper cannot see a token that is left"
+
+
+# --- round 2, fault (b): a process killed between the token and the save -------------------------
+
+
+class Killed(BaseException):
+    """The process ends: a `BaseException`, as `SystemExit` is, so nothing that catches `Exception`
+    sees it; and `dies` below makes everything the change does *after* the failure not run."""
+
+
+async def dies(*_args: object, **_kwargs: object) -> None:
+    """What a killed process does of its undo, its answer and its audit: nothing."""
+    raise Killed
+
+
+def noted_tokens(site: Site) -> list[str]:
+    """The engines the models file holds a write-ahead note for, read from the file itself (not
+    through the code under test)."""
+    path = site.folder / "models.yaml"
+    if not path.is_file():
+        return []
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return sorted(raw.get("token_notes") or {})
+
+
+def write_note(site: Site, name: str) -> None:
+    """A note planted in the file, as an earlier process would have left it."""
+    path = site.folder / "models.yaml"
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    raw["token_notes"] = {
+        **(raw.get("token_notes") or {}),
+        name: {"at": datetime(2026, 11, 24, 9), "by": ADMIN},
+    }
+    path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+
+
+KILL_POINTS = ["the save raises a process-ending error", "dropped while the token's answer waits"]
+
+
+async def killed_add(site: Site, point: str) -> None:
+    """An Add whose process ends after the token landed: the gateway holds the token, the file
+    holds what it held when the process stopped, and **no undo, no audit and no answer follows**."""
+    admin, check = await unwritable(site)
+    admin._undone = dies  # type: ignore[method-assign]  # noqa: SLF001
+    if point == KILL_POINTS[0]:
+        real = admin._file.save  # noqa: SLF001
+
+        def killed_at_the_save(settings):  # type: ignore[no-untyped-def]
+            if any(p.name == NAME for p in settings.providers):
+                raise Killed
+            real(settings)
+
+        admin._file.save = killed_at_the_save  # type: ignore[method-assign]  # noqa: SLF001
+        with pytest.raises(Killed):
+            await admin.add_checked(ADMIN, check)
+    else:
+        landed = asyncio.Event()
+
+        async def stalls(request: httpx.Request, answer: httpx.Response) -> httpx.Response:
+            if only_the_key_made(request):
+                landed.set()
+                await asyncio.Event().wait()
+            return answer
+
+        around(site, admin, after=stalls)
+        task = asyncio.ensure_future(admin.add_checked(ADMIN, check))
+        await asyncio.wait_for(landed.wait(), 10)
+        task.cancel()  # the process is gone: what the task would do next is not run
+        with pytest.raises(Killed):
+            await task
+    assert token_left(site, NAME), "the plant: the token landed before the process ended"
+    assert [e for e in site.audit.entries if e.action == "engine_added"] == [], (
+        "the plant: a killed process wrote no audit row"
+    )
+
+
+@pytest.mark.parametrize("point", KILL_POINTS)
+async def test_a_killed_process_leaves_a_token_that_the_next_start_removes(
+    site: Site, point: str
+) -> None:
+    """Row 5 of the failure table: the process ended between the token and the save. The file
+    holds the check and a note for the engine; a fresh instance, as a restart makes one, removes
+    the token (the engine is not in the record), withdraws nothing it should keep, and clears the
+    note. The check is still held, so the administrator can Cancel it."""
+    await killed_add(site, point)
+    fresh = site.process()
+    await fresh.start()
+    assert site.tokens(NAME) == [], "row 5: the killed process's token is still on the gateway"
+    assert noted_tokens(site) == [], "the note is still in the file after the token was removed"
+    assert engine_is_gone(site, NAME)
+    assert held_providers(site) == []
+    assert held_checks(site) == [NAME], "the check is no longer held, so it cannot be cancelled"
+    assert site.gateway.credential(credential_name(NAME)) == site.typed
+    removed = [e for e in site.audit.entries if e.action == "engine_token_removed"]
+    assert len(removed) == 1 and removed[0].outcome.startswith("done"), removed
+    # Safe to start again: nothing more is removed or audited.
+    again = site.process()
+    await again.start()
+    assert len([e for e in site.audit.entries if e.action == "engine_token_removed"]) == 1
+    await finished(fresh, again)
+
+
+async def test_the_note_is_in_the_file_before_the_token_is_made(site: Site) -> None:
+    """Write-ahead: read at the request that makes the token, the file already names the engine."""
+    admin, check = await unwritable(site)
+    seen: list[list[str]] = []
+
+    def watch(request: httpx.Request) -> httpx.Response | None:
+        if only_the_key_made(request):
+            seen.append(noted_tokens(site))
+        return None
+
+    around(site, admin, before=watch)
+    with pytest.raises(ModelAdminRefused):
+        await admin.add_checked(ADMIN, check)
+    assert seen == [[NAME]], "the token was made before the note was in the file"
+    await finished(admin)
+
+
+async def test_a_file_that_cannot_take_the_note_refuses_the_add_before_any_token_is_made(
+    site: Site,
+) -> None:
+    admin, check = await unwritable(site)
+
+    def no_write(_settings):  # type: ignore[no-untyped-def]
+        raise OSError(28, "No space left on device")
+
+    admin._file.save = no_write  # type: ignore[method-assign]  # noqa: SLF001
+    sent: list[str] = []
+
+    def watch(request: httpx.Request) -> httpx.Response | None:
+        sent.append(f"{request.method} {request.url.path}")
+        return None
+
+    around(site, admin, before=watch)
+    with pytest.raises(ModelAdminRefused):
+        await admin.add_checked(ADMIN, check)
+    assert "POST /key/generate" not in sent, "a token was made though no note could be written"
+    assert site.tokens(NAME) == []
+    assert engine_is_gone(site, NAME)
+    await finished(admin)
+
+
+async def test_a_note_holds_no_key(site: Site, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    await killed_add(site, KILL_POINTS[0])
+    text = (site.folder / "models.yaml").read_text(encoding="utf-8")
+    assert NAME in text and noted_tokens(site) == [NAME], "the plant: the note is in the file"
+    for secret in (site.master, site.typed, engine_key(site.master, NAME)):
+        assert secret not in text, "a key is in the models file's note"
+    fresh = site.process()
+    await fresh.start()
+    assert leaked(site, fresh, caplog, engine_key(site.master, NAME)) == []
+    await finished(fresh)
+
+
+async def test_a_note_for_an_engine_the_record_holds_removes_nothing(site: Site) -> None:
+    """A note whose engine the record holds (an Add that completed and whose note was left) is
+    cleared without removal: the engine keeps its token and its entries."""
+    admin = site.process()
+    await admin.start()
+    await site.added(admin)
+    await finished(admin)
+    write_note(site, NAME)
+    assert noted_tokens(site) == [NAME], "the plant: a note for a held engine"
+    fresh = site.process()
+    await fresh.start()
+    assert token_left(site, NAME), "a held engine's token was removed"
+    assert not engine_is_gone(site, NAME), "a held engine lost its entries"
+    assert await site.call(engine_key(site.master, NAME), gateway_model_name(NAME, MODEL)) == 200
+    assert noted_tokens(site) == [], "the note for a held engine was not cleared"
+    assert [e for e in site.audit.entries if e.action == "engine_token_removed"] == []
+    await finished(fresh)
+
+
+async def test_a_refused_removal_at_start_up_leaves_the_note_and_says_so_in_words(
+    site: Site, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    await killed_add(site, KILL_POINTS[0])
+    site.gateway.refuse_key_delete = 500
+    fresh = site.process()
+    await fresh.start()
+    assert token_left(site, NAME), "the plant: the removal was refused, so the token is held"
+    assert noted_tokens(site) == [NAME], "the note was cleared though the token is still held"
+    said = " ".join(r.getMessage() for r in caplog.records)
+    assert "access token" in said and NAME in said and "could not be removed" in said, said
+    rows = [e for e in site.audit.entries if e.action == "engine_token_removed"]
+    assert len(rows) == 1 and rows[0].outcome.startswith("refused"), rows
+    assert leaked(site, fresh, caplog, engine_key(site.master, NAME)) == []
+    # The gateway answers again: the next start retries, removes it and clears the note.
+    site.gateway.refuse_key_delete = None
+    after = site.process()
+    await after.start()
+    assert site.tokens(NAME) == [] and noted_tokens(site) == []
+    await finished(fresh, after)
+
+
+async def test_an_ordinary_add_and_a_failed_save_leave_no_note(site: Site) -> None:
+    """The note is cleared by the save that records the engine, and by the undo that removed the
+    token of a save that failed."""
+    admin = site.process()
+    await admin.start()
+    await site.added(admin)
+    assert noted_tokens(site) == [], "an Add that completed left its note"
+    await finished(admin)
+    other = Site(site.folder.parent / "second")
+    failed = await unsaved_add(other)
+    assert failed == NAME and other.tokens(NAME) == []
+    assert noted_tokens(other) == [], "a failed save whose token was removed left its note"
+
+
+# --- rule 15: the shapes the new tests read, at the real call site --------------------------------
+
+
+async def test_a_start_up_that_ignores_the_record_would_turn_the_held_case_red(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Plant: the start-up removes the token of every engine that has a note, held or not."""
+    plant = getattr(ModelAdmin, "_not_in_the_record", None)
+    assert plant is not None, "the start-up's record check has no seam to plant"
+    monkeypatch.setattr(ModelAdmin, "_not_in_the_record", lambda self, names: sorted(names))
+    admin = site.process()
+    await admin.start()
+    await site.added(admin)
+    await finished(admin)
+    write_note(site, NAME)
+    fresh = site.process()
+    await fresh.start()
+    assert not token_left(site, NAME), "the plant did not remove the held engine's token"
+    await finished(fresh)
+
+
+async def test_a_start_up_that_removes_nothing_turns_the_killed_case_red(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def does_nothing(self: GatewayAdmin, provider: str) -> bool:  # noqa: ARG001
+        return True
+
+    await killed_add(site, KILL_POINTS[0])
+    monkeypatch.setattr(GatewayAdmin, "delete_engine_key", does_nothing)
+    fresh = site.process()
+    await fresh.start()
+    assert token_left(site, NAME), "the helper cannot see a token that is left"
+    await finished(fresh)
