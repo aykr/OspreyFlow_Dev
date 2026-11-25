@@ -219,11 +219,13 @@ def test_the_gateway_named_the_password_is_seen() -> None:
 
 
 def test_the_database_step_is_given_it_by_name_and_no_other_password_is_widened() -> None:
-    """The step that makes the role has the variable by name, required (compose refuses an unset
-    one), and the gateway's own database password is still given to the gateway and the step."""
+    """The step that makes the role has the variable by name, **optional** (`:-`: a deployment from
+    before the role holds none, and a required name would refuse its upgrade, which never mints a
+    secret; with it empty the role keeps no password and the Conduit says to run `apply`), and the
+    gateway's own database password is still given to the gateway and the step."""
     document = rendered("small", "ospreyflow")
     step = document["services"]["litellm-db"]["environment"]
-    assert step[VARIABLE].startswith("${" + VARIABLE + ":?")
+    assert step[VARIABLE].startswith("${" + VARIABLE + ":-")
     assert "${" + GATEWAY_DB_PASSWORD in step[GATEWAY_DB_PASSWORD]
     assert VARIABLE not in (document["services"]["litellm"].get("environment") or {})
 
