@@ -38,6 +38,27 @@ software renderer under that switch (shown red first), with the CI gate unchange
 own browser, which also needs a way to serve the harness page; (c) software figures are accepted for now, and §5 stays
 unmeasured.
 
+## Added at home (round 2, 25 November 2026): two gaps in the tests
+
+The verifier found no fault in the module, and two things no test held. Both are held now; the module's behaviour is unchanged.
+
+- **When the ready signal is given** (where every first-frame figure ends): after a frame drawn after mount and the animation
+  frame that follows it. **This holds today's answer to question 2.** If the owner chooses an earlier event, the two tests
+  below change with the module, in the open. When `expand` resolves is held the same way.
+- **The expansion's 500 links:** the module leaves out, without a word, a link whose end is missing, and only the 500 nodes
+  were counted. The links are now counted too, and `generateExpansion` has a test of its own.
+
+On every run of the tests: `apps/pages/test/server/budgetPageModule.test.ts` (the real module and graphology, a stand-in for
+Sigma, frames stepped by hand) and `packages/glass-shared/src/perf/fixture.test.ts` (the second by that package's own
+tests). Seven faults planted one at a time in the module and the fixture each turned them red.
+
+The perf spec's readiness and expansion cases assert the same. **The perf spec was not run at home.** Its harness page was run
+by a scratch script against the real Sigma 4.0.6 with 200 nodes (no figure taken): as built, 1 render and 1 later frame at both
+halves of the signal; four planted early signals each left an entry the new assertion refuses. By accident, the same script
+first expanded that small graph with links aimed at 50,000 nodes: `added` read 500 and `linked` read 1, which the old case
+would have passed. The perf spec's harness now counts animation frames until the ready signal, a callback of one addition per
+frame; the figures above were taken without it.
+
 ## A correction the owner should read first
 
 **The first Sigma 4 figures of this round were wrong, and the round nearly stopped on them.** Sigma 4 takes its settings in
