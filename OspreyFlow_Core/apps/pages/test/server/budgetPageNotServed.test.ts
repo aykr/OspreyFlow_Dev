@@ -8,8 +8,9 @@
  *   * the service started on that build's assets answers 404 for the module's own hashed file, whose name is the one
  *     `buildDrawingModule` really writes, while it serves the stylesheet the same build wrote (a control: the route works).
  *
- * The deployment renders are the other half of "every profile" (`OspreyFlow_Build/tests/harness/test_pages_setting.py`): they
- * route `/assets/pages` and the pages' own paths to this service, and so reach only what this build wrote.
+ * The deployment renders are the other half of "every profile", held by the harness's pages-setting tests
+ * (`tests/harness/test_pages_setting.py`, outside the product folder): the renders route `/assets/pages` and the pages' own paths
+ * to this service, and so reach only what this build wrote.
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
