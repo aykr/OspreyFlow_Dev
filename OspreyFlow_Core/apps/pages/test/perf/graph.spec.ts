@@ -10,7 +10,10 @@
 // served by the browser's request interception at an address that is never on the network, so nothing listens on a port.
 //
 // The readiness signal is the module's own (`data-graph-state="ready"`; Sigma 4 has no `canvas.sigma-nodes`), and the first
-// case shows a selector that never matches is never ready (rule 15) before any figure here is believed.
+// case shows a selector that never matches is never ready (rule 15) before any figure here is believed. It also holds *when*
+// the signal is given, where every first-frame figure ends: after a frame drawn after `mountGraph` and the animation frame that
+// follows it, watched by the harness from before the mount. The same order, and the expansion's, is held on every run of the
+// pages' tests by `test/server/budgetPageModule.test.ts`, with a stand-in for Sigma.
 //
 // The planted faults, each at the real call site, for showing a gate red (rule 15; unset in CI):
 //   PAGES_PERF_READY_SELECTOR=<selector>   every case waits on this selector instead of the module's own
@@ -48,6 +51,8 @@ declare global {
       expand(data: unknown): Promise<number>;
     };
     __FIXTURE__?: { generateExpansion(count: number): unknown };
+    /** For each half of the readiness signal, what had been drawn and shown when it was given (the harness's own watch). */
+    __AT_SIGNAL__?: { signal: string; rendersAfterMount: number; framesSinceFirstRender: number }[];
   }
 }
 
@@ -82,7 +87,39 @@ function harnessHtml(graphModule: string, stylesheet: string): string {
       const { nodes, edges } = generateFixture();
       const channels = { Person: "indigo", Endpoint: "cyan", Device: "plum", Organisation: "azure", Location: "ochre" };
       window.__FIXTURE__ = { generateExpansion };
-      window.__GRAPH__ = mountGraph(document.getElementById("graph"), { nodes, edges }, { channels, settings });
+      const container = document.getElementById("graph");
+      // The watch, set up before the mount. Its frame count is asked for first, so it runs first in every frame (callbacks run
+      // in the order they were asked for), and it stops once the module has said it is ready, before any later figure.
+      let frame = 0;
+      let renders = 0;
+      let firstRenderFrame = 0;
+      let saidReady = false;
+      const count = () => {
+        frame++;
+        if (!saidReady) requestAnimationFrame(count);
+      };
+      window.__AT_SIGNAL__ = [];
+      const note = (signal) =>
+        window.__AT_SIGNAL__.push({ signal, rendersAfterMount: renders, framesSinceFirstRender: renders === 0 ? 0 : frame - firstRenderFrame });
+      const setAttribute = container.setAttribute.bind(container);
+      container.setAttribute = (name, value) => {
+        if (name === "data-graph-state") {
+          note("attribute");
+          saidReady = true;
+        }
+        setAttribute(name, value);
+      };
+      const mark = performance.mark.bind(performance);
+      performance.mark = (name, markOptions) => {
+        if (name === "graph-ready") note("mark");
+        return mark(name, markOptions);
+      };
+      requestAnimationFrame(count);
+      window.__GRAPH__ = mountGraph(container, { nodes, edges }, { channels, settings });
+      // In the mount's own task, so ahead of any frame it asked for. The constructor's own draw is over and is not counted.
+      window.__GRAPH__.renderer.on("afterRender", () => {
+        if (renders++ === 0) firstRenderFrame = frame;
+      });
     </script>
   </body>
 </html>
@@ -166,7 +203,7 @@ function record(figure: string, value: number, extra: Record<string, unknown> = 
   if (file) appendFileSync(file, `${JSON.stringify(line)}\n`);
 }
 
-test("the readiness signal: a selector that never matches is never ready, and the module's own is ready only with the whole fixture drawn", async ({
+test("the readiness signal: a selector that never matches is never ready, and the module's own is given only after a shown frame, with the whole fixture drawn", async ({
   page,
 }) => {
   await serve(page);
@@ -190,6 +227,10 @@ test("the readiness signal: a selector that never matches is never ready, and th
   expect(drawn.size).toBe(FIXTURE_EDGE_COUNT);
   expect(drawn.stage?.width ?? 0).toBeGreaterThan(0);
   expect(drawn.mark).toBe(1);
+  // Both halves of the signal were given, once each, and neither before a frame drawn after the mount had had a frame to be shown.
+  const atSignal = await page.evaluate(() => window.__AT_SIGNAL__!);
+  expect(atSignal.map((given) => given.signal).sort()).toEqual(["attribute", "mark"]);
+  expect(atSignal.filter((given) => given.rendersAfterMount < 1 || given.framesSinceFirstRender < 1)).toEqual([]);
 });
 
 test("50k/250k fixture reaches a first interactive frame within the CI software-render budget", async ({ page }) => {
@@ -268,18 +309,21 @@ test("a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate", asy
   expect(averageFrameMs).toBeLessThan(SWEEP_GATE_MS);
 });
 
-test("an expansion of 500 nodes is timed to the frame that shows it, and recorded", async ({ page }) => {
+test("an expansion of 500 nodes and their 500 links is timed to the frame that shows it, and recorded", async ({ page }) => {
   test.setTimeout(180_000);
   await open(page);
   await settle(page);
   const result = await page.evaluate(async (count) => {
-    const before = window.__GRAPH__!.graph.order;
+    const { graph } = window.__GRAPH__!;
+    const before = { order: graph.order, size: graph.size };
     const ms = await window.__GRAPH__!.expand(window.__FIXTURE__!.generateExpansion(count));
-    return { ms, added: window.__GRAPH__!.graph.order - before };
+    return { ms, added: graph.order - before.order, linked: graph.size - before.size };
   }, EXPANSION);
   // §5's 800 ms is measured on the owner's Mac (ruling 2(a)); the workspace's CI gate has no expansion figure, so CI records it.
-  record("expansion-500-ms", result.ms, { added: result.added });
+  record("expansion-500-ms", result.ms, { added: result.added, linked: result.linked });
   expect(result.added).toBe(EXPANSION);
+  // The module leaves out, without a word, a link whose end is missing: a figure for fewer links would not be §5's expansion.
+  expect(result.linked).toBe(EXPANSION);
 });
 
 interface ProfileNode {

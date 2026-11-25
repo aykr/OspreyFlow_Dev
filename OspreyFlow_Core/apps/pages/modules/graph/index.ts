@@ -10,7 +10,9 @@
 // frame has been drawn after the renderer was made and the browser has had a frame to show it. Sigma 4.0.6's constructor
 // draws its first frame synchronously (`refresh()` then `render()`); the module schedules one more render after it and waits
 // for that render's `afterRender` and the animation frame after, so the signal is never earlier than a drawn, shown frame,
-// whichever way a later Sigma schedules its first one. That costs one more draw, so the figure errs slow, never fast.
+// whichever way a later Sigma schedules its first one. That costs one more draw, so the figure errs slow, never fast. When the
+// signal is given, and when `expand` resolves, are held by `test/server/budgetPageModule.test.ts` on every run of the pages'
+// tests, and the signal again, against the real renderer, by the perf spec's readiness case.
 import Graph from "graphology";
 import Sigma from "sigma";
 
