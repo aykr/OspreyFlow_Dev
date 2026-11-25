@@ -1,0 +1,2 @@
+{"figure":"first-frame-ms","value":43187,"at":"2026-11-25T13:38:00.908Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","readyMarkMs":42673,"gateMs":30000}
+{"figure":"sweep-ms-per-frame","value":7800.4,"at":"2026-11-25T13:39:02.281Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","frames":3,"elapsedMs":23401,"target":"sigma-mouse","gateMs":3000}
