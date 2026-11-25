@@ -1695,6 +1695,69 @@ def test_a_login_that_may_not_close_the_superset_database_says_so_in_words(
         assert planted.managed_password not in words and planted.superuser_password not in words
 
 
+def test_the_entrypoint_closes_the_metadata_database_it_makes_before_it_migrates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`main`, run with psycopg2, the `superset` commands and `gunicorn` faked: after it makes the
+    database (named by `SUPERSET_METADATA_DB`) the closing statements are sent for that name, before
+    any migration, at every start (the database already exists on the second one)."""
+    import sys
+
+    sent: list[str] = []
+    seen: list[str] = []
+    exists = {"yes": False}
+
+    class FakeCursor:
+        def __enter__(self) -> FakeCursor:
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+        def execute(self, sql: str, params: Any = None) -> None:
+            sent.append(sql)
+
+        def fetchone(self) -> Any:
+            last = sent[-1]
+            if last.startswith("SELECT 1 FROM pg_database"):
+                return (1,) if exists["yes"] else None
+            return (False,)  # the catalogue: PUBLIC holds nothing
+
+    class FakeConnection:
+        autocommit = False
+
+        def cursor(self) -> FakeCursor:
+            return FakeCursor()
+
+        def close(self) -> None:
+            return None
+
+    fake = types.ModuleType("psycopg2")
+    fake.connect = lambda **kw: FakeConnection()  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "psycopg2", fake)
+    for name, value in {
+        "POSTGRES_USER": "osprey",
+        "POSTGRES_PASSWORD": "throwaway",
+        "SUPERSET_METADATA_DB": "my_settings",
+        "REPORT_MART_READER_PASSWORD": "throwaway",
+    }.items():
+        monkeypatch.setenv(name, value)
+    entry = load_entrypoint()
+    monkeypatch.setattr(entry.subprocess, "run", lambda argv, **kw: seen.append(" ".join(argv)))
+    monkeypatch.setattr(entry.os, "execvp", lambda *a: seen.append("gunicorn"))
+    for second in (False, True):
+        sent.clear()
+        seen.clear()
+        exists["yes"] = second
+        entry.main()
+        made = [i for i, q in enumerate(sent) if q.startswith("CREATE DATABASE")]
+        assert bool(made) is not second, sent
+        for statement in (entry.GRANT_TO_LOGIN, entry.REVOKE_FROM_PUBLIC):
+            assert statement.format(db='"my_settings"') in sent, sent
+        assert sent.index(entry.REVOKE_FROM_PUBLIC.format(db='"my_settings"')) > (made or [-1])[0]
+        assert seen[0].startswith("superset db upgrade"), seen
+
+
 # The restore makes a database too (`harness/restore.py`: every database of the backed-up server, made
 # empty before its dump is loaded). It closes what it makes the same way, and the next `up` grants the
 # services by name again.
