@@ -24,6 +24,20 @@ readiness signal was not weakened, and Sigma 4 was not tuned to pass. Whether a 
 with an 18% margin that load erases, is good enough is the owner's question (below). Every case of the table is built,
 each shown red by a planted fault, and green on the quiet record.
 
+## Added at home (round 1, 25 November 2026): before measuring §5 on the Mac
+
+**`npm run test:perf --workspace apps/pages`, as it stands, does not measure §5 on the owner's Mac.** There, Playwright's
+default headless Chromium renders WebGL in software: `WEBGL_debug_renderer_info` on a blank page reads `ANGLE (Google,
+Vulkan 1.3.0 (SwiftShader Device ...), SwiftShader driver)`. That was a query of the renderer only; neither perf spec
+was run. §5 is defined on integrated graphics, and the spec has no switch for a browser that uses the GPU. So "What is
+left" below is wrong where it names that command for §5: its figures there would be software figures, like CI's gate.
+
+**Question 4 for the owner: how is §5 measured on the Mac?** (a), recommended: one more builder step adds an opt-in
+switch to the spec that opens a GPU-backed Chromium, records the WebGL renderer's name with every figure and refuses a
+software renderer under that switch (shown red first), with the CI gate unchanged; (b) the owner measures by hand in his
+own browser, which also needs a way to serve the harness page; (c) software figures are accepted for now, and §5 stays
+unmeasured.
+
 ## A correction the owner should read first
 
 **The first Sigma 4 figures of this round were wrong, and the round nearly stopped on them.** Sigma 4 takes its settings in
