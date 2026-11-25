@@ -319,13 +319,13 @@ def test_the_step_names_no_attribute_a_managed_login_may_not_set() -> None:
     # The role is still made, with a login and the read-only default, and its password still set
     # from the environment by psql's own quoting.
     assert f"CREATE ROLE {ROLE} LOGIN" in _GATEWAY_DATABASE_SQL
-    assert f"ALTER ROLE {ROLE} PASSWORD :'rpw'" in _GATEWAY_DATABASE_SQL
+    assert f"ALTER ROLE {ROLE} PASSWORD :'rv'" in _GATEWAY_DATABASE_SQL
 
 
 @pytest.mark.parametrize(
     "planted",
     [
-        f"ALTER ROLE {ROLE} WITH LOGIN NOSUPERUSER NOCREATEDB PASSWORD :'rpw';",
+        f"ALTER ROLE {ROLE} WITH LOGIN NOSUPERUSER NOCREATEDB PASSWORD :'rv';",
         f"ALTER ROLE {ROLE} NOREPLICATION;",
         f"ALTER ROLE {ROLE} WITH NOBYPASSRLS;",
         f"ALTER ROLE {ROLE} NOINHERIT;",
@@ -335,6 +335,65 @@ def test_the_step_names_no_attribute_a_managed_login_may_not_set() -> None:
 def test_an_attribute_a_managed_login_may_not_set_is_seen(planted: str) -> None:
     """Rule 15: planted in the shape the SQL has, one statement to a line."""
     assert role_attribute_faults(_GATEWAY_DATABASE_SQL + planted + "\n"), planted
+
+
+# --- the password is never in any SQL the server is sent (round 6, row 1) ------------------------------
+#
+# psql substitutes `:'name'` as a quoted literal into the statement it sends, and PostgreSQL writes a
+# statement it refuses (and, with `log_statement`, every statement) to its log, in full. A password
+# given that way is in the log, on a managed server in the provider's. The step therefore sends a
+# SCRAM-SHA-256 *verifier* made on the client; the password itself is read only by the command that
+# makes the verifier, from the environment.
+
+#: The psql variables the step sends in a statement: the gateway's own role (its password is the
+#: gateway's, outside this round) and the reader's verifier.
+VERIFIER_VARIABLES = {"pw", "rv"}
+
+
+def plaintext_faults(script: str) -> list[str]:
+    """Where the rendered step could hand the reader's password to psql or the server: a psql
+    variable set from it (`-v`, `\\set`, `printenv`), or its name anywhere outside the one command
+    that makes the verifier (`$ENV{...}` in the heredoc that ends at `PL`)."""
+    faults: list[str] = []
+    outside = re.sub(r"<<'PL'\n.*?\nPL\n", "", script, flags=re.DOTALL)
+    for line in outside.splitlines():
+        if VARIABLE in line:
+            faults.append(f"names the password outside the verifier's command: {line.strip()}")
+        if "printenv" in line:
+            faults.append(f"reads an environment variable into psql: {line.strip()}")
+    sql = script.split("<<'SQL'", 1)[-1]
+    for found in re.finditer(r":'(\w+)'", sql):
+        if found.group(1) not in VERIFIER_VARIABLES:
+            faults.append(f"sends the psql variable {found.group(1)!r}, which is not a verifier")
+    return faults
+
+
+def test_no_statement_of_the_step_carries_the_reader_password() -> None:
+    from tests.gateway_reader_database import step_command
+
+    assert plaintext_faults(step_command()) == []
+    assert "SCRAM-SHA-256" in step_command(), "the verifier is not made in the step itself"
+
+
+@pytest.mark.parametrize(
+    "planted",
+    [
+        # The step as it was in round 5, in the shape it had.
+        f"\\set rpw `printenv {VARIABLE}`\nALTER ROLE {ROLE} PASSWORD :'rpw';\n",
+        f"ALTER ROLE {ROLE} PASSWORD :'rpw';\n",
+        f"\\set rv `printenv {VARIABLE}`\n",
+    ],
+)
+def test_a_password_sent_in_a_statement_is_seen(planted: str) -> None:
+    """Rule 15: the plants are the lines the step had, put before the rendered step's closing
+    `SQL`; and the password named on psql's command line."""
+    from tests.gateway_reader_database import step_command
+
+    script = step_command()
+    head, tail = script.rsplit("\nSQL", 1)
+    assert plaintext_faults(head + "\n" + planted + "SQL" + tail), planted
+    on_the_command_line = script.replace(" <<'SQL'", f' -v rpw="${VARIABLE}" <<' + "'SQL'", 1)
+    assert plaintext_faults(on_the_command_line)
 
 
 # --- the database's own refusals, on a real PostgreSQL ---------------------------------------------
@@ -561,6 +620,64 @@ def test_the_gateways_own_role_and_database_work_after_the_step(
     assert rows >= 1
 
 
+# --- the server's own log, on a real PostgreSQL (round 6, row 1) -------------------------------------
+
+
+def logged(cluster: Cluster, secret: str) -> list[str]:
+    """The lines of the private server's log that hold `secret`, with `log_statement = 'all'` and
+    `log_min_error_statement = error` (the cluster sets both): `[]` when none does."""
+    return [line.strip()[:60] for line in cluster.server_log.splitlines() if secret in line]
+
+
+def test_no_log_line_holds_the_reader_password(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str]
+) -> None:
+    """The step run again here (a rerun at the next `up`), and every run so far: the password is in
+    no line of the server's log, on success. The role does get a password (it logs in, below), and
+    the log does hold the step's statements (the check is not blind)."""
+    assert step.run().returncode == 0
+    assert f"ALTER ROLE {ROLE}" in cluster.server_log, "the server's log holds no step statement"
+    assert logged(cluster, step.reader_password) == [], "the reader's password is in the log"
+    assert as_reader(cluster, step, 'SELECT token FROM "LiteLLM_VerificationToken"')
+
+
+def test_the_log_check_sees_a_password_a_statement_carried(cluster: Cluster) -> None:
+    """Rule 15: a password sent in a statement, as round 5's step sent the reader's, is found in the
+    log by the check above (the same server, the same reader of the log)."""
+    planted = secrets.token_urlsafe(16)
+
+    async def send() -> None:
+        conn = await cluster.connect("postgres", cluster.superuser_password, "postgres")
+        try:
+            await conn.execute(
+                f"CREATE ROLE planted_{secrets.token_hex(4)} LOGIN PASSWORD '{planted}'"
+            )
+        finally:
+            await conn.close()
+
+    asyncio.run(send())
+    assert logged(cluster, planted), "a password in a logged statement was not seen in the log"
+
+
+def test_the_reader_holds_a_scram_verifier_and_its_password_is_not_stored_plainly(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str]
+) -> None:
+    async def stored() -> str:
+        conn = await cluster.connect("postgres", cluster.superuser_password, "postgres")
+        try:
+            return str(
+                await conn.fetchval("SELECT rolpassword FROM pg_authid WHERE rolname = $1", ROLE)
+            )
+        finally:
+            await conn.close()
+
+    verifier = asyncio.run(stored())
+    assert re.fullmatch(
+        r"SCRAM-SHA-256\$4096:[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+", verifier
+    ), "the role's password is not a SCRAM-SHA-256 verifier"
+    assert step.reader_password not in verifier
+
+
 def test_a_reader_role_the_login_may_not_alter_does_not_stop_the_gateway(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
@@ -595,3 +712,13 @@ def test_a_reader_role_the_login_may_not_alter_does_not_stop_the_gateway(
         assert asyncio.run(gateway_role_works()) == "litellm"
         for secret in (planted_step.reader_password, planted_step.db_password):
             assert secret not in planted_step.output
+        # The refused statement is in the server's log in full (`log_min_error_statement = error`):
+        # the log shows it was refused, and holds no password of the reader's.
+        refused = [
+            line for line in planted.server_log.splitlines()
+            if "STATEMENT:" in line and f"ALTER ROLE {ROLE}" in line
+        ]  # fmt: skip
+        assert refused, "the refusal and its statement were not logged: the check below is blind"
+        assert logged(planted, planted_step.reader_password) == [], (
+            "the reader's password is in the server's log, in the statement it refused"
+        )

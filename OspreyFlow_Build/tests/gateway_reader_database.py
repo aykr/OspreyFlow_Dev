@@ -128,6 +128,12 @@ class Cluster:
     def step_password(self) -> str:
         return self.superuser_password if self.login == "superuser" else self.managed_password
 
+    @property
+    def server_log(self) -> str:
+        """Everything the private server has logged so far (its own file, in the helper's folder)."""
+        path = self.running.folder / "server.log"
+        return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+
     def connect(self, user: str, password: str | None, database: str, **settings: str) -> Any:
         return asyncpg.connect(
             host=self.host,
@@ -155,6 +161,12 @@ class Cluster:
                 (self.running.data_dir / "pg_hba.conf").write_text(
                     "host all all 127.0.0.1/32 md5\nlocal all all reject\n", encoding="utf-8"
                 )
+                # Every statement the server is sent, and every refused one with its text, is written
+                # to its log: what a deployment's server may do (`log_statement` is an operator's
+                # setting; `log_min_error_statement = error` is PostgreSQL's own default). A case
+                # reads the log for a password (ADR-135 Amendment 15, decision 3: never "logged").
+                await conn.execute("ALTER SYSTEM SET log_statement = 'all'")
+                await conn.execute("ALTER SYSTEM SET log_min_error_statement = 'error'")
                 await conn.execute("SELECT pg_reload_conf()")
             finally:
                 await conn.close()
