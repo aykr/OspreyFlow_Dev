@@ -11,6 +11,15 @@ applies: the perf specs touch no dev stack. The load average is recorded with ea
 another account on this machine was running a heavy test load (five Python processes at ~75% CPU each, plus Node), which
 this round neither started nor could stop.
 
+## Read before any figure (added at home, round 3, 25 November 2026)
+
+**No figure in this report is a figure for the budget page as it now stands.** All were taken with link events and link
+labels off; both are now on, as on the workspace canvas, and nothing has been timed since, here, in CI or on the Mac. **And
+the Sigma 3 figures beside them are not a comparison on the same work**, although the module's comment said the two draw
+the same work, and "What was built" said much the same of the labels. Read "2.3 times Sigma 3's" and "sweeps as fast as
+the workspace's Sigma 3 or faster" as two different drawings timed on one machine. See "Added at home (round 3)" and
+question 5.
+
 ## The outcome in one paragraph
 
 **On a quiet machine Sigma 4 meets the workspace's CI gate in all three runs, but without much room. First frame:
@@ -58,6 +67,44 @@ halves of the signal; four planted early signals each left an entry the new asse
 first expanded that small graph with links aimed at 50,000 nodes: `added` read 500 and `linked` read 1, which the old case
 would have passed. The perf spec's harness now counts animation frames until the ready signal, a callback of one addition per
 frame; the figures above were taken without it.
+
+## Added at home (round 3, 25 November 2026): what the budget page draws, and what it does not
+
+**The fault the verifier found.** The module's comment, and "What was built" below, said it drew as the workspace canvas
+does. It had three of the canvas's five settings that change the drawing work. It lacked `enableEdgeEvents` (which
+inspecting a link needs) and `renderEdgeLabels`.
+
+**What changed.** Both are on. All five are held on every run of the pages' tests (`budgetPageModule.test.ts`: the whole
+object handed to Sigma, in `options.settings`), and the perf spec's readiness case reads all five back from the live
+renderer, where it read two. The new test was red before the module changed, and red again with
+`labelRenderedSizeThreshold` dropped, and with the settings passed at the top level, each planted alone. A scratch script
+ran the module on the real Sigma 4.0.6 with 200 nodes and 400 links, then an expansion (no figure taken): all five read
+back, no page error; Sigma looked for a link label to write and wrote none. **The perf spec was not run.**
+
+**What link events add**, from Sigma 4.0.6's code: wherever it draws the links, it draws them a second time, into the
+smaller buffer it picks from. The first frame is drawn with the camera still, so this is part of that figure. I expect the
+first frame and the expansion to be slower than recorded below; **by how much has not been measured**, and with the quiet
+record at about 82% of the gate I cannot say the first frame still passes. While the camera moves, `hideEdgesOnMove` leaves
+the links out of both drawings; the sweep with the new settings is not measured either. To see what the two settings cost
+on one machine, run the spec twice, the second time with
+`PAGES_PERF_SIGMA_SETTINGS='{"enableEdgeEvents":false,"renderEdgeLabels":false}'`. Each figure from that run records the
+override, and its readiness case fails, as intended: it is a diagnosis, not a gate run. (Question 4 still applies on the
+Mac.)
+
+**With the five settings alike, the work still differs, in both directions** (read in `GlassCanvas.tsx` and the shared
+package; the module's comment now says this):
+
+| At the opening zoom, 50,000 / 250,000 | The workspace canvas (its CI gate and the Sigma 3 figures) | The budget page |
+| --- | --- | --- |
+| Links | **none of the 250,000 drawn by itself** (selected links and links on a found path excepted; the harness has neither): above 10,000 links, one line for each pair of communities, on a canvas of its own, once a worker has found them (ADR-119) | all 250,000 drawn by Sigma at rest |
+| Nodes | plain dots (ADR-119); once the communities are found, the nodes move into them | Sigma 4's own nodes, never moved |
+| Per node and link | a reducer for each, its own programs, per-type widths and colours | no reducer, Sigma 4's own programs, one link size and colour |
+| Link captions | only close in, beside the node under the pointer, or on the selected link | no link has a label |
+
+So the budget page draws far more links than the workspace does, and does less work for each node and link. The figures do
+not say which of Sigma 3 and Sigma 4 is faster. This also bears on §5: `spec/02` §1.1 and ADR-119 have a view of more than
+10,000 links draw one link per pair of communities in its two zoomed-out bands, and §5 lists level-of-detail for links as
+required. A later graph module that follows them would not draw what this page draws.
 
 ## A correction the owner should read first
 
@@ -131,6 +178,7 @@ threads, but I have not checked. It is one more reason why no figure here stands
   lower load read 25,756 ms; the record's first run 28,961.
 - The sweep is the risk the 20 October attempt found (9,357 ms a frame in CI, React workspace on Sigma 4). It does not
   recur here: the budget page sweeps as fast as the workspace's Sigma 3 or faster, on the same machine and in the same minutes.
+  (Round 3: not the same drawing, and taken without link events and link labels.)
 
 ### Invalid runs (Sigma 4's settings ignored; kept for the record, not figures)
 
@@ -145,7 +193,8 @@ of 40 sampled in native code, not JavaScript; Chromium logged "GPU stall due to 
   `MatrixView.budget.test.tsx` import it from there.
 - `apps/pages/modules/graph/index.ts`: `mountGraph(container, { nodes, edges }, { channels, settings })`. Sigma 4.0.6 and
   graphology, no React. Colours read from the `--ch-*` and `--border` tokens; no colour literal. The workspace canvas's own
-  scatter, `hideEdgesOnMove`, and labels as the workspace draws them. The ready signal.
+  first scatter, and its values for five Sigma settings (`hideEdgesOnMove`, node labels, link labels, link events, the label
+  size threshold: round 3). Not the canvas's drawing otherwise (round 3's table). The ready signal.
 - `apps/pages/scripts/assets.mjs`: `DRAWING_MODULES` and `buildDrawingModule({ name, outDir, modulesDir, minify })`.
   `buildAssets` is unchanged in what it builds (it never reads a folder of `modules/`).
 - `apps/pages/test/perf/{graph.spec.ts,playwright.config.ts}` and `npm run test:perf --workspace apps/pages`. The spec builds
@@ -202,6 +251,7 @@ to wire it before or after the owner's answer to question 1 is his choice.
 
 ## What is left
 
+- **Every figure again**, with link events and link labels on (round 3).
 - **The owner's Mac:** §5's own numbers (first frame under 2.5 s, 60 fps pan and zoom, a 500-node expansion under 800 ms),
   measured with `npm run test:perf --workspace apps/pages` and `PAGES_PERF_RECORD=<file>` (each line carries the machine).
 - Wiring the spec into `make ci` and CI (the two diffs), when the owner says.
@@ -214,9 +264,16 @@ to wire it before or after the owner's answer to question 1 is his choice.
 1. **Is the first frame's margin enough to carry on?** Quiet: 3 of 3 green at about 24,700 ms (82% of the 30,000 gate;
    2.3 times Sigma 3's on the same machine). Under another account's load: 2 of 3 over it (33,989 and 36,488). Real CI was
    not run, because the round may not push. Its first run (`GG2a_CI_YML.diff`) is what ruling 5(a) speaks of. The answer
-   decides between carrying on (the Mac's measurement, then WS4) and the fall-back to Sigma 3.
+   decides between carrying on (the Mac's measurement, then WS4) and the fall-back to Sigma 3. (Round 3: these figures
+   were taken with link events and link labels off. They cannot settle this for the page as it now stands.)
 2. **Which event should the budget page's first frame end on?** Today, after a drawn frame plus one more render and the
    next animation frame: stricter than the workspace's `readyAt` (the canvas element existing). Matching the workspace's
    moment would move the figure towards the gate, so I did not choose it for you.
 3. **Case 4 has no gate in CI** (question 2(a) takes the workspace's CI gate, which has no expansion figure). Recorded only.
    Should CI have one, or does the Mac's 800 ms stand alone?
+4. **How is §5 measured on the Mac?** Asked above, under "Added at home (round 1)", with its options.
+5. **What must the budget page draw before its figures decide between Sigma 4 and Sigma 3 (ruling 5(a))?** (a),
+   recommended: measure it as it is now, every link drawn; if it meets the gate and your §5 reading, carry on; if it misses,
+   do not fall back on that figure alone, but first add one builder step that draws links between communities as `spec/02`
+   §1.1 and ADR-119 require, and measure again; (b) the figures of the page as it is now decide, and a miss means Sigma 3;
+   (c) add ADR-119's drawing to the page before any figure is used.
