@@ -1,45 +1,63 @@
-"""*Admin › Models*: an engine's access token left on the gateway by an engine that is not in the
-record is removed, with nothing read and nothing listed, and none remains (slice AD1c, item 3b; the
-owner's widening of 23 November 2026: "remove any orphaned engine tokens that already exist, and
-show none are left").
+"""*Admin › Models*: every engine access token on the gateway whose engine is not in the record is
+removed, found by **reading the gateway's own database through a read-only role on two columns**,
+and none remains (slice AD1c, items 2 to 4 of rounds 2 and 4; the owner's rulings of 23 and 24
+November 2026; ADR-135 Amendment 15).
 
 **Why the gateway's own listing is not used.** The specification's passage on stale virtual keys:
 every measured form of the listing returns part of a key (`key_name`) or too little to tell an
-engine's key from another service's. So the Conduit asks for none, and reads no key.
+engine's key from another service's. So the Conduit asks for none.
 
-**How the orphans are found without a listing or a key read.** An engine's key is *derived* from the
-master key and the engine's name (`engine_key`), so a name is enough to delete its token
-(`delete_engine_key`: a 200 when the gateway held it, a 404, measured, when it held none). The names
-are the engines **the record has ever held or tried to Add**, which the audit keeps
-(`engine_checked` for every check, `engine_added`, `engine_removed` and the key actions), **plus
-any named on the command line**, minus the engines the record holds **now**. The removal is a
-one-off command,
-`python -m services.api.model_keys clear-orphans`, not a start-up step: it deletes keys, so it runs
-when an administrator asks, not on every start of every replica (a Conduit started against a
-wrong or empty models file would otherwise remove every engine's token); it is audited once per
-token (`engine_token_removed`, never a key), and a second run finds none.
+**How the orphans are found.** A fixed statement with no parameter,
+`SELECT token, metadata FROM "LiteLLM_VerificationToken" WHERE metadata ? 'osprey_engine'`
+(`services.api.gateway_tokens.ENGINE_TOKENS_SQL`), run as a PostgreSQL role that holds `SELECT` on
+those two columns alone (`harness.render`'s `litellm-db` step; `tests/harness/test_gateway_token_
+reader_role.py` shows the database itself refusing everything else). `token` is the stored SHA-256
+hash and `metadata` the engine's tag: the engine's name comes from the tag, and each token whose
+engine the record does not hold is deleted **by derivation** (`delete_engine_key`: no key read, the
+key derived from the master key and the name). The same read is run again afterwards, and a token
+still there is said so, by the engine's name: that re-read is how "none remains" is shown, not
+claimed. A plain run removes every orphan, whatever named it (no audit row is needed).
 
-**What it does not reach (said in the report).** An engine the deployment declared in `osprey.yaml`
-and a re-render dropped has no audit row, so no name reaches the command except by `--engine`;
-and an engine the record still holds keeps its token (the local-only route), because the record
-holds it.
+**The command, not a start-up step, and why.** `python -m services.api.model_keys clear-orphans`
+deletes keys, so it runs when an administrator asks: a Conduit replica that started while another was
+between an Add's token and its record would otherwise remove that Add's token, and a Conduit given
+a wrong or empty models file would remove every engine's. Each removal is audited once, by the
+engine's name and that a token was removed, **never the token, its hash or its metadata**; a second
+run finds none.
+
+**`--engine NAME`, kept as a fallback and nothing more.** Where the database cannot be read (the role
+is made by the `litellm-db` step, whose grant lands at the first `up` after the gateway has made its
+table, and a deployment from before the role has none until its next `apply`), an administrator who
+knows the engine can still remove its token by name. The scan is not given up for it: the command
+says in words that it could not read, and exits 1.
 
 **What each case proves**
 
-- `test_the_tokens_the_audit_names_are_removed_and_none_remains`: for each way a token was orphaned
-  (a restored models file; an Add whose save failed *before* AD1c's fix, planted at the call site:
-  the check on record and the token put on the gateway), the token is gone after the command, and
-  `none_remains` holds for every engine the audit names that the record does not;
-- `test_an_engine_the_record_holds_keeps_its_token` (the local-only route's engine);
-- `test_an_engine_named_on_the_command_line_is_cleared` (the re-render's);
-- `test_a_second_run_removes_nothing_and_audits_nothing_more`, and `..._audited_once_without_a_key`;
-- `test_a_refused_removal_leaves_that_token_says_so_and_clears_the_rest`: the gateway's 500;
-- `test_no_listing_and_no_key_is_read`: every request the command sends is a `POST /key/delete`,
-  with a derived key in its body and none in an address;
-- `test_the_command_*`: the command as it is run: its words, its exit status, and a name that looks
-  like a key refused without being repeated;
-- rule 15: three plants at the real call site (the record's guard removed, the delete made a no-op,
-  the listing asked for), each seen by the helper every case uses.
+- `test_every_orphan_the_gateway_database_holds_is_removed_and_none_remains`: for each way a token
+  was orphaned (a restored models file; an Add whose save failed *before* AD1c's fix; a re-render
+  that dropped a declared engine, which no audit row names; a token no audit or note names at all),
+  a plain run removes it, and `none_remains` holds: it reads **every token the gateway fake holds
+  with an `osprey_engine` tag**, not the engines the code looked for;
+- `test_an_engine_the_record_holds_keeps_its_token`;
+- `test_a_second_run_removes_nothing_and_audits_nothing_more`, `test_each_removal_is_audited_once_
+  without_a_key_a_hash_or_a_metadata`: no part of a key (the key, its abbreviation, its ends, its
+  hash) in the output, the log, the audit row or the view;
+- `test_a_refused_removal_leaves_that_token_says_so_and_clears_the_rest`;
+- `test_the_requests_are_one_fixed_read_and_deletes_by_derivation`: the gateway sees only
+  `POST /key/delete`, and the database sees only the fixed statement;
+- the **fake database refuses what the real one refuses** (rule 15's second example): a read of any
+  column but `token` and `metadata`, `*`, another table and any write are each refused with
+  `insufficient_privilege`; `test_the_fake_database_refuses_what_postgresql_refuses` holds it, and
+  `tests/harness/test_gateway_token_reader_role.py` holds the same refusals on a real PostgreSQL;
+- `test_the_statement_names_no_column_but_token_and_metadata` reads the statement's text, and is
+  shown red by planted statements (`SELECT *`, `key_name`, a third column, a `WHERE` on `key_name`);
+  `test_the_module_runs_only_the_fixed_statement` reads the module's own source;
+- a read that cannot be made is said in fixed words and never repeats the database's error;
+- a token tagged with a name that is not an engine's, and a token tagged for an engine that is not
+  the one this master key derives, are **not** reported as cleared;
+- rule 15: plants at the real call site (the record's guard removed, the delete made a no-op, the
+  gateway's listing asked for, the code selecting `key_name` or `*`, the old audit-only candidates),
+  each seen by the helper every case uses.
 
 The stand-in gateway models the real one's refusals (a delete of a key it does not hold is a 404,
 one its database does not take a 500, a call with a deleted key a 401): see
@@ -47,19 +65,28 @@ one its database does not take a 500, a call with a deleted key a 401): see
 
 **Keys.** Every key is made at run time: none is written in this file.
 
-**Walks.** None: no file is read or globbed; the models folder is the test's own temporary one.
+**Walks.** `test_the_module_runs_only_the_fixed_statement` reads one file,
+`OspreyFlow_Core/services/api/gateway_tokens.py`, by the module's own path; nothing is globbed; the
+models folder is the test's own temporary one.
 """
 
 from __future__ import annotations
 
+import ast
+import hashlib
+import inspect
 import logging
+import re
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
+import asyncpg
 import httpx
 import pytest
 from pydantic import SecretStr
-from services.api import model_keys
+from services.api import gateway_tokens, model_keys
+from services.api.gateway_tokens import ENGINE_TOKENS_SQL, PostgresGatewayTokens
 from services.api.model_admin import (
     GatewayAdmin,
     InMemoryModelAdminAudit,
@@ -68,7 +95,7 @@ from services.api.model_admin import (
     gateway_model_name,
 )
 
-from adapters.model_litellm.stand_in import StandInProvider
+from adapters.model_litellm.stand_in import StandInGateway, StandInProvider
 from adapters.model_litellm.usage import engine_key
 from schemas.deployment import ModelProviderConfig
 from schemas.model_admin import EngineLimits
@@ -87,11 +114,346 @@ from tests.services.api.test_stale_engine_keys_are_named import (
 )
 
 NAME = "gemini"
+TABLE = "LiteLLM_VerificationToken"
+GRANTED = frozenset({"token", "metadata"})
+ALL_COLUMNS = ("token", "key_name", "key_alias", "spend", "models", "user_id", "metadata")
 
 
 @pytest.fixture
 def site(tmp_path: Path) -> Site:
     return Site(tmp_path)
+
+
+# --- the gateway's database, as PostgreSQL answers the read-only role ------------------------------
+
+
+def abbreviated(key: str) -> str:
+    """What the gateway stores in `key_name`: part of the key (`abbreviate_api_key`)."""
+    return f"{key[:4]}...{key[-4:]}"
+
+
+_KEYWORDS = {"select", "from", "where", "is", "not", "null", "and", "or"}
+
+
+class GatewayDatabase:
+    """The gateway's `LiteLLM_VerificationToken` table, read as the role the `litellm-db` step makes:
+    `SELECT` on the columns in `granted` and nothing else. Its rows are the stand-in gateway's own
+    virtual keys, read when asked, so a token the code deletes is gone from the next read. The table's
+    shape is the pinned schema's: besides `token` (the SHA-256 hash) and `metadata`, the columns that
+    hold part of a key (`key_name`) or other things, **returned only if a statement asks for them and
+    the role was granted them** (never, by the step). A read of any column not granted, `*` (which
+    names every column), another table and every write are refused as PostgreSQL refuses them:
+    `InsufficientPrivilegeError`, SQLSTATE 42501, "permission denied for table"."""
+
+    def __init__(
+        self, gateway: StandInGateway, granted: frozenset[str] = GRANTED, *, unreachable: bool = False
+    ) -> None:
+        self.gateway = gateway
+        self.granted = granted
+        self.unreachable = unreachable
+        #: Every statement received, in order, whatever the answer was.
+        self.statements: list[str] = []
+        self.refused: list[str] = []
+        #: A refusal's own words, which a test may plant a secret-looking string in.
+        self.error_text = f'permission denied for table "{TABLE}"'
+
+    # What the product's reader calls to open a connection, and the connection it gets.
+    async def connect(self) -> GatewayDatabase:
+        if self.unreachable:
+            raise OSError("connection refused")
+        return self
+
+    async def close(self) -> None:
+        return None
+
+    def rows(self) -> list[dict[str, Any]]:
+        out = []
+        for key, held in self.gateway.virtual_keys().items():
+            out.append({
+                "token": hashlib.sha256(key.encode()).hexdigest(),
+                "key_name": abbreviated(key),
+                "key_alias": held.alias,
+                "spend": held.spend,
+                "models": list(held.models),
+                "user_id": None,
+                "metadata": dict(held.metadata),
+            })  # fmt: skip
+        return out
+
+    def _refuse(self, sql: str) -> asyncpg.InsufficientPrivilegeError:
+        self.refused.append(sql)
+        return asyncpg.InsufficientPrivilegeError(self.error_text)
+
+    async def execute(self, sql: str, *args: Any) -> str:
+        self.statements.append(sql)
+        raise self._refuse(sql)  # the role holds no write
+
+    async def fetch(self, sql: str, *args: Any) -> list[dict[str, Any]]:
+        self.statements.append(sql)
+        flat = " ".join(sql.split())
+        shaped = re.fullmatch(
+            rf'(?is)SELECT (?P<cols>.+?) FROM "{TABLE}"(?: WHERE (?P<where>.+))?', flat
+        )
+        if shaped is None:
+            raise self._refuse(sql)  # another table, a write, or a shape the role has no grant for
+        asked = [c.strip().strip('"') for c in shaped["cols"].split(",")]
+        if "*" in asked:
+            asked = list(ALL_COLUMNS)
+        where = shaped["where"] or ""
+        in_where = re.findall(r'"?([A-Za-z_]\w*)"?', re.sub(r"'[^']*'", "", where))
+        used = {c for c in in_where if c.lower() not in _KEYWORDS}
+        if (set(asked) | used) - self.granted:
+            raise self._refuse(sql)
+        rows = self.rows()
+        if where:
+            tag = re.fullmatch(r"metadata \? '(\w+)'", where.strip())
+            assert tag, f"the fake models only a tag test in a WHERE, not {where!r}"
+            rows = [r for r in rows if tag[1] in r["metadata"]]
+        return [{c: r[c] for c in asked} for r in rows]
+
+
+def reading(site: Site, database: GatewayDatabase | None = None) -> GatewayDatabase:
+    return database or GatewayDatabase(site.gateway)
+
+
+def process(site: Site, database: GatewayDatabase | None = None) -> ModelAdmin:
+    """A Conduit over the site, given the reader the command builds (over the fake database)."""
+    admin = site.process()
+    admin._gateway_tokens = PostgresGatewayTokens(  # noqa: SLF001
+        (database or reading(site)).connect
+    )
+    return admin
+
+
+# --- the plants: a token orphaned by each route ------------------------------------------------------
+
+
+async def planted_orphan_before_the_fix(site: Site) -> str:
+    """The state the owner's deployment can hold: a check on record (its audit row), the token put
+    on the gateway by the Add's reconcile, and the save then failed, so no engine in the record.
+    The token is put by the code's own `put_engine_key` through the master key's client, as
+    `_reconcile` puts it (the fix no longer lets `add_checked` leave one)."""
+    admin = site.process()
+    await admin.start()
+    checked = await admin.check(
+        ADMIN, ModelProviderConfig.model_validate(KEYED), SecretStr(site.typed)
+    )
+    assert checked.ok, checked.words
+    await GatewayAdmin(admin._gateway.http).put_engine_key(  # noqa: SLF001
+        ModelProviderConfig.model_validate(KEYED), EngineLimits()
+    )
+    assert token_left(site, NAME), "the plant: the orphaned token is on the gateway"
+    await finished(admin)
+    return NAME
+
+
+async def unnamed_by_anything(site: Site) -> str:
+    """A token no audit row, no check and no note names: put on the gateway by a process whose
+    record was lost with its volume. Only the gateway's own database knows it."""
+    other = "ghost"
+    http = httpx.AsyncClient(
+        base_url="http://litellm:4000",
+        transport=site.gateway.transport(),
+        headers={"Authorization": f"Bearer {site.master}"},
+    )
+    site.gateway.providers[other] = StandInProvider(a_key(), frozenset({"gpt-4o-mini"}))  # type: ignore[index]
+    await GatewayAdmin(http).put_engine_key(
+        ModelProviderConfig.model_validate(
+            {"name": other, "label": "Ghost", "roles": {"extraction": "gpt-4o-mini"}}
+        ),
+        EngineLimits(),
+    )
+    await http.aclose()
+    assert token_left(site, other)
+    assert not [e for e in site.audit.entries if e.engine == other], "the plant: nothing names it"
+    return other
+
+
+ORPHANED = {
+    "restored": restored,
+    "failed save before the fix": planted_orphan_before_the_fix,
+    "re-rendered, no audit row": re_rendered,
+    "named by nothing": unnamed_by_anything,
+}
+
+
+def none_remains(site: Site, admin: ModelAdmin) -> list[str]:
+    """Every token the gateway holds that is tagged `osprey_engine` for an engine the record does
+    not hold: the thing the slice must leave empty. Read from **every** virtual key the stand-in
+    holds, not from the engines the audit names or the code looked for, so an orphan the code never
+    thought of is seen."""
+    held = {p.name for p in admin.settings.providers}
+    return sorted(
+        engine
+        for key, token in site.gateway.virtual_keys().items()
+        if (engine := token.metadata.get("osprey_engine")) and engine not in held
+    )
+
+
+async def cleared(
+    site: Site, engines: Sequence[str] = (), database: GatewayDatabase | None = None
+) -> tuple[ModelAdmin, OrphanedTokens]:
+    admin = process(site, database)
+    result = await admin.clear_orphaned_tokens("cli:test", engines)
+    return admin, result
+
+
+def shown_parts(site: Site, name: str) -> list[str]:
+    """Every part of an engine's key a person, a log or the record must never be shown: the master
+    key, the key typed, the engine's token, its abbreviation (what `key_name` holds), its two ends
+    and its hash."""
+    token = engine_key(site.master, name)
+    return [
+        site.master,
+        site.typed,
+        token,
+        abbreviated(token),
+        token[:8],
+        token[-8:],
+        hashlib.sha256(token.encode()).hexdigest(),
+    ]
+
+
+# --- every orphan the database holds is removed, and none remains ------------------------------------
+
+
+@pytest.mark.parametrize("route", list(ORPHANED))
+async def test_every_orphan_the_gateway_database_holds_is_removed_and_none_remains(
+    site: Site, route: str
+) -> None:
+    name = await ORPHANED[route](site)
+    assert token_left(site, name), "the plant: a token is orphaned"
+    admin, result = await cleared(site)
+    assert site.tokens(name) == [], f"the orphaned token of {route!r} is still on the gateway"
+    assert none_remains(site, admin) == []
+    assert result.removed == (name,), result
+    assert result.still_held == () and result.unread is None and result.verified, result
+    await finished(admin)
+
+
+async def test_every_orphan_at_once_and_none_remains(site: Site) -> None:
+    """Four routes in one deployment: one run clears the lot, and the helper sees none."""
+    names = [await ORPHANED[route](site) for route in ("restored", "named by nothing")]
+    admin, result = await cleared(site)
+    assert sorted(result.removed) == sorted(names), result
+    assert none_remains(site, admin) == []
+    await finished(admin)
+
+
+async def test_an_engine_the_record_holds_keeps_its_token(site: Site) -> None:
+    """The local-only route leaves the token of an engine the record still holds: it is not an
+    orphan (it returns when local-only is switched off), so it stays."""
+    name = await local_only(site)
+    admin, result = await cleared(site)
+    assert token_left(site, name), "a token of an engine the record holds was removed"
+    assert result.removed == (), result
+    assert none_remains(site, admin) == []
+    await finished(admin)
+
+
+async def test_only_orphans_are_removed(site: Site) -> None:
+    """One engine in the record, one orphaned: the first keeps its token and keeps serving."""
+    other_key = a_key()
+    site.gateway.providers["openai"] = StandInProvider(  # type: ignore[index]
+        other_key, frozenset({"gpt-4o-mini"})
+    )
+    admin = process(site)
+    await admin.start()
+    await site.added(admin)  # gemini, in the record
+    openai = ModelProviderConfig.model_validate(
+        {"name": "openai", "label": "OpenAI", "roles": {"extraction": "gpt-4o-mini"}}
+    )
+    second = await admin.check(ADMIN, openai, SecretStr(other_key))
+    assert second.ok, second.words
+    await GatewayAdmin(admin._gateway.http).put_engine_key(openai, EngineLimits())  # noqa: SLF001
+    result = await admin.clear_orphaned_tokens("cli:test")
+    assert site.tokens("openai") == []
+    assert token_left(site, NAME)
+    assert result.removed == ("openai",), result
+    assert await site.call(engine_key(site.master, NAME), gateway_model_name(NAME, MODEL)) == 200
+    await finished(admin)
+
+
+async def test_a_token_that_belongs_to_no_engine_is_not_touched(site: Site) -> None:
+    """A virtual key the gateway holds with no `osprey_engine` tag (another service's) is not read
+    as an engine's and not removed: the statement asks only for tagged ones."""
+    name = await restored(site)
+    http = httpx.AsyncClient(
+        base_url="http://litellm:4000",
+        transport=site.gateway.transport(),
+        headers={"Authorization": f"Bearer {site.master}"},
+    )
+    own = a_key()
+    made = await http.post("/key/generate", json={"key": own, "models": [gateway_model_name(NAME, MODEL)]})
+    await http.aclose()
+    assert made.status_code == 200, made.text
+    admin, result = await cleared(site)
+    assert result.removed == (name,)
+    assert own in site.gateway.virtual_keys(), "a key with no engine tag was removed"
+    await finished(admin)
+
+
+# --- safe to run twice, audited once, without a key -----------------------------------------------
+
+
+async def test_a_second_run_removes_nothing_and_audits_nothing_more(site: Site) -> None:
+    name = await planted_orphan_before_the_fix(site)
+    first = process(site)
+    one = await first.clear_orphaned_tokens("cli:test")
+    rows = [e for e in site.audit.entries if e.action == "engine_token_removed"]
+    assert one.removed == (name,) and len(rows) == 1, (one, rows)
+    second = process(site)
+    two = await second.clear_orphaned_tokens("cli:test")
+    assert two.removed == () and two.considered == 0 and two.verified, two
+    rows_again = [e for e in site.audit.entries if e.action == "engine_token_removed"]
+    assert len(rows_again) == 1, "the second run audited a removal that it did not make"
+    assert site.tokens(name) == []
+    await finished(first, second)
+
+
+async def test_each_removal_is_audited_once_without_a_key_a_hash_or_a_metadata(
+    site: Site, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    name = await planted_orphan_before_the_fix(site)
+    parts = shown_parts(site, name)
+    admin = process(site)
+    result = await admin.clear_orphaned_tokens("cli:admin")
+    [row] = [e for e in site.audit.entries if e.action == "engine_token_removed"]
+    assert row.engine == name and row.by == "cli:admin" and row.outcome.startswith("done"), row
+    assert "osprey_engine" not in row.model_dump_json(), "the audit row holds the metadata"
+    shown = " ".join([caplog.text, row.model_dump_json(), admin.view().model_dump_json(),
+                      repr(result)])  # fmt: skip
+    for part in parts:
+        assert part not in shown
+    await finished(admin)
+
+
+async def test_a_refused_removal_leaves_that_token_says_so_and_clears_the_rest(
+    site: Site, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    name = await planted_orphan_before_the_fix(site)
+    site.gateway.refuse_key_delete = 500
+    admin = process(site)
+    result = await admin.clear_orphaned_tokens("cli:test", ["acme"])
+    assert token_left(site, name), "the refused delete removed the token"
+    assert result.refused == ("acme", name) or result.refused == (name, "acme"), result
+    assert result.removed == () and result.words, result
+    assert name in result.still_held and not result.verified, result
+    rows = [e for e in site.audit.entries if e.action == "engine_token_removed"]
+    assert rows and all(r.outcome.startswith("refused") for r in rows), rows
+    shown = " ".join([caplog.text, result.words, *(r.model_dump_json() for r in rows)])
+    for part in shown_parts(site, name):
+        assert part not in shown
+    # The gateway answers again: the next run clears it, and the refusals were not remembered.
+    site.gateway.refuse_key_delete = None
+    after = await process(site).clear_orphaned_tokens("cli:test")
+    assert after.removed == (name,) and site.tokens(name) == [] and after.verified
+    await finished(admin)
+
+
+# --- the requests are one fixed read and deletes by derivation -------------------------------------
 
 
 class Recorder:
@@ -114,188 +476,223 @@ class Recorder:
         )
 
 
-async def planted_orphan_before_the_fix(site: Site) -> str:
-    """The state the owner's deployment can hold: a check on record (its audit row), the token put
-    on the gateway by the Add's reconcile, and the save then failed, so no engine in the record.
-    The token is put by the code's own `put_engine_key` through the master key's client, as
-    `_reconcile` puts it (the fix no longer lets `add_checked` leave one)."""
-    admin = site.process()
-    await admin.start()
-    checked = await admin.check(
-        ADMIN, ModelProviderConfig.model_validate(KEYED), SecretStr(site.typed)
-    )
-    assert checked.ok, checked.words
-    await GatewayAdmin(admin._gateway.http).put_engine_key(  # noqa: SLF001
-        ModelProviderConfig.model_validate(KEYED), EngineLimits()
-    )
-    assert token_left(site, NAME), "the plant: the orphaned token is on the gateway"
-    await finished(admin)
-    return NAME
-
-
-def audited_engines(site: Site) -> set[str]:
-    return {e.engine for e in site.audit.entries if e.engine}
-
-
-def none_remains(site: Site, admin: ModelAdmin, also: Sequence[str] = ()) -> list[str]:
-    """Every engine the audit names (or `also` names) that the record does not hold and that still
-    has a token on the gateway: the thing the slice must leave empty. Read from the stand-in's own
-    state, not derived here."""
-    held = {p.name for p in admin.settings.providers}
-    return sorted(name for name in (audited_engines(site) | set(also)) - held if site.tokens(name))
-
-
-async def cleared(site: Site, engines: Sequence[str] = ()) -> tuple[ModelAdmin, OrphanedTokens]:
-    admin = site.process()
-    result = await admin.clear_orphaned_tokens("cli:test", engines)
-    return admin, result
-
-
-# --- the tokens the audit names are removed, and none remains -----------------------------------
-
-
-@pytest.mark.parametrize("orphaned", ["restored", "failed save before the fix"])
-async def test_the_tokens_the_audit_names_are_removed_and_none_remains(
-    site: Site, orphaned: str
-) -> None:
-    name = await (restored(site) if orphaned == "restored" else planted_orphan_before_the_fix(site))
-    assert token_left(site, name), "the plant: a token is orphaned"
-    admin, result = await cleared(site)
-    assert site.tokens(name) == [], "the orphaned token is still on the gateway"
-    assert none_remains(site, admin) == []
-    assert result.removed == (name,), result
-    await finished(admin)
-
-
-async def test_an_engine_the_record_holds_keeps_its_token(site: Site) -> None:
-    """The local-only route leaves the token of an engine the record still holds: it is not an
-    orphan (it returns when local-only is switched off), so it stays."""
-    name = await local_only(site)
-    assert name in audited_engines(site), "the plant: the audit names the engine"
-    admin, result = await cleared(site)
-    assert token_left(site, name), "a token of an engine the record holds was removed"
-    assert result.removed == (), result
-    await finished(admin)
-
-
-async def test_an_engine_named_on_the_command_line_is_cleared(site: Site) -> None:
-    """A re-render drops a declared engine that never had an audit row: only its name, given by the
-    administrator, reaches it."""
-    name = await re_rendered(site)
-    assert name not in audited_engines(site), "the plant: the audit never named the engine"
-    assert token_left(site, name)
-    admin, result = await cleared(site)
-    assert token_left(site, name), "nothing named the engine, yet its token was removed"
-    admin, result = await cleared(site, [name])
-    assert site.tokens(name) == []
-    assert none_remains(site, admin, [name]) == []
-    assert result.removed == (name,), result
-    await finished(admin)
-
-
-async def test_only_orphans_are_removed(site: Site) -> None:
-    """One engine in the record, one orphaned: the first keeps its token and keeps serving."""
-    other_key = a_key()
-    site.gateway.providers["openai"] = StandInProvider(  # type: ignore[index]
-        other_key, frozenset({"gpt-4o-mini"})
-    )
-    admin = site.process()
-    await admin.start()
-    await site.added(admin)  # gemini, in the record
-    second = await admin.check(
-        ADMIN,
-        ModelProviderConfig.model_validate(
-            {"name": "openai", "label": "OpenAI", "roles": {"extraction": "gpt-4o-mini"}}
-        ),
-        SecretStr(other_key),
-    )
-    assert second.ok, second.words
-    await GatewayAdmin(admin._gateway.http).put_engine_key(  # noqa: SLF001
-        ModelProviderConfig.model_validate(
-            {"name": "openai", "label": "OpenAI", "roles": {"extraction": "gpt-4o-mini"}}
-        ),
-        EngineLimits(),
-    )
-    result = await admin.clear_orphaned_tokens("cli:test")
-    assert site.tokens("openai") == []
-    assert token_left(site, NAME)
-    assert result.removed == ("openai",), result
-    assert await site.call(engine_key(site.master, NAME), gateway_model_name(NAME, MODEL)) == 200
-    await finished(admin)
-
-
-# --- safe to run twice, audited once -------------------------------------------------------------
-
-
-async def test_a_second_run_removes_nothing_and_audits_nothing_more(site: Site) -> None:
+async def test_the_requests_are_one_fixed_read_and_deletes_by_derivation(site: Site) -> None:
     name = await planted_orphan_before_the_fix(site)
-    first = site.process()
-    one = await first.clear_orphaned_tokens("cli:test")
-    rows = [e for e in site.audit.entries if e.action == "engine_token_removed"]
-    assert one.removed == (name,) and len(rows) == 1, (one, rows)
-    second = site.process()
-    two = await second.clear_orphaned_tokens("cli:test")
-    assert two.removed == () and name in two.none_held, two
-    rows_again = [e for e in site.audit.entries if e.action == "engine_token_removed"]
-    assert len(rows_again) == 1, "the second run audited a removal that it did not make"
-    assert site.tokens(name) == []
-    await finished(first, second)
-
-
-async def test_each_removal_is_audited_once_without_a_key(
-    site: Site, caplog: pytest.LogCaptureFixture
-) -> None:
-    caplog.set_level(logging.DEBUG)
-    name = await planted_orphan_before_the_fix(site)
-    token = engine_key(site.master, name)
-    admin = site.process()
-    await admin.clear_orphaned_tokens("cli:admin")
-    [row] = [e for e in site.audit.entries if e.action == "engine_token_removed"]
-    assert row.engine == name and row.by == "cli:admin" and row.outcome.startswith("done"), row
-    shown = " ".join([caplog.text, row.model_dump_json(), admin.view().model_dump_json()])
-    for secret in (site.master, site.typed, token):
-        assert secret not in shown
-    await finished(admin)
-
-
-async def test_a_refused_removal_leaves_that_token_says_so_and_clears_the_rest(
-    site: Site, caplog: pytest.LogCaptureFixture
-) -> None:
-    caplog.set_level(logging.DEBUG)
-    name = await planted_orphan_before_the_fix(site)
-    site.gateway.refuse_key_delete = 500
-    admin = site.process()
-    result = await admin.clear_orphaned_tokens("cli:test", ["acme"])
-    assert token_left(site, name), "the refused delete removed the token"
-    assert result.refused == ("acme", name) or result.refused == (name, "acme"), result
-    assert result.removed == () and result.words, result
-    rows = [e for e in site.audit.entries if e.action == "engine_token_removed"]
-    assert rows and all(r.outcome.startswith("refused") for r in rows), rows
-    shown = " ".join([caplog.text, result.words, *(r.model_dump_json() for r in rows)])
-    for secret in (site.master, site.typed, engine_key(site.master, name)):
-        assert secret not in shown
-    # The gateway answers again: the next run clears it, and the refusals were not remembered.
-    site.gateway.refuse_key_delete = None
-    after = await site.process().clear_orphaned_tokens("cli:test")
-    assert after.removed == (name,) and site.tokens(name) == []
-    await finished(admin)
-
-
-# --- no listing, no key read ---------------------------------------------------------------------
-
-
-async def test_no_listing_and_no_key_is_read(site: Site) -> None:
-    name = await planted_orphan_before_the_fix(site)
-    admin = site.process()
+    database = reading(site)
+    admin = process(site, database)
     seen = Recorder()
     seen.watch(site, admin)
     await admin.clear_orphaned_tokens("cli:test", ["acme"])
     assert seen.requests, "the plant: the command sent requests"
     assert {(m, p) for m, p, _ in seen.requests} == {("POST", "/key/delete")}, seen.requests
     assert all(q == "" for _, _, q in seen.requests), "an address carried a query"
-    assert name not in " ".join(p for _, p, _ in seen.requests)
     token = engine_key(site.master, name)
     assert not any(token in f"{m} {p} {q}" for m, p, q in seen.requests), "a key in an address"
+    # The database saw the one fixed statement (the scan, and the read that shows none remains),
+    # every time, and never a write.
+    assert database.statements and set(database.statements) == {ENGINE_TOKENS_SQL}, database.statements
+    assert database.refused == []
+    await finished(admin)
+
+
+# --- the fake refuses what the real database refuses ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        f'SELECT key_name FROM "{TABLE}"',
+        f'SELECT token, metadata, key_name FROM "{TABLE}"',
+        f'SELECT * FROM "{TABLE}"',
+        f'SELECT token FROM "{TABLE}" WHERE key_name IS NOT NULL',
+        f'SELECT spend FROM "{TABLE}"',
+        'SELECT user_email FROM "LiteLLM_UserTable"',
+        f"INSERT INTO \"{TABLE}\" (token) VALUES ('x')",
+        f'UPDATE "{TABLE}" SET metadata = \'{{}}\'',
+        f'DELETE FROM "{TABLE}"',
+    ],
+)
+async def test_the_fake_database_refuses_what_postgresql_refuses(site: Site, sql: str) -> None:
+    database = GatewayDatabase(site.gateway)
+    with pytest.raises(asyncpg.InsufficientPrivilegeError):
+        await database.fetch(sql)
+    assert database.refused == [sql]
+
+
+async def test_the_fake_returns_a_column_only_when_asked_for_and_granted(site: Site) -> None:
+    """The columns that hold part of a key are in the table and returned only if asked for **and**
+    granted: with the grant planted wider, a read of `key_name` answers (so the output checks below
+    can be shown red); with the grant as the step makes it, it is refused."""
+    await restored(site)
+    asked = f'SELECT token, metadata, key_name FROM "{TABLE}"'
+    wide = GatewayDatabase(site.gateway, GRANTED | {"key_name"})
+    [row] = await wide.fetch(asked)
+    assert row["key_name"].startswith("sk-") and "..." in row["key_name"]
+    plain = await GatewayDatabase(site.gateway).fetch(ENGINE_TOKENS_SQL)
+    assert set(plain[0]) == {"token", "metadata"}
+
+
+# --- the statement is read ------------------------------------------------------------------------
+
+
+def named_columns(sql: str) -> set[str]:
+    """The identifiers a statement names other than its keywords and its one table, with string
+    literals left out: what the statement may read, from its text."""
+    text = re.sub(r"'[^']*'", "", sql).replace(f'"{TABLE}"', " ")
+    words = re.findall(r"[A-Za-z_*][\w*]*", text)
+    return {w for w in words if w.lower() not in _KEYWORDS}
+
+
+def test_the_statement_names_no_column_but_token_and_metadata() -> None:
+    assert named_columns(ENGINE_TOKENS_SQL) == {"token", "metadata"}
+    assert "key_name" not in ENGINE_TOKENS_SQL and "*" not in ENGINE_TOKENS_SQL
+    assert "$" not in ENGINE_TOKENS_SQL, "a parameter or a spliced value"
+
+
+@pytest.mark.parametrize(
+    "planted",
+    [
+        f'SELECT * FROM "{TABLE}"',
+        f'SELECT token, metadata, key_name FROM "{TABLE}"',
+        f'SELECT token, metadata, spend FROM "{TABLE}"',
+        f'SELECT token, metadata FROM "{TABLE}" WHERE key_name IS NOT NULL',
+        f'SELECT token FROM "{TABLE}"',
+    ],
+)
+def test_a_statement_that_names_another_column_is_red(planted: str) -> None:
+    """The planted statements take the shape of the real one (`SELECT … FROM "<table>" …`)."""
+    assert named_columns(planted) != {"token", "metadata"}, planted
+
+
+def test_the_module_runs_only_the_fixed_statement() -> None:
+    """Every call that sends SQL in the module passes `ENGINE_TOKENS_SQL` itself, and that is a
+    string constant (not an f-string, a `%` or a `.format`)."""
+    tree = ast.parse(inspect.getsource(gateway_tokens))
+    sent = sent_statements(tree)
+    assert sent and set(sent) == {"ENGINE_TOKENS_SQL"}, sent
+    constants = [
+        n for n in tree.body
+        if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "ENGINE_TOKENS_SQL" for t in n.targets)
+    ]  # fmt: skip
+    assert len(constants) == 1 and isinstance(constants[0].value, ast.Constant)
+
+
+def sent_statements(tree: ast.AST) -> list[str]:
+    sent = []
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in ("fetch", "fetchrow", "fetchval", "execute", "executemany")
+        ):
+            first = node.args[0] if node.args else None
+            sent.append(first.id if isinstance(first, ast.Name) else ast.dump(first) if first else "")
+    return sent
+
+
+@pytest.mark.parametrize(
+    "plant",
+    [
+        'rows = await conn.fetch(f"SELECT {cols} FROM x")',
+        'rows = await conn.fetch("SELECT token, metadata, key_name FROM x")',
+        'rows = await conn.fetch(ENGINE_TOKENS_SQL + " ORDER BY key_name")',
+        'rows = await conn.execute("DELETE FROM x")',
+    ],
+)
+def test_a_call_that_sends_another_statement_is_red(plant: str) -> None:
+    tree = ast.parse("async def f(conn):\n    " + plant)
+    assert sent_statements(tree) != ["ENGINE_TOKENS_SQL"], plant
+
+
+# --- a read that cannot be made is said in words, never with the database's own error --------------
+
+
+async def test_a_database_that_refuses_the_read_is_said_in_words_and_nothing_is_removed(
+    site: Site, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The grant lands at the first `up` after the gateway made its table: before it, PostgreSQL
+    refuses the read. The command says so, removes nothing, and repeats nothing PostgreSQL said."""
+    caplog.set_level(logging.DEBUG)
+    name = await planted_orphan_before_the_fix(site)
+    database = reading(site)
+    database.error_text = "permission denied for table " + engine_key(site.master, name)
+    admin = process(site, database)
+    result = await admin.clear_orphaned_tokens("cli:test")
+    assert result.unread and "read-only" in result.unread, result
+    assert result.removed == () and token_left(site, name)
+    assert engine_key(site.master, name) not in result.unread + caplog.text
+    await finished(admin)
+
+
+@pytest.mark.parametrize("reason", ["unreachable", "no password", "wrong password"])
+async def test_every_way_the_read_fails_is_said_in_fixed_words(site: Site, reason: str) -> None:
+    name = await planted_orphan_before_the_fix(site)
+    secret = a_key()
+
+    async def connect() -> Any:
+        if reason == "unreachable":
+            raise OSError(f"connection to {secret} refused")
+        if reason == "wrong password":
+            raise asyncpg.InvalidPasswordError(f"password authentication failed {secret}")
+        raise RuntimeError(secret)
+
+    admin = site.process()
+    admin._gateway_tokens = PostgresGatewayTokens(connect) if reason != "no password" else None  # noqa: SLF001
+    result = await admin.clear_orphaned_tokens("cli:test")
+    assert result.unread and secret not in result.unread, result
+    assert token_left(site, name) and result.removed == ()
+    await finished(admin)
+
+
+async def test_the_command_line_name_is_the_fallback_when_the_read_is_not_available(
+    site: Site,
+) -> None:
+    """With no grant yet, a name given on the command line still removes that engine's token, and
+    the run still says the scan could not be made."""
+    name = await re_rendered(site)
+    admin = site.process()
+    admin._gateway_tokens = None  # noqa: SLF001 - a deployment from before the role
+    result = await admin.clear_orphaned_tokens("cli:test", [name])
+    assert result.removed == (name,) and site.tokens(name) == []
+    assert result.unread and not result.verified
+    await finished(admin)
+
+
+async def test_a_tag_that_is_no_engines_name_is_counted_and_never_repeated(site: Site) -> None:
+    """A token tagged `osprey_engine` with a value that cannot be an engine's name (it looks like a
+    key) cannot be derived, so it is **not** cleared: the run says one was left and exits 1, and
+    never repeats the value."""
+    typed = a_key()
+    http = httpx.AsyncClient(
+        base_url="http://litellm:4000",
+        transport=site.gateway.transport(),
+        headers={"Authorization": f"Bearer {site.master}"},
+    )
+    made = await http.post("/key/generate", json={"key": a_key(), "metadata": {"osprey_engine": typed}})
+    await http.aclose()
+    assert made.status_code == 200, made.text
+    admin, result = await cleared(site)
+    assert result.unnameable == 1 and not result.verified, result
+    assert typed not in repr(result)
+    await finished(admin)
+
+
+async def test_a_token_tagged_for_an_engine_but_not_the_one_this_master_key_derives_is_left_and_said(
+    site: Site,
+) -> None:
+    """The other master key's token (the open N6 row): tagged for `gemini`, but the delete by
+    derivation finds nothing, so the re-read still sees it: it is reported, never called cleared."""
+    http = httpx.AsyncClient(
+        base_url="http://litellm:4000",
+        transport=site.gateway.transport(),
+        headers={"Authorization": f"Bearer {site.master}"},
+    )
+    made = await http.post("/key/generate", json={"key": a_key(), "metadata": {"osprey_engine": NAME}})
+    await http.aclose()
+    assert made.status_code == 200, made.text
+    admin, result = await cleared(site)
+    assert result.removed == () and result.still_held == (NAME,) and not result.verified, result
+    assert none_remains(site, admin) == [NAME], "the plant: the token is still there"
     await finished(admin)
 
 
@@ -307,11 +704,13 @@ class Closing(InMemoryModelAdminAudit):
         return None
 
 
-def as_run(monkeypatch: pytest.MonkeyPatch, site: Site) -> ModelAdmin:
-    """The command's own `_run`, with `_admin` giving it the site's gateway and an in-memory audit
-    (a deployment's is Postgres): everything else is the command's."""
+def as_run(
+    monkeypatch: pytest.MonkeyPatch, site: Site, database: GatewayDatabase | None = None
+) -> ModelAdmin:
+    """The command's own `_run`, with `_admin` giving it the site's gateway, the fake database's
+    reader and an in-memory audit (a deployment's is Postgres): everything else is the command's."""
     site.audit = Closing(entries=site.audit.entries)  # closable, as Postgres's is
-    admin = site.process()
+    admin = process(site, database)
 
     async def given(*, reconcile: bool = True) -> tuple[ModelAdmin, httpx.AsyncClient, Closing]:
         assert not reconcile, "clear-orphans must not reconcile the gateway"
@@ -330,10 +729,10 @@ async def test_the_command_says_what_it_removed_and_exits_zero(
     status = await model_keys._run(["clear-orphans", "--by", "ops"])  # noqa: SLF001
     said = capsys.readouterr()
     assert status == 0, said
-    assert name in said.out and "removed" in said.out, said.out
+    assert name in said.out and "removed" in said.out and "none remains" in said.out, said.out
     assert site.tokens(name) == []
-    for secret in (site.master, site.typed, engine_key(site.master, name)):
-        assert secret not in said.out + said.err
+    for part in shown_parts(site, name):
+        assert part not in said.out + said.err
     again = await model_keys._run(["clear-orphans", "--by", "ops"])  # noqa: SLF001
     assert again == 0, "a second run is safe"
     assert "none" in capsys.readouterr().out
@@ -351,8 +750,20 @@ async def test_the_command_exits_one_and_says_so_when_a_removal_is_refused(
     assert status == 1, said
     assert name in said.out + said.err and "still held" in said.out + said.err
     assert token_left(site, name)
-    for secret in (site.master, site.typed, engine_key(site.master, name)):
-        assert secret not in said.out + said.err
+    for part in shown_parts(site, name):
+        assert part not in said.out + said.err
+    await finished(admin)
+
+
+async def test_the_command_exits_one_in_words_when_the_database_cannot_be_read(
+    site: Site, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = await planted_orphan_before_the_fix(site)
+    admin = as_run(monkeypatch, site, GatewayDatabase(site.gateway, frozenset()))
+    status = await model_keys._run(["clear-orphans"])  # noqa: SLF001
+    said = capsys.readouterr()
+    assert status == 1 and "could not be read" in said.out + said.err, said
+    assert token_left(site, name)
     await finished(admin)
 
 
@@ -372,13 +783,13 @@ async def test_the_command_refuses_a_name_that_looks_like_a_key_without_repeatin
     await finished(admin)
 
 
-# --- rule 15: the helper every case reads sees each fault, at the real call site ------------------
+# --- rule 15: the helper every case reads sees each fault, at the real call site --------------------
 
 
 async def test_a_clearing_with_no_record_guard_would_turn_the_held_engine_case_red(
     site: Site, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Plant 1: the candidates are every engine the audit names, the record's engines too."""
+    """Plant 1: the candidates are every tagged engine, the record's engines too."""
 
     def every_name(self: ModelAdmin, named: set[str]) -> list[str]:  # noqa: ARG001
         return sorted(named)
@@ -400,8 +811,9 @@ async def test_a_delete_that_does_nothing_leaves_a_token_the_helper_sees(
 
     monkeypatch.setattr(GatewayAdmin, "delete_engine_key", does_nothing)
     name = await planted_orphan_before_the_fix(site)
-    admin, _ = await cleared(site)
+    admin, result = await cleared(site)
     assert none_remains(site, admin) == [name], "the helper cannot see a token that is left"
+    assert result.still_held == (name,), "the re-read cannot see a token that is left"
     await finished(admin)
 
 
@@ -417,11 +829,76 @@ async def test_a_listing_would_be_seen_by_the_request_check(
 
     monkeypatch.setattr(GatewayAdmin, "delete_engine_key", listing_first)
     await planted_orphan_before_the_fix(site)
-    admin = site.process()
+    admin = process(site)
     seen = Recorder()
     seen.watch(site, admin)
     await admin.clear_orphaned_tokens("cli:test")
     assert {(m, p) for m, p, _ in seen.requests} != {("POST", "/key/delete")}, seen.requests
+    await finished(admin)
+
+
+@pytest.mark.parametrize(
+    "planted",
+    [
+        'SELECT token, metadata, key_name FROM "LiteLLM_VerificationToken" WHERE metadata ? \'osprey_engine\'',
+        'SELECT * FROM "LiteLLM_VerificationToken"',
+    ],
+)
+async def test_a_statement_that_reads_a_key_column_is_refused_by_the_database_and_said(
+    site: Site, monkeypatch: pytest.MonkeyPatch, planted: str
+) -> None:
+    """Plant 4, at the module's own name for the statement: the code asks for `key_name` (or `*`).
+    The database refuses, as PostgreSQL does, and the run says it could not read; it does not go on
+    as though it had read nothing."""
+    monkeypatch.setattr(gateway_tokens, "ENGINE_TOKENS_SQL", planted)
+    name = await planted_orphan_before_the_fix(site)
+    database = reading(site)
+    admin, result = await cleared(site, database=database)
+    assert result.unread and not result.verified, result
+    assert database.refused == [planted]
+    assert token_left(site, name)
+    await finished(admin)
+
+
+async def test_a_key_part_in_what_the_code_shows_is_seen_by_the_output_check(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Plant 5: the grant is wider than the step makes it and the code logs what it read. The
+    abbreviation reaches the log, and the parts check sees it (so it can fail)."""
+    name = await planted_orphan_before_the_fix(site)
+    wide = GatewayDatabase(site.gateway, GRANTED | {"key_name"})
+    leaking = 'SELECT token, metadata, key_name FROM "LiteLLM_VerificationToken" WHERE metadata ? \'osprey_engine\''
+    monkeypatch.setattr(gateway_tokens, "ENGINE_TOKENS_SQL", leaking)
+    seen: list[str] = []
+    real = wide.fetch
+
+    async def logging_fetch(sql: str, *args: Any) -> list[dict[str, Any]]:
+        rows = await real(sql, *args)
+        seen.append(repr(rows))
+        return rows
+
+    monkeypatch.setattr(wide, "fetch", logging_fetch)
+    await cleared(site, database=wide)
+    assert any(part in " ".join(seen) for part in shown_parts(site, name)), (
+        "the plant did not put part of a key where the check looks"
+    )
+
+
+async def test_candidates_taken_only_from_the_audit_would_leave_an_orphan_the_helper_sees(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Plant 6, the earlier partial way: the candidates are the engines the audit names. An orphan
+    no audit row names (a re-rendered engine) is then left, and `none_remains`, which reads every
+    tagged token the gateway holds, sees it. This is the gap the round-3 verifier found."""
+
+    async def audit_only(self: PostgresGatewayTokens) -> list[Any]:  # noqa: ARG001
+        return []
+
+    monkeypatch.setattr(PostgresGatewayTokens, "engine_tokens", audit_only)
+    name = await re_rendered(site)
+    assert name not in {e.engine for e in site.audit.entries if e.engine}
+    admin, result = await cleared(site)
+    assert none_remains(site, admin) == [name], "the helper cannot see an orphan the code never read"
     await finished(admin)
 
 
@@ -437,7 +914,7 @@ async def test_an_unsaved_add_after_the_fix_needs_no_clearing(site: Site) -> Non
 async def test_the_master_key_missing_refuses_every_removal_in_words(site: Site) -> None:
     """With no master key no engine's key can be derived: nothing is removed, and it is said."""
     name = await planted_orphan_before_the_fix(site)
-    admin = site.process()
+    admin = process(site)
     admin._gateway._master = ""  # noqa: SLF001 - what a Conduit given no master key holds
     result = await admin.clear_orphaned_tokens("cli:test")
     assert result.removed == () and result.words and "master key" in result.words, result
