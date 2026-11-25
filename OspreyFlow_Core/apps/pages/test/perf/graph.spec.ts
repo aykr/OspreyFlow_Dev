@@ -24,7 +24,7 @@ import { extname, join, normalize, sep } from "node:path";
 import { build } from "esbuild";
 import { expect, test, type Page } from "@playwright/test";
 
-import { FIXTURE_EDGE_COUNT, FIXTURE_NODE_COUNT } from "../../../../packages/glass-shared/src/perf/fixture";
+import { FIXTURE_EDGE_COUNT, FIXTURE_NODE_COUNT } from "@ospreyflow/glass-shared";
 import { buildAssets, buildDrawingModule } from "../../scripts/assets.mjs";
 
 const ORIGIN = "http://budget-page.invalid";
