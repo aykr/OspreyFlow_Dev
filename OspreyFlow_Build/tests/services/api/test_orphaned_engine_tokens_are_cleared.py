@@ -873,6 +873,8 @@ async def test_the_command_says_what_it_removed_when_the_check_after_it_cannot_b
     assert [e.action for e in site.audit.entries if e.engine == name].count(
         "engine_token_removed"
     ) == 1
+    result = await admin.clear_orphaned_tokens("cli:test")
+    assert result.unread and "Nothing was removed" in result.unread and result.unconfirmed is None
     await finished(admin)
 
 

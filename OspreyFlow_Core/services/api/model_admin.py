@@ -77,7 +77,7 @@ from schemas.model_admin import (
 
 from . import model_catalogue
 from .config import DeploymentModels
-from .gateway_tokens import NOT_SET_UP_WORDS, EngineToken, TokensUnreadable
+from .gateway_tokens import NOT_SET_UP_WORDS, UNCONFIRMED_WORDS, EngineToken, TokensUnreadable
 from .model_routing import LOCAL, ROLES, Engine, ModelRoutes, Role
 
 log = logging.getLogger(__name__)
@@ -132,8 +132,10 @@ class OrphanedTokens:
     `still_held` names the engines (not in the record) whose token it still finds, `unnameable`
     counts the tagged tokens whose tag is not an engine's name (they cannot be derived, so they
     cannot be removed), and `verified` is true only when the second read found **none left**.
-    `unread` is the fixed words when the database could not be read at all (the scan did not run,
-    or its second read did not)."""
+    `unread` is the fixed words when the database could not be read at all (the scan did not run).
+    `unconfirmed` is the fixed words when the first read was made and the second, after the
+    removals, was not: what was removed stands (`removed`, and the audit), and it says only that
+    none remaining could not be confirmed."""
 
     removed: tuple[str, ...] = ()
     none_held: tuple[str, ...] = ()
@@ -143,6 +145,7 @@ class OrphanedTokens:
     unnameable: int = 0
     unread: str | None = None
     verified: bool = False
+    unconfirmed: str | None = None
 
     @property
     def considered(self) -> int:
@@ -2641,9 +2644,12 @@ class ModelAdmin:
             still: tuple[str, ...] = ()
             unnameable = 0
             verified = False
+            unconfirmed: str | None = None
             if unread is None:
-                unread, after = await self._read_engine_tokens()
-                if unread is None:
+                again, after = await self._read_engine_tokens()
+                if again is not None:
+                    unconfirmed = UNCONFIRMED_WORDS
+                else:
                     still = tuple(sorted({
                         t.engine for t in after
                         if t.engine and _NAMEABLE.fullmatch(t.engine) and t.engine not in recorded
@@ -2655,7 +2661,7 @@ class ModelAdmin:
                     verified = not still and not unnameable
         return OrphanedTokens(
             tuple(removed), tuple(none_held), tuple(refused), words, still, unnameable, unread,
-            verified,
+            verified, unconfirmed,
         )  # fmt: skip
 
     async def _read_engine_tokens(self) -> tuple[str | None, list[EngineToken]]:

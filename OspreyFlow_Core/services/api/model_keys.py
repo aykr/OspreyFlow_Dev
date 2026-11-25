@@ -137,6 +137,9 @@ async def _run(argv: Sequence[str]) -> int:
             if cleared.unread:
                 print(cleared.unread)
                 status = 1
+            if cleared.unconfirmed:
+                print(cleared.unconfirmed)
+                status = 1
             still = [n for n in cleared.still_held if n not in cleared.refused]
             if still:
                 print(

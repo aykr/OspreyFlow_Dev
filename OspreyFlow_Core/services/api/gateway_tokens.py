@@ -78,6 +78,14 @@ UNREACHABLE_WORDS = (
     _PREFIX + "the gateway's database did not answer the read-only login. Check that it is running "
     "(ospreyflow doctor) and try again. Nothing was removed by the scan."
 )
+#: Said when the scan's removals landed and the read after them (the one that shows none remain)
+#: could not be made. Fixed: it repeats no error of the database or the gateway and names no token
+#: (the command names the engines it removed, as the audit does). It never says nothing was removed.
+UNCONFIRMED_WORDS = (
+    "The access tokens named above were removed (each is audited), but the gateway's database "
+    "could not be read again afterwards, so it could not confirm none remains. Check that it is "
+    "running (ospreyflow doctor) and run clear-orphans again: a second run is safe."
+)
 
 
 class TokensUnreadable(Exception):
