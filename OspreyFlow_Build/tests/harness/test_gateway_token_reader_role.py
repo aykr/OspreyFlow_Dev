@@ -108,10 +108,15 @@ import asyncio
 import os
 import re
 import secrets
+import subprocess
+import types
 from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import asyncpg
+import harness
 import pytest
 import yaml
 from harness.apply import _env_pairs, gateway_secret_lines, keep_existing_secrets
@@ -1098,8 +1103,8 @@ def test_the_mart_readers_name_is_the_one_the_deployment_writes() -> None:
     """The step names the reader as a literal; `harness.reporting` writes the name the services read.
     They must be one name (a change to either alone would close the Conduit's database to Superset's
     reader until report-sync next started)."""
-    from harness.reporting import reporting_env
     from harness.render import MART_READER as in_the_step
+    from harness.reporting import reporting_env
 
     config = ref.config_for("cluster", "ospreyflow")  # reporting is on there
     assert f"REPORT_MART_READER={in_the_step}" in reporting_env(config)
@@ -1299,9 +1304,9 @@ def test_the_verifier_command_runs_in_the_pinned_image(
     takes it as a role's password logs the role in with that password and with no other."""
     import subprocess
 
-    from tests.local_docker_guard import VERIFIER_IMAGE, VERIFIER_VARIABLE
-
     from harness.render import verifier_check_script
+
+    from tests.local_docker_guard import VERIFIER_IMAGE, VERIFIER_VARIABLE
 
     password = secrets.token_urlsafe(16)
     command = [
@@ -1350,3 +1355,631 @@ def test_the_verifier_command_runs_in_the_pinned_image(
                 await server.connect(role, secrets.token_urlsafe(16), "postgres")
 
         asyncio.run(go())
+
+
+# --- round 11 (the round-10 verifier's three findings, all the owner's) --------------------------------
+#
+# Row 1: **`superset` counts** (the owner, 25 November 2026, about 16:20 UTC): Superset's metadata
+# database is made on the same server by the deployment's own code (`deploy/superset/osprey_entrypoint.py`,
+# with the Conduit's login), so it takes CONNECT and TEMPORARY from PUBLIC as the others do. The way the
+# round-10 step knew its databases was a list of three written by hand; this round reads them from where
+# each is made (`census`), so a database added without the revokes is red.
+#
+# Row 2: the two parts of the EXECUTE closing nothing exercised: the refusal words, and the default
+# privileges of the step's own login.
+#
+# Row 3: the words are "only ever true": a healthy run holds none of them.
+#
+# **Walks.** `census` walks `OspreyFlow_Core/` (every folder but `tests`, `node_modules`, virtual
+# environments and caches), reading `.py`, `.sql`, `.sh`, `.tpl`, `.yaml` and `.yml` files for the
+# statement that makes a database. Nothing else is walked.
+
+CORE = Path(harness.__file__).resolve().parents[1]
+ENTRYPOINT = CORE / "deploy/superset/osprey_entrypoint.py"
+RESTORE = CORE / "harness/restore.py"
+RENDER = CORE / "harness/render.py"
+CENSUS_SUFFIXES = {".py", ".sql", ".sh", ".tpl", ".yaml", ".yml"}
+CENSUS_SKIPS = {"node_modules", ".venv", "venv", "__pycache__", ".git", "tests", "test"}
+MAKES_A_DATABASE = re.compile(r"\bCREATE DATABASE\b[ \t]+(?:IF NOT EXISTS[ \t]+)?([^\s;'\)]+)")
+THE_REVOKE = re.compile(r"REVOKE CONNECT, TEMPORARY ON DATABASE\s+\S+\s+FROM PUBLIC")
+#: What a raw-string pattern holds: a statement the code reads (`harness.cloud_platform` rewrites the
+#: step's `CREATE DATABASE` with a pattern), not one it sends.
+ANOTHER_ENGINE = re.compile(r"\bENGINE\b|ON CLUSTER|clickhouse", re.IGNORECASE)
+A_PATTERN = re.compile(r"""\br["'].*CREATE DATABASE""")
+
+
+@dataclass(frozen=True)
+class Maker:
+    """A file that makes a PostgreSQL database, and the names it gives (a name that is a variable
+    holds `{` or `%`)."""
+
+    path: str
+    names: tuple[str, ...]
+    text: str
+
+
+def census(root: Path) -> list[Maker]:
+    """Every file under `root` that sends `CREATE DATABASE` to PostgreSQL, found by reading the files
+    (not a list). Another engine's (a statement with `ENGINE` or `ON CLUSTER` near it, or in a path
+    that names ClickHouse) and a pattern the code reads are not makers."""
+    found: list[Maker] = []
+    for folder, directories, files in os.walk(root):
+        directories[:] = sorted(d for d in directories if d not in CENSUS_SKIPS)
+        for name in sorted(files):
+            path = Path(folder) / name
+            if path.suffix not in CENSUS_SUFFIXES or "clickhouse" in str(path).lower():
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if "CREATE DATABASE" not in text:
+                continue
+            lines = text.splitlines()
+            names = []
+            for number, line in enumerate(lines):
+                near = "\n".join(lines[max(0, number - 1) : number + 3])
+                code = line.split("  #")[0]  # a comment is prose, not a statement
+                if code.lstrip().startswith("#") or A_PATTERN.search(code):
+                    continue
+                if ANOTHER_ENGINE.search(near):
+                    continue
+                names += [m.group(1).strip('"') for m in MAKES_A_DATABASE.finditer(code)]
+            if names:
+                found.append(Maker(str(path.relative_to(root)), tuple(names), text))
+    return found
+
+
+def census_faults(makers: list[Maker]) -> list[str]:
+    """What is missing from each maker's own text: the revoke, the grant that keeps the login its
+    connection, and, for a database named by a literal, a closing for that name."""
+    faults = []
+    for maker in makers:
+        if not THE_REVOKE.search(maker.text):
+            faults.append(
+                f"{maker.path} makes {maker.names} and never takes CONNECT and TEMPORARY from PUBLIC"
+            )
+        if "GRANT CONNECT ON DATABASE" not in maker.text:
+            faults.append(f"{maker.path} makes {maker.names} and grants CONNECT to no one by name")
+        for name in maker.names:
+            if "{" not in name and "%" not in name and f'name="{name}"' not in maker.text:
+                faults.append(f"{maker.path}: the database {name} is made and closed nowhere")
+    return faults
+
+
+def test_the_census_finds_the_databases_the_code_makes_and_each_is_closed_to_public() -> None:
+    makers = census(CORE)
+    found = {m.path: set(m.names) for m in makers}
+    # The census can see: it reaches each place the deployment is known to make one (a blind census
+    # would also report no fault).
+    assert {"keycloak", "litellm"} <= found.get("harness/render.py", set()), found
+    assert "deploy/superset/osprey_entrypoint.py" in found, found
+    assert "harness/restore.py" in found, found
+    assert census_faults(makers) == [], census_faults(makers)
+
+
+def plant_tree(root: Path, files: dict[str, str]) -> list[Maker]:
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8")
+    return census(root)
+
+
+def test_the_census_sees_a_database_made_without_the_revokes(tmp_path: Path) -> None:
+    """Rule 15: each plant is the real file's text with one thing taken out, or a new maker in the shape
+    the code writes (an f-string through a cursor; a step's `SELECT 'CREATE DATABASE ...'`)."""
+    entry = ENTRYPOINT.read_text(encoding="utf-8")
+    render = RENDER.read_text(encoding="utf-8")
+    restore = RESTORE.read_text(encoding="utf-8")
+    assert THE_REVOKE.search(entry), "the entrypoint holds no revoke to take out"
+    assert 'name="keycloak"' in render
+    planted = {
+        "entrypoint without its revoke": {
+            "deploy/osprey_entrypoint.py": THE_REVOKE.sub("SELECT 1", entry)
+        },
+        "restore without its revoke": {"harness/restore.py": THE_REVOKE.sub("SELECT 1", restore)},
+        "render with Keycloak's closing gone": {
+            "harness/render.py": render.replace('name="keycloak"', 'name="kc"')
+        },
+        "a new maker": {
+            "services/new/make.py": "cur.execute(f'CREATE DATABASE \"{name}\"')\n",
+        },
+        "a new step": {
+            "harness/steps.py": "SQL = \"SELECT 'CREATE DATABASE extra OWNER extra'\"\n",
+        },
+    }
+    for what, files in planted.items():
+        root = tmp_path / what.replace(" ", "-")
+        assert census_faults(plant_tree(root, files)), f"{what}: the census is blind to it"
+    # And what is not a maker is none: another engine's, a pattern the code reads.
+    quiet = plant_tree(
+        tmp_path / "quiet",
+        {
+            "a/clickhouse_schema.py": 'sql = "CREATE DATABASE IF NOT EXISTS x"  # ClickHouse\n',
+            "b/rewrite.py": 'import re\nre.sub(r"(SELECT \'CREATE DATABASE (\\w+)\')", "", a)\n',
+        },
+    )
+    assert quiet == []
+
+
+def load_entrypoint(*, replace: tuple[str, str] | None = None) -> types.ModuleType:
+    """Superset's entrypoint as a module (it reads nothing and connects to nothing on import), with one
+    piece of its text replaced when a case plants a fault."""
+    text = ENTRYPOINT.read_text(encoding="utf-8")
+    if replace is not None:
+        assert replace[0] in text, f"the entrypoint does not hold {replace[0]!r}"
+        text = text.replace(*replace)
+    module = types.ModuleType("osprey_entrypoint_under_test")
+    exec(compile(text, str(ENTRYPOINT), "exec"), module.__dict__)  # noqa: S102
+    return module
+
+
+class Cursor:
+    """What the entrypoint's psycopg2 cursor does (`execute`, `fetchone`), over an asyncpg connection
+    to the private server: PostgreSQL's own refusals reach the caller as exceptions, as psycopg2's do."""
+
+    def __init__(self, loop: asyncio.AbstractEventLoop, conn: Any) -> None:
+        self.loop, self.conn, self.rows = loop, conn, []
+
+    def execute(self, sql: str) -> None:
+        self.rows = self.loop.run_until_complete(self.conn.fetch(sql))
+
+    def fetchone(self) -> Any:
+        return self.rows[0]
+
+
+def run_entrypoint_closing(
+    cluster: Cluster, module: types.ModuleType, database: str, *, login: str | None = None
+) -> None:
+    """The entrypoint's closing run on the private server, as `login` (the step's by default), the way
+    the entrypoint runs it: connected to the Conduit's database."""
+    loop = asyncio.new_event_loop()
+    try:
+        user = login or cluster.step_login
+        password = cluster.superuser_password if user == "postgres" else cluster.step_password
+        conn = loop.run_until_complete(cluster.connect(user, password, CONDUIT_DATABASE))
+        try:
+            module.close_to_public(Cursor(loop, conn), database)
+        finally:
+            loop.run_until_complete(conn.close())
+    finally:
+        loop.close()
+
+
+def make_superset_database(cluster: Cluster, name: str = "superset") -> None:
+    """What the entrypoint does first: the step's own login makes the metadata database."""
+
+    async def make() -> None:
+        conn = await cluster.connect(cluster.step_login, cluster.step_password, CONDUIT_DATABASE)
+        try:
+            await conn.execute(f'CREATE DATABASE "{name}"')
+        finally:
+            await conn.close()
+
+    asyncio.run(make())
+
+
+@pytest.fixture(scope="module")
+def superset_database(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str], keycloak_database: Step
+) -> str:
+    """The metadata database made, and the entrypoint's closing run on it twice (it runs at every
+    start of Superset)."""
+    make_superset_database(cluster)
+    module = load_entrypoint()
+    run_entrypoint_closing(cluster, module, "superset")
+    run_entrypoint_closing(cluster, module, "superset")
+    return "superset"
+
+
+def test_the_reader_and_every_other_role_cannot_log_in_to_the_superset_database(
+    cluster: Cluster,
+    step: Step,
+    keycloak_database: Step,
+    superset_database: str,
+) -> None:
+    for user, password in (
+        (ROLE, step.reader_password),
+        ("litellm", step.db_password),
+        ("keycloak", keycloak_database.keycloak_password),
+        (MART_READER, cluster.mart_password),
+    ):
+        with pytest.raises(REFUSED):
+            as_role(cluster, user, password, superset_database)
+
+
+def test_the_reader_cannot_make_a_temporary_table_in_the_superset_database_and_superset_still_works(
+    cluster: Cluster, step: Step, superset_database: str
+) -> None:
+    # TEMPORARY is the second door: a role that cannot connect cannot reach it, so it is shown on the
+    # catalogue too (PUBLIC holds neither), and the login Superset connects as keeps both.
+    async def read() -> list[str]:
+        conn = await cluster.connect("postgres", cluster.superuser_password, "postgres")
+        try:
+            rows = await conn.fetch(
+                "SELECT a.privilege_type FROM pg_database d, "
+                "aclexplode(COALESCE(d.datacl, acldefault('d', d.datdba))) a "
+                "WHERE d.datname = $1 AND a.grantee = 0",
+                superset_database,
+            )
+            return sorted(r["privilege_type"] for r in rows)
+        finally:
+            await conn.close()
+
+    assert asyncio.run(read()) == []
+    assert as_role(
+        cluster, cluster.step_login, cluster.step_password, superset_database,
+        "CREATE TEMP TABLE planted (x int)",
+    ) == []  # fmt: skip
+    assert as_role(
+        cluster, cluster.step_login, cluster.step_password, superset_database, "SELECT 1"
+    )
+
+
+def test_the_entrypoints_closing_says_nothing_when_it_succeeds(
+    cluster: Cluster, superset_database: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_entrypoint_closing(cluster, load_entrypoint(), superset_database)
+    seen = capsys.readouterr()
+    assert "could not" not in seen.out + seen.err, seen
+
+
+@pytest.mark.parametrize("probe", ["connect", "temporary"])
+def test_the_entrypoints_revoke_is_what_closes_its_door(
+    probe: str, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Rule 15, on a real PostgreSQL: the entrypoint with its revoke taken out (its text, as written)
+    lets the reader connect to the metadata database; and the revoke alone is what takes TEMPORARY."""
+    with (
+        server_first(server_bins()[0]),
+        running_postgres(tmp_path_factory.mktemp("ad1c-superset-plant")) as running,
+    ):
+        planted = Cluster(running, "superuser")
+        planted.start()
+        gateway = Step(planted)
+        assert gateway.run().returncode == 0
+        make_superset_database(planted)
+        revoke = THE_REVOKE.search(ENTRYPOINT.read_text(encoding="utf-8"))
+        assert revoke is not None
+        run_entrypoint_closing(
+            planted, load_entrypoint(replace=(revoke.group(0), "SELECT 1")), "superset"
+        )
+        sql = "SELECT 1" if probe == "connect" else "CREATE TEMP TABLE planted (x int)"
+        try:
+            as_role(planted, MART_READER, planted.mart_password, "superset", sql)
+        except REFUSED:
+            pytest.fail(
+                "a role was refused with the revoke taken out: the probe cannot see its absence"
+            )
+
+
+def test_a_login_that_may_not_close_the_superset_database_says_so_in_words(
+    tmp_path_factory: pytest.TempPathFactory, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A managed server's login that does not own the database cannot revoke from PUBLIC: the closing
+    says so on the error output, naming the database, and raises nothing (Superset still starts)."""
+    with running_postgres(tmp_path_factory.mktemp("ad1c-superset-refusal")) as running:
+        planted = Cluster(running, "managed")
+        planted.start()
+
+        async def other_owner() -> None:
+            conn = await planted.connect("postgres", planted.superuser_password, "postgres")
+            try:
+                await conn.execute('CREATE DATABASE "superset"')
+            finally:
+                await conn.close()
+
+        asyncio.run(other_owner())
+        run_entrypoint_closing(planted, load_entrypoint(), "superset")
+        seen = capsys.readouterr()
+        words = seen.out + seen.err
+        assert (
+            "superset" in words and "could not take CONNECT and TEMPORARY from PUBLIC" in words
+        ), words
+        assert planted.managed_password not in words and planted.superuser_password not in words
+
+
+# The restore makes a database too (`harness/restore.py`: every database of the backed-up server, made
+# empty before its dump is loaded). It closes what it makes the same way, and the next `up` grants the
+# services by name again.
+
+
+def restore_closing_run(cluster: Cluster, database: str) -> subprocess.CompletedProcess[str]:
+    """The command `restore` sends, run with `psql` as the step's login on the private server."""
+    from harness import restore
+
+    command = restore.public_closing_command(database)
+    return subprocess.run(  # noqa: S603
+        [
+            str(cluster.bin / "psql"), "-h", cluster.host, "-p", str(cluster.port),
+            "-U", cluster.step_login, "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-Atc", command,
+        ],
+        capture_output=True, text=True, check=False,
+        env={"PATH": os.environ["PATH"], "PGPASSWORD": cluster.step_password},
+    )  # fmt: skip
+
+
+def test_a_database_the_restore_makes_is_closed_and_its_own_role_keeps_its_connection(
+    cluster: Cluster, step: Step, keycloak_database: Step, gateway_database: dict[str, str]
+) -> None:
+    made = f"restored_{secrets.token_hex(3)}"
+
+    async def make() -> None:
+        conn = await cluster.connect(cluster.step_login, cluster.step_password, CONDUIT_DATABASE)
+        try:
+            await conn.execute(f'CREATE DATABASE "{made}"')
+            await conn.execute(f"CREATE ROLE {made} LOGIN PASSWORD 'p-{made}'")
+        finally:
+            await conn.close()
+
+    asyncio.run(make())
+    done = restore_closing_run(cluster, made)
+    assert done.returncode == 0, done.stderr
+    with pytest.raises(REFUSED):
+        as_role(cluster, ROLE, step.reader_password, made)
+    with pytest.raises(REFUSED):
+        as_role(cluster, MART_READER, cluster.mart_password, made)
+    assert as_role(cluster, made, f"p-{made}", made)  # a role of the database's own name
+    assert as_role(cluster, cluster.step_login, cluster.step_password, made)
+
+
+def test_the_restores_revoke_is_what_closes_its_door(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from harness import restore
+
+    real = restore.public_closing_command
+    revoke = THE_REVOKE.search(real("x"))
+    assert revoke is not None
+    made = f"plant_{secrets.token_hex(3)}"
+
+    async def make() -> None:
+        conn = await cluster.connect(cluster.step_login, cluster.step_password, CONDUIT_DATABASE)
+        try:
+            await conn.execute(f'CREATE DATABASE "{made}"')
+        finally:
+            await conn.close()
+
+    asyncio.run(make())
+    monkeypatch.setattr(
+        restore,
+        "public_closing_command",
+        lambda d: real(d).replace(revoke.group(0).replace("x", d), "SELECT 1"),
+    )
+    assert restore_closing_run(cluster, made).returncode == 0
+    try:
+        as_role(cluster, MART_READER, cluster.mart_password, made)
+    except REFUSED:
+        pytest.fail("the revoke was taken out and the role was refused: the probe cannot see it")
+
+
+def test_the_restore_closes_each_database_it_makes_before_loading_its_dump(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """In the order the restore runs them, with `psql` faked (the real command is run above): made,
+    closed, the catalogue asked, then loaded. A refusal of the closing is said in words and stops
+    nothing; the dump is loaded."""
+    from harness import restore
+
+    out = tmp_path / "deploy" / "local-lite"
+    out.mkdir(parents=True)
+    (out / "compose.yaml").write_text("services: {}\n", encoding="utf-8")
+    (out / "deployment.env").write_text(
+        "POSTGRES_USER=osprey\nPOSTGRES_DB=ospreyflow\n", encoding="utf-8"
+    )
+    order: list[str] = []
+    refuse = {"on": False}
+
+    def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+        if "-Atc" in command:
+            sql = command[-1]
+            if sql.startswith("select datname"):
+                return subprocess.CompletedProcess(command, 0, stdout="ospreyflow\n", stderr="")
+            if sql.startswith("CREATE DATABASE"):
+                order.append("made")
+            elif "REVOKE CONNECT" in sql:
+                order.append("closed")
+                if refuse["on"]:
+                    return subprocess.CompletedProcess(
+                        command, 1, stdout="", stderr="permission denied"
+                    )
+            elif sql.startswith("SELECT EXISTS"):
+                order.append("asked")
+                return subprocess.CompletedProcess(
+                    command, 0, stdout="t\n" if refuse["on"] else "f\n", stderr=""
+                )
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+        order.append("loaded")
+        return subprocess.CompletedProcess(command, 0, stdout=b"", stderr=b"")
+
+    monkeypatch.setattr(restore.subprocess, "run", run)
+    dump = tmp_path / "superset.sql"
+    dump.write_text("CREATE TABLE dashboards ();\n", encoding="utf-8")
+    restore.restore_postgres_all(out / "compose.yaml", [dump], None)
+    assert order == ["made", "closed", "asked", "loaded"], order
+    assert "could not take" not in capsys.readouterr().err
+    order.clear()
+    refuse["on"] = True
+    restore.restore_postgres_all(out / "compose.yaml", [dump], None)
+    assert order == ["made", "closed", "asked", "loaded"], order
+    words = capsys.readouterr().err
+    assert "superset" in words and "could not take CONNECT and TEMPORARY from PUBLIC" in words, (
+        words
+    )
+
+
+# --- row 2: the EXECUTE closing's refusal words, and the step's own login's default privileges --------
+
+THE_WORDS = (
+    "could not take",
+    "could not set the default privileges",
+    "does not exist on this server",
+)
+FUNCTIONS_WORDS = "could not take EXECUTE on the functions"
+DEFAULTS_WORDS = "could not set the default privileges"
+LOGIN_DEFAULTS = "ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;"
+GATEWAY_DEFAULTS = (
+    "ALTER DEFAULT PRIVILEGES FOR ROLE litellm REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;"
+)
+READER_DEFAULTS = (
+    f"ALTER DEFAULT PRIVILEGES FOR ROLE litellm REVOKE EXECUTE ON FUNCTIONS FROM {ROLE};"
+)
+
+
+def the_words_in(output: str) -> list[str]:
+    return [w for w in THE_WORDS if w in output]
+
+
+def test_a_function_the_login_may_not_take_execute_on_is_said_in_words(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """A function the server's superuser made in the gateway's database: PUBLIC holds EXECUTE on it and
+    the managed login, which does not own it, cannot take that away. The step says so, names the
+    database, exits 0 and the gateway's role still connects."""
+    with running_postgres(tmp_path_factory.mktemp("ad1c-functions-refusal")) as running:
+        planted = Cluster(running, "managed")
+        planted.start()
+        refused = Step(planted)
+        assert refused.run().returncode == 0
+
+        async def somebody_elses_function() -> None:
+            conn = await planted.connect("postgres", planted.superuser_password, "litellm")
+            try:
+                await conn.execute(
+                    "CREATE FUNCTION public.osprey_not_the_logins() RETURNS int LANGUAGE sql AS 'SELECT 1'"
+                )
+            finally:
+                await conn.close()
+
+        asyncio.run(somebody_elses_function())
+        done = refused.run()
+        assert done.returncode == 0, done.stderr
+        assert FUNCTIONS_WORDS in done.stderr and "litellm" in done.stderr, done.stderr
+        assert as_role(planted, "litellm", refused.db_password, "litellm")
+        for secret in (refused.reader_password, refused.db_password, planted.managed_password):
+            assert secret not in refused.output
+
+
+@pytest.mark.parametrize("statement", [GATEWAY_DEFAULTS, LOGIN_DEFAULTS])
+def test_default_privileges_a_login_may_not_set_are_said_in_words_once_each(
+    statement: str, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """The statement made one the database refuses (the same statement for a role the managed login is
+    no member of: `permission denied to change default privileges`): the words follow it, once, the
+    step exits 0 and the gateway's role connects. Red with that statement's `\\if :ERROR` block gone."""
+    with running_postgres(tmp_path_factory.mktemp("ad1c-defaults-refusal")) as running:
+        planted = Cluster(running, "managed")
+        planted.start()
+        refused = Step(planted)
+        assert statement in refused.script, statement
+        refused.script = refused.script.replace(
+            statement,
+            "ALTER DEFAULT PRIVILEGES FOR ROLE postgres REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;",
+        )
+        done = refused.run()
+        assert done.returncode == 0, done.stderr
+        assert done.stderr.count(DEFAULTS_WORDS) == 1, done.stderr
+        assert as_role(planted, "litellm", refused.db_password, "litellm")
+
+
+def test_a_default_privilege_of_the_steps_own_login_is_what_keeps_a_function_it_makes_from_the_reader(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str]
+) -> None:
+    """A function the step's own login makes **after** the step has run: PUBLIC would hold EXECUTE on it
+    (the PostgreSQL default); the reader is refused."""
+    name = f"osprey_by_the_login_{secrets.token_hex(3)}"
+
+    async def make() -> None:
+        conn = await cluster.connect(cluster.step_login, cluster.step_password, "litellm")
+        try:
+            await conn.execute(
+                f"CREATE FUNCTION public.{name}() RETURNS int LANGUAGE sql AS 'SELECT 1'"
+            )
+        finally:
+            await conn.close()
+
+    asyncio.run(make())
+    with pytest.raises(REFUSED):
+        as_role(cluster, ROLE, step.reader_password, "litellm", f"SELECT {name}()")
+    assert as_role(
+        cluster, cluster.step_login, cluster.step_password, "litellm", f"SELECT {name}()"
+    )
+
+
+def test_the_logins_default_privilege_is_what_closes_its_door(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Rule 15: the step without that one statement lets the reader run a function the login makes."""
+    for login in LOGINS:
+        with (
+            server_first(server_bins()[0]),
+            running_postgres(tmp_path_factory.mktemp("ad1c-login-defaults")) as running,
+        ):
+            planted = Cluster(running, login)
+            planted.start()
+            gateway = Step(planted)
+            assert LOGIN_DEFAULTS in gateway.script
+            gateway.script = gateway.script.replace(LOGIN_DEFAULTS, "SELECT 1;")
+            make_database(planted, gateway)
+
+            async def make() -> None:
+                conn = await planted.connect(planted.step_login, planted.step_password, "litellm")
+                try:
+                    await conn.execute(
+                        "CREATE FUNCTION public.osprey_by_the_login() RETURNS int LANGUAGE sql AS 'SELECT 1'"
+                    )
+                finally:
+                    await conn.close()
+
+            asyncio.run(make())
+            try:
+                as_role(
+                    planted,
+                    ROLE,
+                    gateway.reader_password,
+                    "litellm",
+                    "SELECT osprey_by_the_login()",
+                )
+            except REFUSED:
+                pytest.fail(
+                    f"{login}: refused with the statement taken out: the probe cannot see it"
+                )
+
+
+# --- row 3: the closing words are only ever true ----------------------------------------------------------
+
+
+def test_a_healthy_run_says_none_of_the_closing_words(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str], keycloak_database: Step
+) -> None:
+    """Every revoke succeeds (the bootstrap superuser, and the managed shape on a database it owns): the
+    step's output holds none of the words that say a revoke was refused, on the first run and the
+    rerun, for the gateway's step and Keycloak's."""
+    for each in (step, keycloak_database, step):
+        before = len(each.output)
+        done = each.run()
+        assert done.returncode == 0, done.stderr
+        assert the_words_in(each.output[before:]) == [], each.output[before:]
+
+
+HEALTHY_PLANTS = [
+    pytest.param(
+        "\\elif :db_open\n", "\\else\n", "a catalogue check replaced by `\\else`", id="else"
+    ),
+    pytest.param("\\elif :db_open\n", "\\elif true\n", "the db_open check dropped", id="no-check"),
+    pytest.param(
+        "\\if :functions_open\n", "\\if true\n", "the functions check dropped", id="functions"
+    ),
+]
+
+
+@pytest.mark.parametrize(("old", "new", "what"), HEALTHY_PLANTS)
+def test_the_healthy_run_check_sees_words_planted_into_the_steps_text(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str], old: str, new: str, what: str
+) -> None:
+    """Rule 15: the same healthy run, on the step with the check changed, prints the words: so the case
+    above is red for each change."""
+    planted = Step(cluster)
+    planted.db_password, planted.reader_password = step.db_password, step.reader_password
+    assert old in planted.script, f"{what}: the step does not hold {old!r}"
+    planted.script = planted.script.replace(old, new)
+    done = planted.run()
+    assert done.returncode == 0, done.stderr
+    assert the_words_in(planted.output) != [], f"{what}: the words did not appear on a healthy run"
