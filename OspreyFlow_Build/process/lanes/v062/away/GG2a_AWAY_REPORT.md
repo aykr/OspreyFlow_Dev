@@ -1,0 +1,167 @@
+# GG2a away round: report (25 November 2026, the server's build account, D246)
+
+Branch `away/GG2a` in `~/away-gg2a`, from `6d821f405` (main after PL7f merged). Nothing pushed or merged. Every test was run
+through `REPO=~/away-gg2a ~/osprey-d246/d246_ns.sh`, from `OspreyFlow_Core`. Worked from `slices/GG2a.md` (with the
+conductor's correction to item 4 and case 9), `RULINGS.md` of 25 November, `CLAUDE.md`, `spec/02` §1.1 and §5, and ADR-152
+I12/I13 as the brief quotes them.
+
+**Every figure below was taken on this server, `gpu-1` (AMD Ryzen 7 3700X, 16 CPUs), headless Chromium with software
+WebGL, inside `d246_ns.sh` (nice 19). None of them is a measurement of the owner's Mac, and none is CI.** No stack lease
+applies: the perf specs touch no dev stack. The load average is recorded with each run, because for much of the afternoon
+another account on this machine was running a heavy test load (five Python processes at ~75% CPU each, plus Node), which
+this round neither started nor could stop.
+
+## The outcome in one paragraph
+
+**The sweep meets the CI gate on Sigma 4. The first frame does not, reliably: under the machine's load it missed the
+30,000 ms gate in two runs of three** (28,961 / 33,989 / 36,488 ms; the workspace's Sigma 3 on the same machine, in the
+same minutes: 10,744 / 13,184 / 13,299 ms). Under ruling 5(a) the round stopped there: the gate was not loosened, the
+readiness signal was not weakened, and Sigma 4 was not tuned further to pass. Whether that counts as "CI misses the gate" is
+the owner's question (below): this is not CI, the machine was loaded, and the module's readiness signal is stricter than
+the workspace's. Every other case of the table is built and green, each shown red first by a planted fault.
+
+## A correction the owner should read first
+
+**The first Sigma 4 figures of this round were wrong, and the round nearly stopped on them.** Sigma 4 takes its settings in
+`options.settings`; Sigma 3 took them at the top level, and Sigma 4 ignores them there without a word. The module's first
+version passed `hideEdgesOnMove` (which `spec/02` §1.1 requires) at the top level, so the first five runs measured Sigma's
+defaults: links drawn while the camera moves, at **~10,065 ms a frame** (gate 3,000). Two diagnostic settings runs changed
+nothing for the same reason. `npm run typecheck` found it. With the settings where Sigma 4 reads them the sweep is
+**1,184 to 1,616 ms a frame**. The readiness case now reads `hideEdgesOnMove` and `renderLabels` back from the live
+renderer, so the same slip fails a test (rule 12). The invalid runs are listed below as invalid, not as figures.
+
+## The table
+
+| # | Case | State | Evidence |
+| --- | --- | --- | --- |
+| 1 | The readiness signal | **green; shown red** | The module sets `data-graph-state="ready"` (and a `graph-ready` mark) only after a frame drawn after mount *and* the next animation frame. The case waits on a never-matching selector first and expects a timeout, on every run. Red end to end: `PAGES_PERF_READY_SELECTOR` set to a never-matching selector → the first-frame case times out at 60 s. The case also checks 50,000 nodes and 250,000 links are in the drawn graph, the stage canvas has a size, and the settings read back |
+| 2 | First frame at 50k/250k | **red on this server (2 of 3)**; shown red | Gate 30,000 ms, the workspace's, unchanged. Three-run record below. Planted red: a 10,000 ms wait before `mountGraph` → 43,187 ms, red |
+| 3 | Pan and zoom sweep | **green (3 of 3)**; shown red | Gate 3,000 ms a frame, the workspace's sweep unchanged. Planted red: a 3,000 ms busy-wait in each `afterRender` → 7,800 ms a frame, red |
+| 4 | Expansion of 500 nodes | **timed and recorded; no gate** | 10,749 to 16,290 ms on this server. The workspace's CI gate has no expansion figure, so question 2(a) gives none; §5's 800 ms is for the owner's Mac |
+| 5 | The shared package | **green; shown red** | `version_isolation_check.mjs` PASS: `apps/pages sigma@4.0.6`, `packages/glass-shared (no drawing library)`. Four new cases in `tests/glass_trees/test_version_isolation_check.py`, including a planted `import Sigma from "sigma"` in the shared package beside the budget page → red. Removing the check's shared-package rule makes that test fail |
+| 6 | The page service's bundles | **green; shown red** | `DRAWING_MODULES = { graph: ["sigma"] }` in `apps/pages/scripts/assets.mjs`; `ALLOWED_DRAWING` (the page bundles') stays `[]`. Seven new cases in `bundleRules.test.ts`. Three plants at the build's own code, each red: the page rules inheriting `sigma`; the allowance widened past what the module imports; the production build picking up the module's folder |
+| 7 | No React | **green; shown red** | `no_react_check.mjs` PASS with the module and Sigma 4's installed packages in. A planted `react` import in the real `modules/graph/index.ts` → red |
+| 8 | Not served in production | **green; shown red** | `apps/pages/test/server/budgetPageNotServed.test.ts`: in neither route list (`server/pageList.ts`, `tree-govuk/routes.yaml`). The real `build.mjs` writes no file of it and no Sigma. The app on that build answers 404 for the module's real hashed file. Red: the module copied into the build by `build.mjs` → the app served it (200), and the manifest test failed; a `/perf/budget` route in `routes.yaml` → red. In `test_pages_setting.py`: no render (every shape × brand, off and on) has a route or a file naming it; a route planted where the renderer writes routes → red |
+| 9 | The licence | **green; shown red** | `make licence-check`'s three commands pass (Node half: 446 packages, all allowed). New `tests/licence_check/drawing_libraries.test.mjs` (`make licence-check` already runs every `*.test.mjs` there): `sigma@4.0.6` (the nested copy) and `graphology@0.26.0` are in `license-checker`'s report and allowed, with what Sigma 4 brings (`events`, `graphology-utils`, MIT). Red: the installed `sigma@4.0.6` set to declare `GPL-3.0` → the gate failed naming it, and so did the test. `spec/02`'s library table names Sigma 4.0.6 and graphology 0.26.0 and their licences. No licence-register row (the correction) |
+
+**On "red first".** For cases 5 to 9 I wrote the code first and the tests after it. Each test was then shown red by a planted
+fault at the real call site (rule 15) and restored. None was seen red before the code existed. Cases 1 to 3 were shown red
+the same way.
+
+## The figures
+
+### The three-run record (13:39 to 13:51 UTC; load 21 to 27 on 16 CPUs; the other account's load running throughout)
+
+| Run | Load at start | First frame (ms, gate 30,000) | Sweep (ms a frame, gate 3,000) | Expansion 500 (ms) |
+| --- | --- | --- | --- | --- |
+| Sigma 4, budget page, 1 | 20.9 | 28,961 | 1,228.1 (8 frames) | 12,494.9 |
+| Sigma 4, budget page, 2 | 26.8 | **33,989** ✘ | 1,184.5 (9 frames) | 16,289.8 |
+| Sigma 4, budget page, 3 | 26.3 | **36,488** ✘ | 1,538.4 (9 frames) | 10,749.3 |
+| Sigma 3, workspace `perf.spec.ts`, 1 | 25.1 | 10,744 | 1,319.7 (8 frames) | none |
+| Sigma 3, workspace `perf.spec.ts`, 2 | 23.3 | 13,184 | 1,414.3 (8 frames) | none |
+| Sigma 3, workspace `perf.spec.ts`, 3 | 19.5 | 13,299 | 1,459.8 (8 frames) | none |
+
+Single runs before it: 13:33 (load about 4 to 20, rising), Sigma 4: first frame 25,756, sweep 1,616.4 (8 frames), expansion
+14,891.9. about 13:18, Sigma 3 workspace (load not recorded; 3.96 at 13:11): first frame 10,965, sweep 1,909.8 (9 frames).
+
+QUIET_RERUN_PLACEHOLDER
+
+### What the two first-frame figures mean, and do not
+
+- **The two signals are not the same event.** The workspace's `readyAt` is set when `canvas.sigma-nodes` *exists*
+  (`apps/workspace/perf/harness.tsx`). The budget page's is set after a frame has been *drawn* after mount, plus one
+  scheduled render more, plus the next animation frame (the module's header says why: Sigma 4.0.6 draws its first frame
+  synchronously inside its constructor, so the module waits for the next one). The budget page's figure therefore includes
+  drawing that the workspace's does not. I left it that way: the brief asks for a readiness signal shown red, not for one
+  matched to the workspace's, and making it earlier would be a choice that moves a figure towards its gate. **Owner's question 2.**
+- **The machine was loaded.** All six record runs ran at load 19 to 27 on 16 CPUs. The single Sigma 4 run started at a
+  lower load read 25,756 ms; the record's first run 28,961.
+- The sweep is the risk the 20 October attempt found (9,357 ms a frame in CI, React workspace on Sigma 4). It does not
+  recur here: the budget page sweeps as fast as the workspace's Sigma 3 or faster, on the same machine and in the same minutes.
+
+### Invalid runs (Sigma 4's settings ignored; kept for the record, not figures)
+
+13:09 to 13:22 UTC: sweep 10,120.5, 10,065.4, 10,174.2, 10,179.1, 10,128.5, 10,060.6, 10,086.9 ms a frame (2 or 3 frames
+in 20 s); first frame 24,395 and 24,221 ms; expansion 10,969.3 and 10,769.8 ms. The CPU profile of one of them showed 40 s
+of 40 sampled in native code, not JavaScript; Chromium logged "GPU stall due to ReadPixels".
+
+## What was built
+
+- `packages/glass-shared/src/perf/fixture.ts`: the workspace's generator, moved (`git mv`; ruling 3(a)), plus
+  `generateExpansion(count)` for case 4. The workspace's `perf/harness.tsx`, `perf/perf.spec.ts` and
+  `MatrixView.budget.test.tsx` import it from there.
+- `apps/pages/modules/graph/index.ts`: `mountGraph(container, { nodes, edges }, { channels, settings })`. Sigma 4.0.6 and
+  graphology, no React. Colours read from the `--ch-*` and `--border` tokens; no colour literal. The workspace canvas's own
+  scatter, `hideEdgesOnMove`, and labels as the workspace draws them. The ready signal.
+- `apps/pages/scripts/assets.mjs`: `DRAWING_MODULES` and `buildDrawingModule({ name, outDir, modulesDir, minify })`.
+  `buildAssets` is unchanged in what it builds (it never reads a folder of `modules/`).
+- `apps/pages/test/perf/{graph.spec.ts,playwright.config.ts}` and `npm run test:perf --workspace apps/pages`. The spec builds
+  the module, the real stylesheet and the fixture to a scratch folder and serves them by request interception (no port).
+  Planted faults and diagnosis knobs are environment variables, unset in a gate run: `PAGES_PERF_READY_SELECTOR`,
+  `PAGES_PERF_PLANT_FIRST_FRAME_MS`, `PAGES_PERF_PLANT_STALL_MS`, `PAGES_PERF_RECORD`, `PAGES_PERF_PROFILE`,
+  `PAGES_PERF_CONSOLE`, `PAGES_PERF_SIGMA_SETTINGS`.
+- `apps/pages/package.json`: `sigma` `4.0.6` and `graphology` `0.26.0`, exact, as **development** dependencies. The image's
+  run-time stage installs without them; the module is bundled only for the perf harness. The newest Sigma 4.x at least 14
+  days old on 25 November was 4.0.6 (published 10 November; 4.0.x after it: none). npm installs it nested at
+  `apps/pages/node_modules/sigma`, beside the workspace's Sigma 3.
+- Tests: `bundleRules.test.ts` (7 new), `budgetPageNotServed.test.ts` (new, 4), `test_version_isolation_check.py` (4 new),
+  `test_no_react_check.py` (2 new), `test_pages_setting.py` (3 new, 18 cases), `drawing_libraries.test.mjs` (new, 5).
+- `spec/02`'s library table: Sigma 4.0.6 and graphology 0.26.0, MIT.
+
+**Files this round may not edit, written as diffs here (each checked with `git apply --check`):**
+`GG2a_CORE_MAKEFILE.diff` (a `pages-perf` target, "run by its own target"; also add it to `.PHONY`), `GG2a_CI_YML.diff`
+(the spec in the CI job that already installs Chromium), `GG2a_06_DECISIONS.diff` (ADR-152's R4 bullet: the fixture's new
+place). Rule 15: the spec has been shown red, but **its first CI run is itself the figure ruling 5(a) is about**, so whether
+to wire it before or after the owner's answer to question 1 is his choice.
+
+## The checks (frozen in the brief), last run
+
+| Check | State |
+| --- | --- |
+| The pages workspace tests | 890 of 890 pass with `TMPDIR` outside a dot-named folder (see finding 1); 2 fail inside the wrapper's own `TMPDIR` |
+| `glass-shared` tests | pass (6) |
+| lint (`eslint .`) | pass |
+| typecheck (`tsc --noEmit`) | pass |
+| `no_react_check.mjs` | PASS (293 packages, 223 source files) |
+| `version_isolation_check.mjs` | PASS |
+| `test_no_react_check.py` | 32 pass |
+| `test_version_isolation_check.py` | 61 pass |
+| `test_pages_foundation.py` | 35 pass |
+| `test_pages_setting.py` | 542 pass |
+| `licence-check` (Python half, Node half, proofs) | all three pass |
+| `design_check`, `colour_drift_check` | pass |
+| `doc_citations_check`, `test_file_coverage_check` (not in the brief's list, run because files moved) | pass |
+| The new perf spec (`npm run test:perf --workspace apps/pages`) | first frame red 2 of 3 under load; the rest green |
+| The workspace's `MatrixView.budget.test.tsx` (it imports the moved fixture) | BUDGET_RERUN_PLACEHOLDER |
+
+## Findings outside the slice
+
+1. **`d246_ns.sh`'s `TMPDIR` is under a dot-named folder** (`~/.cache/osprey-d246-run.*/tmp`), and two of the pages' own
+   rule-15 probes go red there: `assetsTraversal.test.ts` "the probe is red against a route that filters by type and hash
+   and nothing else", and `foundation.test.ts` "the traversal probe is red against a route that joins the decoded path".
+   Their deliberately weak routes refuse a dot-named path anyway, so the probe finds no leak. With `TMPDIR` outside it,
+   both pass (32 of 32 in those files, 890 of 890 in all). The fault is in the environment, not in the code or the tests.
+   Whoever owns the wrapper may want to move its run folder.
+2. The workspace's perf spec refuses to start in a linked worktree without `OSPREY_PORTS_SLOT`. Inside the wrapper's own
+   network namespace slot 0 cannot meet another run, so I set it to 0.
+3. `spec/06` line 1541 cites `apps/workspace/perf/fixture.ts:10`, a dated audit record of the file as it was. I left it.
+
+## What is left
+
+- **The owner's Mac:** §5's own numbers (first frame under 2.5 s, 60 fps pan and zoom, a 500-node expansion under 800 ms),
+  measured with `npm run test:perf --workspace apps/pages` and `PAGES_PERF_RECORD=<file>` (each line carries the machine).
+- Wiring the spec into `make ci` and CI (the two diffs), when the owner says.
+- If the owner rules the first frame a miss: ruling 5(a)'s fall-back to Sigma 3. The module's API and every case but the
+  pin are version-agnostic; `DRAWING_MODULES`, the pin and `spec/02`'s row would change.
+- Round 1 at home merges `away/GG2a` (the owner's one exception).
+
+## Questions for the owner
+
+1. **Does a first-frame miss on this loaded server count as "CI misses the gate" (ruling 5(a))?** Two of three record runs
+   were over 30,000 ms (33,989 and 36,488) at load 21 to 27 on 16 CPUs; the sweep passed 3 of 3. Real CI was not run: the
+   round may not push. The answer decides between carrying on (WS4 later) and the fall-back to Sigma 3.
+2. **Which event should the budget page's first frame end on?** Today, after a drawn frame plus one more render and the
+   next animation frame: stricter than the workspace's `readyAt` (the canvas element existing). Matching the workspace's
+   moment would move the figure towards the gate, so I did not choose it for you.
+3. **Case 4 has no gate in CI** (question 2(a) takes the workspace's CI gate, which has no expansion figure). Recorded only.
+   Should CI have one, or does the Mac's 800 ms stand alone?
