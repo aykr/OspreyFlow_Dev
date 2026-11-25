@@ -56,35 +56,28 @@ two shapes' configurations. The real-database cases glob the machine's PostgreSQ
 from __future__ import annotations
 
 import asyncio
-import glob
-import hashlib
-import importlib
-import os
 import re
 import secrets
-import shutil
-import subprocess
-import tempfile
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
+import asyncpg
 import pytest
 import yaml
 from harness.apply import _env_pairs, gateway_secret_lines, keep_existing_secrets
 from harness.render import _GATEWAY_DATABASE_SQL, GATEWAY_DB_PASSWORD
+from tests.gateway_reader_database import (
+    LOGINS,
+    TABLE,
+    Cluster,
+    Step,
+    gateway_database as make_database,
+)
+from tests.private_postgres import running_postgres
 from tools import reference_render as ref
-
-# `asyncpg` is imported by name at run time, not with an `import` statement: the coverage gate
-# (`tools/test_file_coverage_check.py`) classes a file that imports it as needing a live shared
-# service, and this file needs none (its database is a fake, or a private throwaway cluster that
-# `initdb` makes in a temporary folder and the test removes). Only the error classes and one
-# connect call are used.
-asyncpg: Any = importlib.import_module("asyncpg")
 
 VARIABLE = "OSPREY_LITELLM_TOKENS_READ_PASSWORD"
 ROLE = "litellm_token_reader"
-TABLE = "LiteLLM_VerificationToken"
 #: The services given the password: the Conduit (whole env file) and the database step that makes
 #: the role. Nothing else, on any shape.
 GIVEN = {"api", "litellm-db"}
@@ -281,132 +274,63 @@ def test_a_wider_grant_is_seen(planted: str) -> None:
     assert grant_faults(_GATEWAY_DATABASE_SQL + planted + "\n"), planted
 
 
+# --- the step names no attribute a login that is not a superuser may not set ----------------------
+
+#: What PostgreSQL refuses to a login that is not a superuser, even when the attribute is turned
+#: *off* in an `ALTER ROLE` (a managed server's login is not one; `harness/cloud_platform`,
+#: `_grant_what_it_owns`): `SUPERUSER`, `REPLICATION` and `BYPASSRLS` are named only by a superuser
+#: (PostgreSQL 16: only by a role that holds them), and `CREATEDB` and `CREATEROLE` only by a login
+#: that holds them. A new role has none of them by default, so the step names none.
+FORBIDDEN_ATTRIBUTES = re.compile(
+    r"\b(NO)?(SUPERUSER|REPLICATION|BYPASSRLS|CREATEDB|CREATEROLE|INHERIT)\b", re.IGNORECASE
+)
+
+
+def role_attribute_faults(sql: str) -> list[str]:
+    """Every `CREATE ROLE`/`ALTER ROLE` of the SQL (the text a `\\gexec` sends included) that names an
+    attribute a managed server's login may not set, read from the SQL the step runs."""
+    faults: list[str] = []
+    for line in sql.splitlines():
+        if re.search(r"\b(CREATE|ALTER)\s+ROLE\b", line, re.IGNORECASE):
+            for found in FORBIDDEN_ATTRIBUTES.finditer(line):
+                faults.append(f"{line.strip()} names {found.group(0)}")
+    return faults
+
+
+def test_the_step_names_no_attribute_a_managed_login_may_not_set() -> None:
+    assert role_attribute_faults(_GATEWAY_DATABASE_SQL) == []
+    # The role is still made, with a login and the read-only default, and its password still set
+    # from the environment by psql's own quoting.
+    assert f"CREATE ROLE {ROLE} LOGIN" in _GATEWAY_DATABASE_SQL
+    assert f"ALTER ROLE {ROLE} PASSWORD :'rpw'" in _GATEWAY_DATABASE_SQL
+
+
+@pytest.mark.parametrize(
+    "planted",
+    [
+        f"ALTER ROLE {ROLE} WITH LOGIN NOSUPERUSER NOCREATEDB PASSWORD :'rpw';",
+        f"ALTER ROLE {ROLE} NOREPLICATION;",
+        f"ALTER ROLE {ROLE} WITH NOBYPASSRLS;",
+        f"ALTER ROLE {ROLE} NOINHERIT;",
+        f"SELECT 'CREATE ROLE {ROLE} LOGIN NOCREATEROLE' WHERE true\\gexec",
+    ],
+)
+def test_an_attribute_a_managed_login_may_not_set_is_seen(planted: str) -> None:
+    """Rule 15: planted in the shape the SQL has, one statement to a line."""
+    assert role_attribute_faults(_GATEWAY_DATABASE_SQL + planted + "\n"), planted
+
+
 # --- the database's own refusals, on a real PostgreSQL ---------------------------------------------
 
 
-def _initdbs() -> list[Path | None]:
-    """Every PostgreSQL server the machine has (each distinct `initdb`), so the refusals are shown
-    on each version found (the pinned image is 16.4; the Mac has older ones, on which a role may
-    create in `public` unless the step takes that away). `[None]` when there is none."""
-    found: dict[Path, Path] = {}
-    for pattern in (
-        "/opt/homebrew/opt/postgresql@*/bin/initdb",
-        "/usr/lib/postgresql/*/bin/initdb",
-        shutil.which("initdb") or "",
-    ):
-        for hit in sorted(glob.glob(pattern)) if pattern else []:
-            found.setdefault(Path(hit).resolve(), Path(hit))
-    return list(found.values()) or [None]
-
-
-class Cluster:
-    """A throwaway PostgreSQL: a data folder of its own, a socket and no TCP port."""
-
-    def __init__(self, bin_dir: Path, root: Path) -> None:
-        self.bin = bin_dir
-        self.root = root
-        self.sockets = root / "s"
-        self.data = root / "d"
-        self.superuser_password = secrets.token_urlsafe(16)
-
-    def run(self, program: str, *args: str, **kw: Any) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(  # noqa: S603
-            [str(self.bin / program), *args], capture_output=True, text=True, check=False, **kw
-        )
-
-    def start(self) -> None:
-        self.sockets.mkdir(parents=True)
-        pwfile = self.root / "pw"
-        pwfile.write_text(self.superuser_password)
-        made = self.run(
-            "initdb", "-D", str(self.data), "-U", "postgres", "-E", "UTF8", "--no-sync",
-            "--auth=scram-sha-256", f"--pwfile={pwfile}",
-        )  # fmt: skip
-        assert made.returncode == 0, made.stderr
-        options = (
-            f"-c listen_addresses='' -c unix_socket_directories={self.sockets} "
-            "-c port=5432 -c fsync=off -c max_connections=20"
-        )
-        up = self.run("pg_ctl", "-D", str(self.data), "-o", options, "-w", "-l",
-                      str(self.root / "log"), "start")  # fmt: skip
-        assert up.returncode == 0, up.stderr + up.stdout
-
-    def stop(self) -> None:
-        self.run("pg_ctl", "-D", str(self.data), "-m", "immediate", "stop")
-
-    def connect(self, user: str, password: str, database: str, **settings: str) -> Any:
-        return asyncpg.connect(
-            host=str(self.sockets),
-            port=5432,
-            user=user,
-            password=password,
-            database=database,
-            server_settings=settings or None,
-            timeout=10,
-        )
-
-
-@pytest.fixture(
-    scope="module",
-    params=_initdbs(),
-    ids=lambda p: "no-postgres" if p is None else p.resolve().parent.parent.name,
-)
-def cluster(request: pytest.FixtureRequest) -> Iterator[Cluster]:
-    initdb: Path | None = request.param
-    if initdb is None:
-        pytest.skip("no PostgreSQL server programs (initdb) on this machine: run where there are")
-    if os.geteuid() == 0:
-        pytest.skip("initdb refuses to run as root: run as a user")
-    root = Path(tempfile.mkdtemp(prefix="ad1c-pg-", dir="/tmp"))
-    made = Cluster(initdb.parent, root)
-    try:
+@pytest.fixture(scope="module", params=LOGINS)
+def cluster(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Cluster]:
+    """A private PostgreSQL (`tests/private_postgres.py`), the step run as each login a deployment
+    has: the bootstrap superuser, and the managed shape (`CREATEROLE` and `CREATEDB`, no superuser)."""
+    with running_postgres(tmp_path_factory.mktemp("ad1c-role")) as running:
+        made = Cluster(running, request.param)
         made.start()
         yield made
-    finally:
-        made.stop()
-        shutil.rmtree(root, ignore_errors=True)
-
-
-class Step:
-    """The `litellm-db` step as the render writes it, run with `psql` against the throwaway
-    cluster: the rendered command itself, with compose's `$$` made `$` and the host and port the
-    cluster's own. Its output is kept so that a test can look for a password in it."""
-
-    def __init__(self, cluster: Cluster) -> None:
-        self.cluster = cluster
-        self.db_password = secrets.token_urlsafe(16)
-        self.reader_password = secrets.token_urlsafe(16)
-        document = rendered("small", "ospreyflow")
-        command = document["services"]["litellm-db"]["command"][0]
-        script = command.replace("$$", "$")
-        assert re.search(r"psql -h postgres -p 5432 ", script), script
-        self.script = script.replace("-h postgres ", f"-h {cluster.sockets} ")
-        self.output = ""
-
-    def run(self) -> subprocess.CompletedProcess[str]:
-        env = {
-            "PATH": f"{self.cluster.bin}:{os.environ['PATH']}",
-            "OSPREY_POSTGRES_USER": "postgres",
-            "PGPASSWORD": self.cluster.superuser_password,
-            GATEWAY_DB_PASSWORD: self.db_password,
-            VARIABLE: self.reader_password,
-        }
-        done = subprocess.run(  # noqa: S603
-            ["sh", "-c", self.script], capture_output=True, text=True, env=env, check=False
-        )
-        self.output += done.stdout + done.stderr
-        return done
-
-
-#: The columns of the real table that matter here, in the shape Prisma makes them (the pinned
-#: schema's `LiteLLM_VerificationToken`), and a second table of the gateway's.
-TABLE_SQL = f"""
-CREATE TABLE "{TABLE}" (
-    token text PRIMARY KEY, key_name text, key_alias text, spend double precision DEFAULT 0,
-    expires timestamp, models text[], user_id text, team_id text, metadata jsonb DEFAULT '{{}}'
-);
-CREATE TABLE "LiteLLM_UserTable" (user_id text PRIMARY KEY, user_email text);
-"""
 
 
 @pytest.fixture(scope="module")
@@ -419,36 +343,7 @@ def gateway_database(cluster: Cluster, step: Step) -> dict[str, str]:
     """The step run before the gateway has made its table (as on a first start), the table made
     as the gateway's own role, and the step run again (the next `up`). Returns one planted key's
     name, hash and abbreviation."""
-    first = step.run()
-    assert first.returncode == 0, first.stderr
-    key = "sk-" + secrets.token_hex(16)
-    row = {
-        "key": key,
-        "hash": hashlib.sha256(key.encode()).hexdigest(),
-        "abbreviated": f"{key[:4]}...{key[-4:]}",
-    }
-
-    async def make() -> None:
-        owner = await cluster.connect("litellm", step.db_password, "litellm")
-        try:
-            await owner.execute(TABLE_SQL)
-            await owner.execute(
-                f'INSERT INTO "{TABLE}" (token, key_name, key_alias, metadata) VALUES ($1,$2,$3,$4)',
-                row["hash"],
-                row["abbreviated"],
-                "an-alias",
-                '{"osprey_engine": "gemini"}',
-            )
-            await owner.execute(
-                'INSERT INTO "LiteLLM_UserTable" VALUES ($1, $2)', "u1", "someone@example.org"
-            )
-        finally:
-            await owner.close()
-
-    asyncio.run(make())
-    second = step.run()
-    assert second.returncode == 0, second.stderr
-    return row
+    return make_database(cluster, step)
 
 
 def as_reader(cluster: Cluster, step: Step, sql: str, *, read_only_off: bool = True) -> Any:
@@ -517,7 +412,7 @@ def test_the_role_is_read_only_by_default_and_has_no_other_power(
     attributes = asyncio.run(_role_attributes(cluster, step))
     assert attributes == {
         "rolsuper": False, "rolcreaterole": False, "rolcreatedb": False,
-        "rolreplication": False, "rolbypassrls": False, "rolinherit": False,
+        "rolreplication": False, "rolbypassrls": False,
     }  # fmt: skip
 
 
@@ -525,7 +420,7 @@ async def _role_attributes(cluster: Cluster, step: Step) -> dict[str, Any]:
     conn = await cluster.connect("postgres", cluster.superuser_password, "postgres")
     try:
         row = await conn.fetchrow(
-            "SELECT rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls, rolinherit "
+            "SELECT rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls "
             "FROM pg_roles WHERE rolname = $1",
             ROLE,
         )
@@ -608,3 +503,60 @@ def test_a_wrong_password_is_refused_by_the_database(
     assert as_reader(cluster, step, 'SELECT token FROM "LiteLLM_VerificationToken"')
     with pytest.raises(asyncpg.InvalidPasswordError):
         asyncio.run(wrong())
+
+
+def test_the_gateways_own_role_and_database_work_after_the_step(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str]
+) -> None:
+    """The step as each login runs it leaves the gateway what it needs: its own role logs in with
+    the password the step set, owns its database, and made and writes its own table."""
+
+    async def read() -> tuple[str, int]:
+        conn = await cluster.connect("litellm", step.db_password, "litellm")
+        try:
+            owner = await conn.fetchval(
+                "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'litellm'"
+            )
+            return owner, await conn.fetchval(f'SELECT count(*) FROM "{TABLE}"')
+        finally:
+            await conn.close()
+
+    owner, rows = asyncio.run(read())
+    assert owner == "litellm"
+    assert rows >= 1
+
+
+def test_a_reader_role_the_login_may_not_alter_does_not_stop_the_gateway(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """The step never stops the gateway on a managed server (the comment on the SQL says so): a
+    reader role that already exists with an attribute the managed login may not touch (made by a
+    superuser, as a managed server's own operator might) is refused by PostgreSQL, and the step
+    still exits 0 with the gateway's role and database made. On a server of one's own the same
+    step runs as a superuser and sets it right; nothing here widens what the role can read."""
+    with running_postgres(tmp_path_factory.mktemp("ad1c-role-planted")) as running:
+        planted = Cluster(running, "managed")
+        planted.start()
+
+        async def plant() -> None:
+            conn = await planted.connect("postgres", planted.superuser_password, "postgres")
+            try:
+                await conn.execute(f"CREATE ROLE {ROLE} LOGIN SUPERUSER")
+            finally:
+                await conn.close()
+
+        asyncio.run(plant())
+        planted_step = Step(planted)
+        done = planted_step.run()
+        assert done.returncode == 0, done.stderr
+
+        async def gateway_role_works() -> str:
+            conn = await planted.connect("litellm", planted_step.db_password, "litellm")
+            try:
+                return str(await conn.fetchval("SELECT current_user"))
+            finally:
+                await conn.close()
+
+        assert asyncio.run(gateway_role_works()) == "litellm"
+        for secret in (planted_step.reader_password, planted_step.db_password):
+            assert secret not in planted_step.output
