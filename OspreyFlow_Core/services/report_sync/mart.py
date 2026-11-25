@@ -306,6 +306,10 @@ class Mart:
                 await conn.execute(f"ALTER ROLE {role} WITH LOGIN PASSWORD '{escaped}'")
             else:
                 await conn.execute(f"CREATE ROLE {role} WITH LOGIN PASSWORD '{escaped}'")
+            # CONNECT by name: the render takes PUBLIC's CONNECT off the Conduit's database
+            # (`harness.render`, AD1c round 10), so the reader is no longer let in by default.
+            database = await conn.fetchval("SELECT quote_ident(current_database())")
+            await conn.execute(f"GRANT CONNECT ON DATABASE {database} TO {role}")
             await conn.execute(f"GRANT USAGE ON SCHEMA {self.schema} TO {role}")
             await conn.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA {self.schema} TO {role}")
             await conn.execute(

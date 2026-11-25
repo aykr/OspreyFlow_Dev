@@ -220,7 +220,6 @@ class Step:
             GATEWAY_TOKENS_READ_PASSWORD: self.reader_password,
             "OSPREY_KEYCLOAK_DB_PASSWORD": self.keycloak_password,
             "OSPREY_POSTGRES_DB": CONDUIT_DATABASE,
-            "REPORT_MART_READER": MART_READER,
         }
         done = subprocess.run(  # noqa: S603
             ["sh", "-c", self.script], capture_output=True, text=True, env=env, check=False
@@ -253,6 +252,10 @@ def make_gateway_table(
                 f"CREATE FUNCTION public.{PLANTED_FUNCTION}() RETURNS int LANGUAGE sql "
                 "AS 'SELECT 1'"
             )
+            # What a deployment from before the step's default privileges holds: a function PUBLIC
+            # may run, however it got there (the step's earlier run has set the defaults by now, so
+            # the grant is made by name: it is the shape the `REVOKE ... ON ALL FUNCTIONS` must see).
+            await owner.execute(f"GRANT EXECUTE ON FUNCTION public.{PLANTED_FUNCTION}() TO PUBLIC")
             for engine, engine_key in engines.items():
                 await owner.execute(
                     f'INSERT INTO "{TABLE}" (token, key_name, key_alias, metadata) '

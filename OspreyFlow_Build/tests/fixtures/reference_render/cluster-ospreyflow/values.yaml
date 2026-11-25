@@ -14,10 +14,12 @@ secrets:
   - OSPREY_LITELLM_MASTER_SECRET
   - OSPREY_LITELLM_SALT_SECRET
   - OSPREY_LITELLM_TOKENS_READ_PASSWORD
+  - OSPREY_POSTGRES_DB
   - OSPREY_POSTGRES_PASSWORD
   - OSPREY_POSTGRES_USER
   defaults:
     OSPREY_KEYCLOAK_ADMIN: admin
+    OSPREY_POSTGRES_DB: ospreyflow
     OSPREY_POSTGRES_USER: osprey
 storage:
   className: ''
@@ -381,13 +383,57 @@ workloads:
     - sh
     - -c
     args:
-    - 'psql -h db.example.internal -p 5432 -U "$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -v pw="$OSPREY_KEYCLOAK_DB_PASSWORD" <<''SQL''
+    - 'psql -h db.example.internal -p 5432 -U "$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -v cdb="$OSPREY_POSTGRES_DB" -v mart=osprey_reports_reader -v pw="$OSPREY_KEYCLOAK_DB_PASSWORD" <<''SQL''
 
       SELECT ''CREATE ROLE keycloak LOGIN'' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = ''keycloak'')\gexec
 
       ALTER ROLE keycloak WITH LOGIN PASSWORD :''pw'';
 
       SELECT ''CREATE DATABASE keycloak OWNER keycloak'' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = ''keycloak'')\gexec
+
+      \set VERBOSITY terse
+
+      \set ON_ERROR_STOP off
+
+      \set db keycloak
+
+      GRANT CONNECT ON DATABASE :"db" TO CURRENT_USER;
+
+      GRANT CONNECT ON DATABASE :"db" TO keycloak;
+
+      REVOKE CONNECT, TEMPORARY ON DATABASE :"db" FROM PUBLIC;
+
+      SELECT NOT EXISTS (SELECT FROM pg_database WHERE datname = :''db'') AS db_missing, EXISTS (SELECT FROM pg_database d, aclexplode(COALESCE(d.datacl, acldefault(''d'', d.datdba))) a WHERE d.datname = :''db'' AND a.grantee = 0 AND a.privilege_type IN (''CONNECT'', ''TEMPORARY'')) AS db_open \gset
+
+      \if :db_missing
+
+      \warn the database :db does not exist on this server, so it was not closed to PUBLIC
+
+      \elif :db_open
+
+      \warn this login could not take CONNECT and TEMPORARY from PUBLIC on the database :db, so every role can still connect to it and make temporary tables there, the token reader included, and the gateway is not stopped. A login that owns :db can run REVOKE CONNECT, TEMPORARY ON DATABASE :db FROM PUBLIC.
+
+      \endif
+
+      \set db :cdb
+
+      GRANT CONNECT ON DATABASE :"db" TO CURRENT_USER;
+
+      SELECT format(''GRANT CONNECT ON DATABASE %I TO %I'', :''db'', :''mart'') WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = :''mart'')\gexec
+
+      REVOKE CONNECT, TEMPORARY ON DATABASE :"db" FROM PUBLIC;
+
+      SELECT NOT EXISTS (SELECT FROM pg_database WHERE datname = :''db'') AS db_missing, EXISTS (SELECT FROM pg_database d, aclexplode(COALESCE(d.datacl, acldefault(''d'', d.datdba))) a WHERE d.datname = :''db'' AND a.grantee = 0 AND a.privilege_type IN (''CONNECT'', ''TEMPORARY'')) AS db_open \gset
+
+      \if :db_missing
+
+      \warn the database :db does not exist on this server, so it was not closed to PUBLIC
+
+      \elif :db_open
+
+      \warn this login could not take CONNECT and TEMPORARY from PUBLIC on the database :db, so every role can still connect to it and make temporary tables there, the token reader included, and the gateway is not stopped. A login that owns :db can run REVOKE CONNECT, TEMPORARY ON DATABASE :db FROM PUBLIC.
+
+      \endif
 
       SQL
 
@@ -399,6 +445,8 @@ workloads:
       secret: OSPREY_POSTGRES_PASSWORD
     - name: OSPREY_KEYCLOAK_DB_PASSWORD
       secret: OSPREY_KEYCLOAK_DB_PASSWORD
+    - name: OSPREY_POSTGRES_DB
+      secret: OSPREY_POSTGRES_DB
     - name: PGSSLMODE
       value: require
 - name: proxy
@@ -532,7 +580,7 @@ workloads:
 
       ) || { rv=''''; echo ''the token reader role has no password: its verifier could not be made'' >&2; }
 
-      psql -h db.example.internal -p 5432 -U "$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -v pw="$OSPREY_LITELLM_DB_PASSWORD" -v rv="$rv" <<''SQL''
+      psql -h db.example.internal -p 5432 -U "$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -v cdb="$OSPREY_POSTGRES_DB" -v mart=osprey_reports_reader -v pw="$OSPREY_LITELLM_DB_PASSWORD" -v rv="$rv" <<''SQL''
 
       \set VERBOSITY terse
 
@@ -556,8 +604,6 @@ workloads:
 
       ALTER ROLE litellm_token_reader SET default_transaction_read_only = on;
 
-      GRANT CONNECT ON DATABASE litellm TO litellm_token_reader;
-
       \connect litellm
 
       GRANT CREATE ON SCHEMA public TO litellm;
@@ -576,6 +622,78 @@ workloads:
 
       \endif
 
+      REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
+
+      REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM litellm_token_reader;
+
+      SELECT count(*) > 0 AS functions_open FROM pg_proc p, aclexplode(COALESCE(p.proacl, acldefault(''f'', p.proowner))) a WHERE p.pronamespace = ''public''::regnamespace AND a.grantee = 0 AND a.privilege_type = ''EXECUTE'' \gset
+
+      \if :functions_open
+
+      \warn this login could not take EXECUTE on the functions in the schema public of the database litellm from PUBLIC, so every role, the token reader included, can still run them, and the gateway is not stopped
+
+      \endif
+
+      ALTER DEFAULT PRIVILEGES FOR ROLE litellm REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
+      \if :ERROR
+
+      \warn this login could not set the default privileges that keep EXECUTE on new functions in the database litellm from PUBLIC, so a function made later can be run by every role, the token reader included, and the gateway is not stopped
+
+      \endif
+
+      ALTER DEFAULT PRIVILEGES FOR ROLE litellm REVOKE EXECUTE ON FUNCTIONS FROM litellm_token_reader;
+
+      ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
+      \if :ERROR
+
+      \warn this login could not set the default privileges that keep EXECUTE on new functions in the database litellm from PUBLIC, so a function made later can be run by every role, the token reader included, and the gateway is not stopped
+
+      \endif
+
+      \set db litellm
+
+      GRANT CONNECT ON DATABASE :"db" TO CURRENT_USER;
+
+      GRANT CONNECT ON DATABASE :"db" TO litellm;
+
+      GRANT CONNECT ON DATABASE :"db" TO litellm_token_reader;
+
+      REVOKE CONNECT, TEMPORARY ON DATABASE :"db" FROM PUBLIC;
+
+      SELECT NOT EXISTS (SELECT FROM pg_database WHERE datname = :''db'') AS db_missing, EXISTS (SELECT FROM pg_database d, aclexplode(COALESCE(d.datacl, acldefault(''d'', d.datdba))) a WHERE d.datname = :''db'' AND a.grantee = 0 AND a.privilege_type IN (''CONNECT'', ''TEMPORARY'')) AS db_open \gset
+
+      \if :db_missing
+
+      \warn the database :db does not exist on this server, so it was not closed to PUBLIC
+
+      \elif :db_open
+
+      \warn this login could not take CONNECT and TEMPORARY from PUBLIC on the database :db, so every role can still connect to it and make temporary tables there, the token reader included, and the gateway is not stopped. A login that owns :db can run REVOKE CONNECT, TEMPORARY ON DATABASE :db FROM PUBLIC.
+
+      \endif
+
+      \set db :cdb
+
+      GRANT CONNECT ON DATABASE :"db" TO CURRENT_USER;
+
+      SELECT format(''GRANT CONNECT ON DATABASE %I TO %I'', :''db'', :''mart'') WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = :''mart'')\gexec
+
+      REVOKE CONNECT, TEMPORARY ON DATABASE :"db" FROM PUBLIC;
+
+      SELECT NOT EXISTS (SELECT FROM pg_database WHERE datname = :''db'') AS db_missing, EXISTS (SELECT FROM pg_database d, aclexplode(COALESCE(d.datacl, acldefault(''d'', d.datdba))) a WHERE d.datname = :''db'' AND a.grantee = 0 AND a.privilege_type IN (''CONNECT'', ''TEMPORARY'')) AS db_open \gset
+
+      \if :db_missing
+
+      \warn the database :db does not exist on this server, so it was not closed to PUBLIC
+
+      \elif :db_open
+
+      \warn this login could not take CONNECT and TEMPORARY from PUBLIC on the database :db, so every role can still connect to it and make temporary tables there, the token reader included, and the gateway is not stopped. A login that owns :db can run REVOKE CONNECT, TEMPORARY ON DATABASE :db FROM PUBLIC.
+
+      \endif
+
       SQL
 
       '
@@ -588,6 +706,8 @@ workloads:
       secret: OSPREY_LITELLM_DB_PASSWORD
     - name: OSPREY_LITELLM_TOKENS_READ_PASSWORD
       secret: OSPREY_LITELLM_TOKENS_READ_PASSWORD
+    - name: OSPREY_POSTGRES_DB
+      secret: OSPREY_POSTGRES_DB
     - name: PGSSLMODE
       value: require
 - name: whisper

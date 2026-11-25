@@ -377,8 +377,10 @@ def test_an_attribute_a_managed_login_may_not_set_is_seen(planted: str) -> None:
 # makes the verifier, from the environment.
 
 #: The psql variables the step sends in a statement: the gateway's own role (its password is the
-#: gateway's, outside this round) and the reader's verifier.
-VERIFIER_VARIABLES = {"pw", "rv"}
+#: gateway's, outside this round), the reader's verifier, and (round 10) the two database names the
+#: closing of PUBLIC's defaults is about (`db`, `cdb` set from the environment's database name; `mart`,
+#: the report mart's reader's name): names, never a password.
+VERIFIER_VARIABLES = {"pw", "rv", "db", "mart"}
 
 
 def plaintext_faults(script: str) -> list[str]:
@@ -1023,9 +1025,12 @@ def test_each_revoke_is_what_closes_its_door(
                     await conn.close()
 
             asyncio.run(make())
-        assert as_role(planted, ROLE, reader, *sql), (
-            f"the probe {probe} was refused with the statement taken out: it cannot see its absence"
-        )
+        try:
+            as_role(planted, ROLE, reader, *sql)
+        except REFUSED:
+            pytest.fail(
+                f"the probe {probe} was refused with the statement taken out: it cannot see its absence"
+            )
 
 
 @pytest.mark.parametrize("name", ["litellm-db", "keycloak-db"])
@@ -1039,7 +1044,8 @@ def test_the_rendered_step_closes_the_databases_it_makes_on_every_shape(name: st
         if text is None:
             continue  # this shape has no such step (a lite shape holds no gateway)
         assert CLOSE_DATABASES in text, f"{shape}: {name} does not take PUBLIC's defaults away"
-        for variable in ("OSPREY_POSTGRES_DB", "REPORT_MART_READER"):
+        assert f"mart={MART_READER}" in text, f"{shape}: {name} names no mart reader"
+        for variable in ("OSPREY_POSTGRES_DB",):
             assert variable in text, f"{shape}: {name} does not read {variable}"
             assert variable in given, f"{shape}: {name} reads {variable} and is not given it"
 
@@ -1065,10 +1071,21 @@ def step_text_and_variables(
 def test_the_step_check_sees_a_variable_the_step_is_not_given() -> None:
     """Rule 15, in the shape the compose render has: the environment loses the variable."""
     document = rendered("small", "ospreyflow")
-    del document["services"]["litellm-db"]["environment"]["REPORT_MART_READER"]
+    del document["services"]["litellm-db"]["environment"]["OSPREY_POSTGRES_DB"]
     text, given = step_text_and_variables("small", document, "litellm-db")
-    assert text is not None and "REPORT_MART_READER" in text
-    assert "REPORT_MART_READER" not in given
+    assert text is not None and "OSPREY_POSTGRES_DB" in text
+    assert "OSPREY_POSTGRES_DB" not in given
+
+
+def test_the_mart_readers_name_is_the_one_the_deployment_writes() -> None:
+    """The step names the reader as a literal; `harness.reporting` writes the name the services read.
+    They must be one name (a change to either alone would close the Conduit's database to Superset's
+    reader until report-sync next started)."""
+    from harness.reporting import reporting_env
+    from harness.render import MART_READER as in_the_step
+
+    config = ref.config_for("cluster", "ospreyflow")  # reporting is on there
+    assert f"REPORT_MART_READER={in_the_step}" in reporting_env(config)
 
 
 def test_a_revoke_the_login_may_not_make_is_said_in_words_and_stops_nothing(
@@ -1098,3 +1115,32 @@ def test_a_revoke_the_login_may_not_make_is_said_in_words_and_stops_nothing(
         assert as_role(planted, "litellm", refused.db_password, "litellm")
         for secret in (refused.reader_password, refused.db_password, planted.superuser_password):
             assert secret not in refused.output
+
+
+def test_a_report_mart_reader_made_after_the_closing_is_given_connect_by_name(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str]
+) -> None:
+    """Superset reads the mart as a role report-sync makes (`Mart.ensure_reader`), in the Conduit's
+    database, which PUBLIC no longer opens: a reader made after the step ran is given `CONNECT` by
+    the same call, so it connects. Red on the code before: the role was granted the mart's schema and
+    never the database, and relied on PUBLIC's CONNECT."""
+    from services.report_sync.mart import Mart
+
+    login, password = cluster.step_login, cluster.step_password
+    reader, reader_password = f"reader_{secrets.token_hex(4)}", secrets.token_urlsafe(16)
+
+    async def go() -> list[Any]:
+        mart = await Mart.connect(
+            f"postgresql://{login}:{password}@{cluster.host}:{cluster.port}/{CONDUIT_DATABASE}"
+        )
+        try:
+            await mart.ensure_reader(reader, reader_password)
+        finally:
+            await mart.close()
+        conn = await cluster.connect(reader, reader_password, CONDUIT_DATABASE)
+        try:
+            return list(await conn.fetch("SELECT 1"))
+        finally:
+            await conn.close()
+
+    assert asyncio.run(go())

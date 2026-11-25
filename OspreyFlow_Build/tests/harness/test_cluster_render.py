@@ -141,7 +141,10 @@ def test_every_secret_a_workload_reads_is_listed_for_the_install() -> None:
     values = values_for(cluster_config())
     named = {e["secret"] for c in _containers(values) for e in c.get("env", []) if "secret" in e}
     assert named and named <= set(values["secrets"]["keys"])
+    # `OSPREY_POSTGRES_DB` (AD1c round 10): the database steps are told the Conduit's database, to take
+    # PUBLIC's defaults off it; defaulted to the configured one, as the login is.
     assert values["secrets"]["defaults"] == {"OSPREY_KEYCLOAK_ADMIN": "admin",
+                                             "OSPREY_POSTGRES_DB": "ospreyflow",
                                              "OSPREY_POSTGRES_USER": "osprey"}  # fmt: skip
 
 
