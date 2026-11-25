@@ -94,6 +94,25 @@ case here claims them: the log checks look for the reader's password alone.
   exempt from `tests/local_docker_guard.py` (D234's pattern) until the server's container checks are
   live (patch 52).
 
+**Round 11 (the round-10 verifier's three findings, all the owner's).**
+
+- *Row 1: `superset` counts* (the owner, 25 November 2026): every database the deployment's code makes
+  on the server takes CONNECT and TEMPORARY from PUBLIC. `census` reads them from where each is made
+  (the render's two, Superset's entrypoint, the restore) and `test_the_census_finds_*` fails for a
+  maker with no revoke, no grant by name, or (for a literal name) no closing; shown red by five plants
+  in `test_the_census_sees_a_database_made_without_the_revokes`. The entrypoint's and the restore's
+  closings are run on a real PostgreSQL (the reader, the other roles and the mart's reader are
+  refused; the login Superset connects as keeps both), each with its revoke taken out (rule 15), and a
+  refusal on a managed login is said in words.
+- *Row 2:* `test_a_function_the_login_may_not_take_execute_on_is_said_in_words` (the functions words),
+  `test_default_privileges_a_login_may_not_set_are_said_in_words_once_each` (both `\\if :ERROR` blocks,
+  the statement made one the database refuses), and the step's own login's default privileges
+  (`test_a_default_privilege_of_the_steps_own_login_*`, `test_the_logins_default_privilege_is_*`).
+  Each was shown red by removing the line it covers from the render.
+- *Row 3:* `test_a_healthy_run_says_none_of_the_closing_words` (superuser and managed login, the
+  gateway's step and Keycloak's), red for `\\elif :db_open` -> `\\else` and `\\elif true`, and
+  `\\if :functions_open` -> `\\if true` (`test_the_healthy_run_check_sees_words_planted_*`).
+
 **Keys.** No key or password is written in this file: each is made at run time.
 
 **Walks.** None of the repository (the one `docker run` mounts nothing). The harness is imported and rendered; the reference-render

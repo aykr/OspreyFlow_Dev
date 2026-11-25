@@ -1649,9 +1649,14 @@ _KEYCLOAK_DATABASE_SQL_OPENING = (
 #: grants it when it makes the role). **On a managed server** a login may not own every database: a
 #: revoke it may not make leaves PUBLIC's grant in place, and the step says so in words (the
 #: catalogue is asked after, so the words are only ever true) on its error output and goes on. It
-#: never stops the gateway. The `postgres` and `template1` databases the server makes itself, and
-#: the `superset` metadata database Superset makes for itself, are not made by the render and are
-#: not changed.
+#: never stops the gateway. The `postgres` and `template1` databases the server makes itself are
+#: not made by the deployment and are not changed. **The other databases the deployment's own code
+#: makes on the server are closed where each is made** (AD1c round 11: the owner's ruling of 25
+#: November 2026): Superset's metadata database by its entrypoint
+#: (`deploy/superset/osprey_entrypoint.py`, `close_to_public`, at every start of Superset, which
+#: makes that database after this step has run) and each database the restore makes by
+#: `harness.restore` (`public_closing_command`). `tests/harness/test_gateway_token_reader_role.py`
+#: reads every maker from the code (`census`) and fails for one that does not close what it makes.
 _CLOSED_DATABASE_WORDS = (
     "\\warn this login could not take CONNECT and TEMPORARY from PUBLIC on the database :db, "
     "so every role can still connect to it and make temporary tables there, the token reader "
