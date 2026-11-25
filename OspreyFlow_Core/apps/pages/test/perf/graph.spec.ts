@@ -44,7 +44,7 @@ declare global {
   interface Window {
     __GRAPH__?: {
       graph: { order: number; size: number };
-      renderer: { on(event: "afterRender", listener: () => void): void };
+      renderer: { on(event: "afterRender", listener: () => void): void; getSetting(name: string): unknown };
       expand(data: unknown): Promise<number>;
     };
     __FIXTURE__?: { generateExpansion(count: number): unknown };
@@ -182,7 +182,10 @@ test("the readiness signal: a selector that never matches is never ready, and th
       return canvas ? { width: canvas.width, height: canvas.height } : null;
     })(),
     mark: performance.getEntriesByName("graph-ready").length,
+    // Read back from the renderer: Sigma 4 ignores settings given where Sigma 3 took them, without a word (GG2a's first runs).
+    settings: { hideEdgesOnMove: window.__GRAPH__!.renderer.getSetting("hideEdgesOnMove"), renderLabels: window.__GRAPH__!.renderer.getSetting("renderLabels") },
   }));
+  expect(drawn.settings).toEqual({ hideEdgesOnMove: true, renderLabels: true });
   expect(drawn.order).toBe(FIXTURE_NODE_COUNT);
   expect(drawn.size).toBe(FIXTURE_EDGE_COUNT);
   expect(drawn.stage?.width ?? 0).toBeGreaterThan(0);

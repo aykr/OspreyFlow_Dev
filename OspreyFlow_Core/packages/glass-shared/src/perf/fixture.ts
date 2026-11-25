@@ -3,7 +3,7 @@
 // baseline. Synthetic and in-repo, standing rule 9: a seeded
 // pseudo-random generator, no real intelligence data.
 //
-// Moved here from `apps/workspace/perf/fixture.ts` (slice GG2a, the owner's ruling 3(a) of 25 November 2026) so the
+// Moved here from the workspace's own perf folder (slice GG2a, the owner's ruling 3(a) of 25 November 2026) so the
 // workspace's perf gate and the page service's (`apps/pages/test/perf/graph.spec.ts`) measure the same graph: plain
 // TypeScript, no drawing import (ADR-152 I13).
 import type { Edge, Node } from "../../../schemas/generated";

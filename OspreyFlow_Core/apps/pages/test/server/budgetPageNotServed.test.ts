@@ -4,7 +4,7 @@
  * `buildDrawingModule`, which the perf spec (`test/perf/graph.spec.ts`) calls; this holds the other side:
  *
  *   * neither tree's route list names it: `server/pageList.ts`'s one table of both trees' pages, and `tree-govuk/routes.yaml`;
- *   * the build the image runs (`scripts/build.mjs`, run here into a scratch folder) writes no file of it and no Sigma at all;
+ *   * the build the image runs (`apps/pages/scripts/build.mjs`, run here into a scratch folder) writes no file of it and no Sigma at all;
  *   * the service started on that build's assets answers 404 for the module's own hashed file, whose name is the one
  *     `buildDrawingModule` really writes, while it serves the stylesheet the same build wrote (a control: the route works).
  *

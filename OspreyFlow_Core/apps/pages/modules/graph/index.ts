@@ -2,7 +2,7 @@
 // the page service, so `spec/02_GLASS_FRONTEND.md` §5's budget can be measured on Sigma 4 before any graph module is built
 // (ADR-152 I12). Served only by the perf harness (`apps/pages/test/perf/`): a folder of `modules/`, which `buildAssets` never
 // builds (it takes the `.ts` files directly in `modules/`), so no tree's route list names it and no production render reaches
-// it; `buildDrawingModule("graph")` in `scripts/assets.mjs` builds it alone, with `sigma` the one drawing library allowed.
+// it; `buildDrawingModule("graph")` in `apps/pages/scripts/assets.mjs` builds it alone, with `sigma` the one drawing library allowed.
 //
 // Plain TypeScript, no React (invariant I1). It imports `sigma` and `graphology`, and nothing of `@sigma/*`.
 //
@@ -33,7 +33,7 @@ export interface GraphOptions {
   /** Each entity type's colour channel, a `--ch-<name>` token of `packages/design/tokens.css` (as the ontology names it). */
   channels?: Readonly<Record<string, string>>;
   /** Sigma's own settings, over the module's; the perf spec's diagnosis only (`PAGES_PERF_SIGMA_SETTINGS`), never a gate run's. */
-  settings?: Readonly<Record<string, unknown>>;
+  settings?: Readonly<SigmaSettings>;
 }
 
 export interface GraphHandle {
@@ -43,6 +43,9 @@ export interface GraphHandle {
   expand(data: WorkingSetData): Promise<number>;
   kill(): void;
 }
+
+/** Sigma's settings, as its own constructor types them (no second import of the library for a type). */
+type SigmaSettings = NonNullable<NonNullable<ConstructorParameters<typeof Sigma>[2]>["settings"]>;
 
 export const READY_ATTRIBUTE = "data-graph-state";
 export const READY_VALUE = "ready";
@@ -72,7 +75,8 @@ function addTo(graph: Graph, data: WorkingSetData, colourOf: (type: string) => s
   for (const node of data.nodes) {
     if (graph.hasNode(node.id)) continue;
     const colour = colourOf(node.type);
-    graph.addNode(node.id, { ...seededScatter(node.id), size: 2, ...(colour ? { color: colour } : {}) });
+    // The label is the node's id, as the workspace's fixture names each node (`family_name: id`).
+    graph.addNode(node.id, { ...seededScatter(node.id), size: 2, label: node.id, ...(colour ? { color: colour } : {}) });
   }
   for (const edge of data.edges) {
     if (graph.hasEdge(edge.id) || !graph.hasNode(edge.source) || !graph.hasNode(edge.target)) continue;
@@ -93,9 +97,12 @@ export function mountGraph(container: HTMLElement, data: WorkingSetData, options
   };
   const graph = new Graph({ multi: true, type: "undirected" });
   addTo(graph, data, colourOf, token(container, "--border"));
-  // `spec/02` §1.1: "`hideEdgesOnMove` during interaction, never at rest ... what buys the frame budget at 250,000 edges",
-  // as the workspace's canvas sets it.
-  const renderer = new Sigma(graph, container, { renderLabels: false, hideEdgesOnMove: true, ...options.settings });
+  // Sigma 4 reads its settings from `options.settings` (Sigma 3 took them at the top level, where Sigma 4 ignores them without
+  // a word: the first runs of this module measured Sigma's defaults that way). The workspace canvas's own (`GlassCanvas.tsx`):
+  // `spec/02` §1.1's "`hideEdgesOnMove` during interaction, never at rest ... what buys the frame budget at 250,000 edges",
+  // and every label considered (`labelRenderedSizeThreshold: 0`; the label grid thins them), so both draw the same work.
+  const settings: SigmaSettings = { hideEdgesOnMove: true, renderLabels: true, labelRenderedSizeThreshold: 0, ...options.settings };
+  const renderer = new Sigma(graph, container, { settings });
 
   const shown = (): Promise<void> =>
     new Promise((resolve) => {
