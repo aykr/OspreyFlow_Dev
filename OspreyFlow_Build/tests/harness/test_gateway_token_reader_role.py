@@ -745,3 +745,48 @@ def test_a_reader_role_the_login_may_not_alter_does_not_stop_the_gateway(
         assert logged(planted, planted_step.reader_password) == [], (
             "the reader's password is in the server's log, in the statement it refused"
         )
+
+
+# --- a deployment from before the role: no password given (AD1c round 8) ---------------------------
+
+
+@pytest.mark.parametrize("login", ["superuser", "managed"])
+def test_with_no_password_given_the_step_exits_0_and_the_role_cannot_log_in(
+    login: str, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """A deployment made before the role holds no password for it, and `ospreyflow update` and
+    `start --build` mint none (ADR-114 Amendment 39), so the compose file gives the step an empty
+    one (`${...:-}`). On a real PostgreSQL, as each login a deployment has: the step still exits 0
+    (the gateway's own role and database are made, as it needs), says in words that the role has no
+    password, leaves the role with **none stored** (it cannot log in, whatever is tried), and the
+    Conduit's own statement is refused for want of a login, never answered. Red if the step were to
+    stop on it, to store an empty password, or to leave the role able to log in."""
+    with running_postgres(tmp_path_factory.mktemp("ad1c-role-nopassword")) as running:
+        bare = Cluster(running, login)
+        bare.start()
+        bare_step = Step(bare)
+        bare_step.reader_password = ""
+        done = bare_step.run()
+        assert done.returncode == 0, done.stderr
+        assert "the token reader role has no password" in done.stderr
+
+        async def look() -> tuple[object, str]:
+            conn = await bare.connect("postgres", bare.superuser_password, "postgres")
+            try:
+                stored = await conn.fetchval(
+                    "SELECT rolpassword FROM pg_authid WHERE rolname = $1", ROLE
+                )
+            finally:
+                await conn.close()
+            own = await bare.connect("litellm", bare_step.db_password, "litellm")
+            try:
+                return stored, str(await own.fetchval("SELECT current_user"))
+            finally:
+                await own.close()
+
+        stored, gateways_own = asyncio.run(look())
+        assert stored is None, "the role was given a stored password"
+        assert gateways_own == "litellm"  # the gateway's own role and database work
+        for attempt in ("", secrets.token_urlsafe(16)):
+            with pytest.raises((asyncpg.InvalidPasswordError, OSError, asyncpg.PostgresError)):
+                asyncio.run(bare.connect(ROLE, attempt, "litellm"))

@@ -485,8 +485,7 @@ services:
       OSPREY_POSTGRES_USER: ${OSPREY_POSTGRES_USER:-osprey}
       PGPASSWORD: ${OSPREY_POSTGRES_PASSWORD:?set in the deployment env file}
       OSPREY_LITELLM_DB_PASSWORD: ${OSPREY_LITELLM_DB_PASSWORD:?set in the env file}
-      OSPREY_LITELLM_TOKENS_READ_PASSWORD: ${OSPREY_LITELLM_TOKENS_READ_PASSWORD:?set
-        in the env file}
+      OSPREY_LITELLM_TOKENS_READ_PASSWORD: ${OSPREY_LITELLM_TOKENS_READ_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy

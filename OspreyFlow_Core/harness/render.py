@@ -1754,6 +1754,25 @@ _VERIFIER_PERL = (
 )
 
 
+def _tokens_reader_password(config: OspreyConfig) -> str:
+    """How the `litellm-db` step is given the token reader's password (Amendment 15).
+
+    **On compose it is optional** (`:-`): a deployment made before the read-only role holds no such
+    line, `ospreyflow update` and `start --build` never mint a secret (ADR-114 Amendment 39) and
+    refuse a compose file that requires a name the deployment lacks, so a required name would
+    refuse every existing deployment's upgrade until an `apply`. Empty, the verifier cannot be
+    made, the role keeps no password (it cannot log in), the step still exits 0, and the Conduit
+    says in words that it cannot read the tokens and to run `ospreyflow apply`, which mints one.
+
+    **On the cluster it stays required** (`:?`): the chart's secret keys are read from the compose
+    file's required names (`harness.cluster`), the installer mints every one (`cluster_install`),
+    and an optional name would leave the key out of the chart's secret, so the Conduit could never
+    be given it."""
+    if config.profile.value == "cluster":
+        return "${" + GATEWAY_TOKENS_READ_PASSWORD + ":?set in the env file}"
+    return "${" + GATEWAY_TOKENS_READ_PASSWORD + ":-}"
+
+
 def _gateway_database(config: OspreyConfig, services: dict[str, Any]) -> None:
     """The gateway's database, its encryption key and master key (ADR-135 Amendment 2 decision 3),
     each secret blanked in every other service that reads the env file whole; the master key
@@ -1804,9 +1823,7 @@ def _gateway_database(config: OspreyConfig, services: dict[str, Any]) -> None:
             "OSPREY_POSTGRES_USER": "${OSPREY_POSTGRES_USER:-osprey}",
             "PGPASSWORD": "${OSPREY_POSTGRES_PASSWORD:?set in the deployment env file}",
             GATEWAY_DB_PASSWORD: "${" + GATEWAY_DB_PASSWORD + ":?set in the env file}",
-            GATEWAY_TOKENS_READ_PASSWORD: "${"
-            + GATEWAY_TOKENS_READ_PASSWORD
-            + ":?set in the env file}",
+            GATEWAY_TOKENS_READ_PASSWORD: _tokens_reader_password(config),
             **({"PGSSLMODE": managed.sslmode} if managed is not None else {}),
         },
         "depends_on": {"postgres": {"condition": "service_healthy"}},
