@@ -22,5 +22,6 @@ export function buildDrawingModule(options: {
   name: string;
   outDir: string;
   modulesDir?: string;
+  minify?: boolean;
 }): Promise<{ manifest: Record<string, string>; outDir: string }>;
 export function identityPattern(list: { fonts: (FontEntry & { self_hosted_under?: string })[] }): RegExp;

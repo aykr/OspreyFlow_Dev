@@ -298,9 +298,9 @@ export async function buildAssets({ outDir, modulesDir = join(PAGES, "modules"),
  * Builds one drawing module, `modules/<name>/index.ts`, alone into `outDir` (emptied first), under the bundle rules with only
  * `DRAWING_MODULES[name]` allowed, and returns `{ manifest, outDir }`: `manifest` maps `modules/<name>/index.ts` to the
  * content-hashed file written for it, and is written there as `manifest.json`. A folder `DRAWING_MODULES` does not name is
- * refused: it has no allowance, so nothing would tell it apart from a page module.
+ * refused: it has no allowance, so nothing would tell it apart from a page module. `minify: false` is for a profile's names only.
  */
-export async function buildDrawingModule({ name, outDir, modulesDir = join(PAGES, "modules") }) {
+export async function buildDrawingModule({ name, outDir, modulesDir = join(PAGES, "modules"), minify = true }) {
   if (!Object.hasOwn(DRAWING_MODULES, name)) {
     throw new Error(`${name} is not a drawing module: DRAWING_MODULES in scripts/assets.mjs names ${Object.keys(DRAWING_MODULES).join(", ")} (ADR-152 decision 9)`);
   }
@@ -320,7 +320,7 @@ export async function buildDrawingModule({ name, outDir, modulesDir = join(PAGES
       format: "esm",
       target: "es2018",
       platform: "browser",
-      minify: true,
+      minify,
       sourcemap: false,
       splitting: false,
       metafile: true,

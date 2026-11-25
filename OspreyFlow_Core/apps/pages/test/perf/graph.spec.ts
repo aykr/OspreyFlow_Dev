@@ -87,7 +87,7 @@ function harnessHtml(graphModule: string, stylesheet: string): string {
 
 test.beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), "pages-budget-page-"));
-  const graph = await buildDrawingModule({ name: "graph", outDir: join(root, "graph") });
+  const graph = await buildDrawingModule({ name: "graph", outDir: join(root, "graph"), minify: process.env["PAGES_PERF_PROFILE"] !== "1" });
   const assets = await buildAssets({ outDir: join(root, "assets") });
   await build({
     entryPoints: [join(import.meta.dirname, "..", "..", "..", "..", "packages", "glass-shared", "src", "perf", "fixture.ts")],
@@ -203,6 +203,13 @@ test("a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate", asy
   }
   const box = await page.locator("#graph").boundingBox();
   if (!box) throw new Error("the graph's container was not found");
+  // PAGES_PERF_PROFILE=1: a CPU profile of the sweep, its heaviest functions printed (a diagnosis only; off in a gate run).
+  const cdp = process.env["PAGES_PERF_PROFILE"] === "1" ? await page.context().newCDPSession(page) : null;
+  if (cdp) {
+    await cdp.send("Profiler.enable");
+    await cdp.send("Profiler.setSamplingInterval", { interval: 1000 });
+    await cdp.send("Profiler.start");
+  }
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
 
@@ -243,6 +250,7 @@ test("a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate", asy
     },
     { cx, cy },
   );
+  if (cdp) console.log(summariseProfile((await cdp.send("Profiler.stop")).profile));
   const averageFrameMs = sweep.elapsedMs / Math.max(1, sweep.frames);
   record("sweep-ms-per-frame", averageFrameMs, { frames: sweep.frames, elapsedMs: Math.round(sweep.elapsedMs), target: sweep.target, gateMs: SWEEP_GATE_MS });
   expect(averageFrameMs).toBeLessThan(SWEEP_GATE_MS);
@@ -261,6 +269,28 @@ test("an expansion of 500 nodes is timed to the frame that shows it, and recorde
   record("expansion-500-ms", result.ms, { added: result.added });
   expect(result.added).toBe(EXPANSION);
 });
+
+interface ProfileNode {
+  id: number;
+  callFrame: { functionName: string; url: string; lineNumber: number };
+}
+
+/** Self time per function, the fifteen heaviest (the workspace's `summariseProfile`, for the sweep). */
+function summariseProfile(profile: { nodes: ProfileNode[]; samples?: number[]; timeDeltas?: number[] }): string {
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  const self = new Map<string, number>();
+  let total = 0;
+  (profile.samples ?? []).forEach((id, i) => {
+    const frame = byId.get(id)?.callFrame;
+    const file = frame?.url.split("/").pop()?.split("?")[0] ?? "";
+    const key = frame ? `${frame.functionName || "(anonymous)"} ${file}:${frame.lineNumber + 1}` : "?";
+    const us = profile.timeDeltas?.[i + 1] ?? 0;
+    self.set(key, (self.get(key) ?? 0) + us);
+    total += us;
+  });
+  const top = [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15);
+  return `perf pages sweep profile: ${Math.round(total / 1000)} ms sampled; heaviest by self time:\n${top.map(([k, us]) => `  ${Math.round(us / 1000)} ms  ${k}`).join("\n")}`;
+}
 
 test("the fixture itself is the documented 50k/250k shape", () => {
   expect(FIXTURE_NODE_COUNT).toBe(50_000);
