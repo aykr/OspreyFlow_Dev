@@ -838,6 +838,44 @@ async def test_the_command_exits_one_in_words_when_the_database_cannot_be_read(
     await finished(admin)
 
 
+async def test_the_command_says_what_it_removed_when_the_check_after_it_cannot_be_read(
+    site: Site, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The first read finds the orphan and the removal lands; the second read (the one that shows
+    none remain) opens a new connection and fails. The command names what it removed (as the audit
+    does) and says it could not confirm none remain, in fixed words that repeat nothing the database
+    said and name no token; it never says nothing was removed."""
+    name = await planted_orphan_before_the_fix(site)
+    admin = as_run(monkeypatch, site)
+    secret = a_key()
+    database = reading(site)
+    opened: list[int] = []
+
+    async def connect() -> Any:
+        opened.append(1)
+        if len(opened) > 1:
+            raise OSError(f"connection to {secret} lost")
+        return await database.connect()
+
+    admin._gateway_tokens = PostgresGatewayTokens(connect)  # noqa: SLF001
+    status = await model_keys._run(["clear-orphans", "--by", "ops"])  # noqa: SLF001
+    said = capsys.readouterr()
+    text = said.out + said.err
+    assert len(opened) == 2, "the plant: the second read was the one that failed"
+    assert site.tokens(name) == [], "the plant: the removal landed"
+    assert status == 1, said
+    assert f"orphaned access tokens removed: {name}" in said.out, said.out
+    assert "Nothing was removed" not in text and "nothing was removed" not in text.lower(), text
+    assert "could not confirm" in text and "none remains" in text, text
+    assert "none remains: the gateway" not in text, "never claimed as confirmed"
+    for part in [*shown_parts(site, name), secret]:
+        assert part not in text
+    assert [e.action for e in site.audit.entries if e.engine == name].count(
+        "engine_token_removed"
+    ) == 1
+    await finished(admin)
+
+
 async def test_the_command_refuses_a_name_that_looks_like_a_key_without_repeating_it(
     site: Site, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
