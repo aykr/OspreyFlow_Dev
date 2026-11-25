@@ -1665,13 +1665,27 @@ def _keycloak_database_step(config: OspreyConfig) -> dict[str, object]:
 #: itself refuses `key_name` (part of a key), every other column, every other table and every write.
 #: The role cannot log in with a password the step does not set, is read-only by default, and holds
 #: no other privilege (`tests/harness/test_gateway_token_reader_role.py` shows each refusal on a
-#: real PostgreSQL). The gateway makes its table when it first starts, after this step has run, so
-#: the grant is made only when the table exists, and the step runs again at every `up`: a first
-#: start's grant lands at the next one, and the Conduit says so in words until it has (it removes
-#: nothing meanwhile). A grant made wider by hand is narrowed by the next run (the revoke first).
+#: real PostgreSQL, as a superuser and as a managed server's login). The gateway makes its table
+#: when it first starts, after this step has run, so the grant is made only when the table exists,
+#: and the step runs again at every `up`: a first start's grant lands at the next one, and the
+#: Conduit says so in words until it has (it removes nothing meanwhile). A grant made wider by hand
+#: is narrowed by the next run (the revoke first).
+#:
+#: **No attribute is named.** A role made by `CREATE ROLE ... LOGIN` is already without superuser,
+#: database, role, replication and row-security powers, and `ALTER ROLE` names only the password
+#: after that. PostgreSQL refuses an `ALTER ROLE` that names `SUPERUSER` or `REPLICATION`, even to
+#: turn it off, unless the login is a superuser (and `BYPASSRLS` unless it holds it), and a managed
+#: server's login is not one (`harness/cloud_platform`, `_grant_what_it_owns`): naming them stopped
+#: the step, and so the gateway, there (found by the round-4 verifier).
+#:
+#: **What stops the gateway and what does not.** The gateway's own role and database are made with
+#: `ON_ERROR_STOP` on: if they cannot be, the gateway cannot start and the step says so. Everything
+#: that makes the read-only role is run after `\set ON_ERROR_STOP off`: a statement of it that the
+#: login is refused (the role already exists with a power the login may not change, a grant the
+#: login may not make) is that statement's own error and no more, the step still exits 0 and the
+#: gateway starts, and the Conduit says in words that it cannot read until the role is right.
 #: The password is read from the environment by psql itself (`printenv`), never given on a command
-#: line. `VERBOSITY terse` so that no statement is ever echoed with an error. The grant is tolerant,
-#: so a managed server whose login may not grant on the gateway's table does not stop the gateway.
+#: line. `VERBOSITY terse` so that no statement is ever echoed with an error.
 _GATEWAY_DATABASE_SQL = (
     "\\set VERBOSITY terse\n"
     "SELECT 'CREATE ROLE litellm LOGIN' "
@@ -1679,15 +1693,14 @@ _GATEWAY_DATABASE_SQL = (
     "ALTER ROLE litellm WITH LOGIN PASSWORD :'pw';\n"
     "SELECT 'CREATE DATABASE litellm OWNER litellm' "
     "WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'litellm')\\gexec\n"
+    "\\set ON_ERROR_STOP off\n"
     f"\\set rpw `printenv {GATEWAY_TOKENS_READ_PASSWORD}`\n"
     f"SELECT 'CREATE ROLE {GATEWAY_TOKENS_ROLE} LOGIN' "
     f"WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{GATEWAY_TOKENS_ROLE}')\\gexec\n"
-    f"ALTER ROLE {GATEWAY_TOKENS_ROLE} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
-    "NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD :'rpw';\n"
+    f"ALTER ROLE {GATEWAY_TOKENS_ROLE} PASSWORD :'rpw';\n"
     f"ALTER ROLE {GATEWAY_TOKENS_ROLE} SET default_transaction_read_only = on;\n"
     f"GRANT CONNECT ON DATABASE litellm TO {GATEWAY_TOKENS_ROLE};\n"
     "\\connect litellm\n"
-    "\\set ON_ERROR_STOP off\n"
     # Before PostgreSQL 15 every role may create in `public`: the gateway's own role is given that
     # by name and the public's taken away, so the reader can write nothing, not even a table.
     "GRANT CREATE ON SCHEMA public TO litellm;\n"

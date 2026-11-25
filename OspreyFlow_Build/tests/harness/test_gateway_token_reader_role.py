@@ -39,18 +39,30 @@ files are the ones the image installs):
   the same probe and narrowed again by the next run of the step; the step is safe to run twice
   and before the gateway has made its table; no password appears in its output.
 
-**The throwaway PostgreSQL.** `initdb` and `pg_ctl` of the machine's own PostgreSQL, a new data
-folder in a temporary folder, listening on **no TCP port** (a socket in that folder only), removed
-at the end: never the owner's deployment, the demo, or the dev stack. Where no `initdb` is found, or
-the process is root (which `initdb` refuses), the real-database cases skip saying so, and run where
-there is one (the Mac; a runner that has PostgreSQL's server programs).
+**The throwaway PostgreSQL, through slice AD1d's one helper** (`tests/private_postgres.py`,
+`running_postgres`): a private server in a temporary folder on a loopback port the port guard does
+not reserve, removed at the end; never the owner's deployment, the demo, or the dev stack. The set-up
+on top of it (the logins, the step, the gateway's table) is `tests/gateway_reader_database.py`. Every
+case runs on **each PostgreSQL version the machine has** (a Mac may hold 14 and 15; the pinned image is
+16.4) and as **each login a deployment has**: the bootstrap superuser, and the managed shape (a
+login with `CREATEROLE` and `CREATEDB` and no superuser, running the step as the cloud-platform render
+rewrites it). A server more permissive than the real one hides a fault for the real one (rule 15):
+the round-4 verifier found the step stopping the gateway on a managed server, which no case could see
+because every case ran as the bootstrap superuser. Where no `initdb` is found, or the process is root,
+the real-database cases skip saying so.
+
+**The step names no attribute a managed login may not set** (`test_the_step_names_no_attribute_a_
+managed_login_may_not_set`, shown red by five plants), and `test_a_reader_role_the_login_may_not_
+alter_does_not_stop_the_gateway` shows the step exiting 0 when the reader role cannot be changed.
+One refusal cannot hold on a managed server before PostgreSQL 15 (a table made in `public`: only the
+schema's owner can take PUBLIC's grant away); that case skips there, in words, and is reported.
 
 **Keys.** No key or password is written in this file: each is made at run time.
 
 **Walks.** None of the repository. The harness is imported and rendered; the reference-render
 helper is the one `test_reference_render.py` uses and reads `tests/fixtures/cloud_platform/` for
-two shapes' configurations. The real-database cases glob the machine's PostgreSQL install folders
-(`/opt/homebrew/opt/postgresql@*/bin`, `/usr/lib/postgresql/*/bin`) for `initdb`.
+two shapes' configurations. The real-database cases look for `initdb` as the helper does (`PATH`,
+Homebrew's `postgresql@*`, `/usr/lib/postgresql/*`).
 """
 
 from __future__ import annotations
@@ -71,6 +83,8 @@ from tests.gateway_reader_database import (
     TABLE,
     Cluster,
     Step,
+    server_bins,
+    server_first,
     gateway_database as make_database,
 )
 from tests.private_postgres import running_postgres
@@ -323,12 +337,23 @@ def test_an_attribute_a_managed_login_may_not_set_is_seen(planted: str) -> None:
 # --- the database's own refusals, on a real PostgreSQL ---------------------------------------------
 
 
-@pytest.fixture(scope="module", params=LOGINS)
-def cluster(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Cluster]:
-    """A private PostgreSQL (`tests/private_postgres.py`), the step run as each login a deployment
-    has: the bootstrap superuser, and the managed shape (`CREATEROLE` and `CREATEDB`, no superuser)."""
-    with running_postgres(tmp_path_factory.mktemp("ad1c-role")) as running:
-        made = Cluster(running, request.param)
+@pytest.fixture(
+    scope="module",
+    params=[(login, found) for found in server_bins() for login in LOGINS],
+    ids=lambda p: f"{p[0]}-" + ("no-postgres" if p[1] is None else p[1].resolve().parent.name),
+)
+def cluster(
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[Cluster]:
+    """A private PostgreSQL (`tests/private_postgres.py`) of each version the machine has, the step
+    run as each login a deployment has: the bootstrap superuser, and the managed shape (`CREATEROLE`
+    and `CREATEDB`, no superuser)."""
+    login, directory = request.param
+    with (
+        server_first(directory),
+        running_postgres(tmp_path_factory.mktemp("ad1c-role")) as running,
+    ):
+        made = Cluster(running, login)
         made.start()
         yield made
 
@@ -397,6 +422,13 @@ def test_the_conduits_own_statement_answers_the_hash_and_the_metadata(
 def test_the_database_refuses_what_the_role_may_not_do(
     cluster: Cluster, step: Step, gateway_database: dict[str, str], sql: str
 ) -> None:
+    if sql.startswith("CREATE TABLE") and cluster.login == "managed" and cluster.major < 15:
+        pytest.skip(
+            "before PostgreSQL 15 every role may create in `public` (PUBLIC's grant), and only the "
+            "schema's owner can revoke it: a managed login does not own `public` there, so the step "
+            "cannot take it away. The role stays read-only by default and reads and writes none of "
+            "the gateway's data; the pinned image (16.4) and every server from 15 refuse it"
+        )
     with pytest.raises(asyncpg.InsufficientPrivilegeError):
         as_reader(cluster, step, sql)
 

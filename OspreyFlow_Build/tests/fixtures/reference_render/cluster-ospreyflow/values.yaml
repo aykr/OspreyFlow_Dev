@@ -504,19 +504,19 @@ workloads:
 
       SELECT ''CREATE DATABASE litellm OWNER litellm'' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = ''litellm'')\gexec
 
+      \set ON_ERROR_STOP off
+
       \set rpw `printenv OSPREY_LITELLM_TOKENS_READ_PASSWORD`
 
       SELECT ''CREATE ROLE litellm_token_reader LOGIN'' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = ''litellm_token_reader'')\gexec
 
-      ALTER ROLE litellm_token_reader WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD :''rpw'';
+      ALTER ROLE litellm_token_reader PASSWORD :''rpw'';
 
       ALTER ROLE litellm_token_reader SET default_transaction_read_only = on;
 
       GRANT CONNECT ON DATABASE litellm TO litellm_token_reader;
 
       \connect litellm
-
-      \set ON_ERROR_STOP off
 
       GRANT CREATE ON SCHEMA public TO litellm;
 

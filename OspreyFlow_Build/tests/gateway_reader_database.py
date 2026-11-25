@@ -24,14 +24,18 @@ time (`secrets`): none is written in any file.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import os
 import re
 import secrets
 import subprocess
+from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import asyncpg
+import pytest
 from harness.cloud_platform import _grant_what_it_owns
 from harness.render import (
     _GATEWAY_DATABASE_SQL,
@@ -53,6 +57,29 @@ CREATE TABLE "{TABLE}" (
 );
 CREATE TABLE "LiteLLM_UserTable" (user_id text PRIMARY KEY, user_email text);
 """
+
+
+def server_bins() -> list[Path | None]:
+    """Every distinct PostgreSQL server the machine has (the helper's own search: `PATH`, then the
+    machine's install folders), so a case can be run on each version found: the pinned image is 16.4
+    and a Mac may hold 14 and 15, which differ in who may create in the `public` schema. `[None]`
+    when there is none (the helper then skips the test, saying so)."""
+    found: dict[Path, Path] = {}
+    for directory in bin_dirs():
+        found.setdefault((directory / "initdb").resolve().parent, directory)
+    return list(found.values()) or [None]
+
+
+@contextlib.contextmanager
+def server_first(directory: Path | None) -> Iterator[None]:
+    """`directory` put first on `PATH` for the `with` block, so the helper starts that version's
+    server and the step's `psql` is its own."""
+    if directory is None:
+        yield
+        return
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("PATH", f"{directory}{os.pathsep}{os.environ.get('PATH', '')}")
+        yield
 
 
 def abbreviated(key: str) -> str:
@@ -81,6 +108,8 @@ class Cluster:
         self.running = running
         self.login = login
         self.bin = bin_dirs()[0]
+        #: The server's major version, read once it is up (`start`).
+        self.major = 0
         self.superuser_password = secrets.token_urlsafe(16)
         self.managed_password = secrets.token_urlsafe(16)
 
@@ -118,6 +147,7 @@ class Cluster:
         async def make() -> None:
             conn = await self.connect("postgres", None, "postgres")
             try:
+                self.major = int(await conn.fetchval("SHOW server_version_num")) // 10000
                 await conn.execute(f"ALTER ROLE postgres PASSWORD '{self.superuser_password}'")
                 await conn.execute(
                     "CREATE ROLE managed LOGIN CREATEROLE CREATEDB NOSUPERUSER "
