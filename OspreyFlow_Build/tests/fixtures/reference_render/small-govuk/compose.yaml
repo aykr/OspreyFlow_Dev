@@ -387,8 +387,48 @@ services:
     - sh
     - -c
     command:
-    - 'psql -h postgres -p 5432 -U "$$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1
-      -v pw="$$OSPREY_LITELLM_DB_PASSWORD" <<''SQL''
+    - 'rv=$$(perl <<''PL''
+
+      use strict; use warnings;
+
+      use Digest::SHA qw(hmac_sha256 sha256);
+
+      use MIME::Base64 qw(encode_base64);
+
+      my $$pw = $$ENV{OSPREY_LITELLM_TOKENS_READ_PASSWORD};
+
+      die "no password to make a verifier from\n" unless defined $$pw && length $$pw;
+
+      open(my $$fh, ''<'', ''/dev/urandom'') or die "no random source\n";
+
+      binmode $$fh;
+
+      read($$fh, my $$salt, 16) == 16 or die "no random salt\n";
+
+      close $$fh;
+
+      my $$u = hmac_sha256($$salt . pack(''N'', 1), $$pw);
+
+      my $$salted = $$u;
+
+      for my $$i (2 .. 4096) { $$u = hmac_sha256($$u, $$pw); $$salted ^= $$u; }
+
+      my $$stored = sha256(hmac_sha256(''Client Key'', $$salted));
+
+      my $$server = hmac_sha256(''Server Key'', $$salted);
+
+      my @parts = map { encode_base64($$_, '''') } ($$salt, $$stored, $$server);
+
+      print ''SCRAM-SHA-256$$4096:'' . $$parts[0] . ''$$'' . $$parts[1] . '':'' .
+      $$parts[2];
+
+      PL
+
+      ) || { rv=''''; echo ''the token reader role has no password: its verifier could
+      not be made'' >&2; }
+
+      psql -h postgres -p 5432 -U "$$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1
+      -v pw="$$OSPREY_LITELLM_DB_PASSWORD" -v rv="$$rv" <<''SQL''
 
       \set VERBOSITY terse
 
@@ -402,12 +442,16 @@ services:
 
       \set ON_ERROR_STOP off
 
-      \set rpw `printenv OSPREY_LITELLM_TOKENS_READ_PASSWORD`
-
       SELECT ''CREATE ROLE litellm_token_reader LOGIN'' WHERE NOT EXISTS (SELECT FROM
       pg_roles WHERE rolname = ''litellm_token_reader'')\gexec
 
-      ALTER ROLE litellm_token_reader PASSWORD :''rpw'';
+      SELECT :''rv'' <> '''' AS has_verifier \gset
+
+      \if :has_verifier
+
+      ALTER ROLE litellm_token_reader PASSWORD :''rv'';
+
+      \endif
 
       ALTER ROLE litellm_token_reader SET default_transaction_read_only = on;
 

@@ -57,6 +57,27 @@ alter_does_not_stop_the_gateway` shows the step exiting 0 when the reader role c
 One refusal cannot hold on a managed server before PostgreSQL 15 (a table made in `public`: only the
 schema's owner can take PUBLIC's grant away); that case skips there, in words, and is reported.
 
+**Round 6: the reader's password is in no SQL the server is sent** (the round-5 verifier's finding).
+psql puts `:'rpw'` into the statement it sends, and PostgreSQL logs a statement it refuses in full
+(and every statement under `log_statement`): the password reached the server's log. The step now
+sends a SCRAM-SHA-256 verifier made in the step itself, and the password is read only by the
+command that makes it. Each case below runs on the private server with `log_statement = 'all'` and
+`log_min_error_statement = error`:
+
+- `test_no_log_line_holds_the_reader_password` (on success: the step rerun, every run so far) and,
+  for a refused statement, `test_a_reader_role_the_login_may_not_alter_does_not_stop_the_gateway`
+  (the log holds the refused `ALTER ROLE`, and not the password); each red on round 5's step;
+- `test_the_log_check_sees_a_password_a_statement_carried` (rule 15: the reader of the log finds a
+  password a statement carried); `test_the_reader_holds_a_scram_verifier_and_its_password_is_not_
+  stored_plainly`; the reader still logs in with the password (every real-database case);
+- `test_no_statement_of_the_step_carries_the_reader_password` and its plants, read from the rendered
+  step: no psql variable, `-v` or `printenv` carries it, and no variable sent in a statement but the
+  gateway's own `pw` and the verifier `rv`.
+
+**Not this round's, and said:** the gateway's own role's password (`ALTER ROLE litellm ... :'pw'`)
+is sent the same way and logged the same way; so is Keycloak's. Neither is the reader's, and no
+case here claims them: the log checks look for the reader's password alone.
+
 **Keys.** No key or password is written in this file: each is made at run time.
 
 **Walks.** None of the repository. The harness is imported and rendered; the reference-render

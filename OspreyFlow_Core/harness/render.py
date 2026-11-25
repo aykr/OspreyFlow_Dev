@@ -1684,8 +1684,20 @@ def _keycloak_database_step(config: OspreyConfig) -> dict[str, object]:
 #: login is refused (the role already exists with a power the login may not change, a grant the
 #: login may not make) is that statement's own error and no more, the step still exits 0 and the
 #: gateway starts, and the Conduit says in words that it cannot read until the role is right.
-#: The password is read from the environment by psql itself (`printenv`), never given on a command
-#: line. `VERBOSITY terse` so that no statement is ever echoed with an error.
+#:
+#: **The reader's password is in no SQL the server is sent.** psql puts `:'name'` into the
+#: statement as a quoted literal, and PostgreSQL writes a statement it refuses to its log in full
+#: (`log_min_error_statement`, `error` by default), and every statement with `log_statement`: a
+#: password given that way is in the server's log, on a managed server in the provider's, at every
+#: `up` (found by the round-5 verifier). So the step sends a **SCRAM-SHA-256 verifier** made in the
+#: step itself (`_VERIFIER_PERL`: PBKDF2-HMAC-SHA256, 4096 iterations, a random salt; the password
+#: is read from the environment by that one command and never given to psql, to a command line or
+#: to the server). PostgreSQL stores a verifier given to `ALTER ROLE ... PASSWORD` as it is, on any
+#: server whatever its `password_encryption`, and a client logs in with the password against it. A
+#: verifier cannot log in: SCRAM proves knowledge of the password, and the stored key cannot be
+#: turned into the client's proof. If the verifier cannot be made the role keeps no password (it
+#: cannot log in), the step says so on its error output and exits 0, as for any statement of this
+#: role. `VERBOSITY terse` so that no statement is ever echoed with an error.
 _GATEWAY_DATABASE_SQL = (
     "\\set VERBOSITY terse\n"
     "SELECT 'CREATE ROLE litellm LOGIN' "
@@ -1694,10 +1706,13 @@ _GATEWAY_DATABASE_SQL = (
     "SELECT 'CREATE DATABASE litellm OWNER litellm' "
     "WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'litellm')\\gexec\n"
     "\\set ON_ERROR_STOP off\n"
-    f"\\set rpw `printenv {GATEWAY_TOKENS_READ_PASSWORD}`\n"
     f"SELECT 'CREATE ROLE {GATEWAY_TOKENS_ROLE} LOGIN' "
     f"WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{GATEWAY_TOKENS_ROLE}')\\gexec\n"
-    f"ALTER ROLE {GATEWAY_TOKENS_ROLE} PASSWORD :'rpw';\n"
+    # `rv` is the verifier (not a secret), empty when it could not be made.
+    "SELECT :'rv' <> '' AS has_verifier \\gset\n"
+    "\\if :has_verifier\n"
+    f"ALTER ROLE {GATEWAY_TOKENS_ROLE} PASSWORD :'rv';\n"
+    "\\endif\n"
     f"ALTER ROLE {GATEWAY_TOKENS_ROLE} SET default_transaction_read_only = on;\n"
     f"GRANT CONNECT ON DATABASE litellm TO {GATEWAY_TOKENS_ROLE};\n"
     "\\connect litellm\n"
@@ -1711,6 +1726,31 @@ _GATEWAY_DATABASE_SQL = (
     "\\if :has_table\n"
     f'GRANT SELECT (token, metadata) ON "LiteLLM_VerificationToken" TO {GATEWAY_TOKENS_ROLE};\n'
     "\\endif\n"
+)
+
+#: The command that makes the reader's SCRAM-SHA-256 verifier (RFC 7677 and PostgreSQL's own
+#: `scram_build_secret`): `SCRAM-SHA-256$<iterations>:<salt>$<StoredKey>:<ServerKey>`. It reads the
+#: password from the environment and prints the verifier alone. Perl, because the pinned `postgres`
+#: image has it (with `Digest::SHA` and `MIME::Base64`, which its `sh` does not) and has no Python.
+#: It names the password's variable and nothing else in the step does. It holds no `$(`, which a
+#: chart would read as a variable (`harness.cluster`).
+_VERIFIER_PERL = (
+    "use strict; use warnings;\n"
+    "use Digest::SHA qw(hmac_sha256 sha256);\n"
+    "use MIME::Base64 qw(encode_base64);\n"
+    f"my $pw = $ENV{{{GATEWAY_TOKENS_READ_PASSWORD}}};\n"
+    'die "no password to make a verifier from\\n" unless defined $pw && length $pw;\n'
+    "open(my $fh, '<', '/dev/urandom') or die \"no random source\\n\";\n"
+    "binmode $fh;\n"
+    'read($fh, my $salt, 16) == 16 or die "no random salt\\n";\n'
+    "close $fh;\n"
+    "my $u = hmac_sha256($salt . pack('N', 1), $pw);\n"
+    "my $salted = $u;\n"
+    "for my $i (2 .. 4096) { $u = hmac_sha256($u, $pw); $salted ^= $u; }\n"
+    "my $stored = sha256(hmac_sha256('Client Key', $salted));\n"
+    "my $server = hmac_sha256('Server Key', $salted);\n"
+    "my @parts = map { encode_base64($_, '') } ($salt, $stored, $server);\n"
+    "print 'SCRAM-SHA-256$4096:' . $parts[0] . '$' . $parts[1] . ':' . $parts[2];\n"
 )
 
 
@@ -1739,10 +1779,18 @@ def _gateway_database(config: OspreyConfig, services: dict[str, Any]) -> None:
         "litellm-db": {"condition": "service_completed_successfully"},
     }
     script = (
-        f'psql -h {host} -p {port} -U "$$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 '
+        # The verifier first (`$$` is compose's escape, and `$$(` too: the chart's own handling of
+        # it is in `harness.cluster`). A failure to make it leaves the role without a password,
+        # said on the step's error output, and never stops the step.
+        "rv=$$(perl <<'PL'\n"
+        + _VERIFIER_PERL.replace("$", "$$")
+        + "PL\n"
+        + ") || { rv=''; echo 'the token reader role has no password: its verifier could not be "
+        + "made' >&2; }\n"
+        + f'psql -h {host} -p {port} -U "$$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 '
         + '-v pw="$$'
         + GATEWAY_DB_PASSWORD
-        + '" <<'
+        + '" -v rv="$$rv" <<'
         + "'SQL'\n"
         + _GATEWAY_DATABASE_SQL
         + "SQL\n"
