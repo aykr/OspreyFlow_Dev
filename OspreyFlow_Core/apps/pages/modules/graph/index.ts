@@ -54,7 +54,8 @@ export const READY_VALUE = "ready";
 /** The performance mark set at the same moment, so a figure can be read from the page's own clock. */
 export const READY_MARK = "graph-ready";
 
-/** The workspace canvas's own deterministic scatter (`GlassCanvas.tsx`'s `seededScatter`), so both draw the same picture. */
+/** The workspace canvas's own deterministic scatter (`GlassCanvas.tsx`'s `seededScatter`), so both place a node alike at
+ * first. (The canvas moves a large case's nodes into their communities afterwards, ADR-119; this module never moves them.) */
 function seededScatter(nodeId: string): { x: number; y: number } {
   let hash = 0;
   for (let i = 0; i < nodeId.length; i++) hash = (hash * 31 + nodeId.charCodeAt(i)) | 0;
@@ -100,10 +101,27 @@ export function mountGraph(container: HTMLElement, data: WorkingSetData, options
   const graph = new Graph({ multi: true, type: "undirected" });
   addTo(graph, data, colourOf, token(container, "--border"));
   // Sigma 4 reads its settings from `options.settings` (Sigma 3 took them at the top level, where Sigma 4 ignores them without
-  // a word: the first runs of this module measured Sigma's defaults that way). The workspace canvas's own (`GlassCanvas.tsx`):
-  // `spec/02` §1.1's "`hideEdgesOnMove` during interaction, never at rest ... what buys the frame budget at 250,000 edges",
-  // and every label considered (`labelRenderedSizeThreshold: 0`; the label grid thins them), so both draw the same work.
-  const settings: SigmaSettings = { hideEdgesOnMove: true, renderLabels: true, labelRenderedSizeThreshold: 0, ...options.settings };
+  // a word: the first runs of this module measured Sigma's defaults that way). These five have the workspace canvas's own
+  // values (`GlassCanvas.tsx`): `spec/02` §1.1's "`hideEdgesOnMove` during interaction, never at rest ... what buys the frame
+  // budget at 250,000 edges"; every label considered (`labelRenderedSizeThreshold: 0`; the label grid thins them); link labels
+  // on; and link events on, which inspecting a link needs (the links are then drawn into Sigma's picking buffer as well).
+  //
+  // The same five settings are not the same work, so a figure here and the workspace's are not like for like, either way:
+  //   * above 10,000 links, at the zoom bands it opens in and zooms out to, the workspace draws no link by itself except the
+  //     selected one and those on a found path, but one line for each pair of communities, on a canvas of its own, and an
+  //     ordinary node as a plain dot (ADR-119). This module has Sigma draw all 250,000 links;
+  //   * the workspace works out every node and link in a reducer, with its own node and link programs, widths and colours.
+  //     This module has no reducer and uses Sigma 4's own programs, with one size and colour for every link;
+  //   * the workspace's reducer captions a link only close in, beside the node under the pointer, or when it is selected.
+  //     This module's links have no label, so link labels being on has Sigma look for ones to write, and write none.
+  const settings: SigmaSettings = {
+    hideEdgesOnMove: true,
+    renderLabels: true,
+    renderEdgeLabels: true,
+    enableEdgeEvents: true,
+    labelRenderedSizeThreshold: 0,
+    ...options.settings,
+  };
   const renderer = new Sigma(graph, container, { settings });
 
   const shown = (): Promise<void> =>
