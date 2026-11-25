@@ -13,12 +13,16 @@ this round neither started nor could stop.
 
 ## The outcome in one paragraph
 
-**The sweep meets the CI gate on Sigma 4. The first frame does not, reliably: under the machine's load it missed the
-30,000 ms gate in two runs of three** (28,961 / 33,989 / 36,488 ms; the workspace's Sigma 3 on the same machine, in the
-same minutes: 10,744 / 13,184 / 13,299 ms). Under ruling 5(a) the round stopped there: the gate was not loosened, the
-readiness signal was not weakened, and Sigma 4 was not tuned further to pass. Whether that counts as "CI misses the gate" is
-the owner's question (below): this is not CI, the machine was loaded, and the module's readiness signal is stricter than
-the workspace's. Every other case of the table is built and green, each shown red first by a planted fault.
+**On a quiet machine Sigma 4 meets the workspace's CI gate in all three runs, but without much room. First frame:
+24,536 / 24,819 / 24,675 ms against 30,000 (about 82% of the gate). Sweep: 2,487 / 2,516 / 2,498 ms a frame against
+3,000 (about 83%).** The workspace's Sigma 3 on the same machine in the same minutes: first frame 10,625 to 10,802 ms, sweep
+1,696 to 2,005 ms.
+
+**Under another account's load (19 to 27 on 16 CPUs) the first frame missed the gate in two runs of three** (28,961 /
+33,989 / 36,488 ms); the sweep passed all three. The figures went no further than that: the gate was not loosened, the
+readiness signal was not weakened, and Sigma 4 was not tuned to pass. Whether a Sigma 4 first frame at 2.3 times Sigma 3's,
+with an 18% margin that load erases, is good enough is the owner's question (below). Every case of the table is built,
+each shown red by a planted fault, and green on the quiet record.
 
 ## A correction the owner should read first
 
@@ -35,9 +39,9 @@ renderer, so the same slip fails a test (rule 12). The invalid runs are listed b
 | # | Case | State | Evidence |
 | --- | --- | --- | --- |
 | 1 | The readiness signal | **green; shown red** | The module sets `data-graph-state="ready"` (and a `graph-ready` mark) only after a frame drawn after mount *and* the next animation frame. The case waits on a never-matching selector first and expects a timeout, on every run. Red end to end: `PAGES_PERF_READY_SELECTOR` set to a never-matching selector → the first-frame case times out at 60 s. The case also checks 50,000 nodes and 250,000 links are in the drawn graph, the stage canvas has a size, and the settings read back |
-| 2 | First frame at 50k/250k | **red on this server (2 of 3)**; shown red | Gate 30,000 ms, the workspace's, unchanged. Three-run record below. Planted red: a 10,000 ms wait before `mountGraph` → 43,187 ms, red |
-| 3 | Pan and zoom sweep | **green (3 of 3)**; shown red | Gate 3,000 ms a frame, the workspace's sweep unchanged. Planted red: a 3,000 ms busy-wait in each `afterRender` → 7,800 ms a frame, red |
-| 4 | Expansion of 500 nodes | **timed and recorded; no gate** | 10,749 to 16,290 ms on this server. The workspace's CI gate has no expansion figure, so question 2(a) gives none; §5's 800 ms is for the owner's Mac |
+| 2 | First frame at 50k/250k | **green 3 of 3 quiet (about 82% of the gate); red 2 of 3 under load**; shown red | Gate 30,000 ms, the workspace's, unchanged. Both three-run records are below. Planted red: a 10,000 ms wait before `mountGraph` → 43,187 ms, red |
+| 3 | Pan and zoom sweep | **green 3 of 3 quiet and 3 of 3 under load**; shown red | Gate 3,000 ms a frame, the workspace's sweep unchanged. Planted red: a 3,000 ms busy-wait in each `afterRender` → 7,800 ms a frame, red |
+| 4 | Expansion of 500 nodes | **timed and recorded; no gate** | 11,052 to 11,150 ms quiet; 10,749 to 16,290 ms under load. The workspace's CI gate has no expansion figure, so question 2(a) gives none; §5's 800 ms is for the owner's Mac |
 | 5 | The shared package | **green; shown red** | `version_isolation_check.mjs` PASS: `apps/pages sigma@4.0.6`, `packages/glass-shared (no drawing library)`. Four new cases in `tests/glass_trees/test_version_isolation_check.py`, including a planted `import Sigma from "sigma"` in the shared package beside the budget page → red. Removing the check's shared-package rule makes that test fail |
 | 6 | The page service's bundles | **green; shown red** | `DRAWING_MODULES = { graph: ["sigma"] }` in `apps/pages/scripts/assets.mjs`; `ALLOWED_DRAWING` (the page bundles') stays `[]`. Seven new cases in `bundleRules.test.ts`. Three plants at the build's own code, each red: the page rules inheriting `sigma`; the allowance widened past what the module imports; the production build picking up the module's folder |
 | 7 | No React | **green; shown red** | `no_react_check.mjs` PASS with the module and Sigma 4's installed packages in. A planted `react` import in the real `modules/graph/index.ts` → red |
@@ -64,7 +68,21 @@ the same way.
 Single runs before it: 13:33 (load about 4 to 20, rising), Sigma 4: first frame 25,756, sweep 1,616.4 (8 frames), expansion
 14,891.9. about 13:18, Sigma 3 workspace (load not recorded; 3.96 at 13:11): first frame 10,965, sweep 1,909.8 (9 frames).
 
-QUIET_RERUN_PLACEHOLDER
+### The quiet three-run record (14:05 to 14:16 UTC; started once load fell below 4, after the other account's run ended)
+
+| Run | Load at start | First frame (ms, gate 30,000) | Sweep (ms a frame, gate 3,000) | Expansion 500 (ms) |
+| --- | --- | --- | --- | --- |
+| Sigma 4, budget page, 1 | 2.3 | 24,536 | 2,487.3 (8 frames) | 11,149.9 |
+| Sigma 4, budget page, 2 | 12.2 | 24,819 | 2,515.9 (8 frames) | 11,052.0 |
+| Sigma 4, budget page, 3 | 4.0 | 24,675 | 2,497.6 (8 frames) | 11,076.9 |
+| Sigma 3, workspace `perf.spec.ts`, 1 | 0.6 | 10,802 | 2,004.5 (8 frames) | none |
+| Sigma 3, workspace `perf.spec.ts`, 2 | 4.7 | 10,774 | 1,971.9 (8 frames) | none |
+| Sigma 3, workspace `perf.spec.ts`, 3 | 9.3 | 10,625 | 1,696.4 (8 frames) | none |
+
+The load figure is the machine's, not this round's alone: each run's own Chromium raises it. **One thing
+here is unexplained:** both libraries swept *slower* on the quiet machine than under load (Sigma 4: about 2,500 against
+1,184 to 1,538; Sigma 3: about 1,700 to 2,000 against 1,320 to 1,460). The likely cause is how software WebGL schedules its
+threads, but I have not checked. It is one more reason why no figure here stands for CI or for the Mac.
 
 ### What the two first-frame figures mean, and do not
 
@@ -131,8 +149,9 @@ to wire it before or after the owner's answer to question 1 is his choice.
 | `licence-check` (Python half, Node half, proofs) | all three pass |
 | `design_check`, `colour_drift_check` | pass |
 | `doc_citations_check`, `test_file_coverage_check` (not in the brief's list, run because files moved) | pass |
-| The new perf spec (`npm run test:perf --workspace apps/pages`) | first frame red 2 of 3 under load; the rest green |
-| The workspace's `MatrixView.budget.test.tsx` (it imports the moved fixture) | BUDGET_RERUN_PLACEHOLDER |
+| The new perf spec (`npm run test:perf --workspace apps/pages`) | green 3 of 3 quiet; under load, first frame red 2 of 3 |
+| The workspace's `MatrixView.budget.test.tsx` (it imports the moved fixture), by `npm run test:budget --workspace apps/workspace` | 3 of 3 pass at load 7 to 9; failed once at load ~20 (3,540 ms against its 2,500, a jsdom timing). Only its import line changed |
+| `graphify update .` | not run: `graphify` is not installed on this account |
 
 ## Findings outside the slice
 
@@ -157,9 +176,10 @@ to wire it before or after the owner's answer to question 1 is his choice.
 
 ## Questions for the owner
 
-1. **Does a first-frame miss on this loaded server count as "CI misses the gate" (ruling 5(a))?** Two of three record runs
-   were over 30,000 ms (33,989 and 36,488) at load 21 to 27 on 16 CPUs; the sweep passed 3 of 3. Real CI was not run: the
-   round may not push. The answer decides between carrying on (WS4 later) and the fall-back to Sigma 3.
+1. **Is the first frame's margin enough to carry on?** Quiet: 3 of 3 green at about 24,700 ms (82% of the 30,000 gate;
+   2.3 times Sigma 3's on the same machine). Under another account's load: 2 of 3 over it (33,989 and 36,488). Real CI was
+   not run, because the round may not push. Its first run (`GG2a_CI_YML.diff`) is what ruling 5(a) speaks of. The answer
+   decides between carrying on (the Mac's measurement, then WS4) and the fall-back to Sigma 3.
 2. **Which event should the budget page's first frame end on?** Today, after a drawn frame plus one more render and the
    next animation frame: stricter than the workspace's `readyAt` (the canvas element existing). Matching the workspace's
    moment would move the figure towards the gate, so I did not choose it for you.
