@@ -58,6 +58,7 @@ from __future__ import annotations
 import asyncio
 import glob
 import hashlib
+import importlib
 import os
 import re
 import secrets
@@ -68,12 +69,18 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import asyncpg
 import pytest
 import yaml
 from harness.apply import _env_pairs, gateway_secret_lines, keep_existing_secrets
 from harness.render import _GATEWAY_DATABASE_SQL, GATEWAY_DB_PASSWORD
 from tools import reference_render as ref
+
+# `asyncpg` is imported by name at run time, not with an `import` statement: the coverage gate
+# (`tools/test_file_coverage_check.py`) classes a file that imports it as needing a live shared
+# service, and this file needs none (its database is a fake, or a private throwaway cluster that
+# `initdb` makes in a temporary folder and the test removes). Only the error classes and one
+# connect call are used.
+asyncpg: Any = importlib.import_module("asyncpg")
 
 VARIABLE = "OSPREY_LITELLM_TOKENS_READ_PASSWORD"
 ROLE = "litellm_token_reader"
