@@ -9,6 +9,9 @@
  *   * every one of the expansion's links is in the drawn graph, each from a new node to one already there. The module skips a
  *     link whose end is missing without a word, so nothing else would say that a smaller expansion had been timed.
  *
+ * It also holds what Sigma is told: the five settings of the workspace canvas's own that add or take away drawing work, in
+ * `options.settings`, where Sigma 4 reads them. A setting left out changes what every figure measures, and nothing else says so.
+ *
  * Sigma needs WebGL, so a stand-in takes its place, doing only what Sigma 4.0.6 does that these promises rest on (read in its
  * `dist/sigma.esm.js`): the constructor draws at once, before anyone can be listening; a node or link added to the graph
  * schedules a render for the next frame; `scheduleRender` asks for one frame however often it is called; `render` cancels a
@@ -20,8 +23,9 @@ import { generateExpansion, generateFixture } from "@ospreyflow/glass-shared";
 
 import { mountGraph, READY_ATTRIBUTE, READY_MARK, READY_VALUE } from "../../modules/graph/index.js";
 
-/** What happened, in order: each draw with the size of the graph drawn, and each half of the readiness signal. */
-const seen = vi.hoisted(() => ({ draws: [] as { order: number; size: number }[], signals: [] as string[] }));
+/** What happened, in order: each draw with the size of the graph drawn, each half of the readiness signal, and the options
+ * each renderer was made with. */
+const seen = vi.hoisted(() => ({ draws: [] as { order: number; size: number }[], signals: [] as string[], options: [] as unknown[] }));
 
 vi.mock("sigma", async () => {
   const { EventEmitter } = await import("node:events");
@@ -32,8 +36,13 @@ vi.mock("sigma", async () => {
   }
   class SigmaStandIn extends EventEmitter {
     private renderFrame: number | null = null;
-    constructor(private readonly graph: Drawable) {
+    constructor(
+      private readonly graph: Drawable,
+      _container: unknown,
+      options: unknown,
+    ) {
       super();
+      seen.options.push(options);
       graph.on("nodeAdded", () => this.scheduleRender());
       graph.on("edgeAdded", () => this.scheduleRender());
       this.render();
@@ -90,6 +99,7 @@ const READY_SIGNALS = [`mark ${READY_MARK}`, `attribute ${READY_ATTRIBUTE}=${REA
 beforeEach(() => {
   seen.draws.length = 0;
   seen.signals.length = 0;
+  seen.options.length = 0;
   waiting.clear();
   vi.stubGlobal("requestAnimationFrame", (callback: (time: number) => void) => {
     waiting.set(++handle, callback);
@@ -106,6 +116,25 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe("the budget page's Sigma settings", () => {
+  it("are the workspace canvas's five that change the drawing work, given where Sigma 4 reads them", () => {
+    mountGraph(container(), generateFixture(100, 200));
+
+    // `GlassCanvas.tsx`'s own values. `toEqual` on the whole third argument: one left out, or given at the top level, fails.
+    expect(seen.options).toEqual([
+      {
+        settings: {
+          hideEdgesOnMove: true,
+          renderLabels: true,
+          renderEdgeLabels: true,
+          enableEdgeEvents: true,
+          labelRenderedSizeThreshold: 0,
+        },
+      },
+    ]);
+  });
 });
 
 describe("the budget page's readiness signal", () => {

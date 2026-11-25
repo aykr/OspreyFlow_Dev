@@ -220,9 +220,21 @@ test("the readiness signal: a selector that never matches is never ready, and th
     })(),
     mark: performance.getEntriesByName("graph-ready").length,
     // Read back from the renderer: Sigma 4 ignores settings given where Sigma 3 took them, without a word (GG2a's first runs).
-    settings: { hideEdgesOnMove: window.__GRAPH__!.renderer.getSetting("hideEdgesOnMove"), renderLabels: window.__GRAPH__!.renderer.getSetting("renderLabels") },
+    settings: Object.fromEntries(
+      ["hideEdgesOnMove", "renderLabels", "renderEdgeLabels", "enableEdgeEvents", "labelRenderedSizeThreshold"].map((name) => [
+        name,
+        window.__GRAPH__!.renderer.getSetting(name),
+      ]),
+    ),
   }));
-  expect(drawn.settings).toEqual({ hideEdgesOnMove: true, renderLabels: true });
+  // The workspace canvas's five that change the drawing work (`GlassCanvas.tsx`).
+  expect(drawn.settings).toEqual({
+    hideEdgesOnMove: true,
+    renderLabels: true,
+    renderEdgeLabels: true,
+    enableEdgeEvents: true,
+    labelRenderedSizeThreshold: 0,
+  });
   expect(drawn.order).toBe(FIXTURE_NODE_COUNT);
   expect(drawn.size).toBe(FIXTURE_EDGE_COUNT);
   expect(drawn.stage?.width ?? 0).toBeGreaterThan(0);
