@@ -38,13 +38,12 @@ import asyncpg
 import pytest
 from harness.cloud_platform import _grant_what_it_owns
 from harness.render import (
-    _GATEWAY_DATABASE_SQL,
     GATEWAY_DB_PASSWORD,
     GATEWAY_TOKENS_READ_PASSWORD,
-    GATEWAY_TOKENS_ROLE,
 )
-from tests.private_postgres import PrivatePostgres, bin_dirs
 from tools import reference_render as ref
+
+from tests.private_postgres import PrivatePostgres, bin_dirs
 
 TABLE = "LiteLLM_VerificationToken"
 LOGINS = ("superuser", "managed")
@@ -198,7 +197,9 @@ class Step:
         return done
 
 
-def make_gateway_table(cluster: Cluster, step: Step, tagged: dict[str, str] | None = None) -> dict[str, str]:
+def make_gateway_table(
+    cluster: Cluster, step: Step, tagged: dict[str, str] | None = None
+) -> dict[str, str]:
     """The gateway's table made as the gateway's own role (as the gateway does at its first start),
     with one tagged token and one not tagged, and a second table of the gateway's. `tagged` is an
     engine name to the key whose hash is stored under its tag; one is made at run time when empty.
@@ -243,7 +244,9 @@ def make_gateway_table(cluster: Cluster, step: Step, tagged: dict[str, str] | No
     return row
 
 
-def gateway_database(cluster: Cluster, step: Step, tagged: dict[str, str] | None = None) -> dict[str, str]:
+def gateway_database(
+    cluster: Cluster, step: Step, tagged: dict[str, str] | None = None
+) -> dict[str, str]:
     """The step run before the gateway has made its table (as on a first start), the table made as
     the gateway's own role, and the step run again (the next `up`)."""
     first = step.run()

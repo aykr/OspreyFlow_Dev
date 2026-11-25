@@ -78,6 +78,8 @@ import pytest
 import yaml
 from harness.apply import _env_pairs, gateway_secret_lines, keep_existing_secrets
 from harness.render import _GATEWAY_DATABASE_SQL, GATEWAY_DB_PASSWORD
+from tools import reference_render as ref
+
 from tests.gateway_reader_database import (
     LOGINS,
     TABLE,
@@ -85,10 +87,11 @@ from tests.gateway_reader_database import (
     Step,
     server_bins,
     server_first,
+)
+from tests.gateway_reader_database import (
     gateway_database as make_database,
 )
 from tests.private_postgres import running_postgres
-from tools import reference_render as ref
 
 VARIABLE = "OSPREY_LITELLM_TOKENS_READ_PASSWORD"
 ROLE = "litellm_token_reader"

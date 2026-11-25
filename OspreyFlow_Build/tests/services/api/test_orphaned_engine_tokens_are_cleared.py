@@ -63,9 +63,24 @@ The stand-in gateway models the real one's refusals (a delete of a key it does n
 one its database does not take a 500, a call with a deleted key a 401): see
 `test_stale_engine_keys_are_named.py::test_the_stand_in_refuses_what_the_real_gateway_refuses`.
 
+**The product's own reader, against the real driver and a real database (round 5).** The fake
+answers `metadata` as the JSON text, as asyncpg returns a `jsonb` column (shown on the real driver by
+`test_the_real_driver_returns_the_tag_as_text`, and on the fake by `test_the_fake_database_answers_the_
+tag_as_text_as_the_real_driver_does`), so `_engine`'s decoding is exercised and a reader without it is
+seen (`test_a_reader_that_does_not_decode_the_text_is_seen`). `test_the_products_reader_names_each_
+tagged_token_through_the_real_driver_and_role` builds `PostgresGatewayTokens.from_env` from the
+environment the render writes and calls `engine_tokens` against a private PostgreSQL
+(`tests/private_postgres.py`, started through `running_postgres`; so the coverage gate classes this file
+as not live-service, truthfully) holding the role the `litellm-db` step really makes, as the bootstrap
+superuser and as a managed server's login. `test_the_readers_names_are_the_renders` ties
+`PASSWORD_VARIABLE`, `ROLE` and `DATABASE` to the render's, and `test_a_name_that_drifts_from_the_
+renders_is_seen` plants each drift at the constant the reader reads.
+
 **Keys.** Every key is made at run time: none is written in this file.
 
-**Walks.** `test_the_module_runs_only_the_fixed_statement` reads one file,
+**Walks.** The real-database cases look for `initdb` as the helper does (`PATH`, Homebrew's
+`postgresql@*`, `/usr/lib/postgresql/*`) and render the `small` shape in memory
+(`tools.reference_render`). `test_the_module_runs_only_the_fixed_statement` reads one file,
 `OspreyFlow_Core/services/api/gateway_tokens.py`, by the module's own path; nothing is globbed; the
 models folder is the test's own temporary one.
 """
@@ -73,17 +88,22 @@ models folder is the test's own temporary one.
 from __future__ import annotations
 
 import ast
+import asyncio
 import hashlib
-import importlib
 import inspect
+import json
 import logging
 import re
-from collections.abc import Sequence
+import secrets
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
+import asyncpg
 import httpx
 import pytest
+from harness import render as harness_render
+from harness.apply import _env_pairs
 from pydantic import SecretStr
 from services.api import gateway_tokens, model_keys
 from services.api.gateway_tokens import ENGINE_TOKENS_SQL, PostgresGatewayTokens
@@ -94,11 +114,19 @@ from services.api.model_admin import (
     OrphanedTokens,
     gateway_model_name,
 )
+from tools import reference_render as ref
 
 from adapters.model_litellm.stand_in import StandInGateway, StandInProvider
 from adapters.model_litellm.usage import engine_key
 from schemas.deployment import ModelProviderConfig
 from schemas.model_admin import EngineLimits
+from tests.gateway_reader_database import (
+    LOGINS,
+    Cluster,
+    Step,
+    gateway_database,
+)
+from tests.private_postgres import running_postgres
 from tests.services.api.test_stale_engine_keys_are_named import (
     ADMIN,
     KEYED,
@@ -112,13 +140,6 @@ from tests.services.api.test_stale_engine_keys_are_named import (
     token_left,
     unsaved_add,
 )
-
-# `asyncpg` is imported by name at run time, not with an `import` statement: the coverage gate
-# (`tools/test_file_coverage_check.py`) classes a file that imports it as needing a live shared
-# service, and this file needs none (its database is a fake, or a private throwaway cluster that
-# `initdb` makes in a temporary folder and the test removes). Only the error classes and one
-# connect call are used.
-asyncpg: Any = importlib.import_module("asyncpg")
 
 NAME = "gemini"
 TABLE = "LiteLLM_VerificationToken"
@@ -187,7 +208,9 @@ class GatewayDatabase:
                 "spend": held.spend,
                 "models": list(held.models),
                 "user_id": None,
-                "metadata": dict(held.metadata),
+                # The real driver returns a `jsonb` column as the JSON text, not as a dict: the
+                # product's reader decodes it, and the fake answers in the shape it will get.
+                "metadata": json.dumps(dict(held.metadata)),
             })  # fmt: skip
         return out
 
@@ -219,7 +242,7 @@ class GatewayDatabase:
         if where:
             tag = re.fullmatch(r"metadata \? '(\w+)'", where.strip())
             assert tag, f"the fake models only a tag test in a WHERE, not {where!r}"
-            rows = [r for r in rows if tag[1] in r["metadata"]]
+            rows = [r for r in rows if tag[1] in json.loads(r["metadata"])]
         return [{c: r[c] for c in asked} for r in rows]
 
 
@@ -943,3 +966,162 @@ async def test_the_master_key_missing_refuses_every_removal_in_words(site: Site)
     assert result.removed == () and result.words and "master key" in result.words, result
     assert token_left(site, name)
     await finished(admin)
+
+
+# --- the product's own reader, against the real driver and a real database (round 5) ----------------
+#
+# The fake database above answers in the shape the real one has (`metadata` as JSON text, as asyncpg
+# returns a `jsonb` column). These cases run the reader the Conduit builds (`PostgresGatewayTokens.
+# from_env`, then `engine_tokens`) against a private PostgreSQL (`tests/private_postgres.py`) holding
+# the role the `litellm-db` step really makes, with the variable and the names the render really
+# writes, so that nothing the fake accepts and the real driver or role refuses can hide (rule 15's
+# second example), and a name that drifts from the render's is seen.
+
+#: What the real driver returns for the `metadata` (`jsonb`) column. Held here, by the case that
+#: reads a real database, and checked against the fake's own rows below.
+REAL_METADATA_TYPE = str
+
+
+class RealDatabase:
+    """A private PostgreSQL set up by the step as one login, holding two tagged tokens and one not
+    tagged; `keys` is each engine's key (made at run time), whose SHA-256 is its stored `token`."""
+
+    def __init__(self, cluster: Cluster, step: Step, keys: dict[str, str]) -> None:
+        self.cluster = cluster
+        self.step = step
+        self.keys = keys
+
+    def hashes(self) -> set[str]:
+        return {hashlib.sha256(key.encode()).hexdigest() for key in self.keys.values()}
+
+
+@pytest.fixture(scope="module", params=LOGINS)
+def real_database(
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[RealDatabase]:
+    with running_postgres(tmp_path_factory.mktemp("ad1c-reader")) as running:
+        cluster = Cluster(running, request.param)
+        cluster.start()
+        step = Step(cluster)
+        keys = {"gemini": "sk-" + secrets.token_hex(16), "openai": "sk-" + secrets.token_hex(16)}
+        gateway_database(cluster, step, keys)
+        yield RealDatabase(cluster, step, keys)
+
+
+def conduit_environment(real: RealDatabase) -> dict[str, str]:
+    """The Conduit's environment as the render writes it (`deployment.env`, its variable names), the
+    reader's password the one the step set on the private server."""
+    files = ref.render_shape("small", "ospreyflow")
+    env = _env_pairs(files["deployment.env"].decode())
+    assert harness_render.GATEWAY_TOKENS_READ_PASSWORD in env, "the render writes no such variable"
+    env[harness_render.GATEWAY_TOKENS_READ_PASSWORD] = real.step.reader_password
+    return env
+
+
+def read_through_the_product(
+    real: RealDatabase, monkeypatch: pytest.MonkeyPatch
+) -> list[tuple[str, str | None]] | str | None:
+    """What the product's reader makes of the private database, built the way `from_env` builds it:
+    the engines (and hashes) it found, its fixed words when it could not read, or `None` when it
+    holds no password at all (the variable it reads is not the one the render writes)."""
+    monkeypatch.setenv("POSTGRES_HOST", real.cluster.host)
+    monkeypatch.setenv("POSTGRES_PORT", str(real.cluster.port))
+    monkeypatch.delenv("POSTGRES_SSLMODE", raising=False)
+    reader = PostgresGatewayTokens.from_env(conduit_environment(real))
+    if reader is None:
+        return None
+    try:
+        found = asyncio.run(reader.engine_tokens())
+    except gateway_tokens.TokensUnreadable as unread:
+        return unread.words
+    return sorted((t.engine or "", t.token_hash) for t in found)
+
+
+def test_the_products_reader_names_each_tagged_token_through_the_real_driver_and_role(
+    real_database: RealDatabase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`from_env` and `engine_tokens`, as the Conduit builds and calls them, against a real
+    PostgreSQL, as the role the step really makes: both tagged tokens are found, each with its engine
+    named (the tag arrives as JSON text, which `_engine` decodes), and the untagged one is not."""
+    found = read_through_the_product(real_database, monkeypatch)
+    assert isinstance(found, list), found
+    assert sorted(engine for engine, _ in found) == ["gemini", "openai"]
+    assert {token_hash for _, token_hash in found} == real_database.hashes()
+
+
+def test_the_real_driver_returns_the_tag_as_text(real_database: RealDatabase) -> None:
+    """The premise of the fake's shape, shown on the real driver (not assumed): the `metadata` of the
+    reader's statement comes back as the JSON text."""
+
+    async def fetch() -> Any:
+        conn = await real_database.cluster.connect(
+            gateway_tokens.ROLE, real_database.step.reader_password, gateway_tokens.DATABASE
+        )
+        try:
+            return (await conn.fetch(ENGINE_TOKENS_SQL))[0]["metadata"]
+        finally:
+            await conn.close()
+
+    assert type(asyncio.run(fetch())) is REAL_METADATA_TYPE
+
+
+async def test_the_fake_database_answers_the_tag_as_text_as_the_real_driver_does(
+    site: Site,
+) -> None:
+    await restored(site)
+    rows = GatewayDatabase(site.gateway).rows()
+    assert rows and all(type(r["metadata"]) is REAL_METADATA_TYPE for r in rows)
+
+
+async def test_a_reader_that_does_not_decode_the_text_is_seen(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rule 15: `_engine` without its string branch (what a fake answering a dict would never
+    catch) names no engine, so the scan finds nothing to remove: the orphan test above is red."""
+
+    def dict_only(metadata: object) -> str | None:
+        tag = metadata.get("osprey_engine") if isinstance(metadata, dict) else None
+        return tag if isinstance(tag, str) else None
+
+    name = await restored(site)
+    monkeypatch.setattr(gateway_tokens, "_engine", dict_only)
+    admin, result = await cleared(site)
+    assert site.tokens(name) != [], "the plant did not stop the removal"
+    assert result.removed == ()
+    await finished(admin)
+
+
+# --- the reader's three names are the render's -----------------------------------------------------
+
+
+def test_the_readers_names_are_the_renders() -> None:
+    """The variable the Conduit reads, the role it connects as and the database it connects to are
+    the ones the render writes and the step makes: the reader's own constants against the render's."""
+    assert gateway_tokens.PASSWORD_VARIABLE == harness_render.GATEWAY_TOKENS_READ_PASSWORD
+    assert gateway_tokens.ROLE == harness_render.GATEWAY_TOKENS_ROLE
+    sql = harness_render._GATEWAY_DATABASE_SQL  # noqa: SLF001
+    made = set(re.findall(r"CREATE DATABASE (\w+) OWNER", sql))
+    connected = set(re.findall(r"^\\connect (\w+)$", sql, re.MULTILINE))
+    assert made == connected == {gateway_tokens.DATABASE}, (made, connected)
+    assert re.search(rf"CREATE ROLE {gateway_tokens.ROLE} LOGIN", sql)
+    files = ref.render_shape("small", "ospreyflow")
+    assert gateway_tokens.PASSWORD_VARIABLE in _env_pairs(files["deployment.env"].decode())
+    assert f"/{gateway_tokens.DATABASE}" in files["compose.yaml"].decode(), "the gateway's address"
+
+
+@pytest.mark.parametrize(
+    "drift",
+    ["PASSWORD_VARIABLE", "ROLE", "DATABASE"],
+)
+def test_a_name_that_drifts_from_the_renders_is_seen(
+    real_database: RealDatabase, monkeypatch: pytest.MonkeyPatch, drift: str
+) -> None:
+    """Rule 15, each name planted at the constant the reader really reads: the real-driver case above
+    is red for it (nothing is found; the reader says in fixed words why, or holds no password)."""
+    monkeypatch.setattr(gateway_tokens, drift, getattr(gateway_tokens, drift) + "_drifted")
+    found = read_through_the_product(real_database, monkeypatch)
+    assert not isinstance(found, list), f"{drift} drifted and the reader still read the tokens"
+    if drift == "PASSWORD_VARIABLE":
+        assert found is None
+    else:
+        assert found in (gateway_tokens.PASSWORD_WORDS, gateway_tokens.NO_ACCESS_WORDS), found
