@@ -46,6 +46,13 @@ from tools import reference_render as ref
 from tests.private_postgres import PrivatePostgres, bin_dirs
 
 TABLE = "LiteLLM_VerificationToken"
+#: The Conduit's own database on the shared server, and the login a BI tool reads the report mart as
+#: (`harness.render`'s defaults for the two names the steps are given).
+CONDUIT_DATABASE = "osprey"
+MART_READER = "osprey_reports_reader"
+#: A function the gateway's own role made before the step ran (PostgreSQL grants EXECUTE on a new
+#: function to PUBLIC), and one it makes after.
+PLANTED_FUNCTION = "osprey_planted_before"
 LOGINS = ("superuser", "managed")
 #: The columns of the real table that matter here, in the shape Prisma makes them (the pinned
 #: schema's `LiteLLM_VerificationToken`), and a second table of the gateway's.
@@ -86,11 +93,11 @@ def abbreviated(key: str) -> str:
     return f"{key[:4]}...{key[-4:]}"
 
 
-def step_command() -> str:
-    """The `litellm-db` step as the compose render writes it: the rendered command itself, with
-    compose's `$$` made `$`."""
+def step_command(name: str = "litellm-db") -> str:
+    """The `litellm-db` step (or Keycloak's, `keycloak-db`) as the compose render writes it: the
+    rendered command itself, with compose's `$$` made `$`."""
     document = ref_compose()
-    return str(document["services"]["litellm-db"]["command"][0]).replace("$$", "$")
+    return str(document["services"][name]["command"][0]).replace("$$", "$")
 
 
 def ref_compose() -> dict[str, Any]:
@@ -111,6 +118,7 @@ class Cluster:
         self.major = 0
         self.superuser_password = secrets.token_urlsafe(16)
         self.managed_password = secrets.token_urlsafe(16)
+        self.mart_password = secrets.token_urlsafe(16)
 
     @property
     def host(self) -> str:
@@ -158,6 +166,13 @@ class Cluster:
                     "CREATE ROLE managed LOGIN CREATEROLE CREATEDB NOSUPERUSER "
                     f"PASSWORD '{self.managed_password}'"
                 )
+                # The Conduit's own database, owned by the login the steps run as, and the login a BI
+                # tool reads the report mart as: both made before any step, as a deployment's are
+                # (the image makes the database; report-sync makes the reader).
+                await conn.execute(f"CREATE DATABASE {CONDUIT_DATABASE} OWNER {self.step_login}")
+                await conn.execute(
+                    f"CREATE ROLE {MART_READER} LOGIN PASSWORD '{self.mart_password}'"
+                )
                 (self.running.data_dir / "pg_hba.conf").write_text(
                     "host all all 127.0.0.1/32 md5\nlocal all all reject\n", encoding="utf-8"
                 )
@@ -178,11 +193,13 @@ class Step:
     """The `litellm-db` step run with `psql` against the private server as the cluster's login. Its
     output is kept so that a test can look for a password in it."""
 
-    def __init__(self, cluster: Cluster) -> None:
+    def __init__(self, cluster: Cluster, name: str = "litellm-db") -> None:
         self.cluster = cluster
+        self.name = name
         self.db_password = secrets.token_urlsafe(16)
         self.reader_password = secrets.token_urlsafe(16)
-        script = step_command()
+        self.keycloak_password = secrets.token_urlsafe(16)
+        script = step_command(name)
         if cluster.login == "managed":
             # What the cloud-platform render does to the same SQL for a managed server.
             container: dict[str, Any] = {"args": [script]}
@@ -201,6 +218,9 @@ class Step:
             "PGPASSWORD": self.cluster.step_password,
             GATEWAY_DB_PASSWORD: self.db_password,
             GATEWAY_TOKENS_READ_PASSWORD: self.reader_password,
+            "OSPREY_KEYCLOAK_DB_PASSWORD": self.keycloak_password,
+            "OSPREY_POSTGRES_DB": CONDUIT_DATABASE,
+            "REPORT_MART_READER": MART_READER,
         }
         done = subprocess.run(  # noqa: S603
             ["sh", "-c", self.script], capture_output=True, text=True, env=env, check=False
@@ -229,6 +249,10 @@ def make_gateway_table(
         owner = await cluster.connect("litellm", step.db_password, "litellm")
         try:
             await owner.execute(TABLE_SQL)
+            await owner.execute(
+                f"CREATE FUNCTION public.{PLANTED_FUNCTION}() RETURNS int LANGUAGE sql "
+                "AS 'SELECT 1'"
+            )
             for engine, engine_key in engines.items():
                 await owner.execute(
                     f'INSERT INTO "{TABLE}" (token, key_name, key_alias, metadata) '

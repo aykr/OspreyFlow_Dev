@@ -102,7 +102,10 @@ from harness.render import _GATEWAY_DATABASE_SQL, GATEWAY_DB_PASSWORD
 from tools import reference_render as ref
 
 from tests.gateway_reader_database import (
+    CONDUIT_DATABASE,
     LOGINS,
+    MART_READER,
+    PLANTED_FUNCTION,
     TABLE,
     Cluster,
     Step,
@@ -284,6 +287,11 @@ def grant_faults(sql: str) -> list[str]:
             f"GRANT USAGE ON SCHEMA public TO {ROLE};",
             "GRANT CREATE ON SCHEMA public TO litellm;",
             f"GRANT CONNECT ON DATABASE litellm TO {ROLE};",
+            # Round 10: a database's CONNECT given by name before PUBLIC's is taken away.
+            'GRANT CONNECT ON DATABASE :"db" TO CURRENT_USER;',
+            'GRANT CONNECT ON DATABASE :"db" TO litellm;',
+            f'GRANT CONNECT ON DATABASE :"db" TO {ROLE};',
+            'GRANT CONNECT ON DATABASE :"db" TO keycloak;',
         ):
             continue
         faults.append(flat)
@@ -790,3 +798,303 @@ def test_with_no_password_given_the_step_exits_0_and_the_role_cannot_log_in(
         for attempt in ("", secrets.token_urlsafe(16)):
             with pytest.raises((asyncpg.InvalidPasswordError, OSError, asyncpg.PostgresError)):
                 asyncio.run(bare.connect(ROLE, attempt, "litellm"))
+
+
+# --- round 10, row 1: PUBLIC's defaults are taken away from every database the render makes ----------
+#
+# PostgreSQL gives PUBLIC CONNECT and TEMPORARY on every database and EXECUTE on every function, and
+# one role's REVOKE cannot take them from itself alone. Left in place the token reader could log in to
+# the Conduit's and Keycloak's databases (and read their catalogues), make temporary tables, and run any
+# function granted to PUBLIC: more than Amendment 15's "SELECT on exactly two columns ... and nothing
+# else". So each database the render makes takes CONNECT and TEMPORARY from PUBLIC and grants CONNECT
+# to its own roles by name: `litellm` to the gateway's role and the reader; Keycloak's to Keycloak's;
+# the Conduit's to the step's own login and the report mart's reader (Superset reads the mart through
+# it: read in `services/report_sync/mart.py`, `ensure_reader`, and `deploy/superset`). In `litellm`,
+# EXECUTE on functions is taken from PUBLIC, and for new ones by default privileges.
+#
+# Each case below is the database's own refusal (42501), on a real PostgreSQL, as each login a
+# deployment has. Rule 15: `test_each_revoke_is_what_closes_its_door` runs the step with one revoke taken
+# out and shows the same probe let through, so none of the refusals is a probe that cannot see.
+
+KEYCLOAK_DATABASE = "keycloak"
+REFUSED = asyncpg.InsufficientPrivilegeError
+
+
+@pytest.fixture(scope="module")
+def keycloak_database(cluster: Cluster) -> Step:
+    """Keycloak's own step, run twice (it runs at every `up`)."""
+    keycloak = Step(cluster, "keycloak-db")
+    for _ in range(2):
+        done = keycloak.run()
+        assert done.returncode == 0, done.stderr
+    return keycloak
+
+
+def as_role(
+    cluster: Cluster,
+    user: str,
+    password: str,
+    database: str,
+    sql: str = "SELECT 1",
+    *,
+    read_only_off: bool = True,
+) -> Any:
+    """Run `sql` in `database` as `user` (the session's read-only default turned off, so that a
+    refusal is the privilege's own). Raises PostgreSQL's own error."""
+
+    async def go() -> Any:
+        settings = {"default_transaction_read_only": "off"} if read_only_off else {}
+        conn = await cluster.connect(user, password, database, **settings)
+        try:
+            return await conn.fetch(sql)
+        finally:
+            await conn.close()
+
+    return asyncio.run(go())
+
+
+@pytest.mark.parametrize("database", [CONDUIT_DATABASE, KEYCLOAK_DATABASE])
+def test_the_reader_cannot_connect_to_the_conduits_or_keycloaks_database(
+    cluster: Cluster,
+    step: Step,
+    gateway_database: dict[str, str],
+    keycloak_database: Step,
+    database: str,
+) -> None:
+    with pytest.raises(REFUSED):
+        as_role(cluster, ROLE, step.reader_password, database)
+
+
+def test_the_reader_cannot_make_a_temporary_table(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str]
+) -> None:
+    with pytest.raises(REFUSED):
+        as_role(cluster, ROLE, step.reader_password, "litellm", "CREATE TEMP TABLE planted (x int)")
+
+
+def test_the_reader_cannot_run_a_function_made_before_the_step(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str]
+) -> None:
+    """The gateway's own role made it before the step's last run, so PUBLIC held EXECUTE on it."""
+    with pytest.raises(REFUSED):
+        as_role(cluster, ROLE, step.reader_password, "litellm", f"SELECT {PLANTED_FUNCTION}()")
+
+
+def test_the_reader_cannot_run_a_function_made_after_the_step(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str]
+) -> None:
+    """The gateway's own role makes one now (default privileges, which the step set): PUBLIC does not
+    get EXECUTE on it, nor does the reader."""
+
+    async def make() -> None:
+        conn = await cluster.connect("litellm", step.db_password, "litellm")
+        try:
+            await conn.execute(
+                "CREATE OR REPLACE FUNCTION public.osprey_planted_after() RETURNS int "
+                "LANGUAGE sql AS 'SELECT 1'"
+            )
+        finally:
+            await conn.close()
+
+    asyncio.run(make())
+    with pytest.raises(REFUSED):
+        as_role(cluster, ROLE, step.reader_password, "litellm", "SELECT osprey_planted_after()")
+    # The owner of the function still runs it (the refusal is the reader's, not a broken function).
+    assert as_role(cluster, "litellm", step.db_password, "litellm", "SELECT osprey_planted_after()")
+
+
+def test_every_service_still_connects_as_it_did(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str], keycloak_database: Step
+) -> None:
+    """None loses its own connection: the gateway's role to its database, Keycloak's to its own, the
+    login the Conduit's services connect as to all three, the report mart's reader to the Conduit's
+    database, and the token reader to the gateway's (after both steps have run)."""
+    assert as_role(cluster, "litellm", step.db_password, "litellm")
+    assert as_role(cluster, "keycloak", keycloak_database.keycloak_password, KEYCLOAK_DATABASE)
+    for database in (CONDUIT_DATABASE, KEYCLOAK_DATABASE, "litellm"):
+        assert as_role(cluster, cluster.step_login, cluster.step_password, database), database
+    assert as_role(cluster, MART_READER, cluster.mart_password, CONDUIT_DATABASE)
+    assert as_role(cluster, ROLE, step.reader_password, "litellm", "SELECT token FROM "
+                   f'"{TABLE}"')  # fmt: skip
+
+
+def test_public_holds_nothing_on_any_database_the_render_makes(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str], keycloak_database: Step
+) -> None:
+    """Read from the catalogue, as the server's own superuser: PUBLIC holds no CONNECT and no
+    TEMPORARY on `litellm`, Keycloak's or the Conduit's database, and no EXECUTE on a function in
+    `litellm`'s `public` schema."""
+
+    async def read() -> tuple[list[str], int]:
+        conn = await cluster.connect("postgres", cluster.superuser_password, "litellm")
+        try:
+            open_to_public = await conn.fetch(
+                "SELECT d.datname FROM pg_database d, "
+                "aclexplode(COALESCE(d.datacl, acldefault('d', d.datdba))) a "
+                "WHERE a.grantee = 0 AND a.privilege_type IN ('CONNECT', 'TEMPORARY') "
+                "AND d.datname = ANY($1)",
+                ["litellm", KEYCLOAK_DATABASE, CONDUIT_DATABASE],
+            )
+            functions = await conn.fetchval(
+                "SELECT count(*) FROM pg_proc p, "
+                "aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a "
+                "WHERE p.pronamespace = 'public'::regnamespace AND a.grantee = 0 "
+                "AND a.privilege_type = 'EXECUTE'"
+            )
+            return sorted(r["datname"] for r in open_to_public), functions
+        finally:
+            await conn.close()
+
+    databases, functions = asyncio.run(read())
+    assert databases == [], f"PUBLIC still holds CONNECT or TEMPORARY on {databases}"
+    assert functions == 0, "PUBLIC still holds EXECUTE on a function in litellm's public schema"
+
+
+def test_the_steps_are_safe_to_run_again_after_the_closing(
+    cluster: Cluster, step: Step, gateway_database: dict[str, str], keycloak_database: Step
+) -> None:
+    for each in (step, keycloak_database, step):
+        done = each.run()
+        assert done.returncode == 0, done.stderr
+    assert as_role(cluster, MART_READER, cluster.mart_password, CONDUIT_DATABASE)
+    with pytest.raises(REFUSED):
+        as_role(cluster, ROLE, step.reader_password, CONDUIT_DATABASE)
+
+
+# Each plant takes ONE statement out of the rendered step (the text the render writes, as compose
+# runs it) and runs the same probe the cases above run. A probe that is still refused is blind.
+CLOSE_DATABASES = 'REVOKE CONNECT, TEMPORARY ON DATABASE :"db" FROM PUBLIC;'
+CLOSE_EXISTING_FUNCTIONS = "REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;"
+CLOSE_NEW_FUNCTIONS = (
+    "ALTER DEFAULT PRIVILEGES FOR ROLE litellm REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;"
+)
+
+
+@pytest.mark.parametrize("login", LOGINS)
+@pytest.mark.parametrize(
+    ("statement", "probe"),
+    [
+        (CLOSE_DATABASES, "connect_to_the_conduits_database"),
+        (CLOSE_DATABASES, "connect_to_keycloaks_database"),
+        (CLOSE_DATABASES, "make_a_temporary_table"),
+        (CLOSE_EXISTING_FUNCTIONS, "run_a_function_made_before"),
+        (CLOSE_NEW_FUNCTIONS, "run_a_function_made_after"),
+    ],
+)
+def test_each_revoke_is_what_closes_its_door(
+    login: str, statement: str, probe: str, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Rule 15, on a real PostgreSQL: the step with the one statement taken out (the rendered text,
+    the statement as it is written there) lets the probe through. So the refusal in each case above
+    is that statement's, and the probe could have seen its absence. Run on the first PostgreSQL the
+    machine has, as each login."""
+    with (
+        server_first(server_bins()[0]),
+        running_postgres(tmp_path_factory.mktemp("ad1c-plant")) as running,
+    ):
+        planted = Cluster(running, login)
+        planted.start()
+        gateway, keycloak = Step(planted), Step(planted, "keycloak-db")
+        assert statement in gateway.script, (
+            f"the statement the plant removes is not in the rendered step: {statement}"
+        )
+        for each in (gateway, keycloak):
+            each.script = each.script.replace(statement, "SELECT 1;")
+        assert keycloak.run().returncode == 0
+        make_database(planted, gateway)
+        reader = gateway.reader_password
+        sql = {
+            "connect_to_the_conduits_database": (CONDUIT_DATABASE, "SELECT 1"),
+            "connect_to_keycloaks_database": (KEYCLOAK_DATABASE, "SELECT 1"),
+            "make_a_temporary_table": ("litellm", "CREATE TEMP TABLE planted (x int)"),
+            "run_a_function_made_before": ("litellm", f"SELECT {PLANTED_FUNCTION}()"),
+            "run_a_function_made_after": ("litellm", "SELECT osprey_planted_after()"),
+        }[probe]
+        if probe == "run_a_function_made_after":
+
+            async def make() -> None:
+                conn = await planted.connect("litellm", gateway.db_password, "litellm")
+                try:
+                    await conn.execute(
+                        "CREATE FUNCTION public.osprey_planted_after() RETURNS int "
+                        "LANGUAGE sql AS 'SELECT 1'"
+                    )
+                finally:
+                    await conn.close()
+
+            asyncio.run(make())
+        assert as_role(planted, ROLE, reader, *sql), (
+            f"the probe {probe} was refused with the statement taken out: it cannot see its absence"
+        )
+
+
+@pytest.mark.parametrize("name", ["litellm-db", "keycloak-db"])
+def test_the_rendered_step_closes_the_databases_it_makes_on_every_shape(name: str) -> None:
+    """Read from every rendered shape (the compose file and the chart): each database step carries
+    the revoke, reads the Conduit's database name and the mart reader's name that the SQL needs, and
+    is given both (a step that reads a variable it is not given would close nothing and say so)."""
+    for shape in (*COMPOSE_SHAPES, *CHART_SHAPES):
+        document = rendered(shape, "ospreyflow")
+        text, given = step_text_and_variables(shape, document, name)
+        if text is None:
+            continue  # this shape has no such step (a lite shape holds no gateway)
+        assert CLOSE_DATABASES in text, f"{shape}: {name} does not take PUBLIC's defaults away"
+        for variable in ("OSPREY_POSTGRES_DB", "REPORT_MART_READER"):
+            assert variable in text, f"{shape}: {name} does not read {variable}"
+            assert variable in given, f"{shape}: {name} reads {variable} and is not given it"
+
+
+def step_text_and_variables(
+    shape: str, document: dict[str, Any], name: str
+) -> tuple[str | None, set[str]]:
+    """The text of a database step and the names of the variables it is given, in a compose file
+    (a service) or a chart (an init container of the service it runs before)."""
+    if shape in COMPOSE_SHAPES:
+        service = document["services"].get(name)
+        if service is None:
+            return None, set()
+        return str(service["command"][0]), set(service.get("environment") or {})
+    for workload in document["workloads"]:
+        for container in workload.get("initContainers", []):
+            if container["name"] == name:
+                text = "\n".join(str(part) for part in container.get("args", []))
+                return text, {e["name"] for e in container.get("env", [])}
+    return None, set()
+
+
+def test_the_step_check_sees_a_variable_the_step_is_not_given() -> None:
+    """Rule 15, in the shape the compose render has: the environment loses the variable."""
+    document = rendered("small", "ospreyflow")
+    del document["services"]["litellm-db"]["environment"]["REPORT_MART_READER"]
+    text, given = step_text_and_variables("small", document, "litellm-db")
+    assert text is not None and "REPORT_MART_READER" in text
+    assert "REPORT_MART_READER" not in given
+
+
+def test_a_revoke_the_login_may_not_make_is_said_in_words_and_stops_nothing(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """A managed server's login does not own every database (here the Conduit's is owned by the
+    server's superuser, and the login is no member of it): its REVOKE is refused or does nothing.
+    The step says so in words on its error output, names the database, exits 0, and the gateway's own
+    role and database are made. The warning shows only what is true: PUBLIC does still hold it."""
+    with running_postgres(tmp_path_factory.mktemp("ad1c-managed-refusal")) as running:
+        planted = Cluster(running, "managed")
+        planted.start()
+
+        async def hand_over() -> None:
+            conn = await planted.connect("postgres", planted.superuser_password, "postgres")
+            try:
+                await conn.execute(f"ALTER DATABASE {CONDUIT_DATABASE} OWNER TO postgres")
+            finally:
+                await conn.close()
+
+        asyncio.run(hand_over())
+        refused = Step(planted)
+        done = refused.run()
+        assert done.returncode == 0, done.stderr
+        assert CONDUIT_DATABASE in done.stderr
+        assert "could not take" in done.stderr and "PUBLIC" in done.stderr, done.stderr
+        assert as_role(planted, "litellm", refused.db_password, "litellm")
+        for secret in (refused.reader_password, refused.db_password, planted.superuser_password):
+            assert secret not in refused.output
