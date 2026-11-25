@@ -72,7 +72,7 @@ import asyncpg
 import pytest
 import yaml
 from harness.apply import _env_pairs, gateway_secret_lines, keep_existing_secrets
-from harness.render import GATEWAY_DB_PASSWORD, _GATEWAY_DATABASE_SQL
+from harness.render import _GATEWAY_DATABASE_SQL, GATEWAY_DB_PASSWORD
 from tools import reference_render as ref
 
 VARIABLE = "OSPREY_LITELLM_TOKENS_READ_PASSWORD"
@@ -116,7 +116,7 @@ def given_in_chart(values: dict[str, Any]) -> set[str]:
             entry = named[VARIABLE]
             if entry.get("secret") or entry.get("value") not in ("", None):
                 given.add(container["name"])
-        elif container.get("envFrom"):
+        elif container.get("envFrom") and not container.get("noSecret"):
             given.add(container["name"])
     return given
 
@@ -157,11 +157,19 @@ def test_a_blank_taken_off_a_service_that_reads_the_env_file_is_seen() -> None:
     del document["services"][worker]["environment"][VARIABLE]
     assert worker in given_in_compose(document)
     chart = rendered("cluster", "ospreyflow")
-    reader = next(
-        w for w in chart["workloads"] if w.get("envFrom") and w["name"] not in GIVEN
-    )
+    reader = next(w for w in chart["workloads"] if w.get("envFrom") and w["name"] not in GIVEN)
     reader["env"] = [e for e in reader["env"] if e["name"] != VARIABLE]
     assert reader["name"] in given_in_chart(chart)
+
+
+def test_a_pod_given_the_secret_it_was_kept_from_is_seen() -> None:
+    """Plant 4: on the cloud platform the workspace and the recogniser are given no Secret at all
+    (`noSecret`); a render that gave them one would hand them the password with the rest."""
+    chart = rendered("cloud-platform", "ospreyflow")
+    workspace = next(w for w in chart["workloads"] if w["name"] == "workspace")
+    assert workspace.get("noSecret"), "the plant's premise: the workspace is given no Secret"
+    workspace["noSecret"] = False
+    assert "workspace" in given_in_chart(chart)
 
 
 def test_the_gateway_named_the_password_is_seen() -> None:
@@ -191,9 +199,9 @@ def test_the_password_is_minted_once_and_kept_by_every_apply() -> None:
     assert _env_pairs(first)[VARIABLE]
     assert _env_pairs(second)[VARIABLE] == _env_pairs(first)[VARIABLE]
     # A deployment from before the role has no line: the next apply mints one and keeps it after.
-    older = "\n".join(
-        line for line in first.splitlines() if not line.startswith(VARIABLE + "=")
-    ) + "\n"
+    older = (
+        "\n".join(line for line in first.splitlines() if not line.startswith(VARIABLE + "=")) + "\n"
+    )
     upgraded = keep_existing_secrets(gateway_secret_lines(), older)
     assert _env_pairs(upgraded)[VARIABLE]
     assert _env_pairs(upgraded)[VARIABLE] != _env_pairs(upgraded)[GATEWAY_DB_PASSWORD]
@@ -234,6 +242,7 @@ def grant_faults(sql: str) -> list[str]:
             continue
         if flat in (
             f"GRANT USAGE ON SCHEMA public TO {ROLE};",
+            "GRANT CREATE ON SCHEMA public TO litellm;",
             f"GRANT CONNECT ON DATABASE litellm TO {ROLE};",
         ):
             continue
@@ -268,15 +277,19 @@ def test_a_wider_grant_is_seen(planted: str) -> None:
 # --- the database's own refusals, on a real PostgreSQL ---------------------------------------------
 
 
-def _initdb() -> Path | None:
-    found = shutil.which("initdb")
-    if found:
-        return Path(found)
-    for pattern in ("/opt/homebrew/opt/postgresql@*/bin/initdb", "/usr/lib/postgresql/*/bin/initdb"):
-        hits = sorted(glob.glob(pattern), reverse=True)
-        if hits:
-            return Path(hits[0])
-    return None
+def _initdbs() -> list[Path | None]:
+    """Every PostgreSQL server the machine has (each distinct `initdb`), so the refusals are shown
+    on each version found (the pinned image is 16.4; the Mac has older ones, on which a role may
+    create in `public` unless the step takes that away). `[None]` when there is none."""
+    found: dict[Path, Path] = {}
+    for pattern in (
+        "/opt/homebrew/opt/postgresql@*/bin/initdb",
+        "/usr/lib/postgresql/*/bin/initdb",
+        shutil.which("initdb") or "",
+    ):
+        for hit in sorted(glob.glob(pattern)) if pattern else []:
+            found.setdefault(Path(hit).resolve(), Path(hit))
+    return list(found.values()) or [None]
 
 
 class Cluster:
@@ -314,18 +327,25 @@ class Cluster:
     def stop(self) -> None:
         self.run("pg_ctl", "-D", str(self.data), "-m", "immediate", "stop")
 
-    def connect(
-        self, user: str, password: str, database: str, **settings: str
-    ) -> Any:
+    def connect(self, user: str, password: str, database: str, **settings: str) -> Any:
         return asyncpg.connect(
-            host=str(self.sockets), port=5432, user=user, password=password, database=database,
-            server_settings=settings or None, timeout=10,
+            host=str(self.sockets),
+            port=5432,
+            user=user,
+            password=password,
+            database=database,
+            server_settings=settings or None,
+            timeout=10,
         )
 
 
-@pytest.fixture(scope="module")
-def cluster() -> Iterator[Cluster]:
-    initdb = _initdb()
+@pytest.fixture(
+    scope="module",
+    params=_initdbs(),
+    ids=lambda p: "no-postgres" if p is None else p.resolve().parent.parent.name,
+)
+def cluster(request: pytest.FixtureRequest) -> Iterator[Cluster]:
+    initdb: Path | None = request.param
     if initdb is None:
         pytest.skip("no PostgreSQL server programs (initdb) on this machine: run where there are")
     if os.geteuid() == 0:
@@ -407,7 +427,10 @@ def gateway_database(cluster: Cluster, step: Step) -> dict[str, str]:
             await owner.execute(TABLE_SQL)
             await owner.execute(
                 f'INSERT INTO "{TABLE}" (token, key_name, key_alias, metadata) VALUES ($1,$2,$3,$4)',
-                row["hash"], row["abbreviated"], "an-alias", '{"osprey_engine": "gemini"}',
+                row["hash"],
+                row["abbreviated"],
+                "an-alias",
+                '{"osprey_engine": "gemini"}',
             )
             await owner.execute(
                 'INSERT INTO "LiteLLM_UserTable" VALUES ($1, $2)', "u1", "someone@example.org"
@@ -461,12 +484,12 @@ def test_the_conduits_own_statement_answers_the_hash_and_the_metadata(
         f'SELECT token FROM "{TABLE}" WHERE key_name IS NOT NULL',
         'SELECT user_email FROM "LiteLLM_UserTable"',
         "SELECT rolpassword FROM pg_authid",
-        f'INSERT INTO "{TABLE}" (token) VALUES (\'x\')',
+        f"INSERT INTO \"{TABLE}\" (token) VALUES ('x')",
         f"UPDATE \"{TABLE}\" SET metadata = '{{}}'",
         f'DELETE FROM "{TABLE}"',
         f'TRUNCATE "{TABLE}"',
         "CREATE TABLE planted (x int)",
-        'UPDATE "LiteLLM_UserTable" SET user_email = \'x\'',
+        "UPDATE \"LiteLLM_UserTable\" SET user_email = 'x'",
     ],
 )
 def test_the_database_refuses_what_the_role_may_not_do(

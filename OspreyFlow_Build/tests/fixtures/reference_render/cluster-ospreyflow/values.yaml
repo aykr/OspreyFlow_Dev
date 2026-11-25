@@ -13,6 +13,7 @@ secrets:
   - OSPREY_LITELLM_DB_PASSWORD
   - OSPREY_LITELLM_MASTER_SECRET
   - OSPREY_LITELLM_SALT_SECRET
+  - OSPREY_LITELLM_TOKENS_READ_PASSWORD
   - OSPREY_POSTGRES_PASSWORD
   - OSPREY_POSTGRES_USER
   defaults:
@@ -165,6 +166,9 @@ workloads:
   - &id003
     name: OSPREY_LITELLM_MASTER_SECRET
     value: ''
+  - &id004
+    name: OSPREY_LITELLM_TOKENS_READ_PASSWORD
+    value: ''
   - name: POD_NAMESPACE
     field: metadata.namespace
   - name: OSPREY_CONDUIT_HOST
@@ -258,6 +262,7 @@ workloads:
   - *id001
   - *id002
   - *id003
+  - *id004
 - name: arcadedb
   image: arcadedata/arcadedb:26.10.1@sha256:18617b571058d689f329df7d77595fdccfb1ef613e5fc3a183184b2982636560
   egress: false
@@ -491,11 +496,43 @@ workloads:
     args:
     - 'psql -h db.example.internal -p 5432 -U "$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -v pw="$OSPREY_LITELLM_DB_PASSWORD" <<''SQL''
 
+      \set VERBOSITY terse
+
       SELECT ''CREATE ROLE litellm LOGIN'' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = ''litellm'')\gexec
 
       ALTER ROLE litellm WITH LOGIN PASSWORD :''pw'';
 
       SELECT ''CREATE DATABASE litellm OWNER litellm'' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = ''litellm'')\gexec
+
+      \set rpw `printenv OSPREY_LITELLM_TOKENS_READ_PASSWORD`
+
+      SELECT ''CREATE ROLE litellm_token_reader LOGIN'' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = ''litellm_token_reader'')\gexec
+
+      ALTER ROLE litellm_token_reader WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD :''rpw'';
+
+      ALTER ROLE litellm_token_reader SET default_transaction_read_only = on;
+
+      GRANT CONNECT ON DATABASE litellm TO litellm_token_reader;
+
+      \connect litellm
+
+      \set ON_ERROR_STOP off
+
+      GRANT CREATE ON SCHEMA public TO litellm;
+
+      REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+
+      GRANT USAGE ON SCHEMA public TO litellm_token_reader;
+
+      REVOKE ALL ON ALL TABLES IN SCHEMA public FROM litellm_token_reader;
+
+      SELECT to_regclass(''public."LiteLLM_VerificationToken"'') IS NOT NULL AS has_table \gset
+
+      \if :has_table
+
+      GRANT SELECT (token, metadata) ON "LiteLLM_VerificationToken" TO litellm_token_reader;
+
+      \endif
 
       SQL
 
@@ -507,6 +544,8 @@ workloads:
       secret: OSPREY_POSTGRES_PASSWORD
     - name: OSPREY_LITELLM_DB_PASSWORD
       secret: OSPREY_LITELLM_DB_PASSWORD
+    - name: OSPREY_LITELLM_TOKENS_READ_PASSWORD
+      secret: OSPREY_LITELLM_TOKENS_READ_PASSWORD
     - name: PGSSLMODE
       value: require
 - name: whisper
@@ -532,7 +571,7 @@ workloads:
     - -c
     args:
     - until [ -e /home/ubuntu/.cache/huggingface/.ospreyflow-whisper-models-done ]; do sleep 5; done
-    shared: &id004
+    shared: &id005
     - subPath: models/whisper
       mountPath: /home/ubuntu/.cache/huggingface
       readOnly: false
@@ -596,6 +635,7 @@ workloads:
   - *id001
   - *id002
   - *id003
+  - *id004
 - name: superset
   image: ghcr.io/ospreyflow/superset:0123456789abcdef0123456789abcdef01234567@sha256:65158f310511012c9f018c0d7c50ba11fdc9dc8516bd0d2b2caa2f69ac04809a
   egress: true
@@ -618,6 +658,7 @@ workloads:
   - *id001
   - *id002
   - *id003
+  - *id004
 - name: worker
   kind: Deployment
   replicas: 3
@@ -628,6 +669,7 @@ workloads:
   - *id001
   - *id002
   - *id003
+  - *id004
 - name: clickhouse-keeper
   kind: StatefulSet
   replicas: 3
@@ -686,5 +728,5 @@ jobs:
   runAs:
     user: 0
     group: 0
-  shared: *id004
+  shared: *id005
   kind: Job

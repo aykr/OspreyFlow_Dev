@@ -191,6 +191,7 @@ def _after_the_gateway_database(deployment: Path) -> None:
             "OSPREY_LITELLM_MASTER_SECRET=sk-held-master\n"
             "OSPREY_LITELLM_SALT_SECRET=held-salt\n"
             "OSPREY_LITELLM_DB_PASSWORD=held-db\n"
+            "OSPREY_LITELLM_TOKENS_READ_PASSWORD=held-reader\n"
         )
 
 
@@ -444,6 +445,7 @@ def test_the_salt_check_alone_refuses_a_v0_4_12_gateway_whose_secrets_are_held(
             "OSPREY_LITELLM_MASTER_SECRET=sk-held-master\n"
             "OSPREY_LITELLM_SALT_SECRET=held-salt\n"
             "OSPREY_LITELLM_DB_PASSWORD=held-db\n"
+            "OSPREY_LITELLM_TOKENS_READ_PASSWORD=held-reader\n"
         )
     passes: list[Path] = []
     monkeypatch.setattr(refresh, "_files_up_to_date_in", lambda d, r: passes.append(d) or {})

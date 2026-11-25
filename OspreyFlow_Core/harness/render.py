@@ -254,6 +254,14 @@ LITELLM_KEY = "sk-ospreyflow-dev"
 GATEWAY_MASTER = "OSPREY_LITELLM_MASTER_SECRET"
 GATEWAY_SALT = "OSPREY_LITELLM_SALT_SECRET"
 GATEWAY_DB_PASSWORD = "OSPREY_LITELLM_DB_PASSWORD"
+#: ADR-135 Amendment 15: the password of the read-only role the Conduit reads the gateway's engine
+#: tokens through (`GATEWAY_TOKENS_ROLE`: `SELECT` on `token` and `metadata` of the token table, and
+#: nothing else). Given to the Conduit alone, under its own name, and blanked for every other
+#: service in every render (the cluster chart's workloads too); `litellm-db`, the step that makes
+#: the role, is given it by name. Generated at render, kept by `keep_existing_secrets`, never
+#: printed.
+GATEWAY_TOKENS_READ_PASSWORD = "OSPREY_LITELLM_TOKENS_READ_PASSWORD"
+GATEWAY_TOKENS_ROLE = "litellm_token_reader"
 #: Where the Conduit keeps the models file (decision 2): a named volume, which takes the image's own
 #: folder (made by `services/api/Dockerfile`, owned by its user) on first mount, so it is writable
 #: by the Conduit's user on any host.
@@ -1599,12 +1607,47 @@ def _keycloak_database_step(config: OspreyConfig) -> dict[str, object]:
 #: The gateway's role and database (ADR-135 Amendment 2 decision 3), made as Keycloak's are: its
 #: own, so its start-up schema diff (measured) can touch nothing of the Conduit's, and the
 #: Conduit's login cannot read the sealed keys.
+#:
+#: **And the read-only role (Amendment 15).** `litellm_token_reader` holds `SELECT` on exactly two
+#: columns of the token table, `token` (the stored SHA-256 hash: `PrismaClient.insert_data` of the
+#: pinned LiteLLM 1.101.0 hashes before it stores, and the proxy refuses a bearer that does not
+#: start `sk-`) and `metadata` (the engine's tag), by a grant on those columns so that the database
+#: itself refuses `key_name` (part of a key), every other column, every other table and every write.
+#: The role cannot log in with a password the step does not set, is read-only by default, and holds
+#: no other privilege (`tests/harness/test_gateway_token_reader_role.py` shows each refusal on a
+#: real PostgreSQL). The gateway makes its table when it first starts, after this step has run, so
+#: the grant is made only when the table exists, and the step runs again at every `up`: a first
+#: start's grant lands at the next one, and the Conduit says so in words until it has (it removes
+#: nothing meanwhile). A grant made wider by hand is narrowed by the next run (the revoke first).
+#: The password is read from the environment by psql itself (`printenv`), never given on a command
+#: line. `VERBOSITY terse` so that no statement is ever echoed with an error. The grant is tolerant,
+#: so a managed server whose login may not grant on the gateway's table does not stop the gateway.
 _GATEWAY_DATABASE_SQL = (
+    "\\set VERBOSITY terse\n"
     "SELECT 'CREATE ROLE litellm LOGIN' "
     "WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'litellm')\\gexec\n"
     "ALTER ROLE litellm WITH LOGIN PASSWORD :'pw';\n"
     "SELECT 'CREATE DATABASE litellm OWNER litellm' "
     "WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'litellm')\\gexec\n"
+    f"\\set rpw `printenv {GATEWAY_TOKENS_READ_PASSWORD}`\n"
+    f"SELECT 'CREATE ROLE {GATEWAY_TOKENS_ROLE} LOGIN' "
+    f"WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{GATEWAY_TOKENS_ROLE}')\\gexec\n"
+    f"ALTER ROLE {GATEWAY_TOKENS_ROLE} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
+    "NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD :'rpw';\n"
+    f"ALTER ROLE {GATEWAY_TOKENS_ROLE} SET default_transaction_read_only = on;\n"
+    f"GRANT CONNECT ON DATABASE litellm TO {GATEWAY_TOKENS_ROLE};\n"
+    "\\connect litellm\n"
+    "\\set ON_ERROR_STOP off\n"
+    # Before PostgreSQL 15 every role may create in `public`: the gateway's own role is given that
+    # by name and the public's taken away, so the reader can write nothing, not even a table.
+    "GRANT CREATE ON SCHEMA public TO litellm;\n"
+    "REVOKE CREATE ON SCHEMA public FROM PUBLIC;\n"
+    f"GRANT USAGE ON SCHEMA public TO {GATEWAY_TOKENS_ROLE};\n"
+    f"REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {GATEWAY_TOKENS_ROLE};\n"
+    "SELECT to_regclass('public.\"LiteLLM_VerificationToken\"') IS NOT NULL AS has_table \\gset\n"
+    "\\if :has_table\n"
+    f'GRANT SELECT (token, metadata) ON "LiteLLM_VerificationToken" TO {GATEWAY_TOKENS_ROLE};\n'
+    "\\endif\n"
 )
 
 
@@ -1650,6 +1693,9 @@ def _gateway_database(config: OspreyConfig, services: dict[str, Any]) -> None:
             "OSPREY_POSTGRES_USER": "${OSPREY_POSTGRES_USER:-osprey}",
             "PGPASSWORD": "${OSPREY_POSTGRES_PASSWORD:?set in the deployment env file}",
             GATEWAY_DB_PASSWORD: "${" + GATEWAY_DB_PASSWORD + ":?set in the env file}",
+            GATEWAY_TOKENS_READ_PASSWORD: "${"
+            + GATEWAY_TOKENS_READ_PASSWORD
+            + ":?set in the env file}",
             **({"PGSSLMODE": managed.sslmode} if managed is not None else {}),
         },
         "depends_on": {"postgres": {"condition": "service_healthy"}},
@@ -1666,6 +1712,9 @@ def _gateway_database(config: OspreyConfig, services: dict[str, Any]) -> None:
         environment.update({GATEWAY_SALT: "", GATEWAY_DB_PASSWORD: ""})
         if name != "api":
             environment[GATEWAY_MASTER] = ""
+            # Amendment 15: the Conduit alone reads the gateway's database through the read-only
+            # role.
+            environment[GATEWAY_TOKENS_READ_PASSWORD] = ""
         service["environment"] = environment
 
 

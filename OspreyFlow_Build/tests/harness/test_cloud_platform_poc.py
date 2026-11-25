@@ -733,7 +733,7 @@ def test_with_reporting_on_the_install_says_what_entra_s_administrator_registers
     secrets = artefacts["terraform/secrets.tf"]
     for given in ("superset_oidc_client_secret", "report_sync_dashboards"):
         assert f'variable "{given}"' in secrets and f'random_password" "{given}"' not in secrets
-    assert "REPORT_SYNC_DASHBOARDS        = var.report_sync_dashboards" in secrets
+    assert re.search(r"REPORT_SYNC_DASHBOARDS\s+= var\.report_sync_dashboards", secrets)
 
 
 @pytest.mark.parametrize("id_uri", [None, "api://ospreyflow.client.example"], ids=["id-uri-default", "id-uri-set"])

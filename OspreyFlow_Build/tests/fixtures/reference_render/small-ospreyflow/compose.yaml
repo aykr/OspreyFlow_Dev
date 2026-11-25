@@ -16,6 +16,7 @@ services:
       OSPREY_LITELLM_SALT_SECRET: ''
       OSPREY_LITELLM_DB_PASSWORD: ''
       OSPREY_LITELLM_MASTER_SECRET: ''
+      OSPREY_LITELLM_TOKENS_READ_PASSWORD: ''
     networks:
     - osprey
   api:
@@ -72,6 +73,7 @@ services:
       OSPREY_LITELLM_SALT_SECRET: ''
       OSPREY_LITELLM_DB_PASSWORD: ''
       OSPREY_LITELLM_MASTER_SECRET: ''
+      OSPREY_LITELLM_TOKENS_READ_PASSWORD: ''
     networks:
     - osprey
   ner:
@@ -93,6 +95,7 @@ services:
       OSPREY_LITELLM_SALT_SECRET: ''
       OSPREY_LITELLM_DB_PASSWORD: ''
       OSPREY_LITELLM_MASTER_SECRET: ''
+      OSPREY_LITELLM_TOKENS_READ_PASSWORD: ''
     networks:
     - osprey
   arcadedb:
@@ -387,6 +390,8 @@ services:
     - 'psql -h postgres -p 5432 -U "$$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1
       -v pw="$$OSPREY_LITELLM_DB_PASSWORD" <<''SQL''
 
+      \set VERBOSITY terse
+
       SELECT ''CREATE ROLE litellm LOGIN'' WHERE NOT EXISTS (SELECT FROM pg_roles
       WHERE rolname = ''litellm'')\gexec
 
@@ -395,6 +400,39 @@ services:
       SELECT ''CREATE DATABASE litellm OWNER litellm'' WHERE NOT EXISTS (SELECT FROM
       pg_database WHERE datname = ''litellm'')\gexec
 
+      \set rpw `printenv OSPREY_LITELLM_TOKENS_READ_PASSWORD`
+
+      SELECT ''CREATE ROLE litellm_token_reader LOGIN'' WHERE NOT EXISTS (SELECT FROM
+      pg_roles WHERE rolname = ''litellm_token_reader'')\gexec
+
+      ALTER ROLE litellm_token_reader WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+      NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD :''rpw'';
+
+      ALTER ROLE litellm_token_reader SET default_transaction_read_only = on;
+
+      GRANT CONNECT ON DATABASE litellm TO litellm_token_reader;
+
+      \connect litellm
+
+      \set ON_ERROR_STOP off
+
+      GRANT CREATE ON SCHEMA public TO litellm;
+
+      REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+
+      GRANT USAGE ON SCHEMA public TO litellm_token_reader;
+
+      REVOKE ALL ON ALL TABLES IN SCHEMA public FROM litellm_token_reader;
+
+      SELECT to_regclass(''public."LiteLLM_VerificationToken"'') IS NOT NULL AS has_table
+      \gset
+
+      \if :has_table
+
+      GRANT SELECT (token, metadata) ON "LiteLLM_VerificationToken" TO litellm_token_reader;
+
+      \endif
+
       SQL
 
       '
@@ -402,6 +440,8 @@ services:
       OSPREY_POSTGRES_USER: ${OSPREY_POSTGRES_USER:-osprey}
       PGPASSWORD: ${OSPREY_POSTGRES_PASSWORD:?set in the deployment env file}
       OSPREY_LITELLM_DB_PASSWORD: ${OSPREY_LITELLM_DB_PASSWORD:?set in the env file}
+      OSPREY_LITELLM_TOKENS_READ_PASSWORD: ${OSPREY_LITELLM_TOKENS_READ_PASSWORD:?set
+        in the env file}
     depends_on:
       postgres:
         condition: service_healthy

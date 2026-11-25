@@ -77,6 +77,7 @@ from schemas.model_admin import (
 
 from . import model_catalogue
 from .config import DeploymentModels
+from .gateway_tokens import NOT_SET_UP_WORDS, EngineToken, TokensUnreadable
 from .model_routing import LOCAL, ROLES, Engine, ModelRoutes, Role
 
 log = logging.getLogger(__name__)
@@ -122,19 +123,42 @@ class Undone:
 
 @dataclass(frozen=True)
 class OrphanedTokens:
-    """What `ModelAdmin.clear_orphaned_tokens` did, by engine name (never a key): the tokens it
-    removed, the engines it named that had none (the gateway answered 404, measured), and those
-    whose removal the gateway refused, which are still held. `words` is the first refusal's own
-    fixed words."""
+    """What `ModelAdmin.clear_orphaned_tokens` did, by engine name (never a key, a hash or a tag's
+    other contents): the tokens it removed, the engines it named that had none (the gateway
+    answered 404, measured), and those whose removal the gateway refused, which are still held.
+    `words` is the first refusal's own fixed words.
+
+    The scan is shown, not claimed: after the removals the gateway's database is read again, and
+    `still_held` names the engines (not in the record) whose token it still finds, `unnameable`
+    counts the tagged tokens whose tag is not an engine's name (they cannot be derived, so they
+    cannot be removed), and `verified` is true only when the second read found **none left**.
+    `unread` is the fixed words when the database could not be read at all (the scan did not run,
+    or its second read did not)."""
 
     removed: tuple[str, ...] = ()
     none_held: tuple[str, ...] = ()
     refused: tuple[str, ...] = ()
     words: str | None = None
+    still_held: tuple[str, ...] = ()
+    unnameable: int = 0
+    unread: str | None = None
+    verified: bool = False
 
     @property
     def considered(self) -> int:
         return len(self.removed) + len(self.none_held) + len(self.refused)
+
+    @property
+    def clean(self) -> bool:
+        """Every orphan the gateway's database holds is gone, and the second read showed it."""
+        return self.verified and not self.refused
+
+
+class GatewayTokenReader(Protocol):
+    """What `ModelAdmin.clear_orphaned_tokens` reads the gateway's engine tokens through
+    (`gateway_tokens.PostgresGatewayTokens`, over the read-only role)."""
+
+    async def engine_tokens(self) -> list[EngineToken]: ...
 
 
 # --- the models file ---------------------------------------------------------------------------
@@ -976,7 +1000,11 @@ class ModelAdmin:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         retry_seconds: float = 30.0,
         sweep_seconds: float = 60.0,
+        gateway_tokens: GatewayTokenReader | None = None,
     ) -> None:
+        #: ADR-135 Amendment 15: the read-only reader of the gateway's engine tokens, which only
+        #: `clear_orphaned_tokens` uses. `None` where this Conduit holds no password for the role.
+        self._gateway_tokens = gateway_tokens
         self._retry_seconds = retry_seconds
         self._retrying: asyncio.Task[None] | None = None
         #: ADR-135 Amendment 14: how often a passed check past its 15 minutes is looked for.
@@ -2558,16 +2586,21 @@ class ModelAdmin:
         return sorted(n for n in named if _NAMEABLE.fullmatch(n) and n not in recorded)
 
     async def clear_orphaned_tokens(self, by: str, engines: Sequence[str] = ()) -> OrphanedTokens:
-        """Remove the access token of every engine the record does not hold, **reading no key and
-        listing nothing**: an engine's key is derived from the master key and its name, so a name
-        is enough (`delete_engine_key`: 200 held and removed, 404 none held). The names are the
-        engines the audit has ever named (every check, Add, edit, removal and key action writes the
-        engine's name; the audit is read through `recent`, whose query is the history's own) and
-        any `engines` the administrator names, minus those in the saved record now. **Safe to run
-        twice**: a second run finds none held and audits nothing. **Audited once per token**
-        (`engine_token_removed`, with the engine's name and never a key); a refusal is audited and
-        leaves that token, and the others are still tried. Held against every other change (the
-        change lock), so it never runs between an Add's key and its record."""
+        """Remove the access token of every engine the record does not hold, **reading no key**.
+        The gateway's database is read through the read-only role (`gateway_tokens`: the stored
+        hash and the tag, two columns, one fixed statement), which finds **every token tagged for
+        an engine**, whatever named it; each whose engine the saved record does not hold is deleted
+        **by derivation** (`delete_engine_key`: the key derived from the master key and the tag's
+        engine name, 200 held and removed, 404 none held), and the database is read again to show
+        that none is left. `engines` are names the administrator adds on the command line: the
+        **fallback** where the database cannot be read yet (the role's grant lands at the first
+        start after the gateway has made its table; a deployment from before the role has none
+        until its next `apply`). **Safe to run twice**: a second run finds none and audits
+        nothing. **Audited once per token** (`engine_token_removed`: the engine's name and that a
+        token was removed, never the token, its hash or its tag's other contents); a refusal is
+        audited and leaves that token, and the others are still tried. Held against every other
+        change (the change lock), so it never runs between this process's Add's token and its
+        record."""
         for name in engines:
             if not _NAMEABLE.fullmatch(name):
                 raise ModelAdminRefused(
@@ -2580,8 +2613,11 @@ class ModelAdmin:
         words: str | None = None
         async with self._exclusive:
             self._fresh()
-            ever = {e.engine for e in await self._audit.recent(_EVERY_ROW) if e.engine}
-            for name in self._orphan_candidates(ever | set(engines)):
+            recorded = {p.name for p in self.settings.providers}
+            unread, tagged = await self._read_engine_tokens()
+            for name in self._orphan_candidates(
+                {t.engine for t in tagged if t.engine} | set(engines)
+            ):
                 try:
                     held = await self._gateway.delete_engine_key(name)
                 except asyncio.CancelledError:
@@ -2602,7 +2638,35 @@ class ModelAdmin:
                     )  # fmt: skip
                 else:
                     none_held.append(name)
-        return OrphanedTokens(tuple(removed), tuple(none_held), tuple(refused), words)
+            still: tuple[str, ...] = ()
+            unnameable = 0
+            verified = False
+            if unread is None:
+                unread, after = await self._read_engine_tokens()
+                if unread is None:
+                    still = tuple(sorted({
+                        t.engine for t in after
+                        if t.engine and _NAMEABLE.fullmatch(t.engine) and t.engine not in recorded
+                    }))  # fmt: skip
+                    unnameable = len({
+                        t.token_hash for t in after
+                        if not (t.engine and _NAMEABLE.fullmatch(t.engine))
+                    })  # fmt: skip
+                    verified = not still and not unnameable
+        return OrphanedTokens(
+            tuple(removed), tuple(none_held), tuple(refused), words, still, unnameable, unread,
+            verified,
+        )  # fmt: skip
+
+    async def _read_engine_tokens(self) -> tuple[str | None, list[EngineToken]]:
+        """The tagged tokens the gateway's database holds, or the fixed words why they could not be
+        read. Never the database's own error."""
+        if self._gateway_tokens is None:
+            return NOT_SET_UP_WORDS, []
+        try:
+            return None, await self._gateway_tokens.engine_tokens()
+        except TokensUnreadable as failed:
+            return failed.words, []
 
     async def cancel_check(self, by: str, check_id: str) -> None:
         """**Cancel**: a passed check removed, and its key with it."""

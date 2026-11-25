@@ -146,7 +146,11 @@ class GatewayDatabase:
     `InsufficientPrivilegeError`, SQLSTATE 42501, "permission denied for table"."""
 
     def __init__(
-        self, gateway: StandInGateway, granted: frozenset[str] = GRANTED, *, unreachable: bool = False
+        self,
+        gateway: StandInGateway,
+        granted: frozenset[str] = GRANTED,
+        *,
+        unreachable: bool = False,
     ) -> None:
         self.gateway = gateway
         self.granted = granted
@@ -384,7 +388,9 @@ async def test_a_token_that_belongs_to_no_engine_is_not_touched(site: Site) -> N
         headers={"Authorization": f"Bearer {site.master}"},
     )
     own = a_key()
-    made = await http.post("/key/generate", json={"key": own, "models": [gateway_model_name(NAME, MODEL)]})
+    made = await http.post(
+        "/key/generate", json={"key": own, "models": [gateway_model_name(NAME, MODEL)]}
+    )
     await http.aclose()
     assert made.status_code == 200, made.text
     admin, result = await cleared(site)
@@ -490,7 +496,9 @@ async def test_the_requests_are_one_fixed_read_and_deletes_by_derivation(site: S
     assert not any(token in f"{m} {p} {q}" for m, p, q in seen.requests), "a key in an address"
     # The database saw the one fixed statement (the scan, and the read that shows none remains),
     # every time, and never a write.
-    assert database.statements and set(database.statements) == {ENGINE_TOKENS_SQL}, database.statements
+    assert database.statements and set(database.statements) == {ENGINE_TOKENS_SQL}, (
+        database.statements
+    )
     assert database.refused == []
     await finished(admin)
 
@@ -508,7 +516,7 @@ async def test_the_requests_are_one_fixed_read_and_deletes_by_derivation(site: S
         f'SELECT spend FROM "{TABLE}"',
         'SELECT user_email FROM "LiteLLM_UserTable"',
         f"INSERT INTO \"{TABLE}\" (token) VALUES ('x')",
-        f'UPDATE "{TABLE}" SET metadata = \'{{}}\'',
+        f"UPDATE \"{TABLE}\" SET metadata = '{{}}'",
         f'DELETE FROM "{TABLE}"',
     ],
 )
@@ -586,7 +594,9 @@ def sent_statements(tree: ast.AST) -> list[str]:
             and node.func.attr in ("fetch", "fetchrow", "fetchval", "execute", "executemany")
         ):
             first = node.args[0] if node.args else None
-            sent.append(first.id if isinstance(first, ast.Name) else ast.dump(first) if first else "")
+            sent.append(
+                first.id if isinstance(first, ast.Name) else ast.dump(first) if first else ""
+            )
     return sent
 
 
@@ -614,7 +624,7 @@ async def test_a_database_that_refuses_the_read_is_said_in_words_and_nothing_is_
     refuses the read. The command says so, removes nothing, and repeats nothing PostgreSQL said."""
     caplog.set_level(logging.DEBUG)
     name = await planted_orphan_before_the_fix(site)
-    database = reading(site)
+    database = GatewayDatabase(site.gateway, frozenset())  # no grant yet: every read is refused
     database.error_text = "permission denied for table " + engine_key(site.master, name)
     admin = process(site, database)
     result = await admin.clear_orphaned_tokens("cli:test")
@@ -668,7 +678,9 @@ async def test_a_tag_that_is_no_engines_name_is_counted_and_never_repeated(site:
         transport=site.gateway.transport(),
         headers={"Authorization": f"Bearer {site.master}"},
     )
-    made = await http.post("/key/generate", json={"key": a_key(), "metadata": {"osprey_engine": typed}})
+    made = await http.post(
+        "/key/generate", json={"key": a_key(), "metadata": {"osprey_engine": typed}}
+    )
     await http.aclose()
     assert made.status_code == 200, made.text
     admin, result = await cleared(site)
@@ -687,7 +699,9 @@ async def test_a_token_tagged_for_an_engine_but_not_the_one_this_master_key_deri
         transport=site.gateway.transport(),
         headers={"Authorization": f"Bearer {site.master}"},
     )
-    made = await http.post("/key/generate", json={"key": a_key(), "metadata": {"osprey_engine": NAME}})
+    made = await http.post(
+        "/key/generate", json={"key": a_key(), "metadata": {"osprey_engine": NAME}}
+    )
     await http.aclose()
     assert made.status_code == 200, made.text
     admin, result = await cleared(site)
@@ -840,7 +854,7 @@ async def test_a_listing_would_be_seen_by_the_request_check(
 @pytest.mark.parametrize(
     "planted",
     [
-        'SELECT token, metadata, key_name FROM "LiteLLM_VerificationToken" WHERE metadata ? \'osprey_engine\'',
+        "SELECT token, metadata, key_name FROM \"LiteLLM_VerificationToken\" WHERE metadata ? 'osprey_engine'",
         'SELECT * FROM "LiteLLM_VerificationToken"',
     ],
 )
@@ -867,7 +881,7 @@ async def test_a_key_part_in_what_the_code_shows_is_seen_by_the_output_check(
     abbreviation reaches the log, and the parts check sees it (so it can fail)."""
     name = await planted_orphan_before_the_fix(site)
     wide = GatewayDatabase(site.gateway, GRANTED | {"key_name"})
-    leaking = 'SELECT token, metadata, key_name FROM "LiteLLM_VerificationToken" WHERE metadata ? \'osprey_engine\''
+    leaking = "SELECT token, metadata, key_name FROM \"LiteLLM_VerificationToken\" WHERE metadata ? 'osprey_engine'"
     monkeypatch.setattr(gateway_tokens, "ENGINE_TOKENS_SQL", leaking)
     seen: list[str] = []
     real = wide.fetch
@@ -898,7 +912,9 @@ async def test_candidates_taken_only_from_the_audit_would_leave_an_orphan_the_he
     name = await re_rendered(site)
     assert name not in {e.engine for e in site.audit.entries if e.engine}
     admin, result = await cleared(site)
-    assert none_remains(site, admin) == [name], "the helper cannot see an orphan the code never read"
+    assert none_remains(site, admin) == [name], (
+        "the helper cannot see an orphan the code never read"
+    )
     await finished(admin)
 
 
