@@ -27,7 +27,7 @@ fullest account, with what holds each constraint today and what is "coming".
   (`models.local_only` is true until you change it). A first install needs the internet, a default
   install fetches its model files on every start, and a Small deployment on an https address fetches
   a certificate unless you give it yours. Superset's usage-tracking image, which the person's
-  browser asks for, is not stopped in v0.6.1 and earlier; v0.6.2 stops it with a content policy that
+  browser asks for, is not stopped in v0.6.1 and earlier; v0.7.0 stops it with a content policy that
   allows no outside address.
 - **Privacy control.** What each person sees is meant to be bounded by handling markings and case
   membership, so the clearances and case levels you give people are what set the limit of what they can
@@ -3311,6 +3311,7 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `appearance.organisation` | str or none | none | The organisation in the GOV.UK footer and the page title. |
 | `appearance.phase` | `alpha` \| `beta` \| `live` \| `none` | `none` | The phase banner shows at alpha or beta. |
 | `appearance.banner_text` | str or none | none | The banner's own words, in place of "This is a new service.", in the Glass and on the sign-in page: after the phase's tag at alpha or beta, alone at live or none. One line of at most 200 characters. |
+| `appearance.govuk_identity` | bool | false | The GOV.UK identity switch: whether, under `brand: govuk`, the page shows the crown, the GOV.UK logotype and the GOV.UK typeface (GDS Transport, which is licensed for services on GOV.UK domains only). Off, the header carries the organisation's name and the type is the fallback stack; a build holds no GDS Transport file. true or false, nothing else. It means nothing under `ospreyflow`. The crown still shows only on a gov.uk address. |
 | `pages` | section | — | Whether the deployment runs the page service (the server-rendered pages): off, and turned on for one deployment at a time by the owner. |
 | `pages.enabled` | bool | false | Whether this deployment runs the page service, the server-rendered pages. true or false, nothing else: it is turned on for one deployment at a time, by the owner, in that deployment's own file. |
 | `grading` | section | — | The scheme every drawn node and link is graded in (ADR-143 decision 11); changed only by `ospreyflow grading change`. |
