@@ -33,6 +33,8 @@ const NEVER = '#graph[data-graph-state="never-matches"]';
 const PLANT_FIRST_FRAME_MS = Number(process.env["PAGES_PERF_PLANT_FIRST_FRAME_MS"] ?? "0");
 const PLANT_STALL_MS = Number(process.env["PAGES_PERF_PLANT_STALL_MS"] ?? "0");
 const EXPANSION = 500;
+// A diagnosis only, never a gate run: Sigma settings over the module's own, as JSON. Each figure records it.
+const SIGMA_SETTINGS = process.env["PAGES_PERF_SIGMA_SETTINGS"] ?? "";
 
 /** The workspace's CI gate, unchanged (`apps/workspace/perf/perf.spec.ts`). */
 const FIRST_FRAME_GATE_MS = 30_000;
@@ -73,12 +75,14 @@ function harnessHtml(graphModule: string, stylesheet: string): string {
     <script type="module">
       import { mountGraph } from "/graph/${graphModule}";
       import { generateFixture, generateExpansion } from "/perf/fixture.js";
-      const plant = Number(new URLSearchParams(location.search).get("plantFirstFrameMs") ?? "0");
+      const query = new URLSearchParams(location.search);
+      const plant = Number(query.get("plantFirstFrameMs") ?? "0");
+      const settings = JSON.parse(query.get("sigmaSettings") ?? "{}");
       if (plant > 0) await new Promise((resolve) => setTimeout(resolve, plant));
       const { nodes, edges } = generateFixture();
       const channels = { Person: "indigo", Endpoint: "cyan", Device: "plum", Organisation: "azure", Location: "ochre" };
       window.__FIXTURE__ = { generateExpansion };
-      window.__GRAPH__ = mountGraph(document.getElementById("graph"), { nodes, edges }, { channels });
+      window.__GRAPH__ = mountGraph(document.getElementById("graph"), { nodes, edges }, { channels, settings });
     </script>
   </body>
 </html>
@@ -108,6 +112,8 @@ test.afterAll(() => {
 });
 
 async function serve(page: Page): Promise<void> {
+  // PAGES_PERF_CONSOLE=1: the page's console printed here (a diagnosis only, with Sigma's own `DEBUG_*` settings).
+  if (process.env["PAGES_PERF_CONSOLE"] === "1") page.on("console", (message) => console.log(`page: ${message.text()}`));
   await page.route(`${ORIGIN}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
     const inline = files.get(path);
@@ -130,7 +136,10 @@ async function ready(page: Page, selector = READY, timeout = 60_000): Promise<vo
 async function open(page: Page): Promise<number> {
   await serve(page);
   const start = Date.now();
-  await page.goto(`${ORIGIN}/budget.html${PLANT_FIRST_FRAME_MS > 0 ? `?plantFirstFrameMs=${PLANT_FIRST_FRAME_MS}` : ""}`);
+  const query = new URLSearchParams();
+  if (PLANT_FIRST_FRAME_MS > 0) query.set("plantFirstFrameMs", String(PLANT_FIRST_FRAME_MS));
+  if (SIGMA_SETTINGS) query.set("sigmaSettings", SIGMA_SETTINGS);
+  await page.goto(`${ORIGIN}/budget.html${query.size > 0 ? `?${query}` : ""}`);
   await ready(page);
   return Date.now() - start;
 }
@@ -151,7 +160,7 @@ async function settle(page: Page): Promise<void> {
 }
 
 function record(figure: string, value: number, extra: Record<string, unknown> = {}): void {
-  const line = { figure, value: Math.round(value * 10) / 10, at: new Date().toISOString(), machine: `${hostname()} (${cpus()[0]?.model ?? "?"}, ${cpus().length} CPUs)`, ...extra };
+  const line = { figure, value: Math.round(value * 10) / 10, at: new Date().toISOString(), machine: `${hostname()} (${cpus()[0]?.model ?? "?"}, ${cpus().length} CPUs)`, ...(SIGMA_SETTINGS ? { sigmaSettings: SIGMA_SETTINGS } : {}), ...extra };
   console.log(`perf pages ${figure}: ${JSON.stringify(line)}`);
   const file = process.env["PAGES_PERF_RECORD"];
   if (file) appendFileSync(file, `${JSON.stringify(line)}\n`);

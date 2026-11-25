@@ -32,6 +32,8 @@ export interface WorkingSetData {
 export interface GraphOptions {
   /** Each entity type's colour channel, a `--ch-<name>` token of `packages/design/tokens.css` (as the ontology names it). */
   channels?: Readonly<Record<string, string>>;
+  /** Sigma's own settings, over the module's; the perf spec's diagnosis only (`PAGES_PERF_SIGMA_SETTINGS`), never a gate run's. */
+  settings?: Readonly<Record<string, unknown>>;
 }
 
 export interface GraphHandle {
@@ -93,7 +95,7 @@ export function mountGraph(container: HTMLElement, data: WorkingSetData, options
   addTo(graph, data, colourOf, token(container, "--border"));
   // `spec/02` §1.1: "`hideEdgesOnMove` during interaction, never at rest ... what buys the frame budget at 250,000 edges",
   // as the workspace's canvas sets it.
-  const renderer = new Sigma(graph, container, { renderLabels: false, hideEdgesOnMove: true });
+  const renderer = new Sigma(graph, container, { renderLabels: false, hideEdgesOnMove: true, ...options.settings });
 
   const shown = (): Promise<void> =>
     new Promise((resolve) => {
