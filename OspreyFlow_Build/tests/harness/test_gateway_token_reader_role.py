@@ -89,6 +89,7 @@ Homebrew's `postgresql@*`, `/usr/lib/postgresql/*`).
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import secrets
 from collections.abc import Iterator
@@ -1144,3 +1145,192 @@ def test_a_report_mart_reader_made_after_the_closing_is_given_connect_by_name(
             await conn.close()
 
     assert asyncio.run(go())
+
+
+# --- round 10, row 2: the step's verifier command, run in the pinned image ---------------------------
+#
+# The reader's SCRAM-SHA-256 verifier is made by Perl (`Digest::SHA`, `MIME::Base64`) inside the pinned
+# `postgres:16.4` image. Every real-database case above runs the step with the host's `sh`, `perl` and
+# `psql`, so none of them shows the image does what the host does: if the image's Perl could not make
+# the verifier, the step would fall back to no password and exit 0, the role could never log in, and
+# `clear-orphans` could never read the token table on a real deployment, silently. This case runs the
+# step's own command (`harness.render.verifier_check_script`: the text the compose file holds, then a
+# `printf` of what it made) in the pinned image, `docker run --rm --network none`, no mount, and checks
+#
+#   1. it exits 0 and prints a verifier of the right shape;
+#   2. the verifier equals one **recomputed in Python** (`hashlib.pbkdf2_hmac`, `hmac`) for the same
+#      password and the salt it printed, so it is the right verifier and not any string of the shape;
+#   3. a PostgreSQL that is given it as a role's password logs the role in with the password and
+#      refuses another (the database that took it, on the private server).
+#
+# The one command is exempt from the Docker guard (`tests/local_docker_guard.py`, the owner's ruling of
+# 25 November 2026, in D234's pattern: matched on its whole shape and on this file; every other docker
+# call stays refused) and comes out when the server's container checks are live (patch 52).
+# Rule 15, red first: `test_the_verifier_check_sees_*` plant what the real call can print (nothing, the
+# step's fallback line when `Digest::SHA` is missing, another password's verifier, a wrong iteration
+# count, a tampered salt or key), each shown refused by `verifier_faults`; and the same command was
+# run by hand in an image with no `Digest::SHA` (`alpine`, no Perl at all) and printed nothing.
+
+VERIFIER_PATTERN = re.compile(
+    r"SCRAM-SHA-256\$(\d+):([A-Za-z0-9+/]+={0,2})\$([A-Za-z0-9+/]+={0,2}):([A-Za-z0-9+/]+={0,2})"
+)
+
+
+def recomputed_verifier(password: str, salt: bytes, iterations: int = 4096) -> str:
+    """The verifier PostgreSQL stores (RFC 7677; `scram_build_secret`) for `password` and `salt`,
+    made here in Python and not by the code under test."""
+    import base64
+    import hashlib
+    import hmac
+
+    salted = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations)
+    stored = hashlib.sha256(hmac.new(salted, b"Client Key", "sha256").digest()).digest()
+    server = hmac.new(salted, b"Server Key", "sha256").digest()
+    encoded = [base64.b64encode(x).decode() for x in (salt, stored, server)]
+    return f"SCRAM-SHA-256${iterations}:{encoded[0]}${encoded[1]}:{encoded[2]}"
+
+
+def verifier_faults(printed: str, password: str) -> list[str]:
+    """What is wrong with the text the verifier command printed, for `password`: nothing printed, a
+    shape that is not a verifier, an iteration count other than 4096, a verifier that is not the one
+    recomputed here for the salt it carries. `[]` when it is right."""
+    import base64
+
+    if not printed.strip():
+        return ["nothing was printed: no verifier was made"]
+    found = VERIFIER_PATTERN.fullmatch(printed)
+    if found is None:
+        return [f"what was printed is not a SCRAM-SHA-256 verifier: {printed[:40]!r}"]
+    iterations, salt = int(found.group(1)), base64.b64decode(found.group(2))
+    if iterations != 4096:
+        return [f"{iterations} iterations, not 4096"]
+    if len(salt) != 16:
+        return [f"a salt of {len(salt)} bytes, not 16"]
+    if printed != recomputed_verifier(password, salt, iterations):
+        return ["the verifier is not the one recomputed for this password and this salt"]
+    return []
+
+
+def run_the_step_verifier_on_the_host(password: str, **environment: str) -> Any:
+    """The same command on the host's `sh` and `perl` (not docker): for the plants, and as the control
+    that `verifier_faults` accepts a verifier the host makes."""
+    import subprocess
+
+    from harness.render import verifier_check_script
+
+    return subprocess.run(  # noqa: S603
+        ["sh", "-c", verifier_check_script()],
+        capture_output=True,
+        text=True,
+        env={"PATH": os.environ["PATH"], VARIABLE: password, **environment},
+        check=False,
+    )
+
+
+def test_the_verifier_check_accepts_what_the_host_makes() -> None:
+    """The control: the check is not a no (every plant below is refused for its own reason)."""
+    password = secrets.token_urlsafe(16)
+    done = run_the_step_verifier_on_the_host(password)
+    assert done.returncode == 0, done.stderr
+    assert verifier_faults(done.stdout, password) == []
+
+
+def test_the_verifier_check_sees_a_command_that_prints_nothing() -> None:
+    """Plant 1, the shape the real call has when the step's Perl cannot make the verifier."""
+    assert verifier_faults("", secrets.token_urlsafe(16)) == [
+        "nothing was printed: no verifier was made"
+    ]
+
+
+def test_the_verifier_check_sees_an_image_without_digest_sha(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Plant 2, the real shape: the step's own command, run where `Digest::SHA` cannot be loaded (a
+    folder first on Perl's path holds a module of that name that dies, as an image without it does:
+    `Can't locate Digest/SHA.pm`). The command exits 0 (the step never stops), prints nothing to
+    stdout, and says on stderr that the role has no password: what `clear-orphans` would find on a
+    real deployment, silently. The check refuses it."""
+    shadow = tmp_path_factory.mktemp("no-digest-sha") / "Digest"
+    shadow.mkdir()
+    (shadow / "SHA.pm").write_text('die "Can\'t locate Digest/SHA.pm in \\@INC\\n";\n', "utf-8")
+    password = secrets.token_urlsafe(16)
+    done = run_the_step_verifier_on_the_host(password, PERL5LIB=str(shadow.parent))
+    assert done.returncode == 0, done.stderr
+    assert "the token reader role has no password" in done.stderr
+    assert verifier_faults(done.stdout, password) == ["nothing was printed: no verifier was made"]
+
+
+def test_the_verifier_check_sees_a_verifier_that_is_not_this_passwords() -> None:
+    password, salt = secrets.token_urlsafe(16), secrets.token_bytes(16)
+    right = recomputed_verifier(password, salt)
+    assert verifier_faults(right, password) == []
+    assert verifier_faults(recomputed_verifier(secrets.token_urlsafe(16), salt), password)
+    assert verifier_faults(recomputed_verifier(password, salt, 1000), password) == [
+        "1000 iterations, not 4096"
+    ]
+    assert verifier_faults(recomputed_verifier(password, secrets.token_bytes(8)), password)
+    # A tampered key or salt, and a verifier cut short, are the same refusal.
+    assert verifier_faults(right[:-4] + "AAAA", password)
+    assert verifier_faults(right[:-12], password)
+    assert verifier_faults("plain-text-" + password, password)
+
+
+def test_the_verifier_command_runs_in_the_pinned_image(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """The step's own verifier command, in the pinned `postgres:16.4` image (by its registry digest),
+    prints the verifier recomputed in Python for the same password and salt, and a PostgreSQL that
+    takes it as a role's password logs the role in with that password and with no other."""
+    import subprocess
+
+    from tests.local_docker_guard import VERIFIER_IMAGE, VERIFIER_VARIABLE
+
+    from harness.render import verifier_check_script
+
+    password = secrets.token_urlsafe(16)
+    command = [
+        "docker", "run", "--rm", "--network", "none",
+        "-e", f"{VERIFIER_VARIABLE}={password}",
+        VERIFIER_IMAGE, "sh", "-c", verifier_check_script(),
+    ]  # fmt: skip
+    try:
+        done = subprocess.run(  # noqa: S603
+            command, capture_output=True, text=True, check=False, timeout=300
+        )
+    except FileNotFoundError:
+        pytest.skip("the docker CLI is not on this machine's PATH")
+    if done.returncode == 125 and "Cannot connect to the Docker daemon" in done.stderr:
+        pytest.skip("the Docker daemon is not running on this machine")
+    assert done.returncode == 0, (
+        f"the step's verifier command did not run in {VERIFIER_IMAGE}: exit {done.returncode}, "
+        f"{done.stderr.replace(password, '<password>')[-300:]}"
+    )
+    assert "the token reader role has no password" not in done.stderr, done.stderr[-300:]
+    printed = done.stdout
+    assert verifier_faults(printed, password) == [], (
+        f"the image's command printed {printed[:30]!r}...: {verifier_faults(printed, password)}"
+    )
+    assert password not in printed and password not in done.stderr
+
+    with running_postgres(tmp_path_factory.mktemp("ad1c-verifier")) as running:
+        server = Cluster(running, "superuser")
+        server.start()
+        role = f"verifier_{secrets.token_hex(4)}"
+
+        async def go() -> None:
+            conn = await server.connect("postgres", server.superuser_password, "postgres")
+            try:
+                # A verifier given as the password is stored as it is (the same statement the step
+                # sends): the server holds no plain password.
+                await conn.execute(f"CREATE ROLE {role} LOGIN PASSWORD '{printed}'")
+            finally:
+                await conn.close()
+            own = await server.connect(role, password, "postgres")
+            try:
+                assert await own.fetchval("SELECT current_user") == role
+            finally:
+                await own.close()
+            with pytest.raises(asyncpg.InvalidPasswordError):
+                await server.connect(role, secrets.token_urlsafe(16), "postgres")
+
+        asyncio.run(go())
