@@ -57,7 +57,13 @@ says in words that it could not read, and exits 1.
   the one this master key derives, are **not** reported as cleared;
 - rule 15: plants at the real call site (the record's guard removed, the delete made a no-op, the
   gateway's listing asked for, the code selecting `key_name` or `*`, the old audit-only candidates),
-  each seen by the helper every case uses.
+  each seen by the helper every case uses;
+- the "no part of a key in what the code shows" check (`emitted`, read by the real cases) is shown
+  red by two plants that change the product's own code at the site that emits: the gateway's
+  refusal text quoted and each audit outcome logged (reaches the log record, the audit row and the
+  command's output), and the database's error text repeated (reaches the command's output); each
+  has a twin run, the same hostile input and the product as it is, green. The clearing logs nothing
+  of its own, so the log plant adds the line the Add's undo already writes for a refusal.
 
 The stand-in gateway models the real one's refusals (a delete of a key it does not hold is a 404,
 one its database does not take a 500, a call with a deleted key a 401): see
@@ -111,6 +117,7 @@ from services.api.model_admin import (
     GatewayAdmin,
     InMemoryModelAdminAudit,
     ModelAdmin,
+    ModelAdminRefused,
     OrphanedTokens,
     gateway_model_name,
 )
@@ -348,6 +355,27 @@ def shown_parts(site: Site, name: str) -> list[str]:
     ]
 
 
+def emitted(
+    site: Site, admin: ModelAdmin, caplog: pytest.LogCaptureFixture, *, result: object = None,
+    said: str = "",
+) -> dict[str, str]:  # fmt: skip
+    """Everything the code shows, by channel: the log record, every audit row, the view, the result
+    and what the command printed. The one reader every "no part of a key" check uses, and the one
+    the plants (`test_a_key_part_in_what_the_code_shows_...`) turn red."""
+    return {
+        "log": caplog.text,
+        "audit": " ".join(e.model_dump_json() for e in site.audit.entries),
+        "view": admin.view().model_dump_json(),
+        "result": "" if result is None else repr(result),
+        "output": said,
+    }
+
+
+def parts_shown(site: Site, name: str, text: str) -> list[str]:
+    """The parts of the engine's key (`shown_parts`) found in `text`."""
+    return [part for part in shown_parts(site, name) if part in text]
+
+
 # --- every orphan the database holds is removed, and none remains ------------------------------------
 
 
@@ -458,10 +486,9 @@ async def test_each_removal_is_audited_once_without_a_key_a_hash_or_a_metadata(
     [row] = [e for e in site.audit.entries if e.action == "engine_token_removed"]
     assert row.engine == name and row.by == "cli:admin" and row.outcome.startswith("done"), row
     assert "osprey_engine" not in row.model_dump_json(), "the audit row holds the metadata"
-    shown = " ".join([caplog.text, row.model_dump_json(), admin.view().model_dump_json(),
-                      repr(result)])  # fmt: skip
-    for part in parts:
-        assert part not in shown
+    for reached, text in emitted(site, admin, caplog, result=result).items():
+        assert parts_shown(site, name, text) == [], f"a part of a key reached the {reached}"
+    assert parts  # the parts the check looks for are not empty
     await finished(admin)
 
 
@@ -479,9 +506,9 @@ async def test_a_refused_removal_leaves_that_token_says_so_and_clears_the_rest(
     assert name in result.still_held and not result.verified, result
     rows = [e for e in site.audit.entries if e.action == "engine_token_removed"]
     assert rows and all(r.outcome.startswith("refused") for r in rows), rows
-    shown = " ".join([caplog.text, result.words, *(r.model_dump_json() for r in rows)])
-    for part in shown_parts(site, name):
-        assert part not in shown
+    for reached, text in emitted(site, admin, caplog, result=result).items():
+        assert parts_shown(site, name, text) == [], f"a part of a key reached the {reached}"
+    assert result.words in repr(result), "the refusal's words are in what the check reads"
     # The gateway answers again: the next run clears it, and the refusals were not remembered.
     site.gateway.refuse_key_delete = None
     after = await process(site).clear_orphaned_tokens("cli:test")
@@ -904,28 +931,136 @@ async def test_a_statement_that_reads_a_key_column_is_refused_by_the_database_an
     await finished(admin)
 
 
-async def test_a_key_part_in_what_the_code_shows_is_seen_by_the_output_check(
-    site: Site, monkeypatch: pytest.MonkeyPatch
+async def refusal_echoing_the_gateway(
+    site: Site, admin: ModelAdmin, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Plant 5: the grant is wider than the step makes it and the code logs what it read. The
-    abbreviation reaches the log, and the parts check sees it (so it can fail)."""
-    name = await planted_orphan_before_the_fix(site)
-    wide = GatewayDatabase(site.gateway, GRANTED | {"key_name"})
-    leaking = "SELECT token, metadata, key_name FROM \"LiteLLM_VerificationToken\" WHERE metadata ? 'osprey_engine'"
-    monkeypatch.setattr(gateway_tokens, "ENGINE_TOKENS_SQL", leaking)
-    seen: list[str] = []
-    real = wide.fetch
+    """The code puts the gateway's own refusal text in its words (`GatewayAdmin._refused` quotes the
+    response body), which the audit row (`refused: <words>`) and the command print, and the code's
+    own logger records each audit outcome, as the Add's undo logs its refusals (`log.error(...,
+    _said(failed))`)."""
 
-    async def logging_fetch(sql: str, *args: Any) -> list[dict[str, Any]]:
-        rows = await real(sql, *args)
-        seen.append(repr(rows))
-        return rows
+    def quoting(self: GatewayAdmin, resp: httpx.Response, what: str) -> ModelAdminRefused:  # noqa: ARG001
+        return ModelAdminRefused(
+            f"The model gateway refused {what} (HTTP {resp.status_code}): {resp.text}", status=502
+        )
 
-    monkeypatch.setattr(wide, "fetch", logging_fetch)
-    await cleared(site, database=wide)
-    assert any(part in " ".join(seen) for part in shown_parts(site, name)), (
-        "the plant did not put part of a key where the check looks"
+    monkeypatch.setattr(GatewayAdmin, "_refused", quoting)
+    real = ModelAdmin._audited  # noqa: SLF001
+
+    async def logging_each_outcome(self: ModelAdmin, *args: Any, **kwargs: Any) -> None:
+        logging.getLogger("services.api.model_admin").warning(
+            "model admin audit: %s", kwargs.get("outcome", "")
+        )
+        await real(self, *args, **kwargs)
+
+    monkeypatch.setattr(ModelAdmin, "_audited", logging_each_outcome)
+
+
+async def database_words_repeated(
+    site: Site, admin: ModelAdmin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The code repeats the database's own error in the words it gives (`gateway_tokens._words`
+    chooses fixed words by the error's kind alone); the command prints `unread`."""
+    monkeypatch.setattr(gateway_tokens, "_words", lambda failed: str(failed))
+
+
+def gateway_that_refuses_with_a_key_part(site: Site, admin: ModelAdmin, name: str) -> None:
+    """A gateway whose refusal of a delete carries part of the key in its body (as a gateway's own
+    error text might): the shape the real call site meets, whether or not the code repeats it."""
+    inner = site.gateway.transport()
+    part = abbreviated(engine_key(site.master, name))
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/key/delete":
+            return httpx.Response(500, text=f"could not delete {part}")
+        return await inner.handle_async_request(request)  # type: ignore[return-value]
+
+    admin._gateway._http = httpx.AsyncClient(  # noqa: SLF001 - the real call site's client
+        base_url="http://litellm:4000",
+        transport=httpx.MockTransport(handler),
+        headers={"Authorization": f"Bearer {site.master}"},
     )
+
+
+#: Each way a part of a key can reach what the check reads, with the channels it must show in. The
+#: clearing itself logs nothing (its audit and its words are fixed), so the log channel is reached
+#: through the code's own logger. Not through the HTTP client's record of an address: once
+#: `tile_proxy` is imported (it always is in the Conduit) that record carries nothing past the host,
+#: so a token in an address would be red or not by the order the tests ran in.
+LEAKS: dict[str, tuple[Any, bool, bool, tuple[str, ...]]] = {
+    "the gateway's own refusal text": (
+        refusal_echoing_the_gateway,
+        True,
+        False,
+        ("log", "audit", "output"),
+    ),
+    "the database's own error text": (database_words_repeated, False, True, ("output",)),
+}
+
+
+async def run_the_command(
+    site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+    channel: str,
+    planted: bool,
+) -> tuple[str, dict[str, str]]:
+    """One real run of `clear-orphans` over a token the record lacks, against the gateway or database
+    a leak needs, and what the check reads afterwards: the log record, the audit rows, the view and
+    what the command printed. The product as it is, or with the one plant."""
+    plant, hostile_gateway, unreadable, _ = LEAKS[channel]
+    caplog.set_level(logging.DEBUG)
+    name = await planted_orphan_before_the_fix(site)
+    database = GatewayDatabase(site.gateway, frozenset()) if unreadable else None
+    if database is not None:
+        database.error_text = abbreviated(engine_key(site.master, name))
+    admin = as_run(monkeypatch, site, database)
+    if hostile_gateway:
+        gateway_that_refuses_with_a_key_part(site, admin, name)
+    if planted:
+        await plant(site, admin, monkeypatch)
+    await model_keys._run(["clear-orphans"])  # noqa: SLF001
+    said = capsys.readouterr()
+    shown = emitted(site, admin, caplog, said=said.out + said.err)
+    await finished(admin)
+    return name, shown
+
+
+@pytest.mark.parametrize("channel", list(LEAKS))
+async def test_a_key_part_in_what_the_code_shows_is_seen_by_the_output_check(
+    site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+    channel: str,
+) -> None:
+    """Plant 5, rule 15: the code under test **really** puts a part of the key where the check
+    reads (the log record, the audit row, the command's output), and the check is red for it. Each
+    plant is one change to the product's own code at the site that emits (the gateway's refusal text
+    quoted and logged, the database's error text repeated); the input is the
+    same in `test_the_same_run_without_the_plant_shows_no_part_of_a_key`, which is green."""
+    name, shown = await run_the_command(site, monkeypatch, capsys, caplog, channel, planted=True)
+    for reached in LEAKS[channel][3]:
+        assert parts_shown(site, name, shown[reached]), (
+            f"the plant did not put a part of a key in the {reached}: the check cannot be red"
+        )
+
+
+@pytest.mark.parametrize("channel", list(LEAKS))
+async def test_the_same_run_without_the_plant_shows_no_part_of_a_key(
+    site: Site,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+    channel: str,
+) -> None:
+    """The plant's twin: the same hostile gateway or database, the product as it is. The command said
+    something (so an empty output is not a pass), and no channel holds a part of a key."""
+    name, shown = await run_the_command(site, monkeypatch, capsys, caplog, channel, planted=False)
+    assert shown["output"].strip(), "the command printed nothing: the check read an empty input"
+    for reached, text in shown.items():
+        assert parts_shown(site, name, text) == [], f"a part of a key reached the {reached}"
 
 
 async def test_candidates_taken_only_from_the_audit_would_leave_an_orphan_the_helper_sees(
