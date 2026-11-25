@@ -78,9 +78,25 @@ command that makes it. Each case below runs on the private server with `log_stat
 is sent the same way and logged the same way; so is Keycloak's. Neither is the reader's, and no
 case here claims them: the log checks look for the reader's password alone.
 
+**Round 10 (the round-9 verifier's two findings, both the owner's).**
+
+- *PUBLIC's defaults* (row 1): each database the render makes takes CONNECT and TEMPORARY from PUBLIC and
+  grants CONNECT to its own roles by name; EXECUTE on functions in `litellm`'s `public` schema is taken
+  from PUBLIC, with default privileges for new ones. Each refusal is the database's own (42501) on a
+  real PostgreSQL as both logins: the reader connecting to the Conduit's and Keycloak's databases,
+  creating a temporary table, running a function made before and after the step; every service still
+  connects; `test_each_revoke_is_what_closes_its_door` takes each revoke out of the rendered step and
+  shows the same probe let through (rule 15); a revoke a managed login may not make is said in words on
+  the step's error output and stops nothing.
+- *The verifier in the pinned image* (row 2): `test_the_verifier_command_runs_in_the_pinned_image` runs
+  the step's own command in `postgres:16.4` by its registry digest, checks it against a verifier
+  recomputed in Python, and logs a role in with it on a database that took it. The one `docker run` is
+  exempt from `tests/local_docker_guard.py` (D234's pattern) until the server's container checks are
+  live (patch 52).
+
 **Keys.** No key or password is written in this file: each is made at run time.
 
-**Walks.** None of the repository. The harness is imported and rendered; the reference-render
+**Walks.** None of the repository (the one `docker run` mounts nothing). The harness is imported and rendered; the reference-render
 helper is the one `test_reference_render.py` uses and reads `tests/fixtures/cloud_platform/` for
 two shapes' configurations. The real-database cases look for `initdb` as the helper does (`PATH`,
 Homebrew's `postgresql@*`, `/usr/lib/postgresql/*`).

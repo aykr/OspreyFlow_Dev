@@ -873,9 +873,13 @@ def test_the_verifier_command_reaches_the_real_docker_and_every_other_stays_refu
     suite, env, ran = _caddy_suite(tmp_path, VERIFIER_INNER)
     out = _run_inner(suite, env)
     assert "1 passed, 5 skipped" in out, out
-    started = ran.read_text(encoding="utf-8").splitlines() if ran.exists() else []
-    assert len(started) == 1 and started[0].startswith("run --rm --network none -e "), started
-    assert local_docker_guard.VERIFIER_IMAGE in started[0], started
+    # The stand-in writes its arguments with `echo`, and the script has many lines: one call is one
+    # text that starts with `run`, and holds the one `run --rm` there is.
+    started = ran.read_text(encoding="utf-8") if ran.exists() else ""
+    assert started.startswith("run --rm --network none -e ") and started.count("run --rm") == 1, (
+        started
+    )
+    assert local_docker_guard.VERIFIER_IMAGE in started, started
 
 
 def test_the_verifier_command_holds_under_the_merge_gates_own_run(tmp_path: Path) -> None:
@@ -895,8 +899,8 @@ def test_the_verifier_command_holds_under_the_merge_gates_own_run(tmp_path: Path
         "loadgroup",
     )
     assert "1 passed, 5 skipped" in out, out
-    started = ran.read_text(encoding="utf-8").splitlines() if ran.exists() else []
-    assert len(started) == 1 and started[0].startswith("run --rm --network none -e "), (
+    started = ran.read_text(encoding="utf-8") if ran.exists() else ""
+    assert started.startswith("run --rm --network none -e ") and started.count("run --rm") == 1, (
         started,
         out,
     )

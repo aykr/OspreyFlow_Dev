@@ -1868,6 +1868,9 @@ _GATEWAY_DATABASE_SQL = (
 #: `scram_build_secret`): `SCRAM-SHA-256$<iterations>:<salt>$<StoredKey>:<ServerKey>`. It reads the
 #: password from the environment and prints the verifier alone. Perl, because the pinned `postgres`
 #: image has it (with `Digest::SHA` and `MIME::Base64`, which its `sh` does not) and has no Python.
+#: **Measured, not assumed** (AD1c round 10): `test_the_verifier_command_runs_in_the_pinned_image`
+#: runs this command in that image and checks what it prints against a verifier recomputed in
+#: Python.
 #: It names the password's variable and nothing else in the step does. It holds no `$(`, which a
 #: chart would read as a variable (`harness.cluster`).
 _VERIFIER_PERL = (
