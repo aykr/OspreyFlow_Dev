@@ -91,7 +91,9 @@ export function mountGraph(container: HTMLElement, data: WorkingSetData, options
   };
   const graph = new Graph({ multi: true, type: "undirected" });
   addTo(graph, data, colourOf, token(container, "--border"));
-  const renderer = new Sigma(graph, container, { renderLabels: false });
+  // `spec/02` §1.1: "`hideEdgesOnMove` during interaction, never at rest ... what buys the frame budget at 250,000 edges",
+  // as the workspace's canvas sets it.
+  const renderer = new Sigma(graph, container, { renderLabels: false, hideEdgesOnMove: true });
 
   const shown = (): Promise<void> =>
     new Promise((resolve) => {
