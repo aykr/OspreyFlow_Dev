@@ -259,6 +259,56 @@ async def test_a_refused_removal_in_the_undo_is_retried_at_the_next_start(site: 
     await finished(admin, fresh)
 
 
+async def refused_once_then_started(site: Site) -> tuple[ModelAdmin, str]:
+    """The Conduit is running (its start-up finished): an Add's save fails, the undo's removal of
+    the token is refused by the gateway, and the gateway then answers again. The token and its
+    note are left; no restart follows."""
+    admin, check = await unwritable(site)
+    site.gateway.refuse_key_delete = 500
+    with pytest.raises(ModelAdminRefused):
+        await admin.add_checked(ADMIN, check)
+    assert token_left(site, NAME) and noted_tokens(site) == [NAME], "the plant: held, and noted"
+    site.gateway.refuse_key_delete = None
+    return admin, check
+
+
+async def test_the_next_change_removes_a_token_the_gateway_refused_to_remove(site: Site) -> None:
+    """The administrator's words: "The Conduit removes it again at its next change
+    and at its next start". The start half is `test_a_refused_removal_in_the_undo_is_retried_at_the_
+    next_start`; this is the change half, in the same running instance (**no restart**): the
+    gateway refused once, start-up has finished, and the next change (Cancel) clears the token,
+    clears the note, and audits the removal once, without a token."""
+    admin, check = await refused_once_then_started(site)
+    await admin.cancel_check(ADMIN, check)
+    assert site.tokens(NAME) == [], (
+        "the next change left the token the gateway had refused to remove"
+    )
+    assert not token_left(site, NAME)
+    assert noted_tokens(site) == [], "the note was not cleared"
+    removed = [e for e in site.audit.entries if e.action == "engine_token_removed"]
+    assert len(removed) == 1 and removed[0].outcome.startswith("done:"), removed
+    assert engine_is_gone(site, NAME)
+    await finished(admin)
+
+
+async def test_a_change_that_does_not_settle_the_notes_turns_the_next_change_case_red(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rule 15: `_settle_token_notes_quietly` stubbed out at its real call site (the start of
+    `_change`) leaves the token and its note in the same driver, so the case above fails for the
+    reason it claims."""
+    admin, check = await refused_once_then_started(site)
+
+    async def does_nothing(self: ModelAdmin) -> None:
+        return None
+
+    monkeypatch.setattr(ModelAdmin, "_settle_token_notes_quietly", does_nothing)
+    await admin.cancel_check(ADMIN, check)
+    assert token_left(site, NAME), "the stub did not stop the change settling the note"
+    assert noted_tokens(site) == [NAME]
+    await finished(admin)
+
+
 async def test_a_refused_removal_is_audited_without_a_key(site: Site) -> None:
     admin, check = await unwritable(site)
     site.gateway.refuse_key_delete = 500
