@@ -9,7 +9,8 @@
 // phase's exit evidence, not re-asserted here on every PR.
 import { expect, test } from "@playwright/test";
 
-import { FIXTURE_EDGE_COUNT, FIXTURE_NODE_COUNT } from "./fixture";
+// The fixture is the shared package's (slice GG2a), read by path: this file runs in Playwright's Node, not the bundle.
+import { FIXTURE_EDGE_COUNT, FIXTURE_NODE_COUNT } from "../../../packages/glass-shared/src/perf/fixture";
 
 // ADR-132: `OSPREY_PERF_BRAND=govuk npm run test:perf` measures the GOV.UK brand; unset, the OspreyFlow
 // brand, as before.

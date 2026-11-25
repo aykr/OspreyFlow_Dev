@@ -349,3 +349,4 @@ export * from "./canvas/linksAmong";
 export * from "./canvas/valueIcons";
 export * from "./color/nodeVisual";
 export * from "./ontology/schema";
+export * from "./perf/fixture";
