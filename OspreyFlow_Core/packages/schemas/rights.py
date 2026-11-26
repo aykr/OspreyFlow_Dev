@@ -35,7 +35,11 @@ class Right(StrEnum):
     EXTRACT_FILES = "extract_files"  # I4, Editor: add files, run extraction, decide findings
     RESOLVE_ENTITIES = "resolve_entities"  # I5, Editor
     RECORD_ASSESSMENT = "record_assessment"  # I6, Editor: judgements, gaps, assumptions
-    ASK_MODEL = "ask_model"  # I7, Viewer
+    # I7. What the routes enforce (the owner, 26 November 2026): Editor on the case to ask a
+    # question and for will read; Viewer to read a case's conversation, which needs INVESTIGATE,
+    # not this right (`services/api/questions.py`). The query builder's patterns/ask is at Viewer
+    # (ADR-129).
+    ASK_MODEL = "ask_model"
     RUN_ANALYSIS = "run_analysis"  # I8, Viewer
     PROPOSE_LINK_TYPE = "propose_link_type"  # I9, Editor
     # ADR-112 Amendment 4 (ADR-145 decision 7): the Analyst's three drawing rights. Each route

@@ -1,9 +1,9 @@
 /**
- * What the compiled service's build is told `@ospreyflow/glass-shared` exports, for the two files that import it
- * (`server/views/helpWords.ts`, slice GR2a; `server/views/packTrendsWords.ts`, slice GR4a). `tsconfig.build.json` maps the package's name to this file, so that `tsc` checks the
+ * What the compiled service's build is told `@ospreyflow/glass-shared` exports, for the files that import it
+ * (`server/views/helpWords.ts`, slice GR2a; `server/views/packTrendsWords.ts`, slice GR4a; `casesWords.ts`, GR1a; `askWords.ts`, GA1a). `tsconfig.build.json` maps the package's name to this file, so that `tsc` checks the
  * server against these types and never reads the shared package's own source (its relative imports are written for a bundler, and
  * it uses the browser's types, which this service's build does not have). The package's real source is what runs: `apps/pages/scripts/build.mjs`
- * bundles each of the two with it after `tsc`, so the compiled service imports no workspace package at run time.
+ * bundles each of them with it after `tsc`, so the compiled service imports no workspace package at run time.
  *
  * Only what the service uses is declared. The root `npm run typecheck` reads the real package, not this file, and
  * `test/govuk/help.test.ts` and `test/govuk/pack-trends.test.ts` hold each declaration below to the package's own type (a type-level check that fails the
@@ -80,3 +80,23 @@ export const POLE_LABEL: string;
 export function domainLabels(domains: readonly DomainPack[]): string;
 export function caseLabel(entry: { name: string; created_at: string }): string;
 export function utcStampOf(iso: string): string;
+
+/*
+ * For the Ask & Chat page's words (`server/views/askWords.ts`; slice GA1a): a proposal's name and where it came from are
+ * `packages/glass-shared/src/inspector/linkEventsApi.ts`'s, and a moment is `utcStampOf` above. `test/govuk/ask.test.ts` holds each to
+ * the package's own type, both ways for the candidate.
+ */
+export interface EmailCandidate {
+  id: string;
+  document_id: string;
+  entity_type: string;
+  properties: Record<string, unknown>;
+  confidence: number;
+  status: "pending" | "accepted" | "rejected";
+  model?: string;
+  locator?: string;
+  excerpt_hash?: string;
+  node_id?: string | null;
+}
+export function candidateLabel(candidate: EmailCandidate): string;
+export function candidateSource(candidate: EmailCandidate): string;

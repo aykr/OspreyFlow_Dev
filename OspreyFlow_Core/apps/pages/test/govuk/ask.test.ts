@@ -127,6 +127,17 @@ async function pageAs(key: string, sent?: unknown): Promise<{ status: number; te
   return { status: res.status, text: res.text };
 }
 
+/** One signed-in senior whose fixture is sent each body in turn: for a check that draws many pages, one sign-in and one fixture. */
+async function manyPages(first: unknown): Promise<(sent: unknown) => Promise<{ status: number; text: string }>> {
+  const answer = { status: 200, body: first };
+  const w = await signedIn({ answer });
+  return async (sent) => {
+    answer.body = sent;
+    const res = await getAs(w, THE_PAGE);
+    return { status: res.status, text: res.text };
+  };
+}
+
 async function closedAddress(): Promise<string> {
   const server = createServer();
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -222,7 +233,7 @@ function scriptsOffProblems(html: string): string[] {
   if (/\sstyle\s*=/i.test(page)) found.push("an inline style attribute");
   if (/<style\b/i.test(page)) found.push("a style element");
   if (/javascript:/i.test(page)) found.push("a javascript: address");
-  if (/<[a-z]+\b[^>]*\shidden(?=[\s=>])(?![^>]*type="hidden")/i.test(page)) found.push("something hidden that only a script could show");
+  if (/<[a-z][a-z0-9]*\b[^>]*\shidden(?=[\s=>])(?![^>]*type="hidden")/i.test(page)) found.push("something hidden that only a script could show");
   for (const t of page.matchAll(/\stabindex="(-?\d+)"/g)) if (Number(t[1]) > 0) found.push(`a tab stop of ${t[1] as string}`);
   return found;
 }
@@ -451,7 +462,7 @@ function withField(model: Model, field: string, value: unknown): Answer[] {
   const records = recordsOf(model, sent);
   expect(records.length, model).toBeGreaterThan(0);
   if (value === undefined) delete (records[0] as Record<string, unknown>)[field];
-  else if (field === "id" || field === "document_id") records.forEach((r, i) => (r[field] = `${String(value)}-${i}`));
+  else if (typeof value === "string" && (field === "id" || field === "document_id")) records.forEach((r, i) => (r[field] = `${value}-${i}`));
   else for (const r of records) r[field] = value;
   return sent;
 }
@@ -461,14 +472,16 @@ type Census = Record<string, { readonly drawn: readonly string[]; readonly left:
 /** Every field a census says is drawn that changes nothing, and every field it says is left out that changes the page (AC15). */
 async function censusProblems(census: Census, only?: string): Promise<string[]> {
   const found: string[] = [];
-  const base = await pageAs("senior");
+  const first = askWorld().sent.senior;
+  const draw = await manyPages(first);
+  const base = await draw(first);
   if (base.status !== 200) return [`the page answered ${base.status}`];
   for (const [model, { drawn, left }] of Object.entries(census)) {
     if (only !== undefined && model !== only) continue;
     const fields = [...drawn, ...left];
     if (JSON.stringify(Object.keys(OTHER[model as Model] ?? {}).sort()) !== JSON.stringify([...fields].sort())) found.push(`the census of ${model} is not the fields the test can change`);
     for (const field of fields) {
-      const changed = await pageAs("senior", withField(model as Model, field, OTHER[model as Model][field]));
+      const changed = await draw(withField(model as Model, field, OTHER[model as Model][field]));
       if (changed.status !== 200) found.push(`${model}.${field} changed: the page answered ${changed.status}`);
       const moved = mainOf(changed.text) !== mainOf(base.text);
       if (drawn.includes(field) && !moved) found.push(`${model}.${field} is drawn but changes nothing`);
@@ -655,8 +668,9 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     for (const [model, field, value] of wrong) expect(askView(withField(model, field, value)), `${model}.${field} = ${JSON.stringify(value)}`).toBeUndefined();
     for (const top of [null, {}, "x", [null], [1]]) expect(askView(top)).toBeUndefined();
     // And through the service: one missing field of each model is the 502 page, with no part of a conversation.
+    const draw = await manyPages(askWorld().sent.senior);
     for (const [model, field] of [["QuestionAnswer", "unplaced"], ["Citation", "title"], ["ExtractionCandidateRecord", "status"], ["GraphCitation", "about"], ["SearchCitation", "why"], ["ReadSummary", "events"]] as const) {
-      expect(failedProblems(await pageAs("senior", withField(model, field, undefined))), `${model}.${field}`).toEqual([]);
+      expect(failedProblems(await draw(withField(model, field, undefined))), `${model}.${field}`).toEqual([]);
     }
   });
 
@@ -778,7 +792,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
       const html = await real();
       expect(hiddenProblems(planted(html, "</main>", "<p>Some answers are hidden.</p></main>"))).not.toEqual([]);
       expect(hiddenProblems(planted(html, "</main>", "<p>Showing 4 of 5.</p></main>"))).not.toEqual([]);
-      expect(hiddenProblems(planted(html, "of the model's claims could not be matched to what it read", "answers are not shown to you"))).not.toEqual([]);
+      expect(hiddenProblems(planted(html, "claims could not be matched to what it read", "answers are not shown to you"))).not.toEqual([]);
       expect(idProblems(planted(html, "a document with no title", "doc-untitled"))).not.toEqual([]);
       expect(idProblems(planted(html, "<h2>", '<h2 id="q-old">'))).not.toEqual([]);
       expect(idProblems(planted(html, "</main>", `<p>${CASE}</p></main>`))).not.toEqual([]);

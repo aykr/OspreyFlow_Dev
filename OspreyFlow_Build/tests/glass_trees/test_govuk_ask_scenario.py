@@ -926,7 +926,7 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
     )
     yield (
         "words a source does not hold",
-        _in_section('"Nobody has asked', '"Somebody has asked'),
+        _in_section('"No questions asked in this"', '"Some questions asked in this"'),
         citation_problems,
         "does not hold",
     )

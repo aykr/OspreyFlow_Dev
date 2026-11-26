@@ -45,7 +45,8 @@ function context(title: string, view: unknown, extra: Record<string, unknown> = 
   return { title, page: "cases", words: CASES_WORDS, view, ...extra };
 }
 
-async function ask(conduit: Conduit, path: string): Promise<Reply | undefined> {
+/** A read of the Conduit; `undefined` when it gave no answer. */
+export async function ask(conduit: Conduit, path: string): Promise<Reply | undefined> {
   try {
     return await conduit({ path });
   } catch (error) {
@@ -54,17 +55,24 @@ async function ask(conduit: Conduit, path: string): Promise<Reply | undefined> {
   }
 }
 
-const refused = (reply: Reply): boolean => reply.status >= 400 && reply.status < 500 && reply.status !== 401;
-const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
+/** A refusal of a read of a case (any 4xx but a 401), and the one page every refusal is: the page of a path nothing serves. The Ask &
+ * Chat page (`ask.ts`, slice GA1a) refuses by these two, and by `isCaseId`, as this page does. */
+export const refused = (reply: Reply): boolean => reply.status >= 400 && reply.status < 500 && reply.status !== 401;
+export const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
+
+/**
+ * A case named once, as a plain value: anything else is a page that is not there, and nothing is asked.
+ * `.`, `..` and a value holding a slash are refused too: `v1` encodes each segment, but a dot segment is one the address's own parser
+ * folds away, and the Conduit's server decodes `%2F` before its router sees the path (`<id>%2Fbrief` is the brief's route there),
+ * so either would ask another route than the case's.
+ */
+export const isCaseId = (wanted: unknown): wanted is string =>
+  typeof wanted === "string" && wanted !== "" && wanted !== "." && wanted !== ".." && !wanted.includes("/");
 
 async function casesGet(req: Request, res: Response): Promise<void> {
   const wanted = req.query["case"];
   const oneCase = wanted !== undefined;
-  // A case named once, as a plain value: anything else is a page that is not there, and nothing is asked.
-  // `.`, `..` and a value holding a slash are refused too: `v1` encodes each segment, but a dot segment is one the address's own parser
-  // folds away, and the Conduit's server decodes `%2F` before its router sees the path (`<id>%2Fbrief` is the brief's route there),
-  // so either would ask another route than the case's.
-  if (oneCase && (typeof wanted !== "string" || wanted === "" || wanted === "." || wanted === ".." || wanted.includes("/"))) return notFound(res);
+  if (oneCase && !isCaseId(wanted)) return notFound(res);
   const title = oneCase ? CASES_WORDS.about : CASES_WORDS.listTitle;
   const unreadable = (status = 502): void => void res.status(status).render("cases", context(title, { kind: oneCase ? "unreadable-case" : "unreadable-list" }));
   const ended = (): void => void res.status(401).render("cases", context(title, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));

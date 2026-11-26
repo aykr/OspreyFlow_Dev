@@ -81,7 +81,6 @@ KNOWN_WITHOUT_SCENARIO = {
     "studio-runs-drawn-merge",
     "studio-runs-external-orchestration",
     "working-set",
-    "ask-chat",
     "drawing-boards",
     "matrix-ownership",
     "reports-dashboards",
