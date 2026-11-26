@@ -15,6 +15,10 @@
 // follows it, watched by the harness from before the mount. The same order, and the expansion's, is held on every run of the
 // pages' tests by `test/server/budgetPageModule.test.ts`, with a stand-in for Sigma.
 //
+// Which renderer drew: every run reads the browser's WebGL renderer name once, before any test, and writes it into every figure
+// (`webglRenderer`, with `webglRendererFrom`: `renderer.ts`). The default browser draws in software. PAGES_PERF_GPU=1 opens
+// one that uses the GPU (`playwright.config.ts`) and fails the run, naming the renderer, if it is not a GPU's.
+//
 // The planted faults, each at the real call site, for showing a gate red (rule 15; unset in CI):
 //   PAGES_PERF_READY_SELECTOR=<selector>   every case waits on this selector instead of the module's own
 //   PAGES_PERF_PLANT_FIRST_FRAME_MS=<ms>   the harness waits this long before it calls `mountGraph`
@@ -29,6 +33,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { FIXTURE_EDGE_COUNT, FIXTURE_NODE_COUNT } from "@ospreyflow/glass-shared";
 import { buildAssets, buildDrawingModule } from "../../scripts/assets.mjs";
+import { webglRendererForRun, type FigureRenderer } from "./renderer.js";
 
 const ORIGIN = "http://budget-page.invalid";
 const READY = process.env["PAGES_PERF_READY_SELECTOR"] ?? '#graph[data-graph-state="ready"]';
@@ -126,8 +131,17 @@ function harnessHtml(graphModule: string, stylesheet: string): string {
 `;
 }
 
-test.beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), "pages-budget-page-"));
+/** The renderer every figure of this run was drawn by. Read before any test: under the GPU switch, a refusal stops them all. */
+let renderer: FigureRenderer;
+
+test.beforeAll(async ({ browser }) => {
+  const blank = await browser.newPage();
+  try {
+    renderer = await webglRendererForRun(blank, process.env["PAGES_PERF_GPU"] === "1");
+  } finally {
+    await blank.close();
+  }
+  root =mkdtempSync(join(tmpdir(), "pages-budget-page-"));
   const graph = await buildDrawingModule({ name: "graph", outDir: join(root, "graph"), minify: process.env["PAGES_PERF_PROFILE"] !== "1" });
   const assets = await buildAssets({ outDir: join(root, "assets") });
   await build({
@@ -197,7 +211,7 @@ async function settle(page: Page): Promise<void> {
 }
 
 function record(figure: string, value: number, extra: Record<string, unknown> = {}): void {
-  const line = { figure, value: Math.round(value * 10) / 10, at: new Date().toISOString(), machine: `${hostname()} (${cpus()[0]?.model ?? "?"}, ${cpus().length} CPUs)`, ...(SIGMA_SETTINGS ? { sigmaSettings: SIGMA_SETTINGS } : {}), ...extra };
+  const line = { figure, value: Math.round(value * 10) / 10, at: new Date().toISOString(), machine: `${hostname()} (${cpus()[0]?.model ?? "?"}, ${cpus().length} CPUs)`, ...renderer, ...(SIGMA_SETTINGS ? { sigmaSettings: SIGMA_SETTINGS } : {}), ...extra };
   console.log(`perf pages ${figure}: ${JSON.stringify(line)}`);
   const file = process.env["PAGES_PERF_RECORD"];
   if (file) appendFileSync(file, `${JSON.stringify(line)}\n`);
