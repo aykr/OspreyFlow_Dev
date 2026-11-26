@@ -1263,6 +1263,18 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       expect(frameProblems(calledBy("zzz"))).not.toEqual([]);
       // The pin is red for a panel PL8 knows.
       expect(pl8Problems("metrics")).toEqual(["PL8's order holds a metrics panel", "PL8 folds a metrics panel"]);
+      // And what this slot would cost beside PL8's own: the attach orders a side frame only when it knows every slot in it. Two of
+      // its panels, written out of order, are put in order; the same two with this page's slot beside them are left as written.
+      const reordered = (slots: string[]): boolean => {
+        const frame = `<main><div data-panel-frame="side">${slots.map((id) => `<section data-panel-slot="${id}"></section>`).join("")}</div></main>`;
+        const { root, written } = treeOf(frame);
+        const store = createPanelFrameStore({ viewport: () => ({ windowHeight: 900, workWidth: 1400 }) });
+        attachPanelFrame(root as unknown as PanelFrameRoot, store)();
+        store.destroy();
+        return written.some((w) => w.what === "append");
+      };
+      expect(reordered(["metrics", "inspector"])).toBe(true);
+      expect(reordered(["metrics", "inspector", "search"])).toBe(false);
     });
 
     it("SP17: the census fails for a left-out field claimed as drawn and a drawn one claimed as left out; the source check for a sort or a filter", async () => {
