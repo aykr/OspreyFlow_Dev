@@ -32,9 +32,10 @@ const TRANSPARENT = "#00000000";
 /** The node shapes, by the name each is drawn as. */
 export const NODE_SHAPE = { tile: "square", dot: "circle" } as const;
 
-/** Sigma 3's arrowhead was 6 by 5 times the line's width (`ARROW_HEAD_OPTIONS`, ADR-097 step 2): its shader's
- * `thickness * ratio * 2` is the ratio times the full width, since Sigma 3's thickness was the half-width. */
-export const ARROW_HEAD = { lengthRatio: 6, widthRatio: 5 } as const;
+/** Sigma 3's arrowhead was 6 by 5 times the line's width (`ARROW_HEAD_OPTIONS`, ADR-097 step 2), and its shader doubled
+ * both (`thickness * ratio * 2`): Sigma 4's ratios are the drawn ones. (Drawing every link at twice its size instead
+ * made the links scene worse, 9,316 pixels unlike to 11,997: WS4b's records.) */
+export const ARROW_HEAD = { lengthRatio: 12, widthRatio: 10 } as const;
 
 /** Sigma 3 drew a label 3 pixels from its node's edge (`labelStartX`'s gap); Sigma 4's own margin is 5. */
 export const LABEL_MARGIN = 3;
@@ -60,12 +61,20 @@ export const GLASS_PRIMITIVES = {
       layerImage({ drawingMode: "image", padding: 0, imageAttribute: "image" }),
       layerBorder({
         borders: [
+          // @sigma/node-border 4.0.0 turns the whole layer off when its first border's attribute-bound size is 0 (its
+          // "early return ... layer disabled"), and the cluster ring below is 0 on nearly every node: every ring after
+          // it went with it (WS4b: the selected node's brass ring was not drawn). A first border of constant size 0
+          // draws nothing and gates nothing.
+          { color: TRANSPARENT, size: 0, mode: "pixels" },
           // Resolution-cluster ring (Phase 6a Stage 2) first/innermost, as in Sigma 3's program.
           { color: { attribute: "clusterBorderColor" }, size: { attribute: "clusterBorderSize", default: 0 }, mode: "pixels" },
           { color: { attribute: "borderColor" }, size: { attribute: "borderSize", default: 0 }, mode: "pixels" },
           // A selected node's own rings (owner, 4 October 2026): shares of the node's radius.
           { color: { attribute: "selectionRingColor" }, size: { attribute: "selectionRingSize", default: 0 }, mode: "relative" },
           { color: { attribute: "selectionGapColor" }, size: { attribute: "selectionGapSize", default: 0 }, mode: "relative" },
+          // Inside the rings, nothing: the picture beneath shows (without a fill border, @sigma/node-border 4 paints the
+          // inside in the last ring's colour).
+          { color: TRANSPARENT, size: 0, fill: true },
         ],
       }),
     ],
@@ -113,9 +122,8 @@ const PATTERNS = {
 } as const satisfies Readonly<Record<string, { dashSize: number; gapSize: number }>>;
 
 /** What a link's program name (`edgeProgramFor`) becomes in Sigma 4's display data: its head, its pattern, the
- * colour of its plain layer (its own colour if it is solid, none otherwise), and its width. Sigma 3's line program
- * (`glass-edge`) drew one pixel whatever the size; its other programs drew twice the size (the size was the
- * half-width, a normal of that length each side); Sigma 4 draws a link as wide as its size. */
+ * colour of its plain layer (its own colour if it is solid, none otherwise), and its width: Sigma 3's line program
+ * (`glass-edge`) drew one pixel whatever the size, its others the size. */
 export function displayForEdgeProgram(
   name: string,
   color: string,
@@ -128,6 +136,6 @@ export function displayForEdgeProgram(
     head,
     ...pattern,
     plainColor: patterned ? TRANSPARENT : color,
-    size: name === "glass-edge" ? 1 : size * 2,
+    size: name === "glass-edge" ? 1 : size,
   };
 }
