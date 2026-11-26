@@ -19,6 +19,9 @@ This file holds the document, the page test, the `cases-and-views` row, the rout
 * a field of the route's models neither drawn by the page nor named
   as left out, a name for no field, or the page's required list not
   the fields the route sends                                         -> `test_the_field_census_is_the_models_fields`
+* the saved views (slice GR1d, rows CS16 to CS32): a field of `CaseView` or `ViewFilter` neither drawn, used nor named as left out, a
+  field of `CaseViewInput` or `ViewFilter` neither sent nor named as never sent, or the census sentence not the words module's
+                                                                     -> `test_the_saved_views_census_is_the_models_fields`
 
 The models are read from their source by `ast` (the classes' annotated fields, and `exclude=True` for a field never on the wire), so a
 field added to a route's model fails this test until the page draws it or the scenario names it as left out.
@@ -57,6 +60,9 @@ SPEC_08 = SPEC / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "cases.test.ts"
+VIEWS_TEST = PAGES / "test" / "govuk" / "case-views.test.ts"
+VIEWS_WORDS = PAGES / "server" / "views" / "caseViewsWords.ts"
+CASE_VIEWS = CORE / "packages" / "schemas" / "case_views.py"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "cases.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "cases.spec.ts"
 PAGE_MODULE = PAGES / "server" / "cases.ts"
@@ -81,7 +87,10 @@ ID = re.compile(r"^CS\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(CS\d+): """)
 PAGE_TEST_NAME = "cases.test.ts"
 PATH = "/cases"
-EXPECTED_IDS = [f"CS{n}" for n in range(1, 16)]
+EXPECTED_IDS = [f"CS{n}" for n in range(1, 33)]
+#: The saved views' rows (slice GR1d), proved by their own page test; the rest by GR1a's.
+VIEWS_IDS = [f"CS{n}" for n in range(16, 33)]
+VIEWS_TEST_NAME = "case-views.test.ts"
 JOURNEYS = ["A7", "B14", "B21"]
 ROW = "cases-and-views"
 ROW_NAME = "Cases, case brief, saved views, history (also access, settings, datasets, domains, new case)"
@@ -113,6 +122,18 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "scripts off": ("CS13",),
     "the trees, the lists and the words": ("CS14",),
     "each check red against the real page with one thing changed": ("CS15",),
+    "the saved views as a table in the Conduit's order, each name a link": ("CS16",),
+    "a view of chosen nodes: what this reader may see, never its size": ("CS17", "CS18"),
+    "a filtered, converted or merged view in words": ("CS19",),
+    "the boards sentence and link": ("CS20",),
+    "saving a filtered view, and its errors": ("CS21", "CS22", "CS23"),
+    "sharing and deleting one's own": ("CS24", "CS25"),
+    "the views' refusals": ("CS26",),
+    "the views' strict reader and census": ("CS27", "CS28"),
+    "the anti-forgery token on every write": ("CS29",),
+    "the views' reads per render": ("CS30",),
+    "the views by keyboard and with scripts off": ("CS31",),
+    "each views check red with one thing changed": ("CS32",),
 }
 
 
@@ -221,6 +242,9 @@ def inputs() -> dict[str, Any]:
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
+        "views_test": read(VIEWS_TEST) if VIEWS_TEST.is_file() else "",
+        "views_words": read(VIEWS_WORDS) if VIEWS_WORDS.is_file() else "",
+        "view_models": read(CASE_VIEWS),
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "words": read(WORDS),
@@ -250,19 +274,24 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the cases page is the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        if PAGE_TEST_NAME not in page_test:
-            found.append(f"{row_id} names no page test")
+        wanted = VIEWS_TEST_NAME if row_id in VIEWS_IDS else PAGE_TEST_NAME
+        if wanted not in page_test:
+            found.append(f"{row_id} names no page test ({wanted})")
     if list(rows) != EXPECTED_IDS:
         found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")
     for behaviour, ids in BRIEF.items():
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    named_in_tests = set(TITLE.findall(data["page_test"]))
-    for row_id in sorted(set(rows) - named_in_tests):
-        found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
-    for row_id in sorted(named_in_tests - set(rows)):
-        found.append(f"{PAGE_TEST_NAME} has a case titled {row_id}, which is no scenario")
+    for name, key, ids in (
+        (PAGE_TEST_NAME, "page_test", [r for r in rows if r not in VIEWS_IDS]),
+        (VIEWS_TEST_NAME, "views_test", [r for r in rows if r in VIEWS_IDS]),
+    ):
+        named_in_tests = set(TITLE.findall(data[key]))
+        for row_id in sorted(set(ids) - named_in_tests, key=lambda r: int(r[2:])):
+            found.append(f"{row_id} names {name} but no case of it is titled {row_id}")
+        for row_id in sorted(named_in_tests - set(ids)):
+            found.append(f"{name} has a case titled {row_id}, which is no scenario of it")
     return found
 
 
@@ -282,6 +311,12 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the Default tree", "answers `/cases` as a path nothing serves"),
         ("the filtering rule", "filters nothing after the answer comes"),
         ("attachments by kind", "an attachment said by its kind alone"),
+        ("the saved views", "**The saved views (slice GR1d).**"),
+        ("who may see the saved views", "**Who may see the saved views.**"),
+        ("the saved views' census", "**The saved views' census, by field name.**"),
+        ("the view's page not built", "**not built yet**"),
+        ("no entity types", "so the form offers the date window alone and says so"),
+        ("who made a view", "who made a view is never shown"),
     ):
         if text not in section:
             found.append(f"the scenario does not say {label}: {text!r}")
@@ -336,7 +371,7 @@ def module_problems(data: dict[str, Any]) -> list[str]:
         ("its id", f'id: "{ROW}"'),
         ("its path", f'path: "{PATH}"'),
         ("the GOV.UK tree alone", 'trees: ["govuk"]'),
-        ("GET alone", 'methods: ["GET"]'),
+        ("GET and the views' forms' POST", 'methods: ["GET", "POST"]'),
     ):
         if needle not in text:
             found.append(f"the page module does not name {label}: {needle!r}")
@@ -382,6 +417,76 @@ def census_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+VIEWS_READ_LINE = re.compile(
+    r"^\s*(\w+): \{ drawn: \[([^\]]*)\], used: \[([^\]]*)\], left: \[([^\]]*)\] \},?$", re.MULTILINE
+)
+VIEWS_SENT_LINE = re.compile(r"^\s*(\w+): \{ sent: \[([^\]]*)\], unsent: \[([^\]]*)\] \},?$", re.MULTILINE)
+#: The models the saved views read and the ones the save form sends, all in `packages/schemas/case_views.py`.
+VIEWS_READ = ("CaseView", "ViewFilter")
+VIEWS_SENT = ("CaseViewInput", "ViewFilter")
+
+
+def views_census_of(words: str) -> tuple[dict[str, dict[str, list[str]]], dict[str, dict[str, list[str]]]]:
+    """`VIEWS_CENSUS` (read: drawn, used, left) and `INPUT_CENSUS` (sent: sent, unsent) as `caseViewsWords.ts` declares them."""
+    read_block = re.search(r"export const VIEWS_CENSUS = \{(.*?)\n\} as const;", words, flags=re.DOTALL)
+    sent_block = re.search(r"export const INPUT_CENSUS = \{(.*?)\n\} as const;", words, flags=re.DOTALL)
+    read_census = {
+        m.group(1): {"drawn": names(m.group(2)), "used": names(m.group(3)), "left out": names(m.group(4))}
+        for m in VIEWS_READ_LINE.finditer(read_block.group(1) if read_block else "")
+    }
+    sent_census = {
+        m.group(1): {"sent": names(m.group(2)), "never sent": names(m.group(3))}
+        for m in VIEWS_SENT_LINE.finditer(sent_block.group(1) if sent_block else "")
+    }
+    return read_census, sent_census
+
+
+def views_sentence(section: str) -> dict[tuple[str, str], dict[str, list[str]]]:
+    """`{("Read" | "Sent", model): {clause: [field, ...]}}` from the scenario's saved views' census paragraph."""
+    para = next((p for p in section.split("\n\n") if p.startswith("**The saved views' census, by field name.**")), "")
+    out: dict[tuple[str, str], dict[str, list[str]]] = {}
+    for m in re.finditer(r"(Read|Sent), of `(\w+)`: (.*?)(?=(?:Read|Sent), of `|$)", para, flags=re.DOTALL):
+        clauses: dict[str, list[str]] = {}
+        for clause in re.sub(r"\([^)]*\)", "", m.group(3)).split(";"):
+            head = re.match(r"\s*(drawn|used|left out|never sent|sent)\b(.*)", clause, flags=re.DOTALL)
+            if head:
+                clauses[head.group(1)] = re.findall(r"`(\w+)`", head.group(2))
+        out[(m.group(1), m.group(2))] = clauses
+    return out
+
+
+def views_census_problems(data: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+    if not data["views_words"]:
+        return ["the saved views' words module (caseViewsWords.ts) is not a file"]
+    read_census, sent_census = views_census_of(data["views_words"])
+    sentence = views_sentence(section_of(data["spec_08"]))
+    for how, models, census in (("Read", VIEWS_READ, read_census), ("Sent", VIEWS_SENT, sent_census)):
+        for model in models:
+            parsed = model_fields(data["view_models"], model)
+            if parsed is None:
+                found.append(f"the model {model} is not in case_views.py")
+                continue
+            fields = set(parsed[0])
+            declared = census.get(model)
+            if declared is None:
+                found.append(f"the saved views' census has no {how.lower()} line for {model}")
+                continue
+            named = [field for clause in declared.values() for field in clause]
+            for field in sorted(fields - set(named)):
+                found.append(f"{how}: {model}.{field} is in no clause of the saved views' census")
+            for field in sorted(set(named) - fields):
+                found.append(f"{how}: the saved views' census names {model}.{field}, which the model does not have")
+            for field in sorted({f for f in named if named.count(f) > 1}):
+                found.append(f"{how}: the saved views' census has {model}.{field} in two clauses")
+            said = sentence.get((how, model))
+            if said is None:
+                found.append(f"the scenario's saved views' census does not say what of {model} is {how.lower()}")
+            elif {k: sorted(v) for k, v in said.items()} != {k: sorted(v) for k, v in declared.items()}:
+                found.append(f"{how}: the scenario's census of {model} is {said}, the page's is {declared}")
+    return found
+
+
 def model_values(source: str, name: str, how: str) -> list[str] | None:
     """The values of the enum `name` (its members' string values) or of the `Literal` alias `name`, in order, from `source`."""
     for node in ast.walk(ast.parse(source)):
@@ -423,6 +528,7 @@ CHECKS = (
     module_problems,
     census_problems,
     values_problems,
+    views_census_problems,
 )
 
 
@@ -470,6 +576,10 @@ def test_the_field_census_is_the_models_fields() -> None:
 
 def test_the_page_allows_exactly_the_models_values() -> None:
     assert values_problems(inputs()) == []
+
+
+def test_the_saved_views_census_is_the_models_fields() -> None:
+    assert views_census_problems(inputs()) == []
 
 
 # ---------------------------------------------------------------------------------------------------- planted faults (rule 15)
@@ -559,7 +669,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the cases path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "three pages"),
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/case"'), module_problems, "its path"),
     ("the page for both trees", _replace("page_module", 'trees: ["govuk"]', 'trees: ["default", "govuk"]'), module_problems, "GOV.UK tree alone"),
-    ("the page answering POST", _replace("page_module", 'methods: ["GET"]', 'methods: ["GET", "POST"]'), module_problems, "GET alone"),
+    ("the page answering PUT", _replace("page_module", 'methods: ["GET", "POST"]', 'methods: ["GET", "POST", "PUT"]'), module_problems, "GET and the views"),
+    ("the page answering GET alone", _replace("page_module", 'methods: ["GET", "POST"]', 'methods: ["GET"]'), module_problems, "GET and the views"),
     ("the page under another row", _replace("page_module", f'id: "{ROW}"', 'id: "admin"'), module_problems, "its id"),
     (
         "the page left out of the table of pages",
@@ -622,7 +733,59 @@ def _source(path: Path, old: str, new: str) -> Callable[[dict[str, Any]], None]:
     return plant
 
 
+def _view_model(old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        assert old in data["view_models"], f"the plant's anchor {old!r} is not in case_views.py"
+        data["view_models"] = data["view_models"].replace(old, new, 1)
+
+    return plant
+
+
 PLANTS += [
+    # The saved views' census (CS28): a field added to each model, a census name for no field, a field in two clauses, the sentence
+    # and the module apart, a field moved from used to left out in the module alone.
+    (
+        "a field added to CaseView",
+        _view_model("    drawing: bool = False\n", "    drawing: bool = False\n    pinned: bool = False\n"),
+        views_census_problems,
+        "CaseView.pinned is in no clause",
+    ),
+    (
+        "a field added to the input",
+        _view_model("    threshold: float | None = Field(default=None, ge=0.0, le=1.0)\n", "    threshold: float | None = Field(default=None, ge=0.0, le=1.0)\n    colour: str | None = None\n"),
+        views_census_problems,
+        "CaseViewInput.colour is in no clause",
+    ),
+    (
+        "a field added to the filter",
+        _view_model("    valid_to: datetime | None = None\n\n    @model_validator(mode=\"after\")\n    def _a_choice_is_made", "    valid_to: datetime | None = None\n    places: list[str] | None = None\n\n    @model_validator(mode=\"after\")\n    def _a_choice_is_made"),
+        views_census_problems,
+        "ViewFilter.places is in no clause",
+    ),
+    (
+        "a used field moved to left out in the module alone",
+        _replace("views_words", 'used: ["created_by"], left: ["case_id"', 'used: [], left: ["created_by", "case_id"'),
+        views_census_problems,
+        "the scenario's census of CaseView",
+    ),
+    (
+        "node_ids claimed as sent",
+        _replace("views_words", 'sent: ["name", "filter"], unsent: ["node_ids", ', 'sent: ["name", "filter", "node_ids"], unsent: ["node_ids", '),
+        views_census_problems,
+        "CaseViewInput.node_ids in two clauses",
+    ),
+    (
+        "a views left-out field dropped from the scenario's sentence",
+        _in_section("`drawing` (the route sends no board)", "the board flag"),
+        views_census_problems,
+        "the scenario's census of CaseView",
+    ),
+    (
+        "the views' rows proved by GR1a's test",
+        _replace("views_test", 'it("CS21: ', 'it("CS211: '),
+        scenario_problems,
+        "CS21 names case-views.test.ts but no case of it is titled CS21",
+    ),
     (
         "a kind added to the model's attachments",
         _source(CASE_BRIEF, 'AttachmentKind = Literal["trend", "pattern", "assessment", "view"]', 'AttachmentKind = Literal["trend", "pattern", "assessment", "view", "document"]'),
