@@ -5,6 +5,7 @@ usage: python3 experiment.py <experiment> <label> <repo> [spec ...]
 """
 
 import hashlib
+import os
 import pathlib
 import shutil
 import subprocess
@@ -53,12 +54,21 @@ COUNT_S3 = [  # the same counters in WS4a's Sigma 3 canvas, whose reducers take 
     ),
 ]
 
+SETTINGS = "OspreyFlow_Core/apps/workspace/src/canvas/sigmaSettings.ts"
+NO_EDGE_EVENTS = [(SETTINGS, "  enableEdgeEvents: true,", "  enableEdgeEvents: false,")]
+NO_LABELS = [(SETTINGS, "  renderLabels: true,", "  renderLabels: false,")]
+NO_EDGE_LABELS = [(SETTINGS, "  renderEdgeLabels: true,", "  renderEdgeLabels: false,")]
+
 EXPERIMENTS = {
     "none": [],
     "count": COUNT,
     "count-s3": COUNT_S3,
     "demote": DEMOTE,
     "count+demote": COUNT + DEMOTE,
+    "demote+noedgeevents": DEMOTE + NO_EDGE_EVENTS,
+    "demote+nolabels": DEMOTE + NO_LABELS,
+    "demote+noedgelabels": DEMOTE + NO_EDGE_LABELS,
+    "demote+nolabels+noedgelabels+noedgeevents": DEMOTE + NO_LABELS + NO_EDGE_LABELS + NO_EDGE_EVENTS,
 }
 
 
@@ -73,8 +83,9 @@ def main() -> int:
     files = sorted({f for f, _, _ in edits})
     originals = {f: (root / f).read_bytes() for f in files}
     sums = {f: md5(root / f) for f in files}
-    probe_dst = root / "OspreyFlow_Core/apps/workspace/perf/ws4bperf-probe.spec.ts"
-    use_probe = any("ws4bperf-probe" in s for s in specs)
+    probes = [pathlib.Path(s).name for s in specs if pathlib.Path(s).name.startswith("ws4bperf-")]
+    probe_dsts = [root / "OspreyFlow_Core/apps/workspace/perf" / p for p in probes]
+    use_probe = bool(probes)
     notes = [f"experiment {name}: {len(edits)} edits in {files or 'no file'}; probe {'in' if use_probe else 'not used'}"]
     try:
         texts = {f: (root / f).read_text() for f in files}
@@ -83,20 +94,22 @@ def main() -> int:
             texts[f] = texts[f].replace(old, new)
         for f in files:
             (root / f).write_text(texts[f])
-        if use_probe:
-            shutil.copy(TOOLS / "ws4bperf-probe.spec.ts", probe_dst)
+        for p, dst in zip(probes, probe_dsts):
+            shutil.copy(TOOLS / p, dst)
         run = subprocess.run(
             [str(TOOLS / "perf_run.sh"), label, str(root), *specs],
-            env={"PATH": "/home/ospreyflow_build/.local/node/bin:/usr/bin:/bin", "HOME": str(pathlib.Path.home())},
+            env={"PATH": "/home/ospreyflow_build/.local/node/bin:/usr/bin:/bin", "HOME": str(pathlib.Path.home()),
+                 "PERF_ENV": os.environ.get("PERF_ENV", "")},
         )
         notes.append(f"perf_run exit {run.returncode}")
     finally:
         for f in files:
             (root / f).write_bytes(originals[f])
-        if use_probe and probe_dst.exists():
-            probe_dst.unlink()
+        for dst in probe_dsts:
+            if dst.exists():
+                dst.unlink()
     restored = all(md5(root / f) == sums[f] for f in files)
-    notes.append(f"restored by md5: {restored}; probe removed: {not probe_dst.exists()}")
+    notes.append(f"restored by md5: {restored}; probes removed: {not any(d.exists() for d in probe_dsts)}")
     status = subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True, text=True).stdout
     notes.append(f"tree after: {len(status.splitlines())} changed paths")
     log = pathlib.Path(

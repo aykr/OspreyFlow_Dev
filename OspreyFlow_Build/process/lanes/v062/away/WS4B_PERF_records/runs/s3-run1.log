@@ -1,0 +1,35 @@
+== s3-run1: repo /home/ospreyflow_build/away-ws4a, 1b78c0adc on away/WS4a, tree 0 changed files
+   sigma 3.0.3  specs: perf/perf.spec.ts perf/community-links.spec.ts  workers 1  env: none
+   start 20:39:34, load 5.29 4.12 2.53; playwright/vite/chrome processes before: 0; claude sessions: 2
+time="2026-11-26T20:39:34Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T20:39:34Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 4 tests using 1 worker
+
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.1m)
+perf profile: 10504 ms sampled; heaviest by self time:
+  4792 ms  (program) :0
+  1014 ms  (garbage collector) :0
+  757 ms  nodeReducer GlassCanvas.tsx:1289
+  592 ms  addNode sigma.esm-Bqlozw9M.js:1927
+  426 ms  process sigma.esm-Bqlozw9M.js:1589
+  411 ms  addEdge sigma.esm-Bqlozw9M.js:1962
+  285 ms  EdgeData.attachMulti graphology.js:296
+  241 ms  addEdge graphology.js:2433
+  208 ms  forEachEdge graphology.js:1258
+  195 ms  applyNodeDefaults sigma.esm-Bqlozw9M.js:1110
+  121 ms  addEdgeToProgram sigma.esm-Bqlozw9M.js:2056
+  119 ms  extremities graphology.js:3290
+perf long frames: 4 in all, 3 after readyAt 3401 ms, 4526 ms long; script 4523 ms, rendering 1868 ms
+  at 1096 ms: 4176 ms (performWorkUntilDeadline react-dom_client.js?v=6c8314cc)
+  at 10133 ms: 267 ms (TimerHandler:setTimeout GlassCanvas.tsx)
+  at 10400 ms: 83 ms (TimerHandler:setTimeout GlassCanvas.tsx)
+perf first frame: 10511 ms in all; {"responseEnd":3,"domContentLoaded":1093,"readyAt":3401,"modules":173,"slowestModule":55}
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (10.6s)
+perf sweep: 1686.6 ms per frame over 8 frames in 13493 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (41.2s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (2ms)
+
+  4 passed (2.0m)
+time="2026-11-26T20:41:32Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 20:41:33, load 8.73 5.65 3.27
