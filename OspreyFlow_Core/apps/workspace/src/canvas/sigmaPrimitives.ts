@@ -27,15 +27,15 @@ import {
 import { DASH_LENGTH_PX, DASH_PERIOD_PX, DOT_LENGTH_PX, DOT_PERIOD_PX } from "@ospreyflow/glass-shared";
 import { NODE_LABEL_FONT, NODE_LABEL_SIZE } from "./nodeLabel";
 
-const TRANSPARENT = "#00000000";
+/** Nothing drawn: Sigma 4 parses the CSS keyword (a hex literal would not be a colour DESIGN.md holds). */
+const TRANSPARENT = "transparent";
 
 /** The node shapes, by the name each is drawn as. */
 export const NODE_SHAPE = { tile: "square", dot: "circle" } as const;
 
-/** Sigma 3's arrowhead was 6 by 5 times the line's width (`ARROW_HEAD_OPTIONS`, ADR-097 step 2), and its shader doubled
- * both (`thickness * ratio * 2`): Sigma 4's ratios are the drawn ones. (Drawing every link at twice its size instead
- * made the links scene worse, 9,316 pixels unlike to 11,997: WS4b's records.) */
-export const ARROW_HEAD = { lengthRatio: 12, widthRatio: 10 } as const;
+/** Sigma 3's arrowhead was 6 by 5 times the line's width (`ARROW_HEAD_OPTIONS`, ADR-097 step 2): its shader's
+ * `thickness * ratio * 2` is the ratio times the full width, Sigma 3's thickness being the half-width. */
+export const ARROW_HEAD = { lengthRatio: 6, widthRatio: 5 } as const;
 
 /** Sigma 3 drew a label 3 pixels from its node's edge (`labelStartX`'s gap); Sigma 4's own margin is 5. */
 export const LABEL_MARGIN = 3;
@@ -122,8 +122,12 @@ const PATTERNS = {
 } as const satisfies Readonly<Record<string, { dashSize: number; gapSize: number }>>;
 
 /** What a link's program name (`edgeProgramFor`) becomes in Sigma 4's display data: its head, its pattern, the
- * colour of its plain layer (its own colour if it is solid, none otherwise), and its width: Sigma 3's line program
- * (`glass-edge`) drew one pixel whatever the size, its others the size. */
+ * colour of its plain layer (its own colour if it is solid, none otherwise), and its width. Sigma 3's line program
+ * (`glass-edge`) drew one pixel whatever the size; its others drew twice the size (the size was the half-width, a
+ * normal of that length each side); Sigma 4 draws a link as wide as its size. Measured (WS4b, `link-style.spec.ts`):
+ * a declared thickness of 5 read 4 pixels across drawn at its size, as thin as a plain link, and 7 at twice it. (The
+ * canvas-look comparison's pixel count rose with the doubling, 9,316 to 11,997 in the links scene: a count of
+ * differing pixels is not a measure of width, and the doubling is what Sigma 3's own programs did.) */
 export function displayForEdgeProgram(
   name: string,
   color: string,
@@ -136,6 +140,6 @@ export function displayForEdgeProgram(
     head,
     ...pattern,
     plainColor: patterned ? TRANSPARENT : color,
-    size: name === "glass-edge" ? 1 : size,
+    size: name === "glass-edge" ? 1 : size * 2,
   };
 }

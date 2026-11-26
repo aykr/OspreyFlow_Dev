@@ -1,0 +1,6 @@
+== ls-pass: keyboard/link-style.spec.ts -g thick, 5c89478f0 (tree 1 changed files), start 16:04:17, load 4.89 10.36 12.55
+WS4B-PROBE thick {"length":730.2762404461299,"runs":1,"duty":1,"across":4,"red":154.70144189991518,"green":64.9821882951654,"blue":81.13570822731128} plain {"length":445.18124660844103,"runs":1,"duty":1,"across":4,"red":76.95496894409938,"green":80.22360248447205,"blue":81.22670807453416}
+  1 failed
+== ls-double: keyboard/link-style.spec.ts -g thick, 5c89478f0 (tree 2 changed files), start 16:04:28, load 4.67 10.05 12.41
+WS4B-PROBE thick {"length":730.2762404461299,"runs":1,"duty":1,"across":7,"red":182,"green":75,"blue":94} plain {"length":445.18124660844103,"runs":1,"duty":1,"across":4,"red":82.24016282225237,"green":85.40976933514247,"blue":86.42876526458616}
+  1 passed (10.8s)
