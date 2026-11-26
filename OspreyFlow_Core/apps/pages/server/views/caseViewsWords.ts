@@ -33,8 +33,6 @@ export const VIEWS_WORDS = {
   boardsLink: "See this case's drawing boards",
   share: "Share with the case",
   remove: "Delete",
-  converted: "Made from the case this view replaced",
-  merged: "A drawing merged into the dataset",
   noneSeen: "No items you can see",
   oneSeen: "1 item you can see",
   seen: (n: number): string => `${n.toLocaleString("en-GB")} items you can see`,
@@ -85,7 +83,7 @@ export const VIEWS_WORDS = {
 
 /** Each model the saved views read: the fields they draw, the fields they use without showing, and the fields they leave out. */
 export const VIEWS_CENSUS = {
-  CaseView: { drawn: ["id", "name", "created_at", "shared", "chosen", "first_item", "filter", "converted_from_case", "merged_load"], used: ["created_by"], left: ["case_id", "window", "threshold", "drawing"] },
+  CaseView: { drawn: ["id", "name", "created_at", "shared", "chosen", "first_item", "filter"], used: ["created_by"], left: ["case_id", "window", "threshold", "drawing", "converted_from_case", "merged_load"] },
   ViewFilter: { drawn: ["entity_types", "valid_from", "valid_to"], used: [], left: [] },
 } as const;
 
@@ -171,8 +169,9 @@ function rowOf(caseId: string, me: string, body: unknown): ViewRow | undefined {
     if (words === undefined) return undefined;
     shows.push(...words);
   }
-  if (converted_from_case !== null) shows.push(VIEWS_WORDS.converted);
-  if (merged_load !== null) shows.push(VIEWS_WORDS.merged);
+  // `converted_from_case` (a retired case's id) and `merged_load` (a load's id) are read for their shape and drawn not at all: the route
+  // sends both to every reader of a shared view, whatever they may see of that case or that load, so the row that said them in words
+  // is stopped until the owner rules (the slice's report, rule 3).
   const mine = created_by === me;
   return {
     id,

@@ -12,7 +12,7 @@
  *  - a view added, missing, out of order, a column other than the five, a name that is not a link to GG2b's address   -> CS16
  *  - `chosen` said as the view's size, the first item not said                                                         -> CS17
  *  - a hidden item said, or counted                                                                                     -> CS18
- *  - a filter, a converted or a merged view not said in words                                                           -> CS19
+ *  - a filter not said in words; a converted or merged view said, or its id held (the row stopped: rule 3)             -> CS19
  *  - the boards sentence or its link missing                                                                            -> CS20
  *  - a save that sends more than `name` and `filter`, or none, or no 303 and sentence after it                          -> CS21
  *  - a window ending before it starts sent, or said in the Conduit's words                                              -> CS22
@@ -347,8 +347,6 @@ function showsOf(v: View): string {
     else if (from !== null) out.push(`From ${day(from)}`);
     else if (to !== null) out.push(`Up to ${day(to)}`);
   }
-  if (v.converted_from_case) out.push("Made from the case this view replaced");
-  if (v.merged_load) out.push("A drawing merged into the dataset");
   return out.join(" ");
 }
 
@@ -456,12 +454,12 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
     const w = await world();
     const rows = viewsTableOf((await getAs(w, pageOf("c-harbour"))).text)?.rows ?? [];
     // Every chosen item of the merged drawing is hidden from this reader: no first item, no count but `chosen`'s 0.
-    expect(rows[4]?.cells[2]).toBe("No items you can see A drawing merged into the dataset");
+    expect(rows[4]?.cells[2]).toBe("No items you can see");
     expect(rows[4]?.cells[2]).not.toMatch(/First|hidden|2/);
-    expect(rows[3]?.cells[2]).toBe("No items you can see Made from the case this view replaced");
+    expect(rows[3]?.cells[2]).toBe("No items you can see");
   });
 
-  it("CS19: a filtered view says its filter in words; a converted or merged view says so", async () => {
+  it("CS19: a filtered view says its filter in words; of a converted or merged view nothing is said (the row stopped: rule 3)", async () => {
     const w = await world();
     const rows = viewsTableOf((await getAs(w, pageOf("c-harbour"))).text)?.rows ?? [];
     expect(rows[2]?.cells[2]).toBe("Entity types: Person, Vehicle From 1 March 2026 to 30 April 2026");
@@ -476,6 +474,11 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
       const one = await world({ views: [{ id: "v-f", case_id: "c-harbour", name: "Filtered", created_by: ME, created_at: "2026-10-01T08:00:00Z", shared: false, ...(filter ? { filter } : {}) }] });
       expect(viewsTableOf((await getAs(one, pageOf("c-harbour"))).text)?.rows[0]?.cells[2], said).toBe(said);
     }
+    // The converted and merged views: the route sends a retired case's id and a load's id to every reader of a shared view, so the page
+    // says nothing of either, and holds neither, until the owner rules (the slice's report).
+    const page = (await getAs(w, pageOf("c-harbour"))).text;
+    expect(mainText(page)).not.toMatch(/replaced|merged|retired|load/i);
+    expect(page).not.toMatch(/c-retired|load-8812/);
   });
 
   it("CS20: the part says drawing boards are not listed here, with a link to the case's boards page, and lists no board", async () => {
@@ -879,8 +882,8 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
         expect(viewsProblems(html, "c-harbour", SENT).length + neverProblems(html).length, label).toBeGreaterThan(0);
       }
       for (const [from, to] of [
-        ["<p>No items you can see</p><p>A drawing", "<p>No items you can see (2 hidden)</p><p>A drawing"],
-        ["<p>No items you can see</p><p>A drawing", "<p>1 hidden item</p><p>A drawing"],
+        [">Annex drawing</a></th><td>Shared with the case</td><td><p>No items you can see</p>", ">Annex drawing</a></th><td>Shared with the case</td><td><p>No items you can see (2 hidden)</p>"],
+        [">Annex drawing</a></th><td>Shared with the case</td><td><p>No items you can see</p>", ">Annex drawing</a></th><td>Shared with the case</td><td><p>1 hidden item</p>"],
       ]) {
         const planted = real.replace(from as string, to as string);
         expect(planted, to).not.toBe(real);

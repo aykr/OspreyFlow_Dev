@@ -124,7 +124,7 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "each check red against the real page with one thing changed": ("CS15",),
     "the saved views as a table in the Conduit's order, each name a link": ("CS16",),
     "a view of chosen nodes: what this reader may see, never its size": ("CS17", "CS18"),
-    "a filtered, converted or merged view in words": ("CS19",),
+    "a filtered view in words; a converted or merged one stopped (rule 3)": ("CS19",),
     "the boards sentence and link": ("CS20",),
     "saving a filtered view, and its errors": ("CS21", "CS22", "CS23"),
     "sharing and deleting one's own": ("CS24", "CS25"),
