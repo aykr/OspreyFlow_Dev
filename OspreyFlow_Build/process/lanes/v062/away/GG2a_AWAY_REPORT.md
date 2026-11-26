@@ -163,7 +163,8 @@ taken under heavy load and is not CI; the gate is as it was. It does bear on que
 ends on the module's ready signal (question 2); I have not checked that the GPU had finished drawing by then. The CI
 gates still apply under the switch; §5's 2.5 s, 60 fps and 800 ms are read from the record, not asserted.
 
-**What the owner runs on the Mac**, plugged in, with nothing else running and no merge in its gate:
+**What the owner runs on the Mac**, plugged in, with nothing else running and no merge in its gate. **Say "quiet window"
+first and "done" afterwards** (the 12:15 UTC ruling, quoted at the end of the next section):
 
 ```
 cd ~/dev/osprey-wt/slice-GG2a/OspreyFlow_Core
@@ -196,6 +197,13 @@ expansion gate goes to the backlog."
 - **Question 3:** no expansion gate is added here. The backlog row is the conductor's.
 - **Question 4:** answered (a); built, above.
 - **Questions 1 and 5:** the ruling's words are the first sentence quoted. The Mac figures are still to be taken.
+
+**Later the same day (12:15 UTC), the answer to question 2 above was replaced.** From `RULINGS.md` on main, under
+"WS4a": "Q3 (a), the same "ready" moment for both front ends in 0.7.0, **which replaces the 10:35 GG2a Q2 (a): GG2a needs
+no extra round**". So this slice changes neither the module nor its tests for it: the Mac command below times the first
+frame to the budget page's ready signal as it is today (round 2). And on the run itself: "**GG2a's Mac run:** the owner
+runs the command once at a quiet moment, and first says "quiet window". From then until "done", the conductor holds merges
+and the early warning's Mac-side steps."
 
 The questions at the end of this report stand as they were put.
 
