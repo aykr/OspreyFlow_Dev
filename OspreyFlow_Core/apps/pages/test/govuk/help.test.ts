@@ -551,7 +551,7 @@ describe("the route list", () => {
     expect(govukPages.map((p) => [p.id, p.path, [...p.methods]])).toEqual([
       ["help", "/help", ["GET"]],
       ["admin", "/admin/people", ["GET"]],
-      ["cases-and-views", "/cases", ["GET"]],
+      ["cases-and-views", "/cases", ["GET", "POST"]], // POST: the saved views' forms (slice GR1d)
     ]);
   });
 });
