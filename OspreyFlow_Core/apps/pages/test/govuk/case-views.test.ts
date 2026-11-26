@@ -668,7 +668,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
       expect(neverProblems(res.text), action).toEqual([]);
     }
     // A form that is none of the views': the 404 page, and nothing is asked.
-    for (const fields of [{}, { action: "rename", case: "c-harbour", view: "v-night" }, { action: "share", case: "c-harbour" }, { action: "share", case: "c-harbour", view: "" }, { action: "share", case: "c-harbour", view: "." }, { action: "delete", case: "c-harbour", view: ".." }, { action: "share", view: "v-night" }, { action: "share", case: "..", view: "v-night" }]) {
+    for (const fields of <Record<string, string>[]>[{}, { action: "rename", case: "c-harbour", view: "v-night" }, { action: "share", case: "c-harbour" }, { action: "share", case: "c-harbour", view: "" }, { action: "share", case: "c-harbour", view: "." }, { action: "delete", case: "c-harbour", view: ".." }, { action: "share", view: "v-night" }, { action: "share", case: "..", view: "v-night" }]) {
       w.conduit.calls.splice(0);
       expect(refusalProblems(await postAs(w, fields), unknown), JSON.stringify(fields)).toEqual([]);
       expect(calls(w.conduit), JSON.stringify(fields)).toEqual([]);
