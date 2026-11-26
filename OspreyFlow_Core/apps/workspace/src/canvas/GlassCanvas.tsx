@@ -1815,14 +1815,20 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
                   label: caption(),
                 }
               : {}),
-            ...displayForEdgeProgram(edgeProgramFor(
-              raw.data.type,
-              edgeTypesRef.current,
-              raw.data.basis,
-              raw.data.provenance?.state,
-              isSelected ? Math.max(attrs.size * 2, 4) : attrs.size,
-              Boolean(raw.data.provenance?.drawn),
-            )),
+            ...displayForEdgeProgram(
+              edgeProgramFor(
+                raw.data.type,
+                edgeTypesRef.current,
+                raw.data.basis,
+                raw.data.provenance?.state,
+                isSelected ? Math.max(attrs.size * 2, 4) : attrs.size,
+                Boolean(raw.data.provenance?.drawn),
+              ),
+              // The colour drawn, as above: brass if selected, faint off the tree, its own otherwise.
+              isSelected ? activePalette().brass : faint ? activePalette().borderSubtle : attrs.color,
+              // The size drawn, as above.
+              isSelected ? Math.max(attrs.size * 2, 4) : faint ? Math.min(attrs.size, 0.5) : attrs.size,
+            ),
           };
         },
         // Sigma 4 reads its settings here and ignores them at the top level of the options without a word (GG2a's
