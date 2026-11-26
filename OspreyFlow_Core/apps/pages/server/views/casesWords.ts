@@ -20,6 +20,10 @@
 import { LEVEL_WORDS, caseLabel, domainLabels, utcStampOf } from "@ospreyflow/glass-shared";
 import type { DomainPack } from "@ospreyflow/glass-shared";
 
+/** The case picker's way of writing a moment, for the saved views' words too (`caseViewsWords.ts`, slice GR1d): this file is the one
+ * the build bundles with the shared package, so the views' words reach it through here and are not bundled again. */
+export { utcStampOf };
+
 export const CASES_WORDS = {
   listTitle: "Your cases",
   lede: "The cases you hold a level on. This page only shows them.",

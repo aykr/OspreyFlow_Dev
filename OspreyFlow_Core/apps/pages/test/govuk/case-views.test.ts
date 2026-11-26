@@ -638,13 +638,15 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
     }
     // A reader without the right to investigate: the case's page is the 404 page (CS7), and the views are not asked.
     const unrighted = await world({ rights: [] });
-    expect(refusalProblems(await getAs(unrighted, pageOf("c-harbour")), unknown)).toEqual([]);
+    // (The unknown path's page holds the session's anti-forgery token, so it is read in the same session.)
+    const unknownToThem = await getAs(unrighted, NOWHERE);
+    expect(refusalProblems(await getAs(unrighted, pageOf("c-harbour")), unknownToThem)).toEqual([]);
     expect(calls(unrighted.conduit).some((c) => c.includes("/views"))).toBe(false);
     // Each form posted by hand by such a reader: the Conduit's 403, and the same 404 page with none of its words.
     for (const fields of [saveFields(), { action: "share", case: "c-harbour", view: "v-night" }, { action: "delete", case: "c-harbour", view: "v-night" }]) {
       unrighted.conduit.calls.splice(0);
       const res = await postAs(unrighted, fields);
-      expect(refusalProblems(res, unknown), fields.action).toEqual([]);
+      expect(refusalProblems(res, unknownToThem), fields.action).toEqual([]);
       expect(writes(unrighted.conduit), fields.action).toHaveLength(1);
     }
     // A form for a case the reader may not see, and for a view they may not see or that is gone: the same page.
@@ -876,8 +878,14 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
         expect(html, label).not.toBe(real);
         expect(viewsProblems(html, "c-harbour", SENT).length + neverProblems(html).length, label).toBeGreaterThan(0);
       }
-      expect(neverProblems(real.replace("No items you can see A drawing", "No items you can see (2 hidden) A drawing"))).not.toEqual([]);
-      expect(neverProblems(real.replace("No items you can see", "1 hidden item"))).not.toEqual([]);
+      for (const [from, to] of [
+        ["<p>No items you can see</p><p>A drawing", "<p>No items you can see (2 hidden)</p><p>A drawing"],
+        ["<p>No items you can see</p><p>A drawing", "<p>1 hidden item</p><p>A drawing"],
+      ]) {
+        const planted = real.replace(from as string, to as string);
+        expect(planted, to).not.toBe(real);
+        expect(neverProblems(planted), to).not.toEqual([]);
+      }
       const noBoards = real.replace("Drawing boards are not listed here.", "");
       expect(noBoards).not.toBe(real);
       expect(partText(noBoards)).not.toContain("Drawing boards are not listed here.");
@@ -1050,7 +1058,8 @@ async function viewsCensusProblems(census: ViewsCensus): Promise<string[]> {
     const w = await world({ views_answer: { status: 200, body: rows } });
     const res = await getAs(w, pageOf("c-harbour"));
     if (res.status !== 200) found.push(`the page answered ${res.status}`);
-    return partOf(res.text);
+    // Each world is a session of its own, with its own anti-forgery token in the forms: not a field of the views.
+    return partOf(res.text).replace(/name="_csrf" value="[^"]*"/g, 'name="_csrf" value="T"');
   };
   const base = await draw();
   for (const model of ["CaseView", "ViewFilter"] as const) {

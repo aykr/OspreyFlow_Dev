@@ -209,8 +209,9 @@ export const caseViewOf = (v: View, reader: Reader): Record<string, unknown> => 
   shared: v.shared,
   chosen: v.items === undefined ? null : v.items.filter((item) => sees(item, reader)).length,
   first_item: v.items === undefined ? null : (v.items.slice(0, FIRST_ITEM_READ).find((item) => sees(item, reader))?.label ?? null),
-  filter: v.filter ?? null,
-  window: v.window ?? null,
+  // Copies, as a body on the wire is: a test that changes what it was sent changes nothing in the store.
+  filter: v.filter ? { ...v.filter, entity_types: v.filter.entity_types === null ? null : [...v.filter.entity_types] } : null,
+  window: v.window ? { ...v.window } : null,
   threshold: v.threshold ?? null,
   drawing: v.drawing ?? false,
   converted_from_case: v.converted_from_case ?? null,
