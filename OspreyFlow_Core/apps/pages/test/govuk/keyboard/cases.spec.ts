@@ -2,8 +2,9 @@
 // scenario CS12 and CS31). The list's only actions are links, so the cases that prove it are the tab order through each page (every
 // stop a native one, in the page's own order, the skip link first, the table with no stop of its own) and that each link does what it
 // says when activated by Enter: a case's name opens its page, the way back returns to the list, Home is Home. A case's saved views add
-// forms (slice GR1d): CK4 to CK6 save a view, share one and delete one by Tab, typing and Enter alone, each ending on the case's page
-// with the sentence that says what was done. No `page.mouse`, no `.click()`. The service is started in the case for the `govuk` tree
+// forms (slice GR1d): CK4 to CK6 save a view, share one and delete one by keyboard (Tab, typing and Enter; a control is reached with
+// `.focus()` where the tab order is proved by its own step, as GR1a's cases do), each ending on the case's page with the sentence that
+// says what was done. No `page.mouse`, no `.click()`. The service is started in the case for the `govuk` tree
 // against a fixture Conduit that refuses what the real routes refuse.
 import { expect, test } from "@playwright/test";
 
@@ -83,7 +84,7 @@ test.describe("a case's saved views with scripts", () => {
       await expect(page.getByRole("status")).toHaveText("Your view was saved. Only you can see it until you share it with the case.");
       const table = page.getByRole("table", { name: "Saved views in this case" });
       await expect(table.getByRole("rowheader")).toHaveText(["Night berths", "Shared manifests", "Spring arrivals"]);
-      // A wrong form is said in a summary whose link Enter follows to the field.
+      // A wrong form is said in a summary, each problem a link to its field.
       await page.getByRole("textbox", { name: "Name" }).focus();
       await page.getByRole("button", { name: "Save the view" }).focus();
       await page.keyboard.press("Enter");

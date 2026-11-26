@@ -395,6 +395,45 @@ function offerProblems(html: string, caseId: string, sent: string[]): string[] {
   return found;
 }
 
+/** What the boards sentence must be (CS20): said, with its link to the case's boards page. */
+const boardsProblems = (html: string, caseId: string): string[] => {
+  const found: string[] = [];
+  if (!partText(html).includes("Drawing boards are not listed here.")) found.push("the boards sentence is not said");
+  if (!focusable(partOf(html)).some((s) => s.href === boardsHrefOf(caseId))) found.push("the part has no link to the case's boards page");
+  return found;
+};
+
+/** The case's page's stops, in order (CS31): the same function reads the real page and each planted one. */
+const STOPS = [
+  "#main",
+  "Sign out",
+  viewHrefOf("c-harbour", "v-night"),
+  "Share with the case: Night berths",
+  askingOf("c-harbour", "v-night"),
+  viewHrefOf("c-harbour", "v-manifests"),
+  viewHrefOf("c-harbour", "v-spring"),
+  askingOf("c-harbour", "v-spring"),
+  viewHrefOf("c-harbour", "v-ferry"),
+  "Share with the case: Ferry lens",
+  askingOf("c-harbour", "v-ferry"),
+  viewHrefOf("c-harbour", "v-annex"),
+  boardsHrefOf("c-harbour"),
+  "name",
+  "from-day",
+  "from-month",
+  "from-year",
+  "to-day",
+  "to-month",
+  "to-year",
+  "Save the view",
+  PATH,
+  "/",
+];
+const stopsProblems = (html: string): string[] => {
+  const stops = focusable(html).map((s) => s.href ?? s.name ?? s.text);
+  return JSON.stringify(stops) === JSON.stringify(STOPS) ? [] : [`the stops are ${JSON.stringify(stops)}`];
+};
+
 /** The calls one render of a case's page must make, and no others. */
 const caseCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
@@ -402,7 +441,7 @@ const caseCalls = (id: string): string[] => {
 };
 const askingCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
-  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/views`, "GET /v1/me"];
+  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/views`, "GET /v1/me"];
 };
 const callProblems = (made: string[], want: string[]): string[] => (JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page asked ${JSON.stringify(made)}, not ${JSON.stringify(want)}`]);
 
@@ -486,8 +525,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
   it("CS20: the part says drawing boards are not listed here, with a link to the case's boards page, and lists no board", async () => {
     const w = await world();
     const res = await getAs(w, pageOf("c-harbour"));
-    expect(partText(res.text)).toContain("Drawing boards are not listed here.");
-    expect(focusable(partOf(res.text)).map((s) => s.href)).toContain(boardsHrefOf("c-harbour"));
+    expect(boardsProblems(res.text, "c-harbour")).toEqual([]);
     expect(viewsTableOf(res.text)?.rows.map((r) => r.head)).not.toContain("Quay board");
     const none = await world({ views: [] });
     expect(focusable(partOf((await getAs(none, pageOf("c-harbour"))).text)).map((s) => s.href)).toContain(boardsHrefOf("c-harbour"));
@@ -570,6 +608,9 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
       expect(writes(w.conduit), JSON.stringify(over)).toEqual([]);
     }
     expect((await postAs(w, saveFields({ name: "x".repeat(200) }))).status).toBe(303);
+    // Counted as the model counts: 200 characters outside the basic plane (400 UTF-16 units) is a name it takes (the review).
+    expect((await postAs(w, saveFields({ name: "🚢".repeat(200) }))).status).toBe(303);
+    expect((await postAs(w, saveFields({ name: "🚢".repeat(201) }))).status).toBe(422);
   });
 
   it("CS24: share is offered on the reader's own private views alone, sends one call, and says it is shared", async () => {
@@ -646,6 +687,8 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
     // (The unknown path's page holds the session's anti-forgery token, so it is read in the same session.)
     const unknownToThem = await getAs(unrighted, NOWHERE);
     expect(refusalProblems(await getAs(unrighted, pageOf("c-harbour")), unknownToThem)).toEqual([]);
+    // The page that asks before a delete is the same 404 page for them, even for their own view (found by the review: it read no brief).
+    expect(refusalProblems(await getAs(unrighted, askingOf("c-harbour", "v-night")), unknownToThem)).toEqual([]);
     expect(calls(unrighted.conduit).some((c) => c.includes("/views"))).toBe(false);
     // Each form posted by hand by such a reader: the Conduit's 403, and the same 404 page with none of its words.
     for (const fields of [saveFields(), { action: "share", case: "c-harbour", view: "v-night" }, { action: "delete", case: "c-harbour", view: "v-night" }]) {
@@ -661,7 +704,6 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
       { action: "delete", case: "c-no-such-case", view: "v-night" },
       { action: "share", case: "c-harbour", view: "v-private" },
       { action: "delete", case: "c-harbour", view: "v-gone" },
-      { action: "share", case: "c-harbour", view: "v-board" },
     ]) {
       expect(refusalProblems(await postAs(w, fields), unknown), JSON.stringify(fields)).toEqual([]);
     }
@@ -731,6 +773,16 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
     const neither = body();
     (neither[2] as Record<string, unknown>)["filter"] = null;
     expect(viewsPart("c-harbour", neither, me)).toBeUndefined();
+    // A filter with no choice made, and a field neither model declares (both forbid one): not what the route sends (the review).
+    const empty = body();
+    (empty[2] as Record<string, unknown>)["filter"] = { entity_types: null, valid_from: null, valid_to: null };
+    expect(viewsPart("c-harbour", empty, me)).toBeUndefined();
+    const extra = body();
+    (extra[0] as Record<string, unknown>)["colour"] = "red";
+    expect(viewsPart("c-harbour", extra, me)).toBeUndefined();
+    const extraFilter = body();
+    ((extraFilter[2] as Record<string, unknown>)["filter"] as Record<string, unknown>)["places"] = [];
+    expect(viewsPart("c-harbour", extraFilter, me)).toBeUndefined();
     for (const top of [null, {}, "x", [null], [7]]) expect(viewsPart("c-harbour", top, me), JSON.stringify(top)).toBeUndefined();
     for (const wrongMe of [null, {}, { id: 7 }, { id: "" }, "acct-reader", []]) expect(viewsPart("c-harbour", body(), wrongMe), JSON.stringify(wrongMe)).toBeUndefined();
     // Through the service: a missing field is the case's could-not-be-read page, never no views.
@@ -824,8 +876,8 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
     const page = await getAs(w, pageOf("c-harbour"));
     expect(structureProblems(page.text)).toEqual([]);
     expect(scriptsOffProblems(page.text)).toEqual([]);
-    const stops = focusable(page.text).map((s) => s.href ?? s.name ?? s.text);
-    expect(stops).toEqual([
+    expect(stopsProblems(page.text)).toEqual([]);
+    expect(STOPS).toEqual([
       "#main",
       "Sign out",
       viewHrefOf("c-harbour", "v-night"),
@@ -891,9 +943,10 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
         expect(planted, to).not.toBe(real);
         expect(neverProblems(planted), to).not.toEqual([]);
       }
-      const noBoards = real.replace("Drawing boards are not listed here.", "");
+      const noBoards = real.replace(/<p>Drawing boards are not listed here\. <a[^>]*>[^<]*<\/a><\/p>/, "");
       expect(noBoards).not.toBe(real);
-      expect(partText(noBoards)).not.toContain("Drawing boards are not listed here.");
+      expect(boardsProblems(real, "c-harbour")).toEqual([]);
+      expect(boardsProblems(noBoards, "c-harbour")).not.toEqual([]);
     });
 
     it("CS32: the offer's check fails for share on another's view or on a shared one, and for delete on another's", async () => {
@@ -938,9 +991,12 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
       expect(scriptsOffProblems(real.replace("<button ", '<button onclick="x()" '))).not.toEqual([]);
       expect(structureProblems(real.replace(/<label\b[^>]*for="view-name"[^>]*>[\s\S]*?<\/label>/, ""))).not.toEqual([]);
       expect(structureProblems(real.replace("<h3", "<h4").replace("</h3>", "</h4>"))).not.toEqual([]);
-      // A form out of the tab order: the stops' order is compared whole.
-      const moved = focusable(real.replace(/(<a href="\/cases\/boards[^>]*>[\s\S]*?<\/a>)/, "")).map((s) => s.href ?? s.name ?? s.text);
-      expect(moved).not.toContain(boardsHrefOf("c-harbour"));
+      // A form out of the tab order, or a stop moved: the stops' order is compared whole, as CS31 compares it.
+      expect(stopsProblems(real)).toEqual([]);
+      expect(stopsProblems(real.replace('<button type="submit" class="btn">Share', '<button type="submit" class="btn" tabindex="-1">Share'))).not.toEqual([]);
+      const boardsLink = /<a href="\/cases\/boards[^>]*>[^<]*<\/a>/.exec(real)?.[0] ?? "";
+      expect(boardsLink).not.toBe("");
+      expect(stopsProblems(real.replace(boardsLink, "").replace("</main>", `${boardsLink}</main>`))).not.toEqual([]);
     });
 
     it("CS32: the error check fails for a window sent, the Conduit's 422 shown, a form with no date sent", async () => {
@@ -1014,7 +1070,8 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS16 to CS3
       expect(await refusedBody({ name: "N", filter: { valid_from: "2026-01-01T00:00:00Z", places: [] } })).toContain("Extra inputs");
       // The view after the case: another's private view and a board are not found; another's shared view is not theirs to change.
       expect(await ask2("/v1/investigations/c-harbour/views/v-private/share", { method: "POST", ...as2 })).toEqual({ status: 404, body: VIEW_NOT_FOUND });
-      expect(await ask2("/v1/investigations/c-harbour/views/v-board", { method: "DELETE", ...as2 })).toEqual({ status: 404, body: VIEW_NOT_FOUND });
+      // The lookup has no drawing filter, as the store's has none: the reader's own board is theirs to delete here.
+      expect((await ask2("/v1/investigations/c-harbour/views/v-board", { method: "DELETE", ...as2 })).status).toBe(204);
       expect(await ask2("/v1/investigations/c-ferry/views/v-night", { method: "DELETE", ...as2 })).toEqual({ status: 404, body: VIEW_NOT_FOUND });
       expect(await ask2("/v1/investigations/c-harbour/views/v-manifests/share", { method: "POST", ...as2 })).toEqual({ status: 403, body: NOT_THE_CREATOR });
       // What it sends: the reader's own and the shared, never a board or another's private one, in the store's order.

@@ -32,7 +32,8 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/cases.test.ts`,
 `apps/pages/test/govuk/keyboard/cases.spec.ts`, `apps/pages/test/govuk/scripts-off/cases.spec.ts`,
 `apps/pages/server/{cases,pageList,pages,conduit}.ts`, `apps/pages/server/views/{casesWords,notFoundWords}.ts`,
-`services/api/{app,investigations,case_brief}.py`, `packages/glass-shared/src/investigation/cases.ts`,
+`services/api/{app,investigations,case_brief}.py`, `packages/schemas/case_views.py` (slice GR1d), `apps/pages/server/views/caseViewsWords.ts`,
+`apps/pages/test/govuk/case-views.test.ts`, `packages/glass-shared/src/investigation/cases.ts`,
 `packages/glass-shared/src/help/roles.ts`, `apps/workspace/src/investigation/CaseBrief.tsx`.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,

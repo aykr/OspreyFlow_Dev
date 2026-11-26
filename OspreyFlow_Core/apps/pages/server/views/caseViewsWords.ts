@@ -128,6 +128,8 @@ const isText = (value: unknown): value is string => typeof value === "string";
 const isTime = (value: unknown): value is string => isText(value) && !Number.isNaN(new Date(value).getTime());
 const isTimeOrNone = (value: unknown): value is string | null => value === null || isTime(value);
 const isTextOrNone = (value: unknown): value is string | null => value === null || isText(value);
+/** Both models forbid a field they do not declare (`extra="forbid"`): a body with one is not the route's. */
+const onlyKeys = (body: Record<string, unknown>, fields: readonly string[]): boolean => Object.keys(body).every((key) => fields.includes(key));
 
 /** A day as GOV.UK writes one ("1 March 2026"), in UTC: the window is the case's time, not the reader's clock's. */
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -135,8 +137,10 @@ const dayOf = (iso: string): string => DAY.format(new Date(iso));
 
 /** A view's filter, read strictly: its words, or `undefined` when it is not one. */
 function filterWords(body: unknown): string[] | undefined {
-  if (!isObject(body)) return undefined;
+  if (!isObject(body) || !onlyKeys(body, FILTER_REQUIRED)) return undefined;
   const { entity_types, valid_from, valid_to } = body;
+  // `ViewFilter` refuses a filter with no choice made: one with all three empty is not one the route sends.
+  if (entity_types === null && valid_from === null && valid_to === null) return undefined;
   const types = entity_types === null ? null : Array.isArray(entity_types) && (entity_types as unknown[]).every(isText) ? (entity_types as string[]) : undefined;
   if (types === undefined || !isTimeOrNone(valid_from) || !isTimeOrNone(valid_to)) return undefined;
   const words: string[] = [];
@@ -152,7 +156,7 @@ const isCount = (value: unknown): value is number => typeof value === "number" &
 
 /** One `CaseView`, read strictly, as a row for this reader; `undefined` when it is not one the route sends. */
 function rowOf(caseId: string, me: string, body: unknown): ViewRow | undefined {
-  if (!isObject(body)) return undefined;
+  if (!isObject(body) || !onlyKeys(body, VIEWS_REQUIRED)) return undefined;
   const { id, case_id, name, created_by, created_at, shared, chosen, first_item, filter, window, threshold, drawing, converted_from_case, merged_load } = body;
   if (!isText(id) || !isText(case_id) || !isText(name) || !isText(created_by) || !isTime(created_at) || typeof shared !== "boolean") return undefined;
   if (!(chosen === null || isCount(chosen)) || !isTextOrNone(first_item) || !isWindow(window)) return undefined;
@@ -252,7 +256,8 @@ export function readSaveForm(fields: Record<string, string>): { form: SaveForm; 
   const problems: FieldProblem[] = [];
   const name = typed.name.trim();
   if (name === "") problems.push({ text: VIEWS_WORDS.noName, href: "#view-name", beside: "view-name" });
-  else if (name.length > 200) problems.push({ text: VIEWS_WORDS.longName, href: "#view-name", beside: "view-name" });
+  // Counted in characters (code points), as `CaseViewInput`'s `max_length` counts them, not in UTF-16 units.
+  else if ([...name].length > 200) problems.push({ text: VIEWS_WORDS.longName, href: "#view-name", beside: "view-name" });
   const from = dateOf(typed["from-day"], typed["from-month"], typed["from-year"]);
   const to = dateOf(typed["to-day"], typed["to-month"], typed["to-year"]);
   if (from === undefined) problems.push({ text: VIEWS_WORDS.badStart, href: "#from-day", beside: "from" });

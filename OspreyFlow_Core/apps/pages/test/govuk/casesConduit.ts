@@ -27,8 +27,9 @@
  *  - then the body (a save): `CaseViewInput`'s own refusals, a 422 in FastAPI's shape (an unknown field, a name not 1 to 200
  *    characters, not exactly one of `node_ids` and `filter`; `ViewFilter`'s: an unknown field, no choice made, "the window ends
  *    before it starts", a time that does not parse);
- *  - then the view: one the reader may not see (another's private view, another case's, a board, none at all) is 404
- *    `{"error": "view_not_found"}`; a shared view the reader did not make is 403 `not_the_views_creator` for a share or a delete.
+ *  - then the view: one the reader may not see (another's private view, another case's, none at all) is 404
+ *    `{"error": "view_not_found"}`; a shared view the reader did not make is 403 `not_the_views_creator` for a share or a delete. A
+ *    board is not left out of this lookup (the store's has no drawing filter): only the list leaves boards out.
  * What it sends: the case's views this reader may see (their own and those shared), never a board, in the store's order (`created_at`,
  * then `id`), each as `CaseView` with `chosen` counted through the reader (only the chosen items they may see) and `first_item` the first
  * of the first 50 they may see (`FIRST_ITEM_READ`), never a hidden one's; `GET /v1/me` as `MeResponse`. A save, a share and a delete
@@ -236,7 +237,8 @@ function refusalOfInput(body: unknown): string | undefined {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return "Input should be a valid dictionary";
   const b = body as Record<string, unknown>;
   for (const key of Object.keys(b)) if (!["name", "node_ids", "filter", "layout", "window", "threshold"].includes(key)) return "Extra inputs are not permitted: " + key;
-  if (typeof b["name"] !== "string" || b["name"].length < 1 || b["name"].length > 200) return "name should have 1 to 200 characters";
+  // pydantic counts a string's length in code points.
+  if (typeof b["name"] !== "string" || [...b["name"]].length < 1 || [...b["name"]].length > 200) return "name should have 1 to 200 characters";
   if ((b["node_ids"] === undefined || b["node_ids"] === null) === (b["filter"] === undefined || b["filter"] === null)) return "a view shows a chosen set of nodes or a filter, exactly one";
   const filter = b["filter"];
   if (filter === undefined || filter === null) return undefined;
@@ -346,9 +348,10 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
         views.push(view);
         return send(201, caseViewOf(view, reader));
       }
-      // One view: absent, someone else's private one, another case's and a board alike (the store's `get`: `ViewNotFound`).
+      // One view: absent, someone else's private one and another case's alike (the store's `get`: `ViewNotFound`). The lookup has no
+      // drawing filter (`case_views.py`'s `get` and `_fetch`), so a board of the reader's is shared or deleted here like any view.
       if (route === "view" && method === "GET") return send(500, { detail: "the fixture Conduit does not model opening a view" });
-      const view = views.find((v) => v.id === viewId && v.case_id === caseId && visibleTo(v, reader) && v.drawing !== true);
+      const view = views.find((v) => v.id === viewId && v.case_id === caseId && visibleTo(v, reader));
       if (!view) return send(404, VIEW_NOT_FOUND);
       if (view.created_by !== accountOf(reader)) return send(403, NOT_THE_CREATOR);
       if (options.write_answer) return send(options.write_answer.status, options.write_answer.body);

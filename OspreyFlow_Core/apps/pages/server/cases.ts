@@ -6,7 +6,8 @@
  *   GET  /cases?case=<id>                one case: `GET /v1/investigations/{id}`, then its brief, then the list (for the reader's level and
  *                                        its datasets), then its saved views (`GET /v1/investigations/{id}/views`) and `GET /v1/me` (whose
  *                                        views are the reader's own)
- *   GET  /cases?case=<id>&delete=<view>  the page that asks before a view is deleted: the case, its views and `GET /v1/me`
+ *   GET  /cases?case=<id>&delete=<view>  the page that asks before a view is deleted: the case, its brief (the same gate as the case's
+ *                                        page: CS7), its views and `GET /v1/me`
  *   POST /cases                          a saved views' form (`action` save, share or delete, with `case`, and `view` for a share or a
  *                                        delete), with the anti-forgery token (`csrf.ts`); one call, then a 303 back to the case's page
  *
@@ -163,11 +164,13 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
   );
 }
 
-/** The page that asks before a view is deleted: the case's read (its gate), its views and `GET /v1/me`, each once. */
+/** The page that asks before a view is deleted: the case's read (its gate), its brief (refused to a reader without the right to
+ * investigate, who is shown no case's page: CS7, CS26), its views and `GET /v1/me`, each once. */
 async function drawAsking(res: Response, conduit: Conduit, caseId: string, viewId: string): Promise<void> {
   const title = VIEWS_WORDS.askTitle;
   const reads: [string, "not-found" | "unreadable"][] = [
     [v1("investigations", caseId), "not-found"],
+    [v1("investigations", caseId, "brief"), "not-found"],
     [v1("investigations", caseId, "views"), "not-found"],
     [v1("me"), "unreadable"],
   ];
@@ -177,7 +180,7 @@ async function drawAsking(res: Response, conduit: Conduit, caseId: string, viewI
     if (!read.ok) return read.send(res);
     bodies.push(read.json);
   }
-  const part = viewsPart(caseId, bodies[1], bodies[2]);
+  const part = viewsPart(caseId, bodies[2], bodies[3]);
   if (part === undefined) return unreadable(res, title, "unreadable-case");
   // A view not in the list (another's private view, a board, one gone, another case's) or not the reader's to delete: not there.
   const row = part.rows.find((r) => r.id === viewId);
@@ -231,8 +234,20 @@ async function casesPost(req: Request, res: Response): Promise<void> {
   // A form that is none of the views': not there, and nothing is asked.
   if (fields === undefined || !plain(caseId) || action === undefined || !["save", "share", "delete"].includes(action)) return notFound(res);
   if (action !== "save" && !plain(viewId)) return notFound(res);
-  const conduit = await conduitOf(req, res, CASES_WORDS.about);
-  if (conduit === undefined) return;
+  const writeFailed = (): void =>
+    void res.status(502).render("cases", context(VIEWS_WORDS.writeFailedTitle, { kind: "write-failed" }, { caseHref: caseHref(caseId) }));
+  // The person's access, prepared for the write: if it cannot be, nothing was sent and nothing has changed.
+  const settings = req.app.locals["studio"] as Settings;
+  const auth = req.session.auth;
+  if (!auth || !settings.forward) return writeFailed();
+  let conduit: Conduit;
+  try {
+    conduit = await conduitFor(settings.forward, auth, settings.log);
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    settings.log("pages: cases: the person's access could not be prepared for a write (502)");
+    return writeFailed();
+  }
 
   let call: Call;
   let form: SaveForm | undefined;
@@ -248,10 +263,7 @@ async function casesPost(req: Request, res: Response): Promise<void> {
     call = { method: "DELETE", path: v1("investigations", caseId, "views", viewId as string) };
   }
   const reply = await ask(conduit, call);
-  if (reply === undefined || reply.status >= 500) {
-    res.status(502).render("cases", context(VIEWS_WORDS.writeFailedTitle, { kind: "write-failed" }, { caseHref: caseHref(caseId) }));
-    return;
-  }
+  if (reply === undefined || reply.status >= 500) return writeFailed();
   if (reply.status === 401) return ended(res, CASES_WORDS.about);
   if (reply.status >= 200 && reply.status < 300) {
     req.session.casesDone = { caseId, done: WRITES[action] as Done };
