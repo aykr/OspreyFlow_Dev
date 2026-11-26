@@ -554,3 +554,27 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 ### New row 38 (25 November 2026, RM1a's accepted gap in a test: on the standing line, tip `f35dd00b69`)
 
 **The fixture Conduit never sends `created_at` in the real route's form (rule 15).** The page's reader turns one time it cannot parse into "could not be read" (502) for the whole queue, so a break in parsing the real form would make every real queue unreadable with every test green. Done when the fixture's `created_at` is the exact form the real alert-queue route serialises (read from its model, not hand-written), and a case shows the page parses it.
+
+### New row 39 (26 November 2026, the owner's batch: "who made it")
+
+**Who made a case, a board or a saved view is left out of the GOV.UK pages for 0.7.0** (GR1a question 2, GG4a question 2, GR1d question 4). Names come later through `display_names`, never a raw subject. This is a later part of its own.
+
+### New row 40 (26 November 2026, the owner's batch: GG2a question 3)
+
+**A CI expansion gate for the page service's graph module.** For 0.7.0 the expansion figure is judged by the owner's Mac alone (800 ms). A CI gate for it, calibrated for CI's software WebGL and shown red first, is a later part.
+
+### New row 41 (26 November 2026, the owner's batch: GG4c question 5)
+
+**Unsharing a board.** GG4c ships sharing with no unshare route; a route and its form, each with its access-control test (rule 4), are a later part.
+
+### New row 42 (26 November 2026, the owner's batch: the live step)
+
+**The live step's stack gains ClickHouse and Azurite (and Keycloak if a group needs it)**, a small part. Line-fix then makes the live step pay group by group, after hand-back 61.
+
+### New row 43 (26 November 2026, GR4a's accepted gap in a test: on the standing line, tip `c33f6d1802`)
+
+**spec/08's scenario TS still names the board page under `reports-figures`** (about line 863, and row TS14 at about line 880), while `FUNCTIONS.yaml` and the tests give it `reports-trends-shown-together`. The scenario test reads only fixed phrases and cited source words, so it cannot see the drift. The spec change is the owner's (proposed in the 12:45 report); after it, a test that reads the TS rows' function ids from spec/08 closes the gap.
+
+### New row 44 (26 November 2026, GR4a's accepted gap in a test: on the standing line, tip `c33f6d1802`)
+
+**No plant shows the page refusing a withheld trend's title or figures** (`pack-trends.test.ts`, the plants about lines 721 to 726: the withheld sentence's count, an empty chart, an empty table, the order). A plant that draws the withheld trend's title and asserts it is caught is owed (rule 15; rule 7's withheld item at its real shape).
