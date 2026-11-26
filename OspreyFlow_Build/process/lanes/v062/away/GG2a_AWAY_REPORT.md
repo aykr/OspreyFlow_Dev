@@ -106,6 +106,78 @@ not say which of Sigma 3 and Sigma 4 is faster. This also bears on §5: `spec/02
 10,000 links draw one link per pair of communities in its two zoomed-out bands, and §5 lists level-of-detail for links as
 required. A later graph module that follows them would not draw what this page draws.
 
+## Added at home (round 4, 26 November 2026): the GPU switch for the Mac's measurement
+
+The owner answered question 4 with (a). **`PAGES_PERF_GPU=1` now opens a Chromium that draws with the GPU.** Every run,
+with the switch or without, reads the WebGL renderer once and writes it into each figure: `webglRenderer`, and
+`webglRendererFrom`, which says which name was read (`UNMASKED_RENDERER_WEBGL` from `WEBGL_debug_renderer_info`, or
+`RENDERER` where a browser has no such extension; every run here read the unmasked one). Under the switch the run fails
+before any figure, naming the renderer, for SwiftShader, llvmpipe, a name containing "Software", no WebGL context, or
+**only the `RENDERER` name**: Chromium's is the mask `WebKit WebGL`, which cannot show that a GPU draws. The row did not
+name that last case; I refused it rather than let it pass. The check goes by name, so a software renderer whose name has
+none of those words would pass; its name would still be in every figure. CI's gate, its thresholds and the default launch
+are unchanged.
+
+**The launch options under the switch, and why** (each seen on macOS, Playwright 1.64.1, Chromium 156, by reading the
+renderer of a blank page):
+
+- `channel: "chromium"`: the full Chromium in its headless mode. This is what reaches the GPU. Playwright's default
+  headless browser is a separate build (`chromium-headless-shell`), which read SwiftShader even without the flag below.
+- without `--enable-unsafe-swiftshader`, which Playwright adds to every Chromium launch and which lets WebGL fall back to
+  software. With the GPU forced off and the flag removed there was no WebGL context at all, which the run refuses.
+- no `--use-angle` or other GPU flag: Chromium chose Metal by itself.
+
+**Red first.** `apps/pages/test/server/budgetPageRenderer.test.ts` (14 cases, in every run of the pages' tests) was
+committed alone and red: 11 failed. It feeds the reader the string this Chromium really reported for the default launch,
+`ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)` (the llvmpipe and
+"Software" strings were not seen here). Seven faults planted one at a time each turned it red: the refusal removed (5
+failed); SwiftShader dropped from the pattern; the refusal applied without the switch; the no-context branch removed; the
+masked-name branch removed; the channel dropped from the GPU launch; the GPU launch made the default. In the real spec,
+under the switch: with the channel dropped it was refused with the SwiftShader string, and with the GPU forced off with
+`no WebGL context`. Each time 1 test failed, 4 did not run and no figure was recorded.
+
+**The two lines, on the Mac's hardware from a builder's session. Neither is a measurement of the Mac:** no stack lease,
+other work running (load average 23 on 12 CPUs when the first run started, 30 when the second did), one run of each.
+
+Without the switch (first frame **33,346 ms, over the 30,000 gate**: 1 failed, 4 passed):
+
+```
+{"figure":"first-frame-ms","value":33346,"at":"2026-11-26T10:35:30.145Z","machine":"SoliriusD9RH4V399Y (Apple M3 Pro, 12 CPUs)","webglRenderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","webglRendererFrom":"UNMASKED_RENDERER_WEBGL","readyMarkMs":33332,"gateMs":30000}
+{"figure":"sweep-ms-per-frame","value":1548.1,"at":"2026-11-26T10:36:27.455Z","machine":"SoliriusD9RH4V399Y (Apple M3 Pro, 12 CPUs)","webglRenderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","webglRendererFrom":"UNMASKED_RENDERER_WEBGL","frames":8,"elapsedMs":12384,"target":"sigma-mouse","gateMs":3000}
+{"figure":"expansion-500-ms","value":13903.6,"at":"2026-11-26T10:37:26.823Z","machine":"SoliriusD9RH4V399Y (Apple M3 Pro, 12 CPUs)","webglRenderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","webglRendererFrom":"UNMASKED_RENDERER_WEBGL","added":500,"linked":500}
+```
+
+With `PAGES_PERF_GPU=1` (this session could see the GPU; 5 passed):
+
+```
+{"figure":"first-frame-ms","value":2639,"at":"2026-11-26T10:37:46.994Z","machine":"SoliriusD9RH4V399Y (Apple M3 Pro, 12 CPUs)","webglRenderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)","webglRendererFrom":"UNMASKED_RENDERER_WEBGL","readyMarkMs":2625,"gateMs":30000}
+{"figure":"sweep-ms-per-frame","value":16.6,"at":"2026-11-26T10:37:54.879Z","machine":"SoliriusD9RH4V399Y (Apple M3 Pro, 12 CPUs)","webglRenderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)","webglRendererFrom":"UNMASKED_RENDERER_WEBGL","frames":121,"elapsedMs":2003,"target":"sigma-mouse","gateMs":3000}
+{"figure":"expansion-500-ms","value":566.5,"at":"2026-11-26T10:38:01.361Z","machine":"SoliriusD9RH4V399Y (Apple M3 Pro, 12 CPUs)","webglRenderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)","webglRendererFrom":"UNMASKED_RENDERER_WEBGL","added":500,"linked":500}
+```
+
+These are the first timings with link events and link labels on (round 3). The software first frame over the gate was
+taken under heavy load and is not CI; the gate is as it was. It does bear on question 1.
+
+**What a GPU figure here does and does not cover.** The window is Playwright's default, 1280 × 720 at a device scale of 1
+(the graph's box is 1280 × 800), not a Retina screen at its own scale, and the browser is headless. The first frame still
+ends on the module's ready signal (question 2); I have not checked that the GPU had finished drawing by then. The CI
+gates still apply under the switch; §5's 2.5 s, 60 fps and 800 ms are read from the record, not asserted.
+
+**What the owner runs on the Mac**, plugged in, with nothing else running and no merge in its gate:
+
+```
+cd ~/dev/osprey-wt/slice-GG2a
+OspreyFlow_Build/scripts/stack_lease.sh acquire gg2a-mac "GG2a budget figures on the Mac"
+cd OspreyFlow_Core
+npx playwright install chromium
+for run in 1 2 3; do PAGES_PERF_GPU=1 PAGES_PERF_RECORD="$HOME/gg2a-mac-gpu.jsonl" npm run test:perf --workspace apps/pages; done
+../OspreyFlow_Build/scripts/stack_lease.sh release gg2a-mac
+```
+
+Three runs append nine lines to `~/gg2a-mac-gpu.jsonl`, three figures a run (use a new file name to start again). A run
+that misses a CI gate does not stop the others. The perf spec starts no stack; the lease is the one the brief's checks ask
+a figure to be taken under (rule 14).
+
 ## A correction the owner should read first
 
 **The first Sigma 4 figures of this round were wrong, and the round nearly stopped on them.** Sigma 4 takes its settings in
@@ -253,7 +325,7 @@ to wire it before or after the owner's answer to question 1 is his choice.
 
 - **Every figure again**, with link events and link labels on (round 3).
 - **The owner's Mac:** §5's own numbers (first frame under 2.5 s, 60 fps pan and zoom, a 500-node expansion under 800 ms),
-  measured with `npm run test:perf --workspace apps/pages` and `PAGES_PERF_RECORD=<file>` (each line carries the machine).
+  measured with the command under "Added at home (round 4)", GPU switch on (each line carries the machine and the renderer).
 - Wiring the spec into `make ci` and CI (the two diffs), when the owner says.
 - If the owner rules the first frame a miss: ruling 5(a)'s fall-back to Sigma 3. The module's API and every case but the
   pin are version-agnostic; `DRAWING_MODULES`, the pin and `spec/02`'s row would change.
