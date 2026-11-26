@@ -15,7 +15,28 @@ interface TraceEvent {
   args?: { name?: string };
 }
 
+test("trace: what the first frame's native time is", async ({ page }) => {
+  test.skip(process.env.WS4B_TRACE_PHASE !== "load", "the sweep is traced unless WS4B_TRACE_PHASE=load");
+  test.setTimeout(300_000);
+  const cdp = await page.context().newCDPSession(page);
+  const events: TraceEvent[] = [];
+  cdp.on("Tracing.dataCollected", (e: { value: TraceEvent[] }) => events.push(...e.value));
+  const done = new Promise<void>((resolve) => cdp.once("Tracing.tracingComplete", () => resolve()));
+  await cdp.send("Tracing.start", {
+    categories: "devtools.timeline,disabled-by-default-devtools.timeline,gpu,disabled-by-default-gpu.service,blink,v8,toplevel,viz,cc",
+    transferMode: "ReportEvents",
+  });
+  const start = Date.now();
+  await page.goto("/perf/harness.html");
+  await page.waitForFunction(() => window.__PERF__?.readyAt != null, undefined, { timeout: 90_000 });
+  const firstMs = Date.now() - start;
+  await cdp.send("Tracing.end");
+  await done;
+  console.log(summariseTrace(`trace load: first frame ${firstMs} ms`, events));
+});
+
 test("trace: what the sweep's native time is", async ({ page }) => {
+  test.skip(process.env.WS4B_TRACE_PHASE === "load", "WS4B_TRACE_PHASE=load traces the first frame instead");
   test.setTimeout(300_000);
   await page.goto("/perf/harness.html");
   await page.waitForFunction(() => window.__PERF__?.readyAt != null, undefined, { timeout: 90_000 });
@@ -79,7 +100,15 @@ test("trace: what the sweep's native time is", async ({ page }) => {
   await cdp.send("Tracing.end");
   await done;
   if (process.env.WS4B_TRACE_OUT) writeFileSync(process.env.WS4B_TRACE_OUT, JSON.stringify({ traceEvents: events }));
+  console.log(
+    summariseTrace(
+      `trace sweep: ${(sweep.elapsedMs / Math.max(1, sweep.frames)).toFixed(1)} ms per frame over ${sweep.frames} frames in ${sweep.elapsedMs.toFixed(0)} ms`,
+      events,
+    ),
+  );
+});
 
+function summariseTrace(head: string, events: TraceEvent[]): string {
   const threadName = new Map<string, string>();
   for (const e of events) if (e.ph === "M" && e.name === "thread_name") threadName.set(`${e.pid}:${e.tid}`, e.args?.name ?? "?");
   // Per thread: busy time (top-level complete events, nested ones not double counted) and the heaviest names.
@@ -105,13 +134,11 @@ test("trace: what the sweep's native time is", async ({ page }) => {
     }
     busy.set(key, total);
   }
-  const lines = [
-    `trace sweep: ${(sweep.elapsedMs / Math.max(1, sweep.frames)).toFixed(1)} ms per frame over ${sweep.frames} frames in ${sweep.elapsedMs.toFixed(0)} ms; ${events.length} events`,
-  ];
+  const lines = [`${head}; ${events.length} events`];
   for (const [key, us] of [...busy.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)) {
     lines.push(`  thread ${threadName.get(key) ?? key}: busy ${Math.round(us / 1000)} ms; heaviest names (total duration, nested included):`);
     const names = [...perThread.get(key)!.entries()].sort((a, b) => b[1] - a[1]).slice(0, 18);
     for (const [n, d] of names) lines.push(`      ${Math.round(d / 1000)} ms  ${n}`);
   }
-  console.log(lines.join("\n"));
-});
+  return lines.join("\n");
+}

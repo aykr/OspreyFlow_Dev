@@ -59,6 +59,13 @@ NO_EDGE_EVENTS = [(SETTINGS, "  enableEdgeEvents: true,", "  enableEdgeEvents: f
 NO_LABELS = [(SETTINGS, "  renderLabels: true,", "  renderLabels: false,")]
 NO_EDGE_LABELS = [(SETTINGS, "  renderEdgeLabels: true,", "  renderEdgeLabels: false,")]
 
+PRIMS = "OspreyFlow_Core/apps/workspace/src/canvas/sigmaPrimitives.ts"
+FILL_ONLY = [(PRIMS, "    layers: [\n      // A dot has no picture: its colour fills it. A tile's picture covers the fill entirely.\n      layerFill(),\n",
+              "    layers: [\n      layerFill(),\n    ],\n    unusedLayers: [\n")]
+PLAIN_LINKS = [(PRIMS, "      layerPlain({ color: { attribute: \"plainColor\", default: TRANSPARENT } }),\n      // An attribute of 0",
+                "      layerPlain({ color: { attribute: \"plainColor\", default: TRANSPARENT } }),\n    ],\n    unusedLayers: [\n      // An attribute of 0")]
+PICK8 = [(SETTINGS, "  stagePadding: 80,", "  stagePadding: 80,\n  pickingDownSizingRatio: 8,")]
+
 EXPERIMENTS = {
     "none": [],
     "count": COUNT,
@@ -67,6 +74,12 @@ EXPERIMENTS = {
     "count+demote": COUNT + DEMOTE,
     "demote+noedgeevents": DEMOTE + NO_EDGE_EVENTS,
     "demote+nolabels": DEMOTE + NO_LABELS,
+    "demote+fillonly": DEMOTE + FILL_ONLY,
+    "demote+pick8": DEMOTE + PICK8,
+    "noedgeevents": NO_EDGE_EVENTS,
+    "pick8": PICK8,
+    "plainlinks": PLAIN_LINKS,
+    "plainlinks+noedgeevents": PLAIN_LINKS + NO_EDGE_EVENTS,
     "demote+noedgelabels": DEMOTE + NO_EDGE_LABELS,
     "demote+nolabels+noedgelabels+noedgeevents": DEMOTE + NO_LABELS + NO_EDGE_LABELS + NO_EDGE_EVENTS,
 }
