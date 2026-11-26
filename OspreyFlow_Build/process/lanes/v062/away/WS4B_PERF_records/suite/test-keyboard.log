@@ -1,0 +1,7 @@
+== npm run test:keyboard at a98c5822c, tree 1 changed outside the records, start 21:48:16, load 8.66 5.67 4.88
+time="2026-11-26T21:48:16Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T21:48:16Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+> @ospreyflow/workspace@0.0.0 test:keyboard
+> playwright test --config keyboard/playwright.config.ts
+
