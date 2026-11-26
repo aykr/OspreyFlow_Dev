@@ -18,6 +18,11 @@ the run before it (a Sigma 4 run raises it to 5 to 9 by itself). CI's own settin
 on a 4-CPU runner gets two workers, so the two spec files run side by side there; here they ran alone, which is the
 brief's "alone".
 
+**No lease, and none needed:** no figure here was taken against the shared dev stack (`make dev-up`). Every run was
+the perf harness's own Vite server inside D246's namespace, which refuses Docker and has no local stack (its
+`no-local-stacks` lease file); the containers left running on the machine belong to another account and no test
+reached them.
+
 ## The outcome in one paragraph
 
 **The port's own cost is fixed, but on a quiet machine it was not a third: it is within the noise.** WS4b's "about a
@@ -27,11 +32,13 @@ before the readiness poll answers. The fix stays (a label's text is no longer me
 in a sweep, against one per labelled node at each refresh before), and it changes nothing drawn, but the budget is not
 nearer. **Where the rest goes, located by experiment:** (a) **the sweep**: Sigma 4 treats any renderer with a reducer as
 depending on graph state, so every graph-state change (each wheel zoom animation's start and end, the hover flag)
-re-runs both reducers over all 50,000 nodes and 250,000 links: twice a frame in the sweep, counted. Turning that off
+re-runs both reducers over all 50,000 nodes and 250,000 links (counted: four full passes in a two-frame sweep, of
+which two go when that dependency is removed and two, the canvas's own band-change refreshes, stay). Turning that off
 (measurement only) takes the sweep from 10.7 s a frame to 3.1 s; picking at an eighth of the resolution as well takes it
 to 2.5 s, green. (b) **The first frame**: the GPU (SwiftShader) does about 15 s of work against Sigma 3's 5 s, of which
 drawing every link a second time into the picking buffer is about 4.7 s; Sigma 4's refreshes cost about 3.6 s of
-script each, three before the first frame. (c) **`community-links.spec.ts`** is red on Sigma 4 from slowness, not a
+script each (three full passes counted from load to settled, E1; the first frame's trace holds 8.7 s of script in all,
+E6, so not all three come before it). (c) **`community-links.spec.ts`** is red on Sigma 4 from slowness, not a
 fault: one zoom into the neighbourhood band blocks the page for 21 s. Every fix for (a) and (b) changes how the canvas
 behaves or depends on Sigma's private state, so none is built: each is a question below.
 
@@ -88,7 +95,7 @@ label measured it.
 same within their spread. The fix is kept because it is correct and does no harm, and because the cost it removes grows
 with every refresh; whether to keep it is question 1.
 
-## (3) The table: Sigma 3 and Sigma 4, three runs each, alone
+## (2) The table: Sigma 3 and Sigma 4, three runs each, alone
 
 The whole perf suite (`perf/perf.spec.ts`, `perf/community-links.spec.ts`), unchanged and the same in both trees
 (`diff -r` of `apps/workspace/perf`: identical). Interleaved, Sigma 3, Sigma 4 before, Sigma 4 after, three rounds, so a
@@ -120,8 +127,8 @@ The discarded first runs: Sigma 4 before 24,269 / 10,660; Sigma 4 after 24,705 /
   trees: two of three before were fast, one of three after. The slow runs, and only they, have a 3.5 s long task from
   `@sigma/node-image` among the long frames before the poll answered (each log's `perf long frames`). The mode decides
   the gate, not the code (question 6).
-- **The sweep finishes 2 frames on Sigma 4** in its 20 s cap, so its figure is the elapsed time over 2 (one 45 s
-  sweep, after-run 1, had a refresh land inside it). Sigma 3 finished 8 each time.
+- **The sweep finishes 2 frames on Sigma 4** in its 20 s cap, so its figure is the elapsed time over 2 (after-run 1
+  took 45.5 s for its 2 frames; its log does not say why, and I did not find out). Sigma 3 finished 8 each time.
 - **Community links** is red in every Sigma 4 run at the same step: after `zoomTo(0.3)`, link `e1` not drawn within
   30 s (`community-links.spec.ts:51`). E10 below: slowness, not a fault.
 - **"Expansion": the workspace's perf suite has no expansion case.** §5's "Expansion of ≤ 500 nodes < 800 ms end to
@@ -130,11 +137,14 @@ The discarded first runs: Sigma 4 before 24,269 / 10,660; Sigma 4 after 24,705 /
   touches Sigma. The column above is the suite's fourth case, the nearest thing it has that redraws after a change of
   what is shown. **What "expansion" meant in the brief is the owner's to say** (question 7); I did not invent a case.
 
-## (2) Where the rest goes: the experiments
+## (3) Where the rest goes: the experiments
 
 Each one bounded, run alone, with its edits applied for the run and restored by md5 afterwards (`experiment.py`, which
 records the restore in the run's log; every one says `restored by md5: True`, and the probes are removed). None is
-committed to the product. The probes are `ws4bperf-probe.spec.ts` (the budget's own settling and sweep, with a CPU
+committed to the product. **Each experiment is one run** (E9 apart, which repeats E2 and E5 in the gate itself), and
+the first frame's two modes and the sweep's frame count (6 or 8) move a single figure by as much as some effects
+claimed here: E4's and E5's smaller differences (labels, layers, under about 0.5 s a frame) and E7's "the vertices,
+not the pixels" rest on one run each. The probes are `ws4bperf-probe.spec.ts` (the budget's own settling and sweep, with a CPU
 profile and the reducers' and `measureText`'s calls counted) and `ws4bperf-trace.spec.ts` (a Chrome trace of the sweep,
 or with `WS4B_TRACE_PHASE=load` of the first frame), and `ws4bperf-zoom.spec.ts`. Sigma 4 runs below are this branch
 unless marked.
@@ -142,7 +152,7 @@ unless marked.
 | # | Experiment (measurement only) | First frame | Sweep (ms a frame, frames) | What it shows |
 | --- | --- | --- | --- | --- |
 | E1 | the reducers' calls counted | 25,438 | 10,635 (2) | to settled: node 150,000, link 750,000 (three full passes); **in the sweep: node 200,000, link 1,000,000, two full passes a frame**; `measureText` 0 in the sweep |
-| E2 | E1, and the reducers treated as reading item state, not graph state (`internals.nodeStyleAnalysis.dependency`, `edgeStyleAnalysis.dependency` set to `"item-state"`) | 25,650 | **3,164 (8)** | in the sweep: node 100,000, link 500,000 (one band-change refresh, from the canvas's own `redrawOnBandChange`); the graph-state passes were most of the sweep |
+| E2 | E1, and the reducers treated as reading item state, not graph state (`internals.nodeStyleAnalysis.dependency`, `edgeStyleAnalysis.dependency` set to `"item-state"`) | 25,650 | **3,164 (8)** | in the sweep: node 100,000, link 500,000 (two full passes: the canvas's own `redrawOnBandChange`, 3.3 s inclusive in the profile, is the only `refresh` caller there); the graph-state passes were most of the sweep |
 | E3 | a trace of the sweep, Sigma 4 and Sigma 3 | – | 10,682 (2) / 2,006 (9) | the CPU profile's `(program)` is `GLES2::ReadPixels` in the compositor's commit, waiting on the GPU thread's WebGL: Sigma 4 12.5 s over 2 frames, **about 6.3 s of GPU a frame; Sigma 3 15.8 s over 9, about 1.75 s** |
 | E4 | E2 with link events off; labels off; link labels off; all three off | – | 3,154 (8); 3,714 (6); 3,124 (8); 3,677 (6) | GPU a frame 2.6 to 3.1 s whichever is off: not the labels, link labels or link picking (links are hidden while moving) |
 | E5 | E2 with the node program fill only; with picking at an eighth (`pickingDownSizingRatio: 8`, Sigma's default 2) | – | 3,532 (6); **2,486 (8)** | the node layers cost nothing measurable; **the picking pass's resolution about 0.6 s a frame** |
@@ -162,7 +172,7 @@ WS4b's "styles constant" experiment changed nothing: the reducers force it anywa
 reducers, sweeps fast for this reason.
 
 **The first frame, in one line:** about 10 s more GPU work than Sigma 3 (4.7 s of it the second, picking draw of every
-link), and about 4 s more script (three full refreshes at about 3.6 s each, most of it Sigma's per-link object spreads,
+link), and about 4 s more script (full refreshes at about 3.6 s each, three counted from load to settled (E1), most of it Sigma's per-link object spreads,
 `_objectSpread2`/`_defineProperty` in `edge-data-texture`, 4.6 s inclusive); and in the slow mode about 11 s more again,
 when `@sigma/node-image`'s finished texture calls `requestRefresh()` (`sigma-node-image.esm.js` 1146–1157), a full
 refresh and redraw in one task, before the poll answers. Sigma 3's canvas spread that refresh out
@@ -177,7 +187,10 @@ switching Sigma 4's programs on and off one at a time with several runs each, to
 
 1. **The label-side fix bought nothing measurable on a quiet machine.** Proposal: (a) keep it (built: correct, tested
    red first, drawing unchanged, and it removes a cost that grows with each refresh); (b) take it out, as not worth its
-   lines. WS4b's report's question 8 says "about a third"; that figure should be read as the first frame's two modes.
+   lines. WS4b's question 8 says "about a third". Its first frames (36.8 s against 25.0 s) fit the two modes found
+   here; its sweeps (15.5 s against 10.7 s) the modes do not explain, and they were single runs at loads of 0.87 and
+   8.2 with other sessions running. Its variant also returned "right" without `graphToViewport`, which this fix
+   keeps. Here, three quiet runs each, before and after read alike.
 2. **Sigma 4 re-runs the reducers over every item at each graph-state change** (most of the sweep). Every remedy
    changes something: (a) **a slice of its own** to stop it, by setting Sigma's private `dependency` fields after
    construction (E2, measured) or by an option asked of Sigma upstream, **with a refresh when the camera stops**,
