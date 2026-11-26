@@ -402,6 +402,11 @@ export interface GlassCanvasHandle {
    * is mounted. Sigma 4 ignores a setting given outside `options.settings` without a word (GG2a), so a browser test
    * reads them back (WS4b, draft question 5). */
   rendererSettings: () => Record<string, unknown> | null;
+  /** For a browser test that measures a link alone: draws every node transparent and unlabelled (`true`), or as usual.
+   * Sigma 3 drew nodes and labels on canvases of their own, which a test could hide; Sigma 4 draws them on the one
+   * stage as the links (WS4b), so the canvas is asked. (Measured: `opacity: 0` left the node's picture drawn, and
+   * a hidden node hides its links; so the nodes are drawn a hundredth of a pixel across.) */
+  linksOnly: (on: boolean) => void;
   /** Draws `nodeId` and everything within `depth` links of it, counted first and asked about when
    * large, exactly as a double-click expansion is (ADR-070: choosing a search result draws three
    * steps out). A no-op if `nodeId` is not in the view. */
@@ -707,6 +712,8 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
     // Links hidden from this view in this browser tab only (not recorded anywhere, not in History).
     const [hiddenEdges, setHiddenEdges] = useState<ReadonlySet<string>>(new Set());
     const hiddenEdgesRef = useRef<ReadonlySet<string>>(new Set());
+    /** `linksOnly`: nodes drawn too small to see and unlabelled, for a browser test of a link alone (WS4b). */
+    const linksOnlyRef = useRef(false);
     hiddenEdgesRef.current = hiddenEdges;
     // Link types left out of this view from the legend (ADR-117: the "links to include" a prison
     // analyst filters by), in this browser tab only, like a hidden link.
@@ -1701,6 +1708,9 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           edges: [DEFAULT_STYLES.edges, glassLabelStyles(activePalette).edges],
         },
         nodeReducer: (nodeId, data, attrs) => {
+          if (linksOnlyRef.current) {
+            return { ...data, size: 0.01, labelVisibility: "hidden" as const, backdropVisibility: "hidden" as const };
+          }
           const ratio = currentSigma?.getCamera().ratio ?? 1;
           const frame = computeNodeFrameAttributes(attrs.data, {
             cameraRatio: ratio,
@@ -2182,6 +2192,10 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           const sigma = sigmaRef.current;
           if (!sigma || !graph.hasEdge(edgeId)) return null;
           return sigma.getEdgeDisplayData(edgeId)?.visibility !== "hidden";
+        },
+        linksOnly: (on: boolean) => {
+          linksOnlyRef.current = on;
+          sigmaRef.current?.refresh();
         },
         rendererSettings: () => {
           const sigma = sigmaRef.current;
