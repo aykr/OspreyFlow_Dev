@@ -161,6 +161,15 @@ function ensurePmtilesProtocolRegistered(): PMTilesProtocol {
   return protocol;
 }
 
+/** Whether this browser offers WebGL 2, which both drawing libraries need (MapLibre 6; Sigma 4). */
+function webgl2Available(): boolean {
+  try {
+    return document.createElement("canvas").getContext("webgl2") !== null;
+  } catch {
+    return false;
+  }
+}
+
 function buildMapGraph(
   graph: WorkingSetGraph,
   nodeCoordinates: ReadonlyMap<string, { lat: number; lng: number }>,
@@ -347,6 +356,12 @@ export function MapView({
         }
       }
       if (cancelled || !containerRef.current) return;
+      // Sigma 4 needs WebGL 2 as MapLibre 6 does (WS4b; Sigma 3 ran on WebGL 1), and its constructor, which runs first,
+      // throws without it: asked here, so the view says so in words rather than going blank.
+      if (!webgl2Available()) {
+        setNoWebgl2(true);
+        return;
+      }
 
       const mapGraph = buildMapGraph(graph, nodeCoordinates);
       setNothingPlaced(mapGraph.order === 0);
@@ -431,6 +446,11 @@ export function MapView({
       if (sigma !== null) {
         const camera = sigma.getCamera();
         camera.setState({ ratio: camera.ratio * 1.25 });
+        // `@sigma/layer-maplibre` 4.0.1 moves the map after the camera only on a render once the map has loaded (its own
+        // `load` handler, added in `bindMaplibreLayer`, comes first), and this ease is drawn before then: without one
+        // more render the map keeps the view before the ease, every marker off its place (WS4b; `map-tiles.spec.ts`,
+        // "each marker is drawn on its place on the map").
+        layer.map.once("load", () => sigma.scheduleRender());
       }
       onMapReady?.(layer.map);
 
