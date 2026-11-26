@@ -95,49 +95,7 @@ label measured it.
 same within their spread. The fix is kept because it is correct and does no harm, and because the cost it removes grows
 with every refresh; whether to keep it is question 1.
 
-## (2) The table: Sigma 3 and Sigma 4, three runs each, alone
-
-The whole perf suite (`perf/perf.spec.ts`, `perf/community-links.spec.ts`), unchanged and the same in both trees
-(`diff -r` of `apps/workspace/perf`: identical). Interleaved, Sigma 3, Sigma 4 before, Sigma 4 after, three rounds, so a
-drift over the hour falls on all three alike. Each Sigma 4 tree was first run once and that run discarded (a fresh
-tree's first run is slow: WS4a's report); Sigma 3's discarded run is `s3-warmup`.
-
-- **Sigma 3**: `~/away-ws4a` at `1b78c0adc` (`away/WS4a`), `sigma` 3.0.3.
-- **Sigma 4, before**: `~/away-ws4b` at `004dc7bd6` (`away/WS4b`), `sigma` 4.0.6.
-- **Sigma 4, after**: this branch at `911e6fc6d` (the fix, `b6b6e488d`, and a report commit), `sigma` 4.0.6.
-
-| Run | First frame (ms), gate < 30,000 | Sweep (ms a frame), gate < 3,000 | Frames in the sweep | `readyAt` (ms) | Community links (ADR-119), each step within its 30 s |
-| --- | --- | --- | --- | --- | --- |
-| Sigma 3, 1 | 10,511 ✓ | 1,687 ✓ | 8 | 3,401 | ✓ |
-| Sigma 3, 2 | 10,263 ✓ | 1,967 ✓ | 8 | 3,363 | ✓ |
-| Sigma 3, 3 | 10,317 ✓ | 1,965 ✓ | 8 | 3,367 | ✓ |
-| Sigma 4 before, 1 | 24,721 ✓ | 10,584 ✗ | 2 | 5,945 | ✗ |
-| Sigma 4 before, 2 | 36,464 ✗ | 11,080 ✗ | 2 | 5,996 | ✗ |
-| Sigma 4 before, 3 | 24,754 ✓ | 10,690 ✗ | 2 | 5,943 | ✗ |
-| Sigma 4 after, 1 | 24,901 ✓ | 22,762 ✗ | 2 | 5,879 | ✗ |
-| Sigma 4 after, 2 | 35,493 ✗ | 10,918 ✗ | 2 | 5,945 | ✗ |
-| Sigma 4 after, 3 | 35,871 ✗ | 10,699 ✗ | 2 | 5,977 | ✗ |
-
-The discarded first runs: Sigma 4 before 24,269 / 10,660; Sigma 4 after 24,705 / 8,961 (3 frames); Sigma 3 10,402 /
-2,284. `perf.spec.ts`'s third case (the fixture's shape) passed in every run.
-
-**Reading it.**
-
-- **The first frame has two modes on Sigma 4**, about 24.5 s (passing) and about 36 s (failing), in both Sigma 4
-  trees: two of three before were fast, one of three after. The slow runs, and only they, have a 3.5 s long task from
-  `@sigma/node-image` among the long frames before the poll answered (each log's `perf long frames`). The mode decides
-  the gate, not the code (question 6).
-- **The sweep finishes 2 frames on Sigma 4** in its 20 s cap, so its figure is the elapsed time over 2 (after-run 1
-  took 45.5 s for its 2 frames; its log does not say why, and I did not find out). Sigma 3 finished 8 each time.
-- **Community links** is red in every Sigma 4 run at the same step: after `zoomTo(0.3)`, link `e1` not drawn within
-  30 s (`community-links.spec.ts:51`). E10 below: slowness, not a fault.
-- **"Expansion": the workspace's perf suite has no expansion case.** §5's "Expansion of ≤ 500 nodes < 800 ms end to
-  end" is measured against the store by `scripts/bench_reader_view_previews.py` (the Conduit's `/expand`; ADR-124
-  Amendment 4 recorded 46 ms at 50,000/250,000), not by anything in `apps/workspace/perf/`, and nothing in that bench
-  touches Sigma. The column above is the suite's fourth case, the nearest thing it has that redraws after a change of
-  what is shown. **What "expansion" meant in the brief is the owner's to say** (question 7); I did not invent a case.
-
-## (3) Where the rest goes: the experiments
+## (2) Where the rest goes: the experiments
 
 Each one bounded, run alone, with its edits applied for the run and restored by md5 afterwards (`experiment.py`, which
 records the restore in the run's log; every one says `restored by md5: True`, and the probes are removed). None is
@@ -182,6 +140,48 @@ that judgement).
 **Not located:** why Sigma 4's GPU work when still is about three times Sigma 3's beyond the link picking draw (E8 was
 inconclusive, and the node layers were not it: E5). A Chrome trace does not see inside SwiftShader; finding it means
 switching Sigma 4's programs on and off one at a time with several runs each, to get past the first frame's two modes.
+
+## (3) The table: Sigma 3 and Sigma 4, three runs each, alone
+
+The whole perf suite (`perf/perf.spec.ts`, `perf/community-links.spec.ts`), unchanged and the same in both trees
+(`diff -r` of `apps/workspace/perf`: identical). Interleaved, Sigma 3, Sigma 4 before, Sigma 4 after, three rounds, so a
+drift over the hour falls on all three alike. Each Sigma 4 tree was first run once and that run discarded (a fresh
+tree's first run is slow: WS4a's report); Sigma 3's discarded run is `s3-warmup`.
+
+- **Sigma 3**: `~/away-ws4a` at `1b78c0adc` (`away/WS4a`), `sigma` 3.0.3.
+- **Sigma 4, before**: `~/away-ws4b` at `004dc7bd6` (`away/WS4b`), `sigma` 4.0.6.
+- **Sigma 4, after**: this branch at `911e6fc6d` (the fix, `b6b6e488d`, and a report commit), `sigma` 4.0.6.
+
+| Run | First frame (ms), gate < 30,000 | Sweep (ms a frame), gate < 3,000 | Frames in the sweep | `readyAt` (ms) | Community links (ADR-119), each step within its 30 s |
+| --- | --- | --- | --- | --- | --- |
+| Sigma 3, 1 | 10,511 ✓ | 1,687 ✓ | 8 | 3,401 | ✓ |
+| Sigma 3, 2 | 10,263 ✓ | 1,967 ✓ | 8 | 3,363 | ✓ |
+| Sigma 3, 3 | 10,317 ✓ | 1,965 ✓ | 8 | 3,367 | ✓ |
+| Sigma 4 before, 1 | 24,721 ✓ | 10,584 ✗ | 2 | 5,945 | ✗ |
+| Sigma 4 before, 2 | 36,464 ✗ | 11,080 ✗ | 2 | 5,996 | ✗ |
+| Sigma 4 before, 3 | 24,754 ✓ | 10,690 ✗ | 2 | 5,943 | ✗ |
+| Sigma 4 after, 1 | 24,901 ✓ | 22,762 ✗ | 2 | 5,879 | ✗ |
+| Sigma 4 after, 2 | 35,493 ✗ | 10,918 ✗ | 2 | 5,945 | ✗ |
+| Sigma 4 after, 3 | 35,871 ✗ | 10,699 ✗ | 2 | 5,977 | ✗ |
+
+The discarded first runs: Sigma 4 before 24,269 / 10,660; Sigma 4 after 24,705 / 8,961 (3 frames); Sigma 3 10,402 /
+2,284. `perf.spec.ts`'s third case (the fixture's shape) passed in every run.
+
+**Reading it.**
+
+- **The first frame has two modes on Sigma 4**, about 24.5 s (passing) and about 36 s (failing), in both Sigma 4
+  trees: two of three before were fast, one of three after. The slow runs, and only they, have a 3.5 s long task from
+  `@sigma/node-image` among the long frames before the poll answered (each log's `perf long frames`). The mode decides
+  the gate, not the code (question 6).
+- **The sweep finishes 2 frames on Sigma 4** in its 20 s cap, so its figure is the elapsed time over 2 (after-run 1
+  took 45.5 s for its 2 frames; its log does not say why, and I did not find out). Sigma 3 finished 8 each time.
+- **Community links** is red in every Sigma 4 run at the same step: after `zoomTo(0.3)`, link `e1` not drawn within
+  30 s (`community-links.spec.ts:51`). E10 below: slowness, not a fault.
+- **"Expansion": the workspace's perf suite has no expansion case.** §5's "Expansion of ≤ 500 nodes < 800 ms end to
+  end" is measured against the store by `scripts/bench_reader_view_previews.py` (the Conduit's `/expand`; ADR-124
+  Amendment 4 recorded 46 ms at 50,000/250,000), not by anything in `apps/workspace/perf/`, and nothing in that bench
+  touches Sigma. The column above is the suite's fourth case, the nearest thing it has that redraws after a change of
+  what is shown. **What "expansion" meant in the brief is the owner's to say** (question 7); I did not invent a case.
 
 ## Questions that are the owner's (not guessed)
 

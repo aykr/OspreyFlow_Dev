@@ -24,21 +24,37 @@ PLANTS = [
     ),
     (
         "the cache keyed by the text alone, not its face",
-        "widths.get(font);\n    if (inFace === undefined) {\n      inFace = new Map();\n      widths.set(font, inFace);",
-        'widths.get("");\n    if (inFace === undefined) {\n      inFace = new Map();\n      widths.set("", inFace);',
+        "widths.get(font)?.get(text);\n    if (width === undefined) {\n      if (kept >= limit) forget();\n"
+        "      let inFace = widths.get(font);\n      if (inFace === undefined) {\n        inFace = new Map();\n"
+        "        widths.set(font, inFace);",
+        'widths.get("")?.get(text);\n    if (width === undefined) {\n      if (kept >= limit) forget();\n'
+        '      let inFace = widths.get("");\n      if (inFace === undefined) {\n        inFace = new Map();\n'
+        '        widths.set("", inFace);',
         "the same text in two faces apart",
     ),
     (
         "the edge test given a width it does not have (20 pixels)",
         "labelPlacement({ x, size, textWidth: 0, canvasWidth })",
         "labelPlacement({ x, size, textWidth: 20, canvasWidth })",
-        "the same text in two faces apart",
+        "decides a label by the right-hand edge from its width, to the pixel",
     ),
     (
         "the listener never removed",
         'dispose: () => fonts?.removeEventListener("loadingdone", forget),',
         "dispose: () => {},",
         "stops listening for faces when the canvas is taken down",
+    ),
+    (
+        "the count of kept widths never reset when it starts again",
+        "    widths.clear();\n    kept = 0;\n",
+        "    widths.clear();\n",
+        "keeps no more widths than its bound, and starts again past it",
+    ),
+    (
+        "the bound never applied",
+        "if (kept >= limit) forget();",
+        "if (kept < 0) forget();",
+        "keeps no more widths than its bound, and starts again past it",
     ),
 ]
 

@@ -52,14 +52,14 @@ export interface LabelSides {
 }
 
 /** `fonts` is the page's `document.fonts` (undefined where there is none): a text measured before a face finished
- * loading is measured again after its `loadingdone`. */
+ * loading is measured again after its `loadingdone`. `limit` is how many widths are kept before starting again. */
 export function labelSides(
   measure: (text: string, font: string) => number,
   fonts: Pick<EventTarget, "addEventListener" | "removeEventListener"> | undefined,
+  limit = 200_000,
 ): LabelSides {
   // A text's width in each face, kept until a face finishes loading. Bounded, so a long session of changing working sets
   // does not keep every label it ever drew: past the bound it starts again, which costs one more measuring of each.
-  const LIMIT = 200_000;
   const widths = new Map<string, Map<string, number>>();
   let kept = 0;
   const forget = () => {
@@ -68,16 +68,13 @@ export function labelSides(
   };
   fonts?.addEventListener("loadingdone", forget);
   const widthOf = (text: string, font: string): number => {
-    let inFace = widths.get(font);
-    if (inFace === undefined) {
-      inFace = new Map();
-      widths.set(font, inFace);
-    }
-    let width = inFace.get(text);
+    let width = widths.get(font)?.get(text);
     if (width === undefined) {
-      if (kept >= LIMIT) {
-        forget();
-        return widthOf(text, font);
+      if (kept >= limit) forget();
+      let inFace = widths.get(font);
+      if (inFace === undefined) {
+        inFace = new Map();
+        widths.set(font, inFace);
       }
       width = measure(text, font);
       inFace.set(text, width);

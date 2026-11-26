@@ -130,6 +130,29 @@ describe("a label's side, decided at each refresh (WS4b-perf)", () => {
     expect(f.asked).toEqual([`${UI}|Volkov, Anna`]);
   });
 
+  it("decides a label by the right-hand edge from its width, to the pixel, and past the edge without measuring", () => {
+    const f = face();
+    const sides = labelSides(f.measure, fontSet().target);
+    // "a" is 6 pixels; a 10-pixel node; the label starts 3 pixels out: at x 381 it ends on the 400-pixel edge.
+    const at = (x: number) => sides.sideOf({ x, size: 10, text: "a", font: UI, canvasWidth: 400 });
+    expect(at(381)).toBe("right");
+    expect(at(382)).toBe("left");
+    expect(f.asked).toEqual([`${UI}|a`]);
+    // At 388 a label would start at 401, past the edge: on the left, a text never seen not measured.
+    expect(sides.sideOf({ x: 388, size: 10, text: "Volkov, Anna", font: UI, canvasWidth: 400 })).toBe("left");
+    expect(f.asked).toEqual([`${UI}|a`]);
+  });
+
+  it("keeps no more widths than its bound, and starts again past it", () => {
+    const f = face();
+    const sides = labelSides(f.measure, fontSet().target, 2);
+    for (const text of ["a", "b", "c", "c", "d", "c", "a"]) {
+      sides.sideOf({ x: 100, size: 10, text, font: UI, canvasWidth: 400 });
+    }
+    // a and b kept; c starts again (c kept); c kept; d kept beside it; c kept; a starts again.
+    expect(f.asked.map((k) => k.split("|")[1])).toEqual(["a", "b", "c", "d", "a"]);
+  });
+
   it("puts a label that starts past the right-hand edge on the left without measuring it", () => {
     const f = face();
     const sides = labelSides(f.measure, fontSet().target);
@@ -168,7 +191,8 @@ describe("a label's side, decided at each refresh (WS4b-perf)", () => {
     // A seeded walk over places near and far from the right-hand edge, with texts that repeat in both faces.
     let seed = 7;
     const next = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
-    const texts = ["", "a", "Volkov, Anna", "jeffrey.holloway@enron.example.com", "n12345", "Ω"];
+    // No empty text: the canvas never asks for one (an empty label is on the right before it gets here).
+    const texts = ["a", "Volkov, Anna", "jeffrey.holloway@enron.example.com", "n12345", "Ω"];
     const widthOf = (text: string, font: string) => text.length * (font === MONO ? 7 : 6);
     const sides = labelSides(face().measure, fontSet().target);
     for (let i = 0; i < 5000; i += 1) {
