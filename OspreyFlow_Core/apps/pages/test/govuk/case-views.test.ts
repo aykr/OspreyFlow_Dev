@@ -215,6 +215,8 @@ function focusable(html: string): Stop[] {
     const attrs = (m[2] ?? m[5]) as string;
     if (tag === "input" && /\stype="hidden"/.test(attrs)) continue;
     if (tag === "a" && attr(attrs, "href") === undefined) continue;
+    // Out of the tab order: a stop no Tab reaches (found by planting `tabindex="-1"` on the share button, which CS31 did not see).
+    if (/\stabindex="-1"/.test(attrs)) continue;
     const href = attr(attrs, "href");
     stops.push({ tag, href: href === undefined ? undefined : unescape(href), text: tidy(unescape(textOf(m[3] ?? ""))), name: attr(attrs, "name") });
   }
