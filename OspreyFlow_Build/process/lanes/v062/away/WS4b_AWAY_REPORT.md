@@ -16,7 +16,7 @@ comparison references are not in: the comparison here is against WS4a's referenc
 ## The outcome in one paragraph: stopped at the look, by the draft's own rule
 
 The workspace runs on Sigma 4.0.6 (round 1, and most of round 2): it builds, typechecks, draws every scene, and its
-functional suites pass. **WS4a's canvas-look comparison is red on every scene, 0.28% to 1.9% of pixels against a
+functional suites pass. **WS4a's canvas-look comparison is red on every scene, 0.33% to 2.2% of pixels against a
 tolerance of 0.01%, and it cannot be made green by porting**, because what differs is Sigma 4's own drawing: its labels
 come from a glyph atlas drawn in WebGL (Sigma 3 drew them with the browser's `fillText`), its node tiles are signed
 distance fields with their own antialiasing, its dashes are antialiased at their ends, and the selection ring follows
@@ -38,7 +38,10 @@ found by a test and shown red before green.
    canvas, the Map view and the Studio preview now set it; the settings read-back (case 4) holds them.
 3. **Sigma 4 needs WebGL 2; Sigma 3 ran on WebGL 1** (question 2). The map already needed it (MapLibre 6); the network
    canvas now does too. The spec is silent on the WebGL version the workspace needs.
-4. **Two defects in Sigma 4's packages, worked around and recorded:** `@sigma/node-border` 4.0.0 turns its whole layer
+4. **The colour drift check cannot see an eight-digit hex colour** (`#rrggbbaa`): its pattern takes three or six
+   digits, and its lookahead refuses a seventh. The port first wrote `#00000000` and the check passed; it is now
+   `"transparent"`, but any `#rrggbbaa` in the Glass passes unseen (question 7).
+5. **Two defects in Sigma 4's packages, worked around and recorded:** `@sigma/node-border` 4.0.0 turns its whole layer
    off when its first border's size is 0 (the selected node lost its ring: case 5); Sigma 4.0.6's dashed layer draws a
    length in "pixels" at half that many screen pixels (`DASH_PIXEL_SCALE`). Neither is ours to fix; both are worth an
    upstream report, the owner's to send.
@@ -66,27 +69,34 @@ Records: `WS4b_records/` beside this report (the plant scripts, their logs, the 
 ## The comparison's figures (on this server, against WS4a's Sigma 3 references)
 
 Share of each scene's pixels unlike the reference by more than 16 in any channel; the tolerance is 0.0001 (54 pixels).
-`compare-round2a-all-scenes.log` (`c7a53f8eb` plus the link-width revert) and the two later single-scene runs.
+`compare-final.log`, at `ff41c0b49` with nothing uncommitted, load 9.3; the pictures are `shots/*-actual.png`.
 
 | Scene | Share | Pixels | What differs (the port's own errors fixed first) |
 | --- | --- | --- | --- |
-| links | 0.0186 | 10,036 | dots and dashes antialiased at their ends and phased differently along the link; line edges; labels |
-| links-zoomed-out | 0.0078 | 4,219 | the same, smaller |
-| nodes | 0.0054 | 2,938 | tile edges (SDF), labels |
-| labels | 0.0058 | 3,122 | glyphs (atlas against `fillText`) |
-| hover | 0.0053 | 2,847 | the hover box (Sigma 4's backdrop) and glyphs |
-| selected-node | 0.0028 | 1,517 | the ring's square, glyphs (`compare-round2b`) |
-| selected-link | 0.0043 | 2,348 | link edges, glyphs |
+| links | 0.0222 | 11,997 | dots and dashes antialiased at their ends and phased differently along the link; line edges; labels |
+| links-zoomed-out | 0.0079 | 4,276 | the same, smaller |
+| nodes | 0.0073 | 3,946 | tile edges (SDF), labels |
+| labels | 0.0062 | 3,328 | glyphs (atlas against `fillText`) |
+| hover | 0.0057 | 3,088 | the hover box (Sigma 4's backdrop) and glyphs |
+| selected-node | 0.0033 | 1,765 | the ring's square, glyphs |
+| selected-link | 0.0044 | 2,354 | link edges, glyphs |
 | export | 0.0046 | 2,463 | as the chain scene |
 | communities | 0.0133 | 7,158 | the community links over the labels; bubbles' labels |
-| map | 0.0084 | 5,874 | labels, marker edges (`compare-round2-map.log`) |
+| map | 0.0084 | 5,874 | labels, marker edges |
 
-**The port's own errors, fixed before these figures** (each found from the pictures, not reasoned): nodes five times
-too large (`itemSizesReference`); solid links not drawn (Sigma 4's dashed layer draws nothing with no gap: a plain
-layer under it, its colour transparent for a patterned link); arrowheads half size (Sigma 3's shader doubled its
-ratios); the label 2 px further out (Sigma 4's margin 5, Sigma 3's 3) and snapped to whole pixels; dashes at half
-length; a dotted arrow's head drawn dotted (`solidExtremities: "head"`). One correction was wrong and undone: drawing
-every link at twice its size (9,316 pixels unlike rose to 11,997), recorded in `sigmaPrimitives.ts`.
+**The port's own errors, fixed before these figures** (each found from the pictures or a test, not reasoned): nodes
+five times too large (`itemSizesReference`); solid links not drawn (Sigma 4's dashed layer draws nothing with no gap:
+a plain layer under it, its colour transparent for a patterned link); the label 2 px further out (Sigma 4's margin 5,
+Sigma 3's 3) and snapped to whole pixels; dashes at half length; a dotted arrow's head drawn dotted
+(`solidExtremities: "head"`); links drawn at their size where Sigma 3's programs drew twice it (below).
+
+**A correction I made wrongly and then undid, recorded because the reason matters.** Doubling every link's width
+raised the links scene's count (9,316 to 11,997), so I took the doubling out (`c51272ad8`). `link-style.spec.ts` then
+went red: a declared thickness of 5 read as thin as a plain link. A logged reading (`link-width-probe.log`) gave 4 px at
+the size and 7 at twice it, and Sigma 3's own rectangle program does draw twice the size. The doubling went back
+(`ff41c0b49`). **A count of differing pixels is not a measure of width**, and while every scene is red for Sigma 4's
+own reasons, the count cannot tell a port's error from Sigma 4's look: the functional specs are the judge of the
+port, and the comparison of the look.
 
 ## Questions that are the owner's (not guessed)
 
@@ -120,6 +130,8 @@ every link at twice its size (9,316 pixels unlike rose to 11,997), recorded in `
    function of the camera, at a cost per frame.
 6. **The upstream reports** (node-border's first-border gate; the dashed layer's half pixels). Proposal: (a) the
    owner sends them, with the workarounds' lines (`sigmaPrimitives.ts`) cited; (b) not sent.
+7. **The colour drift check's blind spot.** Proposal: (a) `tools/colour_drift_check.py`'s `_HEX` takes four and
+   eight digits too, with a planted `#rrggbbaa` case shown red first (rule 15), a slice of its own; (b) leave it.
 
 ## The whole suite (on this branch)
 
