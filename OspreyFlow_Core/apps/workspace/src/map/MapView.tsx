@@ -77,6 +77,14 @@ export const MAP_SIGMA_SETTINGS = {
   // The markers are drawn at the fixed size 6 above, which sits under sigma's own
   // label threshold — every plotted place deserves its name.
   labelRenderedSizeThreshold: 5,
+  // Sigma 3's default, which the markers' size 6 has always meant: screen pixels. Sigma 4's default is "positions"
+  // (graph units), which drew each marker over the whole map (WS4b, the comparison's map scene).
+  itemSizesReference: "screen",
+  // `@sigma/layer-maplibre` 4.0.1 frames the graph in the whole world's Mercator box, so a few nearby places need a
+  // camera ratio near 1e-4, and Sigma's own size-by-zoom (size / sqrt(ratio)) drew each marker a hundred times larger.
+  // The local port of 3.0.0 framed the plotted places themselves (a ratio near 1, a marker about 5.4 pixels across
+  // at the fitted view). A marker is its size at every zoom (WS4b; a choice for the owner, in the away report).
+  zoomToSizeRatioFunction: () => 1,
 } as const;
 
 const GEO_BINS_SOURCE_ID = "ospreyflow-geo-bins";
