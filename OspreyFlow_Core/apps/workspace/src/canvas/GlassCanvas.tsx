@@ -11,8 +11,8 @@
 // docstring explains why that is not the `nodeReducer`'s job.
 //
 // **Known simplifications, disclosed rather than silent:**
-// - Edges render as straight lines (`EdgeLineProgram` at a pixel, `EdgeRectangleProgram` wider), with an arrowhead
-//   (`dottedEdgePrograms.ts`) only for an edge type the ontology declares directed.
+// - Edges render as straight lines (Sigma 4's line path, `sigmaPrimitives.ts`), with an arrowhead
+//   only for an edge type the ontology declares directed.
 //   `@sigma/edge-curve`'s curved-parallel-edges at the Neighbourhood/
 //   Link-detail bands (§1.1's table) is installed but not yet wired — a
 //   visual refinement, not a correctness requirement this phase's exit
@@ -80,7 +80,6 @@ import {
   singleFlight,
   linkCaption,
   linkTypeName,
-  withChunkedTextureRefresh,
   expandOnDoubleClick,
   menuRequestForRightClick,
   previewCountFrom,
@@ -90,13 +89,19 @@ import {
   type ScreenSegment,
   describeEmptyExpansion,
 } from "@ospreyflow/glass-shared";
-import { createNodeBorderProgram } from "@sigma/node-border";
-import { createNodeImageProgram } from "@sigma/node-image";
 import type { StoreApi } from "zustand/vanilla";
 import { useStore } from "zustand/react";
-import { EdgeLineProgram, EdgeRectangleProgram, NodeCircleProgram, createNodeCompoundProgram } from "sigma/rendering";
-import { animateNodes, graphExtent } from "sigma/utils";
-import Sigma from "sigma";
+import { animateNodes } from "sigma/utils";
+import Sigma, { DEFAULT_STYLES } from "sigma";
+import {
+  displayForEdgeProgram,
+  displayForNodeProgram,
+  GLASS_PRIMITIVES,
+  GLASS_SIGMA_SETTINGS,
+  NODE_SHAPE,
+  type NodeProgramName,
+} from "./sigmaPrimitives";
+import { drawnText, glassLabelStyles, labelFontFor, labelPlacement } from "./labelStyle";
 import { markRenderer } from "./canvasMarks";
 import {
   useId,
@@ -144,13 +149,6 @@ import {
 } from "../design/primitives/RadialMenu";
 import { attachCommunityLinkLayer, type CommunityLinkState } from "./communityLinkLayer";
 import { latestOnly, workerAssign } from "./communityAssigner";
-import {
-  DashedArrowProgram,
-  DashedEdgeProgram,
-  DottedArrowProgram,
-  DottedEdgeProgram,
-  SolidArrowProgram,
-} from "./dottedEdgePrograms";
 import { CanvasLegend, type LegendValueIcon } from "./CanvasLegend";
 import { ZoomControls } from "./ZoomControls";
 
@@ -172,7 +170,6 @@ import { CommunityBoxOverlay } from "./CommunityBoxOverlay";
 import { DegreeMarkOverlay } from "./DegreeMarkOverlay";
 import { JudgementBadgeOverlay, type NodeBadge } from "./JudgementBadgeOverlay";
 import { AlertBadgeOverlay } from "../reports/alertBadges";
-import { drawHoveredNode, drawNodeLabel, labelColoursFor } from "./labelStyle";
 import { labelIsLiteral, NODE_LABEL_FONT, NODE_LABEL_SIZE } from "./nodeLabel";
 import { getLabelChoices, onLabelChoicesChange } from "./labelChoices";
 import { LabelsMenu } from "./LabelsMenu";
@@ -201,49 +198,29 @@ import { PathfinderOverlay } from "./PathfinderOverlay";
 import { PathfinderErrorOverlay } from "./PathfinderErrorOverlay";
 import { ActionErrorOverlay } from "./ActionErrorOverlay";
 
-const NODE_PROGRAM = createNodeCompoundProgram<
-  WorkingSetNodeAttributes,
-  WorkingSetEdgeAttributes
->([
-  // A finished texture refreshes the nodes a share per frame, not the whole graph in one task
-  // (`chunkedTextureRefresh.ts` has the measured reason).
-  withChunkedTextureRefresh(
-    createNodeImageProgram<WorkingSetNodeAttributes, WorkingSetEdgeAttributes>({
-      keepWithinCircle: false,
-      drawingMode: "background",
-      padding: 0,
-    }),
-  ),
-  createNodeBorderProgram<WorkingSetNodeAttributes, WorkingSetEdgeAttributes>({
-    borders: [
-      // Resolution-cluster ring (Phase 6a Stage 2) drawn first/innermost, so the interaction-state
-      // ring below it — on-path/selected/hover, which changes far more often — stays the outer,
-      // more prominent one. Independent attribute channel: a clustered node can be selected too.
-      {
-        color: { attribute: "clusterBorderColor" },
-        size: {
-          attribute: "clusterBorderSize",
-          defaultValue: 0,
-          mode: "pixels",
-        },
-      },
-      {
-        color: { attribute: "borderColor" },
-        size: { attribute: "borderSize", defaultValue: 0, mode: "pixels" },
-      },
-      // A selected node's own rings (owner, 4 October 2026: selection was not seen): a brass ring
-      // and a dark gap, shares of the node's radius, on a node the reducer draws larger.
-      {
-        color: { attribute: "selectionRingColor" },
-        size: { attribute: "selectionRingSize", defaultValue: 0, mode: "relative" },
-      },
-      {
-        color: { attribute: "selectionGapColor" },
-        size: { attribute: "selectionGapSize", defaultValue: 0, mode: "relative" },
-      },
-    ],
-  }),
-]);
+/** The graph's own extent, which a fit frames (Sigma 3's `graphExtent`, which Sigma 4's utilities no longer carry). */
+function graphExtent(graph: {
+  order: number;
+  forEachNode(callback: (node: string, attrs: { x?: number; y?: number }) => void): void;
+}): {
+  x: [number, number];
+  y: [number, number];
+} {
+  if (!graph.order) return { x: [0, 1], y: [0, 1] };
+  let xMin = Infinity;
+  let xMax = -Infinity;
+  let yMin = Infinity;
+  let yMax = -Infinity;
+  graph.forEachNode((_node, attrs) => {
+    const x = attrs.x as number;
+    const y = attrs.y as number;
+    if (x < xMin) xMin = x;
+    if (x > xMax) xMax = x;
+    if (y < yMin) yMin = y;
+    if (y > yMax) yMax = y;
+  });
+  return { x: [xMin, xMax], y: [yMin, yMax] };
+}
 
 function seededScatter(nodeId: string): { x: number; y: number } {
   // A cheap, deterministic hash — the same id always lands at the same
@@ -1152,7 +1129,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
       if (!sigma || graph.order === 0) return;
       sigma.setCustomBBox(graphExtent(graph));
       sigma.refresh();
-      redrawWhenCameraStops(sigma, sigma.getCamera().animatedReset({ duration: prefersReducedMotion() ? 0 : 300 }));
+      redrawWhenCameraStops(sigma, sigma.getCamera().reset({ duration: prefersReducedMotion() ? 0 : 300 }));
     };
     const zoomBy = (direction: "in" | "out") => {
       const sigma = sigmaRef.current;
@@ -1161,8 +1138,8 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
       redrawWhenCameraStops(
         sigma,
         direction === "in"
-          ? camera.animatedZoom({ duration: prefersReducedMotion() ? 0 : 200 })
-          : camera.animatedUnzoom({ duration: prefersReducedMotion() ? 0 : 200 }),
+          ? camera.zoomIn({ duration: prefersReducedMotion() ? 0 : 200 })
+          : camera.zoomOut({ duration: prefersReducedMotion() ? 0 : 200 }),
       );
     };
     // The legend's rows: each type in view and how many. Worked out again when the working set changes.
@@ -1322,11 +1299,8 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           graph.mergeNodeAttributes(nodeId, { clusterBorderColor: palette.borderSubtle });
         }
       });
-      sigmaRef.current?.setSettings({
-        ...labelColoursFor(palette),
-        defaultDrawNodeHover: drawHoveredNode(palette),
-        defaultDrawNodeLabel: drawNodeLabel(palette),
-      });
+      // The labels' and hover box's colours are functions of the theme in force (`glassLabelStyles`): a refresh
+      // works them out again.
       sigmaRef.current?.refresh();
     };
     useEffect(() => onThemeChange(() => redrawForThemeRef.current()), []);
@@ -1559,7 +1533,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           if (fitView) {
             sigma.setCustomBBox(graphExtent(graph));
             sigma.refresh();
-            redrawWhenCameraStops(sigma, sigma.getCamera().animatedReset({ duration: prefersReducedMotion() ? 0 : 420 }));
+            redrawWhenCameraStops(sigma, sigma.getCamera().reset({ duration: prefersReducedMotion() ? 0 : 420 }));
           } else if (sigma.getCustomBBox() === null) {
             sigma.setCustomBBox(graphExtent(graph));
             sigma.refresh();
@@ -1691,69 +1665,72 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
       // eslint-disable-next-line prefer-const -- must exist (as `undefined`) before `new Sigma(...)` runs; a `const` at the single later assignment would reintroduce the TDZ bug above.
       let currentSigma:
         Sigma<WorkingSetNodeAttributes, WorkingSetEdgeAttributes> | undefined;
+      // Which side of its node a label goes (`labelPlacement`): measured in the label's own face at its size, against
+      // the canvas's width, where the node is drawn now. Sigma 3 decided it in its label-drawing function each frame;
+      // Sigma 4 draws labels itself, so it is decided here, each time the reducers run.
+      const measure = document.createElement("canvas").getContext("2d");
+      const labelSideOf = (nodeId: string, size: number, text: string, literal: boolean): "right" | "left" => {
+        if (!currentSigma || !measure || text === "") return "right";
+        measure.font = `normal ${NODE_LABEL_SIZE}px ${labelFontFor(literal)}`;
+        const at = currentSigma.graphToViewport({
+          x: graph.getNodeAttribute(nodeId, "x") ?? 0,
+          y: graph.getNodeAttribute(nodeId, "y") ?? 0,
+        });
+        return labelPlacement({
+          x: at.x,
+          size,
+          textWidth: measure.measureText(text).width,
+          canvasWidth: currentSigma.getDimensions().width,
+        });
+      };
       const sigma = new Sigma<
         WorkingSetNodeAttributes,
         WorkingSetEdgeAttributes
       >(graph, sigmaContainerRef.current, {
-        // The toolbar above and the selection bar below sit over the canvas: fitting with Sigma's
-        // 30px framed the outermost nodes under them (found live, 11 October 2026).
-        stagePadding: 80,
-        defaultNodeType: "glass-node",
-        // ADR-119: on a large working set zoomed out, an ordinary node is a plain dot in its type's
-        // colour (Sigma's circle program); one that needs its full drawing keeps the picture program.
-        nodeProgramClasses: { "glass-node": NODE_PROGRAM, "glass-dot": NodeCircleProgram },
-        defaultEdgeType: "glass-edge",
-        edgeProgramClasses: {
-          // ADR-097 step 2: a plain link wider than a pixel is drawn by the program that honours width
-          // (`edgeProgramFor`), so its weight shows; arrowheads are larger.
-          "glass-edge": EdgeLineProgram,
-          "glass-arrow": SolidArrowProgram,
-          // ADR-081: a solid type that declares a thickness (the line program is one pixel wide
-          // whatever the size), and the two dotted lines a probabilistic type is always drawn with.
-          "glass-edge-thick": EdgeRectangleProgram,
-          "glass-edge-dotted": DottedEdgeProgram,
-          "glass-arrow-dotted": DottedArrowProgram,
-          "glass-edge-dashed": DashedEdgeProgram,
-          "glass-arrow-dashed": DashedArrowProgram,
+        // Sigma 4 (slice WS4b) draws with one node program and one link program, composed of the shapes, layers and
+        // patterns `sigmaPrimitives.ts` declares; each node and link picks among them by what the reducers return.
+        primitives: GLASS_PRIMITIVES,
+        // Sigma's own styles (positions, hover, hiding) first, then the theme's labels and hover box (ADR-070), which
+        // are functions of the theme in force: a change of theme is a refresh.
+        styles: {
+          nodes: [DEFAULT_STYLES.nodes, glassLabelStyles(activePalette).nodes],
+          edges: [DEFAULT_STYLES.edges, glassLabelStyles(activePalette).edges],
         },
-        // Sigma's own `addNode`/`updateNode`: "this function must return a
-        // total object and won't be merged" with the raw graph attributes —
-        // a reducer's return *replaces* them entirely for every downstream
-        // consumer, including `@sigma/node-image`/`@sigma/node-border`'s own
-        // `data[imageAttribute]`/`data["borderColor"]` reads. So `...data`
-        // (the raw attributes, shallow-copied by Sigma before calling this)
-        // must be spread through first — only the frame-computed fields
-        // actually need to *override* anything. Discovered by an empty
-        // canvas: omitting this leaves every custom-program attribute
-        // `undefined`, silently, not by reasoning about the library's
-        // source ahead of time.
-        nodeReducer: (nodeId, data) => {
+        nodeReducer: (nodeId, data, attrs) => {
           const ratio = currentSigma?.getCamera().ratio ?? 1;
-          const frame = computeNodeFrameAttributes(data.data, {
+          const frame = computeNodeFrameAttributes(attrs.data, {
             cameraRatio: ratio,
             degree: graph.degree(nodeId),
             viewNodeCount: graph.order,
-            emphasised: data.emphasised === true,
+            emphasised: attrs.emphasised === true,
           });
+          const literal =
+            frame.label !== "" &&
+            labelIsLiteral(attrs.data, (type) => ontology.identifiersFor(type), getLabelChoices());
+          const size = attrs.selected === true ? frame.size * SELECTED_SCALE : frame.size;
+          const program: NodeProgramName =
+            drawsNodeDots(zoomBandForRatio(ratio), graph.order) &&
+            attrs.emphasised !== true &&
+            !((attrs.clusterBorderSize ?? 0) > 0)
+              ? "glass-dot"
+              : "glass-node";
           const drawn = {
+            // Sigma 4's display data (styles, then each program variable read from the attributes) first, then the
+            // frame's own: Sigma 4 hands the reducer its display data and the raw attributes apart (Sigma 3 handed one
+            // copy of the attributes, which the reducer had to spread through: see the history of this comment).
             ...data,
-            ...frame,
+            size,
+            label: drawnText(frame.label),
             // ADR-115 Amendment 1: no icon or picture until the node is drawn large enough to read it.
-            ...(frame.iconsShown ? {} : { image: data.imagePlain }),
-            ...(data.emphasised === true ? { forceLabel: true } : {}),
-            ...(data.selected === true ? { size: frame.size * SELECTED_SCALE } : {}),
-            labelLiteral:
-              frame.label !== "" &&
-              labelIsLiteral(data.data, (type) => ontology.identifiersFor(type), getLabelChoices()),
+            ...(frame.iconsShown ? {} : { image: attrs.imagePlain }),
+            // ADR-097 step 2: `--fs-11`, mono for a literal value, cut in the middle, kept on the canvas.
+            labelFont: labelFontFor(literal),
+            labelPosition: labelSideOf(nodeId, size, drawnText(frame.label), literal),
+            ...(attrs.emphasised === true ? { labelVisibility: "visible" as const } : {}),
             // ADR-119: a dot, unless the node is selected, under the pointer or on a found path
             // (`emphasised`), or carries a resolution-cluster ring — the rings are the picture
             // program's, and those are the nodes an analyst is looking at.
-            type:
-              drawsNodeDots(zoomBandForRatio(ratio), graph.order) &&
-              data.emphasised !== true &&
-              !((data.clusterBorderSize ?? 0) > 0)
-                ? "glass-dot"
-                : "glass-node",
+            ...displayForNodeProgram(program),
           };
           const folded = foldedViewRef.current;
           if (!folded) return drawn;
@@ -1764,11 +1741,11 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
             return {
               ...drawn,
               size: Math.min(40, (frame.size || 6) * (1 + Math.log2(group.count) / 1.5)),
-              label: group.label,
-              forceLabel: true,
+              label: drawnText(group.label),
+              labelVisibility: "visible" as const,
               borderColor: activePalette().borderStrong,
               borderSize: 0.3,
-              type: "glass-node",
+              ...displayForNodeProgram("glass-node"),
             };
           }
           // The other members sit at the group's centre (their stored position was moved there), too
@@ -1776,30 +1753,30 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           if (folded.hidden.has(nodeId)) return { ...drawn, size: 0.1, label: "" };
           return drawn;
         },
-        edgeReducer: (edgeId, data) => {
+        edgeReducer: (edgeId, data, raw) => {
           const ratio = currentSigma?.getCamera().ratio ?? 1;
           // ADR-119: a link standing in a link between communities is not drawn, and nothing else
           // about how it looks is worked out (a large working set has a quarter of a million).
-          if (!drawnByItselfRef.current(edgeId, ratio)) return { ...data, hidden: true };
+          if (!drawnByItselfRef.current(edgeId, ratio)) return { ...data, visibility: "hidden" as const };
           const hoveredNode = hoveredRef.current;
           const caption = () => {
             const source = graph.source(edgeId);
             return linkCaption(
-              typeNameOf(data.data.type),
-              data.data.occurrences ?? 1,
+              typeNameOf(raw.data.type),
+              raw.data.occurrences ?? 1,
               eventsNoun(
-                data.data.type,
+                raw.data.type,
                 graph.hasNode(source) ? graph.getNodeAttribute(source, "data") : undefined,
               ),
             );
           };
-          const attrs = computeEdgeAttributes(data.data, {
+          const attrs = computeEdgeAttributes(raw.data, {
             caption,
             cameraRatio: ratio,
             strengthFilterFloor: 0,
-            onPath: data.onPath ?? false,
+            onPath: raw.onPath ?? false,
             viewEdgeCount: graph.size,
-            declared: declaredFor(data.data.type, edgeTypesRef.current),
+            declared: declaredFor(raw.data.type, edgeTypesRef.current),
             dimmed: dimmedEdgeIdsRef.current.has(edgeId),
             touchesHoveredNode:
               hoveredNode !== null &&
@@ -1823,12 +1800,14 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
               ? { color: activePalette().borderSubtle, size: Math.min(attrs.size, 0.5) }
               : {}),
             // A hidden link is not drawn; the selected one is thicker, brass, and always labelled.
-            hidden:
-              attrs.hidden ||
+            visibility:
+              (attrs.hidden ||
               hiddenEdgesRef.current.has(edgeId) ||
-              hiddenLinkTypesRef.current.has(data.data.type) ||
+              hiddenLinkTypesRef.current.has(raw.data.type) ||
               (foldedViewRef.current?.hidesLink(graph.source(edgeId), graph.target(edgeId)) ??
-                false),
+                false))
+                ? ("hidden" as const)
+                : ("visible" as const),
             ...(isSelected
               ? {
                   size: Math.max(attrs.size * 2, 4),
@@ -1836,31 +1815,19 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
                   label: caption(),
                 }
               : {}),
-            type: edgeProgramFor(
-              data.data.type,
+            ...displayForEdgeProgram(edgeProgramFor(
+              raw.data.type,
               edgeTypesRef.current,
-              data.data.basis,
-              data.data.provenance?.state,
+              raw.data.basis,
+              raw.data.provenance?.state,
               isSelected ? Math.max(attrs.size * 2, 4) : attrs.size,
-              Boolean(data.data.provenance?.drawn),
-            ),
+              Boolean(raw.data.provenance?.drawn),
+            )),
           };
         },
-        hideEdgesOnMove: true, // §1.1: "buys the frame budget at 250,000 edges"
-        renderLabels: true,
-        // Sigma's own label colour is black and its hover box white: unreadable on the dark canvas.
-        // `redrawForThemeRef` sets these again when the theme changes.
-        ...labelColoursFor(activePalette()),
-        defaultDrawNodeHover: drawHoveredNode(activePalette()),
-        // ADR-097 step 2: `--fs-12`, mono for a literal value, cut in the middle, kept on the canvas.
-        defaultDrawNodeLabel: drawNodeLabel(activePalette()),
-        labelSize: NODE_LABEL_SIZE,
-        labelFont: NODE_LABEL_FONT,
-        // Edge labels were worked out (`computeEdgeAttributes`) but never drawn until this was
-        // switched on. They appear only at the closest zoom, or beside the node under the pointer.
-        renderEdgeLabels: true,
-        labelRenderedSizeThreshold: 0,
-        enableEdgeEvents: true, // needed for edge inspection (hover/click)
+        // Sigma 4 reads its settings here and ignores them at the top level of the options without a word (GG2a's
+        // finding): `sigmaSettings.test.ts` reads each one back from the live renderer (WS4b, draft question 5).
+        settings: GLASS_SIGMA_SETTINGS,
       });
       currentSigma = sigma;
       sigmaRef.current = sigma;
@@ -2025,7 +1992,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         const near = nodeWithinReach(
           graph.reduceNodes<{ id: string; x: number; y: number; size: number }[]>((reach, id, attrs) => {
             const shown = sigma.getNodeDisplayData(id);
-            if (shown?.hidden) return reach;
+            if (shown?.visibility === "hidden") return reach;
             const at = sigma.graphToViewport({ x: attrs.x ?? 0, y: attrs.y ?? 0 });
             reach.push({ id, x: at.x, y: at.y, size: sigma.scaleSize(shown?.size ?? 0) });
             return reach;
@@ -2204,12 +2171,12 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         linkDrawn: (edgeId: string) => {
           const sigma = sigmaRef.current;
           if (!sigma || !graph.hasEdge(edgeId)) return null;
-          return !(sigma.getEdgeDisplayData(edgeId)?.hidden ?? false);
+          return sigma.getEdgeDisplayData(edgeId)?.visibility !== "hidden";
         },
         nodeDrawnAs: (nodeId: string) => {
           const sigma = sigmaRef.current;
           if (!sigma || !graph.hasNode(nodeId)) return null;
-          return sigma.getNodeDisplayData(nodeId)?.type === "glass-dot" ? "dot" : "full";
+          return sigma.getNodeDisplayData(nodeId)?.shape === NODE_SHAPE.dot ? "dot" : "full";
         },
         cameraState: () => {
           const sigma = sigmaRef.current;

@@ -8,8 +8,10 @@
 //                                    until WS4a waited for Sigma 3's nodes canvas to appear);
 //                         "drawn"    the renderer has finished drawing at least one frame.
 //                       Absent while no renderer is mounted (before the first, and after it is taken down).
-//   data-canvas-layer   on each canvas the renderer draws on: "links", "link-labels", "nodes", "labels", "hovers",
-//                       "hover-nodes", "pointer", and the canvas's own "community-links" (ADR-119).
+//   data-canvas-layer   on each layer the renderer draws on. On Sigma 4 (slice WS4b): "stage", the one WebGL canvas
+//                       that draws links, nodes, labels and the hover box together (Sigma 3 drew each on a canvas of
+//                       its own: "links", "link-labels", "nodes", "labels", "hovers", "hover-nodes"); "pointer", the
+//                       layer that takes the pointer; and the canvas's own "community-links" (ADR-119).
 //
 // `OspreyFlow_Build/tests/glass_trees/test_no_sigma_class_names_in_the_workspace.py` fails on any `sigma-` class name
 // left in the workspace, so nothing finds the canvas any other way.
@@ -20,23 +22,20 @@ export const CANVAS_LAYER = "data-canvas-layer";
 
 export type CanvasState = "mounted" | "drawn";
 
-/** Sigma 3's names for its layers (the `id` each canvas was made with), as the canvas names them. */
+/** Sigma's names for its layers (the `id` each was made with), as the canvas names them. */
 const LAYER_NAMES: Readonly<Record<string, string>> = {
-  edges: "links",
-  edgeLabels: "link-labels",
-  nodes: "nodes",
-  labels: "labels",
-  hovers: "hovers",
-  hoverNodes: "hover-nodes",
+  stage: "stage",
   mouse: "pointer",
   communityLinks: "community-links",
 };
 
-/** Names every canvas the renderer draws on now. Run again after a layer is added (`createCanvas`). */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any graph's renderer: only its canvases are read
-export function markLayers(sigma: Sigma<any, any, any>): void {
-  for (const [id, canvas] of Object.entries(sigma.getCanvases())) {
-    canvas.setAttribute(CANVAS_LAYER, LAYER_NAMES[id] ?? id);
+/** Names every layer the renderer draws on now: its stage, its pointer layer, and each of `extra` (the layers the
+ * canvas adds with `createCanvas`, by the id each was made with). Run again after a layer is added. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any graph's renderer: only its layers are read
+export function markLayers(sigma: Sigma<any, any, any>, extra: Readonly<Record<string, HTMLElement>> = {}): void {
+  const layers: Record<string, HTMLElement> = { stage: sigma.getStageCanvas(), mouse: sigma.getMouseLayer(), ...extra };
+  for (const [id, element] of Object.entries(layers)) {
+    element.setAttribute(CANVAS_LAYER, LAYER_NAMES[id] ?? id);
   }
 }
 

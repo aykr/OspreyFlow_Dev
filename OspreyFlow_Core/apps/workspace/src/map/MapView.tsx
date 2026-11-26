@@ -25,7 +25,11 @@
 // distinct gap (absent vs. dimmed for an unplaceable node) remains open,
 // named here so it is not mistaken for finished.
 // ADR-086 Amendment 1: the library's layer, kept here with its y no longer tied to the box's height.
-import bindMaplibreLayer from "./sigmaMaplibreLayer";
+// `@sigma/layer-maplibre` 4.0.1 (slice WS4b; ADR-152 decision 9; draft question 4(a)), in place of the local port of
+// 3.0.0 that ADR-086 Amendment 1 kept: 4.0.1 flips y by a constant (the port's first change) and frames the graph in a
+// fixed Mercator box, so a node's place no longer depends on the size of the map. It fixes pitch at 0 and turns
+// rotation off itself, as the port did.
+import bindMaplibreLayer from "@sigma/layer-maplibre";
 import Graph from "graphology";
 // 6.x is ESM only and has no default export (its 6.0.0 release notes).
 import * as maplibregl from "maplibre-gl";
@@ -36,7 +40,7 @@ import type {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol as PMTilesProtocol } from "pmtiles";
-import Sigma from "sigma";
+import Sigma, { DEFAULT_STYLES } from "sigma";
 import { useEffect, useRef, useState } from "react";
 
 import type {
@@ -67,6 +71,13 @@ import { glyphsServed, resolveBundledStyle, resolvePmtilesSourceUrl } from "./st
 
 // Before any map is made (ADR-014 Amendment 2): the worker is the Glass's own file.
 selfHostMaplibreWorker();
+
+/** Every setting the Map view gives Sigma (`sigmaSettings.test.ts` reads each back from a live renderer). */
+export const MAP_SIGMA_SETTINGS = {
+  // The markers are drawn at the fixed size 6 above, which sits under sigma's own
+  // label threshold — every plotted place deserves its name.
+  labelRenderedSizeThreshold: 5,
+} as const;
 
 const GEO_BINS_SOURCE_ID = "ospreyflow-geo-bins";
 const GEO_BINS_LAYER_ID = "ospreyflow-geo-bins-heat";
@@ -341,12 +352,16 @@ export function MapView({
       const sigma =
         start.kind === "fit"
           ? new Sigma<MapNodeAttributes, MapEdgeAttributes>(mapGraph, containerRef.current, {
-              defaultNodeColor: overlay.marker,
-              defaultEdgeColor: overlay.link,
-              labelColor: { color: overlay.label },
-              // The markers are drawn at the fixed size 6 above, which sits under sigma's own
-              // label threshold — every plotted place deserves its name.
-              labelRenderedSizeThreshold: 5,
+              // Sigma 4 takes colours as styles (Sigma 3 took `defaultNodeColor` and the like as settings).
+              styles: {
+                nodes: [
+                  DEFAULT_STYLES.nodes,
+                  { color: { attribute: "color", defaultValue: overlay.marker }, labelColor: overlay.label },
+                ],
+                edges: [DEFAULT_STYLES.edges, { color: { attribute: "color", defaultValue: overlay.link } }],
+              },
+              // Sigma 4 reads its settings here only (GG2a's finding; `sigmaSettings.test.ts`).
+              settings: MAP_SIGMA_SETTINGS,
             })
           : null;
       sigma?.on("clickNode", ({ node }) => onNodeClickRef.current?.(node));

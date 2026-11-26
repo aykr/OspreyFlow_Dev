@@ -10,7 +10,7 @@
 // `OntologyRegistry`'s own channel, so an `Endpoint` here reads as the same
 // `Endpoint` the Glass renders once this recipe runs.
 import Graph from "graphology";
-import Sigma from "sigma";
+import Sigma, { DEFAULT_STYLES } from "sigma";
 import { useEffect, useRef, useState } from "react";
 
 import type { OntologySchema, RowTemplate } from "../../../../../packages/schemas/generated";
@@ -33,6 +33,9 @@ export interface MapCanvasProps {
   /** Handed the Sigma instance once made; for a harness that reads where a node is drawn. */
   onReady?: (sigma: Sigma) => void;
 }
+
+/** Every setting the Studio's graph preview gives Sigma (`sigmaSettings.test.ts` reads each back from a live renderer). */
+export const STUDIO_PREVIEW_SIGMA_SETTINGS = { renderLabels: true } as const;
 
 export function MapCanvas({
   template,
@@ -67,12 +70,25 @@ export function MapCanvas({
 
   useEffect(() => {
     if (!containerRef.current) return;
-    const colours = mapCanvasColours(activePalette());
+    // Sigma 4 (slice WS4b) takes colours as styles, worked out again at each refresh, so each reads the theme in force
+    // (ADR-070): the theme effect below refreshes. Its settings go in `settings`, where Sigma 4 reads them
+    // (`sigmaSettings.test.ts`).
+    const colours = () => mapCanvasColours(activePalette());
     const sigma = new Sigma(graphRef.current, containerRef.current, {
-      renderLabels: true,
-      labelColor: { color: colours.label },
-      defaultNodeColor: colours.edge,
-      defaultEdgeColor: colours.edge,
+      styles: {
+        nodes: [
+          DEFAULT_STYLES.nodes,
+          {
+            color: (attributes) => (typeof attributes.color === "string" ? attributes.color : colours().edge),
+            labelColor: () => colours().label,
+          },
+        ],
+        edges: [
+          DEFAULT_STYLES.edges,
+          { color: (attributes) => (typeof attributes.color === "string" ? attributes.color : colours().edge) },
+        ],
+      },
+      settings: STUDIO_PREVIEW_SIGMA_SETTINGS,
     });
     sigmaRef.current = sigma;
     onReady?.(sigma);
@@ -96,7 +112,6 @@ export function MapCanvas({
 
   useEffect(() => {
     const palette = activePalette();
-    sigmaRef.current?.setSetting("labelColor", { color: mapCanvasColours(palette).label });
     syncTemplateGraph(graphRef.current, template, ontology, selection, linkFromRef, palette);
     sigmaRef.current?.refresh();
   }, [template, ontology, selection, linkFromRef, themeVersion]);

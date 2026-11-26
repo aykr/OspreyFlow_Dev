@@ -5,6 +5,8 @@
 // community's centre is worked out again only when a node has moved or the communities changed.
 import type Sigma from "sigma";
 
+import { markLayers } from "./canvasMarks";
+
 import { activePalette, communityLinkWidth, type CommunityLink } from "@ospreyflow/glass-shared";
 
 const LAYER = "communityLinks";
@@ -26,11 +28,13 @@ interface Graphish {
 /** Puts the layer on `sigma` and returns what takes it off again. `state` is read at every draw. */
 export function attachCommunityLinkLayer(sigma: Sigma, state: () => CommunityLinkState): () => void {
   // Sigma gives a canvas it makes only `position: absolute`; this one covers the stage and lets the
-  // pointer through to the nodes and the stage beneath.
+  // pointer through to the nodes and the stage beneath. Sigma 3 put it between its nodes canvas and its labels
+  // canvas; Sigma 4 draws nodes and labels on one stage (slice WS4b), so it is over the stage, labels included.
   const canvas = sigma.createCanvas(LAYER, {
-    beforeLayer: "labels",
+    afterLayer: "stage",
     style: { top: "0", left: "0", width: "100%", height: "100%", pointerEvents: "none" },
   });
+  markLayers(sigma, { [LAYER]: canvas });
   const graph = sigma.getGraph() as unknown as Graphish;
 
   let centres: Map<number, { x: number; y: number }> | null = null;
