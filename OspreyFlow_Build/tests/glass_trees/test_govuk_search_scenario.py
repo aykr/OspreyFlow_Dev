@@ -28,9 +28,9 @@ fixture Conduit in step:
   or SP12 not citing the list of PL8's panels                        -> `test_the_scenario_is_true_of_pl8s_panels`
 * the page naming a record by another list of properties than the
   React canvas, or paging by another size than the React results    -> `test_the_page_names_and_pages_as_the_react_results_do`
-* the fixture Conduit refusing other words, another depth or another
-  length than the real route, or the route changed in what it checks
-  and audits                                                         -> `test_the_fixture_refuses_what_the_real_route_refuses`
+* the fixture Conduit refusing other words, another depth, length or
+  number of datasets than the real route, or the route changed in what
+  it checks and audits                                                         -> `test_the_fixture_refuses_what_the_real_route_refuses`
 
 The models and the route are read from their source by `ast` and by their own text, so a field added to the route's answer fails this
 test until the page draws it or the scenario names it as left out. Nothing here imports the Conduit or touches a store.
@@ -473,6 +473,11 @@ def fixture_problems(data: dict[str, Any]) -> list[str]:
     for label, real, ours in (
         ("depth", constant(data["index_query"], r"^MAX_DEPTH = (\d+)$"), constant(fixture, r"^export const MAX_DEPTH = (\d+);$")),
         ("longest query", constant(data["schema"], r"^MAX_QUERY_CHARS = (\d+)$"), constant(fixture, r"^export const MAX_QUERY_CHARS = (\d+);$")),
+        (
+            "most datasets",
+            constant(data["schema"], r"^    datasets: list\[str\] \| None = Field\(default=None, max_length=(\d+)\)$"),
+            constant(fixture, r"^export const MAX_DATASETS = (\d+);$"),
+        ),
     ):
         if real is None or real != ours:
             found.append(f"the fixture's {label} is {ours}, the route's is {real}")
@@ -682,6 +687,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the missing panel left unsaid", _in_section("PL8 has no `search` panel", "PL8 has a panel"), prose_problems, "no search panel"),
     ("the route's depth changed", _replace("index_query", "MAX_DEPTH = 1000", "MAX_DEPTH = 500"), fixture_problems, "fixture's depth"),
     ("the route's longest query changed", _replace("schema", "MAX_QUERY_CHARS = 200", "MAX_QUERY_CHARS = 400"), fixture_problems, "longest query"),
+    ("the route's most datasets changed", _replace("schema", "Field(default=None, max_length=200)", "Field(default=None, max_length=500)"), fixture_problems, "most datasets"),
     ("the service's words changed", _replace("service", '"the date filter ends before it starts"', '"the dates are the wrong way round"'), fixture_problems, "no longer say"),
     (
         "a fourth refusal in the service",

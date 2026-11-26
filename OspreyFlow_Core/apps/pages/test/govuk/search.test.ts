@@ -216,6 +216,9 @@ const calls = (c: SearchConduit): string[] => c.calls.map((call) => `${call.meth
 const searchCall = (id: string): string => `POST /v1/investigations/${encodeURIComponent(id)}/search`;
 const sentTo = (c: SearchConduit): unknown => JSON.parse(c.calls[0]?.body ?? "null") as unknown;
 
+/** `n` datasets that are no case's, as an address would name them. The route's model takes at most 200 (`SearchFilters.datasets`). */
+const manyDatasets = (n: number): string[] => Array.from({ length: n }, (_, i) => `ds-many-${String(i + 1).padStart(3, "0")}`);
+
 async function closedAddress(): Promise<string> {
   const server = createServer();
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -864,6 +867,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       { params: { q: "kestrel", to: "2026-13-01" }, message: "Enter the To date as year, month and day, for example 2026-11-30", field: "search-to" },
       { params: { q: "kestrel", from: "2026-02-01", to: "2026-01-01" }, message: "The date filter ends before it starts", field: "search-from" },
       { params: { q: "kestrel", dataset: "ds-not-the-cases" }, message: "A chosen dataset is not one of this case's datasets. Untick it and search again.", field: "search-datasets" },
+      { params: { q: "kestrel", dataset: manyDatasets(201) }, message: "Choose fewer datasets", field: "search-datasets" },
       { params: { q: "kestrel", page: "51" }, message: "Results are listed 1000 deep at most; narrow the search to see further", field: "search-words" },
       { params: { q: "kestrel", page: "zz" }, message: "That page of results cannot be asked for", field: "search-words" },
       { params: { q: "kestrel", page: "0" }, message: "That page of results cannot be asked for", field: "search-words" },
@@ -877,7 +881,12 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       expect(wordsKept(res.text), message).toBe(params["q"]);
       for (const name of ["from", "to"]) expect(named(res.text, name)[0]?.value, message).toBe(params[name] ?? "");
       if (typeof params["group"] === "string") expect(optionsOf(res.text, "group").filter((o) => o.checked).map((o) => o.value), message).toEqual([params["group"]]);
-      if (typeof params["dataset"] === "string") expect(optionsOf(res.text, "dataset").filter((o) => o.checked).map((o) => o.value), message).toEqual([params["dataset"]]);
+      if (params["dataset"] !== undefined) {
+        const asked = [params["dataset"]].flat();
+        expect(optionsOf(res.text, "dataset").filter((o) => o.checked).map((o) => o.value), message).toEqual(asked);
+        // Every one chosen goes to the route, which does the refusing: the page cuts no list to fit (rule 2).
+        expect((sentTo(w.conduit) as { filters: { datasets: string[] } }).filters.datasets, message).toEqual(asked);
+      }
       expect(callProblems(calls(w.conduit), [searchCall("c-harbour")]), message).toEqual([]);
       // The route's words that would name an identifier are not passed on.
       expect(mainText(res.text), message).not.toContain(NOT_A_DATASET);
@@ -886,13 +895,25 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     // The route's own strings are what the page was written against.
     expect(TOO_DEEP).toContain("1000 deep");
     expect(DATES_BACKWARDS).toBe("the date filter ends before it starts");
-    // A 422 of a shape the page does not know is still said as a refusal.
-    for (const body of [{ detail: "something new about nd-secret-9" }, { detail: [{ type: "new", loc: ["body", "new"] }] }, { detail: [] }, "not json"]) {
+    // A 422 of a shape the page does not know is still said as a refusal; one about the words that is neither too short nor too long
+    // is said of the words.
+    const unknownRefusal = "The search was refused. Check the words and the filters, then search again.";
+    const shapes: { body: unknown; message: string }[] = [
+      { body: { detail: "something new about nd-secret-9" }, message: unknownRefusal },
+      { body: { detail: [{ type: "new", loc: ["body", "new"] }] }, message: unknownRefusal },
+      { body: { detail: [] }, message: unknownRefusal },
+      { body: "not json", message: unknownRefusal },
+      { body: { detail: [{ type: "string_unicode", loc: ["body", "query"], msg: "nd-secret-9" }] }, message: "The words to search for were refused" },
+    ];
+    for (const { body, message } of shapes) {
       const res = await getAs(await world({ answer: { status: 422, body } }), pageOf("c-harbour", { q: "kestrel" }));
       expect(res.status, JSON.stringify(body)).toBe(422);
-      expect(errorProblems(res.text, "The search was refused. Check the words and the filters, then search again.", "search-words"), JSON.stringify(body)).toEqual([]);
+      expect(errorProblems(res.text, message, "search-words"), JSON.stringify(body)).toEqual([]);
       expect(res.text).not.toContain("nd-secret-9");
     }
+    // Every line the page can say of a refusal is one a case above asks for: a new line with no case fails here.
+    const lines = Object.values(SEARCH_WORDS.errors).map((line) => (typeof line === "function" ? line(200) : line));
+    expect([...new Set([...refusals, ...shapes].map((each) => each.message).filter((said) => lines.includes(said)))].sort()).toEqual([...lines].sort());
   });
 
   it("SP7: no level, another unit, no such case, no right to investigate, a level too low: the very page of a path nothing serves", async () => {
@@ -1166,6 +1187,16 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
         ],
         (html) => errorProblems(html, "Enter the words to search for", "search-words"),
       );
+      const over = (await getAs(w, pageOf("c-harbour", { q: "kestrel", dataset: manyDatasets(201) }))).text;
+      planted(
+        over,
+        [
+          ["too many datasets said as an unknown refusal", over.replaceAll("Choose fewer datasets", SEARCH_WORDS.errors.other)],
+          ["the summary's link to a field that is not on the page", over.replace('href="#search-datasets"', 'href="#search-filters"')],
+          ["the part of the form the link is about gone", over.replace('id="search-datasets"', 'id="search-filters"')],
+        ],
+        (html) => errorProblems(html, "Choose fewer datasets", "search-datasets"),
+      );
       const unknown = await getAs(w, NOWHERE);
       const gone = await getAs(w, pageOf("c-unshared", { q: "kestrel" }));
       expect(refusalProblems(gone, unknown)).toEqual([]);
@@ -1320,6 +1351,9 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
         expect((await ask2("c-harbour", body)).status, JSON.stringify(body)).toBe(422);
       }
       expect(await ask2("c-harbour", { query: "a", filters: { datasets: ["ds-x"] } })).toEqual({ status: 422, detail: `${NOT_A_DATASET}ds-x` });
+      // 201 datasets is the model's refusal; 200 pass it, and the service refuses them as not the case's.
+      expect(await ask2("c-harbour", { query: "a", filters: { datasets: manyDatasets(201) } })).toMatchObject({ status: 422, detail: [{ type: "too_long", loc: ["body", "filters", "datasets"] }] });
+      expect(await ask2("c-harbour", { query: "a", filters: { datasets: manyDatasets(200) } })).toEqual({ status: 422, detail: `${NOT_A_DATASET}${manyDatasets(200).join(", ")}` });
       expect(await ask2("c-harbour", { query: "a", page: 51, page_size: 20 })).toEqual({ status: 422, detail: TOO_DEEP });
       expect(await ask2("c-harbour", { query: "a", filters: { date_from: "2026-02-01", date_to: "2026-01-01" } })).toEqual({ status: 422, detail: DATES_BACKWARDS });
       expect((await ask2("c-harbour", { query: "k".repeat(200), page: 50, page_size: 20 })).status).toBe(200);
