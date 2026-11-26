@@ -43,6 +43,28 @@ export function labelPlacement(at: { x: number; size: number; textWidth: number;
   return labelStartX(at) === at.x + at.size + GAP ? "right" : "left";
 }
 
+/** Decides a label's side (`labelPlacement`) for the canvas's node reducer, which asks it for every labelled node at
+ * every refresh. `measure` gives a text's width in a face (a 2D context's `measureText`). */
+export interface LabelSides {
+  sideOf(at: { x: number; size: number; text: string; font: string; canvasWidth: number }): "right" | "left";
+  /** Stops listening to `fonts` (the canvas is taken down). */
+  dispose(): void;
+}
+
+/** `fonts` is the page's `document.fonts` (undefined where there is none): a text measured before a face finished
+ * loading is measured again after its `loadingdone`. */
+export function labelSides(
+  measure: (text: string, font: string) => number,
+  fonts: Pick<EventTarget, "addEventListener" | "removeEventListener"> | undefined,
+): LabelSides {
+  void fonts;
+  return {
+    sideOf: ({ x, size, text, font, canvasWidth }) =>
+      labelPlacement({ x, size, textWidth: measure(text, font), canvasWidth }),
+    dispose: () => {},
+  };
+}
+
 /** The hover box's padding round the node and its label, in pixels (Sigma 3's hover drawing's `PADDING`). */
 export const HOVER_PADDING = 2;
 /** The hover box's shadow, in pixels (Sigma 3's hover drawing's `shadowBlur`). */

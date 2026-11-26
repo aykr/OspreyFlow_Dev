@@ -8,6 +8,7 @@ import {
   labelColoursFor,
   labelFontFor,
   labelPlacement,
+  labelSides,
 } from "./labelStyle";
 
 // Sigma paints a label in black unless it is told otherwise, which is invisible on the dark canvas.
@@ -92,5 +93,93 @@ describe("a node's label (ADR-097 step 2)", () => {
     const textWidth = "Volkov, Anna".length * 7;
     expect(labelPlacement({ x: 390, size: 10, textWidth, canvasWidth: 400 })).toBe("left");
     expect(labelPlacement({ x: 100, size: 10, textWidth, canvasWidth: 400 })).toBe("right");
+  });
+});
+
+// The canvas's node reducer asks `labelSides` for the side of every labelled node at every refresh: 50,000 on the
+// budget's fixture, several times before its first frame and at every refresh during a sweep. Measuring each label's
+// text again each time was about a third of the budget's time on Sigma 4 (WS4b's report, question 8). A text's width in
+// a face does not change until a face finishes loading, so it is measured once; and a label that starts past the
+// right-hand edge goes on the left whatever its width. The answer is `labelPlacement`'s, unchanged.
+describe("a label's side, decided at each refresh (WS4b-perf)", () => {
+  const UI = "normal 11px Atkinson";
+  const MONO = "normal 11px IBM Plex Mono";
+  /** A face that is `perChar` pixels a character, counting what it is asked. */
+  function face(perChar: (font: string) => number = (font) => (font === MONO ? 7 : 6)) {
+    const asked: string[] = [];
+    return {
+      asked,
+      measure: (text: string, font: string) => {
+        asked.push(`${font}|${text}`);
+        return text.length * perChar(font);
+      },
+    };
+  }
+  /** A stand-in for `document.fonts`: the one event the canvas listens for. */
+  function fontSet() {
+    const target = new EventTarget();
+    return { target, loaded: () => target.dispatchEvent(new Event("loadingdone")) };
+  }
+
+  it("measures a text in a face once, however many refreshes ask", () => {
+    const f = face();
+    const sides = labelSides(f.measure, fontSet().target);
+    for (let refresh = 0; refresh < 3; refresh += 1) {
+      expect(sides.sideOf({ x: 100, size: 10, text: "Volkov, Anna", font: UI, canvasWidth: 400 })).toBe("right");
+    }
+    expect(f.asked).toEqual([`${UI}|Volkov, Anna`]);
+  });
+
+  it("puts a label that starts past the right-hand edge on the left without measuring it", () => {
+    const f = face();
+    const sides = labelSides(f.measure, fontSet().target);
+    // The label would start at 395 + 4 + 3 = 402, past a 400-pixel canvas.
+    expect(sides.sideOf({ x: 395, size: 4, text: "Volkov, Anna", font: UI, canvasWidth: 400 })).toBe("left");
+    expect(f.asked).toEqual([]);
+  });
+
+  it("measures again once a face has finished loading", () => {
+    let loaded = false;
+    const f = face(() => (loaded ? 30 : 6));
+    const fonts = fontSet();
+    const sides = labelSides(f.measure, fonts.target);
+    const at = { x: 100, size: 10, text: "Volkov, Anna", font: UI, canvasWidth: 400 };
+    expect(sides.sideOf(at)).toBe("right"); // 113 + 72 fits
+    loaded = true;
+    fonts.loaded();
+    expect(sides.sideOf(at)).toBe("left"); // 113 + 360 does not
+  });
+
+  it("stops listening for faces when the canvas is taken down", () => {
+    let loaded = false;
+    const f = face(() => (loaded ? 30 : 6));
+    const fonts = fontSet();
+    const sides = labelSides(f.measure, fonts.target);
+    const at = { x: 100, size: 10, text: "Volkov, Anna", font: UI, canvasWidth: 400 };
+    sides.sideOf(at);
+    sides.dispose();
+    loaded = true;
+    fonts.loaded();
+    // Disposed, the event no longer reaches it: the width measured before stands.
+    expect(sides.sideOf(at)).toBe("right");
+  });
+
+  it("gives labelPlacement's answer for every text, face, place and canvas, the same text in two faces apart", () => {
+    // A seeded walk over places near and far from the right-hand edge, with texts that repeat in both faces.
+    let seed = 7;
+    const next = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+    const texts = ["", "a", "Volkov, Anna", "jeffrey.holloway@enron.example.com", "n12345", "Ω"];
+    const widthOf = (text: string, font: string) => text.length * (font === MONO ? 7 : 6);
+    const sides = labelSides(face().measure, fontSet().target);
+    for (let i = 0; i < 5000; i += 1) {
+      const text = texts[Math.floor(next() * texts.length)]!;
+      const font = next() < 0.5 ? UI : MONO;
+      const canvasWidth = 200 + Math.floor(next() * 800);
+      const x = next() * (canvasWidth + 100) - 50;
+      const size = next() * 20;
+      expect(sides.sideOf({ x, size, text, font, canvasWidth })).toBe(
+        labelPlacement({ x, size, textWidth: widthOf(text, font), canvasWidth }),
+      );
+    }
   });
 });
