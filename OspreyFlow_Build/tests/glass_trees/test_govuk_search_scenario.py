@@ -24,6 +24,8 @@ fixture Conduit in step:
   the fields the route sends                                         -> `test_the_field_census_is_the_models_fields`
 * a match band or a source the model gains and the page would call
   unreadable                                                         -> `test_the_page_allows_exactly_the_models_values`
+* PL8 gaining a `search` panel while the scenario says it has none,
+  or SP12 not citing the list of PL8's panels                        -> `test_the_scenario_is_true_of_pl8s_panels`
 * the page naming a record by another list of properties than the
   React canvas, or paging by another size than the React results    -> `test_the_page_names_and_pages_as_the_react_results_do`
 * the fixture Conduit refusing other words, another depth or another
@@ -40,7 +42,7 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/pages/test/govuk/keyboard/search.spec.ts`, `apps/pages/test/govuk/scripts-off/search.spec.ts`,
 `apps/pages/server/{search,pageList,pages,conduit}.ts`, `apps/pages/server/views/{searchWords,notFoundWords}.ts`,
 `packages/schemas/{search,domain}.py`, `services/api/{app,search_service,search_index_query}.py`,
-`packages/glass-shared/src/layout/panelFrameAttach.ts`, `apps/workspace/src/search/SearchResults.tsx`,
+`packages/glass-shared/src/layout/{panelFrameAttach,panelOrder}.ts`, `apps/workspace/src/search/SearchResults.tsx`,
 `apps/workspace/src/canvas/labelChoices.ts`.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,
@@ -81,6 +83,7 @@ SEARCH_SERVICE = CORE / "services" / "api" / "search_service.py"
 INDEX_QUERY = CORE / "services" / "api" / "search_index_query.py"
 LABELS = CORE / "apps" / "workspace" / "src" / "canvas" / "labelChoices.ts"
 REACT_RESULTS = CORE / "apps" / "workspace" / "src" / "search" / "SearchResults.tsx"
+PANEL_ORDER = CORE / "packages" / "glass-shared" / "src" / "layout" / "panelOrder.ts"
 
 SECTION = "## Scenario SP "
 ID = re.compile(r"^SP\d+$")
@@ -272,6 +275,7 @@ def inputs() -> dict[str, Any]:
         "schema": read(SEARCH_SCHEMA),
         "labels": read(LABELS),
         "react_results": read(REACT_RESULTS),
+        "panel_order": read(PANEL_ORDER),
     }
 
 
@@ -336,6 +340,9 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the filtering rule", "filters nothing after the answer comes"),
         ("where ids may be", "only in addresses"),
         ("the frame", "no frame is mounted"),
+        ("that PL8 has no search panel", "PL8 has no `search` panel"),
+        ("that the mount's aim is not shown", "adds controls and changes no markup, is **not shown** to hold"),
+        ("that the panel's place is open", "Whether `search` becomes one of PL8's panels is open"),
         ("what the owner may rule on", "**What the page does that the owner may want to rule on**"),
     ):
         if text not in section:
@@ -491,7 +498,22 @@ def fixture_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+def panel_problems(data: dict[str, Any]) -> list[str]:
+    """The scenario says PL8 has no `search` panel: held to the list of PL8's panels, which SP12 cites."""
+    found: list[str] = []
+    listed = re.search(r"^export const SIDE_PANEL_IDS = \[([^\]]*)\] as const;$", data["panel_order"], flags=re.MULTILINE)
+    if listed is None:
+        return ["panelOrder.ts declares no SIDE_PANEL_IDS list"]
+    if ROW in names(listed.group(1)):
+        found.append("PL8 now has a search panel: read SP12 and the scenario's open question again")
+    cells = rows_of(section_of(data["spec_08"])).get("SP12")
+    if cells is None or not any(path.endswith("panelOrder.ts") for path, _ in cited(cells[1])):
+        found.append("SP12 does not cite the list of PL8's panels (panelOrder.ts)")
+    return found
+
+
 CHECKS = (
+    panel_problems,
     scenario_problems,
     prose_problems,
     citation_problems,
@@ -512,6 +534,10 @@ def test_the_real_inputs_have_no_problem() -> None:
     data = inputs()
     for check in CHECKS:
         assert check(data) == [], check.__name__
+
+
+def test_the_scenario_is_true_of_pl8s_panels() -> None:
+    assert panel_problems(inputs()) == []
 
 
 def test_every_scenario_has_a_page_test_and_back() -> None:
@@ -651,6 +677,9 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a source dropped from the page", _replace("words", 'export const SOURCES = ["index", "fallback"] as const;', 'export const SOURCES = ["index"] as const;'), values_problems, "the page's SOURCES"),
     ("the canvas naming by another list", _replace("labels", '"account_number", "imei"', '"account_number", "iban", "imei"'), react_problems, "labelChoices.ts"),
     ("another page size", _replace("react_results", "export const RESULTS_PAGE_SIZE = 20;", "export const RESULTS_PAGE_SIZE = 25;"), react_problems, "page's size"),
+    ("PL8 gaining a search panel", _replace("panel_order", '"connections"] as const;', '"connections", "search"] as const;'), panel_problems, "PL8 now has a search panel"),
+    ("SP12 without the list of panels", _in_section("`packages/glass-shared/src/layout/panelOrder.ts`", "the list"), panel_problems, "does not cite"),
+    ("the missing panel left unsaid", _in_section("PL8 has no `search` panel", "PL8 has a panel"), prose_problems, "no search panel"),
     ("the route's depth changed", _replace("index_query", "MAX_DEPTH = 1000", "MAX_DEPTH = 500"), fixture_problems, "fixture's depth"),
     ("the route's longest query changed", _replace("schema", "MAX_QUERY_CHARS = 200", "MAX_QUERY_CHARS = 400"), fixture_problems, "longest query"),
     ("the service's words changed", _replace("service", '"the date filter ends before it starts"', '"the dates are the wrong way round"'), fixture_problems, "no longer say"),

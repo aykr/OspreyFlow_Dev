@@ -19,6 +19,7 @@
  *  - a missing required field read as empty                                                                               -> SP10
  *  - a node's identifier anywhere on the page, a dataset's or the case's outside an address                               -> SP11
  *  - the frame's markup without the hooks PL8's attach function reads, a frame control, an inline style                   -> SP12
+ *  - PL8 gaining a `search` panel while SP12 still says it has none (its fold, move or resize then reaches this slot)     -> SP12
  *  - a field with no label, a submit button out of the tab order, a skipped heading                                       -> SP13
  *  - a script, a handler, an inline style                                                                                 -> SP14
  *  - a field neither drawn nor named as left out, a left-out field that changes the page                                  -> SP15
@@ -404,7 +405,7 @@ function idProblems(html: string, nodeIds: string[], addressIds: string[]): stri
 // ------------------------------------------------------------------------------------------------ the frame's markup
 
 interface Written {
-  element: string;
+  element: El;
   what: string;
   value: string;
 }
@@ -418,27 +419,24 @@ class El {
     readonly attrs: Map<string, string>,
     readonly written: Written[],
   ) {}
-  private nameOf(): string {
-    return [...this.attrs].filter(([key]) => key.startsWith("data-panel")).map(([key, value]) => `${key}=${value}`)[0] ?? this.tag;
-  }
   getAttribute(name: string): string | null {
     return this.attrs.get(name) ?? null;
   }
   setAttribute(name: string, value: string): void {
-    this.written.push({ element: this.nameOf(), what: name, value });
+    this.written.push({ element: this, what: name, value });
     this.attrs.set(name, value);
   }
   get hidden(): boolean {
     return this.attrs.has("hidden");
   }
   set hidden(value: boolean) {
-    this.written.push({ element: this.nameOf(), what: "hidden", value: String(value) });
+    this.written.push({ element: this, what: "hidden", value: String(value) });
     if (value) this.attrs.set("hidden", "");
     else this.attrs.delete("hidden");
   }
   classList = {
     toggle: (name: string, force?: boolean): boolean => {
-      this.written.push({ element: this.nameOf(), what: `class ${name}`, value: String(force) });
+      this.written.push({ element: this, what: `class ${name}`, value: String(force) });
       return force === true;
     },
   };
@@ -454,7 +452,7 @@ class El {
     return other !== null && (other === this || this.contains(other.parent));
   }
   append(...nodes: El[]): void {
-    this.written.push({ element: this.nameOf(), what: "append", value: String(nodes.length) });
+    this.written.push({ element: this, what: "append", value: String(nodes.length) });
   }
   querySelectorAll(selector: string): El[] {
     return this.children.flatMap((child) => [...(child.matches(selector) ? [child] : []), ...child.querySelectorAll(selector)]);
@@ -505,17 +503,46 @@ function frameProblems(html: string): string[] {
   if (!body.children.some(function holds(c: El): boolean { return c.tag === "form" || c.children.some(holds); })) found.push("the panel's body does not hold the search form");
   if (root.querySelectorAll("[data-action]").length + root.querySelectorAll("[data-sash]").length > 0) found.push("the page draws a frame control");
   if (/\sstyle\s*=/i.test(html)) found.push("an inline style attribute");
-  // PL8's own attach function over the page's own markup: it finds the frame, the slot and the body by these hooks, and what it draws
-  // for a new store is what the server already wrote.
-  const before = { mode: frame.getAttribute("data-panel-mode"), folded: slot.getAttribute("data-folded") };
+  return [...found, ...attachProblems(html)];
+}
+
+/**
+ * What PL8's own attach function does with the page's own markup: it reaches the frame, the slot and the body by their hooks (it
+ * draws on each), and what it draws there for a new store is what the server wrote. **It does not show that PL8 knows this panel**:
+ * for an id it does not know it draws open and shown whatever the slot is called (`pl8Problems` pins that `search` is such an id),
+ * so the slot's name is held by `frameProblems`' own look at the markup and by nothing here.
+ */
+function attachProblems(html: string): string[] {
+  const { root, written } = treeOf(html);
+  // What the server wrote on each element, kept before the attach writes over it.
+  const elements = (from: El): El[] => from.children.flatMap((child) => [child, ...elements(child)]);
+  const wrote = new Map(elements(root).map((element) => [element, new Map(element.attrs)]));
   const store = createPanelFrameStore({ viewport: () => ({ windowHeight: 900, workWidth: 1400 }) });
   const detach = attachPanelFrame(root as unknown as PanelFrameRoot, store);
   detach();
   store.destroy();
-  const drew = (element: string, what: string): string | undefined => written.find((w) => w.element === element && w.what === what)?.value;
-  if (drew("data-panel-frame=side", "data-panel-mode") !== before.mode) found.push("PL8's attach draws another mode than the page wrote");
-  if (drew("data-panel-slot=search", "data-folded") !== before.folded) found.push("PL8's attach draws another fold than the page wrote");
-  if (drew("data-panel-body=search", "hidden") !== "false") found.push("PL8's attach does not leave the panel's body shown");
+  const found: string[] = [];
+  const mode = written.find((w) => w.what === "data-panel-mode");
+  if (!mode) found.push("PL8's attach finds no frame to draw on");
+  else if (wrote.get(mode.element)?.get("data-panel-mode") !== mode.value) found.push("PL8's attach draws another mode than the page wrote");
+  const fold = written.find((w) => w.what === "data-folded");
+  if (!fold) found.push("PL8's attach finds no slot to draw on");
+  else if (wrote.get(fold.element)?.get("data-folded") !== fold.value) found.push("PL8's attach draws another fold than the page wrote");
+  const shown = written.find((w) => w.what === "hidden");
+  if (!shown) found.push("PL8's attach finds no body to draw on");
+  else if (String(wrote.get(shown.element)?.has("hidden") ?? false) !== shown.value) found.push("PL8's attach draws the body otherwise than the page wrote");
+  return found;
+}
+
+/** What PL8's store holds and does for a panel of this id. For one it does not know: no place in its order, and no fold. */
+function pl8Problems(id: string): string[] {
+  const store = createPanelFrameStore({ viewport: () => ({ windowHeight: 900, workWidth: 1400 }) });
+  const found: string[] = [];
+  if ((store.getState().order as string[]).includes(id)) found.push(`PL8's order holds a ${id} panel`);
+  const before = JSON.stringify(store.getState().folded);
+  store.actions.toggleFold(id as Parameters<typeof store.actions.toggleFold>[0]);
+  if (JSON.stringify(store.getState().folded) !== before) found.push(`PL8 folds a ${id} panel`);
+  store.destroy();
   return found;
 }
 
@@ -1030,6 +1057,9 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     for (const path of [pageOf("c-harbour"), pageOf("c-harbour", { q: "kestrel" }), pageOf("c-harbour", { q: "" })]) {
       expect(frameProblems((await getAs(w, path)).text), path).toEqual([]);
     }
+    // The limit of what the attach shows, pinned: PL8 has no `search` panel (spec/02's side column holds four others). The day it
+    // gains one this is red, and SP12's row and the scenario's open question are read again: a new panel would start folded.
+    expect(pl8Problems("search")).toEqual([]);
   });
 
   it("SP13: the form is a plain GET with every field labelled and one submit button in the page's order, the table with its headers", async () => {
@@ -1204,6 +1234,35 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
         ],
         scriptsOffProblems,
       );
+    });
+
+    it("SP17: each of the attach's claims is red alone; its blindness to an unknown slot's name; PL8's pin for a panel it knows", async () => {
+      const w = await world();
+      const real = (await getAs(w, pageOf("c-harbour", { q: "kestrel" }))).text;
+      /** The page with its panel called `id` in every hook that names it. */
+      const calledBy = (id: string): string => real.replace(/(data-id|data-panel-slot|data-panel-header|data-panel-body)="search"/g, `$1="${id}"`);
+      expect(attachProblems(real)).toEqual([]);
+      // Against the attach alone, so that no look at the markup is what turns red, and each for its own reason.
+      const plants: [string, string, string][] = [
+        ["no frame hook", real.replace('data-panel-frame="side"', ""), "PL8's attach finds no frame to draw on"],
+        ["a collapsed frame", real.replace('data-panel-mode="normal"', 'data-panel-mode="collapsed"'), "PL8's attach draws another mode than the page wrote"],
+        ["no slot hook", real.replace('data-panel-slot="search"', ""), "PL8's attach finds no slot to draw on"],
+        ["a slot written folded", real.replace('data-folded="false"', 'data-folded="true"'), "PL8's attach draws another fold than the page wrote"],
+        ["no body hook", real.replace('data-panel-body="search"', ""), "PL8's attach finds no body to draw on"],
+        ["a body written hidden", real.replace('data-panel-body="search"', 'data-panel-body="search" hidden'), "PL8's attach draws the body otherwise than the page wrote"],
+        // A panel PL8 does know, and starts folded: the attach shuts what the page wrote open.
+        ["the slot called a panel PL8 folds", calledBy("metrics"), "PL8's attach draws another fold than the page wrote"],
+      ];
+      for (const [label, html, problem] of plants) {
+        expect(html, label).not.toBe(real);
+        expect(attachProblems(html), label).toContain(problem);
+      }
+      // What the attach cannot see, said rather than claimed: another unknown name draws just the same. Only the markup's own check sees it.
+      expect(calledBy("zzz")).not.toBe(real);
+      expect(attachProblems(calledBy("zzz"))).toEqual([]);
+      expect(frameProblems(calledBy("zzz"))).not.toEqual([]);
+      // The pin is red for a panel PL8 knows.
+      expect(pl8Problems("metrics")).toEqual(["PL8's order holds a metrics panel", "PL8 folds a metrics panel"]);
     });
 
     it("SP17: the census fails for a left-out field claimed as drawn and a drawn one claimed as left out; the source check for a sort or a filter", async () => {
