@@ -16,7 +16,7 @@
  *    `date_from_datetime_parsing`, `too_long`);
  *  - then the service's own refusals (`search_service._check`), a 422 whose detail is one string: a dataset outside the case, a page
  *    deeper than `MAX_DEPTH`, a date filter that ends before it starts. `tests/glass_trees/test_govuk_search_scenario.py` holds these
- *    words and the depth to the service's source.
+ *    words and the depth to the service's source, and the longest query and the most datasets to the model's.
  *
  * What it answers: `SearchPageResponse`, **filtered for the reader before anything is counted** (rule 3, as the route's adapters do):
  * a record above the reader's clearance is in no result, node, count, group, offered filter or `more`. With `fallback`, the shape of
@@ -28,6 +28,7 @@ import type { AddressInfo } from "node:net";
 
 export const MAX_DEPTH = 1000;
 export const MAX_QUERY_CHARS = 200;
+export const MAX_DATASETS = 200;
 export const NOT_A_DATASET = "not a dataset of this case: ";
 export const TOO_DEEP = `results are listed ${MAX_DEPTH} deep at most; narrow the search to see further`;
 export const DATES_BACKWARDS = "the date filter ends before it starts";
@@ -206,7 +207,7 @@ export function readRequest(body: unknown): Asked | Canned {
   if (group !== null && [...group].length > 100) return invalid("string_too_long", ["group"], "String should have at most 100 characters", group, { max_length: 100 });
   const filters = (b["filters"] ?? {}) as Record<string, unknown>;
   const datasets = (filters["datasets"] ?? []) as string[];
-  if (datasets.length > 200) return invalid("too_long", ["filters", "datasets"], `List should have at most 200 items after validation, not ${datasets.length}`, datasets);
+  if (datasets.length > MAX_DATASETS) return invalid("too_long", ["filters", "datasets"], `List should have at most ${MAX_DATASETS} items after validation, not ${datasets.length}`, datasets);
   for (const key of ["date_from", "date_to"]) {
     const value = filters[key];
     if (value !== undefined && value !== null && (typeof value !== "string" || !isDay(value))) {
