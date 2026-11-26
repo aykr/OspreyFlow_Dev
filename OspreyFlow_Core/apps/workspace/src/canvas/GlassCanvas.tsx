@@ -1684,6 +1684,11 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         measure!.font = font;
         return measure!.measureText(text).width;
       }, document.fonts);
+      // A label's text is measured once in its face, not at every refresh (`labelSides`; WS4b-perf).
+      const labelFaces = {
+        plain: `normal ${NODE_LABEL_SIZE}px ${labelFontFor(false)}`,
+        literal: `normal ${NODE_LABEL_SIZE}px ${labelFontFor(true)}`,
+      };
       const labelSideOf = (nodeId: string, size: number, text: string, literal: boolean): "right" | "left" => {
         if (!currentSigma || !measure || text === "") return "right";
         const at = currentSigma.graphToViewport({
@@ -1694,7 +1699,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           x: at.x,
           size,
           text,
-          font: `normal ${NODE_LABEL_SIZE}px ${labelFontFor(literal)}`,
+          font: literal ? labelFaces.literal : labelFaces.plain,
           canvasWidth: currentSigma.getDimensions().width,
         });
       };

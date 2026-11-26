@@ -57,11 +57,42 @@ export function labelSides(
   measure: (text: string, font: string) => number,
   fonts: Pick<EventTarget, "addEventListener" | "removeEventListener"> | undefined,
 ): LabelSides {
-  void fonts;
+  // A text's width in each face, kept until a face finishes loading. Bounded, so a long session of changing working sets
+  // does not keep every label it ever drew: past the bound it starts again, which costs one more measuring of each.
+  const LIMIT = 200_000;
+  const widths = new Map<string, Map<string, number>>();
+  let kept = 0;
+  const forget = () => {
+    widths.clear();
+    kept = 0;
+  };
+  fonts?.addEventListener("loadingdone", forget);
+  const widthOf = (text: string, font: string): number => {
+    let inFace = widths.get(font);
+    if (inFace === undefined) {
+      inFace = new Map();
+      widths.set(font, inFace);
+    }
+    let width = inFace.get(text);
+    if (width === undefined) {
+      if (kept >= LIMIT) {
+        forget();
+        return widthOf(text, font);
+      }
+      width = measure(text, font);
+      inFace.set(text, width);
+      kept += 1;
+    }
+    return width;
+  };
   return {
-    sideOf: ({ x, size, text, font, canvasWidth }) =>
-      labelPlacement({ x, size, textWidth: measure(text, font), canvasWidth }),
-    dispose: () => {},
+    sideOf: ({ x, size, text, font, canvasWidth }) => {
+      // A label that would not fit on the right even with no width at all (it would start past the edge) does not
+      // fit with any width, since a width is never negative: on the left, without measuring it.
+      if (labelPlacement({ x, size, textWidth: 0, canvasWidth }) === "left") return "left";
+      return labelPlacement({ x, size, textWidth: widthOf(text, font), canvasWidth });
+    },
+    dispose: () => fonts?.removeEventListener("loadingdone", forget),
   };
 }
 
