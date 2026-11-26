@@ -29,17 +29,18 @@ reached them.
 third" came from comparing a 36.8 s first frame with a 25.0 s one, and **Sigma 4's first frame has two modes, about
 24.5 s and about 36 s, with or without the fix**, depending on whether `@sigma/node-image`'s texture refresh lands
 before the readiness poll answers. The fix stays (a label's text is no longer measured at every refresh: 0 measurements
-in a sweep, against one per labelled node at each refresh before), and it changes nothing drawn, but the budget is not
-nearer. **Where the rest goes, located by experiment:** (a) **the sweep**: Sigma 4 treats any renderer with a reducer as
+in a sweep, against 41,722 on the tree before it), and it changes nothing drawn (the canvas-look comparison's ten
+scenes give WS4b's pixel counts exactly), but the budget is not nearer. **Where the rest goes, located by experiment:** (a) **the sweep**: Sigma 4 treats any renderer with a reducer as
 depending on graph state, so every graph-state change (each wheel zoom animation's start and end, the hover flag)
-re-runs both reducers over all 50,000 nodes and 250,000 links (counted: four full passes in a two-frame sweep, of
-which two go when that dependency is removed and two, the canvas's own band-change refreshes, stay). Turning that off
+re-runs both reducers over all 50,000 nodes and 250,000 links (counted: four full passes in E1's two-frame sweep; with
+that dependency removed, two in E2's eight-frame sweep, both from the canvas's own band-change refresh). Turning that off
 (measurement only) takes the sweep from 10.7 s a frame to 3.1 s; picking at an eighth of the resolution as well takes it
 to 2.5 s, green. (b) **The first frame**: the GPU (SwiftShader) does about 15 s of work against Sigma 3's 5 s, of which
 drawing every link a second time into the picking buffer is about 4.7 s; Sigma 4's refreshes cost about 3.6 s of
 script each (three full passes counted from load to settled, E1; the first frame's trace holds 8.7 s of script in all,
 E6, so not all three come before it). (c) **`community-links.spec.ts`** is red on Sigma 4 from slowness, not a
-fault: one zoom into the neighbourhood band blocks the page for 21 s. Every fix for (a) and (b) changes how the canvas
+fault: after the spec's own steps, link `e1` is drawn 41.9 s after the zoom into the neighbourhood band, against
+the spec's 30 s. Every fix for (a) and (b) changes how the canvas
 behaves or depends on Sigma's private state, so none is built: each is a question below.
 
 ## (1) The port's own cost: a label's side, measured once
@@ -55,7 +56,7 @@ called `measureText` on the label's text. WS4b measured that as about a third of
 - the kept widths are forgotten when a face finishes loading (`document.fonts`' `loadingdone`), so a width measured
   in a fallback face before the real one arrived is measured again; and the listener is removed when the canvas is
   taken down;
-- the store is bounded (200,000 texts), and starts again past the bound;
+- the store is bounded (200,000 texts, an argument so a test can reach it), and starts again past the bound;
 - a label that would not fit on the right even with no width (it would start past the edge) goes on the left without
   being measured, which is `labelStartX`'s own rule (a width is never negative), asked with a width of 0 so the gap
   is not written twice.
@@ -68,17 +69,32 @@ readiness mark is touched.
 cases written against it: three red for the reasons they name (`labelsides-red.log`: the text measured three times
 for three refreshes; measured past the edge; a disposed instance still measuring again), and two that could not be red
 there, since nothing was kept: those two were then shown red by plants in the cached code.
-Then green (`labelsides-green.log`, 13 of 13). **Plants**, each in `labelSides` itself, each red on the case meant to
-catch it, the file restored by md5 (`plant_labelsides.py`, `plant_labelsides.log`):
+Then green (`labelsides-green.log`, 13 of 13).
+
+**On review** (an adversarial read-only review of the branch): the bound had no test and its reset no plant, a reset
+left out would have recursed without end, and the edge shortcut's plant was caught only through an empty text the
+canvas never sends. So: the bound is an argument (default unchanged), starting again no longer recurses, the empty text
+is out of the seeded walk, and two cases are added: the edge to the pixel with a one-letter text, and the bound
+(`64eb27daf`; `labelsides-green-2.log`, 15 of 15). **Plants**, each in `labelSides` itself, each red on the case
+meant to catch it, the file restored by md5 (`plant_labelsides.py`, `plant_labelsides.log`; the first four's first
+run, `plant_labelsides-first.log`):
 
 | Plant | Red case |
 | --- | --- |
 | the `loadingdone` listener left out | measures again once a face has finished loading |
 | the kept widths keyed by the text alone, not its face | gives `labelPlacement`'s answer … the same text in two faces apart |
-| the edge test given a width it does not have (20 px) | the same |
+| the edge test given a width it does not have (20 px) | decides a label by the right-hand edge from its width, to the pixel (and the walk) |
 | the listener never removed | stops listening for faces when the canvas is taken down |
+| the count of kept widths never reset when it starts again | keeps no more widths than its bound, and starts again past it |
+| the bound never applied | the same |
 
-Typecheck (`npm run typecheck`, the whole tree): 0 errors. ESLint over the three files: clean.
+**Not covered by any plant:** the face chosen at the call site (`GlassCanvas.tsx`, plain against literal, from
+precomputed strings that equal the old inline template): swapping them would measure a literal in the wrong face and no
+unit test sees the canvas. The canvas-look comparison would, only for a literal label near the right-hand edge, which
+none of its scenes has. Recorded, not closed.
+
+Typecheck (`npm run typecheck`, the whole tree) 0 errors and ESLint over the three files clean, at `64eb27daf`
+(`typecheck-lint.log`).
 
 **One narrow window, recorded rather than guessed away:** a refresh that runs after a face has finished loading but
 before its `loadingdone` event is dispatched uses the width measured in the fallback face. Before the change, that
@@ -86,10 +102,18 @@ refresh would have measured the loaded face. The event then clears the kept widt
 the loaded face; until a refresh comes, a label near the right-hand edge can be on the side the fallback width gave. The
 window is one event dispatch long.
 
-**Where it is used, shown at the real call site** (E1, `runs/e1-count-s4after.log`): the probe counts every 2D
-context's `measureText` in the page. From load to settled, 20,872 (each labelled node once, and Sigma's glyph atlas);
-**in the sweep, 0**, where the reducers ran 200,000 times for nodes. Before the fix every one of those node calls with a
-label measured it.
+**Where it is used, shown at the real call site, with its control** (E1; `runs/e1-count-s4after.log`,
+`runs/e1-count-s4before.log`): the probe counts every 2D context's `measureText` in the page. **In the sweep: 41,722 on
+the tree before the fix, 0 after**, the reducers running 200,000 times for nodes in both; from load to settled,
+41,733 before and 20,872 after. The before tree's sweep read 10,723 ms a frame, the after tree's 10,635: those
+measurements were not what made it slow.
+
+**Nothing drawn changed** (`compare-after-fix.log`, the canvas-look comparison at the fix): every one of its ten scenes
+gives exactly WS4b's counts at `ff41c0b49` (`WS4b_records/compare-final.log`), both the pixels past its threshold and
+the pixels that differ at all. It is red, as it was for WS4b (Sigma 4's look, WS4b's question 1); what it shows here is
+that the fix moved no pixel. **The suites** at the fix (`suite/`): vitest 410 files, 3,983 tests and the 3 budget files
+passed; keyboard 1,518 passed and 5 skipped, a11y 1,226 passed, the same as WS4b's. After review's change, again at
+`64eb27daf` (`suite2/`): see "After review" at the end.
 
 **What it bought: nothing measurable.** See the table below: the first frame and the sweep before and after are the
 same within their spread. The fix is kept because it is correct and does no harm, and because the cost it removes grows
@@ -118,7 +142,8 @@ unless marked.
 | E7 | a trace of the first frame with link events off; with picking at an eighth | **20,455**; 25,055 | – | **drawing every link a second time into the picking buffer: about 4.7 s of the first frame's GPU**; its resolution nothing (it is the vertices, 250,000 links twice) |
 | E8 | a trace of the first frame with the link program one plain layer; that and link events off | 35,254; 29,150 | – | **inconclusive**: both landed in the slow mode (script 12.2 s, the 3.5 s image task present); one run cannot tell the change from the mode |
 | E9 | the perf suite itself with E2; with E2 and E5's picking | 25,472 ✓; 24,689 ✓ | 3,137 (8) ✗; **2,500 (8) ✓** | the gate: the sweep green only with both; the first frame unchanged (it is not graph-state work); community links red in both |
-| E10 | community links' steps, then the canvas asked once a second after `zoomTo(0.3)` | – | – | **the first answer came 21.3 s after the zoom**, with the camera at 0.3, `e1` drawn and `n1` full: the band-change refresh and the first draw of all 250,000 links block the page; after the spec's earlier steps that passes its 30 s |
+| E10 | some of community links' steps, then the canvas asked once a second after `zoomTo(0.3)` | – | – | the first answer came 21.3 s after the zoom, `e1` drawn. **On review: this skipped four of the spec's steps**, so it did not reproduce the spec's state |
+| E10b | **every one of community links' steps, in its order, each timed** (`ws4bperf-zoomfull.spec.ts`), the zoom watched for 60 s | – | – | the steps pass (ready +34.6 s, grouped +63.5 s, `n0` full when highlighted +74.3 s, `e0` drawn when selected +88.0 s); **`e1` first reported drawn 41.9 s after `zoomTo(0.3)`**, against the spec's 30 s: drawn, late. Slowness, not a fault |
 
 **The sweep, in one line:** of Sigma 4's 10.7 s a frame, about 7 s is Sigma re-running both reducers over every item
 at each graph-state change (counted, E1; removed, E2), about 0.6 s is the picking buffer's resolution (E5), and the
@@ -176,7 +201,7 @@ The discarded first runs: Sigma 4 before 24,269 / 10,660; Sigma 4 after 24,705 /
 - **The sweep finishes 2 frames on Sigma 4** in its 20 s cap, so its figure is the elapsed time over 2 (after-run 1
   took 45.5 s for its 2 frames; its log does not say why, and I did not find out). Sigma 3 finished 8 each time.
 - **Community links** is red in every Sigma 4 run at the same step: after `zoomTo(0.3)`, link `e1` not drawn within
-  30 s (`community-links.spec.ts:51`). E10 below: slowness, not a fault.
+  30 s (`community-links.spec.ts:51`). E10b above: drawn at 41.9 s after the zoom; slowness, not a fault.
 - **"Expansion": the workspace's perf suite has no expansion case.** §5's "Expansion of ≤ 500 nodes < 800 ms end to
   end" is measured against the store by `scripts/bench_reader_view_previews.py` (the Conduit's `/expand`; ADR-124
   Amendment 4 recorded 46 ms at 50,000/250,000), not by anything in `apps/workspace/perf/`, and nothing in that bench
@@ -221,7 +246,7 @@ The discarded first runs: Sigma 4 before 24,269 / 10,660; Sigma 4 after 24,705 /
    on the Conduit (`bench_reader_view_previews.py`), with no Sigma in it. Proposal: (a) if a Glass-side expansion
    figure is wanted (≤ 500 nodes into the 50,000 working set, delta to drawn), a case of its own in `perf/`, a gate's
    change and so the owner's; (b) the Conduit's figure stands for §5's line.
-8. **Community links on Sigma 4** (E10: one zoom into the neighbourhood band blocks the page 21 s). It is a symptom of
+8. **Community links on Sigma 4** (E10b: after the spec's own steps, link `e1` is drawn 41.9 s after the zoom into the neighbourhood band). It is a symptom of
    2 and 4 (a full refresh and the first draw of 250,000 links with their picking pass), not a fault of its own.
    Proposal: (a) judge it again once 2 and 4 are answered; (b) nothing now.
 

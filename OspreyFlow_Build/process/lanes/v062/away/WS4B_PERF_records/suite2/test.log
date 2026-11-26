@@ -1,0 +1,292 @@
+== test at 64eb27daf, tree 0 changed, start 22:29:14, load 5.27 4.68 3.75
+time="2026-11-26T22:29:14Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T22:29:14Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+> @ospreyflow/workspace@0.0.0 test
+> vitest run && vitest run --config vitest.budget.config.ts
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "./src/testing/slowestReporter" without a file extension (vitest.config.ts:4:29). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/home/ospreyflow_build/away-ws4b-perf/OspreyFlow_Core/apps/workspace[39m
+
+ [32m✓[39m src/canvas/labelStyle.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 83[2mms[22m[39m
+[90mstderr[2m | src/App.chrome.test.tsx[2m > [22m[2mthe scope badge where the banner names no dataset (ADR-145 Amendment 14 decision 4)[2m > [22m[2mthe scope badge stays where the banner names no dataset: You are in Rules and Monitoring
+[22m[39mEach child in a list should have a unique "key" prop.
+
+Check the render method of `AlertQueue`. See https://react.dev/link/warning-keys for more information.
+
+ [32m✓[39m src/copyNoClient.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 3230[2mms[22m[39m
+   [32m✓[39m the Glass's copy names no client and no setting still to be confirmed [2m(9)[22m
+     [33m[2m✓[22m[39m in every string, template and line of JSX text a person can be shown[33m 1790[2mms[22m[39m
+ [32m✓[39m src/copyWords.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 2871[2mms[22m[39m
+   [32m✓[39m the Glass's copy says pipeline [2m(9)[22m
+     [33m[2m✓[22m[39m in every string, template and line of JSX text a person can be shown[33m 1594[2mms[22m[39m
+ [32m✓[39m src/questions/QuestionsPanel.test.tsx [2m([22m[2m49 tests[22m[2m)[22m[33m 7519[2mms[22m[39m
+   [32m✓[39m QuestionsPanel [2m(11)[22m
+     [33m[2m✓[22m[39m says in the Conduit's words when there is nothing to read (ADR-098 Amendment 7: never for want of documents)[33m 330[2mms[22m[39m
+   [32m✓[39m QuestionsPanel · read from, will read, the engine [2m(14)[22m
+     [33m[2m✓[22m[39m defaults to Selected items when something is selected, and says what it is about and will read, from the Conduit[33m 318[2mms[22m[39m
+     [33m[2m✓[22m[39m never counts in the Glass: the figures are the Conduit's, even when the canvas holds more selected[33m 320[2mms[22m[39m
+     [33m[2m✓[22m[39m with nothing selected reads everything on the graph, and Selected items is not offered[33m 313[2mms[22m[39m
+     [33m[2m✓[22m[39m choosing Everything on the graph asks the Conduit again and sends that choice with the question[33m 346[2mms[22m[39m
+     [33m[2m✓[22m[39m names the engine that will answer even when there is only one[33m 313[2mms[22m[39m
+     [33m[2m✓[22m[39m lists the engines that cannot answer this question with their reasons, even with no choice to make[33m 315[2mms[22m[39m
+     [33m[2m✓[22m[39m says the routing's refusal when no engine may answer[33m 330[2mms[22m[39m
+     [33m[2m✓[22m[39m asks again when the timeline window has moved by the time the question box is focused, as the question reads it[33m 650[2mms[22m[39m
+     [33m[2m✓[22m[39m asks nothing when the canvas's selection changes under Everything on the graph, since nothing it sends changes[33m 728[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps the case's own reasons beneath the engine choice while will read is refused[33m 318[2mms[22m[39m
+   [32m✓[39m QuestionsPanel · Whole case [2m(6)[22m
+     [33m[2m✓[22m[39m sends the question's words with will read, and says what the search found by how each is read[33m 335[2mms[22m[39m
+     [33m[2m✓[22m[39m asks again as the question changes, since its words are what is searched[33m 634[2mms[22m[39m
+     [33m[2m✓[22m[39m says the search's fallback, counts that may be incomplete and a second page never read[33m 329[2mms[22m[39m
+     [33m[2m✓[22m[39m says in the Conduit's words why a question too long to search was refused[33m 323[2mms[22m[39m
+ [32m✓[39m src/admin/sections/PeopleInviteLoads.test.tsx [2m([22m[2m133 tests[22m[2m)[22m[33m 8313[2mms[22m[39m
+   [32m✓[39m the roles catalogue (GET /v1/admin/roles) decides which role boxes are offered, so the form waits for it [2m(5)[22m
+     [33m[2m✓[22m[39m when late: the form is not drawn until it arrives, then is drawn once, with the Admin box already withheld[33m 346[2mms[22m[39m
+ [32m✓[39m src/App.test.tsx [2m([22m[2m52 tests[22m[2m)[22m[33m 9289[2mms[22m[39m
+   [32m✓[39m the tab the launcher asked for is the tab the Glass opens on [2m(19)[22m
+     [33m[2m✓[22m[39m Open the evidence, then Back to the alert, returns to the same alert, still open[33m 341[2mms[22m[39m
+   [32m✓[39m windows stay signed in: the token is renewed silently before it expires (ADR-050 Amendment 1, rehearsal defect D1) [2m(6)[22m
+     [33m[2m✓[22m[39m a token near expiry is renewed in the background, with no navigation, and the next call carries it[33m 860[2mms[22m[39m
+     [33m[2m✓[22m[39m an unattended window lets its token lapse: no renewal, and nothing asked[33m 2564[2mms[22m[39m
+ [32m✓[39m src/App.ontologyRetry.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 3234[2mms[22m[39m
+   [32m✓[39m the ontology read at sign-in [2m(2)[22m
+     [33m[2m✓[22m[39m a first read that fails is read again, and the Query builder panel appears[33m 1248[2mms[22m[39m
+     [33m[2m✓[22m[39m a first read that answers is read once[33m 1677[2mms[22m[39m
+ [32m✓[39m src/App.chrome.test.tsx [2m([22m[2m40 tests[22m[2m)[22m[33m 10829[2mms[22m[39m
+   [32m✓[39m the case screen's chrome, variant B (ADR-145 Amendment 2) [2m(3)[22m
+     [33m[2m✓[22m[39m 24 controls stand before the canvas, in this order (the owner's navigation, ADR-145 Amendment 15; strictness in the canvas toolbar, Amendment 19)[33m 571[2mms[22m[39m
+   [32m✓[39m the owner's navigation (ADR-145 Amendment 15) [2m(10)[22m
+     [33m[2m✓[22m[39m the case switcher's last entry is All cases, which opens the Cases panel[33m 1151[2mms[22m[39m
+   [32m✓[39m Part B after review (ADR-145 Amendment 15) [2m(9)[22m
+     [33m[2m✓[22m[39m in the Ingest Studio the case menu's All cases opens the case picker, as before, not the Glass's Cases panel[33m 1116[2mms[22m[39m
+     [33m[2m✓[22m[39m the Cases panel opened from All cases returns focus to the case menu's button when it closes[33m 1170[2mms[22m[39m
+     [33m[2m✓[22m[39m exactly one view is current: one pressed in the switch, or none there and More views naming its own[33m 522[2mms[22m[39m
+   [32m✓[39m a toolbar that can be hidden (Amendment 19 decision 6) [2m(8)[22m
+     [33m[2m✓[22m[39m under the Ask & Chat page (ADR-145 Amendment 18) there is no Show toolbar and the key does nothing; back on the view, both are as left[33m 340[2mms[22m[39m
+ [32m✓[39m src/matrix/MatrixView.test.tsx [2m([22m[2m20 tests[22m[2m)[22m[33m 3264[2mms[22m[39m
+   [32m✓[39m MatrixView — the tables [2m(8)[22m
+     [33m[2m✓[22m[39m pages a long view and says plainly which rows are shown (rule 2)[33m 1373[2mms[22m[39m
+   [32m✓[39m MatrixView — the keyboard (an ARIA grid: one Tab stop, arrows between cells) [2m(3)[22m
+     [33m[2m✓[22m[39m PageDown and PageUp turn the page[33m 695[2mms[22m[39m
+ [32m✓[39m src/App.help.test.tsx [2m([22m[2m15 tests[22m[2m)[22m[33m 2667[2mms[22m[39m
+ [32m✓[39m src/admin/sections/Models.test.tsx [2m([22m[2m44 tests[22m[2m)[22m[33m 3399[2mms[22m[39m
+ [32m✓[39m src/App.matrix.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 2495[2mms[22m[39m
+   [33m[2m✓[22m[39m the view switch offers the Graph, the Map and the drawing board (ADR-145 Amendment 15), and the Matrix one click away under More views[33m 765[2mms[22m[39m
+   [33m[2m✓[22m[39m a selection made on the canvas is the Matrix's selection, and the Matrix's goes back to the canvas[33m 513[2mms[22m[39m
+   [33m[2m✓[22m[39m Expand and Show on a row go to the Graph and use the canvas's own Expand and centring[33m 792[2mms[22m[39m
+ [32m✓[39m src/ingest/ConnectScreenMarking.test.tsx [2m([22m[2m22 tests[22m[2m)[22m[33m 2750[2mms[22m[39m
+   [32m✓[39m Connect: classification is optional and blank means PUBLIC [2m(5)[22m
+     [33m[2m✓[22m[39m lists PUBLIC among the classifications the scheme offers[33m 338[2mms[22m[39m
+ [32m✓[39m src/App.views.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 2435[2mms[22m[39m
+   [32m✓[39m saved views and the way back to the whole case (ADR-145 Amendment 19, Amendment 17, ADR-144 Amendment 6) [2m(4)[22m
+     [33m[2m✓[22m[39m a saved view opened from the case line is said on the case line, focus on its name, with no strip over the canvas; Back to the whole case puts the case back and focus on Saved views[33m 1058[2mms[22m[39m
+     [33m[2m✓[22m[39m with the toolbar hidden, a saved view opened from the slim line says so there, and Back to the whole case on it puts the case back, the toolbar still hidden[33m 520[2mms[22m[39m
+     [33m[2m✓[22m[39m the Saved views drawer holds the saved views alone, and The whole case closes the open view[33m 332[2mms[22m[39m
+ [32m✓[39m src/ingest/ConnectScreenDeduplicate.test.tsx [2m([22m[2m18 tests[22m[2m)[22m[33m 2358[2mms[22m[39m
+   [32m✓[39m Connect: the deduplicate control [2m(18)[22m
+     [33m[2m✓[22m[39m reads an existing draft's key back in its own order, with its transform[33m 358[2mms[22m[39m
+ [32m✓[39m src/App.search.test.tsx [2m([22m[2m58 tests[22m[2m)[22m[33m 16853[2mms[22m[39m
+   [32m✓[39m the search results page (ADR-145 Amendment 15 Part A) [2m(20)[22m
+     [33m[2m✓[22m[39m Enter in the search box opens the results in the main area, the heading focused, no view current[33m 806[2mms[22m[39m
+     [33m[2m✓[22m[39m Back to Graph returns to the graph as it was, and focus to the search box[33m 476[2mms[22m[39m
+     [33m[2m✓[22m[39m the Ask line opens Ask & Chat with the words carried over, and nothing is asked of a model[33m 364[2mms[22m[39m
+     [33m[2m✓[22m[39m Show on graph seeds every record the result stands for and returns to the graph[33m 405[2mms[22m[39m
+     [33m[2m✓[22m[39m the keys panel shown by itself on a first visit stays with the graph: not over the results, covering their actions[33m 362[2mms[22m[39m
+     [33m[2m✓[22m[39m closing a document read from the results shows them again, focus in them, never on the view beneath[33m 325[2mms[22m[39m
+     [33m[2m✓[22m[39m the words carried to Ask & Chat are carried once: closed and opened again from the rail, its box is empty[33m 305[2mms[22m[39m
+     [33m[2m✓[22m[39m the rail's Ask & Chat over the results opens its drawer beside them; expanded it replaces them, its heading focused, the view inert beneath; Back returns to the view, not the results[33m 379[2mms[22m[39m
+     [33m[2m✓[22m[39m a suggestion moved to with the arrow keys is still chosen by Enter, as before[33m 453[2mms[22m[39m
+   [32m✓[39m the Ask & Chat page (ADR-145 Amendment 18) [2m(18)[22m
+     [33m[2m✓[22m[39m Show all on graph under an answer leaves the page for the graph, reads the answer's items by id, focus on the canvas (v0.6.0 #5 on the page)[33m 301[2mms[22m[39m
+     [33m[2m✓[22m[39m a search while a document read from an answer is open shows the results at once, the reader closed[33m 348[2mms[22m[39m
+     [33m[2m✓[22m[39m a document read from an answer with Help's panel open keeps focus in the reader[33m 376[2mms[22m[39m
+     [33m[2m✓[22m[39m Help's panel is mounted once while a document read from the results is open[33m 301[2mms[22m[39m
+     [33m[2m✓[22m[39m a saved view opened from the case line leaves the page[33m 308[2mms[22m[39m
+     [33m[2m✓[22m[39m the case line's cross-link to the Ingest Studio leaves the page: back in the Glass by the cross-link it is gone[33m 345[2mms[22m[39m
+   [32m✓[39m Ask & Chat's drawer (ADR-145 Amendment 20) [2m(20)[22m
+     [33m[2m✓[22m[39m opened by the canvas's Ask the model about these…, closing returns focus to that button[33m 327[2mms[22m[39m
+     [33m[2m✓[22m[39m Expand over the results leaves them for the page, focus on its heading[33m 335[2mms[22m[39m
+     [33m[2m✓[22m[39m the results' Ask line used with the drawer open beside them opens the page, the words in its box, the box focused[33m 454[2mms[22m[39m
+     [33m[2m✓[22m[39m the results' Show on graph keeps the drawer beside the graph[33m 448[2mms[22m[39m
+     [33m[2m✓[22m[39m a document opened from the results with the drawer open gives focus back to their heading, not the drawer[33m 506[2mms[22m[39m
+     [33m[2m✓[22m[39m the shape is not remembered: closed from the page, the next opening is the drawer[33m 362[2mms[22m[39m
+ [32m✓[39m src/admin/sections/PeopleInvite.test.tsx [2m([22m[2m21 tests[22m[2m)[22m[33m 2456[2mms[22m[39m
+ [32m✓[39m src/patterns/QueryBuilderPanel.test.tsx [2m([22m[2m27 tests[22m[2m)[22m[33m 3103[2mms[22m[39m
+ [32m✓[39m src/explore/ExplorePanel.test.tsx [2m([22m[2m20 tests[22m[2m)[22m[33m 2318[2mms[22m[39m
+ [32m✓[39m src/reports/TrendsTab.test.tsx [2m([22m[2m18 tests[22m[2m)[22m[33m 1819[2mms[22m[39m
+ [32m✓[39m src/admin/AdminPlace.test.tsx [2m([22m[2m39 tests[22m[2m)[22m[33m 2767[2mms[22m[39m
+ [32m✓[39m src/ingest/dag/PipelineStudio.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 1987[2mms[22m[39m
+   [32m✓[39m PipelineStudio [2m(16)[22m
+     [33m[2m✓[22m[39m lists the pipelines and opens one onto the canvas[33m 330[2mms[22m[39m
+[90mstderr[2m | src/App.crossfilter.test.tsx[2m > [22m[2ma filter's dimming reaches the status bar when the sign-in completes after the Glass opened
+[22m[39m[ECharts] Can't get DOM width or height. Please check dom.clientWidth and dom.clientHeight. They should not be 0.For example, you may need to call this in the callback of window.onload.
+
+ [32m✓[39m src/App.crossfilter.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 1514[2mms[22m[39m
+   [33m[2m✓[22m[39m a filter's dimming reaches the status bar when the sign-in completes after the Glass opened[33m 434[2mms[22m[39m
+ [32m✓[39m src/reports/PacksTab.test.tsx [2m([22m[2m17 tests[22m[2m)[22m[33m 1900[2mms[22m[39m
+ [32m✓[39m src/admin/PeopleAndRoles.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 1680[2mms[22m[39m
+   [32m✓[39m Admin › People's row (R3) [2m(2)[22m
+     [33m[2m✓[22m[39m gives the Super user preset as its three roles, and keeps a custom role[33m 308[2mms[22m[39m
+ [32m✓[39m src/admin/adminWords.test.tsx [2m([22m[2m22 tests[22m[2m)[22m[33m 1660[2mms[22m[39m
+   [32m✓[39m Admin's words: roles by name, never people or ids [2m(22)[22m
+     [33m[2m✓[22m[39m in People: each role's box, each person's levels and their grants[33m 349[2mms[22m[39m
+ [32m✓[39m src/ingest/map/MapEditor.links.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 1342[2mms[22m[39m
+ [32m✓[39m src/auth/SignInScreen.test.tsx [2m([22m[2m20 tests[22m[2m)[22m[33m 1612[2mms[22m[39m
+ [32m✓[39m src/App.expandCap.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1327[2mms[22m[39m
+   [32m✓[39m an expansion the cap refused (spec/00 §4) [2m(2)[22m
+     [33m[2m✓[22m[39m Save a smaller view shows the over-cap dialog with the expansion's words, the cap's figure, and no Try again[33m 791[2mms[22m[39m
+ [32m✓[39m src/alerts/RulesPlaceQueue.test.tsx [2m([22m[2m19 tests[22m[2m)[22m[33m 1663[2mms[22m[39m
+   [32m✓[39m Rules and Monitoring [2m(10)[22m
+     [33m[2m✓[22m[39m gives a case alert to a member, by name, and a shared one only to be claimed[33m 362[2mms[22m[39m
+ [32m✓[39m src/alerts/StageD.test.tsx [2m([22m[2m18 tests[22m[2m)[22m[33m 1751[2mms[22m[39m
+   [32m✓[39m a rule on a schedule (decision 1) [2m(4)[22m
+     [33m[2m✓[22m[39m offers the schedule's blanks in the builder and deploys them[33m 306[2mms[22m[39m
+     [33m[2m✓[22m[39m says when a scheduled rule runs, and its runs and why one did not[33m 303[2mms[22m[39m
+ [32m✓[39m src/search/SearchResults.test.tsx [2m([22m[2m28 tests[22m[2m)[22m[33m 1557[2mms[22m[39m
+ [32m✓[39m src/investigation/CasePicker.test.tsx [2m([22m[2m27 tests[22m[2m)[22m[33m 1218[2mms[22m[39m
+ [32m✓[39m src/workingset/BatchExpansion.test.tsx [2m([22m[2m28 tests[22m[2m)[22m[33m 1195[2mms[22m[39m
+ [32m✓[39m src/admin/PeopleAdminRole.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1070[2mms[22m[39m
+   [32m✓[39m People and roles offers only what the giver may give (route A2) [2m(5)[22m
+     [33m[2m✓[22m[39m a people manager alone is not offered Admin, and each box says why, by the screens' names for rights[33m 432[2mms[22m[39m
+ [32m✓[39m src/ingest/publish/ScheduleEditor.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 1054[2mms[22m[39m
+   [32m✓[39m the structured schedule [2m(9)[22m
+     [33m[2m✓[22m[39m explains a chosen schedule in words with its next five runs, then saves it with its zone[33m 434[2mms[22m[39m
+     [33m[2m✓[22m[39m says, in the Conduit's words, a schedule it could not keep[33m 318[2mms[22m[39m
+ [32m✓[39m src/ingest/ConnectScreenUpload.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 1049[2mms[22m[39m
+ [32m✓[39m src/home/HomePage.test.tsx [2m([22m[2m30 tests[22m[2m)[22m[33m 1274[2mms[22m[39m
+ [32m✓[39m src/ingest/map/ElementInspector.handling.test.tsx [2m([22m[2m47 tests[22m[2m)[22m[33m 1217[2mms[22m[39m
+ [32m✓[39m src/reports/ReportsView.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 1163[2mms[22m[39m
+ [32m✓[39m src/App.batchExpand.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 28546[2mms[22m[39m
+   [32m✓[39m an expansion the cap refused, run as a batch job (ADR-151) [2m(11)[22m
+     [33m[2m✓[22m[39m opens the batch job's panel, sends the expansion as asked, and opens its result as the lens[33m 2634[2mms[22m[39m
+     [33m[2m✓[22m[39m offers no batch job while a view is open: an expansion there is not the case's[33m 2382[2mms[22m[39m
+     [33m[2m✓[22m[39m a view asked for after Open the view wins, as any later view does (openLens)[33m 2735[2mms[22m[39m
+     [33m[2m✓[22m[39m a second choice while the first runs opens its own panel, which follows the job the Conduit names[33m 2271[2mms[22m[39m
+     [33m[2m✓[22m[39m someone else signing in in place takes the panel away, with its figures[33m 2164[2mms[22m[39m
+     [33m[2m✓[22m[39m offers no second try of a failed job once a view is open[33m 2774[2mms[22m[39m
+     [33m[2m✓[22m[39m the panel is drawn at the canvas's foot alone: not over Reports or the Studio while its job runs, and back on the Graph[33m 2315[2mms[22m[39m
+     [33m[2m✓[22m[39m the panel is hidden over the search results, which draw no view, and back when they close[33m 2472[2mms[22m[39m
+     [33m[2m✓[22m[39m the panel stays beside Ask & Chat's drawer, is hidden under its page, and is back when it closes[33m 2575[2mms[22m[39m
+     [33m[2m✓[22m[39m going Home and back on the same page follows the job already started, never starting it again[33m 5095[2mms[22m[39m
+ [32m✓[39m src/alerts/RuleEditor.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 1344[2mms[22m[39m
+ [32m✓[39m src/ingest/studio/rightsGate.test.tsx [2m([22m[2m15 tests[22m[2m)[22m[33m 1245[2mms[22m[39m
+[90mstderr[2m | src/admin/sections/Connections.test.tsx[2m > [22m[2mConnections[2m > [22m[2mnames an S3 bucket and Athena with no field for a key or a secret, and sends none
+[22m[39mEncountered two children with the same key, `c2`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
+
+ [32m✓[39m src/admin/sections/Connections.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 1405[2mms[22m[39m
+   [32m✓[39m Connections [2m(6)[22m
+     [33m[2m✓[22m[39m is a tab for administer_system alone, lists the built-in Files, and names a new one[33m 381[2mms[22m[39m
+     [33m[2m✓[22m[39m names an S3 bucket and Athena with no field for a key or a secret, and sends none[33m 404[2mms[22m[39m
+ [32m✓[39m src/inspector/Inspector.test.tsx [2m([22m[2m23 tests[22m[2m)[22m[33m 1388[2mms[22m[39m
+   [32m✓[39m Inspector — a selected link [2m(5)[22m
+     [33m[2m✓[22m[39m shows the link's details and a Notes section for that link[33m 327[2mms[22m[39m
+ [32m✓[39m src/alerts/SentenceBuilder.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 1220[2mms[22m[39m
+   [32m✓[39m the sentence builder [2m(8)[22m
+     [33m[2m✓[22m[39m previews the rule on the last 90 days: the count, up to five examples, and that nothing was written[33m 464[2mms[22m[39m
+ [32m✓[39m src/reader/DocumentReader.test.tsx [2m([22m[2m20 tests[22m[2m)[22m[33m 1542[2mms[22m[39m
+ [32m✓[39m src/ingest/runs/RunsTab.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 902[2mms[22m[39m
+   [32m✓[39m the Runs tab [2m(6)[22m
+     [33m[2m✓[22m[39m draws one row per deployed pipeline and a cell per day, in words[33m 438[2mms[22m[39m
+ [32m✓[39m src/ingest/sources/sources.test.tsx [2m([22m[2m15 tests[22m[2m)[22m[33m 1252[2mms[22m[39m
+   [32m✓[39m the register wizard [2m(2)[22m
+     [33m[2m✓[22m[39m goes Connection, File, Governance, refuses to register until governance is complete, and sends what was chosen[33m 502[2mms[22m[39m
+ [32m✓[39m src/investigation/CaseBrief.test.tsx [2m([22m[2m23 tests[22m[2m)[22m[33m 1626[2mms[22m[39m
+ [32m✓[39m src/connections/FindConnectionsPanel.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 1251[2mms[22m[39m
+   [32m✓[39m choosing the two ends [2m(3)[22m
+     [33m[2m✓[22m[39m takes each end from a search, and asks for the fewest degrees with no degree given[33m 429[2mms[22m[39m
+ [32m✓[39m src/timeline/Timeline.cells.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 1062[2mms[22m[39m
+   [32m✓[39m the weekly view's Choose cells control [2m(7)[22m
+     [33m[2m✓[22m[39m is in the options menu in the weekly view and not in the density view[33m 452[2mms[22m[39m
+ [32m✓[39m src/ingest/map/LinkList.test.tsx [2m([22m[2m13 tests[22m[2m)[22m[33m 1006[2mms[22m[39m
+   [32m✓[39m LinkList: the links of the row template [2m(6)[22m
+     [33m[2m✓[22m[39m lists every link however many there are, in a region that scrolls[33m 563[2mms[22m[39m
+ [32m✓[39m src/alerts/RulesPlace.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 1246[2mms[22m[39m
+   [32m✓[39m the Alerts place [2m(8)[22m
+     [33m[2m✓[22m[39m lists the queue by name and explains an alert with its transactions[33m 413[2mms[22m[39m
+ [32m✓[39m src/admin/sections/Maps.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 1058[2mms[22m[39m
+ [32m✓[39m src/admin/Schedules.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 1178[2mms[22m[39m
+   [32m✓[39m Schedules and runs [2m(8)[22m
+     [33m[2m✓[22m[39m is a tab only for an account holding operate_schedules[33m 342[2mms[22m[39m
+ [32m✓[39m src/ingest/IngestStudio.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 909[2mms[22m[39m
+ [32m✓[39m src/workingset/ViewOverCapDialog.test.tsx [2m([22m[2m20 tests[22m[2m)[22m[33m 963[2mms[22m[39m
+ [32m✓[39m keyboard/playwrightPorts.test.ts [2m([22m[2m21 tests[22m[2m)[22m[33m 752[2mms[22m[39m
+   [32m✓[39m each lane's Playwright runs use ports of their own [2m(21)[22m
+     [33m[2m✓[22m[39m ../a11y/playwright.config.ts: two slots never share a port[33m 528[2mms[22m[39m
+ [32m✓[39m src/admin/PeopleEntraAdministrator.test.tsx [2m([22m[2m15 tests[22m[2m)[22m[33m 975[2mms[22m[39m
+   [32m✓[39m Admin › People on Entra ID with the administrator fallback [2m(6)[22m
+     [33m[2m✓[22m[39m says which values are set here, and Access offers those alone, sending Entra's back unchanged[33m 398[2mms[22m[39m
+ [32m✓[39m src/strength/StrengthPanel.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 775[2mms[22m[39m
+ [32m✓[39m src/ingest/sources/connectors.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 789[2mms[22m[39m
+   [32m✓[39m a source's read [2m(4)[22m
+     [33m[2m✓[22m[39m registers a SQL source by its read, never a file[33m 376[2mms[22m[39m
+ [32m✓[39m src/ingest/map/MapEditor.handling.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 729[2mms[22m[39m
+ [32m✓[39m src/investigation/NewCaseForm.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 893[2mms[22m[39m
+ [32m✓[39m src/inspector/LinkChange.test.tsx [2m([22m[2m18 tests[22m[2m)[22m[33m 951[2mms[22m[39m
+ [32m✓[39m src/ingest/releases/ReleasesTab.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 940[2mms[22m[39m
+   [32m✓[39m Export [2m(3)[22m
+     [33m[2m✓[22m[39m sends the release's name and version and lists the files, saying what was left out[33m 309[2mms[22m[39m
+ [32m✓[39m src/admin/PeopleEntra.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 921[2mms[22m[39m
+   [32m✓[39m Admin › People on Entra ID sign-in [2m(3)[22m
+     [33m[2m✓[22m[39m says Entra holds the accounts and offers add by object id, never invite, access, reset or remove[33m 309[2mms[22m[39m
+ [32m✓[39m src/ingest/map/EntityList.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 947[2mms[22m[39m
+   [32m✓[39m EntityList: the entities of the row template [2m(6)[22m
+     [33m[2m✓[22m[39m lists every entity however many there are, in a region that scrolls[33m 583[2mms[22m[39m
+ [32m✓[39m src/ownership/OwnershipPlace.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 778[2mms[22m[39m
+   [32m✓[39m the Ownership place [2m(6)[22m
+     [33m[2m✓[22m[39m shows a customer's due diligence, every factor in words[33m 312[2mms[22m[39m
+ [32m✓[39m src/layout/SidePanelStack.test.tsx [2m([22m[2m17 tests[22m[2m)[22m[33m 836[2mms[22m[39m
+ [32m✓[39m src/ingest/publish/PublishScreen.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 650[2mms[22m[39m
+ [32m✓[39m src/search/GlobalSearchFilters.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 863[2mms[22m[39m
+ [32m✓[39m src/admin/sections/Datasets.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 889[2mms[22m[39m
+   [32m✓[39m Datasets [2m(6)[22m
+     [33m[2m✓[22m[39m shows a dataset's kind, policy, Authors and linked cases as counts, and only removed cases' dry runs[33m 393[2mms[22m[39m
+ [32m✓[39m src/alerts/OneQueue.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 914[2mms[22m[39m
+ [32m✓[39m src/reports/AlertMonitoringBoard.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 850[2mms[22m[39m
+   [32m✓[39m the Alert monitoring board [2m(5)[22m
+     [33m[2m✓[22m[39m is the first board on the Dashboards, drawn by the Glass with no Superset token asked for it[33m 410[2mms[22m[39m
+ [32m✓[39m src/admin/sections/Audit.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 741[2mms[22m[39m
+ [32m✓[39m src/ingest/runs/drawnMerge.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 826[2mms[22m[39m
+   [32m✓[39m Merge into a dataset… [2m(6)[22m
+     [33m[2m✓[22m[39m maps, matches, runs the dry run first, and merges what the dry run showed[33m 380[2mms[22m[39m
+ [32m✓[39m src/admin/AdminSections.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 768[2mms[22m[39m
+ [32m✓[39m src/linktypes/ProposedTypes.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 681[2mms[22m[39m
+ [32m✓[39m src/search/GlobalSearch.test.tsx [2m([22m[2m23 tests[22m[2m)[22m[33m 692[2mms[22m[39m
+ [32m✓[39m src/views/ViewsPanel.test.tsx [2m([22m[2m18 tests[22m[2m)[22m[33m 706[2mms[22m[39m
+ [32m✓[39m src/shell/caseLine.test.tsx [2m([22m[2m18 tests[22m[2m)[22m[33m 666[2mms[22m[39m
+ [32m✓[39m src/search/AddFromList.test.tsx [2m([22m[2m13 tests[22m[2m)[22m[33m 721[2mms[22m[39m
+ [32m✓[39m src/ingest/runs/drawnMergeFocus.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 720[2mms[22m[39m
+   [32m✓[39m the drawn-merge sheet's focus (WCAG 3.2.2) [2m(4)[22m
+     [33m[2m✓[22m[39m moves focus onto the heading when the sheet is first drawn[33m 322[2mms[22m[39m
+ [32m✓[39m src/brand/main.wiring.test.tsx [2m([22m[2m13 tests[22m[2m)[22m[33m 781[2mms[22m[39m
+   [32m✓[39m the entry point's wiring of the GOV.UK identity switch [2m(13)[22m
+     [33m[2m✓[22m[39m shows the identity when the deployment's file says a real true[33m 318[2mms[22m[39m
+ [32m✓[39m src/design/primitives/RadialMenu.test.tsx [2m([22m[2m24 tests[22m[2m)[22m[33m 614[2mms[22m[39m
+ [32m✓[39m src/inspector/LinkEvents.test.tsx [2m([22m[2m13 tests[22m[2m)[22m[33m 836[2mms[22m[39m
+ [32m✓[39m src/linktypes/ModelProposals.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 621[2mms[22m[39m
+ [32m✓[39m src/metrics/MetricsPanel.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 668[2mms[22m[39m
+ [32m✓[39m src/investigation/CaseDatasets.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 587[2mms[22m[39m
+   [32m✓[39m a new case's data [2m(4)[22m
+     [33m[2m✓[22m[39m asks for the one dataset chosen[33m 347[2mms[22m[39m
+ [32m✓[39m src/canvas/IconsMenu.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 643[2mms[22m[39m
+ [32m✓[39m src/inspector/LinkNotes.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 661[2mms[22m[39m
+ [32m✓[39m src/admin/sections/ModelsUsage.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 574[2mms[22m[39m
+   [32m✓[39m limits [2m(3)[22m
+     [33m[2m✓[22m[39m sends whole numbers, blank as no limit, and shows the limits in words[33m 422[2mms[22m[39m
+ [32m✓[39m src/admin/OperationsFigures.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 514[2mms[22m[39m
+ [32m✓[39m src/alerts/drawnWatchAlert.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 559[2mms[22m[39m
+   [32m✓[39m a drawn watch's alert [2m(4)[22m
+     [33m[2m✓[22m[39m opens the board its drawn item names, from the alert's detail[33m 356[2mms[22m[39m
+ [32m✓[39m src/timeline/Timeline.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 483[2mms[22m[39m
+ [32m✓[39m src/reports/PublishedTab.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 547[2mms[22m[39m
+ [32m✓[39m src/ingest/runs/promotions.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 674[2mms[22m[39m
+ [32m✓[39m src/layout/PanelFrames.test.tsx [2m([22m[2m13 tests[22m[2m)[22m[33m 422[2mms[22m[39m
+ [32m✓[39m src/search/SearchFilters.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 566[2mms[22m[39m
+   [32m✓[39m SearchFilters [2m(8)[22m
+     [33m[2m✓[22m[39m offers an ignore-case tick box and reports the change[33m 309[2mms[22m[39m
+ [32m✓[39m src/help/RolesHelpPage.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 637[2mms[22m[39m
+   [32m✓[39m the help page [2m(1)[22m
+     [33m[2m✓[22m[39m draws every right's words from roles.ts, and its way back has focus[33m 635[2mms[22m[39m
+ [32m✓[39m src/canvas/CanvasLegend.test.tsx [2m([22m[2m17 tests[22m[2m)[22m[33m 615[2mms[22m[39m
