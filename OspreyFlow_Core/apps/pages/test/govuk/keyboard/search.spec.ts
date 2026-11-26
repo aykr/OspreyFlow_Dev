@@ -1,0 +1,87 @@
+// The GOV.UK tree's case search page by keyboard alone, with scripts on (slice GG3a; `CLAUDE.md` rule 13; ADR-152 decision 6 and I4;
+// scenario SP13). The page's actions are a form and links, so the cases that prove it are the tab order through the page (every stop a
+// native one, in the page's own order) and each action done: words typed and searched by Enter and by the button, a dataset ticked by
+// Space, a group chosen by an arrow, each page of results followed, the error summary's link followed to its field, and the ways back.
+// No `page.mouse`, no `.click()`. The service is started in the case for the `govuk` tree against a fixture Conduit that refuses what
+// the real route refuses.
+import { expect, test } from "@playwright/test";
+
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+import { FIRST_TAB_ORDER, RESULTS_TAB_ORDER, fieldTabOrder, openSearch, searches, withSearch } from "../searchServer.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+
+test.describe("the case search page with scripts", () => {
+  test("SP13: Tab reaches the skip link, the sign-out, each field, Search, the pages' links and the ways back, in the page's order", async ({ page }) => {
+    await withSearch(assets, async (base) => {
+      await openSearch(page, base);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Search this case");
+      expect(await fieldTabOrder(page)).toEqual(FIRST_TAB_ORDER);
+      await openSearch(page, base, "/cases/search?case=k-harbour&q=berth");
+      await expect(page.getByRole("table", { name: "Results for ‘berth’" }).getByRole("row")).toHaveCount(21);
+      expect(await fieldTabOrder(page)).toEqual(RESULTS_TAB_ORDER);
+    });
+  });
+
+  test("SP13: the search is run by Enter and by the button, a dataset ticked by Space, a group chosen by an arrow, and each page followed", async ({ page }) => {
+    await withSearch(assets, async (base, conduit) => {
+      await openSearch(page, base);
+      await page.getByRole("textbox", { name: "Words to search for" }).focus();
+      await page.keyboard.type("berth");
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Found 23 results.")).toBeVisible();
+      expect(searches(conduit)).toEqual(["POST /v1/investigations/k-harbour/search"]);
+      await page.getByRole("link", { name: "Next page" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Page 2")).toBeVisible();
+      await expect(page.getByRole("table").getByRole("row")).toHaveCount(4);
+      await page.getByRole("link", { name: "Previous page" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("link", { name: "Next page" })).toBeVisible();
+      // A dataset by Space, then the button by Tab and Enter.
+      await page.getByRole("checkbox", { name: "Gate camera log (11)" }).focus();
+      await page.keyboard.press("Space");
+      await expect(page.getByRole("checkbox", { name: "Gate camera log (11)" })).toBeChecked();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Search" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Found 11 results.")).toBeVisible();
+      await expect(page).toHaveURL(/[?&]dataset=ds-gate(&|$)/);
+      // A group by the arrow keys, within the one stop.
+      await page.getByRole("radio", { name: "All (11)" }).focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("radio", { name: "Organisations (11)" })).toBeChecked();
+      await page.getByRole("textbox", { name: "Words to search for" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("This table lists one group: Organisations.")).toBeVisible();
+    });
+  });
+
+  test("SP13: a refused search says so, its summary's link goes to the field by Enter, and the ways back are links", async ({ page }) => {
+    await withSearch(assets, async (base) => {
+      await openSearch(page, base);
+      await page.getByRole("textbox", { name: "Words to search for" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("There is a problem");
+      await page.getByRole("link", { name: "Enter the words to search for" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("textbox", { name: "Words to search for" })).toBeFocused();
+      await expect(page.getByRole("banner")).toHaveCount(1);
+      await expect(page.getByRole("main")).toHaveCount(1);
+      await page.getByRole("link", { name: "Back to Home" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/$`));
+      await openSearch(page, base);
+      await expect(page.getByRole("link", { name: "Back to this case" })).toHaveAttribute("href", "/cases?case=k-harbour");
+    });
+  });
+});

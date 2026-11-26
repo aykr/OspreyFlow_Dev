@@ -80,3 +80,9 @@ export const POLE_LABEL: string;
 export function domainLabels(domains: readonly DomainPack[]): string;
 export function caseLabel(entry: { name: string; created_at: string }): string;
 export function utcStampOf(iso: string): string;
+
+/*
+ * For the search page's words (`server/views/searchWords.ts`; slice GG3a): an alert is named by its typology's words,
+ * `packages/glass-shared/src/alerts/names.ts`'s. `test/govuk/search.test.ts` holds it to the package's own type.
+ */
+export const TYPOLOGY_LABELS: Record<string, string>;

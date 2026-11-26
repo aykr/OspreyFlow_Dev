@@ -607,7 +607,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a scenario row removed", _without_row("SP5"), scenario_problems, "no scenario SP5"),
     ("a page test case with no scenario row", _without_row("SP17"), scenario_problems, "titled SP17"),
     ("a case retitled so the page test names no SP4", _replace("page_test", 'it("SP4: ', 'it("SP44: '), scenario_problems, "titled SP4"),
-    ("the keyboard spec without its case", _replace("keyboard", 'test("SP13: ', 'test("K1: '), scenario_problems, "no case titled SP13"),
+    # Every one of its cases retitled: one left would still be a case of SP13.
+    ("the keyboard spec without its case", lambda d: d.update(keyboard=d["keyboard"].replace('test("SP13: ', 'test("K1: ')), scenario_problems, "no case titled SP13"),
     ("the refusal sentence left out", _in_section("**the same 404 page, words and status, as a path nothing serves**", "a refusal"), prose_problems, "the refusal"),
     ("scripts off left out", _in_section("**Works with scripts off.**", "**Works.**"), prose_problems, "scripts off"),
     ("the one search left out", _in_section("calls `POST /v1/investigations/{id}/search` once", "searches"), prose_problems, "the one search"),

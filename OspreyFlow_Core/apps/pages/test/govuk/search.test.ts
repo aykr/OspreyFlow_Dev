@@ -1184,8 +1184,9 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       planted(
         real,
         [
-          ["the submit out of the tab order", real.replace('<button type="submit"', '<button type="submit" tabindex="-1"')],
-          ["a button that submits nothing", real.replace('<button type="submit"', '<button type="button"')],
+          // The search form's own button, not the layout's sign-out, which comes first on the page.
+          ["the submit out of the tab order", real.replace('<button type="submit" class="btn btn--primary"', '<button type="submit" tabindex="-1" class="btn btn--primary"')],
+          ["a button that submits nothing", real.replace('<button type="submit" class="btn btn--primary"', '<button type="button" class="btn btn--primary"')],
           ["a field with no label", real.replace(/<label for="search-words">[\s\S]*?<\/label>/, "")],
           ["the words cut", real.replace('id="search-words"', 'id="search-words" maxlength="200"')],
           ["a POST form", real.replace('method="get"', 'method="post"')],

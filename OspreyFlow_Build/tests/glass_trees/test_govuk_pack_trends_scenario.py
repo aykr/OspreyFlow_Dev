@@ -84,7 +84,7 @@ GR3A_ROW = "reports-figures"
 EXPECTED_IDS = [f"TS{n}" for n in range(1, 16)]
 #: 49 until this slice, which added the page's own row (the conductor's round-3 table, 25 November 2026).
 EXPECTED_FUNCTIONS = 50
-EXPECTED_ROUTES = ["/help", "/admin/people", "/reports", PATH, "/cases"]
+EXPECTED_ROUTES = ["/help", "/admin/people", "/reports", PATH, "/cases", "/cases/search"]
 
 #: The owner's table of cases for GR4a (`process/lanes/v062/slices/GR4a.md`), by number, and the rows that carry each.
 CASES: dict[str, tuple[str, ...]] = {
