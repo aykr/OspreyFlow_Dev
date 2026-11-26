@@ -251,3 +251,47 @@ The discarded first runs: Sigma 4 before 24,269 / 10,660; Sigma 4 after 24,705 /
    Proposal: (a) judge it again once 2 and 4 are answered; (b) nothing now.
 
 The budget's own figures here are this server's (SwiftShader), not CI's and not the Mac's.
+
+## After review
+
+An adversarial read-only review of the branch (one reviewer, given the code and logs, not my conclusions) found no
+defect in `labelSides`' logic (its answer equals `labelPlacement`'s for every input the call site can produce) and
+found the following, each acted on above: claims stronger than their logs (three refreshes "before the first frame";
+"twice a frame"; a reason for a 45 s sweep; WS4b's third read as the modes alone), a probe that skipped the spec's
+steps (E10, measured again as E10b), a call-site count with no control (measured on the tree before the fix), no
+lease named (none was used: stated), single-run experiments not marked as such, the bound untested and the edge
+shortcut's plant caught only through an empty text (two cases and two plants added, `64eb27daf`), unrecorded typecheck
+and lint (now logged), and no friction fragment (`process/friction/2026-11-26-ws4b-perf-budget-on-sigma-4.md`).
+One finding stays open: the face chosen at the call site has no plant (section 1).
+
+**At `64eb27daf`'s code** (`suite2/`; run at `e57ca80f7`, which adds only the report): vitest 410 files and 3,985
+tests (the 2 new cases) and the 3 budget files passed; the canvas-look comparison's ten scenes again exactly WS4b's
+counts; keyboard 1,518 passed and 5 skipped. a11y was not run again after `64eb27daf` (its 1,226 passed are at
+`b6b6e488d`'s code, `suite/test-a11y.log`); the change since is inside `labelSides` and its tests.
+
+**Not run again after review:** the perf comparison itself. `64eb27daf` changes how the bound starts again, a path
+the 50,000-node fixture never reaches (the bound is 200,000), so the table stands for it; that is reasoned, not measured.
+
+## Not done
+
+- **Every remedy for the budget** (questions 2 to 5): each changes behaviour or leans on Sigma's private state.
+- **The budget on CI's runner or the owner's Mac**: this round cannot push, and these figures are SwiftShader on this
+  server.
+- **Why Sigma 4's still-canvas GPU work is about three times Sigma 3's**, beyond the link picking draw (section 2,
+  "Not located").
+- **The look** (WS4b's question 1) was not touched, as the brief says.
+
+## Commits on `away/WS4b-perf` (oldest first)
+
+| Commit | What |
+| --- | --- |
+| `96c88e2ed` | The label side moved into `labelSides`, unchanged, and its tests written before the cache (red there) |
+| `b6b6e488d` | A label's text measured once in its face, and not at all past the right-hand edge |
+| `911e6fc6d` | This report, part 1; the measurement and experiment scripts |
+| `d339a46bd` | The comparison runs and E1 to E3 recorded |
+| `a98c5822c` | E4 to E8 recorded |
+| `e21f93387` | This report: the table, E1 to E10, the owner's questions (draft) |
+| `8b30e47c6` | This report corrected on review (first part) |
+| `64eb27daf` | `labelSides`' bound and its edge to the pixel, each red on a plant; no recursion at the bound |
+| `e57ca80f7` | This report on review: the control, E10b, the suites, the look unchanged; the friction fragment |
+| this commit | This report, finished: after review, the second suite pass, the commits |
