@@ -141,7 +141,7 @@ test.beforeAll(async ({ browser }) => {
   } finally {
     await blank.close();
   }
-  root =mkdtempSync(join(tmpdir(), "pages-budget-page-"));
+  root = mkdtempSync(join(tmpdir(), "pages-budget-page-"));
   const graph = await buildDrawingModule({ name: "graph", outDir: join(root, "graph"), minify: process.env["PAGES_PERF_PROFILE"] !== "1" });
   const assets = await buildAssets({ outDir: join(root, "assets") });
   await build({

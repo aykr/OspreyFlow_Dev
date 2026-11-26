@@ -166,17 +166,38 @@ gates still apply under the switch; §5's 2.5 s, 60 fps and 800 ms are read from
 **What the owner runs on the Mac**, plugged in, with nothing else running and no merge in its gate:
 
 ```
-cd ~/dev/osprey-wt/slice-GG2a
-OspreyFlow_Build/scripts/stack_lease.sh acquire gg2a-mac "GG2a budget figures on the Mac"
-cd OspreyFlow_Core
+cd ~/dev/osprey-wt/slice-GG2a/OspreyFlow_Core
 npx playwright install chromium
-for run in 1 2 3; do PAGES_PERF_GPU=1 PAGES_PERF_RECORD="$HOME/gg2a-mac-gpu.jsonl" npm run test:perf --workspace apps/pages; done
-../OspreyFlow_Build/scripts/stack_lease.sh release gg2a-mac
+../OspreyFlow_Build/scripts/stack_lease.sh acquire gg2a-mac "GG2a budget figures on the Mac" && {
+  for run in 1 2 3; do PAGES_PERF_GPU=1 PAGES_PERF_RECORD="$HOME/gg2a-mac-gpu.jsonl" npm run test:perf --workspace apps/pages; done
+  ../OspreyFlow_Build/scripts/stack_lease.sh release gg2a-mac
+}
 ```
 
 Three runs append nine lines to `~/gg2a-mac-gpu.jsonl`, three figures a run (use a new file name to start again). A run
-that misses a CI gate does not stop the others. The perf spec starts no stack; the lease is the one the brief's checks ask
-a figure to be taken under (rule 14).
+that misses a CI gate does not stop the others. If `acquire` refuses, nothing is timed.
+
+**What that lease is on this Mac today.** The perf spec starts no stack; the lease is the one the brief's checks ask a
+figure to be taken under (rule 14). While `~/.ospreyflow/no-local-stacks` is there, stack a (the Mac's own) is not
+offered, so `acquire` books the first free server stack: **b**, when all are free (seen on 26 November with a scratch
+lease folder holding that switch; the real lease book was not touched). The switch stays as it is. A lease on b is an
+entry in the lease book only: **it keeps nothing else off the Mac**, so "nothing else running and no merge in its gate"
+has to be checked by hand. `release` asks the test server's Docker whether b is down, over SSH; if the server cannot be
+reached it says "Not released", and the same `release` line is run again later. The figure lines do not name the lease:
+note the one `acquire` prints beside the file.
+
+## Added at home (round 4): the owner's answers of 26 November (about 10:35 UTC)
+
+From `RULINGS.md` on main, in its words: "**GG2a:** carry on with Sigma 4; the owner's Mac measurement decides (the
+conductor gives the one command today). Q2 (a), the stricter first-frame end. Q3: the Mac's 800 ms alone for 0.7.0; a CI
+expansion gate goes to the backlog."
+
+- **Question 2:** the stricter end is what the module and its tests already hold, so nothing changes.
+- **Question 3:** no expansion gate is added here. The backlog row is the conductor's.
+- **Question 4:** answered (a); built, above.
+- **Questions 1 and 5:** the ruling's words are the first sentence quoted. The Mac figures are still to be taken.
+
+The questions at the end of this report stand as they were put.
 
 ## A correction the owner should read first
 
