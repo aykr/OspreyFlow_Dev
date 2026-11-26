@@ -24,7 +24,8 @@
  *    not be read (a 502), with no table and no part of one (rule 2).
  *
  * The panel is marked up as PL8's frame with scripts off: open, in its normal state, with no control, and the hooks PL8's attach
- * function reads (`packages/glass-shared/src/layout/panelFrameAttach.ts`). No frame is mounted: there is no script here. It is the
+ * function reads (`packages/glass-shared/src/layout/panelFrameAttach.ts`). No frame is mounted: there is no script here. PL8 has no
+ * `search` panel yet, so what a mounted frame would do with this one is open (scenario SP). The page is the
  * GOV.UK tree's alone, and GET is the only method it answers. Its id is the `search` row's, whose route stays empty until the function
  * is whole (suggestions and adding a result to the working set are later slices').
  */

@@ -2,8 +2,9 @@
 
     The panel is PL8's frame with scripts off: the side frame in its normal state, the one `search` slot open, its header and its body,
     and no control (the owner's ruling of 24 November 2026). The `data-panel-*` hooks are the ones PL8's attach function reads
-    (`packages/glass-shared/src/layout/panelFrameAttach.ts`); `data-id` names the panel (ADR-152 decision 3). A later slice mounts the
-    frame and adds its controls. There is no inline style.
+    (`packages/glass-shared/src/layout/panelFrameAttach.ts`); `data-id` names the panel (ADR-152 decision 3). No frame is mounted
+    here. PL8 has no `search` panel yet (its side panels are `panelOrder.ts`'s four), so its fold, move and resize would do nothing for
+    this slot; whether `search` becomes one of them is open (scenario SP). There is no inline style.
 
     The form is a GET to this page, so a search has an address; it holds no page number, so a changed search starts at the first page.
     No field has a length limit: a query too long is refused by the Conduit in words, never cut by the browser. A refused search is said
