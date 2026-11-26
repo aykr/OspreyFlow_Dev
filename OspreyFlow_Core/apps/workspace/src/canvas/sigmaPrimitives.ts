@@ -131,23 +131,3 @@ export function displayForEdgeProgram(
     size: name === "glass-edge" ? 1 : size * 2,
   };
 }
-
-/** Every setting the canvas gives Sigma. Sigma 4 reads them in `options.settings` only (GG2a's finding: at the top level
- * they are ignored without a word), so `sigmaSettings.test.ts` reads each one back from a live renderer. */
-export const GLASS_SIGMA_SETTINGS = {
-  // The toolbar above and the selection bar below sit over the canvas: fitting with Sigma's
-  // 30px framed the outermost nodes under them (found live, 11 October 2026).
-  stagePadding: 80,
-  hideEdgesOnMove: true, // §1.1: "buys the frame budget at 250,000 edges"
-  renderLabels: true,
-  // Sigma 3's default, which the canvas has always drawn by: a node's size is in screen pixels. Sigma 4's default is
-  // "positions" (graph units), which drew every node about five times larger (WS4b, the comparison's first run).
-  itemSizesReference: "screen",
-  // Edge labels were worked out (`computeEdgeAttributes`) but never drawn until this was
-  // switched on. They appear only at the closest zoom, or beside the node under the pointer.
-  renderEdgeLabels: true,
-  labelRenderedSizeThreshold: 0,
-  // Sigma 3 drew a label where its node fell, not snapped to a whole pixel (Sigma 4's default snaps).
-  labelPixelSnapping: false,
-  enableEdgeEvents: true, // needed for edge inspection (hover/click)
-} as const;

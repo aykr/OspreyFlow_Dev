@@ -97,10 +97,10 @@ import {
   displayForEdgeProgram,
   displayForNodeProgram,
   GLASS_PRIMITIVES,
-  GLASS_SIGMA_SETTINGS,
   NODE_SHAPE,
   type NodeProgramName,
 } from "./sigmaPrimitives";
+import { GLASS_SIGMA_SETTINGS } from "./sigmaSettings";
 import { drawnText, glassLabelStyles, labelFontFor, labelPlacement } from "./labelStyle";
 import { markRenderer } from "./canvasMarks";
 import {
@@ -398,6 +398,10 @@ export interface GlassCanvasHandle {
   /** Which program draws a node now: `"dot"` on a large working set zoomed out, `"full"` otherwise
    * (ADR-119); null for a node not in the view. */
   nodeDrawnAs: (nodeId: string) => "dot" | "full" | null;
+  /** Each setting the canvas gives Sigma (`GLASS_SIGMA_SETTINGS`), as the live renderer holds it; `null` while nothing
+   * is mounted. Sigma 4 ignores a setting given outside `options.settings` without a word (GG2a), so a browser test
+   * reads them back (WS4b, draft question 5). */
+  rendererSettings: () => Record<string, unknown> | null;
   /** Draws `nodeId` and everything within `depth` links of it, counted first and asked about when
    * large, exactly as a double-click expansion is (ADR-070: choosing a search result draws three
    * steps out). A no-op if `nodeId` is not in the view. */
@@ -1832,7 +1836,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           };
         },
         // Sigma 4 reads its settings here and ignores them at the top level of the options without a word (GG2a's
-        // finding): `sigmaSettings.test.ts` reads each one back from the live renderer (WS4b, draft question 5).
+        // finding): `keyboard/sigma-settings.spec.ts` reads each one back from the live renderer (WS4b, draft question 5).
         settings: GLASS_SIGMA_SETTINGS,
       });
       currentSigma = sigma;
@@ -2178,6 +2182,12 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           const sigma = sigmaRef.current;
           if (!sigma || !graph.hasEdge(edgeId)) return null;
           return sigma.getEdgeDisplayData(edgeId)?.visibility !== "hidden";
+        },
+        rendererSettings: () => {
+          const sigma = sigmaRef.current;
+          if (!sigma) return null;
+          const live = sigma.getSettings() as unknown as Record<string, unknown>;
+          return Object.fromEntries(Object.keys(GLASS_SIGMA_SETTINGS).map((key) => [key, live[key]]));
         },
         nodeDrawnAs: (nodeId: string) => {
           const sigma = sigmaRef.current;

@@ -72,7 +72,7 @@ import { glyphsServed, resolveBundledStyle, resolvePmtilesSourceUrl } from "./st
 // Before any map is made (ADR-014 Amendment 2): the worker is the Glass's own file.
 selfHostMaplibreWorker();
 
-/** Every setting the Map view gives Sigma (`sigmaSettings.test.ts` reads each back from a live renderer). */
+/** Every setting the Map view gives Sigma (`keyboard/sigma-settings.spec.ts` reads each back from a live renderer). */
 export const MAP_SIGMA_SETTINGS = {
   // The markers are drawn at the fixed size 6 above, which sits under sigma's own
   // label threshold — every plotted place deserves its name.
@@ -368,7 +368,7 @@ export function MapView({
                 ],
                 edges: [DEFAULT_STYLES.edges, { color: { attribute: "color", defaultValue: overlay.link } }],
               },
-              // Sigma 4 reads its settings here only (GG2a's finding; `sigmaSettings.test.ts`).
+              // Sigma 4 reads its settings here only (GG2a's finding; `keyboard/sigma-settings.spec.ts`).
               settings: MAP_SIGMA_SETTINGS,
             })
           : null;

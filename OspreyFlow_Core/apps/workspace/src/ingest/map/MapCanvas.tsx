@@ -17,6 +17,7 @@ import type { OntologySchema, RowTemplate } from "../../../../../packages/schema
 import { activePalette, onThemeChange } from "@ospreyflow/glass-shared";
 import { mapCanvasColours } from "./mapCanvasColours";
 import { syncTemplateGraph } from "./mapGraphSync";
+import { STUDIO_PREVIEW_SIGMA_SETTINGS } from "./previewSettings";
 
 export type MapSelection = { kind: "entity"; ref: string } | { kind: "edge"; index: number } | null;
 
@@ -33,13 +34,6 @@ export interface MapCanvasProps {
   /** Handed the Sigma instance once made; for a harness that reads where a node is drawn. */
   onReady?: (sigma: Sigma) => void;
 }
-
-/** Every setting the Studio's graph preview gives Sigma (`sigmaSettings.test.ts` reads each back from a live renderer). */
-export const STUDIO_PREVIEW_SIGMA_SETTINGS = {
-  renderLabels: true,
-  // Sigma 3's default, which the preview's node sizes have always meant (Sigma 4's default is "positions": WS4b).
-  itemSizesReference: "screen",
-} as const;
 
 export function MapCanvas({
   template,
@@ -76,7 +70,7 @@ export function MapCanvas({
     if (!containerRef.current) return;
     // Sigma 4 (slice WS4b) takes colours as styles, worked out again at each refresh, so each reads the theme in force
     // (ADR-070): the theme effect below refreshes. Its settings go in `settings`, where Sigma 4 reads them
-    // (`sigmaSettings.test.ts`).
+    // (`keyboard/sigma-settings.spec.ts`).
     const colours = () => mapCanvasColours(activePalette());
     const sigma = new Sigma(graphRef.current, containerRef.current, {
       styles: {
