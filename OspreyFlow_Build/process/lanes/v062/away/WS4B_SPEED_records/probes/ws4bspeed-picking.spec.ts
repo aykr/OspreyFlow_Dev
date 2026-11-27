@@ -18,6 +18,12 @@ test("probe: link picking on the budget fixture, by band", async ({ page }) => {
   const firstMs = Date.now() - start;
   const atLoad = await picking();
   console.log(`probe picking: first frame ${firstMs} ms; picking at load ${String(atLoad)}`);
+  // Grouped by community and fitted first, as community-links.spec.ts waits: the fit after grouping resets the camera
+  // (a zoom made before it is undone: this probe's first run on the fix, q4-picking-green-1.log, and q4-pickwho-1.log).
+  await expect(page.getByRole("combobox").first()).toHaveValue("bubbles", { timeout: 120_000 });
+  await page.waitForTimeout(5000);
+  await expect.poll(picking, { timeout: 120_000 }).toBe(false);
+  console.log(`probe picking: grouped and fitted, picking false, ${Date.now() - start} ms`);
   await page.evaluate(() => window.__CANVAS__?.zoomTo(0.3));
   await expect.poll(picking, { timeout: 120_000 }).toBe(true);
   console.log(`probe picking: at the neighbourhood band (0.3) true, ${Date.now() - start} ms`);

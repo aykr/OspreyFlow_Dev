@@ -37,6 +37,13 @@ PLANTS = {
         "detach-keeps-timer": (CAM, "    if (pending !== null) timers.clear(pending);\n    pending = null;\n  };\n}",
                                "  };\n}", [UNIT_Q2]),
     },
+    "q4": {
+        "band-only": (f"{WS}/src/canvas/linkPicking.ts", "  return !drawsCommunityLinks(band, linkCount);\n",
+                      "  void linkCount;\n  return !(band === \"overview\" || band === \"structure\");\n",
+                      [("keyboard", "keyboard/canvas-link-picking.spec.ts"), ("unit", "src/canvas/linkPicking.test.ts")]),
+        "never-synced": (f"{WS}/src/canvas/linkPicking.ts", "  sigma.setSetting(\"enableEdgeEvents\", want);\n  return true;\n",
+                         "  return false;\n", [("unit", "src/canvas/linkPicking.test.ts")]),
+    },
 }
 
 

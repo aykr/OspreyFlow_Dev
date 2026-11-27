@@ -13,9 +13,7 @@ import { drawsCommunityLinks, zoomBandForRatio, type ZoomBand } from "@ospreyflo
 
 /** Whether Sigma should pick links (draw them into its picking buffer) at this band, for a view of this many links. */
 export function picksLinks(band: ZoomBand, linkCount: number): boolean {
-  void band;
-  void linkCount;
-  return true; // WS4b-speed: not yet (red first)
+  return !drawsCommunityLinks(band, linkCount);
 }
 
 /** The part of Sigma `syncLinkPicking` needs. */
@@ -28,7 +26,8 @@ export interface PickingRenderer {
 /** Turns Sigma's link picking on or off for the camera's band and the view's size now. Sigma's `setSetting` refreshes
  * the whole canvas itself, so the answer says whether it did: `true` when the setting changed. */
 export function syncLinkPicking(sigma: PickingRenderer, linkCount: number): boolean {
-  void sigma;
-  void linkCount;
-  return false; // WS4b-speed: not yet (red first)
+  const want = picksLinks(zoomBandForRatio(sigma.getCamera().ratio), linkCount);
+  if (sigma.getSetting("enableEdgeEvents") === want) return false;
+  sigma.setSetting("enableEdgeEvents", want);
+  return true;
 }

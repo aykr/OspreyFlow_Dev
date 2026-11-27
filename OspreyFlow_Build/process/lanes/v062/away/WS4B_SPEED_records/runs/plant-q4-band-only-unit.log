@@ -1,0 +1,60 @@
+== plant-q4-band-only-unit at c29a25df5, 3 changed tracked files: OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/probes/ws4bspeed-picking.spec.ts OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/plant.py OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.ts 
+   start 06:49:51, load 11.94 10.34 7.75; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 557%; ; claude sessions: 2
+   command: npx vitest run src/canvas/linkPicking.test.ts
+time="2026-11-27T06:49:51Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:49:51Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "./src/testing/slowestReporter" without a file extension (vitest.config.ts:4:29). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace
+
+ ❯ src/canvas/linkPicking.test.ts (6 tests | 1 failed) 12ms
+   ❯ picksLinks (3)
+     ✓ is off for a large working set zoomed out, where its links are not drawn one by one (ADR-119) 2ms
+     ✓ is on for a large working set from the neighbourhood band in 0ms
+     × is on at every band for a working set whose links are always drawn one by one 7ms
+   ✓ syncLinkPicking (3)
+     ✓ turns picking off zoomed out on a large view, and says Sigma has refreshed 0ms
+     ✓ turns it on from the neighbourhood band in 0ms
+     ✓ leaves the setting alone when it is right already, so Sigma does not refresh for nothing 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/canvas/linkPicking.test.ts > picksLinks > is on at every band for a working set whose links are always drawn one by one
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/canvas/linkPicking.test.ts:24:55
+     22|   it("is on at every band for a working set whose links are always dra…
+     23|     for (const band of ["overview", "structure", "neighbourhood", "lin…
+     24|       expect(picksLinks(band, COMMUNITY_LINKS_ABOVE)).toBe(true);
+       |                                                       ^
+     25|     }
+     26|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  06:49:52
+   Duration  363ms (import 46%, transform 44%, tests 5%, worker 3%, setup 2%)
+
+
+Slowest 6 tests:
+     7 ms  src/canvas/linkPicking.test.ts > picksLinks > is on at every band for a working set whose links are always drawn one by one
+     2 ms  src/canvas/linkPicking.test.ts > picksLinks > is off for a large working set zoomed out, where its links are not drawn one by one (ADR-119)
+     0 ms  src/canvas/linkPicking.test.ts > syncLinkPicking > turns picking off zoomed out on a large view, and says Sigma has refreshed
+     0 ms  src/canvas/linkPicking.test.ts > picksLinks > is on for a large working set from the neighbourhood band in
+     0 ms  src/canvas/linkPicking.test.ts > syncLinkPicking > turns it on from the neighbourhood band in
+     0 ms  src/canvas/linkPicking.test.ts > syncLinkPicking > leaves the setting alone when it is right already, so Sigma does not refresh for nothing
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.v8fke7/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.v8fke7/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.v8fke7/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.v8fke7/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.v8fke7/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 sh -c cd apps/workspace && npx vitest run src/canvas/linkPicking.test.ts] exited: exit status 1
+time="2026-11-27T06:49:52Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 06:49:52, load 11.94 10.34 7.75; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 557%; ; claude sessions: 2
