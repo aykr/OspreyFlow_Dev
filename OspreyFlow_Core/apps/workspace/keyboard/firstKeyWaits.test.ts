@@ -1,0 +1,299 @@
+// A keyboard case waits for the page before its first key press (`CLAUDE.md` rules 12, 13 and 15; slice
+// CO3c). `page.goto` returns before a React harness has drawn, and `page.keyboard` waits for nothing:
+// on a slow runner a Tab pressed at once lands on the empty page, as `rule-standards.spec.ts`'s first
+// case did on GitHub. So after each `goto` (or `reload`), a case must reach an `await expect(…)` before
+// its first `page.keyboard` press. This reads the specs as text (TypeScript's parser, so a comment or a
+// string is not read as code), and follows a case into the helpers it calls, in its own file or one it
+// imports by a relative path, since a `tabTo(…)` presses Tab as surely as the case itself does.
+//
+// Not counted as a wait: an assertion that a page with nothing drawn on it already passes
+// (`toHaveCount(0)`, `toBeHidden()`, `not.toBeVisible()`, `not.toBeAttached()`).
+//
+// What this cannot see: whether the thing waited for is the control about to be reached. That is the
+// spec's author's to choose; the guard only refuses a case that waits for nothing.
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+
+const APPS = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+/** The folders walked: every `*.spec.ts` in each. */
+const FOLDERS = ["workspace/keyboard", "harness/keyboard"];
+
+/** Cases allowed to press before any wait, each as `<path under apps/>:<the case's title>` with its reason. */
+const EXCEPTIONS: Record<string, string> = {};
+
+type Read = (path: string) => string | undefined;
+
+export interface Violation {
+  /** The spec, as a path under `apps/`. */
+  spec: string;
+  /** The line the case's `test(` is on. */
+  line: number;
+  title: string;
+  /** Where the page was loaded and where the key was pressed, each `<file>:<line>`. */
+  loaded: string;
+  pressed: string;
+}
+
+interface Source {
+  path: string;
+  tree: ts.SourceFile;
+}
+
+type Body = { source: Source; node: ts.Node };
+
+const KEYS = /\.keyboard\.(press|down|type|insertText)$/;
+const LOADS = /\.(goto|reload)$/;
+const CASE = /^test(\.only|\.skip|\.fixme|\.fail|\.slow)?$/;
+
+const calleeOf = (call: ts.CallExpression, source: Source) =>
+  call.expression.getText(source.tree).replace(/\s+/g, "");
+
+const lineOf = (node: ts.Node, source: Source) =>
+  source.tree.getLineAndCharacterOfPosition(node.getStart(source.tree)).line + 1;
+
+const isFunction = (node: ts.Node): node is ts.ArrowFunction | ts.FunctionExpression =>
+  ts.isArrowFunction(node) || ts.isFunctionExpression(node);
+
+/** Whether an awaited expression is an `expect` that has something to wait for. */
+function isWait(node: ts.AwaitExpression, source: Source): boolean {
+  let link: ts.Expression = node.expression;
+  const chain = link.getText(source.tree).replace(/\s+/g, "");
+  while (ts.isCallExpression(link) || ts.isPropertyAccessExpression(link)) {
+    if (ts.isCallExpression(link) && /^expect(\.soft|\.poll)?$/.test(calleeOf(link, source))) {
+      return !/\.(toHaveCount\(0[,)]|toBeHidden\(|not\.toBeVisible\(|not\.toBeAttached\()/.test(chain);
+    }
+    link = link.expression;
+  }
+  return false;
+}
+
+export function scanner(read: Read) {
+  const parsed = new Map<string, Source | undefined>();
+
+  function load(path: string): Source | undefined {
+    if (!parsed.has(path)) {
+      const text = read(path);
+      parsed.set(
+        path,
+        text === undefined
+          ? undefined
+          : { path, tree: ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true) },
+      );
+    }
+    return parsed.get(path);
+  }
+
+  /** A function declared as `name` among these statements, as a declaration or a `const`. */
+  function declaredIn(statements: ts.NodeArray<ts.Statement>, name: string): ts.Node | undefined {
+    for (const statement of statements) {
+      if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) return statement.body;
+      if (!ts.isVariableStatement(statement)) continue;
+      for (const { name: bound, initializer } of statement.declarationList.declarations) {
+        if (ts.isIdentifier(bound) && bound.text === name && initializer && isFunction(initializer))
+          return initializer.body;
+      }
+    }
+    return undefined;
+  }
+
+  /** The body a call by bare name runs: the nearest declaration in scope, else a relative import's. */
+  function helper(call: ts.CallExpression, source: Source): Body | undefined {
+    if (!ts.isIdentifier(call.expression)) return undefined;
+    const name = call.expression.text;
+    for (let at: ts.Node | undefined = call.parent; at; at = at.parent) {
+      if (!ts.isBlock(at) && !ts.isSourceFile(at)) continue;
+      const node = declaredIn(at.statements, name);
+      if (node) return { source, node };
+    }
+    for (const statement of source.tree.statements) {
+      if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+      const from = statement.moduleSpecifier.text;
+      const bindings = statement.importClause?.namedBindings;
+      if (!from.startsWith(".") || !bindings || !ts.isNamedImports(bindings)) continue;
+      const found = bindings.elements.find((element) => element.name.text === name);
+      if (!found) continue;
+      const base = join(dirname(source.path), from);
+      const other = load(`${base}.ts`) ?? load(`${base}.tsx`) ?? load(base);
+      const node = other && declaredIn(other.tree.statements, (found.propertyName ?? found.name).text);
+      return other && node ? { source: other, node } : undefined;
+    }
+    return undefined;
+  }
+
+  /** The cases in one spec, and each one that presses a key on a page it has not waited for. */
+  return function scan(spec: string): { cases: number; found: Violation[] } {
+    const main = load(spec);
+    if (!main) throw new Error(`no such spec: ${spec}`);
+    const source: Source = main;
+    const found: Violation[] = [];
+    let cases = 0;
+
+    function check(call: ts.CallExpression, title: string, bodies: ts.Node[]) {
+      /** Where the page was loaded, while nothing has been waited for since. */
+      let loaded: string | undefined;
+      let reported = false;
+      const running = new Set<ts.Node>();
+      function walk(node: ts.Node, at: Source) {
+        // A function runs where it is called, not where it is declared.
+        if (ts.isFunctionDeclaration(node)) return;
+        if (ts.isVariableDeclaration(node) && node.initializer && isFunction(node.initializer)) return;
+        // What is awaited, or passed in, runs before the wait or the call it is part of.
+        ts.forEachChild(node, (child) => walk(child, at));
+        if (ts.isAwaitExpression(node) && isWait(node, at)) loaded = undefined;
+        if (!ts.isCallExpression(node)) return;
+        const callee = calleeOf(node, at);
+        const here = `${at.path}:${lineOf(node, at)}`;
+        if (LOADS.test(callee)) loaded = here;
+        else if (KEYS.test(callee)) {
+          if (loaded && !reported) {
+            reported = true;
+            found.push({ spec, line: lineOf(call, source), title, loaded, pressed: here });
+          }
+          loaded = undefined;
+        } else {
+          const body = helper(node, at);
+          if (body && !running.has(body.node)) {
+            running.add(body.node);
+            walk(body.node, body.source);
+            running.delete(body.node);
+          }
+        }
+      }
+      for (const body of bodies) walk(body, source);
+    }
+
+    function visit(node: ts.Node, hooks: ts.Node[]) {
+      if (ts.isBlock(node) || ts.isSourceFile(node)) {
+        for (const statement of node.statements) {
+          if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression)) continue;
+          const hook = statement.expression.arguments.at(-1);
+          if (calleeOf(statement.expression, source) === "test.beforeEach" && hook && isFunction(hook))
+            hooks = [...hooks, hook.body];
+        }
+      }
+      if (ts.isCallExpression(node) && CASE.test(calleeOf(node, source))) {
+        const run = node.arguments.at(-1);
+        if (node.arguments.length >= 2 && run && isFunction(run)) {
+          cases += 1;
+          const title = node.arguments[0]!.getText(source.tree).slice(1, -1);
+          check(node, title, [...hooks, run.body]);
+          return;
+        }
+      }
+      ts.forEachChild(node, (child) => visit(child, hooks));
+    }
+
+    visit(source.tree, []);
+    return { cases, found };
+  };
+}
+
+const fromDisk: Read = (path) => {
+  const file = join(APPS, path);
+  return /\.tsx?$/.test(file) && existsSync(file) ? readFileSync(file, "utf8") : undefined;
+};
+
+const specs = FOLDERS.flatMap((folder) =>
+  readdirSync(join(APPS, folder))
+    .filter((file) => file.endsWith(".spec.ts"))
+    .sort()
+    .map((file) => relative(APPS, join(APPS, folder, file))),
+);
+
+const report = ({ spec, line, title, loaded, pressed }: Violation) =>
+  `${spec}:${line} "${title}": loaded at ${loaded}, then a key at ${pressed} with no wait between`;
+
+describe("a keyboard case waits for the page before its first key press", () => {
+  const scan = scanner(fromDisk);
+  const results = specs.map((spec) => ({ spec, ...scan(spec) }));
+
+  it("reads cases in every spec of both folders", () => {
+    for (const folder of FOLDERS) expect(specs.some((spec) => spec.startsWith(folder))).toBe(true);
+    expect(results.filter(({ cases }) => cases === 0).map(({ spec }) => spec)).toEqual([]);
+  });
+
+  it("finds no case that presses a key on a page it has not waited for", () => {
+    const found = results
+      .flatMap(({ found }) => found)
+      .filter(({ spec, title }) => !(`${spec}:${title}` in EXCEPTIONS));
+    expect(found.map(report).join("\n")).toBe("");
+  });
+
+  it("keeps no exception that no case needs", () => {
+    const needed = new Set(results.flatMap(({ found }) => found).map(({ spec, title }) => `${spec}:${title}`));
+    expect(Object.keys(EXCEPTIONS).filter((key) => !needed.has(key))).toEqual([]);
+  });
+});
+
+describe("the guard is red for the shape it guards against (rule 15)", () => {
+  const SPEC = "workspace/keyboard/planted.spec.ts";
+  const planted = (text: string, others: Record<string, string> = {}) =>
+    scanner((path) => ({ ...others, [SPEC]: text })[path])(SPEC).found.map(({ line }) => line);
+  const aCase = (body: string) => `test("a", async ({ page }) => {\n${body}\n});`;
+
+  it("names the real case that failed on GitHub once its wait is taken out again", () => {
+    const spec = "workspace/keyboard/rule-standards.spec.ts";
+    const real = fromDisk(spec)!;
+    const wait = /(const button = [^\n]*\n)(?:[ \t]*\/\/[^\n]*\n)*[ \t]*await expect\(button\)\.toBeVisible\(\);\n/;
+    expect(real).toMatch(wait);
+    const cut = real.replace(wait, "$1");
+    const { found } = scanner((path) => (path === spec ? cut : fromDisk(path)))(spec);
+    const line = cut.split("\n").findIndex((text) => text.startsWith('test("Show as BPMN is reached by Tab')) + 1;
+    expect(line).toBeGreaterThan(0);
+    expect(found.map((violation) => violation.line)).toEqual([line]);
+  });
+
+  it("flags a Tab straight after goto, and passes it once a wait comes first", () => {
+    expect(planted(aCase('await page.goto("/x");\nawait page.keyboard.press("Tab");'))).toEqual([1]);
+    expect(
+      planted(aCase('await page.goto("/x");\nawait expect(b).toBeVisible();\nawait page.keyboard.press("Tab");')),
+    ).toEqual([]);
+  });
+
+  it("flags every way of pressing, and a reload as much as a goto", () => {
+    for (const press of ["down", "type", "insertText"])
+      expect(planted(aCase(`await page.goto("/x");\nawait page.keyboard.${press}("a");`))).toEqual([1]);
+    expect(
+      planted(aCase('await page.goto("/x");\nawait expect(b).toBeVisible();\nawait page.reload();\nawait page.keyboard.press("Tab");')),
+    ).toEqual([1]);
+  });
+
+  it("does not take a locator's own action, a comment or an unawaited expect for a wait", () => {
+    for (const between of ["await b.focus();", "// await expect(b).toBeVisible();", "expect(n).toBe(1);"])
+      expect(planted(aCase(`await page.goto("/x");\n${between}\nawait page.keyboard.press("Enter");`))).toEqual([1]);
+  });
+
+  it("does not take an assertion an empty page passes for a wait", () => {
+    for (const matcher of ["toHaveCount(0)", "toBeHidden()", "not.toBeVisible()", "not.toBeAttached()"])
+      expect(
+        planted(aCase(`await page.goto("/x");\nawait expect(b).${matcher};\nawait page.keyboard.press("Tab");`)),
+      ).toEqual([1]);
+    for (const matcher of ["toHaveCount(1)", "toHaveCount(10)", "not.toEqual([])"])
+      expect(
+        planted(aCase(`await page.goto("/x");\nawait expect(b).${matcher};\nawait page.keyboard.press("Tab");`)),
+      ).toEqual([]);
+  });
+
+  it("follows a case into its helpers, its file's hooks and the helpers it imports", () => {
+    const tab = 'async function tab(page) {\n  await page.keyboard.press("Tab");\n}\n';
+    expect(planted(`${tab}${aCase('await page.goto("/x");\nawait tab(page);')}`)).toEqual([4]);
+    expect(
+      planted(`test.beforeEach(async ({ page }) => {\n  await page.goto("/x");\n});\n${aCase('await page.keyboard.press("Tab");')}`),
+    ).toEqual([4]);
+    expect(
+      planted(`import { tab } from "./tab";\n${aCase('await page.goto("/x");\nawait tab(page);')}`, {
+        "workspace/keyboard/tab.ts": `export ${tab}`,
+      }),
+    ).toEqual([2]);
+    // A wait inside the helper, before its press, is a wait.
+    const waiting = 'const tab = async (page) => {\n  await expect(b).toBeVisible();\n  await page.keyboard.press("Tab");\n};\n';
+    expect(planted(`${waiting}${aCase('await page.goto("/x");\nawait tab(page);')}`)).toEqual([]);
+    // A helper that loads the page and does not wait leaves its caller to.
+    const open = 'async function open(page) {\n  await page.goto("/x");\n}\n';
+    expect(planted(`${open}${aCase('await open(page);\nawait page.keyboard.press("Tab");')}`)).toEqual([4]);
+  });
+});
