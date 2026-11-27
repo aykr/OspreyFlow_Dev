@@ -1,5 +1,6 @@
-// When `@sigma/node-image` finishes a texture (an icon loaded), it calls `renderer.refresh()` with
-// no arguments: Sigma then re-processes every node and every edge in one task. On the 50k/250k
+// When `@sigma/node-image` finishes a texture (an icon loaded), it asks for Sigma's refresh with no
+// arguments (Sigma 3: `renderer.refresh()`; Sigma 4: its layer's `requestRefresh`, the same thing):
+// Sigma then re-processes every node and every edge in one task. On the 50k/250k
 // fixture that one task held the page for 8 s on a CI runner after it had reported ready (the perf
 // gate's profile, 15 October 2026). A texture changes what nodes draw, never where they are, and no
 // edge reads it — so the nodes are refreshed instead, a share per frame, without re-indexing, and
@@ -79,14 +80,27 @@ export interface RefreshingLayer {
  * class to extend, and `@sigma/node-image` 4 asks for its refresh through the layer's lifecycle context
  * (`requestRefresh`, Sigma's full refresh). The layer is returned with that request turned into the spread above, over
  * the renderer `renderer()` names; before there is one (Sigma's own constructor), Sigma's request is used as it is. */
-export function withChunkedLayerRefresh<L extends RefreshingLayer>(
+export function withChunkedLayerRefresh<L extends object>(
   layer: L,
   renderer: () => Refreshable | undefined,
   nextFrame?: Schedule,
   perFrame?: number,
 ): L {
-  void renderer;
-  void nextFrame;
-  void perFrame;
-  return layer; // WS4b-speed: not yet (red first)
+  const lifecycle = (layer as RefreshingLayer).lifecycle as ((context: LayerRefreshContext) => unknown) | undefined;
+  if (!lifecycle) return layer;
+  // One stand-in per renderer, kept, so a second texture supersedes the first one's spread still running.
+  let chunked: { of: Refreshable; refresher: Refreshable } | undefined;
+  return {
+    ...layer,
+    lifecycle: (context: LayerRefreshContext) =>
+      lifecycle({
+        ...context,
+        requestRefresh: () => {
+          const of = renderer();
+          if (!of) return context.requestRefresh();
+          if (chunked?.of !== of) chunked = { of, refresher: chunkedRefresher(of, nextFrame, perFrame) };
+          chunked.refresher.refresh();
+        },
+      }),
+  };
 }

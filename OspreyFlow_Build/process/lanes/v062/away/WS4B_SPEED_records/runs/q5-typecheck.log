@@ -1,0 +1,12 @@
+== q5-typecheck at 5796716c0, 1 changed tracked files: OspreyFlow_Core/packages/glass-shared/src/canvas/chunkedTextureRefresh.ts 
+   start 06:06:15, load 15.88 14.44 10.75; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1121%; ospreyflow_build 106%; ; claude sessions: 2
+   command: (cd ../.. && npm run typecheck) && npx eslint src/canvas/sigmaPrimitives.ts src/canvas/sigmaPrimitives.test.ts src/canvas/chunkedTextureRefresh.test.ts src/canvas/GlassCanvas.tsx ../../packages/glass-shared/src/canvas/chunkedTextureRefresh.ts && echo LINT-CLEAN
+time="2026-11-27T06:06:16Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:06:16Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+> ospreyflow@0.0.0 typecheck
+> tsc --noEmit
+
+LINT-CLEAN
+time="2026-11-27T06:06:45Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 06:06:45, load 13.15 13.92 10.70; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1131%; ; claude sessions: 2

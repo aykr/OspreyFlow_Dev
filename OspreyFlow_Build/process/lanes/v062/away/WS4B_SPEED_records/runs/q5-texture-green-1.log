@@ -1,0 +1,30 @@
+== q5-texture-green-1: repo /home/ospreyflow_build/away-ws4b-speed, 5796716c0 on away/WS4b-speed, 1 changed tracked files
+   changed:  M OspreyFlow_Core/packages/glass-shared/src/canvas/chunkedTextureRefresh.ts
+   sigma 4.0.6  config perf/playwright.config.ts  specs: perf/ws4bspeed-texture.spec.ts  workers 1  env: none
+   start 06:03:29, load 12.58 12.29 9.43; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1115%; ospreyflow_build 118%; ; claude sessions: 2
+time="2026-11-27T06:03:29Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:03:29Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+probe texture: first frame 37912 ms, settled 60658 ms, readyAt 10075 ms
+probe texture: uploads [{"at":3013,"w":1,"h":1},{"at":31316,"w":165,"h":33}]
+probe texture: long frames 9; the 12 longest:
+probe texture:   at 37902 ms: 14312 ms (handleMessage comlink.js 14237 ms)
+probe texture:   at 2391 ms: 13210 ms (performWorkUntilDeadline react-dom_client.js 7695 ms)
+probe texture:   at 60650 ms: 5689 ms (FrameRequestCallback cameraMoves.ts 5502 ms)
+probe texture:   at 766 ms: 1623 ms (http://localhost:7383/perf/harness.tsx harness.tsx 1620 ms)
+probe texture:   at 30661 ms: 599 ms (TimerHandler:setTimeout GlassCanvas.tsx 599 ms)
+probe texture:   at 30353 ms: 307 ms (TimerHandler:setTimeout GlassCanvas.tsx 307 ms)
+probe texture:   at 31267 ms: 113 ms (FrameRequestCallback chunkedTextureRefresh.ts 63 ms)
+probe texture:   at 60548 ms: 100 ms (performWorkUntilDeadline react-dom_client.js 50 ms)
+probe texture:   at 31380 ms: 80 ms (FrameRequestCallback chunkedTextureRefresh.ts 55 ms)
+probe texture: scripts from @sigma/node-image in long frames [{"frameAt":31267,"frameMs":113,"scriptMs":49,"what":"TimerHandler:setTimeout @sigma_node-image.js"}]
+  ✓  1 perf/ws4bspeed-texture.spec.ts:14:1 › probe: the finished icon texture's refresh holds no long frame of its own (1.4m)
+
+  1 passed (1.5m)
+time="2026-11-27T06:04:58Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+   [during 06:03:59] load 13.95 12.63 9.64; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1109%; ospreyflow_build 251%; ; claude sessions: 2
+   [during 06:04:29] load 16.13 13.33 9.97; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1212%; ospreyflow_build 372%; ; claude sessions: 2
+exit 0 end 06:04:58, load 22.29 14.88 10.58; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1105%; ospreyflow_build 106%; ; claude sessions: 2
+probe_run: edits none; probes ['ws4bspeed-texture.spec.ts']; removed and restored by md5: True
