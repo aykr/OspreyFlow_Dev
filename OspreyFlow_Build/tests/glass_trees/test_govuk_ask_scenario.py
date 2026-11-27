@@ -124,7 +124,7 @@ EXPECTED_IDS = [f"AC{n}" for n in range(1, 19)]
 ROW = "ask-chat"
 ROW_NAME = "Ask & Chat"
 ROW_WHERE = "apps/workspace/src/questions/ (also uses apps/workspace/src/models/engines.tsx, counted under Admin)"
-TREE_ROUTES = ["/help", "/admin/people", "/reports", "/packs/trends", "/cases", PATH]
+TREE_ROUTES = ["/help", "/admin/people", "/reports", "/packs/trends", "/cases", "/cases/boards", PATH]
 
 #: Each model the page reads: the route's own, read as pydantic has them (an inherited field is a field).
 MODELS = {
@@ -569,7 +569,7 @@ def function_problems(data: dict[str, Any]) -> list[str]:
 
 def route_problems(data: dict[str, Any]) -> list[str]:
     if data["routes"] != TREE_ROUTES:
-        return [f"the route list is {data['routes']!r}: the tree has six pages, {TREE_ROUTES}"]
+        return [f"the route list is {data['routes']!r}: the tree has seven pages, {TREE_ROUTES}"]
     return []
 
 
@@ -933,7 +933,7 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
     yield "the row without its scenario", _row(scenario=""), function_problems, "scenario"
     yield "the row routed while incomplete", _row(route=PATH), function_problems, "stays empty"
     yield "the row called built", _row(status="built"), function_problems, "not planned"
-    yield "the ask path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "six pages"
+    yield "the ask path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "seven pages"
     yield (
         "the page at the draft's other address",
         _replace("page_module", f'path: "{PATH}"', 'path: "/ask"'),

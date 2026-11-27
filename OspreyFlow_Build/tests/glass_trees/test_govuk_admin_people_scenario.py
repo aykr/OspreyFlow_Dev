@@ -275,11 +275,13 @@ def function_problems(data: dict[str, Any]) -> list[str]:
 
 
 def route_problems(data: dict[str, Any]) -> list[str]:
-    # Slice GR3a added the alert monitoring page (`/reports`), slice GR4a trends shown together (`/packs/trends`) after it, and slice
-    # GR1a the cases page (`/cases`; `test_govuk_cases_scenario.py` holds its own).
-    if data["routes"] != ["/help", PATH, "/reports", "/packs/trends", "/cases", "/cases/ask"]:
+    # Slice GR3a added the alert monitoring page (`/reports`), slice GR4a trends shown together (`/packs/trends`) after it, slice
+    # GR1a the cases page (`/cases`; `test_govuk_cases_scenario.py` holds its own), and slice GG4a a case's drawing boards
+    # (`/cases/boards`; `test_govuk_boards_scenario.py` holds its own), and slice GA1a a case's Ask & Chat (`/cases/ask`;
+    # `test_govuk_ask_scenario.py` holds its own).
+    if data["routes"] != ["/help", PATH, "/reports", "/packs/trends", "/cases", "/cases/boards", "/cases/ask"]:
         return [
-            f"the route list is {data['routes']!r}: the tree has six pages, /help, {PATH}, /reports, /packs/trends, /cases and /cases/ask"
+            f"the route list is {data['routes']!r}: the tree has seven pages, /help, {PATH}, /reports, /packs/trends, /cases, /cases/boards and /cases/ask"
         ]
     return []
 
@@ -516,13 +518,13 @@ PLANTS: list[
         "a route in the list the code has no page for",
         lambda d: d["routes"].append("/welcome"),
         route_problems,
-        "six pages",
+        "seven pages",
     ),
     (
         "the People path left out of the list",
         lambda d: d["routes"].remove(PATH),
         route_problems,
-        "six pages",
+        "seven pages",
     ),
     (
         "the page at another path",
