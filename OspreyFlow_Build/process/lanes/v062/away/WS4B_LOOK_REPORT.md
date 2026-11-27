@@ -18,11 +18,15 @@ of the labels (reference, this branch, the differing pixels).
 
 ## The outcome in one paragraph
 
-**Both faults are fixed, each shown red first and each red again on plants at its real call site.** (1) The export had
-no link lines because `@sigma/export-image` 4.0.0 draws the picture with a renderer of its own, made from the canvas's
+**Both faults are fixed, and every check that holds them is red on a plant at its real call site.** Item 1 was shown
+red before its fix; item 2's tests were written after its code, so their red is shown by plants that put back the tree
+before it (said plainly in (2)). (1) The export had no link lines because `@sigma/export-image` 4.0.0 draws the picture with a renderer of its own, made from the canvas's
 primitives, styles and settings but **not its reducers**, and the reducers are where each link's layers, colour and
 pattern are chosen; the same omission drew every node as Sigma's default disc, unlabelled. The canvas now gives that
-renderer its reducers, and the export holds every link (a new keyboard-suite case, red 0 of 3 links, then green).
+renderer its reducers, and the export holds every link (a new keyboard-suite case, red 0 of 3 links, then green). The
+review found one kind of link still missing: on a large working set zoomed out, the links between communities
+(ADR-119), which the canvas draws on a layer of its own; the export now draws that layer too (red first: 1,132 of the
+layer's 1,376 pixels missing from the export, then 0).
 (2) A link's label is now written by the canvas's own 2D layer over Sigma 4's stage, a line-for-line port of Sigma
 3.0.3's edge-label renderer, and Sigma 4's own link labels are off. **Against WS4a's Sigma 3 references, where a link
 label is, the hover scene differs in 0 pixels at all and the selected-link scene in 22 by more than 16** (share of the
@@ -63,6 +67,28 @@ each file restored by md5:
 | the canvas passes no drawing (the call as it was) | `GlassCanvas.tsx`, `exportImage` | 0, 0, 0 |
 | the link reducer not given to the export's renderer | `chartExport.ts`, `adoptReducers` | 0, 0, 0 |
 | the reducers given, but the renderer not drawn again | `chartExport.ts`, `adoptReducers` | 0, 0, 0 |
+
+**After review: the links between communities** (`7c87b3a5c` red, `5419a8561` fixed). Zoomed out on a working set of
+more than 10,000 links, a link a community link stands for is hidden by the edge reducer and the canvas draws the link
+between the two communities on its own 2D layer (`communityLinkLayer.ts`, ADR-119); Sigma's stage holds none of it, so
+the export had none of it (as under Sigma 3, whose export also took only Sigma's own canvases). A new case,
+`export-links.spec.ts`'s third, on the comparison's communities scene: every pixel the community-links layer inks on
+the canvas must be inked in the export. Red: 1,132 of 1,376 missing (`export-links-review-red.log`; the 244 others are
+where Sigma's stage draws too). The layer now offers `drawFor(context, renderer)` as the link-label layer does, and the
+export draws both over the stage in the order the page stacks them (community links, then link labels). Green
+(`export-links-review-green.log`).
+
+**After review: the nodes.** The fix gives the export both reducers, but the first case read only the links: a plant
+leaving the node reducer out passed it. A second case now reads each node of the export: its label beside it (from 12
+px right of its centre) and no ink 8 to 9 px below its centre (outside the canvas's tile, inside Sigma's default disc:
+`probe-export-no-node-reducer.png`, the export with that plant). **Its first form passed the plant too** (its label
+window started at 8 px, inside the disc: `plant_review.log`, the first `node-reducer-not-adopted`); tightened, it is
+red on it (the second).
+
+| Plant (`plant.py review`) | Where | Red case |
+| --- | --- | --- |
+| the community links not drawn over the export | `GlassCanvas.tsx`, `drawOver` | the export holds the links between communities |
+| the node reducer not given to the export's renderer | `chartExport.ts`, `adoptReducers` | the export draws each node as the canvas does |
 
 **What the export now holds**, besides the links: the nodes as the canvas draws them (tiles, not discs) with their
 labels, and the link labels the canvas writes at that moment (item 2; `link-labels.spec.ts`'s third case: the selected
@@ -134,14 +160,41 @@ measurement does not look (the lines there are Sigma 4's own, unlike Sigma 3's i
 scenes every node's label is written, so a link touching the node under the pointer is labelled by the other rule too.
 Each is caught elsewhere, red on its plant (`plant.py units`, `plant_units.log`): a unit case holds
 `renderEdgeLabels` false (and `sigma-settings.spec.ts` holds the live renderer to the constant), and a unit case drives
-the layer with Sigma's `enterNode`/`leaveNode` on a renderer where no node's label is written.
+the layer with Sigma's `enterNode`/`leaveNode` on a renderer where no node's label is written. (In the browser the hover
+rule is reached only on a view large enough that some node's label is not written; the keyboard cases cannot reach it,
+since the edge reducer gives a caption only to links touching the hovered node anyway: the unit case is its guard.)
 
-**The tests that stay** (in the suites, needing no reference): `src/canvas/linkLabelLayer.test.ts` (13 cases: the port's
+**After review: what only the measurement saw.** Two plants were red only through the measurement, which no suite runs:
+the theme's secondary text, and `lineSize` not given. Both now have keyboard cases (in `link-labels.spec.ts`): the
+glyphs' inside is the dark theme's `textPrimary` exactly; and the selected link's label sits further from its line than
+the same link's label when hovered, by half the difference in size (measured 10.786 px hovered and 12.254 px selected:
+1.47 px, against Sigma 3's 1.5 for a link of size 1; the case asks for more than 0.9). And the zoom: every browser case
+runs at 100%, where `scaleSize` returns its input, so a unit case now drives the layer with a renderer whose scale
+doubles every size (Sigma's own at the closest zoom is 1/√ratio), with nodes of two sizes; each of the two `scaleSize`
+calls left out is red on it.
+
+| Plant (`plant.py review`) | Where | Red case |
+| --- | --- | --- |
+| the theme's secondary text | `GlassCanvas.tsx` | a link's label is written in the theme's primary text |
+| `lineSize` not given | `GlassCanvas.tsx` | the selected link's label sits further from its thicker line |
+| the link's size not scaled | `linkLabelLayer.ts` | takes every size through the renderer's scale |
+| the nodes' sizes not scaled | `linkLabelLayer.ts` | the same |
+
+**Red first, honestly.** Item 2's code (`0798b4688`) was committed before its tests (`e4afe7f76`); the measurement's
+first run was at the code, and `link-labels.spec.ts`'s first run was green (`link-labels-first.log`). The red is shown
+by plants that put back the tree before item 2 (Sigma 4's own labels on, no layer), at the real call sites
+(`plant.py review`, `before-item-2-*`): `link-labels.spec.ts` red in all five of its cases, the unit file red on
+"Sigma 4 writes no link label of its own", and the measurement's 924 and 474 pixels above. The "before" rows of the
+table are that plant, not a run at `b46df516f` (whose labels it reproduces: the same two lines).
+
+**The tests that stay** (in the suites, needing no reference): `src/canvas/linkLabelLayer.test.ts` (14 cases: the port's
 geometry worked by hand from Sigma 3's code, its ellipsis and its refusals, the choice of links, the hover kept and
-dropped, the listeners and canvas taken away, Sigma 4's labels off) and `keyboard/link-labels.spec.ts` (3 cases, read
-from the layer's own pixels: the hovered node's two links labelled below their lines, nothing above any line and nothing
-by the third link, nothing once the pointer leaves; the selected link alone labelled; the export holding the selected
-link's label where the canvas writes it). Plants, each red on the case named (`plant-units-*.log`):
+dropped, the listeners and canvas taken away, Sigma 4's labels off, and after review every size through the renderer's
+scale) and `keyboard/link-labels.spec.ts` (5 cases, read from the layer's own pixels: the hovered node's two links
+labelled below their lines, nothing above any line and nothing by the third link, nothing once the pointer leaves; the
+selected link alone labelled; the export holding the selected link's label where the canvas writes it; and after review
+the label's colour and the selected link's offset). Plants before review, each red on the case named
+(`plant-units-*.log`; the keyboard file then had its first three cases):
 
 | Plant | Red case |
 | --- | --- |
@@ -178,7 +231,36 @@ the review (question 1).
 
 ## Questions that are the owner's (not guessed)
 
-DRAFT
+1. **How item 2 is judged.** The brief asks that the labels "match within the comparison's own tolerance, unchanged".
+   The comparison itself cannot say that: it compares whole scenes, and these two are red (1,632 and 1,678 pixels) for
+   Sigma 4's lines, nodes and node labels, which the owner accepted elsewhere. What says it is this round's own measure,
+   the comparison's channel and share applied where a label is (section 2); it is a substitution, and the owner's to
+   accept, and it cannot see two faults (Sigma 4's labels on the line as well, and the hover rule in a small scene),
+   which the suites' cases catch instead. Proposal: (a) accept the measure for this round, and once the owner has
+   reviewed the three scenes, decide the references (WS4b's question 1): if the hover and selected-link references are
+   remade on this branch, the whole-scene comparison guards the labels from then on and the measure retires; (b) make
+   the measure a case of the comparison (`canvas-compare.spec.ts`), a change to a gate and so the owner's, not made here.
+2. **Where the link labels sit.** Sigma 3 drew them over the links and under the nodes and node labels; Sigma 4 has one
+   stage, so the layer is over everything (as the community links' already were), and a link label crossing a node is
+   drawn over it. In the three scenes nothing crosses. Proposal: (a) accept over; (b) a slice to draw them under the
+   stage, which puts them under the links too (a label crossed by another link). Not proposed: a Sigma 4 custom layer
+   program between nodes and labels (WS4b's question 4's (a)), larger, and the same question for the community links.
+3. **The export now carries the hover.** Sigma 4's export copies every node's state, so a node under the pointer when
+   the analyst exports is drawn hovered (Sigma 4's hover box), and its links labelled (this round's layer follows the
+   same node). Sigma 3's export copied no state: no hover. Proposal: (a) export as the canvas shows (as built); (b) clear
+   the hover for the export (`withTempRenderer`, a line), a slice of its own with a case.
+4. **An upstream report.** `@sigma/export-image` 4.0.0 drops the reducers (its renderer is made from primitives, styles
+   and settings only), and Sigma 4 keeps reducers in fields its types call private, so the fix sets them there
+   (`chartExport.ts`, `adoptReducers`; a Sigma upgrade that renames them is caught by `export-links.spec.ts`).
+   Proposal: (a) the owner sends it (export-image should pass the source's reducers, or Sigma expose them); (b) not.
+5. **A difference seen, outside the ruling.** In the hover scene's Sigma 3 reference the hovered node has a light ring
+   inside its tile that Sigma 4 does not draw (the page's enlargement shows it, red in the difference strip). It is not
+   a link label, so it is "Sigma 4's own drawing" under item 3, and was not touched; the owner may want to look at it in
+   the review.
+6. **Glass-trees is red on this branch, from WS4b.** Nine cases fail on one import, `keyboard/map-tiles.spec.ts`'s
+   `../../../packages/glass-shared/src/color/tokens` (the package's folder, not its name), added by WS4b's `8ab8537ee`
+   and unchanged here. Proposal: (a) import it by the package's name, with the merge of WS4b (one line); (b) a slice of
+   its own. Not changed here: not this round's.
 
 ## The whole suite
 
