@@ -103,6 +103,7 @@ import {
 } from "./sigmaPrimitives";
 import { GLASS_SIGMA_SETTINGS } from "./sigmaSettings";
 import { declareReducersItemState, reducerDependencies, refreshEndpoints } from "./reducerDependency";
+import { picksLinks, syncLinkPicking } from "./linkPicking";
 import { drawnText, glassLabelStyles, labelFontFor, labelSides } from "./labelStyle";
 import { markRenderer } from "./canvasMarks";
 import {
@@ -1870,7 +1871,9 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         },
         // Sigma 4 reads its settings here and ignores them at the top level of the options without a word (GG2a's
         // finding): `keyboard/sigma-settings.spec.ts` reads each one back from the live renderer (WS4b, draft question 5).
-        settings: GLASS_SIGMA_SETTINGS,
+        // Link picking only where links are drawn one by one (WS4b-speed Q4; `linkPicking.ts`): from the first frame, so
+        // a large working set opening zoomed out draws its links into no picking buffer. The camera starts at 1.
+        settings: { ...GLASS_SIGMA_SETTINGS, enableEdgeEvents: picksLinks(zoomBandForRatio(1), graph.size) },
       });
       currentSigma = sigma;
       sigmaRef.current = sigma;
@@ -1883,6 +1886,11 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
       const onLinkEnds = refreshEndpoints(() => sigmaRef.current ?? undefined);
       graph.on("edgeAdded", onLinkEnds);
       graph.on("edgeDropped", onLinkEnds);
+      // A view growing past ADR-119's size, or shrinking under it, changes where links are picked without a band change.
+      const onLinkCount = () => syncLinkPicking(sigma, graph.size);
+      graph.on("edgeAdded", onLinkCount);
+      graph.on("edgeDropped", onLinkCount);
+      graph.on("cleared", onLinkCount);
       const detachCommunityLinks = attachCommunityLinkLayer(sigma as never, () => ({
         active: drawsCommunityLinks(zoomBandForRatio(sigma.getCamera().ratio), graph.size),
         ...communityLinksRef.current,
@@ -1894,7 +1902,14 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
       const camera = sigma.getCamera();
       setZoomPercent(Math.round(100 / camera.getState().ratio));
       camera.on("updated", (state) => setZoomPercent(Math.round(100 / state.ratio)));
-      camera.on("updated", redrawOnBandChange(sigma, camera.getState().ratio));
+      // At a band change the canvas redraws; when link picking changes with it, Sigma's own setting change has redrawn.
+      camera.on(
+        "updated",
+        redrawOnBandChange(
+          { refresh: () => syncLinkPicking(sigma, graph.size) || sigma.refresh() },
+          camera.getState().ratio,
+        ),
+      );
 
       // The link under a point, within a few pixels of its line: a link that is not drawn (hidden by
       // the analyst, inside a folded group, or standing in a link between communities) is not under it.
@@ -2144,6 +2159,9 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         detachStopRefresh();
         graph.removeListener("edgeAdded", onLinkEnds);
         graph.removeListener("edgeDropped", onLinkEnds);
+        graph.removeListener("edgeAdded", onLinkCount);
+        graph.removeListener("edgeDropped", onLinkCount);
+        graph.removeListener("cleared", onLinkCount);
         sigma.kill();
         sigmaRef.current = null;
       };
