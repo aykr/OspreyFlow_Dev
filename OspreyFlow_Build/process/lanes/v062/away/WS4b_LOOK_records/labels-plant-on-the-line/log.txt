@@ -1,0 +1,7 @@
+== labels plant-on-the-line at 0798b4688 (changed files outside the records, the probe included: 2), start 03:44:29, load 0.71 0.51 1.23, other test processes 0
+exit 1 end 03:44:42
+ws4b-look labels {"scene":"hover","link_label_layers":1,"mine_pixels":1016,"sigma3_pixels":889,"area_pixels":3764,"differing_by_more_than_16":1957,"differing_at_all":2194,"share_of_scene":0.0036240740740740743,"tolerance_share":0.0001,"within":false,"where":[[183,276],[184,276],[493,276],[183,277],[184,277],[492,277],[493,277],[183,278],[184,278],[188,278],[189,278],[190,278],[492,278],[493,278],[
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+ws4b-look labels {"scene":"selected-link","link_label_layers":1,"mine_pixels":489,"sigma3_pixels":467,"area_pixels":1956,"differing_by_more_than_16":998,"differing_at_all":1249,"share_of_scene":0.0018481481481481482,"tolerance_share":0.0001,"within":false,"where":[[514,257],[515,257],[516,257],[517,257],[518,257],[519,257],[520,257],[521,257],[522,257],[515,260],[516,262],[517,265],[493,276],[492,
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+  2 failed

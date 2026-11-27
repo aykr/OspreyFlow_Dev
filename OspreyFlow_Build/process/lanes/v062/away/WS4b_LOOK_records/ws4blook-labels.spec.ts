@@ -149,6 +149,7 @@ for (const c of [
     let differing = 0;
     let differingAtAll = 0;
     const diff = Buffer.alloc(width * height);
+    const where: [number, number][] = [];
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         if (!inA[y * width + x]) continue;
@@ -156,6 +157,7 @@ for (const c of [
         if (differs(picture, reference, x, y, CHANNEL)) {
           differing += 1;
           diff[y * width + x] = 2;
+          if (where.length < 60) where.push([x, y]);
         } else if (differs(picture, reference, x, y, 0)) {
           differingAtAll += 1;
           diff[y * width + x] = 1;
@@ -173,6 +175,9 @@ for (const c of [
       share_of_scene: differing / (width * height),
       tolerance_share: SHARE,
       within: differing / (width * height) <= SHARE,
+      // The first 60 such pixels, (x, y) from the scene's top-left corner, with the links' ends, to say where they are.
+      where,
+      ends: at,
     };
     writeFileSync(`${OUT}/${c.name}-labels.json`, JSON.stringify(result, null, 2) + "\n");
     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
