@@ -95,7 +95,7 @@ JOURNEYS = ["B4"]
 ROW = "search"
 ROW_NAME = "Search and the results page"
 ROW_WHERE = "apps/workspace/src/search/"
-ROUTE_LIST = ["/help", "/admin/people", "/reports", "/packs/trends", "/cases", PATH]
+ROUTE_LIST = ["/help", "/admin/people", "/reports", "/packs/trends", "/cases", "/cases/boards", "/alert-queue", PATH]
 
 #: Each model of the route's answer, and the file it is defined in.
 MODELS: dict[str, Path] = {
@@ -383,7 +383,7 @@ def function_problems(data: dict[str, Any]) -> list[str]:
 
 def route_problems(data: dict[str, Any]) -> list[str]:
     if data["routes"] != ROUTE_LIST:
-        return [f"the route list is {data['routes']!r}: the tree has six pages, {ROUTE_LIST}"]
+        return [f"the route list is {data['routes']!r}: the tree has eight pages, {ROUTE_LIST}"]
     return []
 
 
@@ -648,7 +648,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the row without its journey", _row(ROW, scenario=", ".join(EXPECTED_IDS)), function_problems, "scenario"),
     ("the row routed while incomplete", _row(ROW, route=PATH), function_problems, "stays empty"),
     ("the row's where moved", _row(ROW, where="apps/pages/"), function_problems, "has moved"),
-    ("the search path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "six pages"),
+    ("the search path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "eight pages"),
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/search"'), module_problems, "its path"),
     ("the page for both trees", _replace("page_module", 'trees: ["govuk"]', 'trees: ["default", "govuk"]'), module_problems, "GOV.UK tree alone"),
     ("the page answering POST", _replace("page_module", 'methods: ["GET"]', 'methods: ["GET", "POST"]'), module_problems, "GET alone"),
