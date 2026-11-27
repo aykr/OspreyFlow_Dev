@@ -109,6 +109,42 @@ SETS = {
             ("pw", "playwright", "link-labels.spec.ts"),
         ),
     },
+    # After review (WS4b-look): the new cases' plants, and the tree before item 2 against item 2's tests.
+    "review": {
+        "community-links-not-in-the-export": (
+            [(GLASS, "          communityLinkLayer.drawFor(context, renderer as never);\n", "")],
+            ("pw", "playwright", "export-links.spec.ts"),
+        ),
+        "node-reducer-not-adopted": (
+            [("src/export/chartExport.ts", "  fields.nodeReducer = drawing.nodeReducer;\n", "")],
+            ("pw", "playwright", "export-links.spec.ts"),
+        ),
+        "secondary-text": (
+            [(GLASS, ATTACH, ATTACH.replace("textPrimary", "textSecondary"))],
+            ("pw", "playwright", "link-labels.spec.ts"),
+        ),
+        "line-size-not-given": (
+            [(GLASS, "            lineSize: isSelected ? Math.max(attrs.size * 2, 4) : faint ? Math.min(attrs.size, 0.5) : attrs.size,\n", "")],
+            ("pw", "playwright", "link-labels.spec.ts"),
+        ),
+        "line-size-not-scaled": (
+            [(LAYER, "      sigma.scaleSize(link.lineSize ?? 0.5),", "      link.lineSize ?? 0.5,")],
+            ("vt", "src/canvas/linkLabelLayer.test.ts"),
+        ),
+        "node-size-not-scaled": (
+            [(LAYER, "      { x: a.x, y: a.y, size: sigma.scaleSize(from.size) },", "      { x: a.x, y: a.y, size: from.size },")],
+            ("vt", "src/canvas/linkLabelLayer.test.ts"),
+        ),
+        "before-item-2-keyboard": (
+            [(SETTINGS, "  renderEdgeLabels: false,\n", "  renderEdgeLabels: true,\n"),
+             (GLASS, ATTACH, "      const linkLabels = { detach: () => {}, drawFor: (_c: unknown, _r: unknown) => {} };\n")],
+            ("pw", "playwright", "link-labels.spec.ts"),
+        ),
+        "before-item-2-units": (
+            [(SETTINGS, "  renderEdgeLabels: false,\n", "  renderEdgeLabels: true,\n")],
+            ("vt", "src/canvas/linkLabelLayer.test.ts"),
+        ),
+    },
 }
 
 

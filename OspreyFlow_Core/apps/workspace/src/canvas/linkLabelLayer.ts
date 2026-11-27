@@ -155,7 +155,8 @@ export function drawLinkLabels(context: CanvasRenderingContext2D, sigma: Sigma<a
     drawStraightLinkLabel(
       context,
       link.label,
-      sigma.scaleSize(link.lineSize ?? 1),
+      // Sigma 3's size for a link given none (its `applyEdgeDefaults`); the canvas's reducer always gives one.
+      sigma.scaleSize(link.lineSize ?? 0.5),
       { x: a.x, y: a.y, size: sigma.scaleSize(from.size) },
       { x: b.x, y: b.y, size: sigma.scaleSize(to.size) },
       color,

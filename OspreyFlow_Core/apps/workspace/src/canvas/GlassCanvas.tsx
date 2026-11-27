@@ -1874,9 +1874,15 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
       canvasDrawingRef.current = {
         nodeReducer: drawing.nodeReducer!,
         edgeReducer: drawing.edgeReducer!,
-        drawOver: (context, renderer) => linkLabels.drawFor(context, renderer),
+        // The canvas's own layers over the stage, in the order the page stacks them: each `createCanvas` "after the
+        // stage" goes straight after it, so the links between communities (made below, after the link labels) sit
+        // under the link labels, and are drawn first.
+        drawOver: (context, renderer) => {
+          communityLinkLayer.drawFor(context, renderer as never);
+          linkLabels.drawFor(context, renderer);
+        },
       };
-      const detachCommunityLinks = attachCommunityLinkLayer(sigma as never, () => ({
+      const communityLinkLayer = attachCommunityLinkLayer(sigma as never, () => ({
         active: drawsCommunityLinks(zoomBandForRatio(sigma.getCamera().ratio), graph.size),
         ...communityLinksRef.current,
       }));
@@ -2131,7 +2137,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         modifierListenersRef.current = null;
         resizeObserverRef.current?.disconnect();
         resizeObserverRef.current = null;
-        detachCommunityLinks();
+        communityLinkLayer.detach();
         linkLabels.detach();
         unmarkRenderer();
         sides.dispose();

@@ -79,7 +79,14 @@ export interface CanvasDrawing<
 /** Gives `renderer` the canvas's reducers and draws it again. Sigma 4 takes reducers only when a renderer is made, and
  * keeps them in fields its types call private; `@sigma/export-image` 4.0.0 makes its renderer without them and hands it
  * to `withTempRenderer` before drawing its stage, so they are put there. The full refresh that follows re-runs both
- * reducers over every item and draws (`refresh()` draws at once, unscheduled). */
+ * reducers over every item and draws (`refresh()` draws at once, unscheduled). Sigma's constructor also marks a
+ * renderer with reducers as depending on the graph's state, for its partial refreshes (`sigma.esm.js` 4321–4325);
+ * that is skipped here, and harmless, since this renderer is drawn once, fully, and taken down.
+ *
+ * The canvas's reducers read the live canvas (its camera's ratio, where a node is drawn, its width for a label's side).
+ * They answer for this renderer too only because `captureChartImage` asks for no other size or camera: the export is
+ * the canvas's own size, under its camera. A caller that passed `width`, `height` or `cameraState` would get reducers
+ * answering for the wrong view. */
 function adoptReducers<N extends Attributes, E extends Attributes, G extends Attributes>(
   renderer: Sigma<N, E, G>,
   drawing: CanvasDrawing<N, E, G>,

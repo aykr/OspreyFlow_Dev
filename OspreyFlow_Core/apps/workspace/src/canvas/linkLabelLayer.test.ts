@@ -143,6 +143,22 @@ describe("drawLinkLabels: Sigma 3.0.3's renderEdgeLabels over Sigma 4's display 
     expect(calls.find((c) => c[0] === "fillText")?.[3]).toBe(2 / 2 + 14);
   });
 
+  it("takes every size through the renderer's scale at the zoom in force, as Sigma 3 passed them", () => {
+    // Away from 100% Sigma scales a size on screen (`scaleSize`: by 1/√ratio at the closest zoom, where links are
+    // labelled). Here it doubles: node a is 5 and b 10 across, so 10 and 20 on screen, and the link's 2 is 4. The middle
+    // of the stretch between their edges is (0 + 10 + 100 − 20) / 2 = 45, and the label is 4 / 2 + 14 = 16 from it.
+    const scaled = renderer();
+    const nodes: Record<string, { x: number; y: number; size: number }> = { a: { x: 0, y: 0, size: 5 }, b: { x: 100, y: 0, size: 10 } };
+    const { context, calls } = recorder();
+    drawLinkLabels(
+      context,
+      { ...scaled, getNodeDisplayData: (key: string) => nodes[key], scaleSize: (size: number) => size * 2 } as never,
+      "a",
+      "#eee",
+    );
+    expect(calls.slice(0, 4)).toEqual([["save"], ["translate", 45, 0], ["rotate", 0], ["fillText", "Knows", -15, 16, FONT, "#eee"]]);
+  });
+
   it("writes nothing for a hidden link or a link with no label", () => {
     const { context, calls } = recorder();
     drawLinkLabels(context, renderer({ hiddenLink: "ab", labels: { ab: "Knows", bc: "" } }) as never, "b", "#eee");

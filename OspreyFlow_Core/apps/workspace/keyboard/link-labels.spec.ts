@@ -5,6 +5,7 @@
 // how closely it matches WS4a's Sigma 3 references is WS4b-look's measurement (`WS4b_LOOK_records/`), on the machine
 // the references were made on. The export carries the labels too (`captureChartImage`'s `drawOver`).
 import { expect, test, type Page } from "@playwright/test";
+import { paletteFor } from "@ospreyflow/glass-shared";
 
 import { layoutSettled } from "./layoutSettled";
 import { readPng, type Pixels } from "./pngPixels";
@@ -132,4 +133,72 @@ test("the exported picture holds the selected link's label, beside its line", as
   const onScreen = await layerInk(page, band(at.c1!, at.c2!, 1));
   expect(onScreen, "the label on the canvas").toBeGreaterThan(40);
   expect(inked(band(at.c1!, at.c2!, 1)), "the label in the export, where the canvas writes it").toBe(onScreen);
+});
+
+/** The colours of the layer's wholly opaque pixels among `points` (a glyph's inside), as "#rrggbb". */
+async function solidColours(page: Page, points: At[]): Promise<string[]> {
+  return page.locator('[data-canvas-layer="link-labels"]').evaluate((element, pts) => {
+    const canvas = element as HTMLCanvasElement;
+    const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+    const seen = new Set<string>();
+    for (const p of pts) {
+      const i = (p.y * canvas.width + p.x) * 4;
+      if (data[i + 3] === 255) seen.add("#" + [data[i]!, data[i + 1]!, data[i + 2]!].map((v) => v.toString(16).padStart(2, "0")).join(""));
+    }
+    return [...seen];
+  }, points);
+}
+
+/** How far the label's ink sits from its line, on average, weighted by opacity: the band's own distances. */
+async function inkDistance(page: Page, a: At, b: At): Promise<number> {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  const ux = (b.x - a.x) / length;
+  const uy = (b.y - a.y) / length;
+  const [nx, ny] = ux >= 0 ? [-uy, ux] : [uy, -ux];
+  return page.locator('[data-canvas-layer="link-labels"]').evaluate(
+    (element, g) => {
+      const canvas = element as HTMLCanvasElement;
+      const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+      let weight = 0;
+      let sum = 0;
+      for (let y = 0; y < canvas.height; y++) {
+        for (let x = 0; x < canvas.width; x++) {
+          const alpha = data[(y * canvas.width + x) * 4 + 3]!;
+          if (alpha === 0) continue;
+          const along = (x - g.a.x) * g.ux + (y - g.a.y) * g.uy;
+          if (along < 0.2 * g.length || along > 0.8 * g.length) continue;
+          const across = (x - g.a.x) * g.nx + (y - g.a.y) * g.ny;
+          if (across < 0 || across > 30) continue;
+          weight += alpha;
+          sum += alpha * across;
+        }
+      }
+      return sum / weight;
+    },
+    { a, ux, uy, nx, ny, length },
+  );
+}
+
+test("a link's label is written in the theme's primary text", async ({ page }) => {
+  const { at, box } = await chain(page, "chain");
+  await page.mouse.move(box.x + at.c1!.x, box.y + at.c1!.y);
+  await settle(page);
+  const colours = await solidColours(page, [...band(at.c0!, at.c1!, 1), ...band(at.c1!, at.c2!, 1)]);
+  expect(colours, "the colours inside the glyphs of the hovered node's link labels (the dark theme)").toEqual([paletteFor("dark").textPrimary]);
+});
+
+test("the selected link's label sits further from its thicker line, by half the difference in size, as Sigma 3 placed it", async ({ page }) => {
+  // Sigma 3 wrote a label `size / 2 + 14` px from its line, by the size the reducer gave the link; the selected link is
+  // given `max(2 × size, 4)` (`GlassCanvas.tsx`, its `lineSize`). The same link, c1 to c2, is labelled hovered at its own
+  // size and selected at that: its label's ink is (max(2 × size, 4) − size) / 2 further out, 1 px or more for any size
+  // up to 2 (the chain's links are drawn at 1: 1.5 px). Given no size, both would sit alike.
+  const hovered = await chain(page, "chain");
+  await page.mouse.move(hovered.box.x + hovered.at.c1!.x, hovered.box.y + hovered.at.c1!.y);
+  await settle(page);
+  const asHovered = await inkDistance(page, hovered.at.c1!, hovered.at.c2!);
+  const selected = await chain(page, "selected-link");
+  await settle(page);
+  const asSelected = await inkDistance(page, selected.at.c1!, selected.at.c2!);
+  console.log(`link-labels: the label's mean distance from its line, hovered ${asHovered.toFixed(3)} px, selected ${asSelected.toFixed(3)} px`);
+  expect(asSelected - asHovered, `the label's mean distance from its line: hovered ${asHovered.toFixed(2)}, selected ${asSelected.toFixed(2)}`).toBeGreaterThan(0.9);
 });
