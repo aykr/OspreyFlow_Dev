@@ -74,4 +74,11 @@ test("probe: the finished icon texture's refresh holds no long frame of its own"
   console.log(`probe texture: scripts from @sigma/node-image in long frames ${JSON.stringify(imageScripts)}`);
   expect(uploads.filter((u) => u.at > readyAt).length, "a texture uploaded after readyAt").toBeGreaterThan(0);
   expect(imageScripts.filter((s) => s.scriptMs >= 500)).toEqual([]);
+  // On review: red by the long frame, not only by a script's file. A refresh moved out of the texture's own task (into
+  // a frame of the spread, say) would pass the check above: so no long frame within the texture's arrival (the frame
+  // holding the upload, or starting in the second after it) may last 500 ms or more.
+  const arrived = uploads.filter((u) => u.at > readyAt).map((u) => u.at);
+  const near = frames.filter((f) => arrived.some((at) => (f.startTime <= at && at <= f.startTime + f.duration) || (f.startTime >= at && f.startTime <= at + 1000)));
+  console.log(`probe texture: long frames at the texture's arrival ${JSON.stringify(near.map((f) => [Math.round(f.startTime), Math.round(f.duration)]))}`);
+  expect(near.filter((f) => f.duration >= 500).map((f) => Math.round(f.duration))).toEqual([]);
 });

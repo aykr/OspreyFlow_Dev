@@ -26,12 +26,14 @@ during ordinary interaction: `isZooming` at each wheel zoom animation's start an
 `animationStart`/`animationEnd`), `isPanning` at a pan's start and end, `hasHovered` when the pointer enters or leaves
 an item. So each wheel notch costs two full passes of both reducers.
 
-**What it costs.** On a 50,000-node, 250,000-edge graph whose reducers read nothing from Sigma's state (they read the
-application's own selection and the camera's ratio, and the application refreshes when either changes), a sustained
-wheel sweep under software WebGL ran at about 10.7 s a frame, of which about 7 s was these passes (counted: two full
-passes of both reducers per frame). With the dependency set to `"item-state"` after construction (the application's
-own measurement, through the private fields), the same sweep ran at about 3.1 s a frame, and the reducers ran only
-when the application asked.
+**What it costs.** On a 50,000-node, 250,000-edge graph whose reducers read nothing from Sigma's graph-level state
+(they read the application's own selection and the camera, and the application refreshes when either changes), a
+sustained wheel sweep re-ran the edge reducer 750,000 times in two frames: three full passes, of which only one was
+asked for by the application (the zoom crossing a level of detail it draws differently). With the dependency set to
+`"item-state"` after construction (through the private fields), the same sweep re-ran it 250,000 times: the one pass
+asked for. In time, measured in headless Chromium with software WebGL (SwiftShader), one run each, so indicative only:
+about 10.7 s a frame before and 3.1 s after on a quiet machine; 11.2 s and 3.6 s in a second pair under different
+background load.
 
 A reducer that reads graph-level state needs the full pass; a reducer that does not pays for it on every graph-state
 change, and has no way to say so. The same holds for a style value given as a function (`classifyValue`'s
