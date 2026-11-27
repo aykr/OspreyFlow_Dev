@@ -4,7 +4,7 @@
 // reducers as reading item state, through Sigma's private fields, and refreshes the nodes itself once the camera stops,
 // since a label's side reads where its node is drawn. These cases read the live renderer: the first fails if Sigma's
 // private fields move (the declaration would then do nothing, silently), the second if a pan re-runs the link reducer
-// or the nodes' more than once, and the third if a label's side is not decided again once the camera stops.
+// or the nodes', beyond Sigma's own refresh when a drag is let go, and the third if a label's side is not decided again once the camera stops.
 import { expect, test, type Page } from "@playwright/test";
 
 type Calls = { nodes: number; edges: number; order: number; size: number };
@@ -42,13 +42,22 @@ async function ready(page: Page): Promise<void> {
   await stillCalls(page);
 }
 
-/** Drags the stage by `dx` pixels along an empty row, in steps, as a person pans, holding still before letting go. */
-async function pan(page: Page, dx: number): Promise<void> {
+/** Where a pan of `dx` pixels starts: an empty row's end, the pointer put there and the canvas left to settle (the
+ * pointer arriving is not the pan). */
+async function panFrom(page: Page, dx: number): Promise<{ x: number; y: number }> {
   const row = await emptyRow(page, NODES);
-  const from = dx > 0 ? row.left : row.right;
-  await page.mouse.move(from, row.y);
-  await page.mouse.down();
-  for (let i = 1; i <= 10; i += 1) await page.mouse.move(from + (dx * i) / 10, row.y);
+  const from = { x: dx > 0 ? row.left : row.right, y: row.y };
+  await page.mouse.move(from.x, from.y);
+  await stillCalls(page);
+  return from;
+}
+
+/** Drags the stage by `dx` pixels from `from`, in steps, as a person pans, holding still before letting go. `pressed`:
+ * the button is down already. */
+async function pan(page: Page, dx: number, start?: { x: number; y: number }, pressed = false): Promise<void> {
+  const { x: from, y } = start ?? (await panFrom(page, dx));
+  if (!pressed) await page.mouse.down();
+  for (let i = 1; i <= 10; i += 1) await page.mouse.move(from + (dx * i) / 10, y);
   // Held still before letting go, so Sigma's inertia carries the camera no further.
   await page.waitForTimeout(300);
   await page.mouse.up();
@@ -62,18 +71,36 @@ test("the renderer holds the canvas's reducers as reading item state, in Sigma's
   });
 });
 
-test("a pan re-runs no link's reducer, and each node's once, when the camera stops", async ({ page }) => {
+// Sigma refreshes everything itself once when a drag is let go (its `hideEdgesOnMove` restore, `MouseCaptor.handleUp`):
+// one pass of each reducer. The canvas then refreshes the nodes once the camera has stopped: one more of the nodes'.
+// Before the declaration Sigma also re-ran both at the pan's start and end (`isPanning`), two passes more of each.
+test("a pan re-runs the reducers only in Sigma's refresh on letting go, and the nodes' once more when the camera stops", async ({
+  page,
+}) => {
   await ready(page);
+  const start = await panFrom(page, 120);
+  // The press on empty canvas is the canvas's own business (it ends a hover or selection: one refresh of its own,
+  // found by WS4b-speed's probe `q2-panwho-2.log`), before any pan; counted from once it has settled.
+  await page.mouse.down();
   const before = await stillCalls(page);
   const camera = await page.evaluate(() => window.__CANVAS__!.cameraState());
-  await pan(page, 120);
+  await pan(page, 120, start, true);
   const after = await stillCalls(page);
   expect(await page.evaluate(() => window.__CANVAS__!.cameraState()), "the camera moved").not.toEqual(camera);
   expect(before.size, "the view has links").toBeGreaterThan(0);
-  expect({ nodes: after.nodes - before.nodes, edges: after.edges - before.edges }).toEqual({ nodes: before.order, edges: 0 });
+  expect({ nodes: after.nodes - before.nodes, edges: after.edges - before.edges }).toEqual({
+    nodes: 2 * before.order,
+    edges: before.size,
+  });
 });
 
-test("a label's side is decided again once the camera stops: by the right-hand edge, on the left", async ({ page }) => {
+// A pan let go while still moving glides on (Sigma's inertia, three times the last step), after Sigma's own refresh on
+// letting go has run: that refresh decides a label's side where the node was let go, not where it comes to rest, and
+// no graph-state change follows (a glide changes no zoom), so before this round the side stayed as it was let go
+// (WS4b-speed's red run). Only the canvas's refresh once the camera stops decides it again.
+test("a label's side is decided again once the camera stops: a pan's glide to the right-hand edge puts it on the left", async ({
+  page,
+}) => {
   await ready(page);
   const box = (await page.getByRole("application", { name: "Network canvas" }).boundingBox())!;
   // The labelled node furthest from the right-hand edge, whose label is on its right.
@@ -84,10 +111,18 @@ test("a label's side is decided again once the camera stops: by the right-hand e
   );
   const node = nodes.filter((n) => n.at && n.label && n.side === "right").sort((a, b) => a.at!.x - b.at!.x)[0];
   expect(node, "a labelled node with its label on the right").toBeDefined();
-  // Panned so the node sits 15 px from the right-hand edge: no label fits on its right there.
-  await pan(page, box.width - 15 - node!.at!.x);
+  // Let go 200 px short of the right-hand edge, where its label fits on its right, the last step 100 px.
+  const letGoAt = box.width - 200;
+  const dx = letGoAt - node!.at!.x;
+  expect(dx, "room to pan right").toBeGreaterThan(100);
+  const start = await panFrom(page, dx);
+  await page.mouse.down();
+  await page.mouse.move(start.x + (dx - 100) / 2, start.y);
+  await page.mouse.move(start.x + dx - 100, start.y);
+  await page.mouse.move(start.x + dx, start.y);
+  await page.mouse.up();
   await stillCalls(page);
   const x = (await page.evaluate((id) => window.__CANVAS__!.viewportPositionOf(id), node!.id))!.x;
-  expect(Math.abs(x - (box.width - 15)), "the node is by the right-hand edge").toBeLessThan(10);
+  expect(x, "the glide carried the node to the right-hand edge or past it").toBeGreaterThan(box.width - 15);
   expect(await page.evaluate((id) => window.__CANVAS__!.labelSideOf(id), node!.id)).toBe("left");
 });

@@ -58,8 +58,28 @@ export function refreshNodesWhenCameraStops(
   stillMs: number = CAMERA_STILL_MS,
   timers: Timers = { set: (step, ms) => setTimeout(step, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) },
 ): () => void {
-  void sigma;
-  void stillMs;
-  void timers;
-  return () => undefined; // WS4b-speed: not yet (red first)
+  const camera = sigma.getCamera();
+  let pending: unknown = null;
+  const arm = () => {
+    if (pending !== null) timers.clear(pending);
+    pending = timers.set(fire, stillMs);
+  };
+  const fire = () => {
+    pending = null;
+    if (camera.isAnimating() || !sigma.getGraphState().isIdle) {
+      arm(); // still moving, or held: asked again
+      return;
+    }
+    try {
+      sigma.refresh({ partialGraph: { nodes: sigma.getGraph().nodes() }, skipIndexation: true, schedule: true });
+    } catch {
+      sigma.refresh({ schedule: true });
+    }
+  };
+  camera.on("updated", arm);
+  return () => {
+    camera.removeListener("updated", arm);
+    if (pending !== null) timers.clear(pending);
+    pending = null;
+  };
 }

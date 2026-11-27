@@ -33,8 +33,13 @@ export function reducerDependencies(sigma: object): { nodes: unknown; edges: unk
  * forces; anything else (a Sigma whose fields have moved, or that already declares less) is left as it is, and the
  * answer is `false`. */
 export function declareReducersItemState(sigma: object): boolean {
-  void sigma;
-  return false; // WS4b-speed: not yet (red first)
+  const fields = sigma as DependencyFields;
+  const nodes = fields.internals?.nodeStyleAnalysis;
+  const edges = fields.edgeStyleAnalysis;
+  if (nodes?.dependency !== "graph-state" || edges?.dependency !== "graph-state") return false;
+  nodes.dependency = "item-state";
+  edges.dependency = "item-state";
+  return true;
 }
 
 /** The part of Sigma `refreshEndpoints` needs. */
@@ -45,6 +50,7 @@ export interface EndpointRefresher {
 /** A graph listener for `edgeAdded` and `edgeDropped`: refreshes the link's two ends, as Sigma's own `markNodesDirty`
  * does under "graph-state" (a node's size reads its degree). */
 export function refreshEndpoints(sigma: () => EndpointRefresher | undefined): (link: { source: string; target: string }) => void {
-  void sigma;
-  return () => undefined; // WS4b-speed: not yet (red first)
+  return ({ source, target }) => {
+    sigma()?.refresh({ partialGraph: { nodes: [source, target] }, schedule: true });
+  };
 }

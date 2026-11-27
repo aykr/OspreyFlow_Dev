@@ -29,6 +29,8 @@ EDITS = {
          "        edgeReducer: (edgeId, data, raw) => {\n"
          "          { const c = (window as any).__WS4B_COUNTS__; if (c) c.edge += 1; }\n"),
     ],
+    # The renderer on the window, for a probe that watches its refreshes (measurement only).
+    "expose": [(CANVAS, "      currentSigma = sigma;\n", "      currentSigma = sigma;\n      (window as any).__SIGMA__ = sigma;\n")],
     "pick4": [(SETTINGS, "  enableEdgeEvents: true,", "  pickingDownSizingRatio: 4,\n  enableEdgeEvents: true,")],
     "pick8": [(SETTINGS, "  enableEdgeEvents: true,", "  pickingDownSizingRatio: 8,\n  enableEdgeEvents: true,")],
 }
