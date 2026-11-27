@@ -14,10 +14,10 @@
  *  - the model's unplaced claims not said, or said as hidden answers                                             -> AC4
  *  - a citation with no title said by its id                                                                     -> AC5
  *  - an empty conversation drawn as an empty list                                                                -> AC6
- *  - an engine not recorded left blank                                                                           -> AC7
+ *  - an engine not recorded left blank, or the local engine not named in the workspace's words                    -> AC7
  *  - a refusal told apart from a path nothing serves, or another route reached through `case`                    -> AC8
  *  - a failed read drawn as an empty conversation, an ended session not said                                     -> AC9
- *  - a missing or misshapen field read as empty                                                                  -> AC10
+ *  - a missing or misshapen field read as empty, or a null the route's models send refused (an unnamed asker)     -> AC10
  *  - the conversation read twice, a view's conversation asked, the browser's headers sent on, a write           -> AC11
  *  - an internal id on the page, or who asked                                                                    -> AC12
  *  - a form, a control, a skipped heading, a stop out of order                                                   -> AC13
@@ -275,7 +275,7 @@ const EXPECTED: Record<string, string[]> = {
     ASKED("2026-09-02T09:30:00Z"),
     "The ledger names berth four [1].",
     "It does not say who used it [2].",
-    "Answered by the local model qwen2.5-test",
+    "Answered by this deployment's own model (qwen2.5-test)",
     "Read: 2 documents, 0 items and 0 links; 1 document has no text to read.",
     "Draws on",
     "Quay ledger, March",
@@ -303,7 +303,7 @@ const EXPECTED: Record<string, string[]> = {
     "What did the debrief say?",
     ASKED("2026-10-03T07:10:00Z"),
     "The debrief names the night shift [1].",
-    "Answered by the local model qwen2.5-test",
+    "Answered by this deployment's own model (qwen2.5-test)",
     "Read: 1 document, 0 items and 0 links.",
     "Draws on",
     "Harbour master's debrief",
@@ -315,7 +315,7 @@ const EXPECTED: Record<string, string[]> = {
     "Sources found in the case",
     "[S-1] VANCE, Callum",
     "Person · Sounds like 'Kestrel'",
-    "Answered by the local model qwen2.5-case-test",
+    "Answered by this deployment's own model (qwen2.5-case-test)",
     "Read from the whole case: 3 matches found in the case: 1 document whole, 1 document by the passage found and 1 other record. Whole case finds things by their names and words, not by what they mean.",
   ],
 };
@@ -446,6 +446,30 @@ const OTHER: Record<Model, Record<string, unknown>> = {
   },
 };
 
+/** The fields each model lets be null, which the route then sends as null (`test_govuk_ask_scenario.py` holds this to the
+ * models' own annotations): drawn from when null, and no other field is (AC10). */
+const NULLABLE: Record<Model, string[]> = {
+  QuestionAnswer: ["author_name", "engine", "model", "read"],
+  Citation: ["title"],
+  ExtractionCandidateRecord: ["reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id"],
+  GraphCitation: [],
+  SearchCitation: [],
+  ReadSummary: ["first_selected", "limited_reason"],
+};
+
+/** Every field the strict reader takes as null where the model does not, or refuses as null where the model allows it. */
+function nullProblems(reads: (sent: Answer[]) => boolean): string[] {
+  const found: string[] = [];
+  for (const model of Object.keys(CENSUS) as Model[]) {
+    for (const field of [...CENSUS[model].drawn, ...CENSUS[model].left]) {
+      const drawn = reads(withField(model, field, null));
+      if (NULLABLE[model].includes(field) && !drawn) found.push(`${model}.${field} may be null, and a null is refused`);
+      if (!NULLABLE[model].includes(field) && drawn) found.push(`${model}.${field} may not be null, and a null is drawn from`);
+    }
+  }
+  return found;
+}
+
 /** Every record of one model in a list of answers: the answers themselves, or what they hold. */
 function recordsOf(model: Model, sent: Answer[]): Record<string, unknown>[] {
   if (model === "QuestionAnswer") return sent;
@@ -573,7 +597,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     // An engine recorded with no model name is said by the engine alone, never as a blank or "null".
     const sent = askWorld().sent.senior.map((a) => ({ ...a, model: null }));
     const text = mainText((await pageAs("senior", sent)).text);
-    expect(text).toContain("Answered by the local model");
+    expect(text).toContain("Answered by this deployment's own model");
     expect(text).toContain("Answered by anthropic");
     expect(text).not.toMatch(/\bnull\b|\bundefined\b|\(\)/);
   });
@@ -667,6 +691,10 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     ];
     for (const [model, field, value] of wrong) expect(askView(withField(model, field, value)), `${model}.${field} = ${JSON.stringify(value)}`).toBeUndefined();
     for (const top of [null, {}, "x", [null], [1]]) expect(askView(top)).toBeUndefined();
+    // A null the models send is not a missing field: the route sends `author_name: null` for an asker whose account has no display
+    // name (the world's junior has none), and one such question must not make the whole conversation unreadable.
+    expect(WORLD.sent.senior.filter((a) => a["author_name"] === null).map((a) => a.id)).toEqual(["q-documents", "q-case"]);
+    expect(nullProblems((sent) => askView(sent) !== undefined)).toEqual([]);
     // And through the service: one missing field of each model is the 502 page, with no part of a conversation.
     const draw = await manyPages(askWorld().sent.senior);
     for (const [model, field] of [["QuestionAnswer", "unplaced"], ["Citation", "title"], ["ExtractionCandidateRecord", "status"], ["GraphCitation", "about"], ["SearchCitation", "why"], ["ReadSummary", "events"]] as const) {
@@ -773,7 +801,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     it("AC18: the conversation's check fails for the engine left out, an answer skipped or out of order, what was read left out", async () => {
       const html = await real();
       const sent = WORLD.sent.senior;
-      expect(conversationProblems(planted(html, "Answered by the local model qwen2.5-test", ""), sent)).not.toEqual([]);
+      expect(conversationProblems(planted(html, "Answered by this deployment&#39;s own model (qwen2.5-test)", ""), sent)).not.toEqual([]);
       expect(conversationProblems(planted(html, "Read: 1 document, 0 items and 0 links.", ""), sent)).not.toEqual([]);
       const entries = entriesOf(html);
       expect(conversationProblems(planted(html, `<li>${entries[0] as string}`, ""), sent)).not.toEqual([]);
@@ -820,6 +848,12 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
       expect(scriptsOffProblems(planted(html, "</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
       expect(scriptsOffProblems(planted(html, "<h2>", "<h2 hidden>"))).not.toEqual([]);
       expect(scriptsOffProblems(planted(html, "<ol>", '<ol style="list-style: none">'))).not.toEqual([]);
+    });
+
+    it("AC18: the null check fails for a reader that refuses an unnamed asker, and for one that takes any null", () => {
+      const refusing = (sent: Answer[]): boolean => askView(sent) !== undefined && sent.every((a) => a["author_name"] !== null);
+      expect(nullProblems(refusing)).toContain("QuestionAnswer.author_name may be null, and a null is refused");
+      expect(nullProblems(() => true)).toContain("QuestionAnswer.question may not be null, and a null is drawn from");
     });
 
     it("AC18: the census fails for a drawn field that changes nothing and a left-out one that changes the page", async () => {

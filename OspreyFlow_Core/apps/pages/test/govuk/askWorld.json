@@ -48,8 +48,7 @@
   }
  },
  "names": {
-  "acct-senior": "Sam Seniorname",
-  "acct-junior": "Jo Juniorname"
+  "acct-senior": "Sam Seniorname"
  },
  "view": {
   "nodes": [
@@ -524,7 +523,7 @@
    {
     "id": "q-documents",
     "author": "acct-junior",
-    "author_name": "Jo Juniorname",
+    "author_name": null,
     "question": "Which berths does the ledger name?",
     "answer": "The ledger names berth four [1].\nIt does not say who used it [2].",
     "citations": [
@@ -736,7 +735,7 @@
    {
     "id": "q-case",
     "author": "acct-junior",
-    "author_name": "Jo Juniorname",
+    "author_name": null,
     "question": "Where is the Kestrel mentioned?",
     "answer": "The Kestrel is in the ledger [S-1].",
     "citations": [],
@@ -800,7 +799,7 @@
    {
     "id": "q-documents",
     "author": "acct-junior",
-    "author_name": "Jo Juniorname",
+    "author_name": null,
     "question": "Which berths does the ledger name?",
     "answer": "The ledger names berth four [1].\nIt does not say who used it [2].",
     "citations": [
@@ -977,7 +976,7 @@
    {
     "id": "q-case",
     "author": "acct-junior",
-    "author_name": "Jo Juniorname",
+    "author_name": null,
     "question": "Where is the Kestrel mentioned?",
     "answer": "The Kestrel is in the ledger [S-1].",
     "citations": [],

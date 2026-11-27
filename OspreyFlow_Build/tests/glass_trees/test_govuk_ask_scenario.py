@@ -20,6 +20,11 @@ comment and the fixture Conduit's answers in step:
 * a field of the route's models neither drawn by the page nor named
   as left out, or a name for no field                                -> `test_the_field_census_is_the_models_fields`
 * a value a closed field may take that the page does not allow       -> `test_the_page_allows_exactly_the_models_values`
+* a field the models let be null that the page test does not hold
+  the reader to take as null, or the other way round                 -> `test_the_page_test_takes_null_where_the_models_do`
+* a sentence the page says in the workspace's words (who answered,
+  what was read, the headings) that is not the workspace's, on
+  either side                                                       -> `test_the_page_says_the_workspaces_words`
 * routes that do not ask what the rights comment says they ask       -> `test_the_rights_comment_says_what_the_routes_enforce`
 * **the fixture Conduit answering anything the real list route does
   not** (which answers each reader gets, every field of each, and
@@ -114,6 +119,8 @@ WORDS = PAGES / "server" / "views" / "askWords.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 APP = CORE / "services" / "api" / "app.py"
 RIGHTS = CORE / "packages" / "schemas" / "rights.py"
+PANEL = CORE / "apps" / "workspace" / "src" / "questions" / "QuestionsPanel.tsx"
+ENGINES = CORE / "apps" / "workspace" / "src" / "models" / "engines.tsx"
 
 SECTION = "## Scenario AC "
 ID = re.compile(r"^AC\d+$")
@@ -460,8 +467,18 @@ def inputs() -> dict[str, Any]:
             "STATUSES": [status.value for status in CandidateStatus],
             "READ_FROM": list(get_args(ReadSummary.model_fields["read_from"].annotation)),
         },
+        "nullable": {
+            name: sorted(
+                field
+                for field, info in model.model_fields.items()
+                if type(None) in get_args(info.annotation)
+            )
+            for name, model in MODELS.items()
+        },
         "app": read(APP),
         "rights": read(RIGHTS),
+        "panel": read(PANEL),
+        "engines": read(ENGINES),
     }
 
 
@@ -687,6 +704,65 @@ def rights_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+NULLABLE_LINE = re.compile(r"^\s*(\w+): \[([^\]]*)\],?$", re.MULTILINE)
+
+
+def nullable_problems(data: dict[str, Any]) -> list[str]:
+    """The page test's `NULLABLE`, which holds the strict reader to take a null there and nowhere else, is the models'."""
+    block = re.search(r"const NULLABLE[^=]*= \{(.*?)\n\};", data["page_test"], flags=re.DOTALL)
+    if block is None:
+        return ["the page test declares no NULLABLE list"]
+    held = {m.group(1): sorted(names(m.group(2))) for m in NULLABLE_LINE.finditer(block.group(1))}
+    return [
+        f"the models let {fields} of {model} be null, the page test holds {held.get(model)}"
+        for model, fields in data["nullable"].items()
+        if held.get(model) != fields
+    ]
+
+
+#: Each sentence the page says in the workspace's words: which workspace file says it, the words as that file writes them, and the
+#: words as the page's words module writes them. The workspace's are React files the shared package does not hold, so the page writes
+#: them again; a change on either side fails here. Who answered is `answeredBy`'s (the local engine's label in lower case inside the
+#: sentence: the owner, 15 November 2026); a hosted engine is named as the answer gives it, as `answeredBy` names an engine its list
+#: does not hold, since this page reads no list of engines.
+WORKSPACE_WORDS: tuple[tuple[str, str, str], ...] = (
+    ("engines", """const LOCAL_LABEL = "This deployment's own model";""", """localEngine: "this deployment's own model","""),
+    ("engines", "const label = offered === LOCAL_LABEL ? `t${LOCAL_LABEL.slice(1)}` : offered;", """answeredBy(engine === "local" ? ASK_WORDS.localEngine : engine"""),
+    ("engines", "(engine === LOCAL_ENGINE ? LOCAL_LABEL : engine)", """engine === "local" ? ASK_WORDS.localEngine : engine"""),
+    ("engines", "return model ? `Answered by ${label} (${model})` : `Answered by ${label}`;", """(model === "" ? `Answered by ${engine}` : `Answered by ${engine} (${model})`)"""),
+    ("panel", '{entry.answer === "" && "The model gave no answer."}', 'noAnswer: "The model gave no answer."'),
+    ("panel", ">Graph facts</span>", 'graphFacts: "Graph facts"'),
+    ("panel", 'aria-label="Sources found in the case"', 'sources: "Sources found in the case"'),
+    ("panel", ">Draws on</span>", 'drawsOn: "Draws on"'),
+    ("panel", 'aria-label="Proposed by the model"', 'proposed: "Proposed by the model"'),
+    ("panel", ": `Read: ${readWords(read)}.`}", "`Read: ${what}.`"),
+    ("panel", "`No documents were read: the answer comes from the links and events (read: ${readWords(read)}).`", "`No documents were read: the answer comes from the links and events (read: ${what}).`"),
+    ("panel", "`Read from the whole case: ${readWords(read)}. ${WHOLE_CASE_LINE}`", "`Read from the whole case: ${what}. ${ASK_WORDS.wholeCaseLine}`"),
+    ("panel", '"Whole case finds things by their names and words, not by what they mean.";', 'wholeCaseLine: "Whole case finds things by their names and words, not by what they mean.",'),
+    ("panel", '"The search\'s counts may be incomplete."', 'countsIncomplete: "The search\'s counts may be incomplete."'),
+    ("panel", "`Only the first ${read.found} matches are read; there are more.`", "`Only the first ${found} matches are read; there are more.`"),
+    ("panel", '    counted(read.documents, "document", "documents"),', 'const parts = [counted(read.documents, "document", "documents"),'),
+    ("panel", '    counted(read.items, "item", "items"),', 'counted(read.items, "item", "items"),'),
+    ("panel", '    counted(read.links, "link", "links"),', 'counted(read.links, "link", "links")]'),
+    ("panel", 'counted(read.events, "event", "events")', 'counted(read.events, "event", "events")'),
+    ("panel", '`${counted(read.documents, "document", "documents")} whole`', '`${counted(read.documents, "document", "documents")} whole`'),
+    ("panel", '`${counted(read.passages, "document", "documents")} by the passage found`', '`${counted(read.passages, "document", "documents")} by the passage found`'),
+    ("panel", 'counted(read.items, "other record", "other records")', 'counted(read.items, "other record", "other records")'),
+    ("panel", '`${counted(read.found, "match", "matches")} found in the case: ${listed(parts.length ? parts : ["nothing to read"])}', '`${counted(read.found, "match", "matches")} found in the case: ${listed(parts.length ? parts : ["nothing to read"])}'),
+    ("panel", '`; ${counted(read.documents_without_text, "document has", "documents have")} no text to read`', '`; ${counted(read.documents_without_text, "document has", "documents have")} no text to read`'),
+)
+
+
+def workspace_words_problems(data: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+    for source, theirs, ours in WORKSPACE_WORDS:
+        if theirs not in data[source]:
+            found.append(f"the workspace ({source}) no longer says {theirs!r}")
+        if ours not in data["words"]:
+            found.append(f"the page does not say the workspace's words: askWords.ts does not hold {ours!r}")
+    return found
+
+
 CHECKS = (
     scenario_problems,
     prose_problems,
@@ -696,6 +772,8 @@ CHECKS = (
     module_problems,
     census_problems,
     values_problems,
+    nullable_problems,
+    workspace_words_problems,
     rights_problems,
 )
 
@@ -744,6 +822,14 @@ def test_the_field_census_is_the_models_fields() -> None:
 
 def test_the_page_allows_exactly_the_models_values() -> None:
     assert values_problems(inputs()) == []
+
+
+def test_the_page_test_takes_null_where_the_models_do() -> None:
+    assert nullable_problems(inputs()) == []
+
+
+def test_the_page_says_the_workspaces_words() -> None:
+    assert workspace_words_problems(inputs()) == []
 
 
 def test_the_rights_comment_says_what_the_routes_enforce() -> None:
@@ -986,6 +1072,36 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
     yield "a state added to a proposal", _value("STATUSES", "withdrawn"), values_problems, "STATUSES"
     yield "a way of reading added", _value("READ_FROM", "board"), values_problems, "READ_FROM"
     yield (
+        "a field the model comes to let be null",
+        lambda d: d["nullable"]["SearchCitation"].append("why"),
+        nullable_problems,
+        "of SearchCitation be null",
+    )
+    yield (
+        "the asker's name no longer held as nullable",
+        _replace("page_test", '["author_name", "engine",', '["engine",'),
+        nullable_problems,
+        "of QuestionAnswer be null",
+    )
+    yield (
+        "the workspace's name for the local engine changed",
+        _replace("engines", """const LOCAL_LABEL = "This deployment's own model";""", 'const LOCAL_LABEL = "The local model";'),
+        workspace_words_problems,
+        "no longer says",
+    )
+    yield (
+        "the page's own name for the local engine",
+        _replace("words", """localEngine: "this deployment's own model",""", 'localEngine: "the local model",'),
+        workspace_words_problems,
+        "does not say the workspace's words",
+    )
+    yield (
+        "the workspace's words for what was read changed",
+        _replace("panel", ": `Read: ${readWords(read)}.`}", ": `It read ${readWords(read)}.`}"),
+        workspace_words_problems,
+        "no longer says",
+    )
+    yield (
         "the comment as it was",
         lambda d: d.update(
             rights='class Right:\n    ASK_MODEL = "ask_model"  # I7, Viewer\n'
@@ -1042,6 +1158,11 @@ PLANT_NAMES = [
     "a field never on the wire",
     "a state added to a proposal",
     "a way of reading added",
+    "a field the model comes to let be null",
+    "the asker's name no longer held as nullable",
+    "the workspace's name for the local engine changed",
+    "the page's own name for the local engine",
+    "the workspace's words for what was read changed",
     "the comment as it was",
     "the conversation's route asking Editor",
     "asking at Viewer",
