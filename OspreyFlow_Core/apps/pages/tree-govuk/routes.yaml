@@ -12,4 +12,5 @@ routes:
   - /packs/trends
   - /cases
   - /cases/boards
+  - /alert-queue
   - /cases/ask
