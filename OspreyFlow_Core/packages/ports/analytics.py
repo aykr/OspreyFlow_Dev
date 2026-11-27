@@ -118,7 +118,9 @@ class AnalyticsPort(Protocol):
         point, recorded on the event as `properties[req.property]` and returned.
         `GeocodeRequest`'s docstring has the full contract: covering rather than strict, ties to
         the smallest ref, stale values cleared, and access applied to events and polygons alike.
-        Ordered by `event_id`."""
+        With `req.at_least`, only an event marked at or above it is read at all: the condition is
+        in the adapter's own query, so a lower event is not returned, written or cleared
+        (ADR-010 Amendment 2). Ordered by `event_id`."""
         ...
 
     async def cross_filter(

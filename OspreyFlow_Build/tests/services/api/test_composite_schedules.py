@@ -404,6 +404,7 @@ async def _case_route(
         app_module.get_graph: lambda: graph,
         app_module.get_sites: lambda: sites,
         app_module.get_ontology: lambda: object(),
+        app_module.get_handling_scheme: load_uk_le_scheme,
         app_module.get_analytics: lambda: object(),
         app_module.get_held_rows: lambda: held,
         app_module.get_studio_recipes: lambda: recipes,

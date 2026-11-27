@@ -17,18 +17,30 @@ import duckdb
 import pytest
 from fastapi.testclient import TestClient
 from services.api.app import (
+    _SITE_GRID_RECIPE_PATH,
     ControlPointQuad,
     app,
     get_analytics,
     get_audit,
+    get_board_items,
+    get_case_views,
+    get_datasets,
     get_graph,
+    get_handling_scheme,
     get_investigations,
     get_ontology,
     get_principal,
     get_site_image_storage,
     get_sites,
+    get_target_models,
 )
-from services.api.sites import ControlPointRecord, Site, SiteNotFoundError
+from services.api.sites import (
+    SITE_GRID_MARKING,
+    ControlPointRecord,
+    Site,
+    SiteNotFoundError,
+)
+from services.ingest.recipe_loader import load_recipe
 
 from adapters.analytics_duckdb.adapter import AnalyticsDuckDBAdapter
 from adapters.analytics_duckdb.schema import create_events_table, create_geometries_table
@@ -153,6 +165,14 @@ class _FakeGraph:
         self.rolled_back = True
 
 
+class _NoDatasets:
+    """A case reading no dataset yet, so its ceiling is the scheme's highest. The marking rules
+    at upload are `test_site_marking.py`'s."""
+
+    async def chosen_of_case(self, investigation_id: str) -> list[object]:
+        return []
+
+
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     sites = _FakeSites()
@@ -196,6 +216,12 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     app.dependency_overrides[get_site_image_storage] = lambda: object()
     app.dependency_overrides[get_audit] = lambda: _FakeAudit()
     app.dependency_overrides[get_analytics] = lambda: analytics
+    app.dependency_overrides[get_handling_scheme] = load_uk_le_scheme
+    # What `Boards`, asked for the case's ceiling at upload, is built from.
+    app.dependency_overrides[get_datasets] = lambda: _NoDatasets()
+    app.dependency_overrides[get_case_views] = lambda: object()
+    app.dependency_overrides[get_board_items] = lambda: object()
+    app.dependency_overrides[get_target_models] = lambda: None
 
     # `AuthorizedInvestigationDep` on `create_site` needs `investigations`
     # too — reuse `test_app.py`'s own fake rather than a third copy.
@@ -212,10 +238,18 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
         app.dependency_overrides.clear()
 
 
+def test_a_site_with_no_marking_is_read_as_what_the_shipped_recipe_marks_its_cells() -> None:
+    """ADR-010 Amendment 2 decision 7. The store holds the word, so this holds it to the
+    recipe."""
+    recipe = load_recipe(_SITE_GRID_RECIPE_PATH)
+
+    assert recipe.defaults.handling["classification"] == SITE_GRID_MARKING
+
+
 def test_create_site_uploads_the_image_and_creates_the_record(client: TestClient) -> None:
     response = client.post(
         "/v1/investigations/inv-1/sites",
-        data={"label": "HMP Hollywood aerial"},
+        data={"label": "HMP Hollywood aerial", "marking": "OFFICIAL"},
         files={"image": ("site.png", _png_bytes(2000, 1500), "image/png")},
     )
 
@@ -230,7 +264,7 @@ def test_create_site_uploads_the_image_and_creates_the_record(client: TestClient
 def test_create_site_rejects_an_unsupported_image_format(client: TestClient) -> None:
     response = client.post(
         "/v1/investigations/inv-1/sites",
-        data={"label": "HMP Hollywood aerial"},
+        data={"label": "HMP Hollywood aerial", "marking": "OFFICIAL"},
         files={"image": ("site.gif", b"GIF89a" + b"\x00" * 20, "image/gif")},
     )
 

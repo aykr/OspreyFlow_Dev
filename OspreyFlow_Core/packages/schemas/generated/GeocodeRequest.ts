@@ -16,6 +16,7 @@ export type Scopes = string[];
 export type EdgeIds1 = EdgeId[];
 export type Property = string;
 export type Version = number | null;
+export type AtLeast = string | null;
 
 /**
  * **A1's "incidents geocode into cells" — owner rulings R9 and R10, round 13cf.**
@@ -35,12 +36,18 @@ export type Version = number | null;
  * returned, and a polygon they cannot see covers nothing. An event above the drawing analyst's
  * clearance therefore stays ungeocoded until a cleared analyst redraws. That is stated in 08's
  * A1 note rather than hidden.
+ *
+ * `at_least` (ADR-010 Amendment 2) names a classification: only an event marked at or above it
+ * is geocoded, asked in the adapter's own query. An event below it is not returned, written or
+ * cleared. A site grid asks for its cells' marking, since the value written on an event is read
+ * at the event's marking. One the scheme does not define is refused; `None` asks nothing.
  */
 export interface GeocodeRequest {
   filter: EventFilter;
   cells: Cells;
   property?: Property;
   version?: Version;
+  at_least?: AtLeast;
   [k: string]: unknown;
 }
 /**

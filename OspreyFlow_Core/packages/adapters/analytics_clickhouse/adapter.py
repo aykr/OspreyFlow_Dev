@@ -240,6 +240,7 @@ class AnalyticsClickHouseAdapter:
     def __init__(self, client: ClickHouseClient, handling_scheme: HandlingScheme) -> None:
         self._ch = client
         self._access = AccessFilter(handling_scheme)
+        self._scheme = handling_scheme
 
     # --- shared predicate compilation ------------------------------------
 
@@ -593,6 +594,13 @@ class AnalyticsClickHouseAdapter:
         if resolved_version is None:
             return []
         event_pred = self._predicate(req.filter, principal)
+        # ADR-010 Amendment 2: asked beside the access filter, so an event marked below
+        # `at_least` is never read, and so is neither written nor cleared.
+        marked_sql, marked_params = "", list[str]()
+        if req.at_least is not None:
+            marked_params = self._scheme.at_or_above(req.at_least)
+            places = ",".join("?" for _ in marked_params)
+            marked_sql = f" AND handling_classification IN ({places})"
         geometry_access = self._access.predicate(principal)
         refs = sorted(req.cells)
         ref_placeholders = ",".join("?" for _ in refs)
@@ -603,6 +611,7 @@ class AnalyticsClickHouseAdapter:
             "         handling_classification, handling_code, owning_unit, originator, properties, "
             f"         {_property(prop)} AS previous "
             f"  FROM events WHERE ({event_pred.where}) AND lat IS NOT NULL AND lon IS NOT NULL"
+            f"{marked_sql}"
             "), cell AS ("
             "  SELECT geometry_ref, "
             "         readWKBMultiPolygon(unhex(assumeNotNull(multi_wkb_hex))) AS shape "
@@ -620,6 +629,7 @@ class AnalyticsClickHouseAdapter:
             "SETTINGS join_use_nulls = 1",
             [
                 *event_pred.params,
+                *marked_params,
                 GeometryKind.POLYGON.value,
                 resolved_version,
                 *refs,

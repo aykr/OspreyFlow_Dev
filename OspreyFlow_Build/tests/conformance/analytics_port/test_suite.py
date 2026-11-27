@@ -1654,6 +1654,36 @@ async def test_geocode_neither_touches_nor_reveals_what_the_principal_cannot_see
         assert await _count_in(adapter, "node-west", CLEARED) == 0
 
 
+async def test_geocode_events_leaves_an_event_below_the_asked_marking_untouched(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    """ADR-010 Amendment 2 decision 6: `at_least` is asked in the query itself. An event the
+    caller can see but marked below it is not returned and gains no value; one it holds already is
+    not cleared. One at the marking, and one above it, are geocoded as ever."""
+    below = _event(occurred_at=_T0, lat=51.5, lon=-0.05, classification="PUBLIC")
+    # Outside every cell, holding a value this call owns: without `at_least` it would be cleared.
+    held = _event(
+        occurred_at=_T0,
+        lat=52.5,
+        lon=-0.15,
+        classification="PUBLIC",
+        properties={"site_cell": "node-west"},
+    )
+    at_it = _event(occurred_at=_T0, lat=51.5, lon=-0.15, classification="OFFICIAL")
+    above = _event(occurred_at=_T0, lat=51.5, lon=-0.05, classification="SECRET")
+    async with factory.context([below, held, at_it, above]) as adapter:
+        await adapter.load_geometries(_cells())
+        result = await adapter.geocode_events(
+            GeocodeRequest(filter=_filter(), cells=_CELLS, at_least="OFFICIAL"), CLEARED
+        )
+        assert {(g.event_id, g.value) for g in result} == {
+            (at_it.event_id, "node-west"),
+            (above.event_id, "node-east"),
+        }
+        assert await _count_in(adapter, "node-east", CLEARED) == 1
+        assert await _count_in(adapter, "node-west", CLEARED) == 2  # `at_it`, and `held` as it was
+
+
 async def test_geocode_uses_only_polygon_rows(factory: AnalyticsAdapterFactory) -> None:
     """A point row named in `cells` has no extent, so it covers nothing, even an event sitting
     exactly on it. This is what a pre-R9 cell's point row would do if a caller passed it."""
