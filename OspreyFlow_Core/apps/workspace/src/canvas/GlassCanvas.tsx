@@ -96,7 +96,7 @@ import Sigma, { DEFAULT_STYLES } from "sigma";
 import {
   displayForEdgeProgram,
   displayForNodeProgram,
-  GLASS_PRIMITIVES,
+  glassPrimitivesFor,
   NODE_SHAPE,
   type NodeProgramName,
 } from "./sigmaPrimitives";
@@ -1709,7 +1709,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
       >(graph, sigmaContainerRef.current, {
         // Sigma 4 (slice WS4b) draws with one node program and one link program, composed of the shapes, layers and
         // patterns `sigmaPrimitives.ts` declares; each node and link picks among them by what the reducers return.
-        primitives: GLASS_PRIMITIVES,
+        primitives: glassPrimitivesFor(() => currentSigma),
         // Sigma's own styles (positions, hover, hiding) first, then the theme's labels and hover box (ADR-070), which
         // are functions of the theme in force: a change of theme is a refresh.
         styles: {

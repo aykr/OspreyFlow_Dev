@@ -63,16 +63,30 @@ export function chunkedRefresher<R extends Refreshable>(
   });
 }
 
-/** `@sigma/node-image`'s program class, with its renderer replaced by the chunked stand-in. Sigma
- * keeps `renderer` off the program's public type, though every program holds it. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Sigma's program constructors are typed per program
-export function withChunkedTextureRefresh<P extends new (...args: any[]) => object>(Program: P): P {
-  return class extends Program {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    constructor(...args: any[]) {
-      super(...args);
-      const held = this as unknown as { renderer: Refreshable };
-      held.renderer = chunkedRefresher(held.renderer);
-    }
-  };
+/** What a Sigma 4 layer's lifecycle is handed, as far as this needs it (Sigma's `LayerLifecycleContext`; this package
+ * imports no drawing library). */
+export interface LayerRefreshContext {
+  requestRefresh: () => void;
+}
+
+/** A Sigma 4 layer, whose lifecycle may ask for a refresh (`@sigma/node-image`'s layer does, once a texture is ready).
+ * Its context is Sigma's, and at least a `LayerRefreshContext`. */
+export interface RefreshingLayer {
+  lifecycle?: (context: never) => unknown;
+}
+
+/** Sigma 3's program subclass (`withChunkedTextureRefresh`) for Sigma 4 (WS4b-speed, Q5): Sigma 4 has no program
+ * class to extend, and `@sigma/node-image` 4 asks for its refresh through the layer's lifecycle context
+ * (`requestRefresh`, Sigma's full refresh). The layer is returned with that request turned into the spread above, over
+ * the renderer `renderer()` names; before there is one (Sigma's own constructor), Sigma's request is used as it is. */
+export function withChunkedLayerRefresh<L extends RefreshingLayer>(
+  layer: L,
+  renderer: () => Refreshable | undefined,
+  nextFrame?: Schedule,
+  perFrame?: number,
+): L {
+  void renderer;
+  void nextFrame;
+  void perFrame;
+  return layer; // WS4b-speed: not yet (red first)
 }

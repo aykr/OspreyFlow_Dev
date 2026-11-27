@@ -24,7 +24,14 @@ import {
   sdfCircle,
   sdfSquare,
 } from "sigma/rendering";
-import { DASH_LENGTH_PX, DASH_PERIOD_PX, DOT_LENGTH_PX, DOT_PERIOD_PX } from "@ospreyflow/glass-shared";
+import {
+  DASH_LENGTH_PX,
+  DASH_PERIOD_PX,
+  DOT_LENGTH_PX,
+  DOT_PERIOD_PX,
+  withChunkedLayerRefresh,
+  type Refreshable,
+} from "@ospreyflow/glass-shared";
 import { NODE_LABEL_FONT, NODE_LABEL_SIZE } from "./nodeLabel";
 
 /** Nothing drawn: Sigma 4 parses the CSS keyword (a hex literal would not be a colour DESIGN.md holds). */
@@ -39,6 +46,9 @@ export const ARROW_HEAD = { lengthRatio: 6, widthRatio: 5 } as const;
 
 /** Sigma 3 drew a label 3 pixels from its node's edge (`labelStartX`'s gap); Sigma 4's own margin is 5. */
 export const LABEL_MARGIN = 3;
+
+/** The node pictures' layer: one, so its texture atlas is shared by every renderer, as before. */
+export const NODE_IMAGE_LAYER = layerImage({ drawingMode: "image", padding: 0, imageAttribute: "image" });
 
 /** The primitives every Glass canvas's renderer is made with. */
 export const GLASS_PRIMITIVES = {
@@ -58,7 +68,7 @@ export const GLASS_PRIMITIVES = {
     layers: [
       // A dot has no picture: its colour fills it. A tile's picture covers the fill entirely.
       layerFill(),
-      layerImage({ drawingMode: "image", padding: 0, imageAttribute: "image" }),
+      NODE_IMAGE_LAYER,
       layerBorder({
         borders: [
           // @sigma/node-border 4.0.0 turns the whole layer off when its first border's attribute-bound size is 0 (its
@@ -101,6 +111,21 @@ export const GLASS_PRIMITIVES = {
     defaultHead: "none",
   },
 } as const;
+
+/** The primitives for one renderer, `renderer()` once it exists: the node pictures' layer asks for its refresh, when a
+ * texture is ready, as a refresh of the nodes a share per frame, not Sigma's full refresh of every node and link in
+ * one task (`withChunkedLayerRefresh`; Sigma 3's `withChunkedTextureRefresh`, WS4b-speed Q5). Nothing drawn changes. */
+export function glassPrimitivesFor(renderer: () => Refreshable | undefined) {
+  return {
+    ...GLASS_PRIMITIVES,
+    nodes: {
+      ...GLASS_PRIMITIVES.nodes,
+      layers: GLASS_PRIMITIVES.nodes.layers.map((layer) =>
+        layer === NODE_IMAGE_LAYER ? withChunkedLayerRefresh(layer, renderer) : layer,
+      ),
+    },
+  };
+}
 
 /** The names the canvas's reducers give a node's drawing (Sigma 3's program names, kept). */
 export type NodeProgramName = "glass-node" | "glass-dot";
