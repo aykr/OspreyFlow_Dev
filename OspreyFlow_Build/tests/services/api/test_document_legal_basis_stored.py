@@ -17,6 +17,15 @@ mistake would do, and the case that catches it:
   (`test_a_hidden_document_and_a_missing_one_refuse_alike`);
 - something else taking the basis from the Document: a finding, an accepted or hand-marked entity,
   their links, a combined marking, a stored copy (the "the Document alone" cases);
+- a drawn merge storing it on its match row or writing it on its `SAME_AS`, or calling a match
+  changed because an end holds one, or because a row sent before this rule does
+  (`test_a_drawn_merges_match_row_and_link_take_none_and_its_approval_stands`,
+  `test_a_row_sent_before_the_rule_is_approved_and_its_link_takes_none`);
+- a screening match's link or a pipeline run's markings taking it
+  (`test_a_screening_matchs_link_takes_none`, `test_a_pipeline_runs_markings_take_none`);
+- an alert's re-mark dropping its node's own, or taking a referent's
+  (`test_a_re_mark_leaves_alone_a_node_that_holds_its_own`,
+  `test_a_re_marks_revision_keeps_the_nodes_own_and_takes_no_referents`);
 - a later revision losing it (`test_a_later_revision_of_the_document_keeps_it`);
 - a Document stored without one given one by anything but a later write carrying one
   (`test_a_document_stored_without_one_reads_null_until_its_file_is_uploaded_again`);
@@ -30,12 +39,14 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Sequence
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, date, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from services.api.alerts import distinct_handlings
+from services.api.alerts import distinct_handlings, remark_alerts
 from services.api.app import (
     app,
     get_audit,
@@ -49,8 +60,11 @@ from services.api.boards import match_writes
 from services.api.document_content import DocumentContentService
 from services.api.document_reader import Designation, DocumentReaderService
 from services.api.entity_pictures import EntityPictureService
+from services.api.kyc_rules import KycContext, screening_finding
 from services.api.packs import _item
+from services.api.pipeline_run import _run_extract_stage
 from services.api.rule_evaluation import alert_handling
+from services.api.screening import ScreeningHit
 from services.api.working_set.models import DeltaAdd, decode_delta
 from services.api.working_set.service import WorkingSetService
 from services.extract.candidates import ExtractionCandidate
@@ -71,6 +85,9 @@ from ontology.handling import (
 )
 from ports.recognise import RecognisedEntity, RecogniseResult
 from schemas.domain import (
+    SAME_AS,
+    Alert,
+    AlertMode,
     AuditStub,
     Edge,
     EdgeWrite,
@@ -85,13 +102,21 @@ from schemas.domain import (
     Subgraph,
     TxId,
 )
+from schemas.ingest import BranchRunReport, LoadReport
 from schemas.merge import merge_datasets, merge_provenance
 from schemas.model import ExtractionResult
+from tests.ingest.test_pipeline_extract_markings import LOADER, _pipeline
+from tests.ingest.test_pipeline_extract_markings import _Graph as _StageGraph
+from tests.ingest.test_pipeline_extract_markings import _Recogniser as _NothingFound
 
 from .case_dataset import in_a_case_with_a_layer  # noqa: F401 (a fixture)
+from .test_alert_citations_written import CUSTOMER, ENTRY_A, ENTRY_B, OWNER, HeldParties, _party
+from .test_alert_node_marking import SWEEPER, Stores, _sweep_gate
 from .test_document_content import PNG, MediaModel
+from .test_drawn_merge import _approved_by_sam, _merge, _second_person, _three, mw  # noqa: F401
 from .test_email_extraction import ONTOLOGY, InMemoryCandidates, WritingGraph
 from .test_link_events import _Cases
+from .test_promotions import pw, world  # noqa: F401 (the fixtures `mw` is made from)
 from .working_set.fakes import FakeWorkingSetStore
 
 SCHEME = load_uk_le_scheme()
@@ -705,6 +730,169 @@ def test_a_drawn_matchs_link_takes_none() -> None:
         stricter=merge_handling(_handling(), _handling(basis=BASIS), SCHEME),
     )
     assert link.handling.legal_basis is None
+
+
+# A drawn merge (ADR-143 Amendment 2), through the real app: the match is the drawn Mercer and the
+# loaded one, which holds a basis.
+
+
+def _the_loaded_end_holds_one(held: SimpleNamespace) -> None:
+    loaded = held.graph._graph_nodes["p-loaded"]
+    held.graph._graph_nodes["p-loaded"] = loaded.model_copy(
+        update={"handling": loaded.handling.model_copy(update={"legal_basis": BASIS})}
+    )
+
+
+def test_a_drawn_merges_match_row_and_link_take_none_and_its_approval_stands(
+    mw: SimpleNamespace,  # noqa: F811
+) -> None:
+    _the_loaded_end_holds_one(mw)
+    _second_person(mw)
+    sent = _merge(mw, _three(mw))
+    assert sent.status_code == 201, sent.text
+    promotion = sent.json()["id"]
+    (row,) = mw.store.matches[promotion]
+    assert Handling.model_validate_json(row.handling).legal_basis is None
+
+    # The approval reads both ends again: an end's basis is no change to the match.
+    approved = _approved_by_sam(mw, promotion)
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "committed"
+    (link,) = [e for e in mw.graph.edges() if e.type == SAME_AS]
+    assert link.handling.legal_basis is None
+    # The loaded end keeps its own.
+    assert mw.graph.node("p-loaded").handling.legal_basis == BASIS
+
+
+def test_a_row_sent_before_the_rule_is_approved_and_its_link_takes_none(
+    mw: SimpleNamespace,  # noqa: F811
+) -> None:
+    _the_loaded_end_holds_one(mw)
+    _second_person(mw)
+    sent = _merge(mw, _three(mw))
+    assert sent.status_code == 201, sent.text
+    promotion = sent.json()["id"]
+    # As a merge sent before this rule stored it: the combined marking with the end's basis.
+    (row,) = mw.store.matches[promotion]
+    held = Handling.model_validate_json(row.handling).model_copy(update={"legal_basis": BASIS})
+    mw.store.matches[promotion] = [replace(row, handling=held.model_dump_json())]
+
+    approved = _approved_by_sam(mw, promotion)
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "committed"
+    (link,) = [e for e in mw.graph.edges() if e.type == SAME_AS]
+    assert link.handling.legal_basis is None
+
+
+@pytest.mark.parametrize("holds_one", ["the screened party", "the listed parties already held"])
+async def test_a_screening_matchs_link_takes_none(holds_one: str) -> None:
+    screened = SimpleNamespace(**vars(OWNER))
+    parties = [_party("a-party", ENTRY_A), _party("b-party", ENTRY_B, "SECRET")]
+    for holder in [screened] if holds_one == "the screened party" else parties:
+        holder.handling = holder.handling.model_copy(update={"legal_basis": BASIS})
+    gate = _sweep_gate(HeldParties([]), Stores())
+    ctx = KycContext(
+        graph=HeldParties(parties),  # type: ignore[arg-type]
+        scheme=SCHEME,
+        screening=None,  # type: ignore[arg-type]
+        compute=None,
+        today=date(2026, 11, 27),
+    )
+    hits = [ScreeningHit(entry=ENTRY_A, score=0.97), ScreeningHit(entry=ENTRY_B, score=0.95)]
+    finding = await screening_finding(gate.rules[0], SWEEPER, CUSTOMER, screened, hits, ctx)  # type: ignore[arg-type]
+    links = [w for w in finding.pending if w.type == SAME_AS]
+    assert [(w.target, w.handling.legal_basis) for w in links] == [
+        ("a-party", None),
+        ("b-party", None),
+    ]
+
+
+@pytest.mark.parametrize("override", [False, True])
+async def test_a_pipeline_runs_markings_take_none(override: bool) -> None:
+    config: dict[str, Any] = {}
+    if override:
+        config = {
+            "handling_override": _handling("SECRET").model_dump(mode="json"),
+            "override_reason": "the findings are restricted (synthetic)",
+        }
+    pipeline, stage = _pipeline(**config)
+    media = InMemoryMediaStore()
+    ref = await media.put(b"A short synthetic report.", "text/plain")
+    document = _node(
+        "doc-1",
+        "Document",
+        basis=BASIS,
+        properties={"title": "A report", "media_kind": "text", "object_ref": ref},
+    )
+    loaded = LoadReport(load_id="p:a", recipe_id="r", recipe_version=1, created_node_ids=["doc-1"])
+    report, _written = await _run_extract_stage(
+        stage,
+        pipeline=pipeline,
+        branches=[BranchRunReport(source_id="a", source_label="A", report=loaded)],
+        graph=_StageGraph(document),  # type: ignore[arg-type]
+        ontology=ONTOLOGY,
+        principal=LOADER,
+        recogniser_for=lambda name: _NothingFound(),
+        candidates=None,
+        media=media,
+    )
+    assert report.documents_read == 1
+    assert report.markings == [_handling(), *([_handling("SECRET")] if override else [])]
+    assert BASIS not in report.model_dump_json()
+
+
+# An alert's re-mark rewrites the same node (ADR-102): its own basis stays, and it takes no
+# referent's.
+
+
+class _AlertRows:
+    def __init__(self) -> None:
+        self.named: list[str] = []
+
+    async def handlings_of(self, alert_id: str) -> list[Handling]:
+        return []
+
+    async def set_alert_node(self, alert_id: str, node_id: str, *, was: str) -> bool:
+        self.named.append(node_id)
+        return True
+
+
+def _alert_over_a_customer() -> Alert:
+    return Alert(
+        id="a-1",
+        rule_id="typology:r",
+        owner_id="o",
+        mode=AlertMode.FULL,
+        referent_node_ids=["cust-1"],
+        alert_node_id="alert-node",
+        created_at=NOW,
+    )
+
+
+async def test_a_re_mark_leaves_alone_a_node_that_holds_its_own() -> None:
+    fx = Fx()
+    await fx.hold(_node("alert-node", "Alert", basis=BASIS), _node("cust-1", basis=SECOND_BASIS))
+    rows = _AlertRows()
+    report = await remark_alerts(fx.graph, rows, SCHEME, [_alert_over_a_customer()])  # type: ignore[arg-type]
+    assert (report.checked, report.remarked, report.unsafe) == (1, [], [])
+    assert (fx.graph.superseded_with, rows.named) == ([], [])
+
+
+@pytest.mark.parametrize("own", [BASIS, None], ids=["holds one", "holds none"])
+async def test_a_re_marks_revision_keeps_the_nodes_own_and_takes_no_referents(
+    own: str | None,
+) -> None:
+    fx = Fx()
+    await fx.hold(
+        _node("alert-node", "Alert", basis=own),
+        _node("cust-1", basis=SECOND_BASIS, classification="SECRET"),
+    )
+    rows = _AlertRows()
+    report = await remark_alerts(fx.graph, rows, SCHEME, [_alert_over_a_customer()])  # type: ignore[arg-type]
+    assert report.remarked == ["a-1"]
+    (revision,) = fx.graph.superseded_with
+    assert (revision.handling.classification, revision.handling.legal_basis) == ("SECRET", own)
+    assert rows.named == [revision.id]
 
 
 def test_the_copies_kept_to_judge_an_alert_or_a_pack_item_take_none() -> None:
