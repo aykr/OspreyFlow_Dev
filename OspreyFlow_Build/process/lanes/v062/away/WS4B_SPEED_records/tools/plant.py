@@ -32,10 +32,25 @@ PLANTS = {
                             "      const detachStopRefresh = () => undefined;\n", [KEYBOARD]),
         "no-idle-check": (CAM, "    if (camera.isAnimating() || !sigma.getGraphState().isIdle) {\n",
                           "    if (camera.isAnimating()) {\n", [UNIT_Q2]),
-        "no-endpoints": (DEP, "    sigma()?.refresh({ partialGraph: { nodes: [source, target] }, schedule: true });\n",
-                         "    void sigma; void source; void target;\n", [UNIT_Q2]),
         "detach-keeps-timer": (CAM, "    if (pending !== null) timers.clear(pending);\n    pending = null;\n  };\n}",
                                "  };\n}", [UNIT_Q2]),
+    },
+    # refreshEndpoints' plants (q2 no-endpoints; review no-endpoint-wiring, endpoints-unbatched) were removed with it on
+    # review: their logs stay in runs/ (plants-q2.log, plants-review.log).
+    "review": {
+        # Q4's wiring at the call site (review item 3): the first frame's setting left as the constant's.
+        "no-initial-picking": (CANVAS, "          enableEdgeEvents: picksLinks(zoomBandForRatio(1), graph.size, selectedEdgeRef.current !== null || pathHasLinksRef.current),\n",
+                               "          enableEdgeEvents: true,\n", [("keyboard", "keyboard/canvas-link-picking.spec.ts")]),
+        # ... and never synced after (band changes, a chosen link, the view's size).
+        "no-picking-sync": (CANVAS, "      syncPickingRef.current = () =>\n        syncLinkPicking(sigma, graph.size, selectedEdgeRef.current !== null || pathHasLinksRef.current);\n",
+                            "      syncPickingRef.current = () => false;\n", [("keyboard", "keyboard/canvas-link-picking.spec.ts")]),
+        # A link drawn by itself not counted (review item 2).
+        "alone-ignored": (CANVAS, "        syncLinkPicking(sigma, graph.size, selectedEdgeRef.current !== null || pathHasLinksRef.current);\n",
+                          "        syncLinkPicking(sigma, graph.size, false);\n", [("keyboard", "keyboard/canvas-link-picking.spec.ts")]),
+        # The stop refresh nodes only, as before review (review item 5).
+        "stop-nodes-only": (CAM, "      sigma.refresh({ partialGraph: { nodes: graph.nodes(), edges: graph.edges() }, skipIndexation: true, schedule: true });\n",
+                            "      sigma.refresh({ partialGraph: { nodes: graph.nodes() }, skipIndexation: true, schedule: true });\n",
+                            [("keyboard", "keyboard/canvas-reducer-passes.spec.ts"), UNIT_Q2]),
     },
     "q4": {
         "band-only": (f"{WS}/src/canvas/linkPicking.ts", "  return !drawsCommunityLinks(band, linkCount);\n",

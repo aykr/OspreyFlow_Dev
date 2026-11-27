@@ -1,0 +1,27 @@
+== r-linkclick: repo /home/ospreyflow_build/away-ws4b-speed, 994c82d7b on away/WS4b-speed, 11 changed tracked files
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/probe_run.py
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/canvas-link-picking.spec.ts
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/harness.tsx
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/cameraMoves.test.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.test.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.test.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts
+   changed:  M OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts
+   sigma 4.0.6  config keyboard/playwright.config.ts  specs: keyboard/ws4bspeed-linkclick.spec.ts  workers 1  env: WS4B_SPEED_EDITS=expose
+   start 07:46:30, load 13.55 13.21 12.44; test processes by folder:  2 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 886%; ospreyflow_build 26%; ; claude sessions: 2
+time="2026-11-27T07:46:30Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T07:46:30Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+probe linkclick: link r35-5 167.4 px; click 9.0 px along; drawn before true, after false; picking false; events ["downNode r2026","clickNode r2026"]
+probe linkclick: link r35-5 167.4 px; click 83.7 px along; drawn before true, after false; picking false; events ["downNode r1745","clickNode r1745"]
+  ✓  1 keyboard/ws4bspeed-linkclick.spec.ts:7:1 › probe: a click by its end on a link chosen zoomed out (16.5s)
+
+  1 passed (18.0s)
+time="2026-11-27T07:46:49Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 07:46:49, load 14.37 13.41 12.53; test processes by folder:  2 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): 10001 283%; osprey-early 888%; ; claude sessions: 2
+probe_run: edits ['expose']; probes ['ws4bspeed-linkclick.spec.ts']; removed and restored by md5: True

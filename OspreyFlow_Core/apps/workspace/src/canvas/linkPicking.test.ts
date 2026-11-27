@@ -19,6 +19,11 @@ describe("picksLinks", () => {
     expect(picksLinks("link-detail", LARGE)).toBe(true);
   });
 
+  it("is on zoomed out on a large view while a link is drawn by itself there (the chosen one, a found path's)", () => {
+    expect(picksLinks("structure", LARGE, true)).toBe(true);
+    expect(picksLinks("overview", LARGE, true)).toBe(true);
+  });
+
   it("is on at every band for a working set whose links are always drawn one by one", () => {
     for (const band of ["overview", "structure", "neighbourhood", "link-detail"] as const) {
       expect(picksLinks(band, COMMUNITY_LINKS_ABOVE)).toBe(true);
@@ -50,6 +55,12 @@ describe("syncLinkPicking", () => {
   it("turns it on from the neighbourhood band in", () => {
     const { sigma, set } = fakeRenderer(0.3, false);
     expect(syncLinkPicking(sigma, LARGE)).toBe(true);
+    expect(set).toEqual([true]);
+  });
+
+  it("keeps it on zoomed out while a link is drawn by itself", () => {
+    const { sigma, set } = fakeRenderer(1, false);
+    expect(syncLinkPicking(sigma, LARGE, true)).toBe(true);
     expect(set).toEqual([true]);
   });
 

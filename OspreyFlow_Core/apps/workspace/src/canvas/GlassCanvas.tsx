@@ -102,7 +102,7 @@ import {
   type NodeProgramName,
 } from "./sigmaPrimitives";
 import { GLASS_SIGMA_SETTINGS } from "./sigmaSettings";
-import { declareReducersItemState, reducerDependencies, refreshEndpoints } from "./reducerDependency";
+import { declareReducersItemState, reducerDependencies } from "./reducerDependency";
 import { picksLinks, syncLinkPicking } from "./linkPicking";
 import { drawnText, glassLabelStyles, labelFontFor, labelSides } from "./labelStyle";
 import { markRenderer } from "./canvasMarks";
@@ -824,6 +824,11 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
     // re-render when it changes on its own — the effect that writes it already re-renders via
     // `pathResult`.
     const pathNodeIdsRef = useRef<Set<string>>(new Set());
+    /** Whether the found path being looked at has links (each drawn by itself, zoomed out too: ADR-119). */
+    const pathHasLinksRef = useRef(false);
+    /** Turns Sigma's link picking on or off for the view now (`linkPicking.ts`); `true` when it changed, Sigma's own
+     * setting change having redrawn. Set once the renderer exists. */
+    const syncPickingRef = useRef<() => boolean>(() => false);
     const [lassoActive, setLassoActive] = useState(false);
     const lassoActiveRef = useRef(false);
     lassoActiveRef.current = lassoActive;
@@ -1249,6 +1254,8 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         activePath?.nodes.map((n) => n.id) ?? [],
       );
       const pathEdgeIds = new Set(activePath?.edges.map((e) => e.id) ?? []);
+      pathHasLinksRef.current = pathEdgeIds.size > 0;
+      syncPickingRef.current();
       graph.forEachNode((nodeId) => refreshNodeVisualState(nodeId));
       graph.forEachEdge((edgeId) => {
         graph.mergeEdgeAttributes(edgeId, { onPath: pathEdgeIds.has(edgeId) });
@@ -1639,7 +1646,8 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
     // The link drawn highlighted, the links hidden and the links dimmed are read by the edge reducer.
     dimmedEdgeIdsRef.current = dimmedEdgeIds;
     useEffect(() => {
-      sigmaRef.current?.scheduleRefresh();
+      // A chosen link is drawn by itself, and picked, zoomed out too (`linkPicking.ts`); Sigma's setting change redraws.
+      if (!syncPickingRef.current()) sigmaRef.current?.scheduleRefresh();
     }, [selectedEdge, hiddenEdges, hiddenLinkTypes, dimmedEdgeIds]);
 
     // Re-derive graph-level visual attributes only for the node(s) whose
@@ -1873,21 +1881,24 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         // finding): `keyboard/sigma-settings.spec.ts` reads each one back from the live renderer (WS4b, draft question 5).
         // Link picking only where links are drawn one by one (WS4b-speed Q4; `linkPicking.ts`): from the first frame, so
         // a large working set opening zoomed out draws its links into no picking buffer. The camera starts at 1.
-        settings: { ...GLASS_SIGMA_SETTINGS, enableEdgeEvents: picksLinks(zoomBandForRatio(1), graph.size) },
+        settings: {
+          ...GLASS_SIGMA_SETTINGS,
+          enableEdgeEvents: picksLinks(zoomBandForRatio(1), graph.size, selectedEdgeRef.current !== null || pathHasLinksRef.current),
+        },
       });
       currentSigma = sigma;
       sigmaRef.current = sigma;
       // The reducers read item state, the canvas's own refs and the camera, never Sigma's graph-level state: declared, so
-      // a graph-state change (a zoom or pan starting or ending, the hover flag) no longer re-runs them over every node
-      // and link; the nodes are refreshed once the camera stops instead, and an added or dropped link's two ends
-      // (WS4b-speed Q2; `reducerDependency.ts`).
+      // a graph-state change (a zoom or pan starting or ending) no longer re-runs them over every node and link at its
+      // start and at its end; every node and link is refreshed once the camera stops instead (one pass, where Sigma ran
+      // two per move) (WS4b-speed Q2; `reducerDependency.ts`).
+      // (Hover's own refresh is the canvas's, below, and unchanged: a full one.)
       declareReducersItemState(sigma);
       const detachStopRefresh = refreshNodesWhenCameraStops(sigma);
-      const onLinkEnds = refreshEndpoints(() => sigmaRef.current ?? undefined);
-      graph.on("edgeAdded", onLinkEnds);
-      graph.on("edgeDropped", onLinkEnds);
       // A view growing past ADR-119's size, or shrinking under it, changes where links are picked without a band change.
-      const onLinkCount = () => syncLinkPicking(sigma, graph.size);
+      syncPickingRef.current = () =>
+        syncLinkPicking(sigma, graph.size, selectedEdgeRef.current !== null || pathHasLinksRef.current);
+      const onLinkCount = () => syncPickingRef.current();
       graph.on("edgeAdded", onLinkCount);
       graph.on("edgeDropped", onLinkCount);
       graph.on("cleared", onLinkCount);
@@ -1906,7 +1917,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
       camera.on(
         "updated",
         redrawOnBandChange(
-          { refresh: () => syncLinkPicking(sigma, graph.size) || sigma.refresh() },
+          { refresh: () => syncPickingRef.current() || sigma.refresh() },
           camera.getState().ratio,
         ),
       );
@@ -2156,9 +2167,8 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         detachCommunityLinks();
         unmarkRenderer();
         sides.dispose();
+        syncPickingRef.current = () => false;
         detachStopRefresh();
-        graph.removeListener("edgeAdded", onLinkEnds);
-        graph.removeListener("edgeDropped", onLinkEnds);
         graph.removeListener("edgeAdded", onLinkCount);
         graph.removeListener("edgeDropped", onLinkCount);
         graph.removeListener("cleared", onLinkCount);

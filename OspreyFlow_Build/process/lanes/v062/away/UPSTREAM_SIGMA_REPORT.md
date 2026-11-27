@@ -62,5 +62,6 @@ or zoom. So topology and graph-level state are two separate dependencies, and an
 
 **How we work around it now.** After construction we set the two private fields
 (`sigma.internals.nodeStyleAnalysis.dependency` and `sigma.edgeStyleAnalysis.dependency`) to `"item-state"`, refresh
-the nodes ourselves when the camera stops, and refresh an added or dropped edge's endpoints ourselves; a test fails if
-the private fields move. We would rather not depend on Sigma's internals.
+every node and edge ourselves once when the camera stops (one pass a move, where Sigma ran two), and rely on our own
+refreshes after a graph change for a node's degree (every edge we add or drop comes with one); a test fails if the
+private fields move. We would rather not depend on Sigma's internals.

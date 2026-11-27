@@ -3,7 +3,7 @@
 // stand-ins shaped as Sigma 4.0.6's are.
 import { describe, expect, it } from "vitest";
 
-import { declareReducersItemState, reducerDependencies, refreshEndpoints } from "./reducerDependency";
+import { declareReducersItemState, reducerDependencies } from "./reducerDependency";
 
 /** Sigma 4.0.6's two private analyses, as its constructor leaves them for a renderer with both reducers. */
 const sigmaWithReducers = () => ({
@@ -31,18 +31,5 @@ describe("declareReducersItemState", () => {
     sigma.edgeStyleAnalysis.dependency = "static";
     expect(declareReducersItemState(sigma)).toBe(false);
     expect(reducerDependencies(sigma)).toEqual({ nodes: "graph-state", edges: "static" });
-  });
-});
-
-describe("refreshEndpoints", () => {
-  it("refreshes an added or dropped link's two ends, as Sigma's markNodesDirty does under graph state", () => {
-    const asked: unknown[] = [];
-    const onLink = refreshEndpoints(() => ({ refresh: (opts) => asked.push(opts) }));
-    onLink({ source: "a", target: "b" });
-    expect(asked).toEqual([{ partialGraph: { nodes: ["a", "b"] }, schedule: true }]);
-  });
-
-  it("does nothing while there is no renderer", () => {
-    expect(() => refreshEndpoints(() => undefined)({ source: "a", target: "b" })).not.toThrow();
   });
 });

@@ -36,8 +36,8 @@ export interface StoppingRenderer {
     isAnimating(): boolean;
   };
   getGraphState(): { isIdle: boolean };
-  getGraph(): { nodes(): string[] };
-  refresh(opts?: { partialGraph?: { nodes?: string[] }; skipIndexation?: boolean; schedule?: boolean }): unknown;
+  getGraph(): { nodes(): string[]; edges(): string[] };
+  refresh(opts?: { partialGraph?: { nodes?: string[]; edges?: string[] }; skipIndexation?: boolean; schedule?: boolean }): unknown;
 }
 
 /** How long the camera must have been still, in milliseconds, before the nodes are refreshed. */
@@ -48,11 +48,14 @@ interface Timers {
   clear: (handle: unknown) => void;
 }
 
-/** Refreshes every node once the camera has stopped (WS4b-speed, D282 Q2): no update for `stillMs`, no animation
- * running, and Sigma's own graph state idle (no pan, zoom gesture or drag under way). The reducers read the camera's
- * position for a label's side, which Sigma 4's full passes at each move's start and end refreshed until the canvas
- * declared its reducers as reading item state (`reducerDependency.ts`). Nodes only, without re-indexing (a still
- * camera moves no node); if Sigma refuses that (a node not yet indexed), its own full refresh. Returns the detach. */
+/** Refreshes every node and link once the camera has stopped (WS4b-speed, D282 Q2): no update for `stillMs`, no
+ * animation running, and Sigma's own graph state idle (no pan, zoom gesture or drag under way). Until the canvas
+ * declared its reducers as reading item state (`reducerDependency.ts`), Sigma 4 re-ran both over everything at each
+ * move's start and end; this is the same pass, once a move, at its end. The reducers read the camera (a label's side
+ * reads where its node is drawn) and things no event of their own refreshes (the view's size, which sets a link's
+ * width; a link type's declared look; a source node's caption), which those passes picked up at the next move; so does
+ * this. Without re-indexing (a still camera moves nothing); if Sigma refuses that (an item not yet indexed), its own
+ * full refresh. Returns the detach. */
 export function refreshNodesWhenCameraStops(
   sigma: StoppingRenderer,
   stillMs: number = CAMERA_STILL_MS,
@@ -71,7 +74,8 @@ export function refreshNodesWhenCameraStops(
       return;
     }
     try {
-      sigma.refresh({ partialGraph: { nodes: sigma.getGraph().nodes() }, skipIndexation: true, schedule: true });
+      const graph = sigma.getGraph();
+      sigma.refresh({ partialGraph: { nodes: graph.nodes(), edges: graph.edges() }, skipIndexation: true, schedule: true });
     } catch {
       sigma.refresh({ schedule: true });
     }

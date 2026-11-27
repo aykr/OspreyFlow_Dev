@@ -53,7 +53,7 @@ describe("refreshNodesWhenCameraStops", () => {
         isAnimating: () => state.animating,
       }),
       getGraphState: () => ({ isIdle: state.idle }),
-      getGraph: () => ({ nodes: () => nodes }),
+      getGraph: () => ({ nodes: () => nodes, edges: () => ["ab", "bc"] }),
       refresh: (opts?: unknown) => {
         asked.push(opts);
         if (state.refuse && (opts as { skipIndexation?: boolean } | undefined)?.skipIndexation) {
@@ -80,14 +80,16 @@ describe("refreshNodesWhenCameraStops", () => {
     return { sigma, state, asked, timers, elapse, move, listeners };
   }
 
-  it("refreshes every node once, without re-indexing, when the camera has been still", () => {
+  it("refreshes every node and link once, without re-indexing, when the camera has been still", () => {
     const f = fakeRenderer();
     refreshNodesWhenCameraStops(f.sigma, 150, f.timers);
     f.move();
     f.move();
     expect(f.asked).toEqual([]); // nothing while it moves
     f.elapse();
-    expect(f.asked).toEqual([{ partialGraph: { nodes: ["a", "b", "c"] }, skipIndexation: true, schedule: true }]);
+    expect(f.asked).toEqual([
+      { partialGraph: { nodes: ["a", "b", "c"], edges: ["ab", "bc"] }, skipIndexation: true, schedule: true },
+    ]);
     f.elapse();
     expect(f.asked).toHaveLength(1); // once a stop, not again until it moves
   });

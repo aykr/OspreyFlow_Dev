@@ -4,7 +4,7 @@
 // reducers as reading item state, through Sigma's private fields, and refreshes the nodes itself once the camera stops,
 // since a label's side reads where its node is drawn. These cases read the live renderer: the first fails if Sigma's
 // private fields move (the declaration would then do nothing, silently), the second if a pan re-runs the link reducer
-// or the nodes', beyond Sigma's own refresh when a drag is let go, and the third if a label's side is not decided again once the camera stops.
+// or either more than once beyond Sigma's own refresh when a drag is let go, and the third if a label's side is not decided again once the camera stops.
 import { expect, test, type Page } from "@playwright/test";
 
 type Calls = { nodes: number; edges: number; order: number; size: number };
@@ -72,9 +72,9 @@ test("the renderer holds the canvas's reducers as reading item state, in Sigma's
 });
 
 // Sigma refreshes everything itself once when a drag is let go (its `hideEdgesOnMove` restore, `MouseCaptor.handleUp`):
-// one pass of each reducer. The canvas then refreshes the nodes once the camera has stopped: one more of the nodes'.
-// Before the declaration Sigma also re-ran both at the pan's start and end (`isPanning`), two passes more of each.
-test("a pan re-runs the reducers only in Sigma's refresh on letting go, and the nodes' once more when the camera stops", async ({
+// one pass of each reducer. The canvas then refreshes every node and link once the camera has stopped: one more of
+// each. Before the declaration Sigma also re-ran both at the pan's start and end (`isPanning`): three of each in all.
+test("a pan re-runs the reducers in Sigma's refresh on letting go and once when the camera stops, not at its start and end", async ({
   page,
 }) => {
   await ready(page);
@@ -90,7 +90,7 @@ test("a pan re-runs the reducers only in Sigma's refresh on letting go, and the 
   expect(before.size, "the view has links").toBeGreaterThan(0);
   expect({ nodes: after.nodes - before.nodes, edges: after.edges - before.edges }).toEqual({
     nodes: 2 * before.order,
-    edges: before.size,
+    edges: 2 * before.size,
   });
 });
 

@@ -1,0 +1,78 @@
+== plant-review-no-picking-sync-keyboard: repo /home/ospreyflow_build/away-ws4b-speed, 994c82d7b on away/WS4b-speed, 12 changed tracked files
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/plant.py
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/probe_run.py
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/canvas-link-picking.spec.ts
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/harness.tsx
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/cameraMoves.test.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.test.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.test.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts
+   changed:  M OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts
+   sigma 4.0.6  config keyboard/playwright.config.ts  specs: keyboard/canvas-link-picking.spec.ts  workers 1  env: none
+   start 07:50:56, load 12.00 13.27 12.71; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1129%; ; claude sessions: 2
+time="2026-11-27T07:50:57Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T07:50:57Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 4 tests using 1 worker
+
+  ✓  1 keyboard/canvas-link-picking.spec.ts:9:1 › on a small view the renderer picks links at every zoom band, as before (2.3s)
+  ✘  2 keyboard/canvas-link-picking.spec.ts:35:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › picks no link zoomed out, and every link from the neighbourhood band in (25.7s)
+  ✘  3 keyboard/canvas-link-picking.spec.ts:50:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › a link chosen zoomed out is drawn by itself, and Sigma picks links while it is, and not once it is let go (25.8s)
+  ✓  4 keyboard/canvas-link-picking.spec.ts:64:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › a node's label follows its degree when a link goes, with the camera still (Sigma marks ends only under graph state) (7.6s)
+
+
+  1) keyboard/canvas-link-picking.spec.ts:35:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › picks no link zoomed out, and every link from the neighbourhood band in 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+    Call Log:
+    - Timeout 20000ms exceeded while waiting on the predicate
+
+      37 |     await expect.poll(() => picking(page), { timeout: 20_000 }).toBe(false);
+      38 |     await page.evaluate(() => window.__CANVAS__!.zoomTo(0.3));
+    > 39 |     await expect.poll(() => picking(page), { timeout: 20_000 }).toBe(true);
+         |                                                                 ^
+      40 |     await page.evaluate(() => window.__CANVAS__!.zoomTo(1));
+      41 |     await expect.poll(() => picking(page), { timeout: 20_000 }).toBe(false);
+      42 |   });
+        at /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace/keyboard/canvas-link-picking.spec.ts:39:65
+
+    Error Context: test-results/canvas-link-picking-a-view-0f0d6-m-the-neighbourhood-band-in/error-context.md
+
+  2) keyboard/canvas-link-picking.spec.ts:50:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › a link chosen zoomed out is drawn by itself, and Sigma picks links while it is, and not once it is let go 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+    Call Log:
+    - Timeout 20000ms exceeded while waiting on the predicate
+
+      56 |     await page.evaluate(() => window.__CANVAS__!.selectLink("hub-0"));
+      57 |     await expect.poll(() => page.evaluate(() => window.__CANVAS__!.linkDrawn("hub-0")), { timeout: 20_000 }).toBe(true);
+    > 58 |     await expect.poll(() => picking(page), { timeout: 20_000 }).toBe(true);
+         |                                                                 ^
+      59 |     // Let go of, it is no longer drawn by itself, and nothing is picked.
+      60 |     await page.evaluate(() => window.__CANVAS__!.selectLink(null));
+      61 |     await expect.poll(() => picking(page), { timeout: 20_000 }).toBe(false);
+        at /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace/keyboard/canvas-link-picking.spec.ts:58:65
+
+    Error Context: test-results/canvas-link-picking-a-view-1b137-s-and-not-once-it-is-let-go/error-context.md
+
+  2 failed
+    keyboard/canvas-link-picking.spec.ts:35:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › picks no link zoomed out, and every link from the neighbourhood band in 
+    keyboard/canvas-link-picking.spec.ts:50:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › a link chosen zoomed out is drawn by itself, and Sigma picks links while it is, and not once it is let go 
+  2 passed (1.1m)
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.hXEAx7/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.hXEAx7/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.hXEAx7/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.hXEAx7/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.hXEAx7/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 sh -c cd apps/workspace && npx playwright test --config keyboard/playwright.config.ts keyboard/canvas-link-picking.spec.ts --workers=1 --reporter=list] exited: exit status 1
+time="2026-11-27T07:52:02Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+   [during 07:51:27] load 13.89 13.65 12.86; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1151%; ospreyflow_build 98%; ; claude sessions: 2
+   [during 07:51:57] load 13.55 13.59 12.86; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1249%; ospreyflow_build 369%; ; claude sessions: 2
+exit 1 end 07:52:02, load 14.79 13.84 12.95; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1240%; ; claude sessions: 2

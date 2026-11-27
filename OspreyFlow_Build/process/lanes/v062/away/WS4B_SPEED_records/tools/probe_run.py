@@ -31,6 +31,10 @@ EDITS = {
     ],
     # The renderer on the window, for a probe that watches its refreshes (measurement only).
     "expose": [(CANVAS, "      currentSigma = sigma;\n", "      currentSigma = sigma;\n      (window as any).__SIGMA__ = sigma;\n")],
+    # Link picking everywhere, as before Q4 (a control for a Q4 probe).
+    "picking-always": [(f"OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.ts",
+                        "  return linksDrawnAlone || !drawsCommunityLinks(band, linkCount);\n",
+                        "  void band; void linkCount; void linksDrawnAlone; return true;\n")],
     "pick4": [(SETTINGS, "  enableEdgeEvents: true,", "  pickingDownSizingRatio: 4,\n  enableEdgeEvents: true,")],
     "pick8": [(SETTINGS, "  enableEdgeEvents: true,", "  pickingDownSizingRatio: 8,\n  enableEdgeEvents: true,")],
 }
