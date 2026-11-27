@@ -10334,6 +10334,7 @@ async def set_site_grid(
       phase keeps finding, and it would fail silently: the `Location` would carry one ref and the
       geometry partition another, with nothing to notice.
     - **Handling is read off the recipe's own `defaults`**, not restated, for the same reason.
+      The owning unit and originator in them are the site's, set for this draw (SE9k).
     - **Version 1, deliberately.** The partition is versioned as a whole for gazetteer refreshes
       (`GeometryRecord`'s docstring), and nothing in this product has ever written to it — this
       route is its first writer, so there is no other version to be consistent with. What a
@@ -10374,6 +10375,15 @@ async def set_site_grid(
         )
     )
     recipe = load_recipe(_SITE_GRID_RECIPE_PATH)
+    # SE9k: this draw's own defaults name the site's unit, as owning unit and originator, in place
+    # of the file's. The engine marks the cells from them and `cell_handling` below the polygons,
+    # so neither is written under another unit. A cell or polygon already stored is not rewritten
+    # (`03_CONDUIT_MIDDLEWARE.md`, the sites routes).
+    unit_of_site = {"originator": updated.owning_unit, "owning_unit": updated.owning_unit}
+    defaults = recipe.defaults.model_copy(
+        update={"handling": {**recipe.defaults.handling, **unit_of_site}}
+    )
+    recipe = recipe.model_copy(update={"defaults": defaults})
     tx = await graph.begin_transaction()
     try:
         report, _events = await run_recipe(
