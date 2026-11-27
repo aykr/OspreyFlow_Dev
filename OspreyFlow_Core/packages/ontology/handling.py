@@ -220,6 +220,17 @@ def merge_handling(existing: Handling, incoming: Handling, scheme: HandlingSchem
     )
 
 
+def without_legal_basis(handling: Handling) -> Handling:
+    """`handling` with no legal basis, for anything that takes its marking from another element
+    (ADR-094 Amendment 2): a Document keeps the basis it was uploaded under, and no link, finding,
+    accepted or marked entity, stored copy or marking combined from several elements takes it. A
+    copy would be read under the copy's audience, which can be wider than the Document's. A rewrite
+    of the same element keeps its own (ADR-102) and does not come here."""
+    if handling.legal_basis is None:
+        return handling
+    return handling.model_copy(update={"legal_basis": None})
+
+
 def evaluate_handling(handling: Handling, scheme: HandlingScheme) -> HandlingDecision:
     """Evaluate one node/edge's `Handling` block against the active scheme."""
     if handling.classification not in scheme.classification:
@@ -334,8 +345,10 @@ def sources_in_full() -> Iterator[None]:
 
 def withhold_sources[Element: (Node, Edge)](element: Element, principal: Principal) -> Element:
     """`element` as `principal` may be sent it: where its sources are not within the case, a copy
-    with them emptied and `provenance.sources_withheld` set. Otherwise `element` itself. Nothing
-    stored is changed; the working set holds the full body and projects this for each reader."""
+    with them emptied, `provenance.sources_withheld` set and no `handling.legal_basis` (ADR-094
+    Amendment 2: free text that may name an authority, said only where the sources may be).
+    Otherwise `element` itself. Nothing stored is changed; the working set holds the full body and
+    projects this for each reader."""
     if _SOURCES_IN_FULL.get():
         return element
     element = _board_as_known(element, principal)
@@ -343,7 +356,9 @@ def withhold_sources[Element: (Node, Edge)](element: Element, principal: Princip
     if sources_within_case(element.datasets, principal):
         return element
     provenance = element.provenance.model_copy(update={"sources": [], "sources_withheld": True})
-    return element.model_copy(update={"provenance": provenance})
+    return element.model_copy(
+        update={"provenance": provenance, "handling": without_legal_basis(element.handling)}
+    )
 
 
 def is_gazetteer_held(node: Node) -> bool:

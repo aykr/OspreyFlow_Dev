@@ -47,7 +47,7 @@ from valkey.asyncio import Valkey
 
 from conduit_common.identity import new_edge_id, new_id, new_node_id
 from conduit_common.valkey_compat import reply
-from ontology.handling import HandlingScheme, merge_handling
+from ontology.handling import HandlingScheme, merge_handling, without_legal_basis
 from ports.analytics import AnalyticsPort
 from ports.compute import ComputePort
 from ports.graph import GraphPort
@@ -245,7 +245,8 @@ def alert_handling(scheme: HandlingScheme, handlings: Sequence[Handling]) -> Han
     marking = handlings[0]
     for other in handlings[1:]:
         marking = merge_handling(marking, other, scheme)
-    return marking
+    # No referent's legal basis, even where there is only one (ADR-094 Amendment 2).
+    return without_legal_basis(marking)
 
 
 # --- reading context, judging, raising --------------------------------------

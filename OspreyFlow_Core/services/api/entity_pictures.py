@@ -35,7 +35,12 @@ from services.extract.writer import NodeNotFoundError
 
 from adapters.media_objectstore import content_type_of, reference_for
 from conduit_common.identity import new_edge_id
-from ontology.handling import HandlingScheme, principal_may_view, sources_in_full
+from ontology.handling import (
+    HandlingScheme,
+    principal_may_view,
+    sources_in_full,
+    without_legal_basis,
+)
 from ports.graph import GraphPort
 from ports.media import MediaNotFoundError, MediaStore
 from schemas.domain import (
@@ -336,12 +341,13 @@ class EntityPictureService:
                 "size_bytes": len(data),
             },  # fmt: skip
             provenance=provenance,
-            handling=handling,
+            # ADR-094 Amendment 2: the Document keeps the basis, exactly as sent.
+            handling=handling.model_copy(update={"legal_basis": legal_basis}),
             created_by=principal.id,
             created_at=now,
         )
         # The picture's marking, not the entity's: a reader who may not see the picture does not
-        # see the link either.
+        # see the link either. The link takes no legal basis: the Document alone keeps it.
         link = EdgeWrite(
             id=edge_id,
             type=DEPICTS,
@@ -349,7 +355,7 @@ class EntityPictureService:
             target=node_id,
             properties={"shown": True},
             provenance=provenance,
-            handling=handling,
+            handling=without_legal_basis(handling),
             created_by=principal.id,
             created_at=now,
         )
@@ -426,17 +432,18 @@ class EntityPictureService:
         assert attached is not None  # only the seed path may skip
         document, link, before = attached.document, attached.link, attached.before
         deltas: list[DeltaAdd | DeltaReplaceEdge]
+        # The Document as the store now holds it, with its own legal basis (ADR-094 Amendment 2).
         if before is None:
             deltas = [
-                await self._working_set.add_written(
-                    investigation_id, [_node_from_write(document)], [_edge_from(link)], principal
+                await self._working_set.add_stored_document(
+                    investigation_id, _node_from_write(document), [_edge_from(link)], principal
                 )
             ]
         else:
             new = _edge_from(link, before[0].audit.revision + 1)
             deltas = [
-                await self._working_set.add_written(
-                    investigation_id, [_node_from_write(document)], [], principal
+                await self._working_set.add_stored_document(
+                    investigation_id, _node_from_write(document), [], principal
                 ),
                 await self._working_set.replace_edge(investigation_id, before[0], new),
             ]
