@@ -132,7 +132,7 @@ box) is Sigma 4's own drawing and is not counted.
 | Scene | Tree | Label area (px) | Differing by more than 16 | Differing at all | Share of the scene | Within 0.0001 |
 | --- | --- | --- | --- | --- | --- | --- |
 | hover | before (`b46df516f`'s labels: Sigma 4's own, no layer; the plant `sigma-4-labels-no-layer`) | 1,880 | 924 | 1,029 | 0.00171 | no |
-| hover | **this branch** (`labels-after1b/`) | 1,949 | **0** | **0** | 0 | **yes** |
+| hover | **this branch** (`labels-final/`, at `ca793fda4`; the same as `labels-after1b/`) | 1,949 | **0** | **0** | 0 | **yes** |
 | selected-link | before (the same plant) | 1,036 | 474 | 531 | 0.00088 | no |
 | selected-link | **this branch** | 1,059 | **22** | 27 | 0.00004 | **yes** |
 
@@ -209,7 +209,8 @@ the label's colour and the selected link's offset). Plants before review, each r
 
 ## (3) Every other scene: unchanged
 
-The comparison's ten scenes at `d24cf4e6e` (`shots-all1/log.txt`; every picture kept beside it), against WS4b's
+The comparison's ten scenes at `ca793fda4`, the final code (`shots-final/log.txt`, every picture kept beside it; the
+same counts as the first run after item 2, `shots-all1/`, at `d24cf4e6e`), against WS4b's
 figures (`WS4b_records/compare-final.log`, the same as WS4b-perf's at its fix):
 
 | Scene | WS4b (px > 16) | This branch | |
@@ -262,14 +263,94 @@ the review (question 1).
    and unchanged here. Proposal: (a) import it by the package's name, with the merge of WS4b (one line); (b) a slice of
    its own. Not changed here: not this round's.
 
+## After review
+
+One adversarial read-only review (`lane-reviewer`, given the code and the records, not my conclusions), during the
+first suite. What it found and what was done:
+
+| Finding | Done |
+| --- | --- |
+| the suite unfinished; glass-trees red | finished twice (below); glass-trees' nine are WS4b's import (question 6) |
+| the export still left out the community links | fixed, red first (section 1) |
+| no test away from 100% zoom (`scaleSize`) | a unit case, red on either call left out (section 2) |
+| colour and `lineSize` held only by the measurement | two keyboard cases, each red on its plant (section 2) |
+| the export's node reducer unguarded | a case, which first passed the plant and was tightened until red (section 1) |
+| the labels judged on a measure of the lane's own | question 1 |
+| "red first" untrue for item 2 | said plainly, with the plants that show it red (section 2) |
+| the budget not run on the branch | two perf runs, for the record (below) |
+| the report unfinished; no friction fragment | finished; `process/friction/2026-11-27-ws4b-look-export-and-link-labels.md` |
+| Sigma 3's code copied without its notice | `NOTICE` names the port, with the MIT notice (`13e9b7141`), as it once named the map layer's |
+| the export right only for its own size and camera; the skipped dependency marking | said in `adoptReducers`' comment |
+| `lineSize ?? 1` against Sigma 3's 0.5 | 0.5 |
+| the browser cases do not reach the hover rule | said (section 2); the unit case is its guard |
+| the measurement run before it was committed, and changed between runs | the final run (`labels-final/`) is at a commit holding it, and gives the same figures |
+
+No reference, gate, tolerance or threshold was touched (`git diff --name-only 0a1c38a0d HEAD` names none of the
+protected files and nothing under `canvas-compare/`).
+
 ## The whole suite
 
-DRAFT
+Twice: after item 2 (`suite/`, the code at `3ad5cb929`, before review) and after review on the final code (`suite2/`;
+its first three steps' logs name `b121e61fc`, whose code is the final code: every commit since touches the records
+and the report only). One step after another, nothing else of mine running, no source edited during either.
+
+| Step | `suite/` (before review) | `suite2/` (final) |
+| --- | --- | --- |
+| `npm run typecheck` | 0 errors | 0 errors |
+| `npm run lint` (the whole repository) | clean | clean |
+| `npm run test` (vitest, and the 3 budget files) | 411 files, 3,998 tests passed; 3 passed | 3,999 passed; 3 passed |
+| glass-trees (`pytest OspreyFlow_Build/tests/glass_trees`) | **9 failed**, 1,407 passed, 24 skipped: all nine one import from WS4b (question 6) | not run again (no file it reads changed) |
+| canvas-look comparison | 10 red, as for WS4b (section 3) | 10 red, the same counts (`shots-final/`) |
+| `test:keyboard` | **1,522 passed, 5 skipped, 0 failed** (WS4b's 1,518 and this round's 4) | **1,526 passed, 5 skipped, 0 failed** (and the review's 4) |
+| `test:a11y` | **1,226 passed** | **1,226 passed** |
+| the label measurement | hover 0, selected-link 22 (`labels-after1b/`) | the same (`labels-final/`) |
+
+**The perf suite, for the record only** (nothing in this round is for speed; the owner rules on it separately). Two
+runs on the final code, alone (`suite2/test-perf-*.log`), beside WS4b-perf's three on its branch (Sigma 4 after its
+fix, the same machine):
+
+| Run | First frame (ms), gate < 30,000 | Sweep (ms a frame), gate < 3,000 | Frames | `readyAt` (ms) | Community links |
+| --- | --- | --- | --- | --- | --- |
+| this branch, 1 | 35,484 ✗ | 8,339 ✗ | 3 | 5,974 | ✗ (`community-links.spec.ts:51`) |
+| this branch, 2 | 32,252 ✗ | 10,145 ✗ | 2 | 6,418 | ✗ (the same) |
+| WS4b-perf, Sigma 4 after its fix, 1 to 3 | 24,901 ✓; 35,493 ✗; 35,871 ✗ | 22,762; 10,918; 10,699 ✗ | 2 each | 5,879 to 5,977 | ✗ each |
+
+Within WS4b-perf's spread: the sweep is no slower (the layer walks every link at each render, as Sigma 3's renderer
+did and as Sigma 4's own link-label pass did, which is now off), and the first frame landed in its slow mode once and
+between the modes once (WS4b-perf's two modes, about 24.5 and 36 s; 32.3 s, one run). Two runs, under some load (each
+log's head), and run 2's head counts one changed file outside the records: this report, which no test reads. The budget
+is red on Sigma 4 as before; nothing here is a claim about it either way.
 
 ## Not done
 
-DRAFT
+- **No reference remade**, as the brief says: every scene is still red in the comparison, and will be until the owner
+  rules on the references after the review (question 1).
+- **The label measurement is not in any suite.** It belongs to the machine the references were made on, as the
+  comparison does; the suites' own cases hold what it found (section 2). Question 1 (b) would make it a case.
+- **The hover rule in a browser.** Reached only on a view large enough that some node's label is not written; held by
+  a unit case, not a browser one.
+- **Sigma 3's forced link label and highlighted node** are not ported, since the canvas never used either (section 2).
+- **Device scales other than 1.** Every browser case and the measurement run at a device scale of 1; the layer and the
+  export follow `devicePixelRatio` as the community links' layer did, untested at 2.
+- **Glass-trees' nine failures** (question 6) and **WS4b's other open questions** (the budget, WebGL 2, the marker's
+  size, the colour check's blind spot) are untouched.
 
 ## Commits on `away/WS4b-look` (oldest first)
 
-DRAFT
+| Commit | What |
+| --- | --- |
+| `c07f39221` | test(workspace): the export holds every link the canvas draws; red on Sigma 4 |
+| `b46df516f` | fix(workspace): the export draws with the canvas's reducers, so its links are drawn |
+| `54d68323c` | docs(process): WS4b-look's export plants, each red |
+| `0798b4688` | feat(workspace): a link's label written beside its line as Sigma 3 wrote it, on a layer of the canvas's own |
+| `e4afe7f76` | test(workspace): link labels beside their lines, on the layer and in the export; the port's unit cases; the label plants and measurement |
+| `d24cf4e6e` | docs(process): WS4b-look's unit and keyboard plants, each red on its own case |
+| `3ad5cb929` | docs(process): WS4b-look's comparison of every scene, the side-by-side page (first), the suite script |
+| `e6410d4e5` | docs(process): WS4b-look's report, draft: items 1 and 2, the measurement, the plants, the other scenes |
+| `13e9b7141` | docs(core): NOTICE names the local port of sigma 3.0.3's edge-label renderer, under the MIT licence |
+| `7c87b3a5c` | test(workspace): the export holds the community links the canvas draws (red: 1,132 of 1,376 pixels missing) and each node's label |
+| `5419a8561` | fix(workspace): the export holds the links between communities the canvas draws; link labels' colour, offset and zoom held by tests |
+| `d1051d2ae` | test(workspace): the export's nodes are tiles with labels, red with the node reducer left out; the review's plants |
+| `b121e61fc` | docs(process): WS4b-look's second suite script |
+| `ca793fda4` | docs(process): WS4b-look's report after review: the community links, the nodes, red first stated plainly, the owner's questions; a friction fragment |
+| this commit | This report, finished: the final suite, the perf runs, the page from the final pictures |
