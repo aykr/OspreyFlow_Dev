@@ -66,6 +66,12 @@ declare global {
     };
     __CANVAS__?: {
       rendererSettings: () => Record<string, unknown> | null;
+      /** The reducers' calls since the renderer was made, and the view's size (WS4b-speed Q2). */
+      reducerCalls: () => { nodes: number; edges: number; order: number; size: number } | null;
+      /** The reducers' dependency the live renderer holds (Sigma's private fields; WS4b-speed Q2). */
+      reducerDependencies: () => { nodes: unknown; edges: unknown } | null;
+      /** Which side of a node its label is drawn on now. */
+      labelSideOf: (nodeId: string) => "left" | "right" | null;
       linksOnly: (on: boolean) => void;
       viewportPositionOf: (nodeId: string) => { x: number; y: number } | null;
       cameraState: () => { x: number; y: number; ratio: number } | null;
@@ -186,6 +192,9 @@ function edge(id: string, source: string, target: string, type = "ASSOCIATE_OF")
 const canvasHandle = createRef<GlassCanvasHandle>();
 window.__CANVAS__ = {
   rendererSettings: () => canvasHandle.current?.rendererSettings() ?? null,
+  reducerCalls: () => canvasHandle.current?.reducerCalls() ?? null,
+  reducerDependencies: () => canvasHandle.current?.reducerDependencies() ?? null,
+  labelSideOf: (id) => canvasHandle.current?.labelSideOf(id) ?? null,
   linksOnly: (on) => canvasHandle.current?.linksOnly(on),
   viewportPositionOf: (id) => canvasHandle.current?.viewportPositionOf(id) ?? null,
   cameraState: () => canvasHandle.current?.cameraState() ?? null,

@@ -31,6 +31,7 @@ import {
   nodeWithinReach,
   redrawOnBandChange,
   redrawWhenCameraStops,
+  refreshNodesWhenCameraStops,
   COMMUNITY_LINKS_ABOVE,
   communityGroupOf,
   communityLinks,
@@ -101,6 +102,7 @@ import {
   type NodeProgramName,
 } from "./sigmaPrimitives";
 import { GLASS_SIGMA_SETTINGS } from "./sigmaSettings";
+import { declareReducersItemState, reducerDependencies, refreshEndpoints } from "./reducerDependency";
 import { drawnText, glassLabelStyles, labelFontFor, labelSides } from "./labelStyle";
 import { markRenderer } from "./canvasMarks";
 import {
@@ -402,6 +404,14 @@ export interface GlassCanvasHandle {
    * is mounted. Sigma 4 ignores a setting given outside `options.settings` without a word (GG2a), so a browser test
    * reads them back (WS4b, draft question 5). */
   rendererSettings: () => Record<string, unknown> | null;
+  /** How many times the node and link reducers have run since the renderer was made, with the view's node and link
+   * counts; `null` while nothing is mounted. A browser test counts the passes a camera move costs (WS4b-speed Q2). */
+  reducerCalls: () => { nodes: number; edges: number; order: number; size: number } | null;
+  /** What the live renderer holds as its reducers' dependency, read from Sigma's private fields
+   * (`reducerDependency.ts`); `null` while nothing is mounted. */
+  reducerDependencies: () => { nodes: unknown; edges: unknown } | null;
+  /** Which side of `nodeId` its label is drawn on now, or `null` if it is not in `graph` or nothing is mounted. */
+  labelSideOf: (nodeId: string) => "left" | "right" | null;
   /** For a browser test that measures a link alone: draws every node transparent and unlabelled (`true`), or as usual.
    * Sigma 3 drew nodes and labels on canvases of their own, which a test could hide; Sigma 4 draws them on the one
    * stage as the links (WS4b), so the canvas is asked. (Measured: `opacity: 0` left the node's picture drawn, and
@@ -552,6 +562,8 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
       WorkingSetNodeAttributes,
       WorkingSetEdgeAttributes
     > | null>(null);
+    /** How many times each reducer has run since the renderer was made, for a browser test (WS4b-speed Q2). */
+    const reducerCallsRef = useRef({ nodes: 0, edges: 0 });
     const [selected, setSelected] = useState<Set<string>>(
       () => new Set((initialSelectedNodeIds ?? []).filter((id) => graph.hasNode(id))),
     );
@@ -1717,6 +1729,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           edges: [DEFAULT_STYLES.edges, glassLabelStyles(activePalette).edges],
         },
         nodeReducer: (nodeId, data, attrs) => {
+          reducerCallsRef.current.nodes += 1;
           if (linksOnlyRef.current) {
             return { ...data, size: 0.01, labelVisibility: "hidden" as const, backdropVisibility: "hidden" as const };
           }
@@ -1777,6 +1790,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           return drawn;
         },
         edgeReducer: (edgeId, data, raw) => {
+          reducerCallsRef.current.edges += 1;
           const ratio = currentSigma?.getCamera().ratio ?? 1;
           // ADR-119: a link standing in a link between communities is not drawn, and nothing else
           // about how it looks is worked out (a large working set has a quarter of a million).
@@ -1860,6 +1874,15 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
       });
       currentSigma = sigma;
       sigmaRef.current = sigma;
+      // The reducers read item state, the canvas's own refs and the camera, never Sigma's graph-level state: declared, so
+      // a graph-state change (a zoom or pan starting or ending, the hover flag) no longer re-runs them over every node
+      // and link; the nodes are refreshed once the camera stops instead, and an added or dropped link's two ends
+      // (WS4b-speed Q2; `reducerDependency.ts`).
+      declareReducersItemState(sigma);
+      const detachStopRefresh = refreshNodesWhenCameraStops(sigma);
+      const onLinkEnds = refreshEndpoints(() => sigmaRef.current ?? undefined);
+      graph.on("edgeAdded", onLinkEnds);
+      graph.on("edgeDropped", onLinkEnds);
       const detachCommunityLinks = attachCommunityLinkLayer(sigma as never, () => ({
         active: drawsCommunityLinks(zoomBandForRatio(sigma.getCamera().ratio), graph.size),
         ...communityLinksRef.current,
@@ -2118,6 +2141,9 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         detachCommunityLinks();
         unmarkRenderer();
         sides.dispose();
+        detachStopRefresh();
+        graph.removeListener("edgeAdded", onLinkEnds);
+        graph.removeListener("edgeDropped", onLinkEnds);
         sigma.kill();
         sigmaRef.current = null;
       };
@@ -2206,6 +2232,16 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         linksOnly: (on: boolean) => {
           linksOnlyRef.current = on;
           sigmaRef.current?.refresh();
+        },
+        reducerCalls: () => {
+          if (!sigmaRef.current) return null;
+          return { ...reducerCallsRef.current, order: graph.order, size: graph.size };
+        },
+        reducerDependencies: () => (sigmaRef.current ? reducerDependencies(sigmaRef.current) : null),
+        labelSideOf: (nodeId: string) => {
+          const sigma = sigmaRef.current;
+          if (!sigma || !graph.hasNode(nodeId)) return null;
+          return sigma.getNodeDisplayData(nodeId)?.labelPosition === "left" ? "left" : "right";
         },
         rendererSettings: () => {
           const sigma = sigmaRef.current;

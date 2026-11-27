@@ -1,0 +1,47 @@
+== q2-sweep-red-1: repo /home/ospreyflow_build/away-ws4b-speed, c47c95159 on away/WS4b-speed, 1 changed tracked files
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx
+   sigma 4.0.6  config perf/playwright.config.ts  specs: perf/ws4bspeed-sweep.spec.ts  workers 1  env: WS4B_SPEED_EDITS=count
+   start 06:10:03, load 10.86 12.37 10.71; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 816%; ospreyflow_build 23%; ; claude sessions: 2
+time="2026-11-27T06:10:03Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:10:03Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+probe sweep: first frame 38805 ms; reducer calls to settled {"node":366000,"edge":1250000}
+probe sweep: 11168.2 ms per frame over 2 frames in 22336 ms; bands structure,overview, 1 band changes; reducer calls in the sweep {"node":158000,"edge":750000}; after it, until still {"node":8000,"edge":0}
+  ✘  1 perf/ws4bspeed-sweep.spec.ts:16:1 › probe: the reducers' calls in the budget's sweep (3.6m)
+
+
+  1) perf/ws4bspeed-sweep.spec.ts:16:1 › probe: the reducers' calls in the budget's sweep ──────────
+
+    Error: link reducer calls in the sweep
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 500000
+    Received:    750000
+
+      102 |   );
+      103 |   // The fixture's 250,000 links (`perf/fixture.ts`).
+    > 104 |   expect(inSweep.edge, "link reducer calls in the sweep").toBeLessThanOrEqual(250_000 * (bandChanges + 1));
+          |                                                           ^
+      105 | });
+      106 |
+        at /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace/perf/ws4bspeed-sweep.spec.ts:104:59
+
+    Error Context: test-results/ws4bspeed-sweep-probe-the--b600c-calls-in-the-budget-s-sweep/error-context.md
+
+  1 failed
+    perf/ws4bspeed-sweep.spec.ts:16:1 › probe: the reducers' calls in the budget's sweep ───────────
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.JHY4gE/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.JHY4gE/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.JHY4gE/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.JHY4gE/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.JHY4gE/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 WS4B_SPEED_EDITS=count sh -c cd apps/workspace && npx playwright test --config perf/playwright.config.ts perf/ws4bspeed-sweep.spec.ts --workers=1 --reporter=list] exited: exit status 1
+time="2026-11-27T06:13:45Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+   [during 06:10:33] load 12.80 12.68 10.87; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 825%; ospreyflow_build 236%; ; claude sessions: 2
+   [during 06:11:03] load 14.10 13.02 11.04; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 832%; ospreyflow_build 362%; ; claude sessions: 2
+   [during 06:11:33] load 16.29 13.66 11.32; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 839%; ospreyflow_build 284%; ; claude sessions: 2
+   [during 06:12:04] load 17.35 14.17 11.56; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 990%; ospreyflow_build 518%; ; claude sessions: 2
+   [during 06:12:34] load 18.14 14.70 11.83; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1372%; ospreyflow_build 436%; ; claude sessions: 2
+   [during 06:13:04] load 17.21 14.81 11.96; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1118%; ospreyflow_build 328%; ; claude sessions: 2
+   [during 06:13:34] load 15.11 14.51 11.95; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 302%; ospreyflow_build 352%; ; claude sessions: 2
+exit 1 end 06:13:45, load 13.77 14.25 11.89; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 302%; ; claude sessions: 2
+probe_run: edits ['count']; probes ['ws4bspeed-sweep.spec.ts']; removed and restored by md5: True

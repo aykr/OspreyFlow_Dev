@@ -27,3 +27,39 @@ export function redrawOnBandChange(
     sigma.refresh();
   };
 }
+
+/** The part of Sigma `refreshNodesWhenCameraStops` needs. */
+export interface StoppingRenderer {
+  getCamera(): {
+    on(event: "updated", listener: () => void): unknown;
+    removeListener(event: "updated", listener: () => void): unknown;
+    isAnimating(): boolean;
+  };
+  getGraphState(): { isIdle: boolean };
+  getGraph(): { nodes(): string[] };
+  refresh(opts?: { partialGraph?: { nodes?: string[] }; skipIndexation?: boolean; schedule?: boolean }): unknown;
+}
+
+/** How long the camera must have been still, in milliseconds, before the nodes are refreshed. */
+export const CAMERA_STILL_MS = 150;
+
+interface Timers {
+  set: (step: () => void, ms: number) => unknown;
+  clear: (handle: unknown) => void;
+}
+
+/** Refreshes every node once the camera has stopped (WS4b-speed, D282 Q2): no update for `stillMs`, no animation
+ * running, and Sigma's own graph state idle (no pan, zoom gesture or drag under way). The reducers read the camera's
+ * position for a label's side, which Sigma 4's full passes at each move's start and end refreshed until the canvas
+ * declared its reducers as reading item state (`reducerDependency.ts`). Nodes only, without re-indexing (a still
+ * camera moves no node); if Sigma refuses that (a node not yet indexed), its own full refresh. Returns the detach. */
+export function refreshNodesWhenCameraStops(
+  sigma: StoppingRenderer,
+  stillMs: number = CAMERA_STILL_MS,
+  timers: Timers = { set: (step, ms) => setTimeout(step, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) },
+): () => void {
+  void sigma;
+  void stillMs;
+  void timers;
+  return () => undefined; // WS4b-speed: not yet (red first)
+}
