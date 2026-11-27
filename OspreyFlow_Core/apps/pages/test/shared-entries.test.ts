@@ -28,13 +28,14 @@ afterEach(() => {
 });
 
 describe("the files the build bundles with the shared package", () => {
-  it("are the real server's four words files that import it, today", () => {
+  it("are the real server's five words files that import it, today", () => {
     const server = join(PAGES_DIR, "server");
     expect(sharedPackageEntries(server).map((f) => relative(server, f))).toEqual([
       join("views", "boardsWords.ts"),
       join("views", "casesWords.ts"),
       join("views", "helpWords.ts"),
       join("views", "packTrendsWords.ts"),
+      join("views", "searchWords.ts"),
     ]);
   });
 

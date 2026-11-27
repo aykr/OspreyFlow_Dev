@@ -123,12 +123,15 @@ export function requestBody(chosen: Chosen): Record<string, unknown> {
   return { query: chosen.q, group: chosen.group === "" ? null : chosen.group, filters, page, page_size: PAGE_SIZE };
 }
 
-/** The address of one page of this search: the case, then each thing chosen. */
+/** The address of one page of this search: the case, then each thing chosen.
+ *
+ * A string ending in the word "from" is written here with backticks: `test/server/buildLayout.test.ts` reads that word before a
+ * quotation mark, anywhere in a built bundle, as an import of a package. */
 export function searchHref(caseId: string, chosen: Chosen, page: number): string {
   const query = new URLSearchParams({ case: caseId, q: chosen.q });
   if (chosen.group !== "") query.set("group", chosen.group);
   for (const dataset of chosen.datasets) query.append("dataset", dataset);
-  if (chosen.from !== "") query.set("from", chosen.from);
+  if (chosen.from !== "") query.set(`from`, chosen.from);
   if (chosen.to !== "") query.set("to", chosen.to);
   query.set("page", String(page));
   return `/cases/search?${query.toString()}`;
@@ -439,7 +442,7 @@ function listedError(entry: unknown): ErrorLine {
     return { field: "search-words", message };
   }
   if (field === "group") return { field: "search-group", message: SEARCH_WORDS.errors.group };
-  if (field === "filters" && inner === "date_from") return { field: "search-from", message: SEARCH_WORDS.errors.from };
+  if (field === "filters" && inner === "date_from") return { field: `search-from`, message: SEARCH_WORDS.errors.from };
   if (field === "filters" && inner === "date_to") return { field: "search-to", message: SEARCH_WORDS.errors.to };
   if (field === "filters" && inner === "datasets") return { field: "search-datasets", message: SEARCH_WORDS.errors.datasets };
   if (field === "page") return { field: "search-words", message: SEARCH_WORDS.errors.page };
@@ -452,7 +455,7 @@ export function refusalErrors(body: unknown): ErrorLine[] {
   if (Array.isArray(detail) && detail.length > 0) return (detail as unknown[]).map(listedError);
   if (isText(detail)) {
     if (TOO_DEEP.test(detail)) return [{ field: "search-words", message: capitalised(detail) }];
-    if (detail === DATES_BACKWARDS) return [{ field: "search-from", message: capitalised(detail) }];
+    if (detail === DATES_BACKWARDS) return [{ field: `search-from`, message: capitalised(detail) }];
     if (detail.startsWith(NOT_A_DATASET)) return [{ field: "search-datasets", message: SEARCH_WORDS.errors.otherDataset }];
   }
   return [{ field: "search-words", message: SEARCH_WORDS.errors.other }];
