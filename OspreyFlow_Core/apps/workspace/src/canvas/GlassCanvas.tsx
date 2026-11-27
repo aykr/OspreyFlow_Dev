@@ -101,6 +101,7 @@ import {
   type NodeProgramName,
 } from "./sigmaPrimitives";
 import { GLASS_SIGMA_SETTINGS } from "./sigmaSettings";
+import { attachLinkLabelLayer } from "./linkLabelLayer";
 import { drawnText, glassLabelStyles, labelFontFor, labelSides } from "./labelStyle";
 import { markRenderer } from "./canvasMarks";
 import {
@@ -1843,6 +1844,9 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
                   label: caption(),
                 }
               : {}),
+            // The size the canvas gives the link, as Sigma 3 was given it (the programs below are given twice it): its
+            // label is written beside the line by half of it (`linkLabelLayer.ts`, D281 item 2).
+            lineSize: isSelected ? Math.max(attrs.size * 2, 4) : faint ? Math.min(attrs.size, 0.5) : attrs.size,
             ...displayForEdgeProgram(
               edgeProgramFor(
                 raw.data.type,
@@ -1865,7 +1869,13 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
       });
       currentSigma = sigma;
       sigmaRef.current = sigma;
-      canvasDrawingRef.current = { nodeReducer: drawing.nodeReducer!, edgeReducer: drawing.edgeReducer! };
+      // A link's label, written beside its line as Sigma 3 wrote it (D281 item 2): Sigma 4's own are off.
+      const linkLabels = attachLinkLabelLayer(sigma, () => activePalette().textPrimary);
+      canvasDrawingRef.current = {
+        nodeReducer: drawing.nodeReducer!,
+        edgeReducer: drawing.edgeReducer!,
+        drawOver: (context, renderer) => linkLabels.drawFor(context, renderer),
+      };
       const detachCommunityLinks = attachCommunityLinkLayer(sigma as never, () => ({
         active: drawsCommunityLinks(zoomBandForRatio(sigma.getCamera().ratio), graph.size),
         ...communityLinksRef.current,
@@ -2122,6 +2132,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         resizeObserverRef.current?.disconnect();
         resizeObserverRef.current = null;
         detachCommunityLinks();
+        linkLabels.detach();
         unmarkRenderer();
         sides.dispose();
         sigma.kill();
