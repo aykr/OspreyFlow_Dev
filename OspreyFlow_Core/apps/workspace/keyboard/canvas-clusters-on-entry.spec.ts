@@ -24,6 +24,7 @@ async function expandAnsweredWithClusters(page: Page, clusters: Record<string, s
   );
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // n0
   await page.keyboard.press("Enter");
 }
@@ -68,6 +69,7 @@ test("a fold made from a same-as link stays folded when an expansion's own clust
   type G = { __GROUPED__?: number; __KEYBOARD__?: { selectedEdge: string | null }; __CANVAS__?: { expandNode: (id: string) => void } };
   await page.goto("/keyboard/harness.html?fixture=same-as");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("l");
   await expect.poll(() => page.evaluate(() => (window as unknown as G).__KEYBOARD__?.selectedEdge)).toBe("sa0");

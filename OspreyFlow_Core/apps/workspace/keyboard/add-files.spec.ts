@@ -71,6 +71,7 @@ async function fillAndAdd(page: Page) {
 test("Add files on the strip adds a file to the case, standing alone", async ({ page }) => {
   await serve(page);
   await page.goto("/keyboard/harness.html?fixture=emails");
+  await expect(page.getByRole("button", { name: "Add files", exact: true })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await tabTo(page, /^Add files$/);
   await page.keyboard.press("Enter");

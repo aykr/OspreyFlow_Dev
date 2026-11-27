@@ -17,6 +17,7 @@ test("Tab reaches the Profile screen's own options and a real keyboard Enter sav
 }) => {
   await page.goto("/keyboard/setup-harness.html");
   await page.getByRole("radio", { name: /local-lite/ }).waitFor();
+  await expect(page.getByRole("radio", { name: /local-lite/ })).toBeVisible();
 
   // Starting focus is the document body — proving Tab actually reaches each control, the same
   // discipline every spec in `apps/workspace/keyboard/` already follows.
@@ -76,6 +77,7 @@ test("a keyboard-activated screen switch reaches Components and a real Enter sav
   page,
 }) => {
   await page.goto("/keyboard/setup-harness.html");
+  await expect(page.getByRole("button", { name: "Components", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Components", exact: true }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("combobox", { name: "Graph store" }).waitFor();
@@ -120,6 +122,7 @@ test("a keyboard-activated screen switch reaches Models and a real Enter saves i
   page,
 }) => {
   await page.goto("/keyboard/setup-harness.html");
+  await expect(page.getByRole("button", { name: "Models", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Models", exact: true }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("checkbox", { name: /Local only/ }).waitFor();
@@ -173,6 +176,7 @@ test("Tab reaches the Governance screen and a real keyboard Enter saves it", asy
   page,
 }) => {
   await page.goto("/keyboard/setup-harness.html");
+  await expect(page.getByRole("button", { name: "Governance", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Governance", exact: true }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("textbox", { name: "Identity provider" }).waitFor();
@@ -216,6 +220,7 @@ test("a real keyboard walkthrough adds a real-data exception through the Governa
   page,
 }) => {
   await page.goto("/keyboard/setup-harness.html");
+  await expect(page.getByRole("button", { name: "Governance", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Governance", exact: true }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("textbox", { name: "Dataset name" }).waitFor();
@@ -294,6 +299,7 @@ test("a real keyboard Enter removes a real-data exception through the Governance
   });
 
   await page.goto("/keyboard/setup-harness.html");
+  await expect(page.getByRole("button", { name: "Governance", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Governance", exact: true }).focus();
   await page.keyboard.press("Enter");
 
@@ -326,6 +332,7 @@ test("a real keyboard walkthrough registers a local provider through the Geospat
   page,
 }) => {
   await page.goto("/keyboard/setup-harness.html");
+  await expect(page.getByRole("button", { name: "Geospatial", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Geospatial", exact: true }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("textbox", { name: "Provider id" }).waitFor();
@@ -368,6 +375,7 @@ test("Tab reaches Build local basemap and Verify, each a real keyboard-triggered
   page,
 }) => {
   await page.goto("/keyboard/setup-harness.html");
+  await expect(page.getByRole("button", { name: "Geospatial", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Geospatial", exact: true }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Build local basemap" }).waitFor();
@@ -424,6 +432,7 @@ test("a real keyboard walkthrough generates, downloads and confirms the artefact
   page,
 }) => {
   await page.goto("/keyboard/setup-harness.html");
+  await expect(page.getByRole("button", { name: "Preflight", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Preflight", exact: true }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Generate" }).waitFor();
@@ -495,6 +504,7 @@ test("a real keyboard-triggered preflight run streams every check and enables La
   });
   expect(reset.ok()).toBe(true);
   await page.goto("/keyboard/setup-harness.html");
+  await expect(page.getByRole("button", { name: "Preflight", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Preflight", exact: true }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Generate" }).waitFor();
@@ -615,6 +625,7 @@ async function openInstallPage(page: Page) {
     ]);
   await page.goto(`${INSTALL_BASE}/keyboard/install-harness.html`);
   await page.getByRole("navigation", { name: "Install screens" }).waitFor();
+  await expect(page.getByRole("navigation", { name: "Install screens" })).toBeVisible();
 }
 
 /** Tab past `count` focusable controls from where focus is, saying which one each stop is. */
@@ -864,6 +875,7 @@ test("install page: Small's Cloud and region screen is reached by keyboard and a
 }) => {
   await openInstallPage(page);
   // Choose Small on the Mode screen first: Tab to the radio group, ArrowDown, Tab to Save.
+  await expect(page.getByRole("radio", { name: /^Lite/ })).toBeVisible();
   await tabTimes(page, 11); // the theme button, nine screens, the radio group
   await expect(page.getByRole("radio", { name: /^Lite/ })).toBeFocused();
   await page.keyboard.press("ArrowDown");
@@ -982,6 +994,7 @@ test("install page: Lite's Install is reached by keyboard, a real Enter runs it 
 }) => {
   await openInstallPage(page);
   // Back to Lite: Small has eight screens before the radio group.
+  await expect(page.getByRole("radio", { name: /^Small/ })).toBeVisible();
   await tabTimes(page, 10); // the theme button, eight screens, the radio group
   await expect(page.getByRole("radio", { name: /^Small/ })).toBeFocused();
   await page.keyboard.press("ArrowUp");

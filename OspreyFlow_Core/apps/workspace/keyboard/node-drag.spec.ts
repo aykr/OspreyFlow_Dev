@@ -98,6 +98,7 @@ test("a node moved by hand stays where it was put when an expansion re-arranges 
   await drag(page, "n3", -70, -50);
   const placed = (await at(page, "n3"))!;
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter"); // expand n1: two nodes arrive and the circle is re-arranged

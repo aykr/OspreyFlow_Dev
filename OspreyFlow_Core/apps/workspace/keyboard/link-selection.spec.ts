@@ -89,6 +89,7 @@ test("the large-expansion prompt's buttons can be clicked with the mouse", async
     });
   });
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");

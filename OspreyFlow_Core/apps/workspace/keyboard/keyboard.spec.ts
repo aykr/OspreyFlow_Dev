@@ -179,6 +179,7 @@ test("arrow keys walk from the focused node to a real neighbour", async ({
 }) => {
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
 
   await page.keyboard.press("ArrowRight");
@@ -207,6 +208,7 @@ test("Ctrl+Shift+Arrow reaches a node arrow-walk cannot, and Space pairs the two
   // half of this test a real negative rather than a formality.
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // establishes n0
 
   // 1. Arrow-walk genuinely cannot get there. Generously more presses than the graph has nodes,
@@ -262,6 +264,7 @@ test("a pair's actions name the other node as the canvas labels it, not by its i
 }) => {
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // n0, in the ring
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press("Control+Shift+ArrowRight");
@@ -289,6 +292,7 @@ test("backslash opens the radial menu as a keyboard-navigable list", async ({
 }) => {
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // establishes n0 immediately — see the focus-establishes-ring test above
 
   await page.keyboard.press("\\");
@@ -333,6 +337,7 @@ for (const [shape, query, origin] of [
     );
     await page.goto(`/keyboard/harness.html${query}`);
     const canvas = page.getByRole("application", { name: "Network canvas" });
+    await expect(canvas).toBeVisible();
     await canvas.focus();
     await page.keyboard.press("\\");
 
@@ -364,6 +369,7 @@ test("Enter expands the focused node — a real network call, not a stub", async
   });
 
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // establishes n0 immediately
   await page.keyboard.press("ArrowRight"); // focus n1 — see the arrow-walk test above
 
@@ -490,6 +496,7 @@ test("Ctrl+ArrowRight cycles the focused node forward through an existing ring",
   // canvas natively (see this file's own header comment).
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // establishes n0, ring: {n0}
   await page.keyboard.press("ArrowRight"); // focus n1 — walking does not touch the ring
   await page.keyboard.press("Space"); // add n1 — ring: {n0, n1}, focus still n1
@@ -537,6 +544,7 @@ test("Space, then the radial list, reaches manual link — a real POST, not a st
   });
 
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // establishes n0 in the ring immediately, so no Space needed for it here.
   await page.keyboard.press("ArrowRight"); // focus n1 (n0's only neighbour) — walking does not
   // itself change the ring, only `focused`, which is exactly why Space is needed at all.
@@ -602,6 +610,7 @@ test("the radial list also reaches Split, not only Link", async ({ page }) => {
   });
 
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // establishes n0, ring: {n0}
   await page.keyboard.press("ArrowRight"); // focus n1
   await page.keyboard.press("Space"); // add n1 — ring: {n0, n1}
@@ -656,6 +665,7 @@ test("a link type in the radial list is reached by the arrows and expands by tha
   });
 
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // establishes n0, ring: {n0}: one selected, so its link types are offered
 
   await page.keyboard.press("\\");
@@ -711,6 +721,7 @@ test("the radial list reaches Explain cluster, and the explanation actually rend
   });
 
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // establishes n0
   await page.keyboard.press("ArrowRight"); // focus n1
   await page.keyboard.press("ArrowLeft"); // focus n2 — n1's *last* neighbour
@@ -768,6 +779,7 @@ test("Escape dismisses the cluster-explanation overlay, reachable by keyboard al
   });
 
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // establishes n0
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowLeft"); // focus n2 — see the Explain-cluster test above
@@ -793,6 +805,7 @@ test("the radial list reaches View messages on an Endpoint node", async ({
   await page.goto("/keyboard/harness.html");
 
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // establishes n0
   await page.keyboard.press("ArrowRight"); // focus n1
   await page.keyboard.press("ArrowLeft"); // focus n2
@@ -853,6 +866,7 @@ test("the radial list reaches Mark for suppression, and the mark toggles", async
 
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("\\");
   const menu = page.locator(".radial-menu__list[role='menu']");
@@ -939,6 +953,7 @@ test("a mark read back after a reload offers Remove, never the mark again over i
   });
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("\\");
   const remove = page.getByRole("menuitem", { name: "Remove suppression mark", exact: true });
@@ -958,6 +973,7 @@ test("Set picture… on a node's menu, by keyboard, selects it and asks for the 
 }) => {
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   const focused = await page.evaluate(
     () => window.__KEYBOARD__?.focused ?? null,
@@ -1044,6 +1060,7 @@ async function selectN0AndN3ThenOpenMenu(
   page: import("@playwright/test").Page,
 ): Promise<void> {
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // ring: {n0}
   await page.keyboard.press("ArrowRight"); // focus n1
   await page.keyboard.press("ArrowLeft"); // focus n2 (see the View-messages test above)
@@ -1232,6 +1249,7 @@ test("a failed manual link announces an error and does not silently leave the an
   });
 
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("ArrowRight"); // focus n1
   await page.keyboard.press("Space"); // ring: {n0, n1}
@@ -1267,6 +1285,7 @@ test("a failed expand announces an error instead of leaving the analyst to wonde
   });
 
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("Enter"); // direct Enter-expand, no menu open — the fallback anchor path
 
@@ -1293,6 +1312,7 @@ test("a failed explain-cluster announces an error rather than leaving the analys
   });
 
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // n0
   await page.keyboard.press("ArrowRight"); // n1
   await page.keyboard.press("ArrowLeft"); // n2 — the harness's own cluster pair with n3
@@ -1347,6 +1367,7 @@ async function tabTo(
   control: ReturnType<Page["getByRole"]>,
   limit = 24,
 ): Promise<void> {
+  await expect(control).toBeVisible();
   for (let presses = 0; presses < limit; presses++) {
     if (
       await control
@@ -1373,6 +1394,7 @@ test("Delete takes the selected nodes out of the view, through a real DELETE", a
     });
   });
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // n0 selected
   await page.keyboard.press("Delete");
 
@@ -1553,6 +1575,7 @@ test("a selected node's own menu offers Save selected as a view for the whole se
     });
   });
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // n0 selected and focused
   await page.keyboard.press("Control+Shift+ArrowRight"); // focus the next node in the working set
   await page.keyboard.press("Space"); // add it to the selection: two selected, the focused one among them
@@ -1984,6 +2007,7 @@ test("L steps through the focused node's links and Shift+L goes back, without a 
 }) => {
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // n0
   await page.keyboard.press("ArrowRight"); // n1: links e0 and e1
   await page.keyboard.press("l");
@@ -2016,6 +2040,7 @@ test("Delete hides a selected link, and the Show hidden links button brings it b
 }) => {
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("l");
@@ -2069,6 +2094,7 @@ test("a very large expansion asks first; Escape cancels it and nothing is added"
     });
   });
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
@@ -2110,6 +2136,7 @@ test("a very large expansion can be accepted by keyboard, and only then does it 
     });
   });
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
@@ -3212,6 +3239,7 @@ test("the ContextMenu key opens the menu on the focused node, headed with its na
   await stubSmallExpansionPreview(page);
   const expanded = await captureExpand(page);
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // n0, selected
   await page.keyboard.press("ContextMenu");
   const menu = page.locator(".radial-menu__list[role='menu']");
@@ -3227,6 +3255,7 @@ test("the ContextMenu key opens the menu on the focused node, headed with its na
 test("Shift+F10 opens the menu on a focused node it selects first, and its Clear acts", async ({ page }) => {
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus(); // n0 selected
   await page.keyboard.press("ArrowRight"); // focus n1; the selection is still n0
   await expect.poll(() => page.evaluate(() => window.__KEYBOARD__?.focused)).toBe("n1");
@@ -3247,6 +3276,7 @@ test("in the menu End and Home go to the ends, the arrows wrap, and Enter acts o
   await stubSmallExpansionPreview(page);
   const expanded = await captureExpand(page);
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("\\");
   const items = page.locator(".radial-menu__list[role='menu']").getByRole("menuitem");
@@ -3276,6 +3306,7 @@ test("on two selected the menu says so and offers the bar's actions in its words
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ seq: 5 }) });
   });
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("Control+Shift+ArrowRight");
   await page.keyboard.press("Space");
@@ -3307,6 +3338,7 @@ test("a link type whose count failed is shown, never folded into the types with 
     });
   });
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("\\");
   const group = page.locator(".radial-menu__list[role='menu']").getByRole("group", { name: "Expand by link type" });
@@ -3329,6 +3361,7 @@ test("the types with no links fold only once every count has answered, not as ea
     });
   });
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("\\");
   const group = page.locator(".radial-menu__list[role='menu']").getByRole("group", { name: "Expand by link type" });
@@ -3355,6 +3388,7 @@ test("link types with no links fold into one line, which opens in place, and a t
   });
   const expanded = await captureExpand(page);
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("\\");
   const menu = page.locator(".radial-menu__list[role='menu']");

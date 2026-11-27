@@ -14,6 +14,7 @@ import {
 const REGISTRY = "RULE_STANDARDS_ACTIONS";
 
 async function press(page: Page, target: Locator, key = "Enter") {
+  await expect(target).toBeVisible();
   await target.focus();
   await page.keyboard.press(key);
 }
@@ -23,6 +24,7 @@ test("Show as BPMN is reached by Tab, opens the rule's drawing by keyboard, and 
 }) => {
   await page.goto("/keyboard/rule-standards-harness.html");
   const button = page.getByRole("button", { name: "Show as BPMN" });
+  await expect(button).toBeVisible();
   // Reached from the top of the page by Tab alone: it is the page's first control.
   await page.keyboard.press("Tab");
   await expect(button).toBeFocused();

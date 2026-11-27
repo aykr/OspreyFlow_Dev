@@ -55,6 +55,7 @@ test("with the mouse: choose another case, browse all cases, sign out", async ({
 test("with the keyboard: open the case menu, move through it, choose, and Escape closes", async ({ page }) => {
   await page.goto("/keyboard/top-bar-harness.html");
   const trigger = page.getByRole("button", { name: /^Case:/ });
+  await expect(trigger).toBeVisible();
   await trigger.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("group", { name: "Case menu" })).toBeVisible();
@@ -74,6 +75,7 @@ test("with the keyboard: open the case menu, move through it, choose, and Escape
 
 test("with the keyboard: tabbing out of an open menu closes it, and the account menu signs out", async ({ page }) => {
   await page.goto("/keyboard/top-bar-harness.html");
+  await expect(page.getByRole("button", { name: /^Case:/ })).toBeVisible();
   await page.getByRole("button", { name: /^Case:/ }).focus();
   await page.keyboard.press("Enter");
   // Two cases, All cases and New case are inside the menu; the next Tab leaves it, and the case line under the bar
@@ -97,6 +99,7 @@ test("with the keyboard: the theme is switched from its icon in the bar, and the
   const theme = page.getByRole("button", { name: "Switch to the light theme" });
   // In the bar, just before the account, and not in the account menu.
   const account = page.getByRole("button", { name: /osprey-demo-analyst/ });
+  await expect(theme).toBeVisible();
   await theme.focus();
   await page.keyboard.press("Tab");
   await expect(account).toBeFocused();

@@ -42,6 +42,7 @@ async function serve(page: Page, options: { refuseAdministration?: boolean } = {
 }
 
 async function press(page: Page, name: string | RegExp) {
+  await expect(page.getByRole("button", { name, exact: typeof name === "string" })).toBeVisible();
   await page.getByRole("button", { name, exact: typeof name === "string" }).focus();
   await page.keyboard.press("Enter");
 }
@@ -97,6 +98,7 @@ test("the mark returns to Start from a case's workspace by keyboard", async ({ p
 test("a place opens with its key from anywhere on Home, and one the rights do not open does not", async ({ page }) => {
   await serve(page);
   await page.goto("/keyboard/start-harness.html?rights=investigate,manage_people");
+  await expect(page.getByRole("heading", { level: 1, name: /^Good/ })).toBeVisible();
   // ADR-145 N6: no card for the Studio at all.
   await expect(page.getByRole("region", { name: "Ingest Studio" })).toHaveCount(0);
   await page.keyboard.press("i");
@@ -149,6 +151,7 @@ test("a guide the Conduit refuses is said in words under its link, by keyboard",
   await serve(page, { refuseAdministration: true });
   await page.goto("/keyboard/start-harness.html");
   const link = page.getByRole("region", { name: "Admin" }).getByRole("link", { name: "Read the administration guide (PDF)" });
+  await expect(link).toBeVisible();
   await link.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: "Admin" }).getByText(ADMINISTRATION_REFUSED)).toBeVisible();

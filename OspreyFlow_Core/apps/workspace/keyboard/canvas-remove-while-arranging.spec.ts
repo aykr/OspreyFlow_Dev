@@ -37,6 +37,7 @@ test("a node taken out while the canvas arranges is left out of the move, with n
   expect(await page.evaluate((id) => (window as unknown as W).__CANVAS__!.hasNode(id), removed)).toBe(false);
   expect(errors).toEqual([]);
   // The canvas still answers: its menu opens on what is left.
+  await expect(page.getByRole("application", { name: "Network canvas" })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await page.keyboard.press("\\");
   await expect(page.locator(".radial-menu__list[role='menu']")).toBeVisible();
