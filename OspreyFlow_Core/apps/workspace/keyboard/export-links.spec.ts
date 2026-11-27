@@ -23,12 +23,14 @@ const LINKS = [
 
 type At = { x: number; y: number };
 
-async function chain(page: Page, scene: "chain" | "selected-link"): Promise<Record<string, At>> {
+async function chain(page: Page, scene: "chain" | "selected-link" | "communities"): Promise<Record<string, At>> {
   await page.goto(`/keyboard/canvas-compare-harness.html?scene=${scene}`);
   await page.waitForFunction(() => window.__COMPARE__ !== undefined);
   const canvas = page.getByRole("application", { name: "Network canvas" });
   await expect(canvas).toHaveAttribute("data-canvas-state", "drawn");
   const ids = await page.evaluate(() => window.__COMPARE__!.nodeIds);
+  // The communities arrive from a worker and arrange the nodes when they do (as `canvas-compare.spec.ts` waits).
+  if (scene === "communities") await expect(page.locator('[data-testid="bubble-overlay"] text')).toHaveCount(8, { timeout: 60_000 });
   await layoutSettled(page, ids);
   await page.evaluate(() => window.__COMPARE__!.pin());
   await canvas.dispatchEvent("keydown", { key: "f", bubbles: true });
@@ -86,4 +88,40 @@ test("the exported picture holds every link the canvas draws", async ({ page }) 
   expect(ink, "the share of each link's middle with its line beside it in the export").toEqual(
     Object.fromEntries(LINKS.map((l) => [l.id, 1])),
   );
+});
+
+test("the exported picture draws each node as the canvas does, with its label", async ({ page }) => {
+  // The node reducer chooses each node's tile and writes its label (`GlassCanvas.tsx`); without it the export drew
+  // Sigma's default disc and no label. A label is written on the right of its node (no node here is by the edge).
+  const at = await chain(page, "chain");
+  const pixels = await exported(page);
+  const labelInk = (p: At) => {
+    let n = 0;
+    for (let x = Math.round(p.x) + 8; x <= Math.round(p.x) + 24; x++) {
+      for (let y = Math.round(p.y) - 6; y <= Math.round(p.y) + 4; y++) if (pixels.alphaAt(x, y) >= 128) n += 1;
+    }
+    return n;
+  };
+  const ink = Object.fromEntries(["c0", "c1", "c2", "c3"].map((id) => [id, labelInk(at[id]!) > 0]));
+  expect(ink, "each node's label beside it in the export").toEqual({ c0: true, c1: true, c2: true, c3: true });
+});
+
+test("the exported picture holds the links between communities the canvas draws", async ({ page }) => {
+  // ADR-119: zoomed out on a working set of communities, a link between two communities is drawn on the canvas's own
+  // layer ("community-links"), not by Sigma, and the links it stands for are not drawn one by one. The export holds
+  // every pixel that layer draws.
+  await chain(page, "communities");
+  const drawn = await page.locator('[data-canvas-layer="community-links"]').evaluate((element) => {
+    const canvas = element as HTMLCanvasElement;
+    const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+    const points: { x: number; y: number }[] = [];
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i]! >= 128) points.push({ x: ((i - 3) / 4) % canvas.width, y: Math.floor((i - 3) / 4 / canvas.width) });
+    }
+    return points;
+  });
+  expect(drawn.length, "the canvas draws links between communities in this scene").toBeGreaterThan(100);
+  const pixels = await exported(page);
+  const missing = drawn.filter((p) => pixels.alphaAt(p.x, p.y) < 128).length;
+  expect(missing, `of the ${drawn.length} pixels the community links draw on the canvas, those not inked in the export`).toBe(0);
 });

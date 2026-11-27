@@ -1,0 +1,37 @@
+== export-links-review-red at 13e9b7141 (changed files outside the records: 1), start 04:33:59, load 2.89 2.98 3.32
+   other test processes before the run: 3
+time="2026-11-27T04:33:59Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T04:33:59Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 3 tests using 1 worker
+
+[1/3] keyboard/export-links.spec.ts:81:1 › the exported picture holds every link the canvas draws
+[2/3] keyboard/export-links.spec.ts:93:1 › the exported picture draws each node as the canvas does, with its label
+[3/3] keyboard/export-links.spec.ts:109:1 › the exported picture holds the links between communities the canvas draws
+  1) keyboard/export-links.spec.ts:109:1 › the exported picture holds the links between communities the canvas draws 
+
+    Error: of the 1376 pixels the community links draw on the canvas, those not inked in the export
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 0
+    Received: 1132
+
+      124 |   const pixels = await exported(page);
+      125 |   const missing = drawn.filter((p) => pixels.alphaAt(p.x, p.y) < 128).length;
+    > 126 |   expect(missing, `of the ${drawn.length} pixels the community links draw on the canvas, those not inked in the export`).toBe(0);
+          |                                                                                                                          ^
+      127 | });
+      128 |
+        at /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/export-links.spec.ts:126:122
+
+    Error Context: test-results/export-links-the-exported--655b8-ommunities-the-canvas-draws/error-context.md
+
+
+  1 failed
+    keyboard/export-links.spec.ts:109:1 › the exported picture holds the links between communities the canvas draws 
+  2 passed (18.7s)
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.sNNGOZ/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.sNNGOZ/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.sNNGOZ/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.sNNGOZ/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.sNNGOZ/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=23 sh -c cd apps/workspace && npx playwright test --config keyboard/playwright.config.ts --workers=1 --reporter=line export-links.spec.ts] exited: exit status 1
+time="2026-11-27T04:34:18Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 04:34:18, load 3.56 3.14 3.37
