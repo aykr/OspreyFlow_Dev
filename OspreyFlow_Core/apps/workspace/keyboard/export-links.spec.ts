@@ -95,15 +95,20 @@ test("the exported picture draws each node as the canvas does, with its label", 
   // Sigma's default disc and no label. A label is written on the right of its node (no node here is by the edge).
   const at = await chain(page, "chain");
   const pixels = await exported(page);
+  // From 12 px right of the centre: past the tile (about 6 px each side) and past Sigma's default disc (10 px).
   const labelInk = (p: At) => {
     let n = 0;
-    for (let x = Math.round(p.x) + 8; x <= Math.round(p.x) + 24; x++) {
+    for (let x = Math.round(p.x) + 12; x <= Math.round(p.x) + 24; x++) {
       for (let y = Math.round(p.y) - 6; y <= Math.round(p.y) + 4; y++) if (pixels.alphaAt(x, y) >= 128) n += 1;
     }
     return n;
   };
-  const ink = Object.fromEntries(["c0", "c1", "c2", "c3"].map((id) => [id, labelInk(at[id]!) > 0]));
-  expect(ink, "each node's label beside it in the export").toEqual({ c0: true, c1: true, c2: true, c3: true });
+  // 8 and 9 px below the centre: outside the canvas's tile, inside Sigma's default disc (measured: WS4b-look's probe,
+  // `probe-export-no-node-reducer.png`).
+  const below = (p: At) => pixels.alphaAt(Math.round(p.x), Math.round(p.y) + 8) >= 128 || pixels.alphaAt(Math.round(p.x), Math.round(p.y) + 9) >= 128;
+  const drawn = Object.fromEntries(["c0", "c1", "c2", "c3"].map((id) => [id, { label: labelInk(at[id]!) > 0, inkBelowTheTile: below(at[id]!) }]));
+  const asTheCanvas = { label: true, inkBelowTheTile: false };
+  expect(drawn, "each node a tile with its label beside it in the export").toEqual({ c0: asTheCanvas, c1: asTheCanvas, c2: asTheCanvas, c3: asTheCanvas });
 });
 
 test("the exported picture holds the links between communities the canvas draws", async ({ page }) => {
