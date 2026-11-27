@@ -158,9 +158,7 @@ class AnalyticsPort(Protocol):
         forward, so the answer equals the one over a corpus without that event."""
         ...
 
-    async def event_frequency(
-        self, req: FrequencyRequest, principal: Principal
-    ) -> FrequencyResult:
+    async def event_frequency(self, req: FrequencyRequest, principal: Principal) -> FrequencyResult:
         """A rule's frequency and amount conditions (ADR-133 decision 1, stage (b)): for each of
         `req.filter.node_ids`, at either end of an event, the most events — and the largest total of
         `req.amount_property` — in any span of `req.span_days` days (ends included) ending at one
@@ -170,9 +168,7 @@ class AnalyticsPort(Protocol):
         one over a store without it, and a node reached only through hidden events is absent."""
         ...
 
-    async def account_activity(
-        self, req: ActivityRequest, principal: Principal
-    ) -> ActivityResult:
+    async def account_activity(self, req: ActivityRequest, principal: Principal) -> ActivityResult:
         """An account against its own past (ADR-133 decision 2, stage (c)): for each of
         `req.filter.node_ids`, at either end of an event, its events and the total of
         `req.amount_property` within `req.filter.window` (ends included) and in the

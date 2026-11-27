@@ -99,9 +99,24 @@ def _field_expression(field: str) -> str:
 
 def _row_to_event(row: tuple[object, ...]) -> EventRecord:
     (
-        event_id, edge_id, edge_type, source_id, target_id, occurred_at, duration_s, cell_site,
-        lat, lon, direction, properties, investigation_scope, classification, handling_code,
-        owning_unit, originator, load_id,
+        event_id,
+        edge_id,
+        edge_type,
+        source_id,
+        target_id,
+        occurred_at,
+        duration_s,
+        cell_site,
+        lat,
+        lon,
+        direction,
+        properties,
+        investigation_scope,
+        classification,
+        handling_code,
+        owning_unit,
+        originator,
+        load_id,
     ) = row
     raw = properties
     parsed = json.loads(raw) if isinstance(raw, str) else (raw or {})
@@ -745,9 +760,7 @@ class AnalyticsDuckDBAdapter:
 
     # --- event_frequency (ADR-133 decision 1, stage (b)) -------------------------------------
 
-    async def event_frequency(
-        self, req: FrequencyRequest, principal: Principal
-    ) -> FrequencyResult:
+    async def event_frequency(self, req: FrequencyRequest, principal: Principal) -> FrequencyResult:
         predicate = self._predicate(req.filter, principal)
         subjects = req.filter.node_ids
         marks = ",".join("?" for _ in subjects)
@@ -779,9 +792,7 @@ class AnalyticsDuckDBAdapter:
         refuse_an_amount_total_out_of_range(*(guard for *_, guard in rows))
         # The first ever: the same filter and access step without the window's start.
         window = req.filter.window
-        unbounded = self._predicate(
-            req.filter.model_copy(update={"window": None}), principal
-        )
+        unbounded = self._predicate(req.filter.model_copy(update={"window": None}), principal)
         upper, upper_params = "", list[object]()
         if window is not None and window.valid_to is not None:
             upper, upper_params = " AND occurred_at <= ?", [window.valid_to]
@@ -814,9 +825,7 @@ class AnalyticsDuckDBAdapter:
 
     # --- account_activity (ADR-133 decision 2, stage (c)) -------------------------------------
 
-    async def account_activity(
-        self, req: ActivityRequest, principal: Principal
-    ) -> ActivityResult:
+    async def account_activity(self, req: ActivityRequest, principal: Principal) -> ActivityResult:
         window = req.filter.window
         assert window is not None and window.valid_from is not None and window.valid_to is not None
         # The filter and the access step without the window, bounded above by the window's end:
@@ -833,8 +842,9 @@ class AnalyticsDuckDBAdapter:
             f"WHERE {unbounded.where} AND occurred_at <= ? AND target_id IN ({marks}) "
             "AND target_id <> source_id"
         )
-        start, baseline_start = window.valid_from, window.valid_from - timedelta(
-            days=req.baseline_days
+        start, baseline_start = (
+            window.valid_from,
+            window.valid_from - timedelta(days=req.baseline_days),
         )
         try:
             rows = self._con.execute(
