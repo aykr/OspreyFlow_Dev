@@ -4,9 +4,14 @@
  *
  * A proposal's name and where it came from, and the way a moment is written, are the shared package's (`packages/glass-shared`),
  * imported and never written again here. `apps/pages/scripts/build.mjs` bundles this file with the package, as it does `casesWords.ts`.
- * What was read, who answered and an answer with nothing in it are said in the workspace panel's words
+ * What was read, who answered, an answer with nothing in it and the conversation's headings are said in the workspace's words
  * (`apps/workspace/src/questions/QuestionsPanel.tsx`, `apps/workspace/src/models/engines.tsx`), which are React files the package does
- * not hold yet: they are written again here, and scenario AC cites each, so a change there fails the scenario's test.
+ * not hold yet: they are written again here, and `tests/glass_trees/test_govuk_ask_scenario.py` holds each to both sources
+ * (`WORKSPACE_WORDS`), so a change on either side fails it. The rest are this page's own, among them what it says where the workspace
+ * draws no line (an engine, or what was read, not recorded) and the owner's sentence for `unplaced`.
+ * **A hosted engine is named as the answer gives it.** The workspace shows the engine's label, which it reads from the list of engines;
+ * this page reads the conversation and no other route, so it names a hosted engine as the workspace names one its list does not hold.
+ * The local engine's name needs no list: it is the workspace's, in lower case inside the sentence (the owner, 15 November 2026).
  *
  * **The strict reader.** A body is read field by field against the route's models: `QuestionAnswer`, `Citation`, `GraphCitation` and
  * `SearchCitation` (`services/api/questions.py`), `ExtractionCandidateRecord` (`services/api/review.py`) and `ReadSummary`
@@ -34,7 +39,7 @@ export const ASK_WORDS = {
   graphFacts: "Graph facts",
   sources: "Sources found in the case",
   engineNotRecorded: "The model that answered was not recorded.",
-  answeredByLocal: (model: string): string => (model === "" ? "Answered by the local model" : `Answered by the local model ${model}`),
+  localEngine: "this deployment's own model",
   answeredBy: (engine: string, model: string): string => (model === "" ? `Answered by ${engine}` : `Answered by ${engine} (${model})`),
   readNotRecorded: "What was read was not recorded.",
   read: (what: string): string => `Read: ${what}.`,
@@ -182,7 +187,7 @@ function readLines(read: Read | null): string[] {
 /** Which engine and model answered. An answer kept before engines were recorded says so, whatever model name it holds. */
 function engineWords(engine: string | null, model: string | null): string {
   if (!engine) return ASK_WORDS.engineNotRecorded;
-  return engine === "local" ? ASK_WORDS.answeredByLocal(model ?? "") : ASK_WORDS.answeredBy(engine, model ?? "");
+  return ASK_WORDS.answeredBy(engine === "local" ? ASK_WORDS.localEngine : engine, model ?? "");
 }
 
 export interface Entry {
