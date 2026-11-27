@@ -12,6 +12,10 @@
 // checkpoint does not add one; see `services/api/sites.py`'s own
 // docstring for the same distinction stated server-side.
 //
+// **The plan is marked at upload** (ADR-010 Amendment 2): one of the deployment's
+// classifications, none chosen beforehand, and the image is not sent until one is. What the
+// uploader may give is the Conduit's to decide; its refusal is shown in its words.
+//
 // **A bounded, one-directional flow** — upload, four paired clicks, a
 // grid size, confirm — not a general editor: no drag-to-reposition a
 // point, no undo, no re-ordering. Proportionate to this checkpoint;
@@ -22,6 +26,7 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { Button } from "../design/primitives/Button";
 import {
   createSite,
+  fetchHandlingScheme,
   fetchSiteImageObjectUrl,
   setSiteControlPoints,
   setSiteGrid,
@@ -83,9 +88,27 @@ export function SiteCalibrationWizard({
 }: SiteCalibrationWizardProps) {
   const [step, setStep] = useState<Step>({ kind: "upload" });
   const [label, setLabel] = useState("");
+  const [classifications, setClassifications] = useState<string[]>([]);
+  const [marking, setMarking] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [imageObjectUrl, setImageObjectUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchHandlingScheme(apiBaseUrl, bearerToken)
+      .then((scheme) => {
+        if (!cancelled) setClassifications(scheme.classification ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError("The deployment's markings could not be read, so no site image can be uploaded.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiBaseUrl, bearerToken]);
 
   // A plain `<img>` has no `transformRequest`-style hook (unlike
   // MapLibre's `image` source, wired in `finishControlPoints` below) — the
@@ -123,6 +146,7 @@ export function SiteCalibrationWizard({
         bearerToken,
         investigationId,
         label || file.name,
+        marking,
         file,
       );
       setStep({ kind: "click-image", site, cornerIndex: 0, imagePoints: [] });
@@ -314,7 +338,11 @@ export function SiteCalibrationWizard({
         <Button onClick={handleClose}>Close</Button>
       </div>
 
-      {error && <p style={{ color: "var(--status-danger)" }}>{error}</p>}
+      {error && (
+        <p role="alert" style={{ color: "var(--status-danger)" }}>
+          {error}
+        </p>
+      )}
 
       {step.kind === "upload" && (
         <div
@@ -331,15 +359,39 @@ export function SiteCalibrationWizard({
             value={label}
             onChange={(e) => setLabel(e.target.value)}
           />
+          <label htmlFor="site-marking">Marking</label>
+          <select
+            id="site-marking"
+            className="input"
+            value={marking}
+            onChange={(e) => setMarking(e.target.value)}
+          >
+            <option value="" disabled>
+              Choose a marking
+            </option>
+            {classifications.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <label htmlFor="site-image">Site image</label>
           <input
+            id="site-image"
             type="file"
             accept="image/png,image/jpeg"
-            disabled={busy}
+            aria-describedby={marking === "" ? "site-image-needs-marking" : undefined}
+            disabled={busy || marking === ""}
             onChange={(e) => {
               const file = e.target.files?.[0];
+              // Cleared, so the same image can be chosen again after a refusal.
+              e.target.value = "";
               if (file) void handleUpload(file);
             }}
           />
+          {marking === "" && (
+            <p id="site-image-needs-marking">Choose a marking before you choose the image.</p>
+          )}
         </div>
       )}
 
