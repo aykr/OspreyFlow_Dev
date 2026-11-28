@@ -740,6 +740,32 @@ reasoning, are recorded as out of scope for v1, not deleted from here.
 
 **What each is read from.** A row's words are in the file it names. A row that says "none" is a duty of the page with no counterpart in a source, and says why.
 
+## Scenario SY — Admin › System (slice AD3n, GOV.UK tree)
+
+**Status: written first, and there is no React-first proof** (28 November 2026, slice AD3n; the owner's rulings D295 and D297, and his answer O-A6 (a) of 28 November 2026). The React section (`apps/workspace/src/admin/sections/System.tsx`) has no scenario of its own, so each row is read from it, from the Conduit's routes and from the decision log, and `apps/pages/test/govuk/admin-system.test.ts` (vitest, the real service started for the GOV.UK tree, a fixture Conduit that refuses what the real routes refuse) is the proof. **Every row runs on the GOV.UK tree.**
+
+**What the page is.** The System section of the Admin page, `/admin?section=system`: each component of the running deployment asked now, said as "answered in" so many milliseconds, its notice, or "not answering"; the models and where each runs; the engines, each with its key **said as present, Yes or No, and never the key**; the version and the last update check; the highest marking this deployment may hold; what the conversion to views made of cases made from another; *Ask again*, a link to the same address; and **who may answer for a dataset**, a form of three radios saved by its own button. **A component's own failure text is never shown** (O-A6 (a)): it stays in the Conduit's answer and its logs.
+
+**Who may see it.** Only holders of the right to administer the system; the Conduit decides on each read and the write, as the person. A refusal is **a 404 with the very same page as a path nothing serves**, and nothing more is asked.
+
+**Works with scripts off.** *Ask again* is a link and the setting a plain form; no script but the data block, no handler, no inline style.
+
+`tests/glass_trees/test_govuk_admin_system_scenario.py` holds this table, the page test, the `admin` row's ids and the section's module in step. The keyboard case is `apps/pages/test/govuk/keyboard/admin-system.spec.ts`.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| SY1 | The section says each component (answered in so many milliseconds, its notice, or not answering), the models, the engines with "Yes" or "No" for a key present, the version and the update notice, the highest marking and the cases converted to views. | `apps/workspace/src/admin/sections/System.tsx` "Key present"; `packages/schemas/admin.py` "whether its key is present — never the key" | `admin-system.test.ts` | GOV.UK |
+| SY2 | A person without the right to administer the system: the status read is refused, the 404 page, and the setting is not asked. | `services/api/app.py` "Each component of the running deployment, asked now" | `admin-system.test.ts` | GOV.UK |
+| SY3 | The setting's read refused after the status was served: the 404 page, and nothing of the section drawn. | `services/api/app.py` "Admin › System's *Dataset owners may be*" | `admin-system.test.ts` | GOV.UK |
+| SY4 | A component's own failure text is nowhere on the page; a component that is down says "not answering", or its notice. | `packages/schemas/admin.py` "What to do about it, in words" | `admin-system.test.ts` | GOV.UK |
+| SY5 | Saving "People only" is one `PUT` with exactly the setting, then a `303` back to the section, which says once "Dataset owners may now be: people only." | `packages/glass-shared/src/admin/systemWords.ts` "People only" | `admin-system.test.ts` | GOV.UK |
+| SY6 | A value that is not one of the three, posted by hand, is refused on the page and nothing is sent. | `packages/schemas/dataset_model.py` "owners_may_be: DatasetOwnersMayBe" | `admin-system.test.ts` | GOV.UK |
+| SY7 | The write by a person without the right is the 404 page. | `services/api/app.py` "right_required" | `admin-system.test.ts` | GOV.UK |
+| SY8 | A post with no anti-forgery token sends nothing. | `apps/pages/server/csrf.ts` "This request could not be checked, so it was not carried out." | `admin-system.test.ts` | GOV.UK |
+| SY9 | By keyboard and with scripts off, *Ask again* and the setting's form work; the rights and statuses are read once a render, the status first. | `apps/workspace/src/admin/sections/System.tsx` "Ask again" | `admin-system.test.ts`, `keyboard/admin-system.spec.ts` | GOV.UK |
+
+**What each is read from.** A row's words are in the file it names.
+
 ## Scenario C — Operation Ledger, preventive AML (ADR-109) — PROPOSED, recording what is proven
 
 **Status: proposed, not owner-ruled.** Scenarios A and B are the owner's definition of done. ADR-109
