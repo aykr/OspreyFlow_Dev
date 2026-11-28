@@ -44,6 +44,7 @@ import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { answerLoadRules } from "../govuk/loadRulesConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -348,6 +349,21 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       if (!visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
       return json(res, 200, person.runs?.[decodeURIComponent(found[2] as string)] ?? []);
     }
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/checks$/.exec(path);
+    // A pipeline's load rules, read and saved, in the real routes' order (slice CK1).
+    if (
+      found &&
+      answerLoadRules(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
     found = /^\/v1\/datasets\/([^/]+)\/sources$/.exec(path);
     if (found && method === "GET") {
       if (!has("add_ingest_files")) return json(res, 403, { detail: "Missing right: add_ingest_files" });
