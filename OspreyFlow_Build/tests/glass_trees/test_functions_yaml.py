@@ -284,7 +284,7 @@ def test_a_whole_function_row_removed_leaves_its_exception_naming_nothing() -> N
     functions_doc["functions"] = [row for row in functions_doc["functions"] if row["id"] != "app-shell"]
     problems = check(functions_doc, exceptions_doc)
     assert any("exception app-shell names no function" in problem for problem in problems)
-    assert any("not the 50 of the inventory" in problem for problem in problems)
+    assert any("not the 51 of the inventory" in problem for problem in problems)
 
 
 def test_a_duplicate_id_is_caught() -> None:

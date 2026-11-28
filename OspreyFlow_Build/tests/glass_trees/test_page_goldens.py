@@ -490,3 +490,64 @@ def test_the_case_list_lists_only_the_cases_the_reader_holds(queue_now: dict[str
         for reader, ids in listed.items():
             assert sorted(ids) == sorted(alert_queue_route.READERS[reader].levels), (reader, ids)
         assert listed["nobody"] == [] and listed["harbour-analyst"] == ["case-harbour"]
+
+
+# ------------------------------------------------------------------------------------------------ an alert's own routes (slice RM1c)
+#
+# * an alert golden that is not what its route answers now                                  -> `test_the_alert_goldens_are_what_the_routes_answer_now`
+# * a hidden alert answered differently from a missing one (status, body), for its address  -> `test_a_hidden_alert_is_answered_as_a_missing_one`
+#   (red with the evidence read as one identity for every reader, at `alert_queue_route.readable`)
+# * the hotlist's entry sent to anyone but its owner                                         -> `test_the_hotlist_entry_is_sent_to_its_owner_alone`
+
+from tests.glass_trees.page_goldens import alert_address_route, alert_explain_route  # noqa: E402
+
+ALERT_ROUTES = (alert_address_route.ROUTE_ID, alert_explain_route.ROUTE_ID)
+
+
+@pytest.mark.parametrize("route", ALERT_ROUTES)
+def test_the_alert_goldens_are_what_the_routes_answer_now(route: str) -> None:
+    now, disk = page_goldens.compute(route), page_goldens.on_disk(route)
+    assert page_goldens.drift(route, now, disk) == [], f"the goldens have drifted: run `python -m scripts.page_goldens --write {route}`"
+    assert set(now) == set(disk) and disk
+
+
+def _answer(answers: dict[str, str], name: str, path: str) -> tuple[int, Any]:
+    found = [a for a in json.loads(answers[name])["answers"] if a["path"] == path]
+    return (found[0]["status"], found[0]["body"]) if found else (0, None)
+
+
+def address_leaks(answers: dict[str, str]) -> list[str]:
+    hidden = _answer(answers, "refused.official-analyst.json", f"/v1/alerts/{alert_queue_route.HIDDEN_ALERT}")
+    missing = _answer(answers, "refused.official-analyst.json", f"/v1/alerts/{alert_address_route.MISSING}")
+    found = [] if hidden == missing == (404, {"error": "alert_not_found"}) else [f"the hidden alert is {hidden!r}, the missing one {missing!r}"]
+    other = _answer(answers, "refused.harbour-analyst.json", f"/v1/alerts/{alert_address_route.CLAIMED}")
+    if other != missing:
+        found.append(f"another case's alert is {other!r}, not the missing one's answer")
+    return found
+
+
+def test_a_hidden_alert_is_answered_as_a_missing_one() -> None:
+    route = alert_address_route.ROUTE_ID
+    assert address_leaks(page_goldens.on_disk(route)) == []
+    assert address_leaks(page_goldens.compute(route, only={"refused.official-analyst.json", "refused.harbour-analyst.json"})) == []
+
+
+def test_the_address_leak_check_fails_for_one_identity_read_for_every_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(alert_queue_route, "readable", lambda element_id, reader: True)
+    planted = page_goldens.compute(alert_address_route.ROUTE_ID, only={"refused.official-analyst.json", "refused.harbour-analyst.json"})
+    assert any("hidden alert" in m for m in address_leaks(planted))
+
+
+def test_the_hotlist_entry_is_sent_to_its_owner_alone() -> None:
+    disk = page_goldens.on_disk(alert_explain_route.ROUTE_ID)
+    path = f"/v1/investigations/case-wing/alert-queue/{alert_address_route.HOTLIST}"
+    assert _answer(disk, "alerts.official-analyst.json", path)[1]["hotlist"]["identifier"] == "07700 900123"
+    assert _answer(disk, "alerts.secret-analyst.json", path)[1]["hotlist"] is None
+
+
+def test_the_hotlist_check_fails_for_a_store_that_does_not_ask_the_owner(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the hotlist stand-in answering any reader, at its real call site (`Hotlists.get_authorized`)."""
+    monkeypatch.setitem(alert_queue_route.HOTLISTS, "h-wing", ("analyst-secret", "07700 900123"))
+    planted = page_goldens.compute(alert_explain_route.ROUTE_ID, only={"alerts.secret-analyst.json"})
+    path = f"/v1/investigations/case-wing/alert-queue/{alert_address_route.HOTLIST}"
+    assert _answer(planted, "alerts.secret-analyst.json", path)[1]["hotlist"] is not None

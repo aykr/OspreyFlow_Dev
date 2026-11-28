@@ -365,6 +365,17 @@ def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
     return plant
 
 
+def _in_hp(old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    """A change inside Scenario HP alone (the first `old` after its heading): another section's table holds the same cells."""
+
+    def plant(data: dict[str, Any]) -> None:
+        start = data["spec_08"].find(SECTION)
+        assert start != -1 and old in data["spec_08"][start:], f"the plant's anchor {old!r} is not in the HP section"
+        data["spec_08"] = data["spec_08"][:start] + data["spec_08"][start:].replace(old, new, 1)
+
+    return plant
+
+
 def _replace(key: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
     def plant(data: dict[str, Any]) -> None:
         assert old in data[key], f"the plant's anchor {old!r} is not in {key}"
@@ -398,7 +409,7 @@ def _drop(key: str, row_id: str) -> Callable[[dict[str, Any]], None]:
 PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], list[str]], str]] = [
     ("a scenario row removed", _without_row("HP4"), scenario_problems, "no scenario HP4"),
     ("a page test case with no scenario row", _without_row("HP9"), scenario_problems, "titled HP9"),
-    ("a row run on the other tree", _replace("spec_08", "| GOV.UK |", "| Default |"), scenario_problems, "GOV.UK tree's"),
+    ("a row run on the other tree", _in_hp("| GOV.UK |", "| Default |"), scenario_problems, "GOV.UK tree's"),
     ("the session sentence left out", _replace("spec_08", "needs no sign-in beyond the session", "needs a session"), scenario_problems, "beyond the session"),
     ("words a source does not hold", _replace("spec_08", 'roles.ts` "Roles, teams and Authors"', 'roles.ts` "Roles, teams and Writers"'), citation_problems, "does not hold"),
     ("the switch left out of spec/02", _replace("spec_02", "OSPREY_PAGES_TREE", "THE_TREE_SETTING"), spec_02_problems, "OSPREY_PAGES_TREE"),
