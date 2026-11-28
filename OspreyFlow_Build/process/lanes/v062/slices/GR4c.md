@@ -24,7 +24,7 @@
    - The other checks stay as they are:
      - a file in `CITED_LINES` that the correction no longer cites stays red;
      - a cited file that the check does not know stays red.
-3. **Red first (rule 15), at the real shape.** Add a case that takes main's real inputs and inserts lines above the add-item route in `app.py`'s text, the shape SE9j's merge produces. It asserts no problem is found.
+3. **Red first (rule 15), at the real shape.** Add a case named `test_a_line_added_above_the_route_leaves_the_citation_holding` (the acceptance command runs it by that id) that takes main's real inputs and inserts lines above the add-item route in `app.py`'s text, the shape SE9j's merge produces. It asserts no problem is found.
    - The case is red on main, failing for the line number reason; give its failing line in your report.
    - It is green after your change.
 4. **The planted faults stay meaningful.** Today's "a cited route line that drifted" case (about line 566) no longer applies to `app.py`. Change it so each red case fails for its own reason, and give each case's red reason in your report:
@@ -46,3 +46,7 @@ Binding: process/CLAUDE.md rules 12 and 15; British English.
 - Ruff.
 
 **Before your final report, run by hand the cheap checks the conductor will run again before the merge.**
+
+## The answer to round 1's question (the conductor, on the owner's standing word, 28 November 2026 about 12:30)
+
+**(a): keep this branch's side of both conflicting hunks**, which are the citation diff's route-by-text line and the scenario test's route-text plants. Take everything else from main, then commit the merge. Main's `app.py:19913` (GG3b) is the line-number dependency this slice removes. Your trial showed the result is identical to your tip, with the acceptance and all 83 checks green and `git apply --check` passing. Repeat those in your report.

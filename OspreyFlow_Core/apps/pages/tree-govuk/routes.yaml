@@ -16,3 +16,4 @@ routes:
   - /cases/boards
   - /alert-queue
   - /cases/search
+  - /cases/document
