@@ -545,7 +545,8 @@ export function openedOf(board: Board, reader: Reader, options: BoardsConduitOpt
     grading_scheme: (options.grading ?? GRADES_5X5X5).scheme,
     grading_grades: options.grading ?? GRADES_5X5X5,
     may_draw: board.created_by === reader.id && reader.rights.includes("draw_on_boards"),
-    may_promote: false,
+    // The promotion routes' own check (`_may_promote`, slice GG4f3): the board's creator, `_PROMOTES`' rights and the case's Author level.
+    may_promote: board.created_by === reader.id && reader.rights.includes("promote_to_dataset") && reader.rights.includes("investigate") && reader.viewerCases?.includes(board.case_id) !== true && reader.editorCases?.includes(board.case_id) !== true,
   };
 }
 
@@ -639,7 +640,9 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
     const failing = ticked.map((id) => byId.get(id)).find((i) => (i?.problems.length ?? 0) > 0);
     if (failing !== undefined) return drawingRefused("check_failed", `${failing.label} cannot be promoted: ${failing.problems[0] ?? ""}`, 422);
     const goingNodes = new Set(ticked.map((id) => byId.get(id)).filter((i) => i?.kind === "node").map((i) => i?.element_id));
-    const goes = sheetItems.filter((i) => (i.kind === "node" ? ticked.includes(i.item_id) : goingNodes.has(i.source ?? "") && goingNodes.has(i.target ?? "")));
+    // A link, picture or match decision goes when both its ends go or are already in the dataset (a loaded item).
+    const inDataset = (id: string): boolean => goingNodes.has(id) || options.items.some((i) => i.id === id && i.drawn === undefined);
+    const goes = sheetItems.filter((i) => (i.kind === "node" ? ticked.includes(i.item_id) : inDataset(i.source ?? "") && inDataset(i.target ?? "")));
     if (goes.length === 0) return drawingRefused("nothing_goes", "Nothing ticked can be promoted: see what was left out and why.", 422);
     const top = MARKINGS[Math.max(...goes.map((i) => MARKINGS.indexOf(i.marking as Marking)))] as Marking;
     if (options.deploymentTop !== undefined && MARKINGS.indexOf(top) > MARKINGS.indexOf(options.deploymentTop)) {
