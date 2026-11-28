@@ -45,7 +45,7 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
       await page.locator("#studio-help > summary").focus();
       await page.keyboard.press("Enter");
       await expect(page.locator("#studio-help")).toHaveAttribute("open", "");
-      await page.getByRole("link", { name: "5 Releases" }).focus();
+      await page.getByRole("link", { name: "4 Runs" }).focus();
       await page.keyboard.press("Enter");
       await page.waitForURL(`${base}/?investigation=${CASE_ID}&from=case&view=ingest`);
     });

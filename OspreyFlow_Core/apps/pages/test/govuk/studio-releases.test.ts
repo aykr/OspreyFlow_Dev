@@ -125,7 +125,7 @@ describe("Releases: the page (Scenario S, Releases)", () => {
     const text = textOf(res.text);
     expect(text).toContain("The release has 3 files. 2 published pipeline(s) are marked above what you may view, so they are not in it.");
     expect(res.text).toMatch(/<p class="govuk-body" role="status">The release has 3 files\./);
-    expect(res.text).toMatch(/<table class="govuk-table">\s*<caption class="govuk-table__caption[^"]*">The release&#39;s files<\/caption>/);
+    expect(res.text).toMatch(/<table class="govuk-table">\s*<caption class="govuk-table__caption[^"]*">The release's files<\/caption>/);
     expect(res.text).toMatch(/<div class="govuk-inset-text">To keep the files as a folder, run: /);
     for (const path of Object.keys(EXPORT_FILES)) expect(text).toContain(path);
     expect(text).toContain(`To keep the files as a folder, run: ospreyflow release export ${DATASET} --name wing-release --release-version 2 --out <folder>`);
@@ -368,7 +368,7 @@ describe("Releases: rights and anti-forgery on every route (rules 3 and 4)", () 
   it("SR11: without Edit domain model and Edit pipelines the folder is not read, checked or imported, the Conduit is not asked, and the words say why", async () => {
     const w = await make(person({ rights: ["publish_pipelines"] }));
     const page = await w.get(PAGE);
-    expect(page.text).toMatch(/<input type="file"[^>]*disabled/);
+    expect(page.text).toMatch(/<input [^>]*type="file"[^>]*disabled/);
     expect(textOf(page.text)).toContain("Importing needs Edit domain model and Edit pipelines.");
     const up = await upload(w);
     expect(up.status).toBe(403);
@@ -568,7 +568,7 @@ describe("Releases: words and the page's shape", () => {
     const res = await w.get(PAGE);
     expect(res.text).toMatch(/<form method="post" action="\/studio\/releases" enctype="multipart\/form-data">/);
     expect(res.text).toMatch(/<input type="hidden" name="_csrf" value="[^"]+">\s*<input type="hidden" name="case"/);
-    expect(res.text).toMatch(/<label class="govuk-label" for="release-folder">The release&#39;s folder<\/label>\s*<input class="govuk-file-upload" id="release-folder" type="file" name="folder" multiple webkitdirectory>/);
+    expect(res.text).toMatch(/<label class="govuk-label" for="release-folder">The release's folder<\/label>\s*<input class="govuk-file-upload" id="release-folder" type="file" name="folder" multiple webkitdirectory>/);
     expect(res.text).toMatch(/<button\b[^>]*>\s*Read the folder\s*<\/button>/);
   });
 });
@@ -622,7 +622,10 @@ describe("Releases on the GOV.UK tree: what that tree adds", () => {
     const res = await w.get(PAGE);
     expect(res.text).toMatch(/<html lang="en-GB" data-tree="govuk">/);
     expect(res.text).toContain("<title>Ingest Studio · Releases · OspreyFlow</title>");
-    expect(res.text).not.toMatch(/class="(?:btn|caption|label|input|tabs)\b/);
+    // The layout's own header (its sign-out) is stream Q's; the page itself, in `main`, has no Default class.
+    const main = /<main id="main"[^>]*>([\s\S]*)<\/main>/.exec(res.text)?.[1] ?? "";
+    expect(main).toContain("Export");
+    expect(main).not.toMatch(/class="(?:btn|caption|label|input|tabs)\b/);
     for (const control of res.text.match(/<(?:select|input(?![^>]*type="hidden"))\b[^>]*>/g) ?? []) {
       const id = /id="([^"]+)"/.exec(control)?.[1];
       expect(id, control).toBeDefined();

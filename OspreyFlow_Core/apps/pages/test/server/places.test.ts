@@ -112,8 +112,8 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
       ["2 Sources", WORKSPACE, false],
       ["3 Pipelines", WORKSPACE, false],
       ["4 Runs", WORKSPACE, false],
-      // Releases is a page of the Default tree only today (GS3 brings its GOV.UK twin), so on a GOV.UK app it is the workspace's.
-      ["5 Releases", WORKSPACE, false],
+      // Releases serves both trees since GS3.
+      ["5 Releases", `/studio/releases?case=${CASE_ID}`, false],
     ]);
 
     // With no Model page in the GOV.UK tree, the tab goes to the workspace and asks it to open on Model: there only.

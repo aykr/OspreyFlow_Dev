@@ -171,14 +171,15 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(said.text).not.toContain("studio-proposals-reminder");
   });
 
-  it("SF6: the five places are links in order, the open one marked; on the GOV.UK tree each goes to the workspace's Studio until its own GOV.UK page exists", async () => {
+  it("SF6: the five places are links in order, the open one marked; on the GOV.UK tree a place goes to its GOV.UK page (Releases, since GS3) and the others to the workspace's Studio", async () => {
     const w = await make();
     const res = await w.get(`/studio?case=${CASE_ID}&name=typed-text`);
     const tabs = tabsOf(res.text);
     expect(tabs.map((t) => t.label)).toEqual(["1 Model", "2 Sources", "3 Pipelines", "4 Runs", "5 Releases"]);
-    // No GOV.UK page of a place exists yet, so no tab points at a `/studio/…` path this tree does not serve.
+    // Releases is a GOV.UK page (slice GS3); the other places are not yet, so no tab points at a `/studio/…` path this tree does
+    // not serve.
+    expect(tabs.map((t) => t.href)).toEqual([WORKSPACE, WORKSPACE, WORKSPACE, WORKSPACE, `/studio/releases?case=${CASE_ID}`]);
     for (const tab of tabs) {
-      expect(tab.href, tab.label).toBe(WORKSPACE);
       expect(tab.attrs).toContain('class="govuk-link"');
       expect(tab.attrs).not.toContain("tabindex");
       expect(tab.attrs).not.toContain("typed-text");
@@ -190,28 +191,28 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(tabs.some((t) => t.attrs.includes("aria-current"))).toBe(false);
     expect(textOf(res.text)).toContain("Choose a place to work in: Model, Sources, Pipelines, Runs or Releases.");
     // And the paths the Default tree serves are not this tree's: they answer as paths nothing serves.
-    for (const path of ["/studio/model", "/studio/releases", "/studio/dataset-map"]) {
+    for (const path of ["/studio/model", "/studio/dataset-map"]) {
       expect((await w.get(`${path}?case=${CASE_ID}`)).status, path).toBe(404);
     }
   });
 
   it("SF6: a place that is a GOV.UK page (a throw-away one here) is its tab, marked when open", async () => {
-    const releasesFixture: PageModule = {
-      id: "studio-releases",
-      path: "/_fixture/govuk-releases",
+    const runsFixture: PageModule = {
+      id: "studio-runs",
+      path: "/_fixture/govuk-runs",
       methods: ["GET"],
       trees: ["govuk"],
-      place: { area: "studio", id: "releases" },
+      place: { area: "studio", id: "runs" },
       handler: async (req, res) => {
-        const frame = await loadFrame(req, res, { path: "/_fixture/govuk-releases", place: "releases", caseId: one(req.query["case"]) });
+        const frame = await loadFrame(req, res, { path: "/_fixture/govuk-runs", place: "runs", caseId: one(req.query["case"]) });
         if (frame === "sent") return;
         res.render("studio/index", context(req, frame, { title: "Ingest Studio" }));
       },
     };
-    const w = await make(person(), { pages: [...PAGES, releasesFixture] });
-    const tabs = tabsOf((await w.get(`/_fixture/govuk-releases?case=${CASE_ID}`)).text);
-    expect(tabs[4]?.href).toBe(`/_fixture/govuk-releases?case=${CASE_ID}`);
-    expect(tabs[4]?.attrs).toContain('aria-current="page"');
+    const w = await make(person(), { pages: [...PAGES, runsFixture] });
+    const tabs = tabsOf((await w.get(`/_fixture/govuk-runs?case=${CASE_ID}`)).text);
+    expect(tabs[3]?.href).toBe(`/_fixture/govuk-runs?case=${CASE_ID}`);
+    expect(tabs[3]?.attrs).toContain('aria-current="page"');
     expect(tabs.filter((t) => t.attrs.includes("aria-current"))).toHaveLength(1);
   });
 

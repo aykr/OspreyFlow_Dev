@@ -744,6 +744,8 @@ export const studioReleases: PageModule = {
   path: "/studio/releases",
   methods: ["GET", "POST"],
   upload: true,
+  // Both trees (slice GS3): one handler, so one set of reads, writes and refusals; each tree draws `studio/releases` itself.
+  trees: ["default", "govuk"],
   place: { area: "studio", id: "releases" },
   handler: async (req, res) => {
     if (req.method === "POST") await releasesPost(req, res);

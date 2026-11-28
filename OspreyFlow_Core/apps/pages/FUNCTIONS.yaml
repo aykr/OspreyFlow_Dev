@@ -177,7 +177,7 @@ functions:
     where: "apps/workspace/src/ingest/releases/"
     slice: "IS5a"
     scenario: "SR1, SR2, SR3, SR4, SR5, SR6, SR7, SR8, SR9, SR10, SR11, SR12, SR13, SR14, SR15, SR16, SK1, SK2, SK3, SK4, SO1, SO2, SO3"
-    route: ""
+    route: "/studio/releases"
     status: "planned"
   # Plain shared code with no screen. A whole-function line in PARITY_EXCEPTIONS.yaml.
   - id: studio-api-helpers
