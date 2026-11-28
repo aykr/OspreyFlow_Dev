@@ -17,7 +17,8 @@ and stopped at its extraction call.
 
 **No live model, no store.** The release command's cases run it against stand-ins for the gateway
 and for Ollama, which answers with another manifest, a model held partly on the CPU, or no loaded
-model, and each is refused with nothing written.
+model, and each is refused with nothing written. What a record says of the checkout it measured is
+read from real git, in a checkout of the test's own.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -74,6 +75,7 @@ PEOPLE = ["Dana MERCER", "Callum PRICE", "Susan OKAFOR"]
 DIFF = BUILD / "process" / "lanes" / "v062" / "CO3G_CI_MODEL.diff"
 CI_YML = CORE.parent / ".github" / "workflows" / "ci.yml"
 LITELLM_CONFIG = CORE / "deploy" / "compose" / "litellm_config.yaml"
+RL2 = BUILD / "process" / "lanes" / "v062" / "slices" / "RL2.md"
 
 
 def _ci_model() -> tuple[str, str]:
@@ -511,9 +513,10 @@ async def _record(
 @pytest.fixture
 def routed_release_model(monkeypatch: pytest.MonkeyPatch) -> None:
     """The deployment's gateway routes its own model; the developer file the stand-in reads does
-    not, so this adds the route to what the stand-in serves."""
+    not, so this adds the route of each model a deployment may choose to what the stand-in serves."""
     routes = _routes()
-    routes[RELEASE_MODEL] = {}
+    for model in EXTRACTION_MODELS:
+        routes.setdefault(model, {})
     monkeypatch.setattr(sys.modules[__name__], "_routes", lambda: routes)
 
 
@@ -604,7 +607,165 @@ async def test_a_release_record_already_there_is_never_written_over(
 
 
 def test_rl2s_brief_notes_give_the_release_command() -> None:
-    text = (BUILD / "process" / "lanes" / "v062" / "slices" / "RL2.md").read_text(encoding="utf-8")
+    text = RL2.read_text(encoding="utf-8")
     assert "python -m tests.golden.release_evidence" in text
     assert "--model" in text and "--ollama-url" in text and "--out" in text
     assert "golden-set-deployment-model" in text
+
+
+# --- what the record says of the checkout it measured --------------------------------------------
+
+#: The paths, in the stand-in checkout, of the two files its commits hold.
+TRACKED = ("OspreyFlow_Core/tracked.txt", "OspreyFlow_Build/tests/golden/tracked.txt")
+
+
+def _git_in(folder: Path, *arguments: str) -> str:
+    identity = ("-c", "user.name=stand-in", "-c", "user.email=stand-in@example.invalid")
+    done = subprocess.run(  # noqa: S603
+        ["git", "-C", str(folder), *identity, *arguments],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return done.stdout.strip()
+
+
+@pytest.fixture
+def checkout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """A checkout of the shape the command measures: a repository of its own with `OspreyFlow_Core`
+    and the command's folder, two commits, nothing uncommitted. The command asks git from its own
+    folder, so that folder is pointed here, and the git it runs is real. No setting of the person
+    running the test reaches it."""
+    from tests.golden import release_evidence
+
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    root = tmp_path / "checkout"
+    for name in TRACKED:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+    _git_in(root, "init", "--quiet")
+    for version in ("first", "second"):
+        for name in TRACKED:
+            (root / name).write_text(f"{version}\n", encoding="utf-8")
+        _git_in(root, "add", "--all")
+        _git_in(root, "commit", "--quiet", "-m", version)
+    monkeypatch.setattr(release_evidence, "_HERE", root / "OspreyFlow_Build" / "tests" / "golden")
+    return root
+
+
+def _untracked(root: Path) -> None:
+    (root / "OspreyFlow_Core" / "new.py").write_text("new\n", encoding="utf-8")
+
+
+def _modified(root: Path) -> None:
+    (root / TRACKED[0]).write_text("edited\n", encoding="utf-8")
+
+
+def _staged(root: Path) -> None:
+    _modified(root)
+    _git_in(root, "add", TRACKED[0])
+
+
+def _deleted(root: Path) -> None:
+    (root / TRACKED[1]).unlink()
+
+
+def _untracked_and_told_not_to_list_it(root: Path) -> None:
+    _git_in(root, "config", "status.showUntrackedFiles", "no")
+    _untracked(root)
+
+
+@pytest.mark.parametrize(
+    ("change", "clean"),
+    [
+        (None, True),
+        (_untracked, False),
+        (_modified, False),
+        (_staged, False),
+        (_deleted, False),
+        (_untracked_and_told_not_to_list_it, False),
+    ],
+    ids=["clean", "untracked", "modified", "staged", "deleted", "untracked-hidden-by-config"],
+)
+async def test_the_release_record_names_the_commit_and_says_whether_the_tree_was_clean(
+    monkeypatch: pytest.MonkeyPatch,
+    routed_release_model: None,
+    gateway: Gateway,
+    tmp_path: Path,
+    checkout: Path,
+    change: Callable[[Path], None] | None,
+    clean: bool,
+) -> None:
+    if change is not None:
+        change(checkout)
+    out = tmp_path / "records" / "golden.json"
+    says = OllamaSays(digest=_full(EXTRACTION_MODELS[RELEASE_MODEL]))
+    await _record(monkeypatch, gateway, out, says)
+
+    record = json.loads(out.read_text(encoding="utf-8"))
+    assert record["commit"] == _git_in(checkout, "rev-parse", "HEAD")
+    assert record["tree_clean"] is clean
+
+
+def _documented_out(model: str, *, home: Path, run_from: Path) -> Path:
+    """The `--out` RL2's command gives for `model`, read from its notes and taken as a shell would
+    take it: `~` is the home folder, and anything relative is relative to the folder the notes run
+    the command from."""
+    section = RL2.read_text(encoding="utf-8").split("\n## Release evidence", 1)[1]
+    section = section.split("\n## ", 1)[0]
+    assert "**The command**, from `OspreyFlow_Core`:" in section
+    given = re.findall(r'^ +--out (\S+)<model, ":" as "-">\.json$', section, re.MULTILINE)
+    assert len(given) == 1, given
+    path = f"{given[0]}{model.replace(':', '-')}.json"
+    return home / path[2:] if path.startswith("~/") else run_from / path
+
+
+async def test_the_documented_command_gives_a_record_that_counts_for_each_deployment_model(
+    monkeypatch: pytest.MonkeyPatch,
+    routed_release_model: None,
+    gateway: Gateway,
+    tmp_path: Path,
+    checkout: Path,
+) -> None:
+    """One run after another in one checkout, with nothing committed or moved between them: no
+    record may leave the tree such that the next one's `tree_clean` is false."""
+    assert len(EXTRACTION_MODELS) > 1
+    run_from = checkout / "OspreyFlow_Core"
+    monkeypatch.chdir(run_from)
+    clean: dict[str, bool] = {}
+    for model, manifest in EXTRACTION_MODELS.items():
+        out = _documented_out(model, home=tmp_path / "home", run_from=run_from)
+        await _record(monkeypatch, gateway, out, OllamaSays(digest=_full(manifest)), model)
+        clean[model] = json.loads(out.read_text(encoding="utf-8"))["tree_clean"]
+    assert clean == dict.fromkeys(EXTRACTION_MODELS, True)
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        "../OspreyFlow_Build/process/lanes/v062/release_evidence/golden.json",
+        "golden.json",
+        "{checkout}/golden.json",
+    ],
+    ids=["relative-records-folder", "relative", "absolute"],
+)
+async def test_a_record_inside_the_checkout_it_measures_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+    routed_release_model: None,
+    gateway: Gateway,
+    checkout: Path,
+    given: str,
+) -> None:
+    """Written there, it would be an uncommitted file to the next model's run. The path is given
+    as the command line gives it: relative to the folder it is run from, or absolute."""
+    from tests.golden import release_evidence
+
+    monkeypatch.chdir(checkout / "OspreyFlow_Core")
+    out = Path(given.format(checkout=checkout))
+    says = OllamaSays(digest=_full(EXTRACTION_MODELS[RELEASE_MODEL]))
+    with pytest.raises(release_evidence.EvidenceRefused, match="inside the checkout"):
+        await _record(monkeypatch, gateway, out, says)
+    assert not out.exists() and gateway.asked == []
+    assert _git_in(checkout, "status", "--porcelain", "--untracked-files=all") == ""
