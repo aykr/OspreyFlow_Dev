@@ -699,6 +699,35 @@ reasoning, are recorded as out of scope for v1, not deleted from here.
 
 **Where this scenario differs from its brief, for the conductor.** The brief's AX10 put the rights read before the section's reads; the shared conventions of the 28 November drafts (convention 2) put the frame's reads after the page has decided, so a refused section asks nothing more. This scenario follows the convention.
 
+## Scenario OP — Admin › Operations (slices AD3l and AD3m, GOV.UK tree)
+
+**Status: written first, and there is no React-first proof** (28 November 2026, slice AD3l; the owner's rulings D295 and D297, and his answer O-A5 (a) of 28 November 2026). The React section (`apps/workspace/src/admin/sections/Operations.tsx`, with `apps/workspace/src/admin/OperationsFigures.tsx` and `apps/workspace/src/admin/Schedules.tsx`) has no scenario of its own, so each row is read from it, from the Conduit's routes and from the decision log, and `apps/pages/test/govuk/admin-operations.test.ts` (vitest, the real service started for the GOV.UK tree, the real page list, a fixture Conduit that refuses what the real routes refuse) is the proof. **Every row runs on the GOV.UK tree.**
+
+**What the page is.** The Operations section of the Admin page, `/admin?section=operations`, read-only in this slice, in the React section's order and headings: what ages and when, and the promotions waiting for review; runs and what they cost over a window chosen by a `GET` form (today, the last 7 days, the last 30 days, kept in the address as `days=1`, `7` or `30`), with the scheduler's health, external triggers, budget alerts and run quotas; then every scheduled pipeline, each with a link to its runs (`&schedule=<id>`). Who sent a promotion and who owns a schedule are left out for 0.7.0, as "who made it" is. A schedule's runs are at most the latest 50, which the route cuts and does not say; **the page says so whenever it draws 50**, and never cuts or counts itself.
+
+**Who may see it.** Only holders of the right to operate schedules; the Conduit decides on every read, as the person, and the page filters nothing after the answer. A refusal on any read is **a 404 with the very same page as a path nothing serves**, and nothing more is asked. A count the reader may not see is said as withheld, never as a number.
+
+**Works with scripts off.** The window is a `GET` form with radios and a *Show* button, and each schedule's runs are a link; no script but the data block, no handler, no inline style.
+
+`tests/glass_trees/test_govuk_admin_operations_scenario.py` holds this table, the page test, the `admin` row's ids and the section table in step. The keyboard case is `apps/pages/test/govuk/keyboard/admin-operations.spec.ts`.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| OP1 | The section draws what ages and when, then a table of the promotions waiting for review (Load, Into, Sent, Waiting) with an overdue one marked Overdue; no person is named; while promotions are not recorded it says none can wait. | `apps/workspace/src/admin/sections/Operations.tsx` "Promotions waiting for review"; `process/lanes/v062/RULINGS.md` "left out for 0.7.0" | `admin-operations.test.ts` | GOV.UK |
+| OP2 | A person without the right to operate schedules: the ageing read is refused, the answer is the 404 page, and nothing else is asked. | `services/api/app.py` "Operations' ageing (O3)" | `admin-operations.test.ts` | GOV.UK |
+| OP3 | The runs read refused after the ageing was served: the 404 page, and no part of the section drawn. | `services/api/app.py` "The reader's unit's alone unless they administer the system" | `admin-operations.test.ts` | GOV.UK |
+| OP4 | The schedules read, or one schedule's runs read, refused: the 404 page. | `services/api/app.py` "Every scheduled recipe across the deployment" | `admin-operations.test.ts` | GOV.UK |
+| OP5 | `days=7`, then `days=30`: one `GET /v1/admin/operations/runs?days=7`, then one with `days=30`, and the radio of the window shown is checked; with no `days`, the last 7 days. | `apps/workspace/src/admin/OperationsFigures.tsx` "the last 30 days" | `admin-operations.test.ts` | GOV.UK |
+| OP6 | `days` that is not 1, 7 or 30 (45, x, empty, given twice), or a `schedule` that is not one plain id: the 404 page, and nothing is asked. | `apps/pages/server/cases.ts` "One page with the case in its query" | `admin-operations.test.ts` | GOV.UK |
+| OP7 | A schedule's runs, 50 returned: the 50, in the order sent, and the sentence "The latest runs are shown, up to 50; older runs are not listed here." | `services/api/recipe_runs.py` "limit: int = 50"; `spec/03_CONDUIT_MIDDLEWARE.md` "Never return a partial result silently." | `admin-operations.test.ts` | GOV.UK |
+| OP8 | 49 returned: no such sentence. | `services/api/recipe_runs.py` "limit: int = 50" | `admin-operations.test.ts` | GOV.UK |
+| OP9 | A run or a day whose counts are withheld says "withheld" and the reason, never a number, and the runs' page says once that some counts are withheld. | `packages/glass-shared/src/admin/operationsWords.ts` "counts withheld" | `admin-operations.test.ts` | GOV.UK |
+| OP10 | One render asks the ageing, the runs and the schedules once each, in that order, then the side navigation's rights; a schedule's runs ask the schedules, then its runs. | `apps/workspace/src/admin/Schedules.tsx` "Every scheduled pipeline in this deployment." | `admin-operations.test.ts` | GOV.UK |
+| OP11 | No form but the window's `GET` form and the layout's sign-out; no write control. | `spec/06_DECISIONS.md` "lists as tables and actions as links" | `admin-operations.test.ts` | GOV.UK |
+| OP12 | By keyboard and with scripts off, the window's form and each schedule's runs link work. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-operations.test.ts`, `keyboard/admin-operations.spec.ts` | GOV.UK |
+
+**What each is read from.** A row's words are in the file it names. A row that says "none" is a duty of the page with no counterpart in a source, and says why.
+
 ## Scenario C — Operation Ledger, preventive AML (ADR-109) — PROPOSED, recording what is proven
 
 **Status: proposed, not owner-ruled.** Scenarios A and B are the owner's definition of done. ADR-109
