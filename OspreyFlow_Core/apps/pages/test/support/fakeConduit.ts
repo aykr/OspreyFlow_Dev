@@ -45,6 +45,7 @@ import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } fro
 import type { AddressInfo } from "node:net";
 
 import { answerLoadRules } from "../govuk/loadRulesConduit.js";
+import { answerPublish } from "../govuk/publishConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -357,6 +358,22 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
         method,
         caseId: decodeURIComponent(found[1] as string),
         recipeId: decodeURIComponent(found[2] as string),
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)(?:\/(publish|run))?$/.exec(path);
+    // A pipeline's draft read, its deploy and its run, in the real routes' order (slice IS5e1).
+    if (
+      found &&
+      answerPublish(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        action: found[3] ?? "",
         body,
         person,
         has,
