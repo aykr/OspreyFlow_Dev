@@ -71,7 +71,8 @@ test.describe("the boards page with scripts", () => {
       await expect(page.getByRole("banner")).toHaveCount(1);
       await expect(page.getByRole("main")).toHaveCount(1);
       const drawn = page.getByRole("table", { name: "Drawn items on this board" });
-      await expect(drawn.getByRole("columnheader")).toHaveText(["Item", "Type", "Marking", "Grading"]);
+      // Since GG4f1, whether each is watched.
+      await expect(drawn.getByRole("columnheader")).toHaveText(["Item", "Type", "Marking", "Grading", "Watched"]);
       await expect(page.getByRole("table", { name: "Links on this board" }).getByRole("columnheader")).toHaveText(["Link", "Type", "From", "To", "Drawn or loaded", "Marking", "Grading"]);
       await expect(drawn.getByRole("rowheader")).toHaveText([/^Tall man\s*Drawn, not loaded$/]);
       const loaded = page.getByRole("table", { name: "Loaded items on this board" });
@@ -229,6 +230,22 @@ test.describe("the boards page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert")).toContainText("Tall man withdrawn, with 1 link drawn to it (Boards at night). It is kept in the audit.");
       await expect(page.getByRole("table", { name: "Drawn items on this board" })).toHaveCount(0);
+    }, DRAWS);
+  });
+
+  // Slice GG4f1 (scenario BD60; rule 13): a decision of Looks like a loaded item, by keyboard alone, from its link to the board that says it.
+  test("BK11: Same is decided by keyboard: its link asks first, Enter on the button keeps the link, and the board says so", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, QUAY_PATH);
+      await expect(page.getByText("Tall man looks like Tom Mann (a name alike, 80%)")).toBeVisible();
+      await tabTo(page, page.getByRole("link", { name: "Same: Tall man is Tom Mann" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tall man is Tom Mann?");
+      await tabTo(page, page.getByRole("button", { name: "Yes, they are the same" }));
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=k-quay$`));
+      await expect(page.getByRole("alert")).toContainText("Kept: Tall man is Tom Mann. Nothing is merged.");
+      await expect(page.getByText("Nothing drawn here looks like a loaded item.")).toBeVisible();
     }, DRAWS);
   });
 });

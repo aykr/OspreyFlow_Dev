@@ -35,6 +35,8 @@ const assertion = (item: string, label: string): NonNullable<Item["drawn"]> => (
 const ITEMS: Item[] = [
   { id: "k-vessel", type: "Vessel", properties: { name: "Evening Tide" }, marking: "OFFICIAL" },
   { id: "k-tall", type: "Person", properties: {}, marking: "OFFICIAL", drawn: assertion("i-k-tall", "Tall man") },
+  // On no board: a loaded item the matcher finds alike (slice GG4f1), in no table.
+  { id: "k-mann", type: "Person", properties: { given_names: "Tom", family_name: "Mann" }, marking: "OFFICIAL" },
 ];
 const LINKS: Link[] = [{ id: "k-boards", type: "BOARDS", source: "k-tall", target: "k-vessel", marking: "OFFICIAL", drawn: assertion("i-k-boards", "Boards at night") }];
 const BOARDS: Board[] = [
@@ -67,6 +69,7 @@ export async function withBoards(assets: Assets, run: (base: string) => Promise<
     boards: BOARDS,
     items: ITEMS,
     links: LINKS,
+    matches: [{ drawn: "k-tall", loaded: "k-mann", score: 0.8, why: "a name alike" }],
   });
   const cases = await casesConduit({
     readers: [{ token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "author" } }],

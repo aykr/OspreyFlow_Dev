@@ -102,4 +102,16 @@ test.describe("the boards page with scripts switched off", () => {
       await expect(page.getByRole("alert")).toContainText("Harbour Lines Ltd withdrawn. It is kept in the audit.");
     }, DRAWS);
   });
+
+  test("BO5: Not the same is decided by its link and its form with no script (slice GG4f1, BD60)", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, QUAY_PATH);
+      await page.getByRole("link", { name: "Not the same: Tall man and Tom Mann" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tall man and Tom Mann are not the same?");
+      await page.getByRole("button", { name: "Yes, keep them apart" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Kept apart: Tall man and Tom Mann are not the same.");
+    }, DRAWS);
+  });
 });
