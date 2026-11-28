@@ -15,6 +15,10 @@ that is not its own, and a model `deploy/compose/litellm_config.yaml` (the file 
 no route for. The end-to-end exit criterion needs ArcadeDB, so it is called with its stores stood in
 and stopped at its extraction call.
 
+**The bound on CI's route is only a bound if the gateway sends it on.** The stand-in does not read
+it, and cannot show that. `gateway_cap_capture.json` is what the LiteLLM release CI runs sent a
+stand-in engine (`measure_gateway_cap.py`), and a case here holds it to the gateway CI names.
+
 **No live model, no store.** The release command's cases run it against stand-ins for the gateway
 and for Ollama, which answers with another manifest, a model held partly on the CPU, or no loaded
 model, and each is refused with nothing written. What a record says of the checkout it measured is
@@ -76,6 +80,7 @@ DIFF = BUILD / "process" / "lanes" / "v062" / "CO3G_CI_MODEL.diff"
 CI_YML = CORE.parent / ".github" / "workflows" / "ci.yml"
 LITELLM_CONFIG = CORE / "deploy" / "compose" / "litellm_config.yaml"
 RL2 = BUILD / "process" / "lanes" / "v062" / "slices" / "RL2.md"
+CAPTURE = Path(__file__).with_name("gateway_cap_capture.json")
 
 
 def _ci_model() -> tuple[str, str]:
@@ -379,6 +384,157 @@ def test_the_gateway_routes_cis_model_and_bounds_its_answer() -> None:
         "model": f"ollama_chat/{CONFORMANCE_MODEL}",
         "api_base": "http://ollama:11434",
     }
+
+
+# --- the bound reaches the engine through the gateway CI runs -------------------------------------
+
+
+def _gateway_release(workflow: dict[str, Any]) -> tuple[str, str]:
+    """What CI's job runs as its gateway, as the capture names it: the publisher's image by digest;
+    or, where the job builds OspreyFlow's own image from `deploy/litellm` (PL13b's CI patch), the
+    LiteLLM release that Dockerfile installs."""
+    steps = workflow["jobs"]["conformance-model"]["steps"]
+    runs = "\n".join(str(step.get("run", "")) for step in steps)
+    images = set(re.findall(r"ghcr\.io/berriai/litellm@sha256:[0-9a-f]{64}", runs))
+    if images:
+        assert len(images) == 1, images
+        return "gateway_image", images.pop()
+    assert "OspreyFlow_Core/deploy/litellm" in runs, "the job runs no gateway this test knows"
+    dockerfile = (CORE / "deploy" / "litellm" / "Dockerfile").read_text(encoding="utf-8")
+    versions = set(re.findall(r'"litellm\[[^\]]*\]==([0-9.]+)"', dockerfile))
+    assert len(versions) == 1, versions
+    return "litellm_version", versions.pop()
+
+
+def _capture() -> dict[str, Any]:
+    assert CAPTURE.is_file(), (
+        "nothing shows what CI's gateway sends its engine: capture it from that gateway's own "
+        "release with tests.conformance.model_port.measure_gateway_cap"
+    )
+    return json.loads(CAPTURE.read_text(encoding="utf-8"))
+
+
+def _cap_faults(
+    capture: dict[str, Any], release: tuple[str, str], routes: dict[str, dict[str, Any]]
+) -> list[str]:
+    """Why `capture` does not show that the bound on CI's route reaches the engine, through the
+    gateway CI runs today, from the config it mounts today. Empty when it does."""
+    name, _ = _ci_model()
+    faults = []
+    kind, value = release
+    if capture[kind] != value:
+        faults.append(f"CI runs another gateway than the one captured: {value}")
+    for model in (name, CONFORMANCE_MODEL):
+        if capture["routes"][model] != routes[model]:
+            faults.append(f"{model}: the route is not the one captured")
+        call = capture["calls"][model]
+        sent, received = call["client_sent"], call["engine_received"]
+        if {"max_tokens", "max_completion_tokens"} & set(sent):
+            faults.append(f"{model}: the client bounded the answer, so the route's bound is unseen")
+        if received["model"] != model:
+            faults.append(f"{model}: the engine was asked for {received['model']}")
+        if received.get("format") != sent["response_format"]["json_schema"]["schema"]:
+            faults.append(f"{model}: the engine did not receive the client's schema")
+    bound = routes[name].get("max_tokens")
+    if capture["calls"][name]["engine_received"]["options"].get("num_predict") != bound:
+        faults.append(f"{name}: the engine did not receive num_predict {bound}")
+    # The control: the same gateway, a route with no bound. A capture that showed a bound here too
+    # would not show that CI's comes from its route.
+    if "num_predict" in capture["calls"][CONFORMANCE_MODEL]["engine_received"]["options"]:
+        faults.append(f"{CONFORMANCE_MODEL}: a route with no bound sent the engine one")
+    if capture["cut_answer"] != {
+        "model": name,
+        "engine_requests": 3,
+        "client_error": "ExtractionFailedError",
+    }:
+        faults.append(f"{name}: a cut answer was not asked for again and then refused")
+    return faults
+
+
+async def test_the_bound_reaches_the_engine_through_the_gateway_release_ci_runs(
+    tmp_path: Path,
+) -> None:
+    """The route's `max_tokens` bounds nothing unless the gateway CI runs sends it on. The capture
+    is of that gateway's own release, run with the config CI mounts and asked by the product's
+    client, with a stand-in engine recording what arrived (`measure_gateway_cap.py`). It is held to
+    what CI runs, to the routes and to what the client sends today: move any of them and it is
+    captured again."""
+    import httpx
+
+    from adapters.model_litellm.client import LiteLLMClient, LiteLLMConfig
+
+    changed, _ = _workflows(tmp_path)
+    capture = _capture()
+    assert _cap_faults(capture, _gateway_release(changed), _routes()) == []
+
+    sent: list[dict[str, Any]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        content = json.dumps({"persons_mentioned": PEOPLE})
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+    client = LiteLLMClient(LiteLLMConfig(), transport=httpx.MockTransport(answer))
+    try:
+        for model, call in capture["calls"].items():
+            recorded = call["client_sent"]
+            await client.extract_json(
+                model=model,
+                text=recorded["messages"][0]["content"],
+                response_schema=recorded["response_format"]["json_schema"]["schema"],
+            )
+            assert sent[-1] == recorded, "the client sends something other than what was captured"
+    finally:
+        await client.aclose()
+
+
+def _planted(
+    capture: dict[str, Any], path: tuple[str, ...], value: Any = None, *, remove: bool = False
+) -> dict[str, Any]:
+    document = json.loads(json.dumps(capture))
+    holder = document
+    for key in path[:-1]:
+        holder = holder[key]
+    if remove:
+        del holder[path[-1]]
+    else:
+        holder[path[-1]] = value
+    return document
+
+
+def test_a_capture_that_does_not_show_the_bound_is_flagged(tmp_path: Path) -> None:
+    name, _ = _ci_model()
+    changed, _unused = _workflows(tmp_path)
+    capture, release, routes = _capture(), _gateway_release(changed), _routes()
+    engine = ("calls", name, "engine_received")
+    control = ("calls", CONFORMANCE_MODEL, "engine_received", "options", "num_predict")
+    plants = {
+        "did not receive num_predict": _planted(
+            capture, (*engine, "options", "num_predict"), remove=True
+        ),
+        "a route with no bound sent": _planted(capture, control, 128),
+        "the client bounded": _planted(capture, ("calls", name, "client_sent", "max_tokens"), 9),
+        "did not receive the client's schema": _planted(capture, (*engine, "format"), "json"),
+        "not asked for again": _planted(capture, ("cut_answer", "engine_requests"), 1),
+    }
+    for words, planted in plants.items():
+        found = _cap_faults(planted, release, routes)
+        assert any(words in fault for fault in found), (words, found)
+
+    moved = {**routes, name: {**routes[name], "max_tokens": 512}}
+    found = _cap_faults(capture, release, moved)
+    assert any("not the one captured" in fault for fault in found), found
+
+    # A moved gateway pin, planted where CI names it: in the job's own `docker run` line.
+    moved_workflow = json.loads(json.dumps(changed, default=str))
+    for step in moved_workflow["jobs"]["conformance-model"]["steps"]:
+        if "run" in step:
+            step["run"] = re.sub(r"(litellm@sha256:)[0-9a-f]{64}", r"\g<1>" + "f" * 64, step["run"])
+    if release[0] == "gateway_image":
+        found = _cap_faults(capture, _gateway_release(moved_workflow), routes)
+        assert any("another gateway" in fault for fault in found), found
+    found = _cap_faults(capture, ("litellm_version", "0.0.0"), routes)
+    assert any("another gateway" in fault for fault in found), found
 
 
 # --- the owner's diff ----------------------------------------------------------------------------
