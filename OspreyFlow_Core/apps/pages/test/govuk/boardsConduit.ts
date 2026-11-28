@@ -42,6 +42,12 @@
  *    a loaded node the reader may see (404 `item_not_found` for either), then the stricter marking of the two (`check_marking`), writing
  *    one link that is not drawn; `GET .../drawn-watches` every live drawn item's watch, one the reader may not see withheld whole; and
  *    `GET /v1/me` the reader's own principal;
+ *  - the pictures (slice GG4f2): `GET .../boards/{id}/pictures` and a picture's file behind the right to investigate and the Viewer gate,
+ *    then the board; `PUT .../nodes/{node}/picture` (the file's bytes raw, `name`, `marking` and `source_note` as query fields) and
+ *    `POST` of the same (`PictureChoice`, `extra="forbid"`) behind the drawing rights and the Editor gate, then the query or the body, the
+ *    declared size, the file's name, the board and its creator, the size streamed, the note, the store, then `_picture_subject` (a live
+ *    drawn node on the board the reader may see, its author, a type that may have a picture), then the marking; a chosen Document must
+ *    be an image the reader may see whose file is of a picture type (SE9g), and its link is marked at least as the image;
  *  - a write that passes all of these is carried out in the fixture's own world and recorded as one audit row, as the route writes one
  *    (`_audit_board`): a blank board (201, `Board`), a share (200, `Board`), a removal (204, no body; the drawn items stay in `items`).
  *    A board made from a view or a selection is NOT modelled: 500, recorded.
@@ -136,11 +142,13 @@ export interface Call {
   headers: IncomingHttpHeaders;
   /** What was sent, as sent. */
   body: string;
+  /** The same, as bytes (slice GG4f2: a picture's file). */
+  raw: Buffer;
 }
 
 /** One audit row of a write the fixture carried out, as the route records one. */
 export interface Audit {
-  action: "make_board" | "share_board" | "delete_board" | "draw_item" | "draw_link" | "edit_drawn_item" | "withdraw_drawn_item" | "decide_board_match";
+  action: "make_board" | "share_board" | "delete_board" | "draw_item" | "draw_link" | "edit_drawn_item" | "withdraw_drawn_item" | "decide_board_match" | "set_drawn_picture" | "choose_drawn_picture";
   board_id?: string;
   start?: string;
   item_id?: string;
@@ -152,6 +160,8 @@ export interface Audit {
   drawn?: string;
   loaded?: string;
   same?: boolean;
+  size?: number;
+  document_id?: string;
 }
 
 export interface Canned {
@@ -174,6 +184,15 @@ export interface BoardsConduitOptions {
   rights_answer?: Canned;
   /** What a write that would be carried out answers instead (nothing is carried out and nothing audited). */
   write_answer?: Canned;
+  /** Each drawn node's picture (slice GG4f2), node to Document id; a Document is an item of type `Document` with `media_kind` and
+   * `object_ref` among its properties. */
+  pictures?: Record<string, string>;
+  pictures_answer?: Canned;
+  pictures_no_answer?: boolean;
+  /** The Conduit's own upload limit (`OSPREY_INGEST_MAX_UPLOAD_BYTES`), in bytes: 1 MiB when not given. */
+  uploadLimit?: number;
+  /** No media store: a picture cannot be kept (503 `no_media_store`). */
+  noMediaStore?: boolean;
   /** What the matcher finds (slice GG4f1): each a drawn node of a board and a loaded node alike, with its score and why. */
   matches?: { drawn: string; loaded: string; score: number; why: string }[];
   /** `more` sent whatever the count (a search reached its limit before the decided pairs were left out). */
@@ -471,10 +490,111 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
   // Its own items and links too, which drawing changes (slice GG4d).
   options.items = options.items.map((i) => ({ ...i }));
   options.links = options.links.map((l) => ({ ...l }));
+  const pictures: Record<string, string> = { ...(options.pictures ?? {}) };
   const calls: Call[] = [];
   const audits: Audit[] = [];
   let made = 0;
   let drawnCount = 0;
+  let pictured = 0;
+  /** The pictures' routes, in the real routes' order (slice GG4f2): a refusal, or what answering carries out. */
+  const pictureAnswer = (reader: Reader, match: RegExpExecArray, method: string, req: IncomingMessage, raw: Buffer, query: URLSearchParams): Refusal | { carry: () => Refusal; canned: Canned | undefined; cut: boolean | undefined } | { file: Buffer } => {
+    const caseId = match[1] ?? "";
+    const boardId = match[2] ?? "";
+    const nodeId = match[3];
+    const writing = method !== "GET";
+    for (const right of writing ? ["draw_on_boards", "investigate"] : ["investigate"]) if (!reader.rights.includes(right)) return { status: 403, body: rightRefusal(right) };
+    const found = options.cases.find((c) => c.id === caseId);
+    if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return { status: 404, body: NOT_FOUND_CASE };
+    if (writing && reader.viewerCases?.includes(found.id) === true) return { status: 403, body: LEVEL_REFUSAL };
+    const board = options.boards.find((b) => b.id === boardId);
+    const boardSeen = board !== undefined && board.case_id === found.id && (board.shared || board.created_by === reader.id);
+    const seen = (id: string): Item | undefined => options.items.find((i) => i.id === id && i.withdrawn !== true && clears(reader, i.marking));
+    const isImage = (doc: Item | undefined): boolean => doc !== undefined && doc.type === "Document" && doc.properties["media_kind"] === "image";
+    const storedAsPicture = (doc: Item): boolean => typeof doc.properties["object_ref"] === "string" && /\.(?:png|jpe?g|gif|webp)$/i.test(doc.properties["object_ref"] as string);
+    /** `Boards.pictures`: each drawn node on the board the reader may see, with its picture's image Document they may see. */
+    const shown = (b: Board): Record<string, string> => {
+      const onBoard = new Set([...b.drawn, ...b.references]);
+      return Object.fromEntries(Object.entries(pictures).filter(([node, doc]) => onBoard.has(node) && seen(node) !== undefined && isImage(seen(doc))));
+    };
+    if (!writing) {
+      if (!boardSeen) return { status: 404, body: NOT_FOUND_BOARD };
+      if (nodeId === undefined) return { canned: options.pictures_answer, cut: options.pictures_no_answer, carry: () => ({ status: 200, body: { pictures: shown(board) } }) };
+      const doc = shown(board)[nodeId];
+      if (doc === undefined || !storedAsPicture(seen(doc) as Item)) return { status: 404, body: { error: "item_not_found" } };
+      return { file: Buffer.from("89504e470d0a1a0a0000000d49484452", "hex") };
+    }
+    const nodeOfBoard = nodeId as string;
+    const limit = options.uploadLimit ?? 1024 * 1024;
+    let given: Record<string, unknown> = {};
+    if (method === "PUT") {
+      // FastAPI's query check, after the dependencies; then the route's own: the declared size, the name, the board, the size streamed.
+      for (const [key, min, max] of [["name", 1, undefined], ["marking", 1, undefined], ["source_note", 1, 2000]] as const) {
+        const value = query.get(key);
+        if (value === null) return { status: 422, body: { detail: [{ type: "missing", loc: ["query", key], msg: "Field required" }] } };
+        if ([...value].length < min || (max !== undefined && [...value].length > max)) return { status: 422, body: { detail: [{ type: "string_too_long", loc: ["query", key], msg: "String should have 1 to 2000 characters" }] } };
+      }
+      const declared = req.headers["content-length"];
+      if (declared !== undefined && Number(declared) > limit) return { status: 413, body: { detail: "That file is larger than the upload limit." } };
+      const name = query.get("name") as string;
+      if (/[/\\]/.test(name) || name.trim() === "") return { status: 400, body: { detail: "The file needs a name." } };
+      if (!/\.(?:png|jpe?g|gif|webp)$/i.test(name)) return { status: 415, body: { detail: "That type of file cannot be uploaded." } };
+    } else {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw.toString("utf8"));
+      } catch {
+        return { status: 422, body: { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] } };
+      }
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return { status: 422, body: { detail: [{ type: "model_attributes_type", loc: ["body"], msg: "Input should be a valid dictionary" }] } };
+      given = parsed as Record<string, unknown>;
+      const extra = Object.keys(given).find((key) => !["document_id", "marking"].includes(key));
+      if (extra !== undefined) return { status: 422, body: { detail: [{ type: "extra_forbidden", loc: ["body", extra], msg: "Extra inputs are not permitted" }] } };
+      for (const key of ["document_id", "marking"]) if (typeof given[key] !== "string" || given[key] === "") return { status: 422, body: { detail: [{ type: "missing", loc: ["body", key], msg: "Field required" }] } };
+    }
+    if (!boardSeen) return { status: 404, body: NOT_FOUND_BOARD };
+    if (board.created_by !== reader.id) return { status: 403, body: NOT_CREATOR };
+    if (method === "PUT") {
+      if (raw.length > limit) return { status: 413, body: { detail: "That file is larger than the upload limit." } };
+      if ((query.get("source_note") as string).trim() === "") return drawingRefused("no_source", "say where the picture comes from: a source note", 422);
+      if (options.noMediaStore === true) return drawingRefused("no_media_store", "pictures cannot be stored here", 503);
+    }
+    // `_picture_subject`: a live drawn node on this board (drawn here or a reference here) the reader may see, then its author, its type.
+    const node = seen(nodeOfBoard);
+    if (node?.drawn === undefined || !(board.drawn.includes(node.id) || board.references.includes(node.id))) return { status: 404, body: { error: "item_not_found" } };
+    if (node.drawn.asserted_by !== reader.id) return drawingRefused("not_your_item", "only the person who drew an item gives it a picture", 403);
+    if (!["Person", "Organisation"].includes(node.type)) return drawingRefused("no_picture_for_this_type", `a ${node.type} cannot have a picture of its own`, 422);
+    let marking: Marking;
+    let document: string;
+    if (method === "PUT") {
+      marking = query.get("marking") as Marking;
+      if (!(MARKINGS as readonly string[]).includes(marking)) return drawingRefused("not_a_marking", `${marking} is not a marking of this deployment`, 422);
+      document = "";
+    } else {
+      const doc = seen(given["document_id"] as string);
+      if (doc === undefined || !isImage(doc) || !storedAsPicture(doc)) return drawingRefused("not_a_picture", "that is not a picture this case holds", 422);
+      if (!(MARKINGS as readonly string[]).includes(given["marking"] as string)) return drawingRefused("not_a_marking", `${String(given["marking"])} is not a marking of this deployment`, 422);
+      // `merge_handling`: at least as the image is.
+      marking = MARKINGS[Math.max(MARKINGS.indexOf(given["marking"] as Marking), MARKINGS.indexOf(doc.marking))] as Marking;
+      document = doc.id;
+    }
+    if (MARKINGS.indexOf(marking) > MARKINGS.indexOf(options.caseCeiling ?? "SECRET")) return drawingRefused("above_the_ceiling", `${marking} is above this case's ceiling`);
+    if (!clears(reader, marking)) return drawingRefused("above_your_clearance", `${marking} is above your own clearance, ${reader.clearance}`);
+    return {
+      canned: options.write_answer,
+      cut: options.write_no_answer,
+      carry: () => {
+        pictured += 1;
+        let doc = document;
+        if (method === "PUT") {
+          doc = `doc-upload-${pictured}`;
+          options.items.push({ id: doc, type: "Document", properties: { title: query.get("name") as string, media_kind: "image", object_ref: `media/${pictured}.png` }, marking });
+        }
+        pictures[node.id] = doc;
+        audits.push({ action: method === "PUT" ? "set_drawn_picture" : "choose_drawn_picture", board_id: board.id, item_id: node.drawn?.item_id ?? "", classification: marking, ...(method === "PUT" ? { size: raw.length } : { document_id: doc }) });
+        return { status: 201, body: { element_id: `depicts-${pictured}`, item_id: `i-picture-${pictured}`, watch_id: null } };
+      },
+    };
+  };
   /** The matches' and the watches' routes, in the real routes' order (slice GG4f1): a refusal, or what answering carries out. */
   const matchAnswer = (reader: Reader, match: RegExpExecArray, method: string, contentType: string | undefined, sent: string): Refusal | { carry: () => Refusal; canned: Canned | undefined; cut: boolean | undefined } => {
     const caseId = match[1] ?? "";
@@ -727,16 +847,17 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
   };
   const server: Server = createServer((req, res) => {
     const url = req.url ?? "/";
-    const call: Call = { method: req.method ?? "", url, headers: req.headers, body: "" };
+    const call: Call = { method: req.method ?? "", url, headers: req.headers, body: "", raw: Buffer.alloc(0) };
     calls.push(call);
     const chunks: Buffer[] = [];
     req.on("data", (chunk: Buffer) => chunks.push(chunk));
     req.on("end", () => {
-      call.body = Buffer.concat(chunks).toString("utf8");
-      answer(req, res, url, call.body);
+      call.raw = Buffer.concat(chunks);
+      call.body = call.raw.toString("utf8");
+      answer(req, res, url, call.body, call.raw);
     });
   });
-  const answer = (req: IncomingMessage, res: ServerResponse, url: string, sent: string): void => {
+  const answer = (req: IncomingMessage, res: ServerResponse, url: string, sent: string, rawBody: Buffer): void => {
     const send = (status: number, body: unknown): void => {
       res.statusCode = status;
       if (typeof body === "string") {
@@ -770,6 +891,32 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
       if ("carry" in outcome) {
         const carry = outcome.carry;
         return canned(options.write_answer, options.write_no_answer, () => {
+          const done = carry();
+          send(done.status, done.body);
+        });
+      }
+      return send(outcome.status, outcome.body);
+    }
+    // The pictures (slice GG4f2): the router, the bearer, then each route's own order.
+    const pictureMatch = /^\/v1\/investigations\/([^/]+)\/boards\/([^/]+)\/(?:pictures|nodes\/([^/]+)\/picture)$/.exec(path);
+    if (pictureMatch) {
+      const allowed = pictureMatch[3] === undefined ? ["GET"] : ["GET", "PUT", "POST"];
+      if (!allowed.includes(method)) return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return send(401, { detail: "Not authenticated" });
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+      const outcome = pictureAnswer(reader, pictureMatch, method, req, rawBody, new URLSearchParams(url.split("?")[1] ?? ""));
+      if ("file" in outcome) {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "image/png");
+        res.end(outcome.file);
+        return;
+      }
+      if ("carry" in outcome) {
+        const carry = outcome.carry;
+        return canned(outcome.canned, outcome.cut, () => {
           const done = carry();
           send(done.status, done.body);
         });
