@@ -225,12 +225,12 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a case retitled", _replace("page_test", 'it("MO4: ', 'it("MO44: '), scenario_problems, "titled MO4"),
     ("a row on the other tree", _replace("spec_08", "| `admin-models.test.ts` | GOV.UK |", "| `admin-models.test.ts` | Default |"), scenario_problems, "runs on"),
     ("the key's state not said as words", _replace("spec_08", "**its key's state in words alone**", "its key"), prose_problems, "words alone"),
-    ("words a source does not hold", _replace("spec_08", '`packages/glass-shared/src/admin/modelsWords.ts` "Key lost: enter it again"', '`packages/glass-shared/src/admin/modelsWords.ts` "Key lost"'), citation_problems, "Key lost"),
+    ("words a source does not hold", _replace("spec_08", '`packages/glass-shared/src/admin/modelsWords.ts` "Key lost: enter it again"', '`packages/glass-shared/src/admin/modelsWords.ts` "Key mislaid"'), citation_problems, "does not hold"),
     ("the admin row without MO", _admin(scenario=", ".join(BEFORE)), function_problems, "then MO's ids"),
     ("the admin row routed", _admin(route="/admin"), function_problems, "stays empty"),
     ("Models left out of the list", _replace("sections", "  models,\n", ""), section_problems, "does not hold Models"),
     ("Models given a write", _replace("module", "  get: modelsGet,", "  get: modelsGet,\n  post: modelsGet,"), section_problems, "has a write"),
-    ("a key field read", _replace("words", 'const name = p["name"];', 'const name = p["name"];\n    const held = p["api_key"];'), section_problems, "does not name"),
+    ("a key field read", _replace("words", 'const name = p["name"];', 'const name = p["name"];\n    const held = p["api_key"];'), section_problems, "do not name"),
     ("an engine walked", _replace("words", 'const roles = Object.entries(p["roles"]);', 'const roles = Object.entries(p);'), section_problems, "walk of its properties"),
 ]
 

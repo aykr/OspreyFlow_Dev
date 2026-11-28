@@ -61,7 +61,7 @@ test.describe("Admin › Models with scripts", () => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=models`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Models");
-      await expect(page.getByRole("table", { name: "Engines" })).toHaveCount(1);
+      await expect(page.getByRole("table", { name: "Engines", exact: true })).toHaveCount(1);
       expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "a: Back to Home"]);
       await page.getByRole("link", { name: "Models", exact: true }).focus();
       await page.keyboard.press("Enter");
