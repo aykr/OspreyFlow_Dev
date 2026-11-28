@@ -13,6 +13,9 @@ and (b) the page's test that proves it, by id; every row runs on the GOV.UK tree
 * the page's words saying "recipe" or "target model"               -> `test_a_forbidden_word_in_the_page_is_caught`
 * the module on the wrong tree, or naming no place                 -> `test_the_module_on_the_default_tree_or_with_no_place_is_caught`
 
+IS5b2 adds SN11 to SN22 (one source's page, `?source=`, and the refresh by form, `POST /studio/sources`) and their page test,
+`govuk/studio-source.test.ts`.
+
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path: `spec/08`, and under
 `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `apps/pages/server/pageList.ts`,
 `apps/pages/server/studioSources.ts`, `apps/pages/server/views/studioSourcesWords.ts`,
@@ -43,6 +46,7 @@ WORDS = PAGES / "server" / "views" / "studioSourcesWords.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "sources.njk"
 PAGE_TESTS = {
     "govuk/studio-sources.test.ts": PAGES / "test" / "govuk" / "studio-sources.test.ts",
+    "govuk/studio-source.test.ts": PAGES / "test" / "govuk" / "studio-source.test.ts",
     "govuk/keyboard/studio-sources.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "studio-sources.spec.ts",
     "govuk/scripts-off/studio-sources.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "studio-sources.spec.ts",
 }
@@ -55,7 +59,7 @@ ID = re.compile(r"^SN\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(SN\d+)\b""")
 NONE_PREFIX = "none:"
 #: The rows that are a duty of the page with no counterpart in the React screen; no other row may cite none.
-PAGE_ONLY = {"SN10"}
+PAGE_ONLY = {"SN10", "SN19", "SN22"}
 #: What the brief asks of the page, each line with its rows: a line with no row is a behaviour nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
     "the registered sources as a table with five columns": ("SN1",),
@@ -68,6 +72,19 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the place, on the GOV.UK tree only": ("SN8",),
     "keyboard (rule 13)": ("SN9",),
     "scripts off": ("SN10",),
+    # IS5b2: one source's page, and the refresh by form.
+    "the source's page: governance, default marking, profile, lineage": ("SN11",),
+    "the profile masked for the reader": ("SN12",),
+    "the source's page's access control, every read (rule 4)": ("SN13",),
+    "Re-profile, and Open in a pipeline": ("SN14",),
+    "Refresh now": ("SN15",),
+    "Refresh now refused": ("SN16",),
+    "pause with a reason, then resume": ("SN17",),
+    "without the right to schedule pipelines": ("SN18",),
+    "anti-forgery on the refresh forms": ("SN19",),
+    "a failure of any read": ("SN20",),
+    "the source's page by keyboard (rule 13)": ("SN21",),
+    "the source's page with scripts off": ("SN22",),
 }
 FORBIDDEN = re.compile(r"\brecipe|target\s+model", re.IGNORECASE)
 
@@ -193,7 +210,7 @@ def problems(data: dict[str, Any]) -> list[str]:
             found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, which waits for IS5b4")
     found += route_problems(data)
     module = data["module"]
-    for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'methods: ["GET"]', 'trees: ["govuk"]', 'place: { area: "studio", id: "sources" }'):
+    for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'methods: ["GET", "POST"]', 'trees: ["govuk"]', 'place: { area: "studio", id: "sources" }'):
         if needle not in module:
             found.append(f"the page's module does not say {needle}")
     if not re.search(r"^  studioSources,$", data["page_list"], re.M):
@@ -235,12 +252,15 @@ def test_the_walks_open_the_place_by_keyboard_with_scripts_and_without() -> None
     """Rule 13: the Sources tab is reached and opened by keyboard, with scripts and without, and nothing is clicked."""
     keyboard = read(PAGE_TESTS["govuk/keyboard/studio-sources.spec.ts"])
     off = read(PAGE_TESTS["govuk/scripts-off/studio-sources.spec.ts"])
+    steps = ("opensSourcesByKeyboard", "reprofilesAndOpensInAPipeline", "pausesWithWhyAndResumes", "readsAgain")
     for text in (keyboard, off):
         assert "withStudio(" in text
-        assert "opensSourcesByKeyboard" in text
+        for step in steps:
+            assert step in text, step
     assert "javaScriptEnabled: false" in off and "javaScriptEnabled: false" not in keyboard
     walk = read(PAGES / "test" / "govuk" / "studioSourcesWalk.ts")
-    for needle in ('keyboard.press("Enter")', '"a: 2 Sources"', "export async function opensSourcesByKeyboard("):
+    for needle in ('keyboard.press("Enter")', '"a: 2 Sources"', '"button: Re-profile"', '"a: Open in a pipeline"', '"button: Pause the refresh"',
+                   '"button: Resume the refresh"', '"button: Refresh now"', *[f"export async function {step}(" for step in steps]):
         assert needle in walk, needle
     assert ".click(" not in walk
 
@@ -300,7 +320,7 @@ def test_the_function_row_without_the_ids_or_with_a_route_is_caught() -> None:
             row["scenario"] = "B1, B2, B3, B13"
     found = problems(data)
     assert any(f"{ROW} has the route '{PATH}'" in p for p in found)
-    assert any(f"{ROW} does not name ['SN1', 'SN10'" in p for p in found)
+    assert any(f"{ROW} does not name ['SN1', 'SN10', 'SN11'" in p for p in found)
 
 
 def test_the_module_on_the_default_tree_or_with_no_place_is_caught() -> None:

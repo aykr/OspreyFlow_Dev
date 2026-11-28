@@ -72,8 +72,12 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
     expect(textOf(res.text)).toContain("Each source is registered once, with its marking, legal basis and refresh; every pipeline that reads it inherits them.");
     // Sources is the open place.
     expect(res.text).toMatch(/<a class="govuk-link" href="\/studio\/sources\?case=case-harbour" aria-current="page">2 Sources<\/a>/);
-    // A source's page (IS5b2) and registering one (IS5b4) are later parts: no link to either yet.
-    expect(placeOf(res.text)).not.toMatch(/source=|Register a source/);
+    // Each name links to the source's own page (slice IS5b2); registering one is a later part (IS5b4), so it is not drawn yet.
+    expect([...placeOf(res.text).matchAll(/<th scope="row" class="govuk-table__header"><a class="govuk-link" href="([^"]*)">/g)].map((m) => m[1])).toEqual([
+      "/studio/sources?case=case-harbour&amp;source=src-calls",
+      "/studio/sources?case=case-harbour&amp;source=src-subscribers",
+    ]);
+    expect(placeOf(res.text)).not.toContain("Register a source");
   });
 
   it("SN2: a dataset with no source registered says so, with no table", async () => {

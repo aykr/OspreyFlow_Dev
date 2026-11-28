@@ -1,13 +1,13 @@
-// The Studio's Sources on the GOV.UK tree by keyboard, with scripts on (slice IS5b1; `CLAUDE.md` rule 13; scenario SN9): React's
-// keyboard case (`apps/workspace/keyboard/ingest-studio.spec.ts`, "each of the four places opens by keyboard") rebuilt for the page on
-// the GOV.UK service, OSPREY_PAGES_TREE: "govuk", started by `../studioServer.ts`. `../scripts-off/studio-sources.spec.ts` is the same
-// with scripts off.
+// The Studio's Sources on the GOV.UK tree by keyboard, with scripts on (slices IS5b1 and IS5b2; `CLAUDE.md` rule 13; scenario SN9 and
+// SN21): React's keyboard cases (`apps/workspace/keyboard/ingest-studio.spec.ts`) rebuilt for the pages on the GOV.UK service,
+// OSPREY_PAGES_TREE: "govuk", started by `../studioServer.ts`. Each task is done by keyboard alone (`../studioSourcesWalk.ts`).
+// `../scripts-off/studio-sources.spec.ts` is the same with scripts off.
 import { test } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { withStudio } from "../studioServer.js";
-import { SOURCES_PERSON, opensSourcesByKeyboard } from "../studioSourcesWalk.js";
+import { SOURCES_PERSON, opensSourcesByKeyboard, pausesWithWhyAndResumes, readsAgain, reprofilesAndOpensInAPipeline, sourcePagePerson } from "../studioSourcesWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -20,4 +20,10 @@ test.beforeEach(async ({ context }) => {
 test.describe("the Studio's Sources on the GOV.UK tree by keyboard", () => {
   test("SN9: the Sources tab is reached from the frame and opened by keyboard, and the table follows the places", async ({ page }) =>
     withStudio(assets, (base) => opensSourcesByKeyboard(page, base), SOURCES_PERSON));
+  test("SN21: a source is opened from the list, re-profiled and opened in a pipeline by keyboard", async ({ page }) =>
+    withStudio(assets, (base, conduit) => reprofilesAndOpensInAPipeline(page, base, conduit), sourcePagePerson()));
+  test("SN21: a source's refresh is paused with why and resumed, by keyboard", async ({ page }) =>
+    withStudio(assets, (base, conduit) => pausesWithWhyAndResumes(page, base, conduit), sourcePagePerson()));
+  test("SN21: a connection's source is read again by keyboard", async ({ page }) =>
+    withStudio(assets, (base, conduit) => readsAgain(page, base, conduit), sourcePagePerson()));
 });

@@ -349,9 +349,25 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       if (!visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
       return json(res, 200, person.runs?.[decodeURIComponent(found[2] as string)] ?? []);
     }
-    found = /^\/v1\/datasets\/([^/]+)\/sources$/.exec(path);
-    // The right, the dataset's gate, then the Source author role, as the real route runs them (slice IS5b1).
-    if (found && method === "GET") return void answerSources(res, { dataset: decodeURIComponent(found[1] as string), has, visibleDataset, sources: person.sources });
+    found = /^\/v1\/datasets\/([^/]+)\/sources((?:\/[^/]+)*)$/.exec(path);
+    // A dataset's sources and one source's reads and refresh, in the real routes' order (slices IS5b1 and IS5b2).
+    if (
+      found &&
+      answerSources(res, {
+        method,
+        rest: found[2] ?? "",
+        dataset: decodeURIComponent(found[1] as string),
+        body,
+        has,
+        visibleDataset,
+        datasetKind: person.datasetKind,
+        compositeWords: COMPOSITE_WORDS,
+        drawnWords: DRAWN_WORDS,
+        principalId: person.id ?? "analyst-1",
+        sources: person.sources,
+      })
+    )
+      return;
     found = /^\/v1\/datasets\/([^/]+)\/release$/.exec(path);
     if (found && method === "GET") {
       const dataset = decodeURIComponent(found[1] as string);
