@@ -109,6 +109,24 @@ export const PACK_ADD_WORDS = {
   bannerTitle: "Done",
 } as const;
 
+/** A working pack's items moved, refreshed and removed (slice GR5a3): React's three controls (`PacksTab.tsx`), each naming its item. */
+export const PACK_ITEMS_WORDS = {
+  moveUp: (name: string): string => `Move '${name}' up`,
+  moveDown: (name: string): string => `Move '${name}' down`,
+  refresh: (name: string): string => `Refresh '${name}'`,
+  remove: (name: string): string => `Remove '${name}'`,
+  removeTitle: "Remove an item",
+  removeQuestion: (name: string): string => `Remove '${name}' from this pack? A published version keeps it.`,
+  removeButton: "Remove",
+  cancel: "Cancel",
+  changed: "This pack's order was changed while you had it open. Here it is now.",
+  refreshed: "Refreshed: the earlier snapshot is kept in the pack's history.",
+  removed: (name: string): string => `Removed from the pack: ${name}`,
+  gone: "That item is no longer in this pack.",
+  editorOnly: "Only an editor of this case can change a pack.",
+  failed: "The pack could not be changed just now. Open the pack again to see it as it is, then try again.",
+} as const;
+
 /** The store's refusal of a note marked above what its author may read, copied and matched, never passed through. */
 export const NOTE_TOO_HIGH = "a note cannot be marked above what its author may read";
 /** A note's words the route accepts (`AddPackItem.text`: at most 4,000), and never spaces alone. */
