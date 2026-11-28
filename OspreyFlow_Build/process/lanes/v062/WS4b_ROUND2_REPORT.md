@@ -78,6 +78,12 @@ After those plants the last picking case was made stricter: it had skipped edge 
 | Keyboard suite, the whole of it (product as at the tip) | 1,548 passed, 5 skipped |
 | Canvas-look comparison | 10 scenes, 0 pixels differ at all; the references are not remade |
 
+**One red at the first Stop check:** `src/matrix/MatrixView.budget.test.tsx` opened the Matrix in 3,142 ms against its
+2,500. The Matrix imports no canvas code or Sigma setting, and this round's product changes are `sigmaSettings.ts` and
+`GlassCanvas.tsx` alone. Run again unchanged, the budget files passed three times, and so did the whole unit command
+once more. The budget is unchanged. The ruling of 22 November already puts that first frame at its limit (about 2,480 to
+2,550 ms), so a loaded Mac can turn it red.
+
 Not run this round: the a11y suite, `make ci`, `make test`. The guard refused two extra commands that named the
 acceptance environment outside the worktree; they ran on the worktree's own.
 
