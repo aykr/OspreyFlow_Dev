@@ -106,6 +106,9 @@ export interface Board {
   references: string[];
   /** The drawn items drawn on it, by element id. */
   drawn: string[];
+  /** The board's stored places, by node id, when the test says them (a fraction of the board's width and height); without it each item
+   * shown is given a place in the order shown. Either way only the places of the items the reader is shown are sent. */
+  layout?: Record<string, { x: number; y: number }>;
 }
 
 export interface Call {
@@ -311,7 +314,8 @@ export function openedOf(board: Board, reader: Reader, options: BoardsConduitOpt
     edges: edges.map((e) => edgeOf(e, board.case_id, unit, reader.id)),
     drawn,
     items,
-    layout: Object.fromEntries(nodes.map((n, i) => [n.id, { x: 0.1 * (i + 1), y: 0.5 }])),
+    // The route's own filter (`boards.py`, `if k in set(shown)`): a stored place of an item the reader is not shown is never sent.
+    layout: board.layout ? Object.fromEntries(Object.entries(board.layout).filter(([id]) => shown.has(id))) : Object.fromEntries(nodes.map((n, i) => [n.id, { x: 0.1 * (i + 1), y: 0.5 }])),
     missing,
     node_types: ["Person", "Vessel", "Organisation"],
     link_types: ["KNOWS", "OWNS"],
