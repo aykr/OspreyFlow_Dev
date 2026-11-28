@@ -38,7 +38,7 @@ import { fileURLToPath } from "node:url";
 
 export const GOLDENS = join(dirname(fileURLToPath(import.meta.url)), "..", "goldens");
 
-export type GoldenReader = "official-editor" | "secret-editor" | "official-viewer" | "colleague" | "no-right" | "outsider";
+export type GoldenReader = "official-editor" | "secret-editor" | "official-viewer" | "colleague" | "no-right" | "outsider" | "analyst";
 
 export interface Seen {
   method: string;
@@ -53,7 +53,10 @@ export interface GoldenAnswer {
   path: string;
   query: Record<string, string>;
   status: number;
+  /** JSON as the route sent it; or, where the route sent another media type (a CSV), its text. */
   body: unknown;
+  /** Present only where the route's answer was not JSON: the `Content-Type` it was sent with. */
+  media_type?: string;
   /** The command that wrote it, from the golden's own `written_by`. */
   writtenBy: string;
 }
@@ -115,9 +118,11 @@ const reply = (res: ServerResponse, status: number, body: unknown): void => {
   res.end(JSON.stringify(body));
 };
 
-export async function goldenConduit(routeId: string, tokens: Record<string, string>): Promise<GoldenConduit> {
+/** A server over one route's goldens, or several routes' (a page that reads the figures and the person's rights asks both). */
+export async function goldenConduit(routeIds: string | string[], tokens: Record<string, string>): Promise<GoldenConduit> {
   const answers = new Map<string, Omit<GoldenAnswer, "writtenBy">>();
-  for (const file of filesOf(routeId)) {
+  for (const file of (typeof routeIds === "string" ? [routeIds] : routeIds).flatMap(filesOf)) {
+    const routeId = file.route;
     if (tokens[file.reader] === undefined) throw new Error(`no bearer for the golden reader ${file.reader} (${routeId}/${file.world}.${file.reader}.json)`);
     for (const answer of file.answers) answers.set(keyOf(file.reader, answer.method, answer.path, answer.query), answer);
   }
@@ -161,6 +166,11 @@ export async function goldenConduit(routeId: string, tokens: Record<string, stri
       conduit.next = undefined;
       res.writeHead(planted.status, { "Content-Type": "application/json" });
       res.end(planted.body);
+      return;
+    }
+    if (answer.media_type !== undefined) {
+      res.writeHead(answer.status, { "Content-Type": answer.media_type });
+      res.end(String(answer.body));
       return;
     }
     return reply(res, answer.status, answer.body);

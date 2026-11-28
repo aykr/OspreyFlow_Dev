@@ -63,10 +63,12 @@ CASES = {
     "keyboard": "case-keys",
     # GR3c: a case that reads `fibo` and another pack, so the route sends both its KYC card and its POLE card.
     "cards": "case-cards",
+    # GR3c: a case that reads `fibo` alone: a KYC card and no POLE card.
+    "kyc-only": "case-kyc",
 }
 #: The packs each case reads (ADR-126 decision 3): `kyc` is sent when `fibo` is among them, `pole` when they are anything but
 #: exactly `["fibo"]`. A case not named reads none, so it has a POLE card and no KYC card.
-DOMAINS = {CASES["customers-past-the-bound"]: ["fibo"], CASES["cards"]: ["fibo", "niem"]}
+DOMAINS = {CASES["customers-past-the-bound"]: ["fibo"], CASES["cards"]: ["fibo", "niem"], CASES["kyc-only"]: ["fibo"]}
 SECRET_ONLY_TYPOLOGY = "circular_flow"
 #: What the OFFICIAL reader may see of `main`: 7 typology alerts (`alerts_total`), 8 raised of every kind, 5 open, and the
 #: held rows of their marking. The leak check reads the golden against these.
@@ -137,6 +139,7 @@ def goldens() -> list[Golden]:
         Golden("keyboard", "official-editor", [_ask("keyboard", 12), _ask("keyboard", 4)]),
         Golden("cards", "official-editor", [_ask("cards", 12)]),
         Golden("cards", "secret-editor", [_ask("cards", 12)]),
+        Golden("kyc-only", "official-editor", [_ask("kyc-only", 12)]),
     ]
 
 
@@ -232,8 +235,9 @@ def _worlds() -> dict[str, list[Any]]:
 
 @cache
 def world_of(case_id: str) -> tuple[Any, ...]:
-    """Each case's alerts, whoever reads them: the reader's view is `seen_by`'s."""
-    if case_id == CASES["main"]:
+    """Each case's alerts, whoever reads them: the reader's view is `seen_by`'s. The `cards` world holds `main`'s alerts too,
+    so one page of it has every figure the route sends (the field census reads it)."""
+    if case_id in (CASES["main"], CASES["cards"]):
         made = [
             _alert(1, day="2026-11-09"),
             _alert(2, day="2026-11-09", closed_as="false_positive", took_hours=2),
@@ -275,7 +279,8 @@ async def queue_as_the_reader(store: Any, graph: Any, analytics: Any, investigat
 #: Each case's held rows, as (status, the clearance a row needs): one held row on `main` only the SECRET reader may see.
 _TWO_FIVE_ONE = [("held", "OFFICIAL")] * 2 + [("released", "OFFICIAL")] * 5 + [("rejected", "OFFICIAL")]
 HELD = {
-    CASES["main"]: [("held", "OFFICIAL")] * 2 + [("held", "SECRET")] + [("released", "OFFICIAL")] * 5 + [("rejected", "OFFICIAL")],
+    **{CASES[w]: [("held", "OFFICIAL")] * 2 + [("held", "SECRET")] + [("released", "OFFICIAL")] * 5 + [("rejected", "OFFICIAL")]
+       for w in ("main", "cards")},
     **{CASES[w]: _TWO_FIVE_ONE for w in ("empty", "closed-not-raised", "open-not-raised", "team", "open-by-age", "none-open",
                                          "nothing-closed", "other-kinds", "keyboard")},
 }  # fmt: skip
@@ -307,7 +312,7 @@ def customers_of(world: str) -> list[Customer]:
     if world == "customers-past-the-bound":
         # More than the bound, every one at OFFICIAL: met for every period.
         return [Customer(f"person-{i}") for i in range(CUSTOMER_BOUND + 100)]
-    if world == "cards":
+    if world in ("cards", "kyc-only"):
         return [
             Customer("person-verified-low"),
             Customer("person-verified-medium", country="XA"),
