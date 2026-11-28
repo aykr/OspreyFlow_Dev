@@ -135,8 +135,8 @@ functions:
     name: "Studio: Checks"
     where: "apps/workspace/src/ingest/checks/ChecksScreen.tsx"
     slice: "R3 (H)"
-    scenario: ""
-    route: ""
+    scenario: "CH1, CH2, CH3, CH4, CH5, CH6, CH7, CH8, CH9, CH10"
+    route: "/studio/load-rules"
     status: "planned"
   - id: studio-publish
     name: "Studio: Publish and schedule"

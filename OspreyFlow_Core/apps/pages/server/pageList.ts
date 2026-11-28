@@ -23,6 +23,7 @@ import { documentPage } from "./document.js";
 import { studioDatasetMap } from "./datasetMap.js";
 import { alertQueue } from "./alertQueue.js";
 import { help } from "./help.js";
+import { loadRules } from "./loadRules.js";
 import { studioModel } from "./model.js";
 import { modelProposals } from "./modelProposals.js";
 import { packTrends } from "./packTrends.js";
@@ -42,4 +43,5 @@ export const PAGES: readonly PageModule[] = [
   alertQueue,
   documentPage,
   modelProposals,
+  loadRules,
 ];

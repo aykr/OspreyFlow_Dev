@@ -46,7 +46,7 @@ afterEach(async () => {
 
 const LIST = `/studio/load-rules?case=${CASE_ID}`;
 const PAGE = `${LIST}&pipeline=r1`;
-const REFUSED = "The load rules are not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
+const REFUSED = "Reading the load rules is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 const SAVED = (n: number): string => `Saved: ${n} rule(s) attached to this pipeline. Run Test to see the alerts its sample would raise.`;
 
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
