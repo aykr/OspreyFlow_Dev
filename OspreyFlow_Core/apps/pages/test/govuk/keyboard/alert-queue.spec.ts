@@ -23,11 +23,11 @@ test.beforeEach(async ({ context }) => {
 const READERS = ["official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody"];
 const WING = "case-wing";
 /** The reader's queue of the wing case and their cases, as the routes answered them. */
-const rows = goldenOf("alert-queue-route", "wing", "official-analyst", "").body as unknown[];
+const rows = goldenOf("alert-queue-route", "wing", "official-analyst", "").body as { alert: { id: string }; summary: string }[];
 const cases = goldenOf("case-list-route", "cases", "official-analyst", "").body as { id: string; name: string }[];
 
 async function withService(run: (service: Govuk, conduit: GoldenConduit) => Promise<void>): Promise<void> {
-  const conduit = await goldenConduit(["alert-queue-route", "case-list-route"], Object.fromEntries(READERS.map((r, n) => [r, `tok-keyboard-${n}-${r}`])));
+  const conduit = await goldenConduit(["alert-queue-route", "case-list-route", "alert-address-route", "alert-explain-route"], Object.fromEntries(READERS.map((r, n) => [r, `tok-keyboard-${n}-${r}`])));
   const service = await startQueueService(assets, conduit.url, conduit.tokens["official-analyst"] as string);
   try {
     await run(service, conduit);
@@ -43,12 +43,23 @@ async function openQueue(page: Page, base: string, path: string): Promise<void> 
 }
 
 test.describe("the alert queue page with scripts", () => {
-  test("QK1: Tab reaches the skip link first, then the sign-out, the way to all cases and the way back, in the page's order", async ({ page }) => {
+  test("QK1: Tab reaches the skip link first, then the sign-out, each alert's link (RM1c), the way to all cases and the way back, in the page's order", async ({ page }) => {
     await withService(async (s) => {
       await openQueue(page, s.base, `/alert-queue?case=${WING}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alert queue");
       await expect(page.getByRole("row")).toHaveCount(rows.length + 1); // the header row and each alert the route sent
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: All cases", "a: Back to Home"]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", ...rows.map((row) => `a: ${row.summary}`), "a: All cases", "a: Back to Home"]);
+    });
+  });
+
+  test("QK4: Enter on an alert's link opens its own page (RM1c, rule 13)", async ({ page }) => {
+    await withService(async (s) => {
+      await openQueue(page, s.base, `/alert-queue?case=${WING}`);
+      const first = rows[0] as { alert: { id: string }; summary: string };
+      await page.getByRole("link", { name: first.summary }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${s.base}/alerts?alert=${encodeURIComponent(first.alert.id)}`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     });
   });
 
@@ -74,7 +85,7 @@ test.describe("the alert queue page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("main")).toBeFocused();
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("link", { name: "All cases" })).toBeFocused();
+      await expect(page.getByRole("link", { name: (rows[0] as { summary: string }).summary })).toBeFocused();
     });
   });
 });
