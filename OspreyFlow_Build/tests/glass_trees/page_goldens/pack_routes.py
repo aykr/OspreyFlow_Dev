@@ -44,6 +44,18 @@ whatever the reader has written elsewhere):
   both editors and by a reader of reports alone; the alert, the entity and the assessment rest on nodes the graph stand-in holds,
   each visible by its handling as the reader, and the alert is one the alert store stand-in holds, routed to no team;
 * `other-case`: the kinds pack asked under a case the official editor holds no level on.
+
+**Adding an item** (slice GR5a2), one world for each kind so each add starts from the same pack: `add-trend`, `add-assessment`,
+`add-alert` and `add-note` each read the pack and the kind's picker (`…/trends`, `…/judgements`, `…/alert-queue`, `/v1/handling-scheme`),
+add one item and read the pack again; `add-refused` posts what the route refuses (a note marked above its author's clearance, the
+store's 422; a trend, an assessment and an alert the reader may not see, each the route's 404); `pickers` reads the three lists as the
+SECRET editor, who may see one more assessment and one more alert than the OFFICIAL editor; `add-viewer` is a Viewer refused the add
+(403); `quiet` is a pack in a case with no trend, assessment or alert. The add route runs for real (`_build_pack_item`, the store's
+`add_item`, the audit row); its two reads that compute or explain are stood in for at their own seams: a trend's figures
+(`app._trend_figures`, fixed figures marked OFFICIAL) and an alert's evidence (`alert_queue.explain_with_evidence`, the alert's nodes
+read through the graph stand-in as the reader, and the alert not found when one of them is hidden, as the real all-or-nothing read
+answers). The queue's rows are `alert_queue.monitoring_queue` stood in the same way: an alert citing a node the reader may not see is
+in nothing.
 """
 
 from __future__ import annotations
@@ -60,7 +72,7 @@ from .shapes import Ask, Golden, Happen
 
 ROUTE_ID = "pack-routes"
 #: Every module on the routes' path that reads the clock: the store's own `updated_at` (this module's `MemoryPacks`).
-CLOCK_MODULES: tuple[str, ...] = ("tests.glass_trees.page_goldens.pack_routes",)
+CLOCK_MODULES: tuple[str, ...] = ("tests.glass_trees.page_goldens.pack_routes", "services.api.packs")
 
 CASE = "case-estuary"
 #: The case with no pack (GR5a1), and the case the official editor holds no level on.
@@ -76,7 +88,16 @@ PACKS = {
     "missing": "pack-that-is-not-there",
     "kinds": "pack-kinds",
     "create": "pack-made-1",
+    "add-trend": "pack-add-trend",
+    "add-assessment": "pack-add-assessment",
+    "add-alert": "pack-add-alert",
+    "add-note": "pack-add-note",
+    "add-refused": "pack-add-refused",
+    "add-viewer": "pack-add-viewer",
+    "quiet": "pack-quiet",
 }
+#: The worlds of GR5a2, and the case each pack is in.
+ADD_WORLDS = ("add-trend", "add-assessment", "add-alert", "add-note", "add-refused", "add-viewer", "quiet")
 #: The id the store gives the pack the `create` world makes (the real store's `new_id`, fixed for the goldens).
 MADE = PACKS["create"]
 #: The kinds pack's note only a SECRET reader may see: never in an OFFICIAL reader's golden.
@@ -161,8 +182,50 @@ def goldens() -> list[Golden]:
     ]  # fmt: skip
 
 
+def _items(world: str, case: str = CASE) -> Ask:
+    return Ask(path=f"/v1/investigations/{case}/packs/{PACKS[world]}/items", method="POST")
+
+
+def _add(world: str, body: dict[str, Any]) -> Ask:
+    return Ask(path=f"/v1/investigations/{CASE}/packs/{PACKS[world]}/items", method="POST", json=body)
+
+
+def _pickers(case: str = CASE) -> list[Ask]:
+    return [Ask(path=f"/v1/investigations/{case}/trends"), Ask(path=f"/v1/investigations/{case}/judgements"),
+            Ask(path=f"/v1/investigations/{case}/alert-queue"), Ask(path="/v1/handling-scheme")]  # fmt: skip
+
+
+#: What each kind's add sends: exactly the fields that kind needs (GR5a2 case 1 to 4).
+ADDS: dict[str, dict[str, Any]] = {
+    "add-trend": {"kind": "trend", "trend_id": "trend-ferry"},
+    "add-assessment": {"kind": "assessment", "judgement_id": "judgement-quay"},
+    "add-alert": {"kind": "alert", "alert_id": "alert-add-official"},
+    "add-note": {"kind": "note", "text": "Checked with the harbour office.", "classification": "OFFICIAL"},
+}
+
+
+def _add_goldens() -> list[Golden]:
+    """Adding an item (GR5a2)."""
+    out = [Golden(world, "official-editor", [Ask(path=_pack_path(world)), *_pickers(), _add(world, body), Ask(path=_pack_path(world))])
+           for world, body in ADDS.items()]  # fmt: skip
+    out += [
+        Golden("add-refused", "official-editor", [
+            Ask(path=_pack_path("add-refused")),
+            _add("add-refused", {"kind": "note", "text": "Too high for me.", "classification": "SECRET"}),
+            _add("add-refused", {"kind": "trend", "trend_id": "trend-not-in-this-case"}),
+            _add("add-refused", {"kind": "assessment", "judgement_id": "judgement-secret"}),
+            _add("add-refused", {"kind": "alert", "alert_id": "alert-add-secret"}),
+            Ask(path=_pack_path("add-refused")),
+        ]),
+        Golden("pickers", "secret-editor", _pickers()),
+        Golden("add-viewer", "official-viewer", [Ask(path=_pack_path("add-viewer")), *_pickers(), _add("add-viewer", ADDS["add-note"])]),
+        Golden("quiet", "official-editor", [Ask(path=f"/v1/investigations/{QUIET_CASE}/packs/{PACKS['quiet']}"), *_pickers(QUIET_CASE)]),
+    ]  # fmt: skip
+    return out
+
+
 def _page_goldens() -> list[Golden]:
-    """The Packs page's worlds (GR5a1)."""
+    """The Packs page's worlds (GR5a1), and adding an item (GR5a2)."""
     kinds = Ask(path=_pack_path("kinds"))
     return [
         *(Golden("me", reader, [Ask(path="/v1/me/rights")]) for reader in READERS),
@@ -182,6 +245,7 @@ def _page_goldens() -> list[Golden]:
         Golden("kinds", "secret-editor", [kinds]),
         Golden("kinds", "reports-reader", [kinds]),
         Golden("other-case", "official-editor", [Ask(path=f"/v1/investigations/{OTHER_CASE}/packs/{PACKS['kinds']}")]),
+        *_add_goldens(),
     ]  # fmt: skip
 
 
@@ -235,6 +299,13 @@ _NOW = datetime(2026, 11, 2, 10, 0, tzinfo=UTC)
 NODES: dict[str, tuple[str, str, str]] = {
     "n-harbour-master": ("Person", "Robin Quay", "OFFICIAL"),
     "n-ferry-company": ("Organisation", "Estuary Ferries Ltd", "OFFICIAL"),
+    "n-informant": ("Person", "Corin Marsh", "SECRET"),
+}
+#: Each alert the worlds hold, by id: what it cites, its kind and severity, and its words (GR5a2's queue, and the kinds pack's alert).
+ALERTS: dict[str, tuple[list[str], str, str, str]] = {
+    "alert-kinds-1": (["n-harbour-master"], "typology", "high", "Robin Quay received five payments just under the reporting threshold in one week."),
+    "alert-add-official": (["n-ferry-company"], "typology", "medium", "Estuary Ferries Ltd paid three accounts in one day."),
+    "alert-add-secret": (["n-informant"], "hotlist", "high", "Corin Marsh matched a hotlist entry."),
 }
 KINDS_ALERT = "alert-kinds-1"
 
@@ -374,6 +445,12 @@ class MemoryPacks:
     async def versions(self, pack_id: str) -> list[Any]:
         return [v.summary() for v in self.packs[pack_id].versions]
 
+    async def add_item(self, pack_id: str, item: Any) -> Any:
+        pack = self.packs[pack_id]
+        pack.items.append(item)
+        pack.updated_at = datetime.now(UTC)
+        return item
+
     async def readable_items(self, pack_id: str, reader: Principal, scheme: Any) -> tuple[list[Any], bool]:
         items = self.packs[pack_id].items
         shown = self._visible(items, reader)
@@ -421,7 +498,12 @@ def _world(world: str) -> MemoryPacks:
                                      updated_at=datetime(2026, 11, 4, 16, 30, tzinfo=UTC))  # fmt: skip
     if world in ("kinds", "other-case"):
         packs[PACKS["kinds"]] = Pack(PACKS["kinds"], "Quayside review", _items_of("kinds"))
-    return MemoryPacks(packs)
+    cases: dict[str, str] = {}
+    if world in ADD_WORLDS:
+        packs[PACKS[world]] = Pack(PACKS[world], "Harbour review", [_note(f"item-{world}-first", "The first note of the pack.", minute=1)])
+        if world == "quiet":
+            cases[PACKS[world]] = QUIET_CASE
+    return MemoryPacks(packs, cases)
 
 
 def happen(name: str, store: MemoryPacks, world: str) -> None:
@@ -511,6 +593,105 @@ class NothingCited:
         return SimpleNamespace(events=[])
 
 
+def _alert_of(alert_id: str) -> Any:
+    from schemas.domain import Alert, AlertMode
+
+    nodes, kind, _, _ = ALERTS[alert_id]
+    return Alert(id=alert_id, rule_id=f"{kind}:structuring", owner_id="raiser", mode=AlertMode.FULL,
+                 created_at=datetime(2026, 10, 12, 9, 0, tzinfo=UTC), typology="structuring" if kind == "typology" else None,
+                 referent_node_ids=list(nodes))  # fmt: skip
+
+
+def _seen(nodes: Sequence[str], reader: Principal) -> bool:
+    return all(NothingCited()._node(n, reader) is not None for n in nodes)
+
+
+async def queue_as_the_reader(store: Any, graph: Any, analytics: Any, investigation_id: str, reader: Principal, **kwargs: Any) -> list[Any]:
+    """`alert_queue.monitoring_queue`, as the reader: the case's alerts, each in nothing when it cites a node the reader may not see."""
+    from schemas.domain import QueuedAlert
+
+    if investigation_id != CASE:
+        return []
+    return [QueuedAlert(alert=_alert_of(i), summary=words, kind=kind, severity=severity)
+            for i, (nodes, kind, severity, words) in ALERTS.items() if i != KINDS_ALERT and _seen(nodes, reader)]  # fmt: skip
+
+
+async def explained_as_the_reader(store: Any, graph: Any, analytics: Any, investigation_id: str, alert_id: str, reader: Principal) -> Any:
+    """`alert_queue.explain_with_evidence`, all or nothing as the reader: the alert and its nodes, or not found."""
+    from schemas.domain import AlertExplanation
+    from services.api.alerts import AlertNotFoundError
+
+    if alert_id not in ALERTS or alert_id == KINDS_ALERT or investigation_id != CASE:
+        raise AlertNotFoundError(alert_id)
+    nodes, kind, severity, words = ALERTS[alert_id]
+    if not _seen(nodes, reader):
+        raise AlertNotFoundError(alert_id)
+    found = [NothingCited()._node(n, reader) for n in nodes]
+    return AlertExplanation(alert=_alert_of(alert_id), summary=words, nodes=found, kind=kind, severity=severity), []
+
+
+TRENDS = {"trend-ferry": "Ferry crossings", "trend-tolls": "Toll payments"}
+
+
+class WorldTrends:
+    """The trend store: the case's two saved trends (a trend definition carries no marking; its figures are counted as the reader)."""
+
+    def _defn(self, trend_id: str) -> Any:
+        from schemas.trends import TrendDefinition
+
+        return TrendDefinition(id=trend_id, investigation_id=CASE, title=TRENDS[trend_id], event_types=["MET"], weeks=8,
+                               created_by="someone-synthetic", created_at=_CREATED, updated_at=_CREATED)  # fmt: skip
+
+    async def list_for_case(self, case_id: str) -> list[Any]:
+        return [self._defn(t) for t in TRENDS] if case_id == CASE else []
+
+    async def get(self, case_id: str, trend_id: str) -> Any:
+        return self._defn(trend_id) if case_id == CASE and trend_id in TRENDS else None
+
+
+async def figures_as_the_reader(defn: Any, *args: Any, **kwargs: Any) -> Any:
+    """`app._trend_figures`: fixed figures for the definition, counted over OFFICIAL events."""
+    from schemas.analytics import CountedHandling, TrendPoint, TrendResult
+    from schemas.trends import TrendDefinitionInput, TrendFigures
+
+    counted = [CountedHandling(**_handling().model_dump())]
+    return TrendFigures(
+        definition=TrendDefinitionInput(**defn.model_dump(include=set(TrendDefinitionInput.model_fields))),
+        result=TrendResult(interval="week", measure="count", total=2, events=2, classifications=["OFFICIAL"], handlings=counted,
+                           points=[TrendPoint(period_start=datetime(2026, 10, 12, tzinfo=UTC), value=2)]),  # fmt: skip
+        as_of=datetime(2026, 11, 23, 9, 0, tzinfo=UTC), window_start=datetime(2026, 9, 28, tzinfo=UTC), marking="OFFICIAL",
+    )
+
+
+#: The case's judgements: one resting on an OFFICIAL node, one on the SECRET informant (hidden in full from the OFFICIAL reader).
+JUDGEMENTS = {
+    "judgement-quay": ("The ferry company pays the harbour master.", "likely", ["n-ferry-company"]),
+    "judgement-secret": ("The informant is reliable.", "almost certain", ["n-informant"]),
+}
+
+
+class WorldJudgements:
+    def _judgement(self, judgement_id: str) -> Any:
+        from schemas.domain import Judgement
+
+        statement, band, supporting = JUDGEMENTS[judgement_id]
+        return Judgement(id=judgement_id, investigation_id=CASE, statement=statement, probability_band=band, supporting=supporting,
+                         author="someone-synthetic", created_at=_NOW)  # fmt: skip
+
+    async def list_for_investigation(self, investigation_id: str, principal: Principal) -> list[Any]:
+        return [self._judgement(j) for j in JUDGEMENTS] if investigation_id == CASE else []
+
+    async def get_authorized(self, judgement_id: str, principal: Principal) -> Any:
+        from services.api.assessments import JudgementNotFoundError
+
+        if judgement_id not in JUDGEMENTS:
+            raise JudgementNotFoundError(judgement_id)
+        return self._judgement(judgement_id)
+
+    async def flag_for_review(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
 class WorldAlerts:
     """The alert store's journal and the two reads a pack's alert item asks (`cited_by_ids`, `routed_readable`): the kinds world's one
     alert, citing the harbour master alone, with no link or event the evidence check reads, and routed to no team."""
@@ -526,10 +707,10 @@ class WorldAlerts:
     async def cited_by_ids(self, alert_ids: Any) -> dict[str, Any]:
         from schemas.domain import Alert, AlertMode
 
-        alert = Alert(id=KINDS_ALERT, rule_id="typology:structuring", owner_id="raiser", mode=AlertMode.FULL,
-                      created_at=datetime(2026, 10, 12, 9, 0, tzinfo=UTC), typology="structuring",
-                      referent_node_ids=["n-harbour-master"])  # fmt: skip
-        return {KINDS_ALERT: alert} if KINDS_ALERT in alert_ids else {}
+        return {i: _alert_of(i) for i in alert_ids if i in ALERTS}
+
+    async def handlings_of(self, alert_id: str) -> Any:
+        return None
 
     async def routed_readable(self, alert_ids: Any, principal: Any) -> set[str]:
         return set(alert_ids)
@@ -551,6 +732,12 @@ def _answer(ask: Ask, response: Any) -> dict[str, Any]:
     return answer
 
 
+def _ontology() -> Any:
+    from schemas.domain import OntologySchema
+
+    return OntologySchema(version=1, entity_types=[], edge_types=[])
+
+
 def _giving(value: Any) -> Any:
     def give() -> Any:
         return value
@@ -561,7 +748,12 @@ def _giving(value: Any) -> Any:
 def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     """Every golden of `chosen` asked of the app in a world of its own, the asks in order and each world event between them."""
     from fastapi.testclient import TestClient
-    from services.api import packs
+    from services.api import alert_queue, packs
+    from services.api import app as app_module
+
+    monkeypatch.setattr(alert_queue, "monitoring_queue", queue_as_the_reader)
+    monkeypatch.setattr(alert_queue, "explain_with_evidence", explained_as_the_reader)
+    monkeypatch.setattr(app_module, "_trend_figures", figures_as_the_reader)
     from services.api.app import (
         app,
         get_alerts_store,
@@ -570,9 +762,14 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         get_graph,
         get_handling_scheme,
         get_investigations,
+        get_judgements_store,
+        get_ontology,
         get_pack_store,
         get_principal,
         get_principal_names,
+        get_trend_store,
+        get_typology_rules,
+        get_working_set,
     )
 
     scheme = _scheme()
@@ -581,7 +778,7 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         reader = READERS[golden.reader]
         store, audit, nothing = _world(golden.world), Audit(), NothingCited()
         # The real store's ids are random: each world's makes are numbered from one, so a golden is the same bytes alone or in a run.
-        made = iter(f"pack-made-{n}" for n in range(1, 100))
+        made = iter(f"{'pack-made' if golden.world == 'create' else f'item-{golden.world}-made'}-{n}" for n in range(1, 100))
         monkeypatch.setattr(packs, "new_id", lambda made=made: next(made))
         # Each stand-in is handed over by a function of no parameter: FastAPI reads a parameter's default as a query
         # parameter's and copies it for each request, which would give every request a fresh copy of the world.
@@ -595,6 +792,11 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
             get_audit: _giving(audit),
             get_principal_names: Names,
             get_alerts_store: WorldAlerts,
+            get_trend_store: WorldTrends,
+            get_judgements_store: WorldJudgements,
+            get_ontology: _giving(_ontology()),
+            get_working_set: _giving(None),
+            get_typology_rules: _giving(None),
         })  # fmt: skip
         client = TestClient(app)
         answers = []
