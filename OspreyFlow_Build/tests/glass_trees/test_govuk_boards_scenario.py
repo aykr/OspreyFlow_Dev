@@ -1055,7 +1055,13 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a picture test retitled", _replace("pictures_test", 'it("BD65: ', 'it("BD99: '), scenario_problems, "titled BD65"),
     ("a promotion test retitled", _replace("promote_test", 'it("BD80: ', 'it("BD99: '), scenario_problems, "titled BD80"),
     ("the promotions' census without a proposer's name", _replace("words", '"proposed_by_name", ', ""), census_problems, "Promotion.proposed_by_name is neither drawn"),
-    ("the deployment's words changed", _replace("words", "above the highest marking this deployment holds", "above OFFICIAL"), write_problems, "above the highest marking this deployment holds"),
+    (
+        "the deployment's words changed",
+        # Every place the words are, so none is left to pass the check.
+        lambda d: d.__setitem__("words", d["words"].replace("above the highest marking this deployment holds", "above OFFICIAL")),
+        write_problems,
+        "above the highest marking this deployment holds",
+    ),
     ("the size's words changed", _replace("words", "That file is larger than the upload limit.", "Too big."), write_problems, "larger than the upload limit"),
     ("the matches' census without a watch's owner", _replace("words", 'DrawnWatch: { drawn: ["element_id", "owner"]', 'DrawnWatch: { drawn: ["element_id"]'), census_problems, "DrawnWatch.owner is neither drawn"),
     ("the tag's words changed", _replace("words", "Suggested, not yet decided", "Suggested"), write_problems, "Suggested, not yet decided"),
@@ -1135,7 +1141,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "a census name for no field",
-        _replace("words", '"grading_grades", "may_promote"]', '"grading_grades", "may_promote", "may_share"]'),
+        _replace("words", '"may_draw", "may_promote"]', '"may_draw", "may_promote", "may_share"]'),
         census_problems,
         "BoardOpened.may_share, which the model does not have",
     ),
