@@ -1,7 +1,7 @@
 diff --git a/OspreyFlow_Build/spec/06_DECISIONS.md b/OspreyFlow_Build/spec/06_DECISIONS.md
 --- a/OspreyFlow_Build/spec/06_DECISIONS.md
 +++ b/OspreyFlow_Build/spec/06_DECISIONS.md
-@@ -42209,3 +42209,49 @@ the node and the link, written before the change; the leak test over the same re
+@@ -42209,3 +42209,54 @@ the node and the link, written before the change; the leak test over the same re
  a new item with a document and no note is refused (red: the old rule kept); the promotion check asks for a note whoever asks; and the
  working set with drawn items opens and takes deltas within its budget, with a number of document reads that does not grow with the number
  of items (red: one read for each element).
@@ -31,10 +31,15 @@ diff --git a/OspreyFlow_Build/spec/06_DECISIONS.md b/OspreyFlow_Build/spec/06_DE
 +   - on a view of more than 10,000 links, links are picked by the pointer only from the neighbourhood band in, or while a link is
 +     drawn by itself; a smaller view picks them at every band. Choosing a link by keyboard is unchanged;
 +   - a finished icon texture refreshes the nodes a share per frame;
-+   - `pickingDownSizingRatio` is 4 (`keyboard/smallest-node-picking.spec.ts`).
++   - `pickingDownSizingRatio` is 4, and a node reaches 3 screen pixels past its drawn edge in the picking buffer
++     (`nodePickingPadding` 6, which Sigma 4.0.6 halves; its default 0), so that hover and click find the smallest drawn
++     nodes at their centres and edges. Without it a click on one could choose the link through it. The padding draws
++     nothing. A folded group's node is drawn over the members hidden under it, so that they never take the pointer
++     from it (`keyboard/smallest-node-picking.spec.ts`).
 +4. **The speed it was measured at** (`process/lanes/v062/away/WS4B_SPEED_REPORT.md`, Q6; 27 November 2026; the server's build account,
 +   headless Chromium, WebGL by SwiftShader, under other load; three runs of the ported tree interleaved with three of the tree before
 +   the speed work, with `pickingDownSizingRatio` still 2). These are that server's figures, not CI's and not the owner's Mac's.
++   None was taken with item 3's node padding either.
 +
 +   | `spec/02` §5, the workspace's perf suite | Ported tree with the speed work | The tree before it | Gate |
 +   | --- | --- | --- | --- |
