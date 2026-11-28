@@ -403,6 +403,8 @@ export function refusalOf(body: unknown): Problem {
   if (isObject(body) && Array.isArray(body["detail"])) {
     const problems = body["detail"] as unknown[];
     const at = (loc: string[]): boolean => problems.some((p) => isObject(p) && JSON.stringify(p["loc"]) === JSON.stringify(loc));
+    // A grade outside a built-in scheme never reaches the route: its request model refuses it first (`Grading._in_its_scheme`).
+    if (at(["body", "grading"])) return { field: "grade", text: BOARDS_WORDS.refusals["grading_scheme"] as string };
     if (at(["body", "label"])) return { field: "label", text: BOARDS_WORDS.needsLabel };
     if (at(["body", "source_note"])) return { field: "note", text: BOARDS_WORDS.noteTooLong };
     if (problems.some((p) => isObject(p) && JSON.stringify(p["loc"]) === '["body"]' && typeof p["msg"] === "string" && p["msg"].includes("source note"))) return { field: "note", text: BOARDS_WORDS.needsNote };
