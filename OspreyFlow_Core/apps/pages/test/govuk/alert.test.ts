@@ -24,7 +24,7 @@ import { CLOSING_REASONS } from "@ospreyflow/glass-shared";
 import type { AlertExplanation } from "../../../../packages/schemas/generated/AlertExplanation.js";
 import { PAGES } from "../../server/pageList.js";
 import { build } from "../support/build.js";
-import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
+import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
 import type { Signed } from "../support/http.js";
@@ -39,9 +39,8 @@ const read = (...parts: string[]): string => {
 // ------------------------------------------------------------------------------------------------ the world (the routes' goldens)
 
 const ROUTES = ["alert-address-route", "alert-explain-route", "alert-queue-route", "case-list-route", "me-route"];
-// Every reader the loaded goldens name (RM1d1's workers among them: `me-route` answers each reader's own `/v1/me`).
-const READERS = ["official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody", "claimer", "assigner", "lead", "member"] as const;
-type Who = (typeof READERS)[number];
+// Every reader the loaded goldens name gets a bearer of its own (`goldenReaders`).
+type Who = "official-analyst" | "secret-analyst" | "harbour-analyst" | "no-right" | "counts-only" | "nobody" | "claimer" | "assigner" | "lead" | "member" | "closer" | "approver";
 
 const CLAIMED = "alert-wing-3";
 const CLOSING = "alert-words-7";
@@ -74,7 +73,7 @@ interface Person {
 }
 
 async function world(): Promise<{ conduit: GoldenConduit; as(reader: Who, tree?: "govuk" | "default"): Promise<Person> }> {
-  const conduit = await goldenConduit(ROUTES, Object.fromEntries(READERS.map((r) => [r, `tok-${r}-${randomBytes(12).toString("hex")}`])));
+  const conduit = await goldenConduit(ROUTES, Object.fromEntries(goldenReaders(ROUTES).map((r) => [r, `tok-${r}-${randomBytes(12).toString("hex")}`])));
   stops.push(() => conduit.stop());
   return {
     conduit,
@@ -155,7 +154,8 @@ function idProblems(html: string, ids: string[], own: string): string[] {
 }
 
 function formProblems(html: string): string[] {
-  return [...strip(html).matchAll(/<form\b([^>]*)>/g)].filter((m) => attr(m[1] as string, "action") !== "/session/sign-out").map((m) => `a form: ${m[1] as string}`);
+  const own = new Set(["/session/sign-out", "/alerts"]);
+  return [...strip(html).matchAll(/<form\b([^>]*)>/g)].filter((m) => !own.has(attr(m[1] as string, "action") ?? "")).map((m) => `a form: ${m[1] as string}`);
 }
 
 /** Every id the explanation holds of what the alert rests on, and the alert's own fields that are ids. */
@@ -325,7 +325,7 @@ describe("an alert's own page (the govuk tree)", () => {
   it("AL10: the page's links: back to the queue and, for a typology alert, see the trend; no link to a page not built", async () => {
     const w = await world();
     const p = await w.as("official-analyst");
-    const typology = focusable(mainOf((await p.get(pageUrl(CLAIMED))).text)).map((s) => [s.text, s.href]);
+    const typology = focusable(mainOf((await p.get(pageUrl(CLAIMED))).text)).filter((s) => s.tag === "a").map((s) => [s.text, s.href]);
     expect(typology).toEqual([
       ["See the trend", `/reports?case=case-wing&rule=${encodeURIComponent("typology:rapid_movement")}&weeks=12&from=${CLAIMED}`],
       ["Back to the queue", "/alert-queue?case=case-wing"],
@@ -403,8 +403,12 @@ describe("an alert's own page (the govuk tree)", () => {
     const w = await world();
     const p = await w.as("official-analyst");
     const res = await p.get(pageUrl(CLAIMED));
-    expect(formProblems(res.text)).toEqual([]);
-    expect(formProblems(res.text.replace("</main>", '<form method="post" action="/alerts"></form></main>'))).not.toEqual([]);
+    // Since RM1d1 and RM1d2 the page has work forms for a holder of the right (the route decides the level): each posts to the page
+    // with its anti-forgery token, and there is no other.
+    const forms = [...strip(res.text).matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)];
+    expect(forms.every((f) => /action="\/(alerts|session\/sign-out)"/.test(f[1] as string))).toBe(true);
+    expect(forms.filter((f) => /action="\/alerts"/.test(f[1] as string)).every((f) => (f[2] as string).includes(`name="_csrf" value="${p.signed.csrf}"`))).toBe(true);
+    expect(formProblems(res.text.replace("</main>", '<form method="post" action="/elsewhere"></form></main>'))).not.toEqual([]);
     const before = w.conduit.calls.length;
     for (const method of ["post", "put", "patch", "delete"] as const) {
       // A POST that is not one of the page's forms (no action) is the page's one refusal; the others are a path nothing serves.
@@ -424,7 +428,9 @@ describe("an alert's own page (the govuk tree)", () => {
       expect(res.headers["content-security-policy"], id).not.toMatch(/unsafe-inline/);
     }
     const real = (await p.get(pageUrl(CITING))).text;
-    expect(focusable(real).map((s) => `${s.tag}: ${s.text}`)).toEqual(["a: Skip to main content", "button: Sign out", "button: Claim", "a: See the trend", "a: Back to the queue", "a: Back to Home"]);
+    expect(focusable(real).filter((s) => s.tag === "a" || s.tag === "button").map((s) => `${s.tag}: ${s.text}`)).toEqual([
+      "a: Skip to main content", "button: Sign out", "button: Claim", "button: Close the alert", "a: See the trend", "a: Back to the queue", "a: Back to Home",
+    ]);
     // Each check is red against the real page with one thing changed.
     for (const [label, planted, expected] of [
       ["a second first-level heading", real.replace("</main>", "<h1>Again</h1></main>"), "one heading of the first level"],

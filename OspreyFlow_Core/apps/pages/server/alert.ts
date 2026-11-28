@@ -26,9 +26,9 @@ import type { Call, Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
-import { ALERT_PATH, ALERT_WORDS, alertView, caseOfAddress } from "./views/alertWords.js";
+import { ALERT_PATH, ALERT_WORDS, CLOSING_REASON_WORDS, alertView, caseOfAddress } from "./views/alertWords.js";
 import type { AlertView } from "./views/alertWords.js";
-import { WORK_WORDS, assigneesOf, assignmentProblem, isDone, isProblem, teamMembersOf } from "./views/alertWorkWords.js";
+import { WORK_WORDS, assigneesOf, assignmentProblem, closeProblem, isDone, isProblem, teamMembersOf, wordsOf } from "./views/alertWorkWords.js";
 import type { Done, Person, Problem } from "./views/alertWorkWords.js";
 
 interface Settings {
@@ -65,13 +65,24 @@ interface Forms {
   claim: boolean;
   release: boolean;
   giveTo: { legend: string; people: Person[] } | undefined;
+  /** RM1d2: the close, its reasons in the route's order with none chosen, and whether a second person decides (its button's words). */
+  close: { button: string; reasons: { value: string; label: string; hint: string | undefined }[] } | undefined;
+  /** RM1d2: a close waiting for a second person: the proposer's withdrawal, or another member's Approve and Send back. */
+  decide: { proposer: boolean } | undefined;
 }
+
+const REASONS = Object.entries(CLOSING_REASON_WORDS).map(([value, label]) => ({
+  value,
+  label,
+  // Rule 5: a true match is the human confirmation, so the page says what it does before the press (the brief's question 1 (a)).
+  hint: value === "true_positive" ? WORK_WORDS.trueMatchHint : undefined,
+}));
 
 async function formsFor(conduit: Conduit, view: AlertView, caseId: string, rights: unknown): Promise<Forms> {
   const triage = typeof rights === "object" && rights !== null && Array.isArray((rights as Record<string, unknown>)["rights"]) &&
     ((rights as Record<string, unknown>)["rights"] as unknown[]).includes("triage_alerts");
   const w = view.work;
-  const none: Forms = { claim: false, release: false, giveTo: undefined };
+  const none: Forms = { claim: false, release: false, giveTo: undefined, close: undefined, decide: undefined };
   if (!triage) return none;
   const workable = w.status === "open" || w.status === "claimed";
   let giveTo: Forms["giveTo"];
@@ -85,7 +96,15 @@ async function formsFor(conduit: Conduit, view: AlertView, caseId: string, right
     const people = assignees.status === 200 ? assigneesOf(assignees.json) : undefined;
     if (people && people.length > 0) giveTo = { legend: WORK_WORDS.giveToCase, people };
   }
-  return { claim: w.status === "open", release: w.status === "claimed" && w.mine, giveTo };
+  // `needs_second_person` (`services/api/alert_queue.py`): high severity, and someone other than its owner may read it.
+  const second = w.severity === "high" && w.audience !== "owner";
+  return {
+    claim: w.status === "open",
+    release: w.status === "claimed" && w.mine,
+    giveTo,
+    close: workable ? { button: second ? WORK_WORDS.proposeButton : WORK_WORDS.closeButton, reasons: REASONS } : undefined,
+    decide: w.status === "closing" ? { proposer: w.proposedByMe } : undefined,
+  };
 }
 
 /** The alert as the person reads it now: the case and the view, or the answer to send (a refusal, or a read that failed). */
@@ -140,8 +159,18 @@ async function alertGet(req: Request, res: Response): Promise<void> {
   const forms = await formsFor(conduit, found.view, found.caseId, found.rights);
   const done: Done | undefined = isDone(req.query["done"]) ? req.query["done"] : undefined;
   const problem: Problem | undefined = isProblem(req.query["problem"]) ? req.query["problem"] : undefined;
+  const as = req.query["as"];
+  const label = typeof as === "string" && Object.hasOwn(CLOSING_REASON_WORDS, as) ? CLOSING_REASON_WORDS[as] : undefined;
   const banner =
-    done === undefined ? undefined : done === "given" ? `${WORK_WORDS.done.given} ${found.view.work.assigneeName ?? WORK_WORDS.aMember}.` : WORK_WORDS.done[done];
+    done === undefined
+      ? undefined
+      : done === "given"
+        ? `${WORK_WORDS.done.given} ${found.view.work.assigneeName ?? WORK_WORDS.aMember}.`
+        : done === "closed" && label
+          ? `Closed as ${label}; what it found stays a suggestion.`
+          : done === "proposed" && label
+            ? `Close proposed as ${label}; it waits for a second person to approve it.`
+            : WORK_WORDS.done[done];
   res.status(200).render("alert", {
     title: found.view.heading,
     page: "alert",
@@ -156,7 +185,17 @@ async function alertGet(req: Request, res: Response): Promise<void> {
   });
 }
 
-const ACTIONS = ["claim", "release", "assign"] as const;
+const ACTIONS = ["claim", "release", "assign", "close", "approve", "send-back", "withdraw"] as const;
+/** Each action's route under `…/alert-queue/{id}/`. */
+const ROUTE_OF: Record<(typeof ACTIONS)[number], string> = {
+  claim: "claim",
+  release: "release",
+  assign: "assign",
+  close: "disposition",
+  approve: "approve-close",
+  "send-back": "send-back",
+  withdraw: "send-back",
+};
 type Action = (typeof ACTIONS)[number];
 const field = (body: unknown, name: string): string | undefined => {
   const value = typeof body === "object" && body !== null ? (body as Record<string, unknown>)[name] : undefined;
@@ -177,6 +216,13 @@ async function alertPost(req: Request, res: Response): Promise<void> {
     noAlert(res);
     return;
   }
+  const back = (query: string): void => res.redirect(303, `${ALERT_PATH}?alert=${encodeURIComponent(alertId)}&${query}`);
+  // A close's reason and words, and a send-back's words, are checked before anything is asked (the route's own bounds): what is missing is
+  // said, and nothing is sent.
+  const disposition = field(req.body, "disposition");
+  const reason = wordsOf(field(req.body, "reason"), action === "close" ? 2000 : 1000);
+  if (action === "close" && (disposition === undefined || !Object.hasOwn(CLOSING_REASON_WORDS, disposition) || reason === undefined)) return back("problem=closeNeeds");
+  if ((action === "send-back" || action === "withdraw") && reason === undefined) return back("problem=sendBackNeeds");
   const conduit = await conduitOf(req, res, settings);
   if (!conduit) return;
   // The case is the one the person's own read of the address names: an alert they may not see is refused here, and nothing is written.
@@ -185,18 +231,39 @@ async function alertPost(req: Request, res: Response): Promise<void> {
   const caseId = address.status === 200 ? caseOfAddress(address.json, identifier) : undefined;
   if (caseId === undefined) return unreadable(res, settings);
   const route = action as Action;
+  const json = route === "assign" ? { assignee } : route === "close" ? { disposition, reason } : route === "send-back" || route === "withdraw" ? { reason } : undefined;
   const sent = await call(conduit, {
     method: "POST",
-    path: v1("investigations", caseId, "alert-queue", alertId, route),
-    ...(route === "assign" ? { json: { assignee } } : {}),
+    path: v1("investigations", caseId, "alert-queue", alertId, ROUTE_OF[route]),
+    ...(json === undefined ? {} : { json }),
   });
-  const back = (query: string): void => res.redirect(303, `${ALERT_PATH}?alert=${encodeURIComponent(alertId)}&${query}`);
-  if (sent.status === 200) return back(`done=${route === "assign" ? "given" : route}`);
+  if (sent.status === 200 && (route === "close" || route === "approve")) {
+    // ADR-146 decision 6: "Closing opens the next alert in the person's queue": the first open one the queue sends, read as the person;
+    // the queue itself when there is none.
+    const status = typeof sent.json === "object" && sent.json !== null ? (sent.json as Record<string, unknown>)["status"] : undefined;
+    const code = route === "approve" ? "approved" : status === "closing" ? "proposed" : disposition === "true_positive" ? "closedTrue" : "closed";
+    const queue = await read(conduit, v1("investigations", caseId, "alert-queue"));
+    const next = Array.isArray(queue.json)
+      ? queue.json.map((row: unknown) => (typeof row === "object" && row !== null ? (row as Record<string, unknown>)["alert"] : undefined))
+          .map((a) => (typeof a === "object" && a !== null ? (a as Record<string, unknown>) : {}))
+          .map((a) => (a["status"] === "open" && a["id"] !== alertId ? identifier(a["id"]) : undefined))
+          .reduce<string | undefined>((first, id) => first ?? id, undefined)
+      : undefined;
+    const tail = `done=${code}${disposition && route === "close" ? `&as=${encodeURIComponent(disposition)}` : ""}`;
+    if (next === undefined) return res.redirect(303, `/alert-queue?case=${encodeURIComponent(caseId)}`);
+    return res.redirect(303, `${ALERT_PATH}?alert=${encodeURIComponent(next)}&${tail}`);
+  }
+  if (sent.status === 200) {
+    const code = route === "assign" ? "given" : route === "send-back" ? "sentBack" : route === "withdraw" ? "withdrawn" : route;
+    return back(`done=${code}`);
+  }
   if (sent.status === 409) return back("problem=moved");
   if (sent.status === 422) return back(`problem=${assignmentProblem(sent.json)}`);
   // The level's refusal is a 403 with a string `detail` (`InsufficientAccessError`); every other 4xx is the page's one refusal.
   const detail = typeof sent.json === "object" && sent.json !== null ? (sent.json as Record<string, unknown>)["detail"] : undefined;
   if (sent.status === 403 && typeof detail === "string") return back("problem=level");
+  const refusedClose = sent.status === 403 ? closeProblem(sent.json) : undefined;
+  if (refusedClose !== undefined) return back(`problem=${refusedClose}`);
   if (sent.status >= 400 && sent.status < 500) return noAlert(res);
   settings.log("pages: alert: a change could not be confirmed (502)");
   res.status(502).render("error", { title: ALERT_WORDS.unreadable.title, message: WORK_WORDS.problems.notKnown });

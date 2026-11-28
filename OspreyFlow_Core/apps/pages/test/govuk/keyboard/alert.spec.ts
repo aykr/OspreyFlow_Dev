@@ -4,7 +4,7 @@
 // tree, over the golden Conduit (the routes' own answers). No `page.mouse`, no `.click()`.
 import { expect, test } from "@playwright/test";
 
-import { goldenConduit } from "../../support/goldenConduit.js";
+import { goldenConduit, goldenReaders } from "../../support/goldenConduit.js";
 import type { GoldenConduit } from "../../support/goldenConduit.js";
 import { startQueueService } from "../alertQueueServer.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -18,11 +18,10 @@ test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
 
-const READERS = ["official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody", "claimer", "assigner", "lead", "member"];
 const ROUTES = ["alert-address-route", "alert-explain-route", "alert-queue-route", "case-list-route", "me-route", "alert-work-route"];
 
 async function withService(run: (service: Govuk, conduit: GoldenConduit) => Promise<void>, reader = "official-analyst"): Promise<void> {
-  const conduit = await goldenConduit(ROUTES, Object.fromEntries(READERS.map((r, n) => [r, `tok-alert-keyboard-${n}-${r}`])));
+  const conduit = await goldenConduit(ROUTES, Object.fromEntries(goldenReaders(ROUTES).map((r, n) => [r, `tok-alert-keyboard-${n}-${r}`])));
   const service = await startQueueService(assets, conduit.url, conduit.tokens[reader] as string);
   try {
     await run(service, conduit);
@@ -39,7 +38,11 @@ test.describe("an alert's own page with scripts", () => {
       await page.goto(`${s.base}/alerts/alert-wing-1`);
       await expect(page).toHaveURL(new RegExp("/alerts\\?alert=alert-wing-1$"));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Structuring");
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "button: Claim", "a: See the trend", "a: Back to the queue", "a: Back to Home"]);
+      // The skip link and the sign-out first; then Claim (RM1d1) and the close form's fields (RM1d2); the links last, in the page's order.
+      const order = await tabOrder(page);
+      expect(order.slice(0, 3)).toEqual(["a: Skip to main content", "button: Sign out", "button: Claim"]);
+      expect(order).toContain("button: Close the alert");
+      expect(order.slice(-3)).toEqual(["a: See the trend", "a: Back to the queue", "a: Back to Home"]);
     });
   });
 
@@ -83,7 +86,7 @@ test.describe("an alert's own page with scripts", () => {
     await withService(async (s) => {
       await page.goto(`${s.base}/session/sign-in`);
       await page.goto(`${s.base}/alerts?alert=alert-words-1`);
-      await page.getByRole("radio", { name: "Ash Assigner" }).focus();
+      await page.getByRole("radio", { name: "Cam Closer" }).focus();
       await page.keyboard.press("Space");
       await page.keyboard.press("ArrowDown");
       await expect(page.getByRole("radio", { name: "Sam Example" })).toBeChecked();
@@ -93,5 +96,50 @@ test.describe("an alert's own page with scripts", () => {
       await expect(page).toHaveURL(/done=given/);
       await expect(page.getByText(/^Given to /)).toBeVisible();
     }, "assigner");
+  });
+
+  test("AK6: Close the alert by keyboard: a reason by Space, why in words, Enter on the button, then the next alert (RM1d2)", async ({ page }) => {
+    await withService(async (s) => {
+      await page.goto(`${s.base}/session/sign-in`);
+      await page.goto(`${s.base}/alerts?alert=alert-words-2`);
+      await page.getByRole("radio", { name: "True match" }).focus();
+      await page.keyboard.press("Space");
+      await page.getByLabel("Why, in words: the reason for closing").focus();
+      await page.keyboard.type("Matched the bank's own record");
+      await page.getByRole("button", { name: "Close the alert" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/alert=alert-words-12&done=closedTrue/);
+      // The next alert is high and shared with the case: its proposal by keyboard.
+      await page.getByRole("radio", { name: "False positive" }).focus();
+      await page.keyboard.press("Space");
+      await page.getByLabel("Why, in words: the reason for closing").focus();
+      await page.keyboard.type("A different person of the same name");
+      await page.getByRole("button", { name: "Propose the close" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/done=proposed/);
+      await page.goto(`${s.base}/alerts?alert=alert-words-12`);
+      await page.getByRole("button", { name: "Approve" }).count().then((n) => expect(n).toBe(0));
+      await page.getByLabel("Why withdraw it").focus();
+      await page.keyboard.type("I asked the wrong question");
+      await page.getByRole("button", { name: "Withdraw the close" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Withdrawn: the alert is yours again.")).toBeVisible();
+    }, "closer");
+  });
+
+  test("AK7: Approve and Send back by keyboard (RM1d2)", async ({ page }) => {
+    await withService(async (s) => {
+      await page.goto(`${s.base}/session/sign-in`);
+      await page.goto(`${s.base}/alerts?alert=alert-words-7`);
+      await page.getByRole("button", { name: "Approve" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Approved: the alert is closed.")).toBeVisible();
+      await page.goto(`${s.base}/alerts?alert=alert-words-14`);
+      await page.getByLabel("Why send it back").focus();
+      await page.keyboard.type("Look at the second account first");
+      await page.getByRole("button", { name: "Send back" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Sent back to the member who proposed it.")).toBeVisible();
+    }, "approver");
   });
 });

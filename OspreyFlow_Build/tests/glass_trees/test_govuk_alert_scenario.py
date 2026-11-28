@@ -39,8 +39,9 @@ FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 PAGE_TEST = PAGES / "test" / "govuk" / "alert.test.ts"
-#: RM1d1's cases: working the alert.
+#: RM1d1's cases: working the alert. RM1d2's: closing it.
 WORK_TEST = PAGES / "test" / "govuk" / "alert-work.test.ts"
+CLOSE_TEST = PAGES / "test" / "govuk" / "alert-close.test.ts"
 KEYBOARD = PAGES / "test" / "govuk" / "keyboard" / "alert.spec.ts"
 QUEUE_KEYBOARD = PAGES / "test" / "govuk" / "keyboard" / "alert-queue.spec.ts"
 
@@ -70,6 +71,7 @@ def inputs() -> dict[str, Any]:
         "page_list": read(PAGE_LIST),
         "page_test": read(PAGE_TEST),
         "work_test": read(WORK_TEST),
+        "close_test": read(CLOSE_TEST),
         "keyboard": read(KEYBOARD),
         "queue_keyboard": read(QUEUE_KEYBOARD),
     }
@@ -99,7 +101,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         return [f"spec/08 has no section headed {SECTION!r}"]
     rows = rows_of(section)
     found = [f"{r} runs on {cells[3]!r}, not the GOV.UK tree" for r, cells in rows.items() if cells[3] != "GOV.UK"]
-    for name, key in (("alert.test.ts", "page_test"), ("alert-work.test.ts", "work_test")):
+    for name, key in (("alert.test.ts", "page_test"), ("alert-work.test.ts", "work_test"), ("alert-close.test.ts", "close_test")):
         titled = set(TITLE.findall(data[key]))
         page_rows = {r for r, cells in rows.items() if re.search(rf"(?<![\w-]){re.escape(name)}", cells[2])}
         found += [f"{r} names {name} but no case of it is titled {r}" for r in sorted(page_rows - titled)]
@@ -170,7 +172,7 @@ def keyboard_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{name} uses a pointer")
     if "tabOrder(page)" not in data["keyboard"]:
         found.append("keyboard/alert.spec.ts does not read the tab order")
-    for action in ("Claim", "Release", "Give"):
+    for action in ("Claim", "Release", "Give", "Close the alert", "Propose the close", "Approve", "Send back", "Withdraw the close"):
         if f'name: "{action}"' not in data["keyboard"]:
             found.append(f"keyboard/alert.spec.ts does not press {action} (rule 13: each action its own step)")
     if "/alerts?alert=" not in data["queue_keyboard"]:
@@ -249,6 +251,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the queue's links not walked", _replace("queue_keyboard", "/alerts?alert=", "/elsewhere?"), keyboard_problems, "rule 13"),
     ("a work row with no case", lambda d: d.update(work_test=d["work_test"].replace('it("AL23: ', 'it("ALX: ')), scenario_problems, "titled AL23"),
     ("Release not pressed by keyboard", _replace("keyboard", 'name: "Release"', 'name: "Let go"'), keyboard_problems, "Release"),
+    ("Approve not pressed by keyboard", lambda d: d.update(keyboard=d["keyboard"].replace('name: "Approve"', 'name: "Agree"')), keyboard_problems, "Approve"),
+    ("a close row with no case", lambda d: d.update(close_test=d["close_test"].replace('it("AL31: ', 'it("ALY: ')), scenario_problems, "titled AL31"),
 ]
 
 

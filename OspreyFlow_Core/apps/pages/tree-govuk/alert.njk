@@ -79,6 +79,41 @@
 <button type="submit" class="btn">{{ work.give }}</button>
 </form>
 {% endif %}
+{% if forms.close %}
+<form method="post" action="/alerts"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="alert" value="{{ alertId }}"><input type="hidden" name="action" value="close">
+<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend">{{ work.closeLegend }}</legend>
+<div class="govuk-radios">
+{% for reason in forms.close.reasons %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="reason-{{ reason.value }}" name="disposition" type="radio" value="{{ reason.value }}"{% if reason.hint %} aria-describedby="reason-{{ reason.value }}-hint"{% endif %}> <label class="govuk-label govuk-radios__label" for="reason-{{ reason.value }}">{{ reason.label }}</label>{% if reason.hint %}<div id="reason-{{ reason.value }}-hint" class="govuk-hint govuk-radios__hint">{{ reason.hint }}</div>{% endif %}</div>
+{% endfor %}</div>
+<label class="govuk-label" for="close-why">{{ work.closeWhy }}</label>
+<textarea class="govuk-textarea" id="close-why" name="reason" rows="3" maxlength="2000"></textarea>
+</fieldset>
+<button type="submit" class="btn btn--primary">{{ forms.close.button }}</button>
+</form>
+{% endif %}
+{% if forms.decide %}
+<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend">{{ work.secondPersonLegend }}</legend>
+{% if forms.decide.proposer %}
+<p>{{ work.proposerSays }}</p>
+<form method="post" action="/alerts"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="alert" value="{{ alertId }}"><input type="hidden" name="action" value="withdraw">
+<label class="govuk-label" for="withdraw-why">{{ work.withdrawWhy }}</label>
+<textarea class="govuk-textarea" id="withdraw-why" name="reason" rows="2" maxlength="1000"></textarea>
+<button type="submit" class="btn">{{ work.withdraw }}</button>
+</form>
+{% else %}
+<form method="post" action="/alerts"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="alert" value="{{ alertId }}"><input type="hidden" name="action" value="approve">
+<button type="submit" class="btn btn--primary">{{ work.approve }}</button>
+</form>
+<form method="post" action="/alerts"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="alert" value="{{ alertId }}"><input type="hidden" name="action" value="send-back">
+<label class="govuk-label" for="send-back-why">{{ work.sendBackWhy }}</label>
+<textarea class="govuk-textarea" id="send-back-why" name="reason" rows="2" maxlength="1000"></textarea>
+<button type="submit" class="btn">{{ work.sendBack }}</button>
+</form>
+{% endif %}
+</fieldset>
+{% endif %}
 {% if a.seeTheTrend %}<p><a href="{{ a.seeTheTrend }}">{{ words.seeTheTrend }}</a></p>{% endif %}
 <p><a href="{{ a.backToQueue }}">{{ words.backToQueue }}</a></p>
 {% endif %}

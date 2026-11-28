@@ -26,6 +26,12 @@ export const WORK_WORDS = {
     claim: "You have claimed this alert.",
     release: "Released for someone else.",
     given: "Given to",
+    closedTrue: "Closed as True match; what it found is now confirmed.",
+    closed: "Closed: what it found stays a suggestion.",
+    proposed: "Close proposed; it waits for a second person to approve it.",
+    approved: "Approved: the alert is closed.",
+    sentBack: "Sent back to the member who proposed it.",
+    withdrawn: "Withdrawn: the alert is yours again.",
   },
   /** After the route said no, matched by the page (never the Conduit's own words passed through). */
   problems: {
@@ -36,8 +42,26 @@ export const WORK_WORDS = {
     notCaseMember: "That person is not a member of this case who can work on alerts.",
     audience: "An alert shared with a team, or its owner's alone, is claimed by someone who can see it; it cannot be given to another person.",
     refused: "This alert cannot be given to that person.",
+    ownChange: "You proposed this close, so someone else must approve it.",
+    notHomeAuthor: "Only an Author of the case this alert's dataset belongs to can close it.",
+    closeNeeds: "To close it, choose a closing reason and say why, in words (at most 2,000 characters).",
+    sendBackNeeds: "Say why, in words (at most 1,000 characters).",
     notKnown: "The change could not be confirmed. Open the alert again to see where it stands.",
   },
+  /** RM1d2: closing, the second person, and the proposer's withdrawal, in React's words (`AlertQueue.tsx`, about :505-585). */
+  closeLegend: "Close this alert",
+  closingReason: "Closing reason",
+  trueMatchHint: "What it found will be confirmed.",
+  closeWhy: "Why, in words: the reason for closing",
+  closeButton: "Close the alert",
+  proposeButton: "Propose the close",
+  secondPersonLegend: "A second person decides this close",
+  approve: "Approve",
+  sendBackWhy: "Why send it back",
+  sendBack: "Send back",
+  proposerSays: "You proposed this close; another member with the right approves it. You may withdraw it.",
+  withdrawWhy: "Why withdraw it",
+  withdraw: "Withdraw the close",
   bannerTitle: "Done",
   problemTitle: "There is a problem",
 } as const;
@@ -97,4 +121,20 @@ export function teamMembersOf(body: unknown, team: string): Person[] | undefined
     return people;
   }
   return [];
+}
+
+/** The route's 403 for a close (`close_refusal`: `own_change`, `not_the_home_cases_author`), matched; undefined for any other body. */
+export function closeProblem(body: unknown): Problem | undefined {
+  const detail = typeof body === "object" && body !== null ? (body as Record<string, unknown>)["detail"] : undefined;
+  const error = typeof detail === "object" && detail !== null ? (detail as Record<string, unknown>)["error"] : undefined;
+  if (error === "own_change") return "ownChange";
+  if (error === "not_the_home_cases_author") return "notHomeAuthor";
+  return undefined;
+}
+
+/** Words of a form, stripped, of 1 to `most` characters: the route's own bounds (`AlertDispositionInput`, `RuleChangeRejection`). */
+export function wordsOf(value: unknown, most: number): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const words = value.trim();
+  return words.length >= 1 && words.length <= most ? words : undefined;
 }

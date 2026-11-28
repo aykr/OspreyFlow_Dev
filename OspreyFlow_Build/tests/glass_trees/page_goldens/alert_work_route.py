@@ -91,7 +91,7 @@ def goldens() -> list[Golden]:
         ]),
         # A second member decides two proposed closes: approves one, and sends the other back with a reason.
         Golden("close", "approver", [
-            *view(d7, "assignees"), *act(d7, "approve-close"), queue_of(d7),
+            *view(d7, "assignees"), *act(d7, "approve-close"), queue_of(d7), *view(d12, "assignees"),
             *view(d14, "assignees"), *act(d14, "send-back", {"reason": "Look at the second account first"}), *view(d14, "assignees"),
         ]),
     ]

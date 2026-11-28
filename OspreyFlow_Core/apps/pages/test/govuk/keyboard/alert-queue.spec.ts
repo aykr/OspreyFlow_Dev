@@ -6,7 +6,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { goldenConduit, goldenOf } from "../../support/goldenConduit.js";
+import { goldenConduit, goldenOf, goldenReaders } from "../../support/goldenConduit.js";
 import type { GoldenConduit } from "../../support/goldenConduit.js";
 import { startQueueService } from "../alertQueueServer.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -20,14 +20,14 @@ test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
 
-const READERS = ["official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody"];
+const ROUTES = ["alert-queue-route", "case-list-route", "alert-address-route", "alert-explain-route"];
 const WING = "case-wing";
 /** The reader's queue of the wing case and their cases, as the routes answered them. */
 const rows = goldenOf("alert-queue-route", "wing", "official-analyst", "").body as { alert: { id: string }; summary: string }[];
 const cases = goldenOf("case-list-route", "cases", "official-analyst", "").body as { id: string; name: string }[];
 
 async function withService(run: (service: Govuk, conduit: GoldenConduit) => Promise<void>): Promise<void> {
-  const conduit = await goldenConduit(["alert-queue-route", "case-list-route", "alert-address-route", "alert-explain-route"], Object.fromEntries(READERS.map((r, n) => [r, `tok-keyboard-${n}-${r}`])));
+  const conduit = await goldenConduit(ROUTES, Object.fromEntries(goldenReaders(ROUTES).map((r, n) => [r, `tok-keyboard-${n}-${r}`])));
   const service = await startQueueService(assets, conduit.url, conduit.tokens["official-analyst"] as string);
   try {
     await run(service, conduit);

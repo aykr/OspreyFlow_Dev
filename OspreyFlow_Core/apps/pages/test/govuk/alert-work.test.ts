@@ -15,15 +15,14 @@ import type { Express } from "express";
 import { PAGES } from "../../server/pageList.js";
 import { WORK_WORDS } from "../../server/views/alertWorkWords.js";
 import { build } from "../support/build.js";
-import { goldenConduit } from "../support/goldenConduit.js";
+import { goldenConduit, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit, Seen } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
 import type { Signed } from "../support/http.js";
 import { providerFor, textOf } from "../support/studioWorld.js";
 
 const ROUTES = ["alert-address-route", "alert-explain-route", "me-route", "alert-work-route"];
-const READERS = ["official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody", "claimer", "assigner", "lead", "member"] as const;
-type Who = (typeof READERS)[number];
+type Who = "official-analyst" | "secret-analyst" | "harbour-analyst" | "no-right" | "counts-only" | "nobody" | "claimer" | "assigner" | "lead" | "member" | "closer" | "approver";
 
 const stops: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -39,7 +38,7 @@ interface Person {
 }
 
 async function world(): Promise<{ conduit: GoldenConduit; as(reader: Who): Promise<Person> }> {
-  const conduit = await goldenConduit(ROUTES, Object.fromEntries(READERS.map((r) => [r, `tok-${r}-${randomBytes(12).toString("hex")}`])));
+  const conduit = await goldenConduit(ROUTES, Object.fromEntries(goldenReaders(ROUTES).map((r) => [r, `tok-${r}-${randomBytes(12).toString("hex")}`])));
   stops.push(() => conduit.stop());
   return {
     conduit,
@@ -89,13 +88,13 @@ describe("working an alert on its page (the govuk tree)", () => {
     const w = await world();
     const p = await w.as("claimer");
     const before = await p.get(pageUrl("alert-wing-1"));
-    expect(actionsOf(before.text)).toEqual(["claim", "assign"]);
+    expect(actionsOf(before.text)).toEqual(["claim", "assign", "close"]);
     const after = await follow(p, await p.post({ alert: "alert-wing-1", action: "claim" }));
     expect(writes(w.conduit.calls)).toEqual(["POST claim null"]);
     expect(said(after)).toContain(WORK_WORDS.done.claim);
     expect(said(after)).toContain("Claimed by you");
     // Claimed: no Claim; the holder's own Release; still given on to a member of the case.
-    expect(actionsOf(after)).toEqual(["release", "assign"]);
+    expect(actionsOf(after)).toEqual(["release", "assign", "close"]);
   });
 
   it("AL17: Release is drawn for the reader's own claim alone, posts once, and the alert is open again", async () => {
@@ -106,11 +105,11 @@ describe("working an alert on its page (the govuk tree)", () => {
     const after = await follow(p, await p.post({ alert: "alert-wing-1", action: "release" }));
     expect(writes(w.conduit.calls)).toEqual(["POST claim null", "POST release null"]);
     expect(said(after)).toContain(WORK_WORDS.done.release);
-    expect(actionsOf(after)).toEqual(["claim", "assign"]);
+    expect(actionsOf(after)).toEqual(["claim", "assign", "close"]);
     // Another's claim: no Release, no Claim (the route allows a claim only from open).
     const sams = await p.get(pageUrl("alert-wing-3"));
     expect(said(sams.text)).toContain("Claimed by Sam Example");
-    expect(actionsOf(sams.text)).toEqual(["assign"]);
+    expect(actionsOf(sams.text)).toEqual(["assign", "close"]);
   });
 
   it("AL18: Give to a member of the case: radios by name from the route's list, and one POST with exactly the assignee", async () => {
@@ -118,7 +117,8 @@ describe("working an alert on its page (the govuk tree)", () => {
     const p = await w.as("assigner");
     const page = await p.get(pageUrl("alert-words-1"));
     expect(said(page.text)).toContain(WORK_WORDS.giveToCase);
-    expect(radiosOf(page.text).map((r) => r.label)).toEqual(["Ash Assigner", "Sam Example"]);
+    // The case's Editors and Authors who are people, by name, in the route's order (RM1d2's two members of the words case among them).
+    expect(radiosOf(page.text).map((r) => r.label)).toEqual(["Avi Approver", "Ash Assigner", "Cam Closer", "Sam Example"]);
     // The person's identifier is the radio's value only, never words on the page.
     expect(said(page.text)).not.toMatch(/analyst-assigner|\bsam\b/);
     const refused = await follow(p, await p.post({ alert: "alert-words-1", action: "assign", assignee: "analyst-official" }));
@@ -146,7 +146,7 @@ describe("working an alert on its page (the govuk tree)", () => {
     const w = await world();
     const p = await w.as("member");
     const page = await p.get(pageUrl("alert-wing-team"));
-    expect(actionsOf(page.text)).toEqual(["claim"]);
+    expect(actionsOf(page.text)).toEqual(["claim", "close"]);
     const refused = await follow(p, await p.post({ alert: "alert-wing-team", action: "assign", assignee: "analyst-lead" }));
     expect(said(refused)).toContain(WORK_WORDS.problems.notLead);
   });
@@ -201,7 +201,7 @@ describe("working an alert on its page (the govuk tree)", () => {
   it("AL25: a form the page did not draw, or one without its anti-forgery token, is refused and nothing is sent", async () => {
     const w = await world();
     const p = await w.as("claimer");
-    for (const form of [{ alert: "alert-wing-1", action: "close" } as Record<string, string>, { alert: "../x", action: "claim" }, { alert: "alert-wing-1", action: "assign", assignee: "a/b" }, { alert: "alert-wing-1", action: "assign" }]) {
+    for (const form of [{ alert: "alert-wing-1", action: "dispose" } as Record<string, string>, { alert: "../x", action: "claim" }, { alert: "alert-wing-1", action: "assign", assignee: "a/b" }, { alert: "alert-wing-1", action: "assign" }]) {
       expect((await p.post(form)).status, JSON.stringify(form)).toBe(404);
     }
     const unsigned = await p.post({ alert: "alert-wing-1", action: "claim" }, false);

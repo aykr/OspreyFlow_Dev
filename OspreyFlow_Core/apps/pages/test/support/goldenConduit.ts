@@ -137,6 +137,11 @@ export function goldenOf(routeId: string, world: string, reader: string, query: 
   return { ...answer, writtenBy: file.written_by };
 }
 
+/** Every reader the routes' goldens name (RM1d2): a test gives each a bearer of its own, so a new world's reader needs no edit of it. */
+export function goldenReaders(routeIds: string[]): string[] {
+  return [...new Set(routeIds.flatMap((routeId) => filesOf(routeId).map((file) => file.reader)))].sort();
+}
+
 const reply = (res: ServerResponse, status: number, body: unknown): void => {
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body));

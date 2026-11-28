@@ -112,7 +112,7 @@ export interface AlertView {
   seeTheTrend: string | undefined;
   backToQueue: string;
   /** What the work forms are drawn by (RM1d1), never drawn as words: the state, whether the reader holds it, who may see it, and the lead. */
-  work: { status: string; mine: boolean; proposedByMe: boolean; audience: string; routedTeam: string | undefined; lead: boolean; assigneeName: string | null };
+  work: { status: string; mine: boolean; proposedByMe: boolean; audience: string; severity: string; routedTeam: string | undefined; lead: boolean; assigneeName: string | null };
 }
 
 /** The address's answer (`AlertAtAddress`): the case the alert is worked in, a plain name; undefined when it is not the route's. */
@@ -253,6 +253,7 @@ export function alertView(body: unknown, caseId: string, alertId: string, meId?:
       mine: meId !== undefined && alert["assignee"] === meId,
       proposedByMe: meId !== undefined && alert["close_proposed_by"] === meId,
       audience: audience as string,
+      severity,
       routedTeam: routed ? (alert["routed_team"] as string) : undefined,
       lead: body["lead"] === true,
       assigneeName: holder,
