@@ -24,9 +24,8 @@ list, the page list and the page's own sources in step:
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path, and plants every fault in
 an in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
 `OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md`, `OspreyFlow_Build/spec/09_INGEST_STUDIO.md`, each file a row of the scenario
-cites (today `OspreyFlow_Build/spec/06_DECISIONS.md`,
-`OspreyFlow_Build/spec/ingest_studio_redesign/INGEST_STUDIO_REDESIGN_BRIEF_v2.md`, `OspreyFlow_Build/process/CLAUDE.md`, and under
-`OspreyFlow_Core`: `apps/workspace/src/ingest/dag/{PipelineCanvas.tsx,pipelineLayout.ts}`, `services/api/{app.py,studio_recipes.py}`,
+cites (today `OspreyFlow_Build/spec/{00_ARCHITECTURE.md,02_GLASS_FRONTEND.md,06_DECISIONS.md,09_INGEST_STUDIO.md}`,
+`OspreyFlow_Build/spec/ingest_studio_redesign/INGEST_STUDIO_REDESIGN_BRIEF_v2.md`, and under `OspreyFlow_Core`: `apps/workspace/src/ingest/dag/{PipelineCanvas.tsx,pipelineLayout.ts}`, `services/api/{app.py,studio_recipes.py}`,
 `apps/pages/server/{plainName.ts,pages.ts}`, `apps/pages/server/views/{datasetMapWords.ts,studioWords.ts}`), and under
 `OspreyFlow_Core/apps/pages`: `FUNCTIONS.yaml`, `tree-govuk/{routes.yaml,pipelines.njk}`, `tree-default/studio/pipelines.njk`,
 `server/{pipelines.ts,pageList.ts}`, `server/views/pipelinesWords.ts`, `test/default/pipelines.test.ts`,
