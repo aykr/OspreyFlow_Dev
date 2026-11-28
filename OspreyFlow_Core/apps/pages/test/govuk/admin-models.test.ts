@@ -91,7 +91,8 @@ describe("Admin › Models (the govuk tree)", () => {
     expect(engines.map((r) => r[3]?.split(" Set on ")[0])).toEqual(["No key needed", "Key set", "No key", "Key lost: enter it again", "IAM role: no key kept"]);
     expect(engines[1]?.[3]).toContain("Set on 20 Nov 2026");
     expect(engines[1]?.[4]).toBe("60 requests a minute; 2,000,000 tokens a month");
-    expect(mainOf(res.text)).not.toMatch(/>\s*(?:set|none|lost|iam_role)\s*</);
+    // No key cell says a state by its identifier (the history's outcome is the Conduit's own word, and another column).
+    for (const row of engines) expect(row[3]).not.toMatch(/^(?:set|none|lost|iam_role)\b/);
   });
 
   it("MO2: a person without the right: the view refused, the 404 page, usage and history not asked", async () => {

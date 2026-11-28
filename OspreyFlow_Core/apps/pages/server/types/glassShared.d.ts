@@ -179,3 +179,20 @@ export function updateWords(
   version: string | null | undefined,
   update: UpdateNotice | null | undefined,
 ): { tone: "available" | "plain" | "problem"; headline: string; detail: string };
+
+/*
+ * Admin › Models' words (slice AD3o): `packages/glass-shared/src/admin/modelsWords.ts`, moved out of the React
+ * `admin/sections/Models.tsx` and `models/ModelsUsage.tsx`. `test/govuk/admin-models.test.ts` holds each to the package's own type.
+ */
+export const KEY_WORDS: Record<"set" | "none" | "lost" | "iam_role", string>;
+export const JOB_WORDS: Record<string, string>;
+export function limitsInWords(
+  limits:
+    | {
+        requests_per_minute?: number | null;
+        tokens_per_minute?: number | null;
+        budget_tokens?: number | null;
+        budget_period?: "day" | "month" | null;
+      }
+    | undefined,
+): string;
