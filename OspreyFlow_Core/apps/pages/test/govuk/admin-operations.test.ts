@@ -27,6 +27,20 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { OPERATE_SCHEDULES, operationsConduit, runView, scheduleBody } from "./adminOperationsConduit.js";
 import type { OperationsConduit, OperationsConduitOptions } from "./adminOperationsConduit.js";
+import type * as Real from "@ospreyflow/glass-shared";
+import type * as Stub from "../../server/types/glassShared.js";
+
+// The compiled service is checked against `server/types/glassShared.d.ts`: each declaration this section uses, held to the package's own.
+type Conforms<R, S> = R extends S ? true : never;
+export const STUB_CONFORMS_TO_THE_PACKAGE: [
+  Conforms<typeof Real.OPERATIONS_WORDS, typeof Stub.OPERATIONS_WORDS>,
+  Conforms<typeof Real.TRIGGER_WORDS, typeof Stub.TRIGGER_WORDS>,
+  Conforms<typeof Real.COUNTS_WITHHELD_REASON, typeof Stub.COUNTS_WITHHELD_REASON>,
+  Conforms<typeof Real.runInWords, typeof Stub.runInWords>,
+  Conforms<typeof Real.triggerInWords, typeof Stub.triggerInWords>,
+  Conforms<Stub.ScheduleRunView, Parameters<typeof Real.runInWords>[0]>,
+  Conforms<Parameters<typeof Real.runInWords>[0], Stub.ScheduleRunView>,
+] = [true, true, true, true, true, true, true];
 
 const SECTION = "/admin?section=operations";
 const NOWHERE = "/nothing-is-served-here";
@@ -126,7 +140,9 @@ describe("Admin › Operations (the govuk tree)", () => {
     expect(textOf(mainOf(none.text))).toContain(ADMIN_OPERATIONS_WORDS.notRecorded);
     expect(tableNamed(none.text, "Promotions waiting for review")).toBeUndefined();
     // Planted: the sender printed in the real page is found by the same check.
-    expect(peopleProblems(res.text.replace("load-harbour</td>", "load-harbour</td><td>Proposer Synthetic</td>"))).not.toEqual([]);
+    const planted = res.text.replace("load-harbour</th>", "load-harbour</th><td>Proposer Synthetic</td>");
+    expect(planted).not.toBe(res.text);
+    expect(peopleProblems(planted)).not.toEqual([]);
   });
 
   it("OP2: a person without the right: the ageing is refused, the 404 page, and nothing else is asked", async () => {

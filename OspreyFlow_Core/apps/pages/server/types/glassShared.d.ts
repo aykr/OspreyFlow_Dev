@@ -92,3 +92,48 @@ export function utcStampOf(iso: string): string;
 // alone; a composite says how many it joins). `test/govuk/cases-new.test.ts` holds both to the package's own types.
 export const UNTITLED_CASE = "Untitled case";
 export function datasetChoiceLabel(dataset: { id: string; name: string; owning_unit: string; kind?: "source" | "composite"; members?: string[] }): string;
+
+/*
+ * Admin › Operations' words (slice AD3l): `packages/glass-shared/src/admin/operationsWords.ts`, the run ledger's words moved out of the
+ * React `admin/Schedules.tsx` and `admin/OperationsFigures.tsx`. `ScheduleRunView` is the fields of the generated type the words read.
+ * `test/govuk/admin-operations.test.ts` holds each to the package's own type.
+ */
+export interface ScheduleRunView {
+  run_id: string;
+  trigger: "manual" | "schedule" | "watch" | "release" | "source_refresh" | "external";
+  slot?: string | null;
+  started_at: string;
+  finished_at?: string | null;
+  outcome: "running" | "succeeded" | "failed" | "refused" | "blocked" | "skipped" | "missed";
+  run_as: string;
+  withheld?: boolean;
+  rows_read?: number | null;
+  nodes_created?: number | null;
+  nodes_referenced?: number | null;
+  edges_created?: number | null;
+  rows_rejected?: number | null;
+  rows_held?: number | null;
+  load_id?: string | null;
+  failure?: string | null;
+  file?: string | null;
+  metering?: {
+    wall_ms: number;
+    rows_read: number;
+    rows_staged?: number | null;
+    parquet_bytes?: number | null;
+    object_store_bytes?: number | null;
+    graph_writes: number;
+  } | null;
+}
+export const OPERATIONS_WORDS: {
+  readonly withheld: string;
+  readonly withheldNote: string;
+  readonly noRuns: string;
+  readonly noExternal: string;
+  readonly noQuota: string;
+  readonly quotaRight: string;
+};
+export const TRIGGER_WORDS: Record<string, string>;
+export const COUNTS_WITHHELD_REASON: string;
+export function runInWords(run: ScheduleRunView): string;
+export function triggerInWords(run: ScheduleRunView): string;
