@@ -77,6 +77,8 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "boards.test.ts"
 WRITE_TEST = PAGES / "test" / "govuk" / "boards-write.test.ts"
 DRAW_TEST = PAGES / "test" / "govuk" / "boards-draw.test.ts"
+MATCHES_TEST = PAGES / "test" / "govuk" / "boards-matches.test.ts"
+RIGHTS = CORE / "packages" / "schemas" / "rights.py"
 APP = CORE / "services" / "api" / "app.py"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "boards.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "boards.spec.ts"
@@ -104,12 +106,14 @@ SECTION = "## Scenario BD"
 ID = re.compile(r"^BD\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(BD\d+): """)
 PATH = "/cases/boards"
-EXPECTED_IDS = [f"BD{n}" for n in range(1, 48)]
+EXPECTED_IDS = [f"BD{n}" for n in range(1, 63)]
 
 
 def _test_file(row_id: str) -> str:
     n = int(row_id[2:])
-    return "boards.test.ts" if n <= 17 else "boards-write.test.ts" if n <= 31 else "boards-draw.test.ts"
+    if n <= 31:
+        return "boards.test.ts" if n <= 17 else "boards-write.test.ts"
+    return "boards-draw.test.ts" if n <= 47 else "boards-matches.test.ts"
 
 
 #: Which page test proves each row: GG4a's rows in its file, GG4c's (the writes) in theirs, GG4d's (drawing) in theirs.
@@ -129,6 +133,11 @@ MODELS: dict[str, Path] = {
     "Grading": DOMAIN,
     "Handling": DOMAIN,
     "LimitExceeded": WORKING_SET,
+    # Slice GG4f1: the matches, the drawn watches and the person's own id (`MATCH_CENSUS` in `boardsWords.ts`).
+    "MatchSuggestions": BOARDS,
+    "MatchSuggestion": BOARDS,
+    "DrawnWatch": BOARDS,
+    "MeResponse": RIGHTS,
 }
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
@@ -179,6 +188,21 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "drawing by keyboard and with scripts off": ("BD45",),
     "the fixture refuses drawing as the routes do": ("BD46",),
     "each drawing check red with one thing changed": ("BD47",),
+    "a suggestion said with its tag, the loaded item by its name alone": ("BD48",),
+    "more than are shown, said": ("BD49",),
+    "no suggestion, said": ("BD50",),
+    "Same, asked first, one post": ("BD51",),
+    "Not the same, a boolean": ("BD52",),
+    "the decisions on may_draw alone": ("BD53",),
+    "a decision by hand: a missing board": ("BD54",),
+    "a decision's marking refused in words": ("BD55",),
+    "a decision's anti-forgery token": ("BD56",),
+    "the watched column, the owner by the reader's own id": ("BD57",),
+    "one read of each per render; a part that fails says so": ("BD58",),
+    "the matches' strict reader and census": ("BD59",),
+    "the decisions by keyboard and with scripts off": ("BD60",),
+    "the fixture refuses the matches as the routes do": ("BD61",),
+    "each match check red with one thing changed": ("BD62",),
 }
 
 #: The words the owner ruled for the writes (26 November 2026): each in the page's words module and in the scenario.
@@ -200,6 +224,12 @@ DRAWING_WORDS = (
     "added to the board, with a watch for it.",
     "That type is not in this case's model",
     "You cannot mark it higher than your own clearance",
+    # The watches and the matches (slice GG4f1).
+    "Suggested, not confirmed",
+    "More looked alike than are shown here.",
+    "Nothing drawn here looks like a loaded item.",
+    "Yes: you are alerted when a load looks like it",
+    "Nothing is merged and neither item is changed.",
 )
 #: The write routes, each with whether it asks `own_board` (the board's creator): what the fixture's order of refusals copies.
 WRITE_ROUTES: dict[str, bool] = {"make_board": False, "share_board": True, "delete_board": True}
@@ -285,11 +315,14 @@ def names(listed: str) -> list[str]:
 
 
 def census_of(words: str) -> dict[str, tuple[list[str], list[str], list[str]]]:
-    """`{model: (drawn, checked, left out)}` as the page's words module declares them (`CENSUS` in `boardsWords.ts`)."""
-    block = re.search(r"export const CENSUS = \{(.*?)\n\} as const;", words, flags=re.DOTALL)
-    if block is None:
-        return {}
-    return {m.group(1): (names(m.group(2)), names(m.group(3)), names(m.group(4))) for m in CENSUS_LINE.finditer(block.group(1))}
+    """`{model: (drawn, checked, left out)}` as the page's words module declares them (`CENSUS` in `boardsWords.ts`, and the matches'
+    `MATCH_CENSUS`, slice GG4f1)."""
+    out: dict[str, tuple[list[str], list[str], list[str]]] = {}
+    for name in ("CENSUS", "MATCH_CENSUS"):
+        block = re.search(rf"export const {name} = \{{(.*?)\n\}} as const;", words, flags=re.DOTALL)
+        if block is not None:
+            out |= {m.group(1): (names(m.group(2)), names(m.group(3)), names(m.group(4))) for m in CENSUS_LINE.finditer(block.group(1))}
+    return out
 
 
 def checked_sentence(section: str) -> dict[str, list[str]]:
@@ -356,6 +389,7 @@ def inputs() -> dict[str, Any]:
         "page_test": read(PAGE_TEST),
         "write_test": read(WRITE_TEST),
         "draw_test": read(DRAW_TEST) if DRAW_TEST.is_file() else "",
+        "matches_test": read(MATCHES_TEST) if MATCHES_TEST.is_file() else "",
         "draw_module": read(DRAW_MODULE) if DRAW_MODULE.is_file() else "",
         "app": read(APP),
         "page_module": read(PAGE_MODULE),
@@ -396,7 +430,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    for key, name in (("page_test", "boards.test.ts"), ("write_test", "boards-write.test.ts"), ("draw_test", "boards-draw.test.ts")):
+    for key, name in (("page_test", "boards.test.ts"), ("write_test", "boards-write.test.ts"), ("draw_test", "boards-draw.test.ts"), ("matches_test", "boards-matches.test.ts")):
         titled = set(TITLE.findall(data[key]))
         proved = {r for r in rows if TEST_FILES.get(r) == name}
         for row_id in sorted(proved - titled):
@@ -601,7 +635,8 @@ def values_problems(data: dict[str, Any]) -> list[str]:
 #: The two tables that held a source on the away branch, each with the columns it has until GG4b (the owner's ruling of 26 November
 #: 2026): the page's list in `boardsWords.ts`, and the scenario row that names them.
 NO_SOURCE_COLUMNS: dict[str, tuple[str, list[str]]] = {
-    "drawnColumns": ("BD3", ["Item", "Type", "Marking", "Grading"]),
+    # Slice GG4f1 adds whether an item is watched: a fact of the watch, never a source.
+    "drawnColumns": ("BD3", ["Item", "Type", "Marking", "Grading", "Watched"]),
     "linkColumns": ("BD4", ["Link", "Type", "From", "To", "Drawn or loaded", "Marking", "Grading"]),
 }
 SOURCE_FIELDS = ("source_note", "source_document")
@@ -957,7 +992,10 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         write_problems,
         "_Asserted no longer forbids an extra field",
     ),
-    ("a drawing test retitled", _replace("draw_test", 'it("BD40: ', 'it("BD49: '), scenario_problems, "titled BD40"),
+    ("a drawing test retitled", _replace("draw_test", 'it("BD40: ', 'it("BD99: '), scenario_problems, "titled BD40"),
+    ("a match test retitled", _replace("matches_test", 'it("BD51: ', 'it("BD99: '), scenario_problems, "titled BD51"),
+    ("the matches' census without a watch's owner", _replace("words", 'DrawnWatch: { drawn: ["element_id", "owner"]', 'DrawnWatch: { drawn: ["element_id"]'), census_problems, "DrawnWatch.owner is neither drawn"),
+    ("the tag's words changed", _replace("words", "Suggested, not confirmed", "Suggested"), write_problems, "Suggested, not confirmed"),
     ("the drawing module passing the form", _replace("draw_module", "json: itemBody(", "json: req.body, x: itemBody("), write_problems, "passes a form through"),
     ("the withdrawal's words changed", _replace("words", "Nothing is deleted.", "Nothing is kept."), write_problems, "drawing words"),
     ("the drawing paragraph left out", _in_section("**Drawing on a board**", "Drawing"), prose_problems, "drawing"),
