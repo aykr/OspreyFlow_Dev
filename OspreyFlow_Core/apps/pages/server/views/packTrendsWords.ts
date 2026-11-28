@@ -121,17 +121,19 @@ export function movedOrder(view: PackTrendsView, id: string, direction: "up" | "
 }
 
 // ------------------------------------------------------------------------------------------------ the strict reader
+// Exported for the Packs page's item reader (`packItemWords.ts`, slice GR5a1), which reads every kind of item with these and draws a trend
+// with `trendView`: one reader for a pack's items, never a second copy. Nothing here imports that module.
 
-type Fields = Record<string, unknown>;
-const isObject = (value: unknown): value is Fields => typeof value === "object" && value !== null && !Array.isArray(value);
-const isText = (value: unknown): value is string => typeof value === "string";
-const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
-const isDay = (value: unknown): value is string => isText(value) && !Number.isNaN(new Date(value).getTime());
-const isList = (value: unknown): value is unknown[] => Array.isArray(value);
+export type Fields = Record<string, unknown>;
+export const isObject = (value: unknown): value is Fields => typeof value === "object" && value !== null && !Array.isArray(value);
+export const isText = (value: unknown): value is string => typeof value === "string";
+export const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+export const isDay = (value: unknown): value is string => isText(value) && !Number.isNaN(new Date(value).getTime());
+export const isList = (value: unknown): value is unknown[] => Array.isArray(value);
 /** An optional field: missing, or (when `nullable`) null, or the shape `check` asks. */
-const optional = (fields: Fields, name: string, check: (value: unknown) => boolean, nullable = false): boolean =>
+export const optional = (fields: Fields, name: string, check: (value: unknown) => boolean, nullable = false): boolean =>
   !(name in fields) || fields[name] === undefined || (nullable && fields[name] === null) || check(fields[name]);
-const oneOf =
+export const oneOf =
   (...values: string[]) =>
   (value: unknown): boolean =>
     isText(value) && values.includes(value);
@@ -142,7 +144,7 @@ const MEASURES = oneOf("count", "sum");
 const SOURCES = oneOf("events", "alerts");
 
 /** `ReportPack`: every required field there and of its shape. */
-function isReportPack(pack: unknown): pack is Fields {
+export function isReportPack(pack: unknown): pack is Fields {
   return (
     isObject(pack) &&
     isText(pack["id"]) &&
@@ -203,7 +205,7 @@ function isFigures(figures: unknown): figures is TrendFigures {
 }
 
 /** `PackItem`: its own required fields; a trend item must carry its figures (a trend with none is not drawn as an empty chart). */
-function isItem(item: unknown): item is Fields & { kind: string; marking: string } {
+export function isItem(item: unknown): item is Fields & { kind: string; marking: string } {
   if (!isObject(item)) return false;
   const own =
     isText(item["id"]) &&
@@ -227,7 +229,7 @@ const BAR = 8;
 const TALLEST = 100;
 
 /** One trend's figures as the page draws them: the sentence, a bar for each period of the window and the table of the same figures. */
-function trendView(id: string, figures: TrendFigures, marking: string): TrendView {
+export function trendView(id: string, figures: TrendFigures, marking: string): TrendView {
   const { definition, result } = figures;
   const periods = periodsOf(figures);
   // A column for each series, in the result's own order, then any a point names that the result's list does not: never dropped.
