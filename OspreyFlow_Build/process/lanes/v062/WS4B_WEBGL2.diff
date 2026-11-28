@@ -1,0 +1,28 @@
+diff --git a/OspreyFlow_Build/spec/02_GLASS_FRONTEND.md b/OspreyFlow_Build/spec/02_GLASS_FRONTEND.md
+--- a/OspreyFlow_Build/spec/02_GLASS_FRONTEND.md
++++ b/OspreyFlow_Build/spec/02_GLASS_FRONTEND.md
+@@ -26,6 +26,11 @@ imports no React, no `sigma`, no `@sigma/*` and no `maplibre-gl`. Which tree a d
+ `appearance.brand`. Everything in this document about the workspace holds for the React workspace; a
+ rule about what a screen does holds for both trees (ADR-152 I6, I8).
+ 
++**The browser needs WebGL 2** (the owner's ruling D280, question 2). Everything the Glass draws with the graph renderer or the map
++renderer needs it: the network canvas, the Ingest Studio's graph preview and the Map view, in both trees. Sigma 4 has no WebGL 1
++path, as MapLibre 6 has none (ADR-014 Amendment 2, item 4). There is no second renderer for a browser without it. The Map view says
++so in words where it is missing. **The network canvas and the Studio's graph preview do not yet show such a message.**
++
+ ### Why Sigma.js rather than Cytoscape.js
+ 
+ Both the research brief and the Gemini specification nominate Cytoscape.js, with the Gemini
+diff --git a/OspreyFlow_Build/spec/06_DECISIONS.md b/OspreyFlow_Build/spec/06_DECISIONS.md
+--- a/OspreyFlow_Build/spec/06_DECISIONS.md
++++ b/OspreyFlow_Build/spec/06_DECISIONS.md
+@@ -610,6 +610,9 @@ still the last `4.x`. `maplibre-gl` 5.24.1 (11 November 2026) carries the fix (i
+    not exist.
+ 4. WebGL 2 is required (6.0.0 dropped WebGL 1). Where it is missing, the `Map` constructor throws
+    `GPUInitializationError`, and the Map view shows a message saying so instead of a blank panel.
++   **Widened from the map to the graph canvas** (the owner's ruling D280, question 2; slice WS4b, proposed for the
++   owner's approval 28 November 2026): Sigma 4 needs WebGL 2 too (Sigma 3 ran on WebGL 1), so the network canvas and
++   the Ingest Studio's graph preview need it. WebGL 2 is the Glass's requirement (`spec/02_GLASS_FRONTEND.md` §1).
+ 5. Sigma 4, and with it `@sigma/layer-maplibre` 4.x, is not a condition of this amendment. The owner ruled on
+    18 November 2026 (`process/lanes/v062/RULINGS.md`) that the GOV.UK tree's graph and map modules start on Sigma 4,
+    and that moving today's workspace to Sigma 4 is decided only after the graph module has met the budget on it. The 4.x binding makes the map non-interactive and syncs one way, from
