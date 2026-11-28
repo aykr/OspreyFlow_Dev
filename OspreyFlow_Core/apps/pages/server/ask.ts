@@ -14,7 +14,7 @@
  * level or right, filters nothing after the answer, counts nothing, and names no view: a view's conversation is not this page's.
  *
  * What it answers:
- *  - no `case`, or one that is not a plain value named once (`isCaseId`): the 404 page of a path nothing serves, and nothing is asked;
+ *  - no `case`, or one that is not a plain value named once (`plain`, the cases page's own check): the 404 page of a path nothing serves, and nothing is asked;
  *  - any 4xx but a 401 (no level, another unit and no such case are the route's one 404; its 403 for want of the right to investigate):
  *    the same 404 page, with none of the Conduit's words;
  *  - a 401: the Studio's words, to sign in again;
@@ -27,7 +27,7 @@
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
-import { ask as read, isCaseId, notFound, refused } from "./cases.js";
+import { ask, notFound, plain, refused } from "./cases.js";
 import { conduitFor, v1 } from "./conduit.js";
 import type { Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
@@ -43,7 +43,7 @@ interface Settings {
 
 async function askGet(req: Request, res: Response): Promise<void> {
   const wanted = req.query["case"];
-  if (!isCaseId(wanted)) return notFound(res);
+  if (!plain(wanted)) return notFound(res);
   const context = (view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
     title: ASK_WORDS.title,
     page: "ask",
@@ -66,7 +66,7 @@ async function askGet(req: Request, res: Response): Promise<void> {
     return unreadable();
   }
 
-  const reply = await read(conduit, v1("investigations", wanted, "questions"));
+  const reply = await ask(conduit, { path: v1("investigations", wanted, "questions") });
   if (reply === undefined) return unreadable();
   if (reply.status === 401) return void res.status(401).render("ask", context({ kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
   if (refused(reply)) return notFound(res);
