@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// CO3f: the edges of `lateRead.test.tsx`, each a branch no case there reaches (rule 12).
+// CO3f: the edges of `lateRead.test.tsx`, each one a case no test there reaches (rule 12).
 //  - a read asked while a change saved at once is still going, and answered after it, is late too: the maps'
 //    prefetch schedule and *Admit guest accounts*;
 //  - what is on the screen is what is sent, even where a later read no longer offers what the administrator chose:
