@@ -204,10 +204,10 @@ describe("Admin › Operations, the actions (the govuk tree)", () => {
       { action: "change", schedule: "pl-harbour", cron: "0 7 * * *", timezone: "" },
       { action: "alert-days", days: "5" },
       { action: "quota", scope: "unit", key: "unit-north", share: "0.8", runs_per_day: "3" },
-    ]) {
+    ] as Record<string, string>[]) {
       const w = await world({ rights: ["manage_people"] });
       const sent = await post(w, fields);
-      expect(notFoundProblems(sent, await getAs(w, NOWHERE)), fields.action).toEqual([]);
+      expect(notFoundProblems(sent, await getAs(w, NOWHERE)), fields["action"]).toEqual([]);
       expect(textOf(mainOf(sent.text))).not.toMatch(/right_required|operate_schedules/);
     }
   });
@@ -216,7 +216,7 @@ describe("Admin › Operations, the actions (the govuk tree)", () => {
     const w = await world();
     const bare = await request(w.app).post(SECTION).set("Cookie", w.cookie).type("form").send({ action: "pause", schedule: "pl-harbour" });
     expect(bare.status).toBe(403);
-    for (const fields of [{ action: "delete", schedule: "pl-harbour" }, { action: "pause", schedule: "../x" }, { action: "quota", scope: "team", key: "k", share: "0.8", runs_per_day: "1" }, { action: "quota", scope: "unit", key: "k", share: "1.5", runs_per_day: "1" }]) {
+    for (const fields of [{ action: "delete", schedule: "pl-harbour" }, { action: "pause", schedule: "../x" }, { action: "quota", scope: "team", key: "k", share: "0.8", runs_per_day: "1" }, { action: "quota", scope: "unit", key: "k", share: "1.5", runs_per_day: "1" }] as Record<string, string>[]) {
       expect(notFoundProblems(await post(w, fields), await getAs(w, NOWHERE)), JSON.stringify(fields)).toEqual([]);
     }
     expect(writes(w.conduit)).toEqual([]);
