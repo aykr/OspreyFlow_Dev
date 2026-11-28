@@ -788,6 +788,34 @@ first source. It needs a live stack to confirm and is recorded here rather than 
 
 **What the page does that the owner may want to rule on** (each is in the slice's report; an exception is the owner's, never the builder's): the React page puts the rights, roles and places in lists and definition lists inside a workspace panel with a back button, and this page uses two tables and two definition lists in a page of its own with a link back to Home, because a list of fifty rights and six roles reads better with column headers on a page of its own; the GOV.UK tree has no stylesheet of its own yet, so the page is drawn with the product's design package as the Default tree's pages are, and takes govuk-frontend's styles and macros with the first page that needs them (the crown, the logotype and GDS Transport stay off until the identity switch, ADR-152 decision 14).
 
+## Scenario DF — Data feeds as a GOV.UK page, read-only (slice GR6b, GOV.UK tree)
+
+**Status: written first, and React's Data feeds tab is the reading** (28 November 2026, slice GR6b; build GR4; ADR-110 decision 9).
+One page, `GET /reports/data-feeds?case=<case>`, the FUNCTIONS row `reports-data-feeds` (a row of its own: one id is one page in a
+tree), its route written by this part, which is the whole of the function. It makes one call for the feeds,
+`GET /v1/investigations/{id}/data-feeds`, as the person, and one for the person's rights (`GET /v1/me/rights`) for the Reports
+places; it makes no new Conduit route and has no access rule of its own: the route asks `read_data_feeds` and the case's level, and
+sends a run's counts only where the reader may view its source, counted for the reader (rule 3). The page test
+(`apps/pages/test/govuk/data-feeds.test.ts`, vitest) serves the route's own answers, written by the route in process
+(`tests/glass_trees/page_goldens/data_feeds_route.py`). `tests/glass_trees/test_govuk_data_feeds_scenario.py` holds this table,
+the page test, the row, the route list and the page list in step. The keyboard cases are
+`apps/pages/test/govuk/keyboard/data-feeds.spec.ts` and `apps/pages/test/govuk/scripts-off/data-feeds.spec.ts`.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| DF1 | React's sentence first, then a captioned table "Data feeds" (column headers Pipeline, Runs, Next run, Last run, Finished, each a th with scope col; each pipeline's name a th with scope row), one row a feed in the order the route sent: its schedule in words or "Run by hand", "Paused" or its next run, its last run in words or "Not run yet", and when it finished. | `apps/workspace/src/reports/DataFeedsTab.tsx` "Run by hand", "Not run yet" | `data-feeds.test.ts` | GOV.UK |
+| DF2 | A flagged feed says under its name "Stopped: the ontology changed since it was published". | `apps/workspace/src/reports/DataFeedsTab.tsx` "Stopped: the ontology changed since it was published" | `data-feeds.test.ts` | GOV.UK |
+| DF3 | A reader fed by no pipeline is told "No pipeline loads into this case's data yet." and drawn no table. | `apps/workspace/src/reports/DataFeedsTab.tsx` "No pipeline loads into this case" | `data-feeds.test.ts` | GOV.UK |
+| DF4 | A run's counts are drawn only where the route sent them (rule 3, rule 4): where it withheld them the page says "counts withheld" and why, and nothing in their place; a more cleared reader is drawn their own counts, each page asked with its own reader's bearer. | `services/api/app.py` "a run's counts only where the reader may view the source" | `data-feeds.test.ts` | GOV.UK |
+| DF5 | A reader without `read_data_feeds`, a reader with no level on the case, a case that is not there and a request that names no case are one answer: 404, the same page and words ("This case is not one you can open."), nothing of what the Conduit said. | `packages/schemas/rights.py` "read_data_feeds" | `data-feeds.test.ts` | GOV.UK |
+| DF6 | A Conduit that fails, or a body that is not the route's list of feeds (a feed with no label or no id, a run with an outcome the route does not send, not a list), is a page of words with 502, never a part of a table. | `packages/schemas/admin.py` "class DataFeed" | `data-feeds.test.ts` | GOV.UK |
+| DF7 | Every field of the route's answer is drawn or named here as left out: **left out, `recipe_id`, `run_id`, `trigger`, `slot`, `started_at`, `run_as`, `edges_created`, `load_id`, `file` and `metering`**: the identifiers are no word a person reads (rule 7), and React's tab draws none of the rest (`runInWords` says the counts without the links written and without what the run cost; what started a run and its cost are the Admin area's Operations). | `apps/workspace/src/admin/Schedules.tsx` "export function runInWords" | `data-feeds.test.ts` | GOV.UK |
+| DF8 | One render is one read of the feeds and one of the person's rights; the page is `reports-data-feeds` at `/reports/data-feeds` in the one table of pages, for the GOV.UK tree alone, its path once in the tree's route list; the Reports places are drawn above it, Data feeds the place the person is on; complete with scripts off, GET alone, no form, and by keyboard the skip link, the sign-out, the Figures place and the way back, each followed by Enter. | `apps/pages/tree-govuk/routes.yaml` "routes:" | `data-feeds.test.ts`, `keyboard/data-feeds.spec.ts`, `scripts-off/data-feeds.spec.ts` | GOV.UK |
+
+**What the page does that the owner may want to rule on** (in the slice's report): the route lists the pipelines feeding the
+reader's own datasets (`principal.datasets`), not the case's, against its docstring; nothing is shown that the reader may not read,
+but every case shows every feed the reader holds. The page draws what the route sends; the route is not changed here.
+
 ## Scenario AP — The Admin People list as a server-rendered page, read-only (slice AD3a, GOV.UK tree)
 
 **Status: written first, and there is no React-first proof** (25 November 2026, slice AD3a; the owner's ruling of 24 November 2026 that "AD3 is Admin", that a GOV.UK page may exist before its Default twin, and that "a non-viewer gets 404, the same as a missing thing"). ADR-152 decision 12 runs a scenario against today's React screen "where one exists": the React People section (`apps/workspace/src/admin/sections/People.tsx`) is a table with an invite form and a row of controls for each person, and `FUNCTIONS.yaml` had no scenario for the `admin` row. So each row is read from that section, from the Conduit's own routes and from the ADR's text, and `apps/pages/test/govuk/admin-people.test.ts` (vitest, the real service started for the GOV.UK tree, the real page list, a fixture Conduit that refuses what the real routes refuse) is the proof. **Every row runs on the GOV.UK tree**; the Default tree has no People page yet and answers `/admin/people` as a path nothing serves (AP10).
