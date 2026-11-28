@@ -212,11 +212,14 @@ describe("load rules on the GOV.UK tree (Scenario CH)", () => {
         .split("r-elsewhere")
         .join("r-none");
     expect(plain(pages.otherUnit.text)).toBe(plain(pages.nowhere.text));
-    // A save posted without the right is asked of the Conduit, and its refusal is the one sentence.
+    // A save posted without the right is asked of the Conduit (never skipped on the page's guess of the rights), and its refusal is
+    // the one sentence: the step's read for the save is the Conduit's to refuse, once.
+    noRight.conduit.calls.length = 0;
     const forged = await save(noRight, [["apply", "rule-dupe"]]);
     expect(forged.status).toBe(403);
     expect(textOf(placeOf(forged.text))).toContain(REFUSED);
-    expect(reads(noRight).length + puts(noRight).length).toBeGreaterThan(0);
+    expect(reads(noRight)).toHaveLength(1);
+    expect(reads(noRight)[0]?.headers["authorization"]).toBe(`Bearer ${noRight.me.token}`);
     expect(forged.text).not.toContain("Repeated caller");
   });
 
