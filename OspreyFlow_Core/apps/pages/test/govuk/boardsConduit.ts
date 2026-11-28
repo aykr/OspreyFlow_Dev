@@ -35,6 +35,13 @@
  *    touching it withdrawn, the links the reader may see named and none other. The marking's check is `check_marking`'s: a marking of
  *    the scheme (422), the deployment's highest (422 `above_the_deployments_highest_marking`), the case's ceiling (409), the reader's
  *    clearance (409). `GET /v1/ontology` answers any signed-in person the fixture's model;
+ *  - the matches and the watches (slice GG4f1): `GET .../boards/{id}/matches` behind the right to investigate and the Viewer gate, then
+ *    the board, answering the test's `matches` the reader may see (both ends live and cleared), a pair already decided left out, cut
+ *    at twenty with `more`; `POST .../boards/{id}/matches` behind the drawing rights and the Editor gate, then `MatchDecision`
+ *    (`extra="forbid"`; `same` read as Pydantic's lax boolean reads it), the board and its creator, a live drawn node of this board and
+ *    a loaded node the reader may see (404 `item_not_found` for either), then the stricter marking of the two (`check_marking`), writing
+ *    one link that is not drawn; `GET .../drawn-watches` every live drawn item's watch, one the reader may not see withheld whole; and
+ *    `GET /v1/me` the reader's own principal;
  *  - a write that passes all of these is carried out in the fixture's own world and recorded as one audit row, as the route writes one
  *    (`_audit_board`): a blank board (201, `Board`), a share (200, `Board`), a removal (204, no body; the drawn items stay in `items`).
  *    A board made from a view or a selection is NOT modelled: 500, recorded.
@@ -133,7 +140,7 @@ export interface Call {
 
 /** One audit row of a write the fixture carried out, as the route records one. */
 export interface Audit {
-  action: "make_board" | "share_board" | "delete_board" | "draw_item" | "draw_link" | "edit_drawn_item" | "withdraw_drawn_item";
+  action: "make_board" | "share_board" | "delete_board" | "draw_item" | "draw_link" | "edit_drawn_item" | "withdraw_drawn_item" | "decide_board_match";
   board_id?: string;
   start?: string;
   item_id?: string;
@@ -142,6 +149,9 @@ export interface Audit {
   changed?: string[];
   nodes?: string[];
   links?: string[];
+  drawn?: string;
+  loaded?: string;
+  same?: boolean;
 }
 
 export interface Canned {
@@ -164,6 +174,18 @@ export interface BoardsConduitOptions {
   rights_answer?: Canned;
   /** What a write that would be carried out answers instead (nothing is carried out and nothing audited). */
   write_answer?: Canned;
+  /** What the matcher finds (slice GG4f1): each a drawn node of a board and a loaded node alike, with its score and why. */
+  matches?: { drawn: string; loaded: string; score: number; why: string }[];
+  /** `more` sent whatever the count (a search reached its limit before the decided pairs were left out). */
+  matchesMore?: boolean;
+  matches_answer?: Canned;
+  matches_no_answer?: boolean;
+  /** The drawn items, by element id, whose watch has ended: no live watch is sent for them. */
+  unwatched?: string[];
+  watches_answer?: Canned;
+  watches_no_answer?: boolean;
+  me_answer?: Canned;
+  me_no_answer?: boolean;
   /** `GET /v1/ontology`'s answer in place of the fixture's model. */
   ontology_answer?: Canned;
   ontology_no_answer?: boolean;
@@ -453,6 +475,95 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
   const audits: Audit[] = [];
   let made = 0;
   let drawnCount = 0;
+  /** The matches' and the watches' routes, in the real routes' order (slice GG4f1): a refusal, or what answering carries out. */
+  const matchAnswer = (reader: Reader, match: RegExpExecArray, method: string, contentType: string | undefined, sent: string): Refusal | { carry: () => Refusal; canned: Canned | undefined; cut: boolean | undefined } => {
+    const caseId = match[1] ?? "";
+    const boardId = match[2];
+    const deciding = method === "POST";
+    // `_READS_BOARDS` for the reads (`investigate`), `_DRAWS` for a decision (`draw_on_boards`, then `investigate`).
+    for (const right of deciding ? ["draw_on_boards", "investigate"] : ["investigate"]) if (!reader.rights.includes(right)) return { status: 403, body: rightRefusal(right) };
+    const found = options.cases.find((c) => c.id === caseId);
+    if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return { status: 404, body: NOT_FOUND_CASE };
+    if (deciding && reader.viewerCases?.includes(found.id) === true) return { status: 403, body: LEVEL_REFUSAL };
+    const seen = (id: string): Item | undefined => options.items.find((i) => i.id === id && i.withdrawn !== true && clears(reader, i.marking));
+    if (boardId === undefined) {
+      // `Boards.watches`: every live drawn item's watch in the case, one on an item the reader may not see withheld whole.
+      return {
+        canned: options.watches_answer,
+        cut: options.watches_no_answer,
+        carry: () => {
+          const inCase = (a: Assertion | undefined): boolean => a !== undefined && options.boards.some((b) => b.id === a.board_id && b.case_id === found.id);
+          const live = [...options.items, ...options.links].filter((e) => e.drawn !== undefined && inCase(e.drawn) && e.withdrawn !== true && !(options.unwatched ?? []).includes(e.id));
+          return {
+            status: 200,
+            body: live
+              .filter((e) => clears(reader, e.marking))
+              .map((e) => ({ id: `w-${(e.drawn as Assertion).item_id}`, item_id: (e.drawn as Assertion).item_id, element_id: e.id, case_id: found.id, dataset_id: "ds-ledger", owner: (e.drawn as Assertion).asserted_by, created_at: AT, ended_at: null, kind: "drawn_watch" })),
+          };
+        },
+      };
+    }
+    if (deciding) {
+      // FastAPI's body check, after the dependencies (`MatchDecision`, `extra="forbid"`; `same` read as Pydantic reads a boolean).
+      let given: Record<string, unknown>;
+      try {
+        given = JSON.parse(sent) as Record<string, unknown>;
+      } catch {
+        return { status: 422, body: { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] } };
+      }
+      if (!/^application\/json\b/i.test(contentType ?? "") || typeof given !== "object" || given === null || Array.isArray(given)) {
+        return { status: 422, body: { detail: [{ type: "model_attributes_type", loc: ["body"], msg: "Input should be a valid dictionary or object to extract fields from" }] } };
+      }
+      const extra = Object.keys(given).find((key) => !["drawn", "loaded", "same"].includes(key));
+      if (extra !== undefined) return { status: 422, body: { detail: [{ type: "extra_forbidden", loc: ["body", extra], msg: "Extra inputs are not permitted" }] } };
+      for (const key of ["drawn", "loaded"]) if (typeof given[key] !== "string") return { status: 422, body: { detail: [{ type: given[key] === undefined ? "missing" : "string_type", loc: ["body", key], msg: "Field required" }] } };
+      // Pydantic's lax booleans: what the real model takes, so a page sending text would not be caught here (the page's own check is).
+      const truthy = [true, 1, "1", "true", "True", "yes", "on", "t", "y"];
+      const falsy = [false, 0, "0", "false", "False", "no", "off", "f", "n"];
+      if (!truthy.includes(given["same"] as never) && !falsy.includes(given["same"] as never)) return { status: 422, body: { detail: [{ type: "bool_parsing", loc: ["body", "same"], msg: "Input should be a valid boolean" }] } };
+      const same = truthy.includes(given["same"] as never);
+      const board = options.boards.find((b) => b.id === boardId);
+      if (!board || board.case_id !== found.id || !(board.shared || board.created_by === reader.id)) return { status: 404, body: NOT_FOUND_BOARD };
+      if (board.created_by !== reader.id) return { status: 403, body: NOT_CREATOR };
+      // `Boards.decide`: a live drawn node of this board, then a loaded node the reader may see.
+      const drawn = seen(given["drawn"] as string);
+      if (drawn?.drawn === undefined || !board.drawn.includes(drawn.id)) return { status: 404, body: { error: "item_not_found" } };
+      const loaded = seen(given["loaded"] as string);
+      if (loaded === undefined || loaded.drawn !== undefined) return { status: 404, body: { error: "item_not_found" } };
+      // `merge_handling`: the higher marking of the two; then `check_marking`.
+      const stricter = MARKINGS[Math.max(MARKINGS.indexOf(drawn.marking), MARKINGS.indexOf(loaded.marking))] as Marking;
+      if (options.deploymentTop !== undefined && MARKINGS.indexOf(stricter) > MARKINGS.indexOf(options.deploymentTop)) {
+        return { status: 422, body: { error: "above_the_deployments_highest_marking", detail: `above this deployment's highest marking, ${options.deploymentTop}.`, problems: [] } };
+      }
+      if (MARKINGS.indexOf(stricter) > MARKINGS.indexOf(options.caseCeiling ?? "SECRET")) return drawingRefused("above_the_ceiling", `${stricter} is above this case's ceiling`);
+      if (!clears(reader, stricter)) return drawingRefused("above_your_clearance", `${stricter} is above your own clearance, ${reader.clearance}`);
+      return {
+        canned: options.write_answer,
+        cut: options.write_no_answer,
+        carry: () => {
+          drawnCount += 1;
+          const id = `l-decided-${drawnCount}`;
+          // `match_writes`: one link, not drawn (an asserted manual link), between the two; no node written.
+          options.links.push({ id, type: same ? "SAME_AS" : "NOT_SAME_AS", source: drawn.id, target: loaded.id, marking: stricter });
+          audits.push({ action: "decide_board_match", board_id: board.id, drawn: drawn.id, loaded: loaded.id, same });
+          return { status: 201, body: { edge_id: id } };
+        },
+      };
+    }
+    // `board_match_suggestions`: the board (any reader of it), then the suggestions the reader may see, a decided pair left out, cut at 20.
+    const board = options.boards.find((b) => b.id === boardId);
+    if (!board || board.case_id !== found.id || !(board.shared || board.created_by === reader.id)) return { status: 404, body: NOT_FOUND_BOARD };
+    return {
+      canned: options.matches_answer,
+      cut: options.matches_no_answer,
+      carry: () => {
+        const decided = (a: string, b: string): boolean => options.links.some((l) => (l.type === "SAME_AS" || l.type === "NOT_SAME_AS") && ((l.source === a && l.target === b) || (l.source === b && l.target === a)));
+        const found2 = (options.matches ?? []).filter((m) => board.drawn.includes(m.drawn) && seen(m.drawn) !== undefined && seen(m.loaded) !== undefined && !decided(m.drawn, m.loaded));
+        const suggestions = found2.slice(0, 20).map((m) => ({ drawn: m.drawn, loaded: nodeOf(seen(m.loaded) as Item, found.id, found.owning_unit, reader.id), score: m.score, why: m.why, state: "inferred" }));
+        return { status: 200, body: { suggestions, more: found2.length > 20 || options.matchesMore === true } };
+      },
+    };
+  };
   /** A drawing route's answer, in the real route's order (slice GG4d): a refusal, or what carrying it out writes and answers. */
   const drawingAnswer = (reader: Reader, match: RegExpExecArray, contentType: string | undefined, sent: string): Refusal | { carry: () => Refusal } => {
     const caseId = match[1] ?? "";
@@ -659,6 +770,29 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
       if ("carry" in outcome) {
         const carry = outcome.carry;
         return canned(options.write_answer, options.write_no_answer, () => {
+          const done = carry();
+          send(done.status, done.body);
+        });
+      }
+      return send(outcome.status, outcome.body);
+    }
+    // The matches, the drawn watches and the person's own id (slice GG4f1): the router, the bearer, then each route's own order.
+    const matchMatch = /^\/v1\/investigations\/([^/]+)\/(?:boards\/([^/]+)\/matches|(drawn-watches))$/.exec(path);
+    if (path === "/v1/me" || matchMatch) {
+      const allowed = matchMatch?.[2] !== undefined ? ["GET", "POST"] : ["GET"];
+      if (!allowed.includes(method)) return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return send(401, { detail: "Not authenticated" });
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+      if (matchMatch === null) {
+        return canned(options.me_answer, options.me_no_answer, () => send(200, { id: reader.id, clearance: reader.clearance, org_unit: reader.unit, roles: ["analyst"], receivable_handling_codes: ["H1"] }));
+      }
+      const outcome = matchAnswer(reader, matchMatch, method, req.headers["content-type"], sent);
+      if ("carry" in outcome) {
+        const carry = outcome.carry;
+        return canned(outcome.canned, outcome.cut, () => {
           const done = carry();
           send(done.status, done.body);
         });
