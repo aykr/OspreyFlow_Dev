@@ -15,7 +15,9 @@
 // finds every node as well, so the ruled ratio is held by its own case below, read from the live renderer.
 //
 // A node drawn over another takes the pointer there. The harness's `n2` and `n3` are one resolved cluster, drawn at one
-// point, so `n3` is what the pointer finds at it; the first case holds that this is the only such pair.
+// point, so `n3` is what the pointer finds at it; a case below holds that this is the only such pair. A folded group's
+// other members are also at one point, under it, too small to see: with every node padded they would each take the
+// pointer there, so the Group Node is drawn over them, which the last case holds.
 import { expect, test, type Page } from "@playwright/test";
 
 /** The harness's nodes, every one drawn the same size at a given zoom. */
@@ -34,7 +36,7 @@ const radiusOf = (page: Page, id: string) => page.evaluate((id) => window.__CANV
 const positionOf = (page: Page, id: string) => page.evaluate((id) => window.__CANVAS__!.viewportPositionOf(id), id);
 
 /** Waits until the view stays where it is drawn: arranged and fitted, or zoomed. */
-async function still(page: Page): Promise<void> {
+async function still(page: Page, nodes: readonly string[] = NODES): Promise<void> {
   let last = "";
   await expect
     .poll(
@@ -42,7 +44,7 @@ async function still(page: Page): Promise<void> {
         const now = JSON.stringify(
           await page.evaluate(
             (ids) => [ids.map((id) => window.__CANVAS__!.viewportPositionOf(id)), window.__CANVAS__!.cameraState(), window.__CANVAS__!.reducerCalls()],
-            NODES,
+            nodes,
           ),
         );
         const same = now === last;
@@ -155,5 +157,51 @@ test("hover finds every smallest node at its centre and edge wherever it falls o
     }
   }
   expect(radii[3], "drawn under 1 px in radius at the furthest of them").toBeLessThan(1);
+  expect(missed).toEqual([]);
+});
+
+test("a folded group takes the pointer at its centre; its members, there and too small to see, never do", async ({
+  page,
+}) => {
+  const groups = ["a", "b"].map((prefix) => Array.from({ length: 5 }, (_, i) => `${prefix}${i}`));
+  const members = groups.flat();
+  await page.goto("/keyboard/harness.html?fixture=communities");
+  await expect.poll(() => page.evaluate(() => window.__CANVAS__?.rendererSettings() ?? null), { timeout: 30_000 }).not.toBeNull();
+  // A circle puts every node at a known, separate place.
+  await page.getByRole("combobox", { name: "Layout" }).selectOption("circular");
+  await still(page, members);
+  await page.getByRole("button", { name: "Communities" }).click();
+  await page.getByRole("button", { name: "Collapse all" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __GROUPED__?: number }).__GROUPED__)).toBe(10);
+  // A folded group can sit under the strip of buttons over the canvas; this case is about the canvas.
+  await page.getByRole("button", { name: "Clear the graph" }).evaluate((button) => {
+    const strip = button.parentElement?.parentElement;
+    if (strip) strip.style.pointerEvents = "none";
+  });
+  await still(page, members);
+
+  const missed: string[] = [];
+  for (const group of groups) {
+    // The Group Node is the one member drawn with a name.
+    const named: string[] = [];
+    for (const id of group) {
+      expect(await positionOf(page, id), `${id} is drawn at its group's centre`).toEqual(await positionOf(page, group[0]!));
+      if (await page.evaluate((id) => window.__CANVAS__!.labelOf(id), id)) named.push(id);
+    }
+    expect(named, "one stand-in a group").toHaveLength(1);
+    const standIn = named[0]!;
+    // The centre, and the eight directions 2 px out, inside what a hidden member would reach if it were over the group.
+    for (const angle of [null, ...DIRECTIONS]) {
+      const box = (await page.getByRole("application", { name: "Network canvas" }).boundingBox())!;
+      const at = (await positionOf(page, standIn))!;
+      await page.mouse.move(box.x + 30, box.y + 140);
+      await expect.poll(() => page.evaluate(() => window.__CANVAS__!.pointedNode())).toBe(null);
+      const out = angle === null ? 0 : 2;
+      await page.mouse.move(box.x + at.x + out * Math.cos(angle ?? 0), box.y + at.y + out * Math.sin(angle ?? 0), { steps: 4 });
+      await page.waitForTimeout(250);
+      const found = await page.evaluate(() => window.__CANVAS__!.pointedNode());
+      if (found !== standIn) missed.push(`${standIn}'s group, ${angle === null ? "centre" : `2 px at ${Math.round((angle * 180) / Math.PI)}°`}: ${found ?? "no node"}`);
+    }
+  }
   expect(missed).toEqual([]);
 });
