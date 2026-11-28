@@ -782,7 +782,7 @@ for (const tree of TREES) {
 
     test("move a side panel with Alt and the arrows, scripts off: the default order, and a header holds no tab stop", async ({ page }) => {
       await openWithoutScripts(page);
-      await expect(page.locator("[data-panel-header] :is(a, button, summary, input, [tabindex])")).toHaveCount(0);
+      await expect(page.locator("[data-panel-header][tabindex], [data-panel-header] :is(a, button, summary, input, [tabindex])")).toHaveCount(0);
       for (const key of ["Alt+ArrowUp", "Alt+ArrowDown"]) await page.keyboard.press(key);
       expect(await slotOrder(page)).toEqual(DEFAULT_ORDER);
       covered(tree, "off", "move-a-side-panel-with-alt-arrows-by-keyboard");
