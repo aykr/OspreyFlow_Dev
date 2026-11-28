@@ -31,20 +31,20 @@
             "suppress_reason": null,
             "suppressed_by": null,
             "suppressed_until": null,
-            "team": null,
+            "team": "unit-1",
             "trigger": null,
             "typology": null,
             "window": null,
             "words": null
           },
           "assignee_name": null,
-          "audience": "owner",
+          "audience": "team",
           "kind": "hotlist",
           "lead": false,
           "severity": "high",
           "summary": "A hotlisted identifier appeared: Avery Lane",
           "suppressed": false,
-          "team": null,
+          "team": "unit-1",
           "team_name": null
         },
         {
@@ -86,7 +86,8 @@
             "mode": "full",
             "owner_id": "deployer",
             "referent_node_ids": [
-              "n-jordan"
+              "n-jordan",
+              "n-avery"
             ],
             "routed_team": null,
             "rule_id": "typology:structuring",
@@ -99,14 +100,14 @@
             "trigger": null,
             "typology": "structuring",
             "window": null,
-            "words": "Payments just under the limit from n-jordan"
+            "words": "Payments just under the limit from n-jordan to n-avery"
           },
           "assignee_name": null,
           "audience": "case",
           "kind": "typology",
           "lead": false,
           "severity": "medium",
-          "summary": "Payments just under the limit from Jordan Reed",
+          "summary": "Payments just under the limit from Jordan Reed to Avery Lane",
           "suppressed": false,
           "team": null,
           "team_name": null
