@@ -400,6 +400,11 @@ def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
 def _replace(key: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
     def plant(data: dict[str, Any]) -> None:
         assert old in data[key], f"the plant's anchor {old!r} is not in {key}"
+        if key == "spec_08":
+            # Within this scenario: Scenario AX (slice AD3c), above it, says some of the same words.
+            start = data[key].find(SECTION)
+            data[key] = data[key][:start] + data[key][start:].replace(old, new, 1)
+            return
         data[key] = data[key].replace(old, new, 1)
 
     return plant
