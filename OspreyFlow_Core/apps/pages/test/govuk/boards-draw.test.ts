@@ -334,6 +334,9 @@ function refusedWithdrawalProblems(res: { status: number; text: string }, senten
   return found;
 }
 
+/** Alex's picture of a drawn item: a `DEPICTS` link from a document the board does not show to the item (`choose_picture`). */
+const picture = (of: string, marking: Link["marking"]): Link => ({ id: "l-picture", type: "DEPICTS", source: "doc-photo", target: of, marking, picture: true, drawn: drawnBy(ALEX, "i-picture", "b-quay", "Photograph") });
+
 /** Worlds where the route refuses any write to Alex's Tall man, as `_own_item` does. */
 const tallAs = (state: Partial<Item>): WorldOptions => ({ items: ITEMS.map((i) => (i.id === "d-tall" ? { ...i, ...state } : i)) });
 const noNote: WorldOptions = { items: ITEMS.map((i) => (i.id === "d-tall" ? { ...i, drawn: { ...(i.drawn as Assertion), source_note: null } } : i)) };
@@ -564,6 +567,20 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
       // The deployment's highest marking is named nowhere on the page.
       if (options.deploymentTop !== undefined) expect(mainText(res.text).includes("highest marking, OFFICIAL"), label).toBe(false);
     }
+    // A grade outside a built-in scheme never reaches the route: its request model refuses it first, a `422` list at `body.grading`
+    // (`Grading._in_its_scheme`). It is the same sentence, at the grade, over each of the three forms that send one.
+    const outside: [string, string, (w: World) => ReturnType<typeof change>, string][] = [
+      ["add-item", "#item-grade-source", (w) => addItem(w, "Person", { ...ASHDOWN, "grade.source": "Z" }), "J. Ashdown"],
+      ["draw-link", "#link-grade-source", (w) => drawLink(w, { ...KNOWS_LINK, "grade.source": "Z" }), "Owns it"],
+      ["change", "#change-grade-source", (w) => change(w, "i-tall", { label: "Taller man", "grade.source": "Z" }), "Taller man"],
+    ];
+    for (const [action, anchor, send, label] of outside) {
+      const w = await world();
+      const res = await send(w);
+      expect(refusedProblems(res, 422, "Grade it in this deployment's grading scheme", anchor, action, { label }), action).toEqual([]);
+      expect(writes(w.conduit.calls), action).toHaveLength(1);
+      expect(w.conduit.audits, action).toEqual([]);
+    }
     // A code the page has no sentence for, and a 422 it cannot read: "The board could not take that."
     for (const answer of [{ status: 409, body: { error: "something_new", detail: "x" } }, { status: 422, body: { detail: [{ type: "x", loc: ["body", "icon"], msg: "x" }] } }]) {
       const w = await world({ write_answer: answer });
@@ -699,6 +716,21 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
       const still = await getAs(kept, boardOf());
       expect(bannerOf(still.text), sentence).toBeUndefined();
       expect(ownListed(still.text), sentence).toEqual(["Tall man", "Lark"]);
+    }
+    // A picture goes with its node, named apart from the drawn links (`Withdrawn.pictures`), and is said as "and its picture": with
+    // links, and with none. One the reader may not see goes too, and is said in nothing (rule 3).
+    const pictures: [string, Link, string, string][] = [
+      ["with links", picture("d-tall", "OFFICIAL"), "i-tall", "Tall man withdrawn, with 2 links drawn to it (Boards at night, 1 on another board) and its picture. It is kept in the audit."],
+      ["with no link", picture("d-sensitive", "OFFICIAL"), "i-sensitive", "Lark withdrawn and its picture. It is kept in the audit."],
+      ["one the reader may not see", picture("d-sensitive", "SECRET"), "i-sensitive", "Lark withdrawn. It is kept in the audit."],
+    ];
+    for (const [label, link, item, sentence] of pictures) {
+      const held = await world({ links: [...LINKS, link] });
+      await getAs(held, withdrawOf(item));
+      expect((await postAs(held, boardOf(), { _csrf: held.csrf, action: "withdraw", item })).status, label).toBe(303);
+      // The audit names the picture, seen or not.
+      expect(held.conduit.audits[0]?.links, label).toContain("l-picture");
+      expect(bannerOf((await getAs(held, boardOf())).text), label).toBe(sentence);
     }
   });
 
@@ -889,7 +921,27 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     expect(code(await ask(w.conduit, w.reader.token, "POST", items, { ...item, grading: { ...GRADE, colour: "red" } }))).toBe("422 extra_forbidden body.grading.colour");
     expect(await ask(w.conduit, w.reader.token, "POST", `${base}/boards/b-blake/items`, item)).toEqual({ status: 404, body: NOT_FOUND_BOARD });
     expect(await ask(w.conduit, w.reader.token, "POST", `${base}/boards/b-shift/items`, { ...item, type: "Spaceship" })).toEqual({ status: 403, body: NOT_CREATOR });
-    expect(code(await ask(w.conduit, w.reader.token, "POST", items, { ...item, type: "Spaceship", grading: { ...GRADE, source: "Z" } }))).toBe("422 grading_scheme");
+    // A grade the model takes and the deployment's scheme does not: a scheme file's, or the other built-in one's.
+    const otherScheme = { scheme: "3x5x2", source: "A", intelligence: "2", handling: "P" };
+    expect(code(await ask(w.conduit, w.reader.token, "POST", items, { ...item, type: "Spaceship", grading: otherScheme }))).toBe("422 grading_scheme");
+    expect(code(await ask(w.conduit, w.reader.token, "POST", items, { ...item, type: "Spaceship", grading: { ...GRADE, scheme: "admiralty-4", source: "Z" } }))).toBe("422 grading_scheme");
+    // A grade of a built-in scheme outside its parts is the body's refusal (`Grading._in_its_scheme`, as FastAPI sends it): before the
+    // board, the item and the note's own check, for each of the three bodies; a grade naming no scheme is a 5x5x5 one.
+    const outside: [string, string, unknown][] = [
+      ["POST", `${base}/boards/b-none/items`, { ...item, grading: { ...GRADE, source: "Z" } }],
+      ["POST", items, { ...item, source_note: " ", grading: { ...GRADE, intelligence: "9" } }],
+      ["POST", items, { ...item, grading: { source: "B", intelligence: "2", handling: "P" } }],
+      ["POST", items, { ...item, grading: { ...otherScheme, handling: "3" } }],
+      ["POST", `${base}/boards/b-none/links`, { type: "OWNS", source: "d-tall", target: "n-vessel", label: "x", marking: "OFFICIAL", grading: { ...GRADE, handling: "P" }, source_note: "n" }],
+      ["PATCH", `${base}/board-items/i-none`, { grading: { ...GRADE, source: "Z" } }],
+    ];
+    for (const [method, path, body] of outside) {
+      expect(code(await ask(w.conduit, w.reader.token, method, path, body)), JSON.stringify(body)).toBe("422 value_error body.grading");
+    }
+    expect(await ask(w.conduit, w.reader.token, "PATCH", `${base}/board-items/i-none`, { grading: { ...GRADE, source: "Z" } })).toEqual({
+      status: 422,
+      body: { detail: [{ type: "value_error", loc: ["body", "grading"], msg: "Value error, source 'Z' is not a grade of 5x5x5" }] },
+    });
     expect(code(await ask(w.conduit, w.reader.token, "POST", items, { ...item, type: "Spaceship", marking: "SECRET" }))).toBe("422 not_in_the_model");
     expect(code(await ask(w.conduit, w.reader.token, "POST", items, { ...item, properties: {}, marking: "SECRET" }))).toBe("422 not_a_property");
     expect(code(await ask(w.conduit, w.reader.token, "POST", items, { ...item, marking: "SECRET" }))).toBe("409 above_your_clearance");
@@ -903,7 +955,7 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     expect(code(await ask(w.conduit, w.reader.token, "POST", links, link))).toBe("409 already_drawn");
     // The item routes: the grade, then the item before its author, then the marking never lowered, then the ceiling, then the note.
     const tall = `${base}/board-items/i-tall`;
-    expect(code(await ask(w.conduit, w.reader.token, "PATCH", `${base}/board-items/i-none`, { grading: { ...GRADE, source: "Z" } }))).toBe("422 grading_scheme");
+    expect(code(await ask(w.conduit, w.reader.token, "PATCH", `${base}/board-items/i-none`, { grading: otherScheme }))).toBe("422 grading_scheme");
     expect(code(await ask(w.conduit, w.reader.token, "PATCH", `${base}/board-items/i-hidden`, { label: "x" }))).toBe("404 item_not_found");
     expect(code(await ask(w.conduit, w.reader.token, "PATCH", `${base}/board-items/i-crew`, { marking: "OFFICIAL" }))).toBe("403 not_your_item");
     expect(code(await ask(w.conduit, w.reader.token, "POST", `${base}/board-items/i-crew/withdraw`))).toBe("403 not_your_item");

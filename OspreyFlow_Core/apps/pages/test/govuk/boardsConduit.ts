@@ -25,14 +25,16 @@
  *  - past the working-set cap (`cap` on the nodes, `capEdges` on the links, when given), the open is the typed 409 `limit_exceeded`
  *    (`LimitExceeded`), never a part of the board;
  *  - drawing (slice GG4d), each behind the same rights and the case's Editor gate, then FastAPI's body check (`DrawnItemInput`,
- *    `DrawnLinkInput`, `DrawnItemEdit`: `extra="forbid"`, the label 1 to 200, the note required and up to 2,000, a grade's parts): for
+ *    `DrawnLinkInput`, `DrawnItemEdit`: `extra="forbid"`, the label 1 to 200, the note required and up to 2,000, a grade's parts, and a
+ *    built-in scheme's grade held to that scheme's own, a `value_error` at `body.grading`): for
  *    `POST .../boards/{id}/items` and `.../links`, the board (404) before its creator (403), then the grade's scheme (422
  *    `grading_scheme`), then the route's own checks in its order (`Boards.declare`: the type, the properties, the marking; `Boards.link`:
  *    the type, the same item, the ends on the board, their kinds, the marking, a link already drawn); for `PATCH .../board-items/{item}`
  *    the grade, then the item (404 `item_not_found`, one the reader may not see alike) before its author (403 `not_your_item`), then a
  *    promoted item (409), a merged drawing (409 `drawing_merged`), the marking (422 `not_a_marking`, 409 `marking_never_lowered`, then
  *    the ceiling and the clearance), then the note (422 `no_source`); for `POST .../board-items/{item}/withdraw` the item, its author,
- *    the promotion and the merge alike (`_own_item`), then the item and every drawn link touching it withdrawn, the links the reader may see named and none other. The marking's check is `check_marking`'s: a marking of
+ *    the promotion and the merge alike (`_own_item`), then the item, every drawn link touching it and every picture of it withdrawn,
+ *    those the reader may see named (a picture in `pictures`, apart from `links`) and none other. The marking's check is `check_marking`'s: a marking of
  *    the scheme (422), the deployment's highest (422 `above_the_deployments_highest_marking`), the case's ceiling (409), the reader's
  *    clearance (409). `GET /v1/ontology` answers any signed-in person the fixture's model;
  *  - a write that passes all of these is carried out in the fixture's own world and recorded as one audit row, as the route writes one
@@ -108,6 +110,8 @@ export interface Link {
   marking: Marking;
   drawn?: Assertion;
   withdrawn?: boolean;
+  /** A drawn picture's `DEPICTS` link, from a document to a drawn node: withdrawn with the node, and named in `pictures`, never `links`. */
+  picture?: boolean;
 }
 
 export interface Board {
@@ -233,6 +237,10 @@ export function boardInputRefusal(contentType: string | undefined, sent: string)
 
 const AT = "2026-11-02T08:00:00Z";
 export const GRADES_5X5X5 = { scheme: "5x5x5", source: ["A", "B", "C", "D", "E"], intelligence: ["1", "2", "3", "4", "5"], handling: ["1", "2", "3", "4", "5"] };
+/** The built-in schemes' parts (`schemas.domain.GRADING_PARTS`): `Grading` itself holds a grade of one of these to them. */
+const BUILT_IN_GRADES = new Map(
+  [GRADES_5X5X5, { scheme: "3x5x2", source: ["A", "B", "C"], intelligence: ["1", "2", "3", "4", "5"], handling: ["P", "C"] }].map((g) => [g.scheme, g]),
+);
 
 /** The fixture's model (`GET /v1/ontology`, `OntologySchema`): its node types' properties, and which kinds each link type joins. */
 export const ONTOLOGY = {
@@ -265,7 +273,8 @@ function textRefusal(given: Record<string, unknown>, field: string, min: number,
   return undefined;
 }
 
-/** A grade as `Grading` checks it (`extra="forbid"`, each part 1 to 16 characters, the scheme 5x5x5 when not given). */
+/** A grade as `Grading` checks it (`extra="forbid"`, each part 1 to 16 characters, the scheme 5x5x5 when not given; then, for a built-in
+ * scheme, each part one of its own: `Grading._in_its_scheme`, a model validator). A scheme file's grade is checked only by the route. */
 function gradingRefusal(value: unknown, optional: boolean): Refusal | undefined {
   if (value === undefined || value === null) return optional ? undefined : fastApi("missing", ["grading"], "Field required");
   if (typeof value !== "object" || Array.isArray(value)) return fastApi("model_attributes_type", ["grading"], "Input should be a valid dictionary or object to extract fields from");
@@ -277,6 +286,13 @@ function gradingRefusal(value: unknown, optional: boolean): Refusal | undefined 
     if (typeof value !== "string" || [...value].length < 1 || [...value].length > 16) return fastApi("string_type", ["grading", part], "Input should be a valid string of 1 to 16 characters");
   }
   if (grade["scheme"] !== undefined && (typeof grade["scheme"] !== "string" || !/^[0-9a-z][0-9a-z-]{0,39}$/.test(grade["scheme"]))) return fastApi("string_pattern_mismatch", ["grading", "scheme"], "String should match pattern");
+  const scheme = (grade["scheme"] as string | undefined) ?? "5x5x5";
+  const builtIn = BUILT_IN_GRADES.get(scheme);
+  if (builtIn === undefined) return undefined;
+  for (const part of ["source", "intelligence", "handling"] as const) {
+    const given = grade[part] as string;
+    if (!builtIn[part].includes(given)) return fastApi("value_error", ["grading"], `Value error, ${part} '${given}' is not a grade of ${scheme}`);
+  }
   return undefined;
 }
 
@@ -589,9 +605,12 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
           for (const link of going) link.withdrawn = true;
           const links = isLink ? [element.id] : going.map((l) => l.id);
           audits.push({ action: "withdraw_drawn_item", item_id: itemId, nodes: isLink ? [] : [element.id], links });
-          // Rule 3: the links the reader may not see go too, and are named to them in nothing.
-          const told = isLink ? [] : going.filter((l) => clears(reader, l.marking)).map((l) => l.id);
-          return { status: 200, body: { nodes: isLink ? [] : [element.id], links: isLink ? [element.id] : told, pictures: [], watches_ended: 1 + told.length } };
+          // Rule 3: the links and pictures the reader may not see go too, and are named to them in nothing. A picture is named apart from
+          // the drawn links, and has no watch of its own.
+          const told = going.filter((l) => clears(reader, l.marking));
+          const idsOf = (picture: boolean): string[] => told.filter((l) => (l.picture === true) === picture).map((l) => l.id);
+          const named = isLink ? [element.id] : idsOf(false);
+          return { status: 200, body: { nodes: isLink ? [] : [element.id], links: named, pictures: idsOf(true), watches_ended: isLink ? 1 : 1 + named.length } };
         },
       };
     }
