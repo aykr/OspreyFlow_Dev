@@ -142,7 +142,7 @@ functions:
     name: "Studio: Publish and schedule"
     where: "apps/workspace/src/ingest/publish/"
     slice: "IS5e"
-    scenario: "B13"
+    scenario: "B13, PB1, PB2, PB3, PB4, PB5, PB6, PB7, PB8, PB9, PB10, PB11"
     route: ""
     status: "planned"
   - id: studio-runs

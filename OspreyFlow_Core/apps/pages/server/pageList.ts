@@ -26,6 +26,7 @@ import { help } from "./help.js";
 import { loadRules } from "./loadRules.js";
 import { studioModel } from "./model.js";
 import { modelProposals } from "./modelProposals.js";
+import { publishPage } from "./publish.js";
 import { packTrends } from "./packTrends.js";
 import { studioFrame, studioReleases } from "./studio.js";
 
@@ -44,4 +45,5 @@ export const PAGES: readonly PageModule[] = [
   documentPage,
   modelProposals,
   loadRules,
+  publishPage,
 ];

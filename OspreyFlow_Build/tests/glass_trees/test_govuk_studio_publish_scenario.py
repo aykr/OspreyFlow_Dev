@@ -205,9 +205,19 @@ def problems(data: dict[str, Any]) -> list[str]:
     if not re.search(r"^  publishPage,$", data["page_list"], re.M):
         found.append("the page list does not hold the page on a line of its own")
     for name, body in data["words"].items():
-        for hit in FORBIDDEN.finditer(body):
+        for hit in FORBIDDEN.finditer(shown(name, body)):
             found.append(f"{name} says {hit.group(0)!r}")
     return found
+
+
+def shown(name: str, body: str) -> str:
+    """What a person reads: the template without its comments and expressions, and the words module's `DEPLOY_WORDS`. A code the
+    Conduit sends and a stored status keep their names (ADR-140 decision 2: "routes, YAML keys and stored statuses keep their names;
+    only what is shown changes"), so `recipe_not_runnable` and `published` as keys are not shown words."""
+    if name.endswith(".njk"):
+        return re.sub(r"\{\{.*?\}\}|\{%.*?%\}", "", re.sub(r"\{#.*?#\}", "", body, flags=re.S), flags=re.S)
+    block = re.search(r"export const DEPLOY_WORDS = \{.*?\} as const;", body, re.S)
+    return block.group(0) if block else body
 
 
 def route_problems(data: dict[str, Any]) -> list[str]:
@@ -332,3 +342,6 @@ def test_a_forbidden_word_in_the_page_is_caught() -> None:
         data = planted()
         data["words"]["publish.njk"] += f"\n<p>{phrase}</p>\n"
         assert any("publish.njk says" in p for p in problems(data)), phrase
+        data = planted()
+        data["words"]["publishWords.ts"] = data["words"]["publishWords.ts"].replace('  heading: "Deploy",', f'  heading: "{phrase}",')
+        assert any("publishWords.ts says" in p for p in problems(data)), phrase
