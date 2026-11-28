@@ -150,9 +150,6 @@ test("hover finds every smallest node at its centre and edge wherever it falls o
     for (const id of SMALLEST) {
       for (const point of POINTS) {
         const { found } = await pointAt(page, id, point);
-        // At 12 the nodes stand closer than their picking discs are wide, so a point on one's edge may be another's;
-        // each is still found at its centre.
-        if (ratio === 12 && point.out === 1) continue;
         if (found !== id) missed.push(`zoom ${ratio}, ${id} ${point.name}: ${found ?? "no node"}`);
       }
     }
