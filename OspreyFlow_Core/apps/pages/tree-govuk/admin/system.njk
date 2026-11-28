@@ -1,0 +1,62 @@
+{#- Admin › System (slice AD3n; scenario SY): each component asked now, the models, the engines (a key said as present, Yes or No, and
+    never the key), the version and the update notice, the highest marking, the cases converted to views, Ask again as a link, and who
+    may answer for a dataset as a plain form. A component's own failure text is never drawn (O-A6 (a)). The words are
+    `server/views/adminSystemWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% block section %}
+{% if view.kind == "system" %}
+{% if view.said %}<div class="notification-banner" role="status"><p>{{ view.said }}</p></div>
+{% endif %}<h2>{{ words.components }}</h2>
+<ul>{% for c in view.components %}<li>{{ c.name }}: {{ c.said }}</li>{% endfor %}</ul>
+{% if view.modelNotice %}<p class="inset-text" role="note">{{ view.modelNotice }}</p>
+{% endif %}{% if view.models | length %}<table class="table">
+<caption class="caption">{{ words.models }}</caption>
+<thead><tr>{% for column in words.modelColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for m in view.models %}<tr><th scope="row">{{ m.role }}</th><td>{{ m.model }}{% if m.local %}<br><span class="caption">{{ m.local }}</span>{% endif %}</td><td>{{ m.runsAt }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}{% if view.engines | length %}<table class="table">
+<caption class="caption">{{ words.engines }}</caption>
+<thead><tr>{% for column in words.engineColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in view.engines %}<tr><th scope="row">{{ row[0] }}</th>{% for cell in row.slice(1) %}<td>{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+<p>{{ words.enginesNote }}</p>
+{% endif %}<h2>{{ words.version }}</h2>
+{% if view.version %}<p>{{ words.versionLine(view.version) }}</p>
+{% endif %}<p{% if view.update.problem %} role="alert"{% endif %}>{{ view.update.headline }}</p>
+<p>{{ view.update.detail }}</p>
+{% if view.update.release %}<p><a href="{{ view.update.release.href }}">{{ view.update.release.label }}</a></p>
+{% endif %}{% if view.update.notes %}<details><summary>{{ view.update.notes.summary }}</summary><pre>{{ view.update.notes.text }}</pre></details>
+{% endif %}{% if view.highestMarking %}<h2>{{ words.highestMarking }}</h2>
+<p>{{ view.highestMarking }}</p>
+<p>{{ words.highestMarkingNote(view.highestMarking) }}</p>
+{% endif %}{% if view.converted %}<h2>{{ words.converted }}</h2>
+{% for line in view.converted %}<p>{{ line }}</p>
+{% endfor %}{% endif %}<p><a href="{{ sectionHref }}">{{ words.askAgain }}</a></p>
+<h2>{{ words.owners }}</h2>
+<p>{{ words.ownersLede }}</p>
+<form method="post" action="{{ sectionHref }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="owners">
+<fieldset>
+<legend>{{ words.ownersLegend }}</legend>
+{% for o in choices %}<div><input type="radio" id="owners-{{ o.value }}" name="owners_may_be" value="{{ o.value }}"{% if o.value == view.owners %} checked{% endif %}> <label for="owners-{{ o.value }}">{{ o.label }}</label></div>
+{% endfor %}</fieldset>
+<button type="submit" class="btn">{{ words.save }}</button>
+</form>
+{% elif view.kind == "owners-error" %}
+<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul><li>{{ words.ownersWrong }}</li></ul></div>
+<p><a href="{{ sectionHref }}">{{ words.backToSystem }}</a></p>
+{% elif view.kind == "message" %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ sectionHref }}">{{ words.backToSystem }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ adminWords.back }}</a></p>
+{% endblock %}

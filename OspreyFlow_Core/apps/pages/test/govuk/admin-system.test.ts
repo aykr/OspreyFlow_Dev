@@ -23,6 +23,20 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, RAW_FAILURE, statusBody, systemConduit } from "./adminSystemConduit.js";
 import type { SystemConduit, SystemConduitOptions } from "./adminSystemConduit.js";
+import type * as Real from "@ospreyflow/glass-shared";
+import type * as Stub from "../../server/types/glassShared.js";
+
+// The compiled service is checked against `server/types/glassShared.d.ts`: each declaration this section uses, held to the package's own.
+type Conforms<R, S> = R extends S ? true : never;
+export const STUB_CONFORMS_TO_THE_PACKAGE: [
+  Conforms<typeof Real.OWNERS_MAY_BE, typeof Stub.OWNERS_MAY_BE>,
+  Conforms<typeof Real.contractWords, typeof Stub.contractWords>,
+  Conforms<typeof Real.convertedWords, typeof Stub.convertedWords>,
+  Conforms<typeof Real.updateWords, typeof Stub.updateWords>,
+  Conforms<Stub.EngineStatus, Parameters<typeof Real.contractWords>[0]>,
+  Conforms<Parameters<typeof Real.contractWords>[0], Stub.EngineStatus>,
+  Conforms<Stub.UpdateNotice, NonNullable<Parameters<typeof Real.updateWords>[1]>>,
+] = [true, true, true, true, true, true, true];
 
 const SECTION = "/admin?section=system";
 const NOWHERE = "/nothing-is-served-here";

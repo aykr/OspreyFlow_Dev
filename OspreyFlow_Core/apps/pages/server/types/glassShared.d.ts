@@ -139,3 +139,43 @@ export const TRIGGER_WORDS: Record<string, string>;
 export const COUNTS_WITHHELD_REASON: string;
 export function runInWords(run: ScheduleRunView): string;
 export function triggerInWords(run: ScheduleRunView): string;
+
+/*
+ * Admin › System's words (slice AD3n): `packages/glass-shared/src/admin/systemWords.ts`, moved out of the React
+ * `admin/sections/System.tsx`, and the update notice's words (`admin/updateNotice.ts`). The three shapes are the generated types' fields.
+ * `test/govuk/admin-system.test.ts` holds each to the package's own type.
+ */
+export interface EngineStatus {
+  name: string;
+  label: string;
+  models: { [k: string]: string };
+  default_for: string[];
+  key_present: boolean;
+  privacy_contract?: boolean;
+  contract_reference?: string | null;
+  [k: string]: unknown;
+}
+export interface ConvertedViews {
+  views?: number;
+  cases?: number;
+  problem?: string | null;
+  [k: string]: unknown;
+}
+export interface UpdateNotice {
+  current: string;
+  checked_at: string;
+  latest: string | null;
+  update_available: boolean;
+  notes: string | null;
+  url: string | null;
+  problem: string | null;
+  [k: string]: unknown;
+}
+export type OwnersMayBeValue = "people_and_teams" | "people_only" | "teams_only";
+export const OWNERS_MAY_BE: { value: OwnersMayBeValue; label: string }[];
+export function contractWords(engine: EngineStatus): string;
+export function convertedWords(c: ConvertedViews): string[];
+export function updateWords(
+  version: string | null | undefined,
+  update: UpdateNotice | null | undefined,
+): { tone: "available" | "plain" | "problem"; headline: string; detail: string };

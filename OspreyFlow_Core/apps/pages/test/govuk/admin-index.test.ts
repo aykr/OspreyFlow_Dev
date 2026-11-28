@@ -348,7 +348,8 @@ describe("People inside the side navigation", () => {
     const nav = navOf(res.text);
     expect(nav?.label).toBe("Admin sections");
     expect(nav?.groups).toEqual(expectedNav([MANAGE_PEOPLE, ADMINISTER_SYSTEM], BUILT, "people"));
-    expect(nav?.groups.map((g) => g.heading)).toEqual(["People", "Policies"]);
+    // People, then System (Running, slice AD3n), then the coming sections (Policies): the React place's order of groups.
+    expect(nav?.groups.map((g) => g.heading)).toEqual(["People", "Running", "Policies"]);
     // The order is each section's group and place: the table read backwards gives the same menu.
     const forwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], "people");
     const backwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], "people", [...SECTIONS].reverse());
