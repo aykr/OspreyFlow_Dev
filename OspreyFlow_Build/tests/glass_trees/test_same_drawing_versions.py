@@ -5,12 +5,13 @@ opened, and no release is cut while that file lists anything (slice WS4a).
 `OspreyFlow_Core/scripts/same_drawing_versions_check.mjs [root] [--release]` reads the resolved tree in
 `package-lock.json`. Every planted fault below is planted in a copy of **the real lockfile**, in the shape npm itself
 writes (rule 15: the shape the check meets at its own call site, not a hand-written approximation): a front end's own
-pin nested under `apps/pages/node_modules/` (as GG2a's Sigma 4.0.6 is on `away/GG2a`), a plugin's private copy under
+pin nested under `apps/pages/node_modules/` (as GG2a's Sigma 4.0.6 is on `away/GG2a`; since WS4b ported the workspace to
+4.0.6, the planted difference is `apps/pages` left on Sigma 3.0.3, `OTHER_SIGMA`), a plugin's private copy under
 `node_modules/<plugin>/node_modules/`, a copy under the linked shared package's own folder.
 
 Which test fails if the invariant is broken (rule 12):
 * a difference with nothing in the window: `test_a_difference_with_an_empty_window_fails` (I20's own red: `apps/pages`
-  on `maplibre-gl` 6.5 while the workspace resolves 6.19) and `test_gg2a_s_sigma_4_pin_fails_with_an_empty_window`;
+  on `maplibre-gl` 6.5 while the workspace resolves 6.19) and `test_a_pages_sigma_pin_fails_with_an_empty_window`;
 * a window entry with no day, a day that is not one, or the wrong versions: `test_an_entry_*`;
 * a window that outlives its difference: `test_an_entry_with_no_difference_left_fails`;
 * a release with anything listed: `test_a_release_is_refused_while_the_window_lists_anything`;
@@ -112,11 +113,24 @@ def pages_pins(lock: dict, name: str, version: str, extra: dict | None = None) -
     return planted
 
 
+#: The Sigma `apps/pages` is planted at, unlike the workspace's: Sigma 3.0.3, the version the workspace left (WS4b). Until WS4b
+#: these tests planted GG2a's 4.0.6, which the workspace now resolves itself (`test_gg2a_s_sigma_4_pin_passes_beside_the_ported_workspace`).
+OTHER_SIGMA = "3.0.3"
+
+
 def gg2a_lock() -> dict:
     """The lockfile as `away/GG2a` has it (read there at `759a45233`): Sigma 4.0.6 and graphology 0.26.0 pinned in
     `apps/pages`, Sigma nested under it, graphology the root's own copy."""
     planted = pages_pins(LEVEL_LOCK, "sigma", "4.0.6", {"dependencies": {"events": "^3.3.0", "graphology-utils": "^2.5.2"}})
     planted["packages"]["apps/pages"]["devDependencies"]["graphology"] = "0.26.0"
+    return planted
+
+
+def other_sigma_lock() -> dict:
+    """`apps/pages` pinning `OTHER_SIGMA` as GG2a pinned its Sigma: nested under it, graphology the root's own copy."""
+    planted = pages_pins(LEVEL_LOCK, "sigma", OTHER_SIGMA, {"dependencies": {"events": "^3.3.0", "graphology-utils": "^2.5.2"}})
+    planted["packages"]["apps/pages"]["devDependencies"]["graphology"] = "0.26.0"
+    assert real_version("sigma") != OTHER_SIGMA, "the plant must differ from the workspace's own Sigma"
     return planted
 
 
@@ -143,9 +157,10 @@ def test_the_real_tree_passes() -> None:
     hold_a_checkout(CORE)
 
 
-def test_a_checkout_with_the_window_open_as_gg2a_leaves_it_passes(tmp_path: Path) -> None:
-    window = "windows:\n" + entry("sigma", real_version("sigma"), "4.0.6")
-    hold_a_checkout(scratch(tmp_path, gg2a_lock(), window))
+def test_a_checkout_with_the_window_open_for_sigma_passes(tmp_path: Path) -> None:
+    """A Sigma difference written down, as GG2a's was before WS4b ported the workspace."""
+    window = "windows:\n" + entry("sigma", real_version("sigma"), OTHER_SIGMA)
+    hold_a_checkout(scratch(tmp_path, other_sigma_lock(), window))
 
 
 def test_a_checkout_whose_window_excuses_maplibre_fails(tmp_path: Path) -> None:
@@ -184,46 +199,53 @@ def test_a_difference_with_an_empty_window_fails(tmp_path: Path) -> None:
     assert "does not list it" in output
 
 
-def test_gg2a_s_sigma_4_pin_fails_with_an_empty_window(tmp_path: Path) -> None:
-    code, output = run_check(scratch(tmp_path, gg2a_lock()))
+def test_a_pages_sigma_pin_fails_with_an_empty_window(tmp_path: Path) -> None:
+    code, output = run_check(scratch(tmp_path, other_sigma_lock()))
     assert code == 1, output
-    assert f"sigma: apps/workspace resolves {real_version('sigma')} and apps/pages resolves 4.0.6" in output
+    assert f"sigma: apps/workspace resolves {real_version('sigma')} and apps/pages resolves {OTHER_SIGMA}" in output
     # graphology is the root's copy for both, so it is not named.
     assert "graphology" not in output
 
 
+def test_gg2a_s_sigma_4_pin_passes_beside_the_ported_workspace(tmp_path: Path) -> None:
+    """WS4b: with the workspace on Sigma 4.0.6, GG2a's own pin is no difference, so its window closes in the port's merge."""
+    assert real_version("sigma") == "4.0.6"
+    code, output = run_check(scratch(tmp_path, gg2a_lock()))
+    assert code == 0, output
+
+
 def test_a_difference_listed_with_its_day_passes(tmp_path: Path) -> None:
-    window = "windows:\n" + entry("sigma", real_version("sigma"), "4.0.6")
-    code, output = run_check(scratch(tmp_path, gg2a_lock(), window))
+    window = "windows:\n" + entry("sigma", real_version("sigma"), OTHER_SIGMA)
+    code, output = run_check(scratch(tmp_path, other_sigma_lock(), window))
     assert code == 0, output
 
 
 def test_an_entry_with_no_day_is_refused(tmp_path: Path) -> None:
-    window = "windows:\n" + entry("sigma", real_version("sigma"), "4.0.6", opened=None)
-    code, output = run_check(scratch(tmp_path, gg2a_lock(), window))
+    window = "windows:\n" + entry("sigma", real_version("sigma"), OTHER_SIGMA, opened=None)
+    code, output = run_check(scratch(tmp_path, other_sigma_lock(), window))
     assert code == 1, output
     assert "the entry for sigma gives no day it opened" in output
 
 
 @pytest.mark.parametrize("day", ["2026-11-31", "26 November 2026", "2026-1-5", "soon"])
 def test_an_entry_whose_day_is_not_a_day_is_refused(tmp_path: Path, day: str) -> None:
-    window = "windows:\n" + entry("sigma", real_version("sigma"), "4.0.6", opened=day)
-    code, output = run_check(scratch(tmp_path, gg2a_lock(), window))
+    window = "windows:\n" + entry("sigma", real_version("sigma"), OTHER_SIGMA, opened=day)
+    code, output = run_check(scratch(tmp_path, other_sigma_lock(), window))
     assert code == 1, output
     assert "which is not a day" in output
 
 
 def test_an_entry_naming_other_versions_fails(tmp_path: Path) -> None:
-    """The window names the difference it excuses: Sigma 4.0.7 in `pages` is not the 4.0.6 written down."""
-    window = "windows:\n" + entry("sigma", real_version("sigma"), "4.0.7")
-    code, output = run_check(scratch(tmp_path, gg2a_lock(), window))
+    """The window names the difference it excuses: Sigma 3.0.4 written down is not the `OTHER_SIGMA` in `pages`."""
+    window = "windows:\n" + entry("sigma", real_version("sigma"), "3.0.4")
+    code, output = run_check(scratch(tmp_path, other_sigma_lock(), window))
     assert code == 1, output
     assert "but apps/pages/VERSION_WINDOW.yaml lists" in output
 
 
 def test_an_entry_with_no_difference_left_fails(tmp_path: Path) -> None:
     """WS4b closes the window in the merge that ports the workspace: an entry left behind is refused."""
-    window = "windows:\n" + entry("sigma", real_version("sigma"), "4.0.6")
+    window = "windows:\n" + entry("sigma", real_version("sigma"), OTHER_SIGMA)
     code, output = run_check(scratch(tmp_path, LEVEL_LOCK, window))
     assert code == 1, output
     assert "do not differ in it: take the entry out" in output
@@ -254,29 +276,29 @@ def test_a_window_file_it_cannot_read_does_not_pass(tmp_path: Path, window: str)
 
 @pytest.mark.parametrize(
     "pages_versions",
-    [("4.0.5", "4.0.6"), ("4.0.6", "4.0.5"), ("4.0.6", "4.0.6")],
+    [("3.0.2", OTHER_SIGMA), (OTHER_SIGMA, "3.0.2"), (OTHER_SIGMA, OTHER_SIGMA)],
     ids=["the wrong entry first", "the wrong entry last", "the same entry twice"],
 )
 def test_a_library_listed_twice_is_refused(tmp_path: Path, pages_versions: tuple[str, str]) -> None:
     """One entry per library, in either order: a second one would hide the first from the comparison with the tree."""
     window = "windows:\n" + "".join(entry("sigma", real_version("sigma"), v) for v in pages_versions)
-    code, output = run_check(scratch(tmp_path, gg2a_lock(), window))
+    code, output = run_check(scratch(tmp_path, other_sigma_lock(), window))
     assert code == 1, output
     assert "it lists sigma more than once" in output
 
 
 def test_a_library_listed_twice_is_refused_however_its_name_is_quoted(tmp_path: Path) -> None:
-    """GG2a's own entry, and a stale one above it with the name in quotes."""
-    stale = entry('"sigma"', real_version("sigma"), "4.0.5")
-    window = "windows:\n" + stale + entry("sigma", real_version("sigma"), "4.0.6")
-    code, output = run_check(scratch(tmp_path, gg2a_lock(), window))
+    """The difference's own entry, and a stale one above it with the name in quotes."""
+    stale = entry('"sigma"', real_version("sigma"), "3.0.2")
+    window = "windows:\n" + stale + entry("sigma", real_version("sigma"), OTHER_SIGMA)
+    code, output = run_check(scratch(tmp_path, other_sigma_lock(), window))
     assert code == 1, output
     assert "it lists sigma more than once" in output
 
 
 def test_a_release_is_refused_while_the_window_lists_anything(tmp_path: Path) -> None:
-    window = "windows:\n" + entry("sigma", real_version("sigma"), "4.0.6")
-    root = scratch(tmp_path, gg2a_lock(), window)
+    window = "windows:\n" + entry("sigma", real_version("sigma"), OTHER_SIGMA)
+    root = scratch(tmp_path, other_sigma_lock(), window)
     assert run_check(root)[0] == 0
     code, output = run_check(root, "--release")
     assert code == 1, output
@@ -297,11 +319,11 @@ def test_a_nested_duplicate_under_a_plugin_fails(tmp_path: Path) -> None:
 
 
 def test_a_nested_duplicate_is_not_excused_by_the_window(tmp_path: Path) -> None:
-    """`pages` on Sigma 4 with a Sigma plugin hoisted to the root, so its peer `sigma` resolves to the root's Sigma 3:
+    """`pages` on another Sigma with a Sigma plugin hoisted to the root, so its peer `sigma` resolves to the root's Sigma:
     a window entry for the difference between the front ends does not excuse two renderers inside one."""
-    planted = gg2a_lock()
+    planted = other_sigma_lock()
     planted["packages"]["apps/pages"]["devDependencies"]["@sigma/node-border"] = "^3.0.0"
-    window = "windows:\n" + entry("sigma", real_version("sigma"), "4.0.6")
+    window = "windows:\n" + entry("sigma", real_version("sigma"), OTHER_SIGMA)
     code, output = run_check(scratch(tmp_path, planted, window))
     assert code == 1, output
     assert "apps/pages reaches two versions of sigma" in output

@@ -1,0 +1,14 @@
+== r1-final, dbadcbdad (tree 0 changed files), start 15:06:09, load 6.33 5.04 5.27
+exit 1
+canvas-compare links: 11997 of 540000 pixels differ by more than 16 (share 0.022217); 16775 differ at all
+canvas-compare links-zoomed-out: 4276 of 540000 pixels differ by more than 16 (share 0.007919); 5809 differ at all
+canvas-compare nodes: 3946 of 540000 pixels differ by more than 16 (share 0.007307); 4664 differ at all
+canvas-compare labels: 3328 of 540000 pixels differ by more than 16 (share 0.006163); 4106 differ at all
+canvas-compare hover: 3088 of 540000 pixels differ by more than 16 (share 0.005719); 5038 differ at all
+canvas-compare selected-node: 1781 of 540000 pixels differ by more than 16 (share 0.003298); 2375 differ at all
+canvas-compare selected-link: 2354 of 540000 pixels differ by more than 16 (share 0.004359); 3508 differ at all
+canvas-compare export: 2463 of 540000 pixels differ by more than 16 (share 0.004561); 3031 differ at all
+canvas-compare communities: 7158 of 540000 pixels differ by more than 16 (share 0.013256); 12843 differ at all
+canvas-compare map: 697522 of 700000 pixels differ by more than 16 (share 0.996460); 697524 differ at all
+  10 failed
+  2 passed (1.1m)

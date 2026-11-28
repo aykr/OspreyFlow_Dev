@@ -1,0 +1,35 @@
+== run 1 of 1, round1-first, 727e01716 (tree 5 changed files), start 14:56:54, load 4.19 3.85 5.45
+exit 1
+canvas-compare links: 81135 of 540000 pixels differ by more than 16 (share 0.150250); 83163 differ at all
+  1) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links scene as its reference does 
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+canvas-compare links-zoomed-out: 9988 of 540000 pixels differ by more than 16 (share 0.018496); 11099 differ at all
+  2) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links-zoomed-out scene as its reference does 
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+canvas-compare nodes: 47926 of 540000 pixels differ by more than 16 (share 0.088752); 48426 differ at all
+  3) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the nodes scene as its reference does 
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+canvas-compare labels: 31200 of 540000 pixels differ by more than 16 (share 0.057778); 31706 differ at all
+  4) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the labels scene as its reference does 
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+canvas-compare hover: 18157 of 540000 pixels differ by more than 16 (share 0.033624); 22075 differ at all
+  5) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the hover scene as its reference does 
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+canvas-compare selected-node: 21817 of 540000 pixels differ by more than 16 (share 0.040402); 22109 differ at all
+  6) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-node scene as its reference does 
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+canvas-compare selected-link: 17494 of 540000 pixels differ by more than 16 (share 0.032396); 17872 differ at all
+  7) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-link scene as its reference does 
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+canvas-compare export: 24714 of 540000 pixels differ by more than 16 (share 0.045767); 25298 differ at all
+  8) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the export scene as its reference does 
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+canvas-compare communities: 17200 of 540000 pixels differ by more than 16 (share 0.031852); 19089 differ at all
+  9) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the communities scene as its reference does 
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+canvas-compare map: 697522 of 700000 pixels differ by more than 16 (share 0.996460); 697524 differ at all
+  10) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the map scene as its reference does ─
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+  10 failed
+  2 passed (53.7s)
+   end 14:57:49, load 5.28 4.21 5.48

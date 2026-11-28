@@ -1,0 +1,60 @@
+
+> @ospreyflow/workspace@0.0.0 test:perf
+> playwright test --config perf/playwright.config.ts
+
+
+Running 4 tests using 2 workers
+
+perf profile: 11293 ms sampled; heaviest by self time:
+  3756 ms  (program) :0
+  1216 ms  (garbage collector) :0
+  927 ms  nodeReducer GlassCanvas.tsx:1288
+  713 ms  addNode sigma.esm-Bqlozw9M.js:1927
+  528 ms  addEdge sigma.esm-Bqlozw9M.js:1962
+  526 ms  process sigma.esm-Bqlozw9M.js:1589
+  466 ms  (idle) :0
+  361 ms  forEachEdge graphology.js:1258
+  314 ms  EdgeData.attachMulti graphology.js:296
+  312 ms  addEdge graphology.js:2433
+  211 ms  applyNodeDefaults sigma.esm-Bqlozw9M.js:1110
+  188 ms  extremities graphology.js:3290
+perf long frames: 4 in all, 3 after readyAt 4564 ms, 5816 ms long; script 5813 ms, rendering 2242 ms
+  at 1685 ms: 5125 ms (performWorkUntilDeadline react-dom_client.js?v=c7929a4f)
+  at 10611 ms: 349 ms (TimerHandler:setTimeout GlassCanvas.tsx)
+  at 10960 ms: 342 ms (TimerHandler:setTimeout GlassCanvas.tsx)
+perf first frame: 11321 ms in all; {"responseEnd":23,"domContentLoaded":1681,"readyAt":4564,"modules":172,"slowestModule":286}
+  ✓  1 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (11.4s)
+perf sweep: 7623.9 ms per frame over 3 frames in 22872 ms
+  ✘  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (43.2s)
+  ✓  4 perf/perf.spec.ts:179:1 › the fixture itself is the documented 50k/250k shape (8ms)
+  ✓  2 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.2m)
+
+
+  1) perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate ─
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 3000
+    Received:   7623.933333327373
+
+      174 |     `perf sweep: ${averageFrameMs.toFixed(1)} ms per frame over ${sweep.frames} frames in ${sweep.elapsedMs.toFixed(0)} ms`,
+      175 |   );
+    > 176 |   expect(averageFrameMs).toBeLessThan(3000);
+          |                          ^
+      177 | });
+      178 |
+      179 | test("the fixture itself is the documented 50k/250k shape", () => {
+        at /home/ospreyflow_build/away-ws4a-base/OspreyFlow_Core/apps/workspace/perf/perf.spec.ts:176:26
+
+    Error Context: test-results/perf-a-sustained-pan-zoom--862d1-ropriate-minimum-frame-rate/error-context.md
+
+  1 failed
+    perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate ──
+  3 passed (1.3m)
+npm error Lifecycle script `test:perf` failed with error:
+npm error code 1
+npm error path /home/ospreyflow_build/away-ws4a-base/OspreyFlow_Core/apps/workspace
+npm error workspace @ospreyflow/workspace@0.0.0
+npm error location /home/ospreyflow_build/away-ws4a-base/OspreyFlow_Core/apps/workspace
+npm error command failed
+npm error command sh -c playwright test --config perf/playwright.config.ts

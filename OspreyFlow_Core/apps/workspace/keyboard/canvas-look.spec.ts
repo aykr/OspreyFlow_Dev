@@ -194,17 +194,28 @@ async function linkContrastBetween(page: Page, a: string, b: string): Promise<nu
     [a, b],
   );
   if (!ends[0] || !ends[1]) throw new Error("the link's ends are not drawn");
-  // The link alone: nodes, their labels and hover layers hidden too, since zoomed out they sit
-  // within a few pixels of the midpoint and would be read as the link. The layers are found by the
-  // canvas's own marks (`src/canvas/canvasMarks.ts`, WS4a), and each must be there: a style naming a
-  // layer that does not exist hides nothing and fails nothing, and the nodes would be read as the link.
-  for (const layer of ["nodes", "labels"]) {
-    await expect(page.locator(`[data-canvas-layer="${layer}"]`), `the canvas's ${layer} layer`).toHaveCount(1);
-  }
+  // The link alone: nodes and their labels drawn transparent, since zoomed out they sit within a few pixels of the
+  // midpoint and would be read as the link. Sigma 3 drew them on canvases of their own, which this spec hid; Sigma 4
+  // draws them on the one stage as the links (WS4b), so the canvas is asked (`linksOnly`), and it must have taken: a
+  // pixel inside a node's tile is bare canvas, or the nodes would be read as the link.
+  await page.evaluate(() => window.__CANVAS__!.linksOnly(true));
   await page.addStyleTag({
     content:
-      "button, select, label, .canvas-toolbar, .canvas-legend, .canvas-zoom, [data-canvas-layer='nodes'], [data-canvas-layer='labels'], [data-canvas-layer='hovers'], [data-canvas-layer='hover-nodes'], [data-canvas-layer='link-labels'] { visibility: hidden !important; } .network-canvas { background-image: none !important; }",
+      "button, select, label, .canvas-toolbar, .canvas-legend, .canvas-zoom { visibility: hidden !important; } .network-canvas { background-image: none !important; }",
   });
+  await page.waitForTimeout(300);
+  {
+    const shot = readPng(await page.screenshot());
+    const s = shot.width / page.viewportSize()!.width;
+    const bare = shot.at(Math.round((box.x + 4) * s), Math.round((box.y + 40) * s));
+    // Inside where the node's tile is drawn, 2 pixels off its centre across the link (the link itself runs through the
+    // centre; zoomed out to the overview a tile is about 3 pixels across, so 4 missed it: a plant showed it).
+    const length = Math.hypot(ends[1].x - ends[0].x, ends[1].y - ends[0].y) || 1;
+    const across = { x: -(ends[1].y - ends[0].y) / length, y: (ends[1].x - ends[0].x) / length };
+    const atNode = shot.at(Math.round((box.x + ends[0].x + across.x * 2) * s), Math.round((box.y + ends[0].y + across.y * 2) * s));
+    const difference = Math.abs(atNode[0]! - bare[0]!) + Math.abs(atNode[1]! - bare[1]!) + Math.abs(atNode[2]! - bare[2]!);
+    expect(difference, "a node is still drawn: the link could not be measured alone").toBeLessThan(PLAINLY_DRAWN / 4);
+  }
   const pixels = readPng(await page.screenshot());
   const scale = pixels.width / page.viewportSize()!.width;
   const mx = Math.round((box.x + (ends[0].x + ends[1].x) / 2) * scale);

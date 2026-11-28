@@ -1,0 +1,4 @@
+== r2-map, c51272ad8 (tree 4 changed files), start 15:43:03, load 4.52 10.79 17.37
+exit 1
+canvas-compare map: 5874 of 700000 pixels differ by more than 16 (share 0.008391); 9848 differ at all
+  1 failed

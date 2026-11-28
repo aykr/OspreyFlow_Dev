@@ -65,6 +65,8 @@ declare global {
       batchViewOpened?: string | null;
     };
     __CANVAS__?: {
+      rendererSettings: () => Record<string, unknown> | null;
+      linksOnly: (on: boolean) => void;
       viewportPositionOf: (nodeId: string) => { x: number; y: number } | null;
       cameraState: () => { x: number; y: number; ratio: number } | null;
       zoomTo: (ratio: number) => void;
@@ -183,6 +185,8 @@ function edge(id: string, source: string, target: string, type = "ASSOCIATE_OF")
 
 const canvasHandle = createRef<GlassCanvasHandle>();
 window.__CANVAS__ = {
+  rendererSettings: () => canvasHandle.current?.rendererSettings() ?? null,
+  linksOnly: (on) => canvasHandle.current?.linksOnly(on),
   viewportPositionOf: (id) => canvasHandle.current?.viewportPositionOf(id) ?? null,
   cameraState: () => canvasHandle.current?.cameraState() ?? null,
   zoomTo: (ratio) => canvasHandle.current?.zoomTo(ratio),

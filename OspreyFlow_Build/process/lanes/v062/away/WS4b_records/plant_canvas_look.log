@@ -1,0 +1,48 @@
+== the spec never asks for links alone
+  1) keyboard/canvas-look.spec.ts:239:1 › a link is still plainly drawn when the view is zoomed out to the overview 
+    Error: a node is still drawn: the link could not be measured alone
+    Expected: < 50
+    Received:   174
+  2) keyboard/canvas-look.spec.ts:252:1 › links come back once a wheel zoom-out stops ──────────────
+    Error: a node is still drawn: the link could not be measured alone
+    Expected: < 50
+    Received:   153
+  3) keyboard/canvas-look.spec.ts:270:1 › links come back once a pinch zoom-out stops ──────────────
+    Error: a node is still drawn: the link could not be measured alone
+    Expected: < 50
+    Received:   500
+  3 failed
+  6 passed (35.6s)
+    Error: a node is still drawn: the link could not be measured alone
+    Received:   174
+    > 216 |     expect(difference, "a node is still drawn: the link could not be measured alone").toBeLessThan(PLAINLY_DRAWN / 4);
+    Error: a node is still drawn: the link could not be measured alone
+    Received:   153
+    > 216 |     expect(difference, "a node is still drawn: the link could not be measured alone").toBeLessThan(PLAINLY_DRAWN / 4);
+    Error: a node is still drawn: the link could not be measured alone
+    Received:   500
+    > 216 |     expect(difference, "a node is still drawn: the link could not be measured alone").toBeLessThan(PLAINLY_DRAWN / 4);
+== links hidden past zoom 1.2 at the edge reducer
+  1) keyboard/canvas-look.spec.ts:240:1 › a link is still plainly drawn when the view is zoomed out to the overview 
+    Error: expect(received).toBeGreaterThanOrEqual(expected)
+    Expected: >= 200
+    Received:    0
+  2) keyboard/canvas-look.spec.ts:253:1 › links come back once a wheel zoom-out stops ──────────────
+    Error: expect(received).toBeGreaterThanOrEqual(expected)
+    Expected: >= 200
+    Received:    0
+  3) keyboard/canvas-look.spec.ts:271:1 › links come back once a pinch zoom-out stops ──────────────
+    Error: expect(received).toBeGreaterThanOrEqual(expected)
+    Expected: >= 200
+    Received:    0
+  3 failed
+  6 passed (42.0s)
+link contrast at the overview zoom: 0
+    Received:    0
+      246 |   console.log(`link contrast at the overview zoom: ${contrast}`);
+link contrast after a wheel zoom-out: 0
+    Received:    0
+      266 |   console.log(`link contrast after a wheel zoom-out: ${contrast}`);
+link contrast after a pinch zoom-out: 0
+    Received:    0
+      285 |   console.log(`link contrast after a pinch zoom-out: ${contrast}`);

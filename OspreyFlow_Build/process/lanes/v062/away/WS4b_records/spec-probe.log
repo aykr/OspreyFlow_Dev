@@ -1,0 +1,13 @@
+== probe: keyboard/ws4b-probe.spec.ts, c51272ad8 (tree 3 changed files), start 15:40:16, load 11.13 16.19 20.13
+time="2026-11-26T15:40:16Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T15:40:16Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+[1/1] keyboard/ws4b-probe.spec.ts:3:1 › probe
+keyboard/ws4b-probe.spec.ts:3:1 › probe
+PROBE {"out":[{"id":"yard-03","sigma":["165.1","70.4"],"map":["79.6","1.9"]},{"id":"yard-04","sigma":["836.5","242.7"],"map":["918.8","217.3"]},{"id":"yard-05","sigma":["541.1","630.4"],"map":["549.6","701.9"]}],"zoom":17.848721782246148,"camera":{"x":0.49680819444444446,"y":0.6671304547114655,"angle":0,"ratio":0.0000072399816478108114},"dims":{"width":1000,"height":700}}
+
+  1 passed (5.3s)
+time="2026-11-26T15:40:22Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 15:40:22

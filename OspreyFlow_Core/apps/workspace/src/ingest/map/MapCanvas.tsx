@@ -10,13 +10,14 @@
 // `OntologyRegistry`'s own channel, so an `Endpoint` here reads as the same
 // `Endpoint` the Glass renders once this recipe runs.
 import Graph from "graphology";
-import Sigma from "sigma";
+import Sigma, { DEFAULT_STYLES } from "sigma";
 import { useEffect, useRef, useState } from "react";
 
 import type { OntologySchema, RowTemplate } from "../../../../../packages/schemas/generated";
 import { activePalette, onThemeChange } from "@ospreyflow/glass-shared";
 import { mapCanvasColours } from "./mapCanvasColours";
 import { syncTemplateGraph } from "./mapGraphSync";
+import { STUDIO_PREVIEW_SIGMA_SETTINGS } from "./previewSettings";
 
 export type MapSelection = { kind: "entity"; ref: string } | { kind: "edge"; index: number } | null;
 
@@ -67,12 +68,25 @@ export function MapCanvas({
 
   useEffect(() => {
     if (!containerRef.current) return;
-    const colours = mapCanvasColours(activePalette());
+    // Sigma 4 (slice WS4b) takes colours as styles, worked out again at each refresh, so each reads the theme in force
+    // (ADR-070): the theme effect below refreshes. Its settings go in `settings`, where Sigma 4 reads them
+    // (`keyboard/sigma-settings.spec.ts`).
+    const colours = () => mapCanvasColours(activePalette());
     const sigma = new Sigma(graphRef.current, containerRef.current, {
-      renderLabels: true,
-      labelColor: { color: colours.label },
-      defaultNodeColor: colours.edge,
-      defaultEdgeColor: colours.edge,
+      styles: {
+        nodes: [
+          DEFAULT_STYLES.nodes,
+          {
+            color: (attributes) => (typeof attributes.color === "string" ? attributes.color : colours().edge),
+            labelColor: () => colours().label,
+          },
+        ],
+        edges: [
+          DEFAULT_STYLES.edges,
+          { color: (attributes) => (typeof attributes.color === "string" ? attributes.color : colours().edge) },
+        ],
+      },
+      settings: STUDIO_PREVIEW_SIGMA_SETTINGS,
     });
     sigmaRef.current = sigma;
     onReady?.(sigma);
@@ -96,7 +110,6 @@ export function MapCanvas({
 
   useEffect(() => {
     const palette = activePalette();
-    sigmaRef.current?.setSetting("labelColor", { color: mapCanvasColours(palette).label });
     syncTemplateGraph(graphRef.current, template, ontology, selection, linkFromRef, palette);
     sigmaRef.current?.refresh();
   }, [template, ontology, selection, linkFromRef, themeVersion]);

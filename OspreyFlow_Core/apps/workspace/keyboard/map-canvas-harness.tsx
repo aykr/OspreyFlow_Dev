@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 
 import "../../../packages/design/tokens.css";
 import "../../../packages/design/primitives.css";
+import { STUDIO_PREVIEW_SIGMA_SETTINGS } from "../src/ingest/map/previewSettings";
 import { MapCanvas, type MapSelection } from "../src/ingest/map/MapCanvas";
 import type { OntologySchema, RowTemplate } from "../../../packages/schemas/generated";
 
@@ -34,7 +35,11 @@ const TEMPLATE = {
 
 declare global {
   interface Window {
-    __MAP__?: { positionOf: (ref: string) => { x: number; y: number } | null };
+    __MAP__?: {
+      positionOf: (ref: string) => { x: number; y: number } | null;
+      /** Each setting the preview gives Sigma (`STUDIO_PREVIEW_SIGMA_SETTINGS`), as the live renderer holds it (WS4b). */
+      rendererSettings: () => Record<string, unknown> | null;
+    };
   }
 }
 let sigmaInstance: Sigma | null = null;
@@ -43,6 +48,11 @@ window.__MAP__ = {
     if (!sigmaInstance || !sigmaInstance.getGraph().hasNode(ref)) return null;
     const data = sigmaInstance.getNodeDisplayData(ref);
     return data ? sigmaInstance.framedGraphToViewport({ x: data.x, y: data.y }) : null;
+  },
+  rendererSettings: () => {
+    if (!sigmaInstance) return null;
+    const live = sigmaInstance.getSettings() as unknown as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(STUDIO_PREVIEW_SIGMA_SETTINGS).map((key) => [key, live[key]]));
   },
 };
 

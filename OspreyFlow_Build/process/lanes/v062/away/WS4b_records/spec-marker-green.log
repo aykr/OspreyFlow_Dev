@@ -1,0 +1,13 @@
+== marker-green: keyboard/map-tiles.spec.ts, c51272ad8 (tree 4 changed files), start 15:42:49, load 4.51 11.10 17.57
+time="2026-11-26T15:42:49Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T15:42:49Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 4 tests using 1 worker
+
+[1/4] keyboard/map-tiles.spec.ts:142:1 › the committed fixture is what its script writes
+[2/4] keyboard/map-tiles.spec.ts:147:1 › the Map view draws a vector basemap read through pmtiles:// on maplibre-gl 6.4.1 or later
+[3/4] keyboard/map-tiles.spec.ts:222:1 › where WebGL 2 is missing the Map view says so, not a blank panel
+[4/4] keyboard/map-tiles.spec.ts:250:1 › each marker is drawn on its place on the map
+  4 passed (5.6s)
+time="2026-11-26T15:42:55Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 15:42:55
