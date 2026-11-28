@@ -349,7 +349,8 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
   it("BD71: one render of a board with two pictures asks the picture route nothing; no picture bytes are in the page", async () => {
     const w = await world({ pictures: { "d-lark": "doc-lark", "d-tall": "doc-quay" } });
     const res = await getAs(w, boardOf());
-    expect(lines(w.conduit.calls).filter((l) => l.includes("/picture"))).toEqual([]);
+    // A picture's own file route (`.../nodes/{id}/picture`), never the list (`.../pictures`), which the board reads once.
+    expect(lines(w.conduit.calls).filter((l) => /\/picture(?:\?|$)/.test(l))).toEqual([]);
     expect(images(res.text)).toHaveLength(2);
     expect(mainOf(res.text)).not.toMatch(/data:|base64/);
   });
@@ -390,7 +391,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     const w = await world();
     const t = w.reader.token;
     const ask = async (method: string, path: string, body?: Buffer | string, type?: string) => {
-      const res = await fetch(`${w.conduit.url}${path}`, { method, headers: { Authorization: `Bearer ${t}`, ...(type ? { "Content-Type": type } : {}) }, ...(body === undefined ? {} : { body }) });
+      const res = await fetch(`${w.conduit.url}${path}`, { method, headers: { Authorization: `Bearer ${t}`, ...(type ? { "Content-Type": type } : {}) }, ...(body === undefined ? {} : { body: typeof body === "string" ? body : new Uint8Array(body) }) });
       const text = await res.text();
       let json: unknown = text;
       try {

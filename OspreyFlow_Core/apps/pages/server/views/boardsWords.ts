@@ -212,6 +212,31 @@ export const BOARDS_WORDS = {
   keptSame: (drawn: string, loaded: string): string => `Kept: ${drawn} is ${loaded}. Nothing is merged.`,
   keptApart: (drawn: string, loaded: string): string => `Kept apart: ${drawn} and ${loaded} are not the same.`,
   // A decision's marking refused (question 10 (a)): no marking named, the deployment's highest least of all (the GG4f3 Q8b ruling).
+  // A drawn item's picture (slice GG4f2; the owner's standing (a) on GG4f2's draft). The size's words are the route's own (`app.py`).
+  pictureAction: "Picture",
+  pictureTitle: (label: string): string => `A picture of ${label}`,
+  uploadTitle: "Upload a picture",
+  fileLabel: "The picture's file",
+  fileHint: "A PNG, JPEG, WebP or GIF.",
+  uploadButton: "Upload the picture",
+  chooseTitle: "Or choose one of this board's pictures",
+  chooseLegend: "The board's pictures",
+  chooseMarked: "It is marked at least as the picture already is.",
+  chooseButton: "Use this picture",
+  noImages: "No pictures on this board to choose from.",
+  pictureAdded: (label: string): string => `Picture added to ${label}.`,
+  needsFile: "Choose a picture to upload",
+  needsImage: "Choose one of the board's pictures",
+  notAPicture: "That file is not a picture: choose a PNG, JPEG, WebP or GIF.",
+  notOnePicture: "That is not one of this board's pictures",
+  fileTooLarge: "That file is larger than the upload limit.",
+  oneFile: "Upload one picture at a time.",
+  noPictureForType: (type: string): string => `A ${type} cannot have a picture of its own`,
+  noStore: "Pictures cannot be stored here.",
+  picturesTitle: "Pictures on this board",
+  pictureAlt: (label: string): string => `Picture of ${label}`,
+  picturesUnread: "The pictures could not be read just now.",
+  uploadRefusedTitle: "The picture was not added",
   decisionRefusals: {
     above_your_clearance: "These two together are marked higher than you may mark a link",
     above_the_ceiling: "These two together are marked higher than this case may hold",
@@ -515,6 +540,8 @@ export interface BoardView {
   labels: Record<string, string>;
   /** Set when the Watched column could not be filled (slice GG4f1). */
   watchesUnread?: boolean;
+  /** Each drawn item the board shows, in the order sent, with its id (slice GG4f2): which of them a picture is shown for. */
+  drawnOrder: string[];
 }
 
 /** A grade's parts, each the values the deployment's scheme allows (`grading_grades`), or `undefined` when the route sent none it can read. */
@@ -527,6 +554,8 @@ export interface GradeParts {
 
 /** One of the reader's own drawn items (BD32): offered its change and its withdrawal. Its ids go only into the two links' query. */
 export interface OwnItem {
+  /** The item's picture page (slice GG4f2). */
+  pictureHref: string;
   itemId: string;
   elementId: string;
   label: string;
@@ -559,6 +588,10 @@ export interface DrawView {
   ends: { id: string; label: string }[];
   /** Each link the board shows, by its id, with its name: what a withdrawal's banner names. */
   linkNames: Record<string, string>;
+  /** The board's own image Documents, by their names (slice GG4f2): what a picture is chosen from, as the React editor chooses one. */
+  images: { id: string; label: string }[];
+  /** Each item the board shows, by its id, with its type: what a picture's refusal for its type says (slice GG4f2). */
+  types: Record<string, string>;
 }
 
 /** The deployment's grades as the route sends them (`GradingSchemeAnswer`), or `undefined` when they are not that. */
@@ -660,6 +693,7 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
     links,
     own: may_draw ? { here: boardHref(caseId, boardId), confirm: confirmHref(caseId, boardId), share: !read.shared } : undefined,
     labels: Object.fromEntries(nodesRead.flatMap((node) => (node.drawn === undefined ? [] : [[node.id, node.drawn.label]]))),
+    drawnOrder: nodesRead.flatMap((node) => (node.drawn === undefined ? [] : [node.id])),
     // The reader's own items by the React editor's rule (`BoardEditor.tsx`, `isMine`): drawn, named in `items`, asserted by the board's creator,
     // on a board the reader may draw on (its creator). Two ids the route sent are compared; neither is written on the page.
     draw: may_draw
@@ -671,7 +705,7 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
             const itemId = itemIds[node.id];
             const d = node.drawn;
             if (d === undefined || !drawnIds.has(node.id) || !isFilled(itemId) || d.assertedBy !== read.createdBy) return [];
-            return [{ itemId, elementId: node.id, label: d.label, type: node.type, marking: node.marking, grading: d.grading, changeHref: changeHref(caseId, boardId, itemId), withdrawHref: withdrawHref(caseId, boardId, itemId) }];
+            return [{ pictureHref: `${boardHref(caseId, boardId)}&picture=${encodeURIComponent(itemId)}`, itemId, elementId: node.id, label: d.label, type: node.type, marking: node.marking, grading: d.grading, changeHref: changeHref(caseId, boardId, itemId), withdrawHref: withdrawHref(caseId, boardId, itemId) }];
           }),
           nodeTypes: node_types as string[],
           linkTypes: link_types as string[],
@@ -680,6 +714,8 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
           taken: placesOf(layout as Json),
           ends: nodesRead.map((node) => ({ id: node.id, label: itemLabel(node) })),
           linkNames: Object.fromEntries(edgesRead.map((edge) => [edge.id, linkLabel(edge)])),
+          images: nodesRead.flatMap((node) => (node.type === "Document" && node.properties["media_kind"] === "image" ? [{ id: node.id, label: itemLabel(node) }] : [])),
+          types: Object.fromEntries(nodesRead.map((node) => [node.id, node.type])),
         }
       : undefined,
   };
@@ -825,4 +861,26 @@ export function withWatches(view: BoardView, watches: Map<string, string> | unde
     return owner === undefined ? "" : owner === me ? BOARDS_WORDS.watchedYours : BOARDS_WORDS.watchedYes;
   };
   return { ...view, watchesUnread: !known, drawn: view.drawn.map((row) => ({ ...row, cells: [...row.cells, cell(row.id)] })) };
+}
+
+// ------------------------------------------------------------------------------------------------ the pictures (slice GG4f2)
+
+/** One picture as the board shows it: the picture route of its own node, through the page service's `/v1` forwarder, and its words. */
+export interface PictureView {
+  src: string;
+  alt: string;
+}
+
+/** The node's own picture route, as the browser asks it through the forwarder: the ids in the path alone (GG4a's rule). */
+export const pictureSrc = (caseId: string, boardId: string, nodeId: string): string =>
+  `/v1/investigations/${encodeURIComponent(caseId)}/boards/${encodeURIComponent(boardId)}/nodes/${encodeURIComponent(nodeId)}/picture`;
+
+/** The route's `BoardPictures` (node id to Document id) as the board shows them, in the order of the board's drawn items, or `undefined`
+ * when the body is not that answer or names a node the board does not show (said as could not be read, never drawn in part). The
+ * Document's id is read only as being text: the image's address is its node's, never the Document's. */
+export function picturesView(caseId: string, boardId: string, body: unknown, board: BoardView): PictureView[] | undefined {
+  if (!isObject(body) || !isTextMap(body["pictures"])) return undefined;
+  const pictures = body["pictures"] as Record<string, string>;
+  if (!Object.keys(pictures).every((node) => board.labels[node] !== undefined)) return undefined;
+  return board.drawnOrder.flatMap((node) => (pictures[node] === undefined ? [] : [{ src: pictureSrc(caseId, boardId, node), alt: BOARDS_WORDS.pictureAlt(board.labels[node] as string) }]));
 }

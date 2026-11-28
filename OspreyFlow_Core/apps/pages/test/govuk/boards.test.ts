@@ -333,7 +333,7 @@ const hiddenProblems = (html: string): string[] =>
 /** The two hidden fields a write's form holds (slice GG4c): the anti-forgery token and which write it is. Only these two, as written,
  * are set aside: any other hidden field is read with the rest. And the address of a drawing link to one of the reader's own items (slice
  * GG4d: an item's id travels in a link's query, as a board's does, never in text): only that attribute, as written, is set aside. */
-const FORM_FIELDS = /<input type="hidden" name="_csrf" value="[A-Za-z0-9_-]+">|<input type="hidden" name="action" value="(?:make|share|delete)">| href="\/cases\/boards\?case=[^"&]+&amp;board=[^"&]+&amp;(?:change|withdraw)=[^"&]+"/g;
+const FORM_FIELDS = /<input type="hidden" name="_csrf" value="[A-Za-z0-9_-]+">|<input type="hidden" name="action" value="(?:make|share|delete)">| href="\/cases\/boards\?case=[^"&]+&amp;board=[^"&]+&amp;(?:change|withdraw|picture)=[^"&]+"/g;
 const neverProblems = (html: string): string[] => NEVER.filter((word) => mainOf(html).replace(FORM_FIELDS, "").includes(word)).map((word) => `the page shows ${JSON.stringify(word)}`);
 
 // ------------------------------------------------------------------------------------------------ what the page should draw
@@ -973,7 +973,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     w.conduit.calls.splice(0);
     await getAs(w, boardOfPath("b-quay")).set("Origin", "http://example.invalid");
     // Since GG4f1 a board also reads its matches, the case's drawn watches and the person's own id, once each, after the board.
-    expect(callProblems(calls(w.conduit), [boardCall("b-quay"), `${boardCall("b-quay")}/matches`, `GET /v1/investigations/${CASE}/drawn-watches`, "GET /v1/me"])).toEqual([]);
+    expect(callProblems(calls(w.conduit), [boardCall("b-quay"), `${boardCall("b-quay")}/matches`, `GET /v1/investigations/${CASE}/drawn-watches`, "GET /v1/me", `${boardCall("b-quay")}/pictures`])).toEqual([]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();

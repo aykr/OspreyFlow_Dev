@@ -31,6 +31,9 @@ export interface Call {
   path: string;
   query?: Record<string, string | number | boolean>;
   json?: unknown;
+  /** A file's bytes sent as they are, with the content type named (slice GG4f2: a picture's upload, `PUT .../picture`); never with
+   * `json`. The bytes are not read, changed or logged here. */
+  raw?: { data: Buffer; contentType: string };
 }
 
 /** The Conduit could not be reached, or gave no answer in time. The reason is never kept: it could name an address. */
@@ -56,10 +59,16 @@ export async function conduitFor(
     const url = new URL(call.path, base);
     for (const [key, value] of Object.entries(call.query ?? {})) url.searchParams.set(key, String(value));
     const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: "application/json" };
-    let body: string | undefined;
+    let body: string | ArrayBuffer | undefined;
     if (call.json !== undefined) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(call.json);
+    } else if (call.raw !== undefined) {
+      headers["Content-Type"] = call.raw.contentType;
+      // A copy in a buffer of its own: the bytes exactly as given, whatever pool the caller's came from.
+      const bytes = new ArrayBuffer(call.raw.data.length);
+      new Uint8Array(bytes).set(call.raw.data);
+      body = bytes;
     }
     let response: Response;
     try {

@@ -336,7 +336,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
   it("BD58: one render asks the board, its matches, the drawn watches and /v1/me once each; a part that fails says so and the rest is drawn", async () => {
     const w = await world();
     await getAs(w, boardOf());
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`, `GET ${base}/drawn-watches`, "GET /v1/me"]);
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`, `GET ${base}/drawn-watches`, "GET /v1/me", `GET ${base}/boards/b-quay/pictures`]);
     for (const options of [{ matches_answer: { status: 500, body: {} } }, { matches_no_answer: true }, { matches_answer: { status: 200, body: { suggestions: "x", more: false } } }] as WorldOptions[]) {
       const f = await world(options);
       const res = await getAs(f, boardOf());
