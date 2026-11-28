@@ -42,7 +42,7 @@ the GOV.UK page only, and **a Default twin is owed**.
 
 1. **Scenario PB, first**, from the React screen.
 2. **`/studio/publish?case=…[&pipeline=<id>]`**: id `studio-publish`, `trees: ["govuk"]`, GET and POST, in GS0's frame.
-   With no pipeline it shows CK1's chooser. With one, it reads the draft (`GET .../recipes/{rid}`, the read IS5f1 uses) and
+   With no pipeline it shows CK1's chooser. With one, it reads the draft (`GET …/recipes/{rid}`, `app.py:13625`, the read IS5f1 uses) and
    draws React's words and three buttons, each a POST form with `_csrf`:
    - *Deploy as v{n}* (`action=deploy`): the publish, with `{}`;
    - *Deploy and run now* (`action=deploy-run`): the publish, then the run. If the publish is refused, nothing is run, and
