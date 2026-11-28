@@ -15,7 +15,8 @@
  * lines show is also said in words under each step ("Fed by: step 1, …"), which is what a screen reader reads.
  *
  * **The readers are strict.** A body that is not a pipeline is "could not be read", never a pipeline with no steps or with fewer
- * (rule 2). Every step the Conduit sent is drawn: none is left out and none is counted.
+ * (rule 2). Every step the Conduit sent is drawn: none is left out and none is counted. `test/default/pipelinesAnswers.test.ts`
+ * holds that, with each answer the page must not draw, another pipeline's among them.
  */
 import { KIND_NAMES, mapRows, stageIds } from "./datasetMapWords.js";
 import { refusalWords } from "./studioWords.js";

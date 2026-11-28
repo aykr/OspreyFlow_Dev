@@ -42,6 +42,10 @@
  *    `run_order_cycle` naming the pipelines in it by label, and a number that is not the stored one is 409 `run_order_refused`
  *    (the store's words, "read it again"). A read shows only the links among the pipelines the person may see, and no entry left
  *    with none (the real `view_of`).
+ *
+ * One thing it does that the real Conduit should never do, and only when a test asks: `planted` gives one path the answer the test
+ * wrote, or no answer at all, in place of the rules above, after the bearer is checked. It shows what a page does with an answer it
+ * must not draw (slice IS4a).
  */
 import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
@@ -224,6 +228,8 @@ export interface FakeConduit {
   written: { dataset: string; files: Record<string, string>; replace: string | null }[];
   /** A route's path fragment that answers 500, to model a failing read. */
   failing: Set<string>;
+  /** A whole path's answer as a test wrote it, or `"dropped"`: the connection ends with no answer (slice IS4a). */
+  planted: Map<string, { status: number; body: unknown } | "dropped">;
   /** A next real import answers 422 with these words (a draft someone opened since the check). */
   refuseNextWrite: string[] | undefined;
   /** Each dataset's domain model (slice IS2a), which the model routes read and change: a test seeds it and reads it back. */
@@ -284,6 +290,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     sessionEvents: [],
     written: [],
     failing: new Set(),
+    planted: new Map(),
     refuseNextWrite: undefined,
     models: new Map(),
     nextModelRefusal: undefined,
@@ -318,6 +325,12 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     if (reported) {
       res.writeHead(204);
       res.end();
+      return;
+    }
+    const planted = fake.planted.get(target.pathname);
+    if (planted !== undefined) {
+      if (planted === "dropped") res.destroy();
+      else json(res, planted.status, planted.body);
       return;
     }
     for (const fragment of fake.failing) {
