@@ -3,6 +3,16 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 28 November 2026, about 22:10 UTC: the parity line reverted; CO3j; a lesson (the owner, in chat)
+
+1. **The owner reverted the GG2e1 parity line on main** (`df53237`, a revert of `e60d5f9`). Main is back to the state that passed: `test_functions_yaml.py` is green, 18 of 18 (checked by the conductor at 22:12).
+2. **Merges go on without waiting for the fix:** GR1d's merge reruns first and alone, as a rerun and not a round; then GG2a alone; then the trains, as before.
+3. **CO3i carries on as an ordinary test-only part, merging in its turn, its row adjusted.** Its frozen acceptance is now green on main, and changing it would be a refreeze. So the conductor replaces it with **CO3j**, cut now on the owner's standing (a), and CO3i is retired, "replaced by CO3j".
+   - CO3j adds `scripts-off-live-working-set` to `SCRIPTS_OFF_CLASS`, with a case proving the class is accepted.
+   - Because the test compared classes for equality, CO3j makes the check a subset check, with the earlier three still required. The test is then green with or without the parity line.
+4. **After CO3j is on main, the owner re-applies the same parity-line diff** (`a89bb71e…b357`; his approval stands) in a morning gap. It goes in the morning table.
+5. **The lesson: an approved diff to the owner's own files gets the tests that read that file run before it is applied.** Tonight the adviser's check and the conductor's both proved only that the diff applied; `test_functions_yaml.py` reads `PARITY_EXCEPTIONS.yaml` and went red on main. From now on, with each approved diff to an owner's file, the conductor names the tests that read the file and gives their result on a scratch tree with the diff applied.
+
 ## 28 November 2026, about 22:00 UTC: the night, unattended (the owner, in chat; he is away until the morning)
 
 1. **Order:** GR1d's rerun alone, then GG2a alone, then trains of three, SE9k first. **AD1c stays held** for the owner's ruling.
