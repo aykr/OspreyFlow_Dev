@@ -45,6 +45,8 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "packs.test.ts"
+#: Each later part's page test, and the first row that is its: a row names the test of the part that wrote it.
+PART_TESTS = [(18, PAGES / "test" / "govuk" / "packs-add.test.ts")]
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "packs.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "packs.spec.ts"
 PAGE_MODULE = PAGES / "server" / "packs.ts"
@@ -58,9 +60,9 @@ PAGE_TEST_NAME = "packs.test.ts"
 PATH = "/packs"
 ROW = "reports-packs"
 #: The rows of each part, in order: GR5a1's, then each later part's after them.
-EXPECTED_IDS = [f"PK{n}" for n in range(1, 18)]
+EXPECTED_IDS = [f"PK{n}" for n in range(1, 33)]
 ROW_NAME = "Reports: packs, made, assembled, ordered, published and withdrawn"
-ROW_SLICE = "GR5a1"
+ROW_SLICE = "GR5a1, GR5a2"
 #: The types the census walks.
 CENSUS_TYPES = ("PackDraft", "ReportPack", "PackItem", "AssessmentSnapshot", "EntitySnapshot", "AlertSnapshot", "AlertEntitySnapshot",
                 "AlertLinkSnapshot", "AlertTransactionSnapshot")  # fmt: skip
@@ -121,6 +123,7 @@ def inputs() -> dict[str, Any]:
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
+        "part_tests": {path.name: (first, read(path)) for first, path in PART_TESTS},
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "generated": read(GENERATED),
@@ -143,14 +146,27 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} says no behaviour, or nothing of what it was read from")
         if tree != "GOV.UK":
             found.append(f"{row_id} runs on {tree!r}: the page is the GOV.UK tree's")
-        if PAGE_TEST_NAME not in page_test:
-            found.append(f"{row_id} names no page test")
+        if _test_of(data, row_id) not in page_test:
+            found.append(f"{row_id} names no page test ({_test_of(data, row_id)})")
     if list(rows) != EXPECTED_IDS:
         found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")
-    named = set(TITLE.findall(data["page_test"]))
-    found += [f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}" for row_id in sorted(set(rows) - named)]
-    found += [f"{PAGE_TEST_NAME} has a case titled {row_id}, which is no scenario" for row_id in sorted(named - set(rows))]
+    texts = {PAGE_TEST_NAME: data["page_test"], **{name: text for name, (_, text) in data["part_tests"].items()}}
+    for name, text in texts.items():
+        mine = {r for r in rows if ID.match(r) and _test_of(data, r) == name}
+        named = set(TITLE.findall(text))
+        found += [f"{row_id} names {name} but no case of it is titled {row_id}" for row_id in sorted(mine - named)]
+        found += [f"{name} has a case titled {row_id}, which is no scenario of it" for row_id in sorted(named - mine)]
     return found
+
+
+def _test_of(data: dict[str, Any], row_id: str) -> str:
+    """The page test a row's part wrote: the last part whose first row is at or before it."""
+    number = int(row_id[2:]) if ID.match(row_id) else 0
+    name = PAGE_TEST_NAME
+    for part, (first, _) in sorted(data["part_tests"].items(), key=lambda kv: kv[1][0]):
+        if number >= first:
+            name = part
+    return name
 
 
 def prose_problems(data: dict[str, Any]) -> list[str]:
@@ -328,6 +344,8 @@ def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
 PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], list[str]], str]] = [
     ("a scenario row removed", _without_row("PK5"), scenario_problems, "titled PK5, which is no scenario"),
     ("a case retitled", _replace("page_test", 'it("PK7: ', 'it("PK77: '), scenario_problems, "titled PK7"),
+    ("an add case retitled", lambda d: d["part_tests"].update({"packs-add.test.ts": (18, d["part_tests"]["packs-add.test.ts"][1].replace('it("PK20: ', 'it("PK99: '))}),
+     scenario_problems, "titled PK20"),
     ("a row on the other tree", _in_section("| `packs.test.ts` | GOV.UK |\n| PK2 ", "| `packs.test.ts` | Default |\n| PK2 "), scenario_problems, "PK1 runs on"),
     ("words a source does not hold", _in_section('"ORDER BY created_at"', '"ORDER BY title"'), citation_problems, "does not hold"),
     ("the refusal sentence left out", _in_section("a 404 with the very same page as a path nothing serves", "a refusal"), prose_problems, "the refusal"),

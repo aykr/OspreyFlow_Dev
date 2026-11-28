@@ -31,4 +31,25 @@ test.describe("packs with scripts switched off", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour review");
     });
   });
+
+  // Adding an item (slice GR5a2; scenario PK31): with no script, the page adds each kind by its two forms alone.
+  test("PKO2: adds each kind by forms alone", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      for (const [pack, kind, choice, added] of [
+        ["pack-add-trend", "Trend", "Ferry crossings", "Ferry crossings"],
+        ["pack-add-assessment", "Assessment", "The ferry company pays the harbour master.", "The ferry company pays the harbour master."],
+        ["pack-add-alert", "Alert", "Estuary Ferries Ltd paid three accounts in one day.", "Estuary Ferries Ltd paid three accounts in one day."],
+        ["pack-add-note", "Note", "OFFICIAL", "Checked with the harbour office."],
+      ] as const) {
+        await page.goto(`${base}/packs?case=case-estuary&pack=${pack}`);
+        await page.getByRole("radio", { name: kind }).check();
+        await page.getByRole("button", { name: "Continue" }).click();
+        if (kind === "Note") await page.getByLabel("The note").fill("Checked with the harbour office.");
+        await page.getByRole("radio", { name: choice, exact: true }).check();
+        await page.getByRole("button", { name: "Add item" }).click();
+        await expect(page.getByText(`Added to the pack: ${added}`)).toHaveCount(1);
+      }
+    });
+  });
 });

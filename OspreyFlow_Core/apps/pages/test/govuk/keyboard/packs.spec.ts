@@ -61,3 +61,61 @@ test.describe("packs with scripts", () => {
     });
   });
 });
+
+// Adding an item (slice GR5a2; scenario PK30; rule 13: a case per kind). Each walk: the kind chosen by keyboard and "Continue", then a
+// choice, then "Add item", the page coming back with its banner.
+async function chooseKind(page: import("@playwright/test").Page, base: string, pack: string, kind: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}/packs?case=case-estuary&pack=${pack}`);
+  await page.getByRole("radio", { name: kind }).focus();
+  await page.keyboard.press("Space");
+  await page.getByRole("button", { name: "Continue" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Add item" })).toHaveCount(1);
+}
+
+async function addAndSee(page: import("@playwright/test").Page, added: string): Promise<void> {
+  await page.getByRole("button", { name: "Add item" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(`Added to the pack: ${added}`)).toHaveCount(1);
+}
+
+test.describe("adding an item to a pack with scripts", () => {
+  test("PKK4: by keyboard alone, adds a trend", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await chooseKind(page, base, "pack-add-trend", "Trend");
+      await page.getByRole("radio", { name: "Ferry crossings" }).focus();
+      await page.keyboard.press("Space");
+      await addAndSee(page, "Ferry crossings");
+    });
+  });
+
+  test("PKK5: by keyboard alone, adds an assessment", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await chooseKind(page, base, "pack-add-assessment", "Assessment");
+      await page.getByRole("radio", { name: "The ferry company pays the harbour master." }).focus();
+      await page.keyboard.press("Space");
+      await addAndSee(page, "The ferry company pays the harbour master.");
+    });
+  });
+
+  test("PKK6: by keyboard alone, adds a note", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await chooseKind(page, base, "pack-add-note", "Note");
+      await page.getByLabel("The note").focus();
+      await page.keyboard.type("Checked with the harbour office.");
+      await page.getByRole("radio", { name: "OFFICIAL", exact: true }).focus();
+      await page.keyboard.press("Space");
+      await addAndSee(page, "Checked with the harbour office.");
+    });
+  });
+
+  test("PKK7: by keyboard alone, adds an alert", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await chooseKind(page, base, "pack-add-alert", "Alert");
+      await page.getByRole("radio", { name: "Estuary Ferries Ltd paid three accounts in one day." }).focus();
+      await page.keyboard.press("Space");
+      await addAndSee(page, "Estuary Ferries Ltd paid three accounts in one day.");
+    });
+  });
+});

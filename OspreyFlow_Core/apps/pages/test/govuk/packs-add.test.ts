@@ -222,6 +222,9 @@ describe("adding an item to a working pack (the govuk tree)", () => {
   it("PK25: access control, the add: an id posted by hand that the reader may not see, or that is not there, is the route's 404, said as one sentence for each kind", async () => {
     const v = await visit();
     const said: string[] = [];
+    // The refused world's writes come in the order the route was asked them (the golden Conduit answers a file's writes in turn): the
+    // note marked too high first (PK23's), then the three ids.
+    await v.post(packPage("pack-add-refused"), { _csrf: v.csrf, action: "add", kind: "note", text: "Too high for me.", classification: "SECRET" });
     for (const fields of [
       { kind: "trend", trend_id: "trend-not-in-this-case" },
       { kind: "assessment", judgement_id: "judgement-secret" },
@@ -314,8 +317,9 @@ describe("adding an item to a working pack (the govuk tree)", () => {
     expect(extra.status).toBe(404);
     expect(v.conduit.misses).toHaveLength(1);
     v.conduit.misses.length = 0;
-    // PK25: the refusal check finds a page that names what was refused.
-    const res = await v.post(packPage("pack-add-refused"), { _csrf: v.csrf, action: "add", kind: "alert", alert_id: "alert-add-secret" });
-    expect(mainOf(res.text.replace("</main>", "<p>alert-add-secret</p></main>"))).toContain("alert-add-secret");
+    // PK23: the refusal check finds a page that passes the store's own words through.
+    const res = await v.post(packPage("pack-add-refused"), { _csrf: v.csrf, action: "add", kind: "note", text: "Too high for me.", classification: "SECRET" });
+    expect(res.text).not.toContain("a note cannot be marked above");
+    expect(res.text.replace("</main>", "<p>a note cannot be marked above what its author may read</p></main>")).toContain("a note cannot be marked above");
   });
 });

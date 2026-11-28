@@ -18,6 +18,22 @@
 </div>
 </div>
 {% endif %}
+{% if view.kind == "pack" and view.add and view.add.error %}
+<div class="govuk-error-summary">
+<div role="alert">
+<h2 class="govuk-error-summary__title">{{ words.errorTitle }}</h2>
+<div class="govuk-error-summary__body">
+<ul class="govuk-list govuk-error-summary__list"><li><a href="#pack-add-{{ view.add.error }}">{{ view.add.errorWords }}</a></li></ul>
+</div>
+</div>
+</div>
+{% endif %}
+{% if view.kind == "pack" and view.added %}
+<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="pack-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="pack-banner-title">{{ addWords.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ view.added }}</p></div>
+</div>
+{% endif %}
 {% if view.kind == "list" %}
 <h1>{{ words.title }}</h1>
 {% include "reports-nav.njk" %}
@@ -84,8 +100,68 @@
 {% else %}
 <p>{{ words.noItems }}</p>
 {% endfor %}
+{% if view.add %}
+<h2 id="pack-add">{{ addWords.heading }}</h2>
+{% if view.add.kind == "choose" %}
+<form method="get" action="/packs" class="pack__add">
+<input type="hidden" name="case" value="{{ view.add.case }}">
+<input type="hidden" name="pack" value="{{ view.add.pack }}">
+<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend">{{ addWords.kindLegend }}</legend>
+<div class="govuk-radios">
+{% for k in addWords.kinds %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="pack-add-kind-{{ k.value }}" name="add" type="radio" value="{{ k.value }}"> <label class="govuk-label govuk-radios__label" for="pack-add-kind-{{ k.value }}">{{ k.text }}</label></div>
+{% endfor %}</div>
+</fieldset>
+<button type="submit" class="btn">{{ addWords.next }}</button>
+</form>
+{% else %}
+<form method="post" action="{{ view.add.action }}" class="pack__add" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="add">
+<input type="hidden" name="kind" value="{{ view.add.kind }}">
+{% if view.add.cannot %}
+<p>{{ addWords.cannotPick }}</p>
+{% elif view.add.note %}
+<div class="govuk-form-group{% if view.add.error == 'text' %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="pack-add-text">{{ addWords.noteLabel }}</label>
+<p id="pack-add-text-hint" class="govuk-hint">{{ addWords.noteHint }}</p>
+{% if view.add.error == "text" %}<p id="pack-add-text-error" class="govuk-error-message">{{ words.errorPrefix }} {{ view.add.errorWords }}</p>
+{% endif %}<textarea class="govuk-textarea" id="pack-add-text" name="text" rows="5" aria-describedby="pack-add-text-hint">{{ view.add.kept }}</textarea>
+</div>
+<div class="govuk-form-group{% if view.add.error == 'classification' %} govuk-form-group--error{% endif %}">
+<fieldset class="govuk-fieldset" aria-describedby="pack-add-classification-hint">
+<legend class="govuk-fieldset__legend">{{ addWords.markingLegend }}</legend>
+<p id="pack-add-classification-hint" class="govuk-hint">{{ addWords.markingHint }}</p>
+{% if view.add.error == "classification" %}<p class="govuk-error-message">{{ words.errorPrefix }} {{ view.add.errorWords }}</p>
+{% endif %}<div class="govuk-radios" id="pack-add-classification">
+{% for m in view.add.markings %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="pack-add-marking-{{ loop.index }}" name="classification" type="radio" value="{{ m.value }}"{% if m.checked %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="pack-add-marking-{{ loop.index }}">{{ m.value }}</label></div>
+{% endfor %}</div>
+</fieldset>
+</div>
+{% elif view.add.choices.length > 0 %}
+<div class="govuk-form-group{% if view.add.error %} govuk-form-group--error{% endif %}">
+<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend">{{ addWords.choose[view.add.kind] }}</legend>
+{% if view.add.error %}<p class="govuk-error-message">{{ words.errorPrefix }} {{ view.add.errorWords }}</p>
+{% endif %}<div class="govuk-radios" id="pack-add-{{ view.add.kind }}">
+{% for c in view.add.choices %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="pack-add-choice-{{ loop.index }}" name="{{ view.add.field }}" type="radio" value="{{ c.value }}"> <label class="govuk-label govuk-radios__label" for="pack-add-choice-{{ loop.index }}">{{ c.label }}</label></div>
+{% endfor %}</div>
+</fieldset>
+</div>
+{% else %}
+<p>{{ view.add.empty }}</p>
+{% endif %}
+{% if view.add.note or view.add.choices.length > 0 %}<button type="submit" class="btn btn--primary">{{ addWords.addItem }}</button>
+{% endif %}</form>
+<p><a href="{{ view.add.back }}">{{ addWords.otherKind }}</a></p>
+{% endif %}
+{% endif %}
 <p><a href="{{ view.trends }}">{{ words.trends }}</a></p>
 <p><a href="{{ view.toPacks }}">{{ words.toPacks }}</a></p>
+{% elif view.kind == "said" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ view.sentence }}</p>
+<p><a href="{{ view.back }}">{{ words.backToPack }}</a></p>
 {% elif view.kind == "editor-only" %}
 <h1>{{ words.title }}</h1>
 <p role="alert">{{ words.editorOnlyMake }}</p>

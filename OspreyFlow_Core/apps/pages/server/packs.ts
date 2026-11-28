@@ -31,11 +31,33 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
-import { readPackDraft } from "./views/packItemWords.js";
-import { PACKS_WORDS, madeId, packHref, packsHref, readList, titleFits, trendsHref } from "./views/packsWords.js";
+import { itemsOf, readPackDraft } from "./views/packItemWords.js";
+import {
+  NOTE_TOO_HIGH,
+  PACKS_WORDS,
+  PACK_ADD_WORDS,
+  madeId,
+  noteFits,
+  packHref,
+  packsHref,
+  readAlertChoices,
+  readAssessmentChoices,
+  readList,
+  readMarkings,
+  readTrendChoices,
+  titleFits,
+  trendsHref,
+} from "./views/packsWords.js";
 import { placesFor, rightsOf } from "./views/reportsNav.js";
 import type { Place } from "./views/alertMonitoringWords.js";
 import { refusalWords } from "./views/studioWords.js";
+
+declare module "express-session" {
+  interface SessionData {
+    /** The pack (`case pack`) an item was just added to, and what: its page says so once, at its next view (slice GR5a2). */
+    packAdded?: { at: string; what: string };
+  }
+}
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -45,7 +67,7 @@ interface Settings {
 const RECORD_ASSESSMENT = "record_assessment";
 
 function draw(res: Response, status: number, view: Record<string, unknown>, title: string = PACKS_WORDS.title): void {
-  res.status(status).render("packs", { title, page: "packs", words: PACKS_WORDS, view });
+  res.status(status).render("packs", { title, page: "packs", words: PACKS_WORDS, addWords: PACK_ADD_WORDS, view });
 }
 
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
@@ -108,21 +130,70 @@ async function drawList(req: Request, res: Response, conduit: Conduit, caseId: s
   draw(res, status, { ...view, make, places: placesOf(req, rights, caseId) }, error ? `${PACKS_WORDS.errorPrefix} ${PACKS_WORDS.title}` : PACKS_WORDS.title);
 }
 
-async function packsGet(req: Request, res: Response): Promise<void> {
-  const caseId = identifier(req.query["case"]);
-  const packId = req.query["pack"] === undefined ? undefined : identifier(req.query["pack"]);
-  if (caseId === undefined || (req.query["pack"] !== undefined && packId === undefined)) return notFound(res);
-  const conduit = await conduitAs(req, res);
-  if (conduit === undefined) return;
-  if (packId === undefined) return drawList(req, res, conduit, caseId);
+type AddKind = "trend" | "assessment" | "note" | "alert";
+const ADD_KINDS: readonly AddKind[] = ["trend", "assessment", "note", "alert"];
+const addKind = (value: unknown): AddKind | undefined => (ADD_KINDS as readonly unknown[]).includes(value) ? (value as AddKind) : undefined;
+
+/** What a second step's form is drawn with when it comes back with an error: the error's field and the words the person typed. */
+interface AddError {
+  field: string;
+  kept: { text?: string; classification?: string };
+}
+
+/** The second step of "Add an item" (GR5a2): one read as the person, the kind's own list, drawn as a choice. `undefined` once the
+ * page has answered (a failure, or an ended session). */
+async function addStep(res: Response, conduit: Conduit, caseId: string, packId: string, kind: AddKind, error?: AddError): Promise<Record<string, unknown> | undefined> {
+  const path = kind === "trend" ? v1("investigations", caseId, "trends") : kind === "assessment" ? v1("investigations", caseId, "judgements") : kind === "alert" ? v1("investigations", caseId, "alert-queue") : v1("handling-scheme");
+  const reply = await ask(conduit, { path });
+  const base = { kind, action: packHref(caseId, packId), back: packHref(caseId, packId), error: error?.field, errorWords: error ? PACK_ADD_WORDS.errors[error.field] : undefined };
+  if (reply === undefined || reply.status >= 500) return void unreadable(res), undefined;
+  if (reply.status === 401) return void ended(res), undefined;
+  if (reply.status !== 200) return { ...base, cannot: true, choices: [] };
+  if (kind === "note") {
+    const markings = readMarkings(reply.json);
+    if (markings === undefined) return void unreadable(res), undefined;
+    return { ...base, note: true, markings: markings.map((m) => ({ value: m, checked: m === error?.kept.classification })), kept: error?.kept.text ?? "" };
+  }
+  const choices = kind === "trend" ? readTrendChoices(reply.json) : kind === "assessment" ? readAssessmentChoices(reply.json) : readAlertChoices(reply.json);
+  if (choices === undefined) return void unreadable(res), undefined;
+  return { ...base, field: FIELD_OF[kind], choices, empty: PACK_ADD_WORDS.empty[kind] };
+}
+
+const FIELD_OF: Record<Exclude<AddKind, "note">, string> = { trend: "trend_id", assessment: "judgement_id", alert: "alert_id" };
+
+/** A working pack, with "Add an item" at its first step, or at `kind`'s second; `error` draws the second step again with its summary. */
+async function drawPack(req: Request, res: Response, conduit: Conduit, caseId: string, packId: string, kind: AddKind | undefined, status = 200, error?: AddError): Promise<void> {
   // The pack first, then the rights: the pack's refusal is answered before anything else is asked.
   const reply = await ask(conduit, { path: v1("investigations", caseId, "packs", packId) });
   if (refused(res, reply)) return;
   const pack = readPackDraft((reply as Reply).json);
   if (pack === undefined) return unreadable(res);
   const rights = await rightsFor(conduit);
-  draw(res, 200, { kind: "pack", ...pack, trends: trendsHref(caseId, packId), toPacks: packsHref(caseId), places: placesOf(req, rights, caseId) }, pack.title);
+  let add: Record<string, unknown> | undefined = { kind: "choose", case: caseId, pack: packId };
+  if (kind !== undefined) {
+    add = await addStep(res, conduit, caseId, packId, kind, error);
+    if (add === undefined) return;
+  }
+  const key = `${caseId} ${packId}`;
+  const added = req.method === "GET" && req.session.packAdded?.at === key ? req.session.packAdded.what : undefined;
+  if (added !== undefined) delete req.session.packAdded;
+  draw(res, status, { kind: "pack", ...pack, add, added, trends: trendsHref(caseId, packId), toPacks: packsHref(caseId), places: placesOf(req, rights, caseId) }, error ? `${PACKS_WORDS.errorPrefix} ${pack.title}` : pack.title);
 }
+
+async function packsGet(req: Request, res: Response): Promise<void> {
+  const caseId = identifier(req.query["case"]);
+  const packId = req.query["pack"] === undefined ? undefined : identifier(req.query["pack"]);
+  if (caseId === undefined || (req.query["pack"] !== undefined && packId === undefined)) return notFound(res);
+  const kind = req.query["add"] === undefined ? undefined : addKind(req.query["add"]);
+  if (req.query["add"] !== undefined && (kind === undefined || packId === undefined)) return notFound(res);
+  const conduit = await conduitAs(req, res);
+  if (conduit === undefined) return;
+  if (packId === undefined) return drawList(req, res, conduit, caseId);
+  await drawPack(req, res, conduit, caseId, packId, kind);
+}
+
+/** Said on a page of its own, with the way back to the pack: a refusal or a failure of a write. */
+const said = (res: Response, status: number, sentence: string, back: string): void => draw(res, status, { kind: "said", sentence, back });
 
 /** A field of the posted form, when it was sent once. */
 function field(body: unknown, name: string): string | undefined {
@@ -131,8 +202,56 @@ function field(body: unknown, name: string): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
+/** What an added item is called in the banner: its title, its statement, its name or its words, never an id. */
+function addedWhat(body: unknown): string {
+  const read = itemsOf({ items: [body] });
+  const item = read?.items[0];
+  if (item === undefined) return PACK_ADD_WORDS.addedSomething;
+  const said = item.kind === "trend" || item.kind === "entity" ? item.heading : (item.lines[0] ?? item.heading);
+  return PACK_ADD_WORDS.added(said.length > 80 ? `${said.slice(0, 80)}…` : said);
+}
+
+/** "Add item" (GR5a2): the kind's fields, checked for presence and bounds here, then `POST …/items` with exactly the fields that kind
+ * needs. Every refusal in words, and nothing written on any refusal. */
+async function addPost(req: Request, res: Response, caseId: string, packId: string): Promise<void> {
+  const kind = addKind(field(req.body, "kind"));
+  if (kind === undefined) return notFound(res);
+  const back = packHref(caseId, packId);
+  let body: Record<string, string>;
+  let error: AddError | undefined;
+  if (kind === "note") {
+    const text = field(req.body, "text") ?? "";
+    const classification = field(req.body, "classification") ?? "";
+    if (!noteFits(text)) error = { field: "text", kept: { text, classification } };
+    else if (identifier(classification) === undefined) error = { field: "classification", kept: { text, classification } };
+    body = { kind, text, classification };
+  } else {
+    const name = FIELD_OF[kind];
+    const chosen = field(req.body, name);
+    if (chosen === undefined || chosen === "") error = { field: kind, kept: {} };
+    else if (identifier(chosen) === undefined) return said(res, 404, PACK_ADD_WORDS.cannotAdd, back);
+    body = { kind, [name]: chosen ?? "" };
+  }
+  const conduit = await conduitAs(req, res);
+  if (conduit === undefined) return;
+  if (error !== undefined) return drawPack(req, res, conduit, caseId, packId, kind, 422, error);
+  const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "packs", packId, "items"), json: body });
+  if (reply === undefined || reply.status >= 500) return said(res, 502, PACK_ADD_WORDS.addFailed, back);
+  if (reply.status === 401) return ended(res);
+  if (reply.status === 403) return said(res, 403, PACK_ADD_WORDS.editorOnly, back);
+  if (reply.status === 422) {
+    const detail = (reply.json as Record<string, unknown> | null | undefined)?.["detail"];
+    return said(res, 422, detail === NOTE_TOO_HIGH ? PACK_ADD_WORDS.tooHigh : PACK_ADD_WORDS.cannotAdd, back);
+  }
+  if (reply.status !== 201) return said(res, 404, PACK_ADD_WORDS.cannotAdd, back);
+  req.session.packAdded = { at: `${caseId} ${packId}`, what: addedWhat(reply.json) };
+  res.redirect(303, back);
+}
+
 async function packsPost(req: Request, res: Response): Promise<void> {
   const caseId = identifier(req.query["case"]);
+  const packId = req.query["pack"] === undefined ? undefined : identifier(req.query["pack"]);
+  if (caseId !== undefined && packId !== undefined && field(req.body, "action") === "add") return addPost(req, res, caseId, packId);
   if (caseId === undefined || req.query["pack"] !== undefined) return notFound(res);
   const title = field(req.body, "title");
   if (title === undefined) return notFound(res);

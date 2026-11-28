@@ -30,6 +30,7 @@ export const PACKS_WORDS = {
   noItems: "This pack has no items yet.",
   trends: "Trends shown together",
   toPacks: "All packs of this case",
+  backToPack: "Back to the pack",
   back: "Back to Home",
   places: "Reports places",
   inferred: "Suggested",
@@ -112,3 +113,40 @@ export const PACK_ADD_WORDS = {
 export const NOTE_TOO_HIGH = "a note cannot be marked above what its author may read";
 /** A note's words the route accepts (`AddPackItem.text`: at most 4,000), and never spaces alone. */
 export const noteFits = (text: string): boolean => text.trim().length > 0 && text.length <= 4000;
+
+// ------------------------------------------------------------------------------------------------ the pickers' strict readers (GR5a2)
+
+type Fields = Record<string, unknown>;
+const isFields = (value: unknown): value is Fields => typeof value === "object" && value !== null && !Array.isArray(value);
+const plainId = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value);
+const text = (value: unknown): value is string => typeof value === "string";
+
+export interface Choice {
+  value: string;
+  label: string;
+}
+
+/** `GET …/trends`: each saved trend by its title, in the order sent; `undefined` when it is not a list of trends. */
+export function readTrendChoices(body: unknown): Choice[] | undefined {
+  if (!Array.isArray(body) || !body.every((t) => isFields(t) && plainId(t["id"]) && text(t["title"]))) return undefined;
+  return (body as Fields[]).map((t) => ({ value: t["id"] as string, label: t["title"] as string }));
+}
+
+/** `GET …/judgements`'s `JudgementListResponse`: each assessment by its statement, in the order sent. */
+export function readAssessmentChoices(body: unknown): Choice[] | undefined {
+  const list = isFields(body) ? body["judgements"] : undefined;
+  if (!Array.isArray(list) || !list.every((j) => isFields(j) && plainId(j["id"]) && text(j["statement"]))) return undefined;
+  return (list as Fields[]).map((j) => ({ value: j["id"] as string, label: j["statement"] as string }));
+}
+
+/** `GET …/alert-queue`'s rows: each alert in words (its summary, the entities named as the reader sees them), in the order sent. */
+export function readAlertChoices(body: unknown): Choice[] | undefined {
+  if (!Array.isArray(body) || !body.every((r) => isFields(r) && isFields(r["alert"]) && plainId(r["alert"]["id"]) && text(r["summary"]))) return undefined;
+  return (body as Fields[]).map((r) => ({ value: (r["alert"] as Fields)["id"] as string, label: r["summary"] as string }));
+}
+
+/** `GET /v1/handling-scheme`: the scheme's classifications, in its order (React offers every one, none chosen in advance). */
+export function readMarkings(body: unknown): string[] | undefined {
+  const list = isFields(body) ? body["classification"] : undefined;
+  return Array.isArray(list) && list.length > 0 && list.every(plainId) ? (list as string[]) : undefined;
+}
