@@ -111,3 +111,20 @@ All four are (a); none is the owner's.
 3. `report_route.py`'s `WorldGraph`, `PoleCounts` and the per-golden `get_graph`/`get_explore` overrides. Each asks for
    the reader. `customers_seen_by` and `POLE_COUNTS` by clearance are the I15 stand-ins.
 4. The O1 (a) edits in three tests, to undo under (b).
+
+## Addendum (written later the same evening, while building GR6b): five more tests pin the row's route, and are red on this branch
+
+**This branch is red in `make test`; the report above said it was green.** The row's pytest list is green, and so is
+`test_govuk_help_scenario.py`. But O1 (a)'s empty route breaks five other page scenario tests, which are outside that
+list. Running all of `tests/glass_trees/` on GR6b found them:
+- `test_govuk_admin_people_scenario.py`, `test_govuk_boards_scenario.py`, `test_govuk_cases_scenario.py` and
+  `test_govuk_document_scenario.py` each assert that the rows with a route are exactly `["/help", "/reports"]`.
+- `test_govuk_pack_trends_scenario.py` asserts that too, and also asserts that `reports-figures` has the route
+  `/reports`.
+- On this branch only `/help` is routed (checked against this branch's `FUNCTIONS.yaml`), so all five are red.
+
+GR3d writes the route back, and those five are green on `away/GR3d` without change. **So under O1 (a), merge GR3c and
+GR3d as one train, or not at all.** Under (b), nothing here is needed.
+
+To close this on GR3c alone, add `/reports`-less pins in those five files. They would only be undone by GR3d, which the
+branches cannot carry without a merge. That is why I did not do it here.
