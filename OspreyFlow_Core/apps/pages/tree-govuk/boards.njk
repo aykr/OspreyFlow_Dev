@@ -81,7 +81,7 @@
 {% if said %}
 <div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="board-said-title">
 <div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="board-said-title">{{ words.bannerTitle }}</h2></div>
-<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ said }}</p></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ said }}</p>{% for line in saidMore %}<p class="govuk-body">{{ line }}</p>{% endfor %}{% if saidList and saidList.length %}<h3 class="govuk-heading-s">{{ words.leftOutTitle }}</h3><dl class="govuk-summary-list">{% for l in saidList %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ l.label }}</dt><dd class="govuk-summary-list__value">{{ l.why }}</dd></div>{% endfor %}</dl>{% endif %}</div>
 </div>
 {% endif %}
 {% if deleted %}
@@ -197,6 +197,22 @@
 {% endif %}
 {% if matches and matches.more %}<p>{{ words.moreAlike }}</p>{% endif %}
 <p>{{ words.doesNothing }}</p>
+<h2>{{ words.promotionsTitle }}</h2>
+{% if promotionsUnread %}<p>{{ words.promotionsUnread }}</p>
+{% elif promotions.length %}
+<table class="table">
+<caption class="caption">{{ words.promotionsTitle }}</caption>
+<thead>
+<tr>{% for column in words.promotionsColumns %}<th scope="col">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody>
+{% for r in promotions %}<tr><th scope="row">{{ r.label }}</th>{% for cell in r.cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+{% else %}<p>{{ words.noPromotions }}</p>
+{% endif %}
+{% if view.promoteHref %}<p><a href="{{ view.promoteHref }}">{{ words.promoteLink }}</a></p>{% endif %}
 {% if view.draw %}
 <h2>{{ words.drawTitle }}</h2>
 <ul class="govuk-list">
@@ -322,6 +338,39 @@
 </form>
 {% else %}
 <p>{{ words.noImages }}</p>
+{% endif %}
+<p><a href="{{ view.here }}">{{ words.toBoard }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "promote-sheet" %}
+{% if view.errors.length %}{{ errorSummary(view.errors, words) }}{% endif %}
+<h1>{{ view.title }}</h1>
+{% if view.refused %}
+<p>{{ view.refused }}</p>
+{% else %}
+<p>{{ view.into }}</p>
+<form method="post" action="{{ view.here }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="promote">
+{% if view.boxes.length %}
+<fieldset class="govuk-fieldset" id="promote-items">
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ words.whatGoes }}</legend>
+<div class="govuk-checkboxes govuk-checkboxes--small">
+{% for b in view.boxes %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="{{ b.id }}" name="item" type="checkbox" value="{{ b.value }}"{% if b.ticked %} checked{% endif %}{% if b.disabled %} disabled aria-describedby="{{ b.id }}-why"{% endif %}><label class="govuk-label govuk-checkboxes__label" for="{{ b.id }}">{{ b.label }}</label>{% if b.why %}<p id="{{ b.id }}-why" class="govuk-hint govuk-checkboxes__hint">{{ b.why }}</p>{% endif %}</div>
+{% endfor %}</div>
+</fieldset>
+{% else %}
+<p id="promote-items">{{ words.nothingWaiting }}</p>
+{% endif %}
+{% if view.goesWith.length %}<h2>{{ words.goesWithItems }}</h2>
+<ul class="govuk-list">{% for g in view.goesWith %}<li>{{ g }}</li>{% endfor %}</ul>
+{% endif %}
+<h2>{{ words.checksTitle }}</h2>
+<dl class="govuk-summary-list">{% for c in view.checks %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ c.passed }}</dt><dd class="govuk-summary-list__value">{{ c.words }}</dd></div>{% endfor %}</dl>
+{% for w in view.warnings %}<div class="govuk-warning-text"><span class="govuk-warning-text__icon" aria-hidden="true">!</span><strong class="govuk-warning-text__text"><span class="govuk-visually-hidden">{{ words.warning }}</span> {{ w }}</strong></div>
+{% endfor %}<p>{{ view.recordedAs }}</p>
+{% if view.sameGoes %}<p>{{ words.sameGoes }}</p>{% endif %}
+<button type="submit" class="btn btn--primary">{{ view.button }}</button>
+</form>
 {% endif %}
 <p><a href="{{ view.here }}">{{ words.toBoard }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>

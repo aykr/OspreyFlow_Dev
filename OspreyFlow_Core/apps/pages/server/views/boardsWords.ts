@@ -37,7 +37,7 @@
  * into the items drawn and the items loaded, by the route's own `drawn` list: each item is in exactly one of the two tables. Plain words,
  * British English.
  */
-import { utcStampOf } from "@ospreyflow/glass-shared";
+import { STATUS_WORDS, addsInWords, startingTicks, utcStampOf } from "@ospreyflow/glass-shared";
 
 import { caseBoardsHref, caseHref } from "./casesWords.js";
 
@@ -237,6 +237,37 @@ export const BOARDS_WORDS = {
   pictureAlt: (label: string): string => `Picture of ${label}`,
   picturesUnread: "The pictures could not be read just now.",
   uploadRefusedTitle: "The picture was not added",
+  // Promotion (slice GG4f3; the owner's standing (a) on GG4f3's draft). The React sheet's words (`PromoteSheet.tsx`, `BoardEditor.tsx`);
+  // the statuses and what went are the shared package's (`STATUS_WORDS`, `addsInWords`), never written again here.
+  promoteLink: "Promote…",
+  promoteTitle: (dataset: string): string => `Promote into ${dataset}`,
+  theDataset: "the dataset",
+  promoteInto: (dataset: string, author: boolean): string => `Into ${dataset}: ${author ? "you promote it." : "a second person reviews it first."}`,
+  whatGoes: "What goes",
+  kindWords: { node: "Item", link: "Link", picture: "Picture", match: "Match decision" } as Readonly<Record<string, string>>,
+  cannotGo: (problems: string[]): string => `Cannot go: ${problems.join(" ")}`,
+  goesWithItems: "Goes with its items",
+  checksTitle: "The checks",
+  passed: "Passed",
+  notPassed: "Not passed",
+  warning: "Warning",
+  sameGoes: "A Same that goes into the dataset is read by every case that reads it.",
+  nothingWaiting: "Nothing here is waiting to be promoted.",
+  promoteButton: "Promote",
+  reviewButton: "Send for review",
+  tooManyTicked: (n: number): string => `You can promote up to 500 items at once. Untick some and promote the rest after. (${n} ticked)`,
+  noneTicked: "Tick at least one item to promote",
+  promotedInto: (dataset: string): string => `Promoted into ${dataset}.`,
+  sentForReview: (dataset: string): string => `Sent for review into ${dataset}.`,
+  whatWent: (adds: string): string => `What went: ${adds}.`,
+  leftOutTitle: "Left out, and why",
+  promotionsTitle: "Promotions from this board",
+  promotionsColumns: ["Promotion", "Status", "Into", "Proposed"],
+  noPromotions: "Nothing has been promoted from this board yet.",
+  promotionsUnread: "The promotions from this board could not be read just now.",
+  promotedUnread: "The promotion was sent. What went could not be read just now: see Promotions from this board.",
+  deploymentHighest: "above the highest marking this deployment holds",
+  writeAboveDeployment: "This would write something marked above the highest marking this deployment holds, so nothing was written.",
   decisionRefusals: {
     above_your_clearance: "These two together are marked higher than you may mark a link",
     above_the_ceiling: "These two together are marked higher than this case may hold",
@@ -248,7 +279,7 @@ export const BOARDS_WORDS = {
 /** Each model the page reads: the fields it draws, the fields it only checks, and the fields it leaves out (Scenario BD names the same). */
 export const CENSUS = {
   Board: { drawn: ["id", "name", "created_at", "shared", "drawn"], checked: ["case_id"], left: ["created_by", "start"] },
-  BoardOpened: { drawn: ["board", "nodes", "edges", "missing", "may_draw"], checked: ["drawn"], left: ["items", "layout", "node_types", "link_types", "markings", "ceiling", "grading_scheme", "grading_grades", "may_promote"] },
+  BoardOpened: { drawn: ["board", "nodes", "edges", "missing", "may_draw", "may_promote"], checked: ["drawn"], left: ["items", "layout", "node_types", "link_types", "markings", "ceiling", "grading_scheme", "grading_grades"] },
   Node: { drawn: ["type", "properties", "provenance", "handling"], checked: ["id"], left: ["resolution", "audit", "datasets"] },
   Edge: { drawn: ["type", "source", "target", "provenance", "handling"], checked: ["id"], left: ["properties", "interval", "occurrences", "weight", "weight_components", "basis", "audit", "datasets"] },
   Provenance: { drawn: ["drawn"], checked: [], left: ["state", "sources", "sources_withheld", "extracted_by", "extraction_confidence", "first_seen", "last_confirmed", "confirmed_by", "gazetteer"] },
@@ -534,6 +565,8 @@ export interface BoardView {
   /** What the reader may do to the board, when the route says they may draw on it (`may_draw`); otherwise `undefined`, and the page
    * draws no control. `share` only while it is not shared: there is no unshare route. */
   own: { here: string; confirm: string; share: boolean } | undefined;
+  /** *Promote…*'s page, when the route says the reader may promote from the board (`may_promote`, slice GG4f3). */
+  promoteHref: string | undefined;
   /** What may be drawn on it, when the route says the reader may draw on it (`may_draw`); otherwise `undefined` (slice GG4d). */
   draw: DrawView | undefined;
   /** Each drawn item the board shows, by its id, with its label: what a suggestion's drawn end is called (slice GG4f1). */
@@ -692,6 +725,7 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
     loaded: nodesRead.filter((node) => !drawnIds.has(node.id)).map((node) => ({ label: itemLabel(node), type: node.type, marking: node.marking })),
     links,
     own: may_draw ? { here: boardHref(caseId, boardId), confirm: confirmHref(caseId, boardId), share: !read.shared } : undefined,
+    promoteHref: may_promote ? `${boardHref(caseId, boardId)}&promote=1` : undefined,
     labels: Object.fromEntries(nodesRead.flatMap((node) => (node.drawn === undefined ? [] : [[node.id, node.drawn.label]]))),
     drawnOrder: nodesRead.flatMap((node) => (node.drawn === undefined ? [] : [node.id])),
     // The reader's own items by the React editor's rule (`BoardEditor.tsx`, `isMine`): drawn, named in `items`, asserted by the board's creator,
@@ -883,4 +917,142 @@ export function picturesView(caseId: string, boardId: string, body: unknown, boa
   const pictures = body["pictures"] as Record<string, string>;
   if (!Object.keys(pictures).every((node) => board.labels[node] !== undefined)) return undefined;
   return board.drawnOrder.flatMap((node) => (pictures[node] === undefined ? [] : [{ src: pictureSrc(caseId, boardId, node), alt: BOARDS_WORDS.pictureAlt(board.labels[node] as string) }]));
+}
+
+// ------------------------------------------------------------------------------------------------ promotion (slice GG4f3)
+
+/** The promotions' census (slice GG4f3): `PromotionSheet`, `SheetItem`, `PromotionCheck`, `Promotion` and `LeftOut`
+ * (`packages/schemas/promotions.py`). Scenario BD's census sentences name the same; `boards-promote.test.ts` BD90 changes each in turn. */
+export const PROMOTION_CENSUS = {
+  PromotionSheet: { drawn: ["dataset_name", "policy", "items", "checks", "warnings", "recorded_as", "refused"], checked: ["board_id"], left: ["dataset_id", "highest_marking"] },
+  SheetItem: { drawn: ["item_id", "kind", "type", "label", "marking", "follows", "problems"], checked: [], left: ["element_id", "source", "target"] },
+  PromotionCheck: { drawn: ["passed", "words"], checked: [], left: ["name"] },
+  Promotion: { drawn: ["dataset_name", "proposed_at", "status", "nodes", "links"], checked: ["board_id"], left: ["id", "load_id", "trigger", "dataset_id", "case_id", "case_name", "proposed_by", "proposed_by_name", "reviewed_by", "reviewed_by_name", "reviewed_at", "reason", "left_out", "revert_command", "may_review", "why_not"] },
+  LeftOut: { drawn: ["label", "why"], checked: [], left: ["item_id"] },
+} as const;
+
+const KINDS = ["node", "link", "picture", "match"] as const;
+const POLICIES = ["author_promotes", "second_person_reviews"] as const;
+const PROMOTION_STATUSES = ["awaiting_review", "committed", "rejected", "reverted"] as const;
+const TRIGGERS: readonly string[] = ["analyst_promotion", "layer_merge", "drawn_merge"];
+
+/** The route's words, with the deployment's highest marking never named (the owner's ruling of 27 November 2026 on GG4f3's question 8b):
+ * "above this deployment's highest marking, X" and "above this deployment's highest, X" become "above the highest marking this deployment
+ * holds". The route's words are otherwise said as sent: they are written for the person. */
+export function unnamed(words: string): string {
+  return words.replace(/above this deployment's highest(?: marking)?, [^,.;:]+/g, BOARDS_WORDS.deploymentHighest);
+}
+
+interface SheetItemRead {
+  item_id: string;
+  kind: (typeof KINDS)[number];
+  type: string;
+  label: string;
+  marking: string;
+  follows: boolean;
+  problems: string[];
+}
+
+function sheetItemOf(body: unknown): SheetItemRead | undefined {
+  if (!isObject(body)) return undefined;
+  const { item_id, element_id, kind, type, label, marking, follows, source, target, problems } = body;
+  if (!isFilled(item_id) || !isText(element_id) || !KINDS.some((k) => k === kind) || !isText(type) || !isText(label) || !isText(marking)) return undefined;
+  if (typeof follows !== "boolean" || !isTextOrNull(source) || !isTextOrNull(target) || !isTexts(problems)) return undefined;
+  return { item_id, kind: kind as SheetItemRead["kind"], type, label, marking, follows, problems };
+}
+
+export interface SheetView {
+  kind: "promote-sheet";
+  title: string;
+  refused: string | undefined;
+  into: string;
+  boxes: { id: string; value: string; label: string; ticked: boolean; disabled: boolean; why: string | undefined }[];
+  goesWith: string[];
+  checks: { passed: string; words: string }[];
+  warnings: string[];
+  sameGoes: boolean;
+  recordedAs: string;
+  button: string;
+  here: string;
+  errors: { href: string; text: string }[];
+}
+
+/** The route's `PromotionSheet` as the page draws it, or `undefined` when the body is not that answer for this board. The ticks are the
+ * shared `startingTicks` (every item with no problem), unless the page is drawn again with the person's own ticks kept. */
+export function sheetView(caseId: string, boardId: string, body: unknown, ticks: ReadonlySet<string> | undefined, errors: string[]): SheetView | undefined {
+  if (!isObject(body)) return undefined;
+  const { board_id, dataset_id, dataset_name, highest_marking, policy, items, checks, warnings, recorded_as, refused } = body;
+  if (board_id !== boardId || !isTextOrNull(dataset_id) || !isTextOrNull(dataset_name) || !isText(highest_marking) || !POLICIES.some((p) => p === policy)) return undefined;
+  if (!isTexts(warnings) || !isText(recorded_as) || !isTextOrNull(refused)) return undefined;
+  const read = each(items, sheetItemOf);
+  const said = each(checks, (c) => (isObject(c) && isText(c["name"]) && typeof c["passed"] === "boolean" && isText(c["words"]) ? { passed: c["passed"], words: c["words"] } : undefined));
+  if (read === undefined || said === undefined) return undefined;
+  // The shared ticks (every item with no problem), from the items as read: the fields it does not need are given as empty.
+  const starting = startingTicks(read.map((i) => ({ ...i, element_id: "", source: null, target: null })));
+  const ticked = ticks ?? starting;
+  const kindSaid = (i: SheetItemRead): string => `${BOARDS_WORDS.kindWords[i.kind]}: ${i.label} (${i.type}, ${i.marking})`;
+  const name = typeof dataset_name === "string" ? dataset_name : BOARDS_WORDS.theDataset;
+  return {
+    kind: "promote-sheet",
+    title: BOARDS_WORDS.promoteTitle(name),
+    refused: typeof refused === "string" ? unnamed(refused) : undefined,
+    into: BOARDS_WORDS.promoteInto(name, policy === "author_promotes"),
+    boxes: read.flatMap((i) => (i.follows ? [] : [{ id: `promote-${i.item_id}`, value: i.item_id, label: kindSaid(i), ticked: i.problems.length === 0 && ticked.has(i.item_id), disabled: i.problems.length > 0, why: i.problems.length > 0 ? BOARDS_WORDS.cannotGo(i.problems.map(unnamed)) : undefined }])),
+    goesWith: read.flatMap((i) => (i.follows ? [kindSaid(i)] : [])),
+    checks: said.map((c) => ({ passed: c.passed ? BOARDS_WORDS.passed : BOARDS_WORDS.notPassed, words: unnamed(c.words) })),
+    warnings: warnings.map(unnamed),
+    sameGoes: read.some((i) => i.kind === "match" && i.problems.length === 0),
+    recordedAs: unnamed(recorded_as),
+    button: policy === "author_promotes" ? BOARDS_WORDS.promoteButton : BOARDS_WORDS.reviewButton,
+    here: boardHref(caseId, boardId),
+    errors: errors.map((text) => ({ href: "#promote-items", text: unnamed(text) })),
+  };
+}
+
+interface PromotionRead {
+  dataset_name: string;
+  proposed_at: string;
+  status: (typeof PROMOTION_STATUSES)[number];
+  nodes: number;
+  links: number;
+  left_out: { label: string; why: string }[];
+}
+
+function leftOutOf(body: unknown): { label: string; why: string } | undefined {
+  if (!isObject(body) || !isText(body["item_id"]) || !isText(body["label"]) || !isText(body["why"])) return undefined;
+  return { label: body["label"], why: body["why"] };
+}
+
+/** A `Promotion` read strictly, of this board; `undefined` when it is not one. */
+export function promotionRead(body: unknown, boardId: string): PromotionRead | undefined {
+  if (!isObject(body)) return undefined;
+  const b = body;
+  const texts = ["id", "load_id", "dataset_id", "dataset_name", "case_id", "case_name", "proposed_by", "proposed_by_name"].every((k) => isText(b[k]));
+  const maybe = ["reviewed_by", "reviewed_by_name", "reason", "revert_command", "why_not"].every((k) => isTextOrNull(b[k]));
+  if (!texts || !maybe || !TRIGGERS.includes(b["trigger"] as string) || b["board_id"] !== boardId || !isTime(b["proposed_at"]) || !isTimeOrNull(b["reviewed_at"])) return undefined;
+  if (!PROMOTION_STATUSES.some((s) => s === b["status"]) || !isCount(b["nodes"]) || !isCount(b["links"]) || typeof b["may_review"] !== "boolean") return undefined;
+  const left = each(b["left_out"], leftOutOf);
+  if (left === undefined) return undefined;
+  return { dataset_name: b["dataset_name"] as string, proposed_at: b["proposed_at"] as string, status: b["status"] as PromotionRead["status"], nodes: b["nodes"] as number, links: b["links"] as number, left_out: left };
+}
+
+/** *Promotions from this board* as the page draws it: what each added, its status, the dataset and when, in the route's order; `undefined`
+ * when the body is not that answer. Who proposed or reviewed, the reason, the command and every id are left out. */
+export function promotionsView(body: unknown, boardId: string): { label: string; cells: string[] }[] | undefined {
+  if (!isObject(body)) return undefined;
+  const read = each(body["promotions"], (p) => promotionRead(p, boardId));
+  if (read === undefined) return undefined;
+  return read.map((p) => ({ label: addsInWords(p), cells: [STATUS_WORDS[p.status], p.dataset_name, utcStampOf(p.proposed_at)] }));
+}
+
+/** What the board's next view says after a promotion, from the post's own answer: the dataset by the answer's `status` (never the sheet's
+ * policy), what went, and every item left out with its reason (rule 2). `undefined` when the answer cannot be read. */
+export function promotedSaid(body: unknown, boardId: string): { words: string; more: string[]; list: { label: string; why: string }[] } | undefined {
+  const p = promotionRead(body, boardId);
+  if (p === undefined) return undefined;
+  return {
+    words: p.status === "committed" ? BOARDS_WORDS.promotedInto(p.dataset_name) : BOARDS_WORDS.sentForReview(p.dataset_name),
+    more: [BOARDS_WORDS.whatWent(addsInWords(p))],
+    list: p.left_out.map((l) => ({ label: l.label, why: unnamed(l.why) })),
+  };
 }

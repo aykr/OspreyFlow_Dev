@@ -973,7 +973,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     w.conduit.calls.splice(0);
     await getAs(w, boardOfPath("b-quay")).set("Origin", "http://example.invalid");
     // Since GG4f1 a board also reads its matches, the case's drawn watches and the person's own id, once each, after the board.
-    expect(callProblems(calls(w.conduit), [boardCall("b-quay"), `${boardCall("b-quay")}/matches`, `GET /v1/investigations/${CASE}/drawn-watches`, "GET /v1/me", `${boardCall("b-quay")}/pictures`])).toEqual([]);
+    expect(callProblems(calls(w.conduit), [boardCall("b-quay"), `${boardCall("b-quay")}/matches`, `GET /v1/investigations/${CASE}/drawn-watches`, "GET /v1/me", `${boardCall("b-quay")}/pictures`, `${boardCall("b-quay")}/promotions`])).toEqual([]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
@@ -1167,8 +1167,8 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(hrefs(one.text)).toEqual(["#main", "Sign out", listOf(), "/"]);
     expect(focusable(list.text).map((s) => s.text).slice(-2)).toEqual([BOARDS_WORDS.toCase, BOARDS_WORDS.back]);
     expect(focusable(one.text).map((s) => s.text).slice(2)).toEqual([BOARDS_WORDS.toBoards, BOARDS_WORDS.back]);
-    // The fifth second-level heading is GG4f1's *Looks like a loaded item*.
-    expect(headings(mainOf(one.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, 2, 2]);
+    // The fifth second-level heading is GG4f1's *Looks like a loaded item*, the sixth GG4f3's *Promotions from this board*.
+    expect(headings(mainOf(one.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, 2, 2, 2]);
   });
 
   it("BD15: with scripts off both pages are whole: no script but the data block, no handler, no inline style", async () => {

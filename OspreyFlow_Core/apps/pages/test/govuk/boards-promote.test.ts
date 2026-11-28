@@ -28,7 +28,10 @@
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
+import * as Real from "@ospreyflow/glass-shared";
 import { utcStampOf } from "@ospreyflow/glass-shared";
+
+import type * as Stub from "../../server/types/glassShared.js";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -40,6 +43,15 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_CREATOR, boardsConduit, promotionOf, rightRefusal } from "./boardsConduit.js";
 import type { Assertion, Board, BoardsConduit, BoardsConduitOptions, Call, Item, Link, PromotionRecord, Reader } from "./boardsConduit.js";
+
+// The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration promotion added to the package's
+// own type, so that a shape the package changes and the declaration still has as it was fails `npm run typecheck`.
+type Conforms<R, S> = R extends S ? true : never;
+export const PROMOTION_STUB_CONFORMS_TO_THE_PACKAGE: [
+  Conforms<typeof Real.STATUS_WORDS, typeof Stub.STATUS_WORDS>,
+  Conforms<typeof Real.addsInWords, typeof Stub.addsInWords>,
+  Conforms<typeof Real.startingTicks, typeof Stub.startingTicks>,
+] = [true, true, true];
 
 const DEPLOYMENT = "above the highest marking this deployment holds";
 const SAME_GOES = "A Same that goes into the dataset is read by every case that reads it.";

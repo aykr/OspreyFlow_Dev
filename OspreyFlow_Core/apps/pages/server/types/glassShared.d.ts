@@ -84,3 +84,22 @@ export function utcStampOf(iso: string): string;
 // alone; a composite says how many it joins). `test/govuk/cases-new.test.ts` holds both to the package's own types.
 export const UNTITLED_CASE = "Untitled case";
 export function datasetChoiceLabel(dataset: { id: string; name: string; owning_unit: string; kind?: "source" | "composite"; members?: string[] }): string;
+// Promotion from a board (slice GG4f3; `server/views/boardsWords.ts`): the statuses' words, what a promotion adds, and the ticks a sheet
+// starts with (`packages/glass-shared/src/boards/promotionsApi.ts`), never written again in the page. `SheetItem` is the generated
+// model's shape (`packages/schemas/generated/SheetItem.ts`), written out here as `TrendFigures` is. `test/govuk/boards-promote.test.ts`
+// holds the three to the package's own types.
+export type SheetItem = {
+  item_id: string;
+  element_id: string;
+  kind: "node" | "link" | "picture" | "match";
+  type: string;
+  label: string;
+  marking: string;
+  follows?: boolean;
+  source?: string | null;
+  target?: string | null;
+  problems?: string[];
+};
+export const STATUS_WORDS: Readonly<Record<"awaiting_review" | "committed" | "rejected" | "reverted", string>>;
+export function addsInWords(p: { nodes: number; links: number }): string;
+export function startingTicks(items: readonly SheetItem[]): Set<string>;

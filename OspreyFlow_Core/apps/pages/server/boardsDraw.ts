@@ -32,7 +32,7 @@ import type { BoardView, DrawView, OwnItem, Position } from "./views/boardsWords
 declare module "express-session" {
   interface SessionData {
     /** What a drawing write did, for the board it was done on to say once at its next view (slice GG4d). */
-    boardSaid?: { board: string; words: string };
+    boardSaid?: { board: string; words: string; more?: string[]; list?: { label: string; why: string }[] };
     /** The item a withdrawal was asked for, with the names of the links its board showed: what the banner after it names. */
     withdrawing?: { board: string; item: string; label: string; links: Record<string, string> };
   }
