@@ -29,8 +29,8 @@ from typing import Any
 
 import pytest
 
-from . import me_rights, report_feed, report_route
-from .shapes import Ask, Golden
+from . import me_rights, pack_routes, report_feed, report_route
+from .shapes import Ask, Golden, Happen
 
 BUILD = Path(__file__).resolve().parents[3]
 CORE = BUILD.parent / "OspreyFlow_Core"
@@ -40,10 +40,10 @@ GOLDENS = CORE / "apps" / "pages" / "test" / "goldens"
 FIXED_NOW = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)
 WRITE_COMMAND = "python -m scripts.page_goldens --write"
 
-__all__ = ["FIXED_NOW", "GOLDENS", "ROUTES", "Ask", "Golden", "NoConnectionError", "compute", "documents", "drift",
+__all__ = ["FIXED_NOW", "GOLDENS", "ROUTES", "Ask", "Golden", "Happen", "NoConnectionError", "compute", "documents", "drift",
            "names", "on_disk", "render", "unregistered", "write"]
 
-ROUTES: dict[str, ModuleType] = {m.ROUTE_ID: m for m in (report_route, report_feed, me_rights)}
+ROUTES: dict[str, ModuleType] = {m.ROUTE_ID: m for m in (report_route, report_feed, me_rights, pack_routes)}
 
 
 class NoConnectionError(RuntimeError):
