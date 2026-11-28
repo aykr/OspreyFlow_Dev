@@ -1,30 +1,39 @@
-// The pointer on the smallest drawn node, at its edge (the owner's ruling D286, Q3: `pickingDownSizingRatio` is 4;
-// slice WS4b). Sigma picks from a buffer one picking pixel to every `pickingDownSizingRatio` screen pixels a side, so
-// the ratio decides what a pointer finds. WS4b-speed's Q3 measured it on this harness's first node, in eight directions
-// from its centre, and this spec holds that measurement's figures at 4:
+// The pointer on the smallest drawn nodes, at their centres and their edges (the owner's ruling D286, Q3:
+// `pickingDownSizingRatio` is 4, "a test on the smallest drawn node, at its edge: hover and click there find it";
+// slice WS4b). Hover is Sigma's own picking (`enterNode`). A click is what the canvas selected.
 //
-//   drawn radius 1.73 px (the overview band, the smallest it is drawn here): hovered in 6 of 8, a click chose it in 7
-//   drawn radius 7 px (the fitted view): hovered and chosen in all 8
+// Sigma picks from a buffer one picking pixel to every `pickingDownSizingRatio` screen pixels a side. At 4, the sample a
+// pointer reads can lie 2.83 px from it (half a picking pixel's diagonal). Sigma pads links in that buffer (4 px, its
+// default) and no node (`nodePickingPadding` 0). So a small node could hold no sample, and was never drawn into the
+// buffer, while the link through it was: a click on its centre chose the link (WS4b round 1). Which node is lost turns
+// on where each falls on the picking grid, so **every** smallest node is held here, at more than one place on the grid.
+// Sigma 4.0.6 widens a node in the picking buffer by half of `nodePickingPadding`, in screen pixels: it takes 6 to
+// reach past 2.83 px, which finds a node from every point on it, however small it is drawn and wherever it falls.
 //
-// Red with the ratio planted at 2 or at 8 in `GLASS_SIGMA_SETTINGS`, which the canvas gives the renderer (rule 15): at 2
-// (Sigma's default) 1 and 4 of 8 are hovered, at 8 none and 5. Hover is Sigma's own picking (`enterNode`). A click is
-// what the canvas selected, which a click Sigma gives the stage also reaches within 24 by 24 px (DESIGN.md §5a).
+// Red, each at `GLASS_SIGMA_SETTINGS`, which the canvas gives the renderer (rule 15): with the padding left out, or at 2
+// or 4, nodes are missed; with the ratio at 8 they are missed too. With the ratio at 2 and the padding at 6 the pointer
+// finds every node as well, so the ruled ratio is held by its own case below, read from the live renderer.
 //
-// **What this does not hold.** It measures one node. A node drawn 1.73 px in radius covers a picking sample at ratio 4
-// only where one falls inside it, and Sigma pads no node there (`nodePickingPadding` 0; links 4 px). So other nodes of
-// the same size on this harness (`n1`, `n3`) are not found by hover even at their centres, and a click there takes the
-// link through them (WS4b round 1's report, with the figures at 2, 4 and 4 with a node padding of 2; the owner's
-// question).
+// A node drawn over another takes the pointer there. The harness's `n2` and `n3` are one resolved cluster, drawn at one
+// point, so `n3` is what the pointer finds at it; the first case holds that this is the only such pair.
 import { expect, test, type Page } from "@playwright/test";
 
-const NODE = "n0";
 /** The harness's nodes, every one drawn the same size at a given zoom. */
 const NODES = ["n0", "n1", "n2", "n3", "n4", "n5"];
+/** Drawn at the very point of `n3`, and under it. */
+const COVERED = "n2";
+const SMALLEST = NODES.filter((id) => id !== COVERED);
 const DIRECTIONS = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4);
+/** The centre, and eight points on the edge. */
+const POINTS = [
+  { name: "centre", out: 0, angle: 0 },
+  ...DIRECTIONS.map((angle) => ({ name: `edge ${Math.round((angle * 180) / Math.PI)}°`, out: 1, angle })),
+];
 
 const radiusOf = (page: Page, id: string) => page.evaluate((id) => window.__CANVAS__!.drawnRadiusOf(id), id);
+const positionOf = (page: Page, id: string) => page.evaluate((id) => window.__CANVAS__!.viewportPositionOf(id), id);
 
-/** Waits until the node stays where it is drawn: arranged and fitted, or zoomed. */
+/** Waits until the view stays where it is drawn: arranged and fitted, or zoomed. */
 async function still(page: Page): Promise<void> {
   let last = "";
   await expect
@@ -32,8 +41,8 @@ async function still(page: Page): Promise<void> {
       async () => {
         const now = JSON.stringify(
           await page.evaluate(
-            (id) => [window.__CANVAS__!.viewportPositionOf(id), window.__CANVAS__!.cameraState(), window.__CANVAS__!.reducerCalls()],
-            NODE,
+            (ids) => [ids.map((id) => window.__CANVAS__!.viewportPositionOf(id)), window.__CANVAS__!.cameraState(), window.__CANVAS__!.reducerCalls()],
+            NODES,
           ),
         );
         const same = now === last;
@@ -45,38 +54,47 @@ async function still(page: Page): Promise<void> {
     .toBe(true);
 }
 
-/** At each of the eight points on the node's edge: whether Sigma's pointer is on it, and whether a click chooses it. */
-async function atTheEdge(page: Page): Promise<{ hovered: number; chosen: number; each: string }> {
+async function zoomTo(page: Page, ratio: number): Promise<void> {
+  await page.evaluate((ratio) => window.__CANVAS__!.zoomTo(ratio), ratio);
+  await still(page);
+}
+
+/** Puts the pointer on a point of a node, coming from empty canvas, and says what Sigma's pointer is on there. Where the
+ * pointer ended is handed back, for the click. */
+async function pointAt(page: Page, id: string, point: (typeof POINTS)[number]) {
   const box = (await page.getByRole("application", { name: "Network canvas" }).boundingBox())!;
   // Empty canvas, well clear of every node and link: where each try starts, and where a click clears the selection.
   const away = { x: box.x + 30, y: box.y + 140 };
-  const radius = (await radiusOf(page, NODE))!;
-  let hovered = 0;
-  let chosen = 0;
-  const each: string[] = [];
-  for (const angle of DIRECTIONS) {
-    // Where it is now: a click on a node may move the view.
-    const at = (await page.evaluate((id) => window.__CANVAS__!.viewportPositionOf(id), NODE))!;
-    const x = box.x + at.x + radius * Math.cos(angle);
-    const y = box.y + at.y + radius * Math.sin(angle);
-    await page.mouse.move(away.x, away.y);
-    await expect.poll(() => page.evaluate(() => window.__CANVAS__!.pointedNode())).toBe(null);
-    await page.mouse.move(x, y, { steps: 4 });
-    await page.waitForTimeout(250);
-    const found = (await page.evaluate(() => window.__CANVAS__!.pointedNode())) === NODE;
+  await page.mouse.move(away.x, away.y);
+  await expect.poll(() => page.evaluate(() => window.__CANVAS__!.pointedNode())).toBe(null);
+  // Where it is now: a click on a node may move the view.
+  const at = (await positionOf(page, id))!;
+  const radius = (await radiusOf(page, id))! * point.out;
+  const x = box.x + at.x + radius * Math.cos(point.angle);
+  const y = box.y + at.y + radius * Math.sin(point.angle);
+  await page.mouse.move(x, y, { steps: 4 });
+  await page.waitForTimeout(250);
+  return { x, y, away, found: await page.evaluate(() => window.__CANVAS__!.pointedNode()) };
+}
+
+/** Hovers and clicks each of a node's nine points; the points where either did not find it, in words. */
+async function missedByHoverOrClick(page: Page, id: string): Promise<string[]> {
+  const missed: string[] = [];
+  for (const point of POINTS) {
+    const { x, y, away, found } = await pointAt(page, id, point);
     await page.mouse.click(x, y);
     // Past Sigma's double-click window, so the next click is not read as a double click, which zooms.
     await page.waitForTimeout(450);
-    const selection = await page.evaluate(() => window.__KEYBOARD__!.selection);
-    const picked = selection.length === 1 && selection[0] === NODE;
-    hovered += found ? 1 : 0;
-    chosen += picked ? 1 : 0;
-    each.push(`${Math.round((angle * 180) / Math.PI)}°: ${found ? "hovered" : "not hovered"}, ${picked ? "chosen" : "not chosen"}`);
+    const chosen = await page.evaluate(() => ({ nodes: window.__KEYBOARD__!.selection, link: window.__KEYBOARD__!.selectedEdge }));
+    if (found !== id) missed.push(`${point.name}: hover found ${found ?? "no node"}`);
+    if (chosen.nodes.length !== 1 || chosen.nodes[0] !== id) {
+      missed.push(`${point.name}: a click chose ${chosen.nodes.join(", ") || (chosen.link ? `link ${chosen.link}` : "nothing")}`);
+    }
     await page.mouse.click(away.x, away.y);
     await expect.poll(() => page.evaluate(() => window.__KEYBOARD__!.selection)).toEqual([]);
     await page.waitForTimeout(450);
   }
-  return { hovered, chosen, each: each.join("; ") };
+  return missed;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -85,22 +103,60 @@ test.beforeEach(async ({ page }) => {
   await still(page);
 });
 
-test("hover and click find the smallest drawn node at its edge, where it is drawn smallest (the overview band)", async ({
-  page,
-}) => {
-  await page.evaluate(() => window.__CANVAS__!.zoomTo(3));
-  await still(page);
-  const radius = (await radiusOf(page, NODE))!;
-  for (const id of NODES) expect((await radiusOf(page, id))!, `no node is drawn smaller than ${NODE}`).toBeGreaterThanOrEqual(radius);
-  expect(radius, "drawn under 2 px in radius").toBeLessThan(2);
-  const edge = await atTheEdge(page);
-  expect(edge.hovered, `hovered, of 8 points on its edge (${edge.each})`).toBeGreaterThanOrEqual(6);
-  expect(edge.chosen, `chosen by a click, of 8 points on its edge (${edge.each})`).toBeGreaterThanOrEqual(7);
+test("the picking buffer is one pixel to every four of the screen's, as ruled (D286, Q3)", async ({ page }) => {
+  const live = await page.evaluate(() => window.__CANVAS__!.rendererSettings());
+  expect(live!.pickingDownSizingRatio).toBe(4);
 });
 
-test("hover and click find that node at every one of eight points on its edge at the fitted view", async ({ page }) => {
-  expect((await radiusOf(page, NODE))!).toBeCloseTo(7, 1);
-  const edge = await atTheEdge(page);
-  expect(edge.hovered, `hovered, of 8 points on its edge (${edge.each})`).toBe(8);
-  expect(edge.chosen, `chosen by a click, of 8 points on its edge (${edge.each})`).toBe(8);
+test("the nodes held here are all the smallest there are, and only one is drawn under another", async ({ page }) => {
+  await zoomTo(page, 3);
+  const radius = (await radiusOf(page, "n0"))!;
+  expect(radius, "drawn under 2 px in radius at the overview band").toBeLessThan(2);
+  const places: Record<string, { x: number; y: number }> = {};
+  for (const id of NODES) {
+    expect((await radiusOf(page, id))!, `${id} is drawn the same size`).toBeCloseTo(radius, 5);
+    places[id] = (await positionOf(page, id))!;
+  }
+  const under = NODES.flatMap((a, i) =>
+    NODES.slice(i + 1)
+      .filter((b) => Math.hypot(places[a]!.x - places[b]!.x, places[a]!.y - places[b]!.y) < 2 * radius)
+      .map((b) => [a, b]),
+  );
+  expect(under).toEqual([[COVERED, "n3"]]);
+});
+
+for (const id of SMALLEST) {
+  test(`hover and click find ${id} at its centre and its edge, where it is drawn small (the overview band)`, async ({ page }) => {
+    await zoomTo(page, 3);
+    expect(await missedByHoverOrClick(page, id)).toEqual([]);
+  });
+
+  test(`hover and click find ${id} at its centre and its edge at the fitted view`, async ({ page }) => {
+    expect((await radiusOf(page, id))!).toBeCloseTo(7, 1);
+    expect(await missedByHoverOrClick(page, id)).toEqual([]);
+  });
+}
+
+test("hover finds every smallest node at its centre and edge wherever it falls on the picking grid, drawn smaller still", async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const missed: string[] = [];
+  const radii: number[] = [];
+  // Each ratio puts the nodes elsewhere on the grid; at the last three they are drawn smaller than at the overview's 3.
+  for (const ratio of [3.07, 6, 6.2, 12]) {
+    await zoomTo(page, ratio);
+    radii.push((await radiusOf(page, "n0"))!);
+    for (const id of SMALLEST) {
+      for (const point of POINTS) {
+        const { found } = await pointAt(page, id, point);
+        // At 12 the nodes stand closer than their picking discs are wide, so a point on one's edge may be another's;
+        // each is still found at its centre.
+        if (ratio === 12 && point.out === 1) continue;
+        if (found !== id) missed.push(`zoom ${ratio}, ${id} ${point.name}: ${found ?? "no node"}`);
+      }
+    }
+  }
+  expect(radii[3], "drawn under 1 px in radius at the furthest of them").toBeLessThan(1);
+  expect(missed).toEqual([]);
 });
