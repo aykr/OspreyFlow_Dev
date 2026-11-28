@@ -354,3 +354,41 @@ def test_the_writer_removes_an_orphan_of_its_own_route_only(copied: Path, now_an
     assert page_goldens.write(ROUTE, root=copied) == ["gone.official-editor.json"]
     assert not (copied / ROUTE / "gone.official-editor.json").exists()
     assert (copied / "another-route" / "w.r.json").exists()
+
+
+# ------------------------------------------------------------------------------------------------ GR3b2: no hand-written figure is left
+
+PAGE_TESTS = page_goldens.CORE / "apps" / "pages" / "test"
+HAND_WRITTEN = "fakeReportConduit"
+
+
+def hand_written_problems(files: dict[str, str]) -> list[str]:
+    """Every page test file that still reads the hand-written figure fixture, and the fixture itself if it is there."""
+    found = [f"{name} is the hand-written figure fixture" for name in files if name.endswith(f"/{HAND_WRITTEN}.ts")]
+    found += [f"{name} imports the hand-written figure fixture" for name, text in files.items()
+              if not name.endswith(f"/{HAND_WRITTEN}.ts") and f"{HAND_WRITTEN}.js" in text]  # fmt: skip
+    return found
+
+
+def page_test_files() -> dict[str, str]:
+    return {
+        str(p.relative_to(PAGE_TESTS)): p.read_text(encoding="utf-8")
+        for p in sorted(PAGE_TESTS.rglob("*.ts"))
+        if "node_modules" not in p.parts
+    }
+
+
+def test_the_report_page_reads_no_hand_written_figures() -> None:
+    """GR3b2 (the drafted GR3b, item 4: "none is left half-hand-written"): every page test of the report route reads goldens."""
+    assert hand_written_problems(page_test_files()) == []
+
+
+def test_the_hand_written_check_fails_for_one_import_kept() -> None:
+    """Rule 15: the real files with one import of the old fixture put back, in the form the page test had it."""
+    files = page_test_files()
+    name = "govuk/alert-monitoring.test.ts"
+    assert name in files
+    kept = {**files, name: 'import { fakeReportConduit } from "../support/fakeReportConduit.js";\n' + files[name]}
+    assert any(name in p for p in hand_written_problems(kept))
+    back = {**files, f"support/{HAND_WRITTEN}.ts": "export {};\n"}
+    assert any("is the hand-written figure fixture" in p for p in hand_written_problems(back))
