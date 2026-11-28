@@ -145,3 +145,9 @@ GG4e1	GG4	A board drawn as a picture on its GOV.UK page: server-rendered SVG fro
 - A stored place `(x, y)` (fractions from 0 to 1) is drawn at `(x × 960, y × 480)` in the SVG's `viewBox="0 0 960 480"`, as the React board draws it. Read the file that draws the React board and cite its line. If its surface is another size, use that one and say so.
 - Unplaced loaded references go on the grid inside the same surface.
 - The SVG scales to its container through `viewBox` and CSS width, never inline style.
+
+## The answer to round 1's second question (the conductor, on the owner's standing word D274, 28 November 2026 about 19:35)
+
+**(a):** when the unplaced references do not fit inside 960 × 480, the `viewBox` grows taller (`0 0 960 H`, with H the grid's own height), and the 160 × 120 grid is kept. Placed items keep their `(x × 960, y × 480)` places. A test proves that a board with more unplaced references than fit draws them all, with none on another.
+
+**From now on, any question of layout, size or drawing that is not the owner's kind** (no key, credential, security rule, decision record, server, demo or anything public) **is answered by your own recommended option.** Build it, and name the question and the option you took in your report. Do not stop on it.
