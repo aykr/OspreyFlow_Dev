@@ -1,4 +1,4 @@
-// The canvas's own marks, read by its tests and harnesses in place of the class names Sigma 3 gives its elements
+// The canvas's own marks, read by its tests and harnesses in place of the class names the renderer gives its elements
 // (slice WS4a; ADR-152 decision 9: Sigma 4 has no nodes canvas of Sigma 3's kind). A version-bound file (decision 6's table): it
 // alone knows which of the renderer's layers is which, so the port to another Sigma changes this file and no test.
 //
@@ -6,9 +6,9 @@
 //                         "mounted"  the renderer is constructed on the canvas, with its layers in the page (what the
 //                                    budget gate's readiness has always meant: `perf/harness.tsx`'s `readyAt`, which
 //                                    until WS4a waited for Sigma 3's nodes canvas to appear);
-//                         "drawn"    the renderer has since finished a frame. On Sigma 3 that is not its first: the
-//                                    constructor draws that one before anything can listen, so a canvas still
-//                                    "mounted" has been drawn once already.
+//                         "drawn"    the renderer has since finished a frame. That is not its first: the
+//                                    constructor draws that one before anything can listen (Sigma 4.0.6 as Sigma 3
+//                                    did), so a canvas still "mounted" has been drawn once already.
 //                       Absent while no renderer is mounted (before the first, and after it is taken down).
 //   data-canvas-layer   on each layer the renderer draws on. On Sigma 4 (slice WS4b): "stage", the one WebGL canvas
 //                       that draws links, nodes, labels and the hover box together (Sigma 3 drew each on a canvas of

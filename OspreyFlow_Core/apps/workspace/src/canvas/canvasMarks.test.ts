@@ -1,22 +1,26 @@
 // @vitest-environment jsdom
 // The canvas's own marks (`canvasMarks.ts`, WS4a), without a browser: what the budget gate, the comparison and the
-// specs wait for and find the layers by. The renderer here is only what the marks read of Sigma 3's: its canvases
-// under the ids its constructor and the community links' layer give them, and its events, on Node's `EventEmitter`,
-// which Sigma's own emitter extends.
+// specs wait for and find the layers by. The renderer here is only what the marks read of Sigma 4's: its stage and its
+// pointer layer, by the two methods Sigma 4 has for them, and its events, on Node's `EventEmitter`, which Sigma's own
+// emitter extends. The canvas's own two layers are named as their modules name them, by the id each is made with
+// (`communityLinkLayer.ts`, `linkLabelLayer.ts`: slice WS4b).
 import { EventEmitter } from "node:events";
 
 import type Sigma from "sigma";
 import { describe, expect, it } from "vitest";
 
-import { CANVAS_LAYER, CANVAS_STATE, markRenderer } from "./canvasMarks";
-
-const SIGMA_3_LAYERS = ["edges", "edgeLabels", "nodes", "labels", "hovers", "hoverNodes", "mouse", "communityLinks"];
+import { CANVAS_LAYER, CANVAS_STATE, markLayers, markRenderer } from "./canvasMarks";
 
 class Renderer extends EventEmitter {
-  readonly canvases = Object.fromEntries(SIGMA_3_LAYERS.map((id) => [id, document.createElement("canvas")]));
+  readonly stage = document.createElement("canvas");
+  readonly mouse = document.createElement("div");
 
-  getCanvases() {
-    return this.canvases;
+  getStageCanvas() {
+    return this.stage;
+  }
+
+  getMouseLayer() {
+    return this.mouse;
   }
 }
 
@@ -30,15 +34,12 @@ function mounted() {
 describe("the canvas's marks", () => {
   it("names every layer the renderer draws on", () => {
     const { renderer } = mounted();
-    expect(Object.values(renderer.canvases).map((canvas) => canvas.getAttribute(CANVAS_LAYER))).toEqual([
-      "links",
-      "link-labels",
-      "nodes",
-      "labels",
-      "hovers",
-      "hover-nodes",
-      "pointer",
+    expect([renderer.stage, renderer.mouse].map((layer) => layer.getAttribute(CANVAS_LAYER))).toEqual(["stage", "pointer"]);
+    const added = { communityLinks: document.createElement("canvas"), linkLabels: document.createElement("canvas") };
+    markLayers(renderer as unknown as Sigma, added);
+    expect(Object.values(added).map((layer) => layer.getAttribute(CANVAS_LAYER))).toEqual([
       "community-links",
+      "link-labels",
     ]);
   });
 

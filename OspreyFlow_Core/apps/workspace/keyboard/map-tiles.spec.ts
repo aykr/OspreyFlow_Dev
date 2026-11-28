@@ -24,7 +24,7 @@ import { FIXTURE_FILE, SAMPLES, buildMapTilesFixture } from "./mapTilesFixture";
 import { FIXTURE_BEARER_TOKEN } from "./mapTilesToken";
 import { YARDS } from "./mapTilesYards";
 import { readPng } from "./pngPixels";
-import { BRASS_HEX } from "../../../packages/glass-shared/src/color/tokens";
+import { BRASS_HEX } from "@ospreyflow/glass-shared";
 
 test.use({ viewport: { width: 1100, height: 800 } });
 
