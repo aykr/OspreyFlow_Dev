@@ -16,3 +16,4 @@ routes:
   - /cases/boards
   - /alert-queue
   - /studio/pipelines
+  - /cases/document
