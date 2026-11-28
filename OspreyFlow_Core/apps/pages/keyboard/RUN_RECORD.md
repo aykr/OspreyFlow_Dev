@@ -136,3 +136,11 @@ writing a style, each turn "the one CSSOM write" red; an order normaliser that k
 that throws on one, turn `panelFrameUnknownIds.test.ts` red; the helper writing unrounded pixels turns its three cases red.
 
 Green run, 28 November 2026: `--repeat-each=3`, 168 passed (Chromium: 56 cases, three times).
+
+**Round 2.** Two faults on a page with *Details* below 1200px, each shown red on the code that had it, in both trees, then
+green with its fix:
+
+| Fault (the code as it was) | Red | Green after |
+| --- | --- | --- |
+| after the column's own *Hide*, focus was sent to *Show*, which is not drawn there, and so was lost to the page | the new case, "the column's own Hide ... leaves focus on Details" | *Details* takes focus |
+| the open column covered the *Details* button, which had focus (WCAG 2.4.11) | the Details case, at its new check that nothing lies on *Details* (1100px and 400px) | *Details* has a row of its own, and the column starts under it |
