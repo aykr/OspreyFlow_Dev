@@ -25,9 +25,26 @@ So a smaller model alone would not have fixed it: the smaller ones measured belo
 ## How it was measured, and what that does not show
 
 - A private Ollama **0.35.0** (CI pins **0.18.2**) on the Mac (Apple M3 Pro, arm64; GitHub's runner is x86), `num_gpu: 0`, `num_thread: 4`; `ollama ps` showed 100% CPU. **No container**: `~/.ospreyflow/no-local-stacks` is on.
-- The product's own code made every request (`ModelLiteLLMAdapter.extract` and `run_extraction`), through a throwaway forwarder to Ollama's `/api/chat` in place of LiteLLM. LiteLLM's source on its `main` branch (`llms/ollama/chat/transformation.py`) sends a `json_schema` response format as Ollama's `format` and `max_tokens` as `num_predict`. **The pinned gateway image was not run**, so CI's first run under the diff is the first proof of the cap through it.
+- The product's own code made every request (`ModelLiteLLMAdapter.extract` and `run_extraction`), through a throwaway forwarder to Ollama's `/api/chat` in place of LiteLLM. The forwarder sent the cap as `num_predict` and the schema as `format`. That the real gateway does the same is shown separately, below.
 - Other lanes were working: the 1-minute load was 21 at the median (35 at most) in the two finalists' run. Times are therefore inflated; counts of tokens, capped and empty answers do not depend on load.
 - "Golden" is the golden set's and the witness-statement test's request. "End to end" is `run_extraction` with the `Person` profile, one extraction (the test allows three).
+
+## The bound through the gateway CI runs
+
+The route's `max_tokens` bounds nothing unless the gateway sends it on. Read and run for **the release behind CI's pin**, not LiteLLM's `main`.
+
+- **The release:** `ghcr.io/berriai/litellm@sha256:d295634e…` holds **LiteLLM 1.101.0** (its `litellm-1.101.0.dist-info`). The digest is an index of amd64 and arm64. The **arm64** files were read, with `docker save`; CI pulls the amd64 image, whose files were not read.
+- **The code:** `router.py`, `_acompletion`, builds each call as the route's parameters with the request's own laid over them (`{**litellm_params, …, **kwargs}`). `llms/ollama/chat/transformation.py`, `map_openai_params`, sets `num_predict` from `max_tokens` or `max_completion_tokens`, and `format` from a `json_schema` response format; `transform_request` sends what is left as Ollama's `options`.
+- **The run:** `measure_gateway_cap.py` (its docstring has the command) ran PyPI's 1.101.0 as a proxy on the config CI's job mounts, with `api_base` alone changed to a stand-in engine, and asked it with the product's client. It captures nothing unless the five source files it names are byte for byte the image's; they were. The result is `tests/conformance/model_port/gateway_cap_capture.json`:
+
+| Asked | What reached the engine, or happened |
+| --- | --- |
+| `smollm2:360m` (CI's route, `max_tokens: 1024`) | `options: {"num_predict": 1024}`; `format` the client's schema |
+| `qwen2.5:0.5b-instruct` (the control: no bound on its route) | `options: {}` |
+| `smollm2:360m`, the engine answering half an answer with `done_reason: "length"` | asked 3 times, then `ExtractionFailedError` |
+
+- **What holds it:** `test_ci_model_setting.py` compares the capture with the gateway CI's job names, the two routes as the config has them, and the request the client sends today. If any moves, it is red until captured again. Where the job builds our own gateway (PL13b's CI patch, not yet applied), it compares the LiteLLM release that `deploy/litellm/Dockerfile` installs, 1.101.0 today; that image was not read or run here.
+- **Not shown:** the image's own interpreter and other packages did not run, and no Ollama did. The screen below shows Ollama **0.35.0** stopping at `num_predict`; CI's **0.18.2** has not been run with it, so CI's first run under the diff is the first with the whole chain.
 
 ## The screen (20 asks of each request; cap 2,048)
 

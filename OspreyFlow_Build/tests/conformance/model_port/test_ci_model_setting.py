@@ -537,6 +537,31 @@ def test_a_capture_that_does_not_show_the_bound_is_flagged(tmp_path: Path) -> No
     assert any("another gateway" in fault for fault in found), found
 
 
+def test_where_the_job_builds_our_own_gateway_the_capture_is_held_to_its_litellm_release(
+    tmp_path: Path,
+) -> None:
+    """PL13b's CI patch, which waits for the owner, builds the job's gateway from `deploy/litellm`
+    and runs it under a name of the job's own. The capture then holds by the LiteLLM release that
+    Dockerfile installs, so applying that patch asks for no new capture while the release is the
+    same. The job is changed here as the patch changes it, in memory."""
+    changed, _ = _workflows(tmp_path)
+    ours = json.loads(json.dumps(changed, default=str))
+    started = 0
+    for step in ours["jobs"]["conformance-model"]["steps"]:
+        run, found = re.subn(
+            r"ghcr\.io/berriai/litellm@sha256:[0-9a-f]{64}", "litellm-ci", step.get("run", "")
+        )
+        if found:
+            started += found
+            build = 'docker build -t litellm-ci "${{ github.workspace }}/OspreyFlow_Core/'
+            step["run"] = f'{build}deploy/litellm"\n{run}'
+    if not started:  # the owner has applied it: the workflow already is the shape under test
+        assert _gateway_release(changed)[0] == "litellm_version"
+    release = _gateway_release(ours)
+    assert release[0] == "litellm_version"
+    assert _cap_faults(_capture(), release, _routes()) == []
+
+
 # --- the owner's diff ----------------------------------------------------------------------------
 
 
@@ -669,7 +694,7 @@ async def _record(
 @pytest.fixture
 def routed_release_model(monkeypatch: pytest.MonkeyPatch) -> None:
     """The deployment's gateway routes its own model; the developer file the stand-in reads does
-    not, so this adds the route of each model a deployment may choose to what the stand-in serves."""
+    not, so this adds each model a deployment may choose to the routes the stand-in serves."""
     routes = _routes()
     for model in EXTRACTION_MODELS:
         routes.setdefault(model, {})

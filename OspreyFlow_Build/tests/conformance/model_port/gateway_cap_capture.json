@@ -1,0 +1,148 @@
+{
+  "_captured": "2026-11-28, tests/conformance/model_port/measure_gateway_cap.py on Darwin arm64: PyPI's litellm 1.101.0, its source files byte for byte the image's, run as a proxy on CI's config (api_base alone changed to a stand-in engine) and asked by the product's client. No container, no Ollama.",
+  "gateway_image": "ghcr.io/berriai/litellm@sha256:d295634e09c648dcdb72c4cc2dd226f5fb87823a73e88cbbed6f205e4deb044b",
+  "litellm_version": "1.101.0",
+  "source_sha256": {
+    "llms/ollama/chat/transformation.py": "18f9b38b77a34b26ce9577bf87bb62805d1a978801c6c77ba6e20b6d62550bc0",
+    "llms/ollama/common_utils.py": "a6e8511875017d6968100b6fea2df44b5f5b33def2ded133a82dd64d77a14530",
+    "router.py": "3415e0e2c3c3ab5ccaf89fdf3ff34be16776f139c20fe779a8f6948354346591",
+    "main.py": "55f08ffad2e6ad4edb9885161784cd548f00462d29eaa1ad23634810adf3b209",
+    "utils.py": "83601d64e2a795648e440b0a3f96f0d0edb6130adabad7526c0177e3b7f3691e"
+  },
+  "routes": {
+    "qwen2.5:0.5b-instruct": {
+      "model": "ollama_chat/qwen2.5:0.5b-instruct",
+      "api_base": "http://ollama:11434"
+    },
+    "smollm2:360m": {
+      "model": "ollama_chat/smollm2:360m",
+      "api_base": "http://ollama:11434",
+      "max_tokens": 1024
+    }
+  },
+  "calls": {
+    "smollm2:360m": {
+      "client_sent": {
+        "model": "smollm2:360m",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Dana MERCER met Callum PRICE."
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "extraction",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "persons_mentioned": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "persons_mentioned"
+              ]
+            },
+            "strict": true
+          }
+        }
+      },
+      "engine_received": {
+        "model": "smollm2:360m",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Dana MERCER met Callum PRICE.",
+            "images": []
+          }
+        ],
+        "options": {
+          "num_predict": 1024
+        },
+        "stream": false,
+        "format": {
+          "type": "object",
+          "properties": {
+            "persons_mentioned": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "persons_mentioned"
+          ]
+        }
+      }
+    },
+    "qwen2.5:0.5b-instruct": {
+      "client_sent": {
+        "model": "qwen2.5:0.5b-instruct",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Dana MERCER met Callum PRICE."
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "extraction",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "persons_mentioned": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "persons_mentioned"
+              ]
+            },
+            "strict": true
+          }
+        }
+      },
+      "engine_received": {
+        "model": "qwen2.5:0.5b-instruct",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Dana MERCER met Callum PRICE.",
+            "images": []
+          }
+        ],
+        "options": {},
+        "stream": false,
+        "format": {
+          "type": "object",
+          "properties": {
+            "persons_mentioned": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "persons_mentioned"
+          ]
+        }
+      }
+    }
+  },
+  "cut_answer": {
+    "model": "smollm2:360m",
+    "engine_requests": 3,
+    "client_error": "ExtractionFailedError"
+  }
+}
