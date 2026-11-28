@@ -766,6 +766,31 @@ reasoning, are recorded as out of scope for v1, not deleted from here.
 
 **What each is read from.** A row's words are in the file it names.
 
+## Scenario MO — Admin › Models (slices AD3o, AD3p1, AD3p2 and AD3q, GOV.UK tree)
+
+**Status: written first, and there is no React-first proof** (28 November 2026, slice AD3o; the owner's rulings D295 and D297, and his key rules: write-only, replace and remove and never reveal). The React section (`apps/workspace/src/admin/sections/Models.tsx`) has no scenario of its own, so each row is read from it, from the Conduit's routes and from the decision log, and `apps/pages/test/govuk/admin-models.test.ts` (vitest, the real service started for the GOV.UK tree, a fixture Conduit that refuses what the real routes refuse and holds no key) is the proof. **Every row runs on the GOV.UK tree.** This slice is read-only; the writes are later slices'.
+
+**What the page is.** The Models section of the Admin page, `/admin?section=models`, in the React section's order: what the installer declared; the engines, each with its jobs and models, its privacy contract, **its key's state in words alone** ("Key set", "No key", "Key lost: enter it again", "IAM role: no key kept") and its limits; the engines being checked; each job's default engine; usage over the last 30 days, counts only; and the history of changes. Who made a change, who set a key and who checked an engine are left out for 0.7.0, as "who made it" is; Admin › Audit says who.
+
+**Who may see it.** Only holders of the right to manage models; the Conduit decides on each of its three reads, as the person, and a refusal of any is **a 404 with the very same page as a path nothing serves**, with nothing more asked. Usage the model gateway cannot give is said in a sentence in its place, and the rest is drawn.
+
+**Works with scripts off.** The section is read-only: no form or control in the main landmark, no script but the data block, no handler, no inline style.
+
+`tests/glass_trees/test_govuk_admin_models_scenario.py` holds this table, the page test, the `admin` row's ids and the section's module in step. The keyboard case is `apps/pages/test/govuk/keyboard/admin-models.spec.ts`.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| MO1 | Each engine's key is said by its state in the React section's words, never by the state's identifier, and never a key. | `packages/glass-shared/src/admin/modelsWords.ts` "Key lost: enter it again"; `packages/schemas/model_admin.py` "never the key" | `admin-models.test.ts` | GOV.UK |
+| MO2 | A person without the right to manage models: the view's read is refused, the 404 page, and usage and history are not asked. | `services/api/app.py` "_MANAGE_MODELS" | `admin-models.test.ts` | GOV.UK |
+| MO3 | The usage's or the history's read refused after the view was served: the 404 page, and nothing of the section drawn. | `services/api/app.py` "ADR-135 Amendment 3: calls and tokens per engine and job" | `admin-models.test.ts` | GOV.UK |
+| MO4 | An engine is drawn from its named fields alone: a field the page does not name (a key planted in the answer) is nowhere on the page. | `apps/workspace/src/admin/sections/System.tsx` "Only the named fields are read" | `admin-models.test.ts` | GOV.UK |
+| MO5 | Usage the gateway cannot give (502) is a sentence in its place, never its words, and the rest of the section is drawn. | `services/api/app.py` "model_usage_unavailable" | `admin-models.test.ts` | GOV.UK |
+| MO6 | The history says when, what, which engine and the outcome; never who. | `packages/schemas/model_admin.py` "Never a key, a fragment, a hash or a length." | `admin-models.test.ts` | GOV.UK |
+| MO7 | No form or control in the main landmark; what the installer declared, each job's default and the engines being checked are words and tables. | `apps/workspace/src/admin/sections/Models.tsx` "What the installer declared" | `admin-models.test.ts` | GOV.UK |
+| MO8 | By keyboard and with scripts off, the stops are the skip link, the sign-out, the side navigation and the way back, in order. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-models.test.ts`, `keyboard/admin-models.spec.ts` | GOV.UK |
+
+**What each is read from.** A row's words are in the file it names.
+
 ## Scenario C — Operation Ledger, preventive AML (ADR-109) — PROPOSED, recording what is proven
 
 **Status: proposed, not owner-ruled.** Scenarios A and B are the owner's definition of done. ADR-109
