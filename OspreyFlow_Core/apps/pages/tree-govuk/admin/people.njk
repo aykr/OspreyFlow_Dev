@@ -7,6 +7,17 @@
 {% extends "admin/frame.njk" %}
 {% block section %}
 {% if said %}<div class="notification-banner" role="status"><p>{{ said }}</p></div>
+{% endif %}{% if noAuthor %}<div class="warning-text" role="note">
+<p>{{ noAuthor.sentence }}</p>
+{% for c in noAuthor.cases %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="author">
+<input type="hidden" name="case" value="{{ c.id }}">
+<label for="author-{{ loop.index }}">{{ lifecycleWords.authorFor(c.name) }}</label>
+<select id="author-{{ loop.index }}" name="account"><option value="">{{ lifecycleWords.authorChoice }}</option>{% for p in noAuthor.choices %}<option value="{{ p.id }}">{{ p.name }} ({{ p.username }})</option>{% endfor %}</select>
+<button type="submit" class="btn">{{ lifecycleWords.nameAnAuthor(c.name) }}</button>
+</form>
+{% endfor %}</div>
 {% endif %}{% if view.kind == "table" %}
 <p>{{ words.lede }}</p>
 {% if invite %}<p><a href="{{ invite.href }}">{{ invite.words }}</a></p>

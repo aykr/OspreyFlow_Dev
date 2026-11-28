@@ -63,6 +63,8 @@ export interface Person {
   org_unit: string | null;
   codes: string[];
   state: string[];
+  /** An account OspreyFlow itself uses (slice AD3e2: never removed here). */
+  system_account: boolean;
 }
 
 /** The list's row for `id`, read strictly: `null` when the list holds no such person, `undefined` when the list is not a list. */
@@ -81,6 +83,7 @@ export function personOf(list: unknown, id: string): Person | null | undefined {
       org_unit: isText(p["org_unit"]) ? p["org_unit"] : null,
       codes: texts(p["receivable_handling_codes"]) ? p["receivable_handling_codes"] : [],
       state: stateWords(p["enabled"], p["must_set_password"] === true, p["organisation_linked"] === true, p["guest"] === true),
+      system_account: p["system_account"] === true,
     };
   }
   return null;

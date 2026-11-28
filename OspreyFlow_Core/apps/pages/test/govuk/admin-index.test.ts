@@ -315,7 +315,7 @@ describe("People inside the side navigation", () => {
     const w = await world();
     expect((await getAs(w, PEOPLE)).status).toBe(200);
     // Since slice AD3d the sign-in kind is read too, for whether the invite is offered (Keycloak only).
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/me/rights"]);
   });
 
   it("AX11: rights that cannot be read: the index says so with no list (502); a section draws its content with the sentence in place of the side navigation", async () => {

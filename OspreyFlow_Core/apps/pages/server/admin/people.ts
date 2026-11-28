@@ -50,6 +50,7 @@ import {
   unreadSentences,
 } from "../views/adminInviteWords.js";
 import type { Answers, FieldError } from "../views/adminInviteWords.js";
+import { ADMIN_LIFECYCLE_WORDS, candidatesOf, withoutAuthorOf } from "../views/adminLifecycleWords.js";
 import { ADMIN_PEOPLE_WORDS, peopleView } from "../views/adminPeopleWords.js";
 import {
   ADMIN_PERSON_WORDS,
@@ -66,6 +67,7 @@ import {
 } from "../views/adminPersonWords.js";
 import type { AccessField, Person } from "../views/adminPersonWords.js";
 import { refusalWords } from "../views/studioWords.js";
+import { disablePlanGet, lifecyclePost, lifecycleSaid, removeGet } from "./personLifecycle.js";
 import { ask, refused } from "./section.js";
 import type { Access, AdminSection, SectionOutcome } from "./section.js";
 
@@ -108,9 +110,16 @@ async function peopleList(req: Request, conduit: Conduit): Promise<SectionOutcom
   if (kind?.status === 401) return ended();
   if (kind !== undefined && refused(kind)) return { kind: "not-found" };
   const invite = kind?.status === 200 && (kind.json as { kind?: unknown } | null)?.kind === "keycloak" ? { href: INVITE_HREF, words: ADMIN_INVITE_WORDS.link } : undefined;
-  const said = req.session.peopleSaid;
-  if (said !== undefined) delete req.session.peopleSaid;
-  return page(200, view, true, { invite, said });
+  // The cases of the administrator's own unit with no Author (slice AD3e2): an offer above the table; rows that cannot be read offer none.
+  const rows = await ask(conduit, v1("admin", "people", "rows"));
+  if (rows?.status === 401) return ended();
+  if (rows !== undefined && refused(rows)) return { kind: "not-found" };
+  const cases = rows?.status === 200 ? withoutAuthorOf(rows.json) : undefined;
+  const choices = candidatesOf(people.json) ?? [];
+  const noAuthor = cases !== undefined && cases.length > 0 ? { sentence: ADMIN_LIFECYCLE_WORDS.noAuthor(cases.length), cases, choices } : undefined;
+  const said = req.session.peopleSaid ?? lifecycleSaid(req, PEOPLE_HREF);
+  if (req.session.peopleSaid !== undefined) delete req.session.peopleSaid;
+  return page(200, view, true, { invite, said, noAuthor, lifecycleWords: ADMIN_LIFECYCLE_WORDS, action: PEOPLE_HREF });
 }
 
 // ------------------------------------------------------------------------------------------------ the invite (slice AD3d)
@@ -217,9 +226,17 @@ async function personPage(conduit: Conduit, person: Person, status: number, kept
   const rolesForm = rolesView(person, roles.json, offer, kept.roles, kept.preset === true);
   if (fields === undefined || rolesForm === undefined) return personUnreadable();
   const accessForm = accessView(person, offer, fields, kept.access);
+  // What the page offers besides the forms (slice AD3e2): *Disable…* or *Enable*, and *Remove…* on Keycloak for anyone but a service account.
+  const here = `${PEOPLE_HREF}&person=${encodeURIComponent(person.id)}`;
+  const lifecycle = {
+    words: ADMIN_LIFECYCLE_WORDS,
+    disableHref: person.enabled ? `${here}&disable=plan` : null,
+    enable: !person.enabled,
+    removeHref: !person.system_account && (kind.json as { kind?: unknown } | null)?.kind === "keycloak" ? `${here}&remove=confirm` : null,
+  };
   const errors = kept.errors ?? [];
   const errorOn = Object.fromEntries(errors.map((e) => [e.field, e.words]));
-  return personOutcome(status, person, { kind: "person", person, rolesForm, accessForm, errors, errorOn, form: kept.form ?? null, said: kept.said ?? null }, true, offer.giver);
+  return personOutcome(status, person, { kind: "person", person, rolesForm, accessForm, lifecycle, errors, errorOn, form: kept.form ?? null, said: kept.said ?? null }, true, offer.giver);
 }
 
 async function personGet(req: Request, conduit: Conduit, id: string): Promise<SectionOutcome> {
@@ -227,7 +244,8 @@ async function personGet(req: Request, conduit: Conduit, id: string): Promise<Se
   if (stopsPerson(person)) return person;
   const said = req.session.personSaid;
   if (said !== undefined) delete req.session.personSaid;
-  return personPage(conduit, person, 200, said?.id === id ? { said: said.words } : {});
+  const lifecycle = lifecycleSaid(req, `${PEOPLE_HREF}&person=${encodeURIComponent(id)}`);
+  return personPage(conduit, person, 200, said?.id === id ? { said: said.words } : lifecycle !== undefined ? { said: lifecycle } : {});
 }
 
 async function put(conduit: Conduit, path: string, json: unknown): Promise<Reply | undefined> {
@@ -291,11 +309,17 @@ async function accessPost(req: Request, conduit: Conduit, body: Record<string, u
 
 async function peopleGet(req: Request, access: Access): Promise<SectionOutcome> {
   const invite = req.query["invite"];
+  const disable = req.query["disable"];
+  const remove = req.query["remove"];
   const personAsked = Object.keys(req.query).some((k) => k === "person" || k.startsWith("person["));
   if (invite !== undefined && invite !== "1") return { kind: "not-found" };
+  if ((disable !== undefined && disable !== "plan") || (remove !== undefined && remove !== "confirm") || (disable !== undefined && remove !== undefined)) return { kind: "not-found" };
   const personId = personAsked ? personIdOf(req.query["person"]) : undefined;
   if (personAsked && (personId === undefined || invite !== undefined)) return { kind: "not-found" };
+  if ((disable !== undefined || remove !== undefined) && personId === undefined) return { kind: "not-found" };
   if ("failed" in access) return unreadable(access.failed);
+  if (personId !== undefined && disable !== undefined) return disablePlanGet(access.conduit, personId);
+  if (personId !== undefined && remove !== undefined) return removeGet(access.conduit, personId);
   if (personId !== undefined) return personGet(req, access.conduit, personId);
   return invite === "1" ? inviteForm(access.conduit) : peopleList(req, access.conduit);
 }
@@ -323,6 +347,10 @@ async function peoplePost(req: Request, access: Access): Promise<SectionOutcome>
     if (id === undefined) return { kind: "not-found" };
     if ("failed" in access) return personOutcome(access.failed, undefined, { kind: "message", words: ADMIN_PERSON_WORDS.notDone }, false);
     return body["action"] === "roles" ? rolesPost(req, access.conduit, body, id) : accessPost(req, access.conduit, body, id);
+  }
+  if (body["action"] === "disable" || body["action"] === "enable" || body["action"] === "remove" || body["action"] === "author") {
+    if ("failed" in access) return personOutcome(access.failed, undefined, { kind: "message", words: ADMIN_PERSON_WORDS.notDone }, false);
+    return lifecyclePost(req, access.conduit, body);
   }
   if (body["action"] !== "invite") return { kind: "not-found" };
   if ("failed" in access) return invitePage(access.failed, { kind: "message", words: ADMIN_INVITE_WORDS.notDone }, false);

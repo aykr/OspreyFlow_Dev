@@ -114,3 +114,10 @@ export interface Inviter {
 }
 export function givableLevels(levels: string[], inviter: Inviter): string[];
 export function givableCodes(codes: string[], inviter: Inviter): string[];
+
+/*
+ * A person's account in words (slice AD3e2): `packages/glass-shared/src/admin/personWords.ts`, moved out of the React
+ * `admin/sections/People.tsx`. `test/govuk/admin-person-lifecycle.test.ts` holds each to the package's own type.
+ */
+export function removalWords(person: { name?: string | null; username: string }): string;
+export function clearsMarking(levels: string[], clearance: string | null | undefined, marking: string): boolean;

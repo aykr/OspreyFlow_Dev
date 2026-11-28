@@ -171,4 +171,32 @@ test.describe("the Admin People page with scripts", () => {
       // An enabled person who manages people, so the Conduit's lock-out rule is not what a role change meets here.
     }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
   });
+
+  test("AP50: Disable… by keyboard: the link, the plan's confirmation by Enter, then Enable on the disabled page, each said", async ({ page }) => {
+    await withPeople(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=people&person=k-alex`);
+      await page.getByRole("link", { name: "Disable…" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Alex Example answers for nothing listed here.")).toHaveCount(1);
+      await page.getByRole("button", { name: "Confirm disabling" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Alex Example is disabled." })).toHaveCount(1);
+      await page.getByRole("button", { name: "Enable" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Alex Example is enabled." })).toHaveCount(1);
+    }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
+  });
+
+  test("AP50: Remove… by keyboard: the link, the confirmation by Enter, back to People with the banner", async ({ page }) => {
+    await withPeople(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=people&person=k-alex`);
+      await page.getByRole("link", { name: "Remove…" }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Remove the account" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Alex Example's account is removed." })).toHaveCount(1);
+    }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
+  });
 });
