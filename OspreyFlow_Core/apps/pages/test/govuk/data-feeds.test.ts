@@ -77,7 +77,6 @@ async function visit(reader: GoldenReader, conduit?: GoldenConduit): Promise<Vis
 const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
 const mainOf = (html: string): string => (/<main\b[^>]*>([\s\S]*?)<\/main>/.exec(strip(html))?.[1] as string | undefined) ?? "";
 const words = (html: string): string => textOf(mainOf(html)).replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
-const sameFor = (html: string, csrf: string): string => html.split(csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
 
 interface Table {
   caption: string;
@@ -298,7 +297,8 @@ describe("every field of the route's answer is drawn or named as left out (DF7)"
       v.conduit.next = { status: 200, body: JSON.stringify(planted) };
       const res = await v.get(page());
       expect(res.status).toBe(200);
-      const drawn = sameFor(res.text, "") !== sameFor(baseline, "");
+      // The main landmark of each: the page's own drawing, with no nonce or session token in it.
+      const drawn = mainOf(res.text) !== mainOf(baseline);
       expect(drawn, leftOut ? `${field} is named as left out and the page draws it` : `${field} is neither drawn by the page nor named as left out`).toBe(!leftOut);
     });
   }

@@ -434,7 +434,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(text).not.toContain("Raised each week");
     expect(text).not.toContain("alerts open");
     // The way out is a link to each shorter period, and no other.
-    const links = [...mainOf(res.text).matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map((m) => [attr(m[1] as string, "href"), m[2]]).filter(([href]) => String(href).startsWith("/reports"));
+    const links = [...mainOf(res.text).matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map((m) => [attr(m[1] as string, "href"), m[2]]).filter(([href]) => String(href).startsWith("/reports?"));
     expect(links).toEqual([[`/reports?case=${BUSY_CASE}&weeks=4`, "Last 4 weeks"]]);
     // The bound is counted from what the reader sees: the official reader, under it, is answered with figures.
     const under = await goldenVisitOn(v.conduit, "official-editor");
@@ -463,7 +463,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       const said = words(customers.text);
       expect(said).toContain(`This report would count ${wouldBe.toLocaleString("en-GB")} customers, past its limit of ${cap.toLocaleString("en-GB")}.`);
       // No way out that cannot work: no link to a period, and no "shorter period" said as one.
-      const links = [...mainOf(customers.text).matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map((m) => attr(m[1] as string, "href")).filter((href) => String(href).startsWith("/reports"));
+      const links = [...mainOf(customers.text).matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map((m) => attr(m[1] as string, "href")).filter((href) => String(href).startsWith("/reports?"));
       expect(links).toEqual([]);
       expect(said).not.toContain("Choose a shorter period");
       expect(said).not.toContain("This is the shortest period");
@@ -772,6 +772,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(stops).toEqual([
       "#main Skip to main content",
       "button Sign out",
+      // GR6b: the Reports places, Data feeds the one this reader's rights hold besides Figures (the page they are on).
+      `/reports/data-feeds?case=${CASE} Data feeds`,
       // GR3d: the rule filter's button (its select is a stop too, not matched here: `keyboard/alert-monitoring.spec.ts` has it).
       "button Show",
       `/reports?case=${CASE}&weeks=4 Last 4 weeks`,

@@ -311,6 +311,15 @@ functions:
     scenario: "TS1, TS2, TS3, TS4, TS5, TS6, TS7, TS8, TS9, TS10, TS11, TS12, TS13, TS14, TS15"
     route: ""
     status: "planned"
+  # A row of its own (slice GR6b): one id is one page in a tree (`server/pages.ts`), and the Figures are `reports-figures` above. The page is the
+  # whole of the function, read-only (running or pausing a feed is the Studio's), so the row carries its route.
+  - id: reports-data-feeds
+    name: "Reports: data feeds, each pipeline feeding the case's data, read-only"
+    where: "apps/workspace/src/reports/DataFeedsTab.tsx; GOV.UK page apps/pages/server/dataFeeds.ts"
+    slice: "GR4"
+    scenario: "DF1, DF2, DF3, DF4, DF5, DF6, DF7, DF8"
+    route: "/reports/data-feeds"
+    status: "planned"
   # The other half of the old `reports` row (the owner, 24 November 2026): the dashboards are later, and no slice has them yet.
   - id: reports-dashboards
     name: "Reports: embedded dashboards and the alert monitoring board"

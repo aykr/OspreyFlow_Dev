@@ -34,6 +34,7 @@ test.beforeEach(async ({ context }) => {
 const TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
+  "a: Data feeds",
   "select: Every rule Rapid movement Structuring",
   "button: Show",
   "a: Last 4 weeks",
