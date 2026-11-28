@@ -29,7 +29,7 @@ from typing import Any
 
 import pytest
 
-from . import alert_queue_route, case_list_route, report_route
+from . import alert_address_route, alert_explain_route, alert_queue_route, case_list_route, report_route
 from .shapes import Ask, Golden
 
 BUILD = Path(__file__).resolve().parents[3]
@@ -44,7 +44,8 @@ __all__ = ["FIXED_NOW", "GOLDENS", "ROUTES", "Ask", "Golden", "NoConnectionError
            "names", "on_disk", "render", "unregistered", "write"]
 
 ROUTES: dict[str, ModuleType] = {
-    module.ROUTE_ID: module for module in (report_route, alert_queue_route, case_list_route)
+    module.ROUTE_ID: module
+    for module in (report_route, alert_queue_route, case_list_route, alert_address_route, alert_explain_route)
 }
 
 

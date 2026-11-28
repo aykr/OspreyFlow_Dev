@@ -159,11 +159,13 @@ def everything() -> list[Any]:
     owner = READERS["official-analyst"].principal.id
     wing = [
         _alert("alert-wing-1", "wing", rule_id="typology:structuring", typology="structuring", created_at="2026-11-20T09:15:00+00:00",
-               words="Payments just under the limit from n-jordan", nodes=["n-jordan"], edge_ids=["e-jordan"],
+               words="Payments just under the limit from n-jordan to n-avery", nodes=["n-jordan", "n-avery"], edge_ids=["e-jordan"],
                event_ids=["t-jordan-1", "t-jordan-2"], alert_node_id="alert-node-wing-1",
                citations=[AlertCitation(words="Jordan Reed on a watch list", node_ids=["n-jordan"], edge_ids=[])]),
+        # Shared with the owner's team (its unit written on it): every analyst of the unit may read it, and its hotlist entry is the
+        # owner's alone (`Hotlists`).
         _alert("alert-wing-2", "wing", rule_id="hotlist:h-wing", created_at="2026-11-21T08:00:00+00:00", nodes=["n-avery"],
-               owner=owner, severity="high"),
+               owner=owner, severity="high", team="unit-1"),
         _alert("alert-wing-3", "wing", rule_id="typology:rapid_movement", typology="rapid_movement",
                created_at="2026-11-19T14:30:00+00:00", words="Money moved on within the hour by n-avery", nodes=["n-avery"],
                status="claimed", assignee="sam"),
@@ -217,9 +219,28 @@ def _kind(alert: Any) -> str:
     return next(k for k in ("hotlist", "monitor", "analyst", "drawn_watch") if alert.rule_id.startswith(f"{k}:"))
 
 
+def _shared(alert: Any) -> bool:
+    """`_SHARED_SQL`, in Python: a full hotlist or monitor alert with its owner's team written on it."""
+    from schemas.domain import AlertMode
+
+    return alert.team is not None and alert.mode is AlertMode.FULL
+
+
 def _audience(alert: Any) -> str:
-    """`_AUDIENCE_SQL`, in Python, for these worlds (no routed team and no shared one)."""
-    return "case" if alert.typology is not None or alert.rule_id.startswith("analyst:") else "owner"
+    """`_AUDIENCE_SQL`, in Python, for these worlds (no routed team)."""
+    if alert.typology is not None or alert.rule_id.startswith("analyst:"):
+        return "case"
+    return "team" if _shared(alert) else "owner"
+
+
+def _in_scope(alert: Any, investigation_id: str, principal: Principal) -> bool:
+    """`queue_scope`, in Python: a typology or analyst alert in its case; a hotlist, monitor or drawn-watch alert its owner's, or
+    shared with the owner's team (the reader's unit)."""
+    if alert.investigation_id != investigation_id:
+        return False
+    if _kind(alert) in ("typology", "analyst"):
+        return True
+    return alert.owner_id == principal.id or (_shared(alert) and alert.team == principal.org_unit)
 
 
 def readable(element_id: str, reader: Principal) -> bool:
@@ -253,7 +274,7 @@ class QueueStore:
         rows = []
         for a in self.alerts:
             kind = _kind(a)
-            in_scope = a.investigation_id == investigation_id and (kind in ("typology", "analyst") or a.owner_id == principal.id)
+            in_scope = _in_scope(a, investigation_id, principal)
             severity = a.severity or default_severity(kind, a.typology)  # type: ignore[arg-type]
             if not in_scope or (statuses is not None and a.status not in statuses):
                 continue
@@ -265,6 +286,20 @@ class QueueStore:
         rows.sort(key=lambda r: r.alert.created_at, reverse=True)
         rows.sort(key=lambda r: rank[r.severity], reverse=True)
         return rows
+
+    async def case_of(self, alert_id: str) -> str | None:
+        """`AlertStore.case_of`: the case an alert was raised in, whoever asks (the route checks the reader against it)."""
+        return next((a.investigation_id for a in self.alerts if a.id == alert_id), None)
+
+    async def get_queue_alert(self, alert_id: str, investigation_id: str, reader: Principal) -> Any:
+        """`AlertStore.get_queue_alert`: one alert of the reader's queue in the case (`queue_scope`), else not found."""
+        from services.api.alerts import AlertNotFoundError, QueueRow, default_severity
+
+        for a in self.alerts:
+            if a.id == alert_id and _in_scope(a, investigation_id, reader):
+                kind = _kind(a)
+                return QueueRow(a, kind, a.severity or default_severity(kind, a.typology), _audience(a))  # type: ignore[arg-type]
+        raise AlertNotFoundError(alert_id)
 
 
 class ClearedGraph:
@@ -284,17 +319,72 @@ class ClearedGraph:
         return [node(i) for i in sorted(set(node_ids)) if readable(i, principal)]
 
     async def get_edges(self, edge_ids: Any, principal: Principal) -> list[Any]:
-        from types import SimpleNamespace
+        """A link is read only with both its ends, as the port's access step reads each end."""
+        return [_edge(i) for i in sorted(set(edge_ids))
+                if i in LINKS and readable(i, principal) and all(readable(end, principal) for end in LINKS[i][1:])]  # fmt: skip
 
-        return [SimpleNamespace(id=i) for i in sorted(set(edge_ids)) if readable(i, principal)]
+    async def edges_among(self, node_ids: Any, principal: Principal) -> list[Any]:
+        """No `ALERTED_ON` link is written in these worlds: an alert's own node stands alone."""
+        return []
+
+
+#: Each link an alert cites: its type and its two ends.
+LINKS = {"e-jordan": ("PAID", "n-jordan", "n-avery"), "e-restricted": ("PAID", "n-restricted", "n-jordan")}
+#: Each transaction an alert cites: the link it moved on, when, and how much.
+TRANSACTIONS = {
+    "t-jordan-1": ("e-jordan", "2026-11-18T10:05:00+00:00", 9500.0),
+    "t-jordan-2": ("e-jordan", "2026-11-19T16:40:00+00:00", 9750.5),
+    "t-restricted": ("e-restricted", "2026-11-21T12:00:00+00:00", 40000.0),
+}
+
+
+def _handling(element_id: str) -> dict[str, str]:
+    return {"classification": _NEEDS.get(element_id, "OFFICIAL"), "handling_code": "P", "originator": "unit-1", "owning_unit": "unit-1"}
+
+
+def _edge(edge_id: str) -> Any:
+    from schemas.domain import AuditStub, Edge, Provenance, ProvenanceState, SourceRef
+
+    kind, source, target = LINKS[edge_id]
+    return Edge(id=edge_id, type=kind, source=source, target=target, properties={},
+                provenance=Provenance(state=ProvenanceState.ASSERTED, first_seen=datetime(2026, 11, 1, tzinfo=UTC),
+                                      sources=[SourceRef(document_id="doc-1", locator="row 2", excerpt_hash="b" * 64)]),
+                handling=_handling(edge_id),  # type: ignore[arg-type]
+                audit=AuditStub(created_at=datetime(2026, 11, 1, tzinfo=UTC), created_by="loader-1"))  # fmt: skip
 
 
 class ClearedAnalytics:
     async def list_events(self, req: Any, principal: Principal) -> Any:
-        from types import SimpleNamespace
+        """`AnalyticsPort.list_events`, as the reader: a transaction they may not read is simply absent."""
+        from schemas.analytics import EventListResult, EventRecord
 
-        shown = [SimpleNamespace(event_id=i) for i in sorted(set(req.filter.event_ids)) if readable(i, principal)]
-        return SimpleNamespace(total=len(shown), events=shown)
+        shown = []
+        for i in sorted(set(req.filter.event_ids)):
+            if i not in TRANSACTIONS or not readable(i, principal):
+                continue
+            link, at, amount = TRANSACTIONS[i]
+            shown.append(EventRecord(event_id=i, investigation_scope=req.filter.investigation_scope, edge_id=link, edge_type=LINKS[link][0],
+                                     source_id=LINKS[link][1], target_id=LINKS[link][2], occurred_at=_at(at),
+                                     properties={"amount": amount}, handling=_handling(i)))  # type: ignore[arg-type]  # fmt: skip
+        return EventListResult(total=len(shown), events=shown)
+
+
+#: The hotlists: each by its id, its owner and the identifier its owner wrote (synthetic: a number in the range kept for drama).
+HOTLISTS = {"h-wing": ("analyst-official", "07700 900123"), "h-words": ("analyst-official", "07700 900456")}
+
+
+class Hotlists:
+    """`HotlistStore.get_authorized`: a hotlist to its owner alone, as the real query asks (`owner_id = $2`)."""
+
+    async def get_authorized(self, hotlist_id: str, principal: Principal) -> Any:
+        from schemas.domain import Hotlist
+        from services.api.hotlists import HotlistNotFoundError
+
+        if hotlist_id not in HOTLISTS or HOTLISTS[hotlist_id][0] != principal.id:
+            raise HotlistNotFoundError(hotlist_id)
+        owner, identifier = HOTLISTS[hotlist_id]
+        return Hotlist(id=hotlist_id, identifier=identifier.replace(" ", ""), identifier_typed=identifier, identifier_canonical=True,
+                       owner_id=owner, review_date=date(2027, 2, 1), created_at=datetime(2026, 11, 1, tzinfo=UTC))  # fmt: skip
 
 
 class Cases:
@@ -388,6 +478,7 @@ def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: 
         get_datasets,
         get_graph,
         get_investigations,
+        get_hotlists_store,
         get_principal,
         get_principal_names,
     )
@@ -395,9 +486,16 @@ def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: 
     from tests.services.api.test_monitoring_routes import _no_lifespan
 
     monkeypatch.setattr(app.router, "lifespan_context", _no_lifespan)
+    # The address's refusal waits out a quantum (`rules_place.refusal_wait`): its timing is not a golden's, so the wait is not slept.
+    from services.api import rules_place
+
+    async def _no_wait(seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(rules_place, "sleep", _no_wait)
     app.dependency_overrides.update({
         get_investigations: Cases, get_graph: ClearedGraph, get_analytics: ClearedAnalytics, get_alerts_store: QueueStore,
-        get_audit: Audit, get_principal_names: Names, get_datasets: CaseDatasets,
+        get_audit: Audit, get_principal_names: Names, get_datasets: CaseDatasets, get_hotlists_store: Hotlists,
     })  # fmt: skip
     out: dict[str, Any] = {}
     with TestClient(app, raise_server_exceptions=False) as client:
