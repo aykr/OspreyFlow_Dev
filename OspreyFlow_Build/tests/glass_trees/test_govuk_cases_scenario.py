@@ -404,8 +404,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row's name or where has moved: only its scenario is this slice's to fill")
     routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
     # The alert monitoring figures' row (`reports-figures`, slice GR3a) carries its route; the cases row, incomplete, does not.
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # GR6b: Data feeds' row carries its route too (the page is the whole of its function).
+    if routed != ["/help", "/reports", "/reports/data-feeds"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /help, /reports and /reports/data-feeds")
     return found
 
 

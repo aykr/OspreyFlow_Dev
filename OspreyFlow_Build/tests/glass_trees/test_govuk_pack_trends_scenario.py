@@ -93,7 +93,7 @@ ROW = "reports-trends-shown-together"
 GR3A_ROW = "reports-figures"
 EXPECTED_IDS = [f"TS{n}" for n in range(1, 16)]
 #: 49 until this slice, which added the page's own row (the conductor's round-3 table, 25 November 2026).
-EXPECTED_FUNCTIONS = 50
+EXPECTED_FUNCTIONS = 51  # GR6b: reports-data-feeds
 #: The owner's table of cases for GR4a (`process/lanes/v062/slices/GR4a.md`), by number, and the rows that carry each.
 CASES: dict[str, tuple[str, ...]] = {
     "1: three trend items in a stored order other than creation order": ("TS1",),
@@ -359,8 +359,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if dashboards is None or dashboards["scenario"] != "" or dashboards["route"] != "":
         found.append("the reports-dashboards row is not as it was: no scenario and no route")
     routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # GR6b: Data feeds' row carries its route too (the page is the whole of its function).
+    if routed != ["/help", "/reports", "/reports/data-feeds"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /help, /reports and /reports/data-feeds")
     return found
 
 

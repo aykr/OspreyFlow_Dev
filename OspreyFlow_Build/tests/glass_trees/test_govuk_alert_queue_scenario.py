@@ -233,12 +233,13 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}: the row still has its rules and watches to build")
     routed = {r["id"]: r["route"] for r in data["functions"] if r.get("route")}
-    # Help's row (GR2a) and the alert monitoring row (GR3a, `/reports`) carry the routes on the line; the Admin People list's, trends shown
-    # together's and this queue's do not, because each is one section of a function that is not complete.
-    if routed != {"help": "/help", "reports-figures": "/reports"}:
-        found.append(f"the rows that have a route are {routed!r}, not Help's and the alert monitoring page's")
-    if len(data["functions"]) != 50:
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 50: this slice adds none")
+    # Help's row (GR2a), the Figures' (GR3a, `/reports`, closed by GR3d) and Data feeds' (GR6b, `/reports/data-feeds`) carry the routes on
+    # the line; the Admin People list's, trends shown together's and this queue's do not, because each is one section of a function that
+    # is not complete.
+    if routed != {"help": "/help", "reports-figures": "/reports", "reports-data-feeds": "/reports/data-feeds"}:
+        found.append(f"the rows that have a route are {routed!r}, not Help's, the Figures' and Data feeds'")
+    if len(data["functions"]) != 51:
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 51 (GR6b added reports-data-feeds): this slice adds none")
     return found
 
 
@@ -512,7 +513,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the row that lost a scenario of its other halves", _row(ROW, scenario="AQ1, AQ2, AQ3, AQ4, AQ5, AQ6, AQ7, AQ8, AQ9, AQ10, AQ11"), function_problems, "B12"),
     ("the row that does not name the page", _row(ROW, where="apps/workspace/src/alerts/"), function_problems, "does not name the page"),
     ("a row marked built while its halves are not", _row(ROW, status="built"), function_problems, "status"),
-    ("a second row given a route", _row("admin", route="/admin"), function_problems, "not Help's and the alert"),
+    ("a second row given a route", _row("admin", route="/admin"), function_problems, "not Help's, the Figures' and Data feeds'"),
     ("the route left out of the list", lambda d: d["routes"].remove(ROUTE), route_problems, "not once"),
     ("the page's path listed twice", lambda d: d["routes"].append(ROUTE), route_problems, "not once"),
     ("rows filtered after retrieval", _append("sources", QUEUE, "const shown = rows.filter((row) => row.state !== 'closed');"), source_problems, "filter"),
