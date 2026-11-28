@@ -90,8 +90,11 @@ def _renaming(monkeypatch: pytest.MonkeyPatch) -> None:
 
     async def renamed(*args: Any, **kwargs: Any) -> Any:
         out = await real(*args, **kwargs)
-        if isinstance(out, dict) and "alerts_total" in out:
-            out["alerts_raised"] = out.pop("alerts_total")
+        # FastAPI's fast path answers JSON bytes (Pydantic's `dump_json`); the other path a dict. Either is renamed.
+        loaded = json.loads(out) if isinstance(out, bytes) else out
+        if isinstance(loaded, dict) and "alerts_total" in loaded:
+            loaded["alerts_raised"] = loaded.pop("alerts_total")
+            return json.dumps(loaded).encode() if isinstance(out, bytes) else loaded
         return out
 
     monkeypatch.setattr(fastapi.routing, "serialize_response", renamed)
@@ -310,6 +313,10 @@ def copied(tmp_path: Path) -> Iterator[Path]:
     yield root
 
 
+def parsed(answers: dict[str, str]) -> dict[str, Any]:
+    return {name: json.loads(text) for name, text in answers.items()}
+
+
 def _bytes(root: Path) -> dict[str, bytes]:
     return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*.json"))}
 
@@ -318,15 +325,13 @@ def test_the_writer_rewrites_only_the_named_route_and_nothing_unchanged(
     copied: Path, now_answers: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     before = _bytes(copied)
-    monkeypatch.setattr(page_goldens, "compute", lambda route_id, **_: dict(now_answers))
+    monkeypatch.setattr(page_goldens, "documents", lambda route_id, **_: parsed(now_answers))
     assert page_goldens.write(ROUTE, root=copied) == []
     assert _bytes(copied) == before, "a write with no change changed a file's bytes, or touched another route's"
     # A changed answer is written, and only its own file.
-    changed = dict(now_answers)
-    edited = json.loads(changed["empty.official-viewer.json"])
-    edited["answers"][0]["body"]["period_weeks"] = 13
-    changed["empty.official-viewer.json"] = page_goldens.render(edited)
-    monkeypatch.setattr(page_goldens, "compute", lambda route_id, **_: dict(changed))
+    changed = parsed(now_answers)
+    changed["empty.official-viewer.json"]["answers"][0]["body"]["period_weeks"] = 13
+    monkeypatch.setattr(page_goldens, "documents", lambda route_id, **_: changed)
     assert page_goldens.write(ROUTE, root=copied) == ["empty.official-viewer.json"]
     after = _bytes(copied)
     assert {k for k in after if after[k] != before[k]} == {f"{ROUTE}/empty.official-viewer.json"}
@@ -336,7 +341,7 @@ def test_the_writer_check_fails_for_a_writer_that_reorders_keys(
     copied: Path, now_answers: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Rule 15: a render that does not sort keys (the shape a careless writer leaves) rewrites files that did not change."""
-    monkeypatch.setattr(page_goldens, "compute", lambda route_id, **_: dict(now_answers))
+    monkeypatch.setattr(page_goldens, "documents", lambda route_id, **_: parsed(now_answers))
     monkeypatch.setattr(
         page_goldens, "render", lambda doc: json.dumps(dict(reversed(list(doc.items()))), indent=2) + "\n"
     )
@@ -345,7 +350,7 @@ def test_the_writer_check_fails_for_a_writer_that_reorders_keys(
 
 def test_the_writer_removes_an_orphan_of_its_own_route_only(copied: Path, now_answers: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
     (copied / ROUTE / "gone.official-editor.json").write_text("{}\n", encoding="utf-8")
-    monkeypatch.setattr(page_goldens, "compute", lambda route_id, **_: dict(now_answers))
+    monkeypatch.setattr(page_goldens, "documents", lambda route_id, **_: parsed(now_answers))
     assert page_goldens.write(ROUTE, root=copied) == ["gone.official-editor.json"]
     assert not (copied / ROUTE / "gone.official-editor.json").exists()
     assert (copied / "another-route" / "w.r.json").exists()
