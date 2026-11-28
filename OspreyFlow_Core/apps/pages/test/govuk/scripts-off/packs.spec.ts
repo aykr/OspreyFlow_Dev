@@ -52,4 +52,21 @@ test.describe("packs with scripts switched off", () => {
       }
     });
   });
+
+  // A working pack's items (slice GR5a3; scenario PK45): with no script, an item is moved, a trend refreshed and an item removed by forms.
+  test("PKO3: moves, refreshes and removes by forms alone", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/packs?case=case-estuary&pack=pack-items`);
+      await page.getByRole("button", { name: "Move 'Seen from the quay on the Tuesday.' down" }).click();
+      await expect(page).toHaveURL(/#pack-item-3$/);
+      await page.goto(`${base}/packs?case=case-estuary&pack=pack-refresh`);
+      await page.getByRole("button", { name: "Refresh 'Ferry crossings'" }).click();
+      await expect(page.getByText("Refreshed: the earlier snapshot is kept in the pack's history.")).toHaveCount(1);
+      await page.goto(`${base}/packs?case=case-estuary&pack=pack-remove`);
+      await page.getByRole("link", { name: "Remove 'Seen from the quay on the Tuesday.'" }).click();
+      await page.getByRole("button", { name: "Remove", exact: true }).click();
+      await expect(page.locator("section.pack-item")).toHaveCount(4);
+    });
+  });
 });

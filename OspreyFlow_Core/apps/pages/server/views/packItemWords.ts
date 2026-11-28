@@ -42,9 +42,12 @@ export const PACK_ITEM_WORDS = {
 
 export interface ItemView {
   kind: "trend" | "assessment" | "entity" | "note" | "alert";
-  /** The item's id: never drawn (a later part's forms send it, as GR4b's do). */
+  /** The item's id: never drawn (the Packs page's forms send it in a hidden field, as GR4b's do). */
   id: string;
   heading: string;
+  /** What the item is called on its buttons ("Move 'name' up"): a trend's title, an entity's name, an assessment's statement, a note's
+   * or an alert's words, cut at 80 characters; never an id. */
+  name: string;
   marking: string;
   lines: string[];
   /** A tag beside the heading: an alert whose match no person confirmed. */
@@ -127,7 +130,15 @@ function isPackItem(item: unknown): item is Fields & { kind: ItemView["kind"]; m
   return true;
 }
 
+const cut = (said: string): string => (said.length > 80 ? `${said.slice(0, 80)}…` : said);
+
 function itemView(item: Fields & { kind: ItemView["kind"]; marking: string; id: string }): ItemView {
+  const view = drawnItem(item);
+  const name = view.kind === "trend" || view.kind === "entity" ? view.heading : (view.lines[0] ?? view.heading);
+  return { ...view, name: cut(name) };
+}
+
+function drawnItem(item: Fields & { kind: ItemView["kind"]; marking: string; id: string }): Omit<ItemView, "name"> {
   const base = { kind: item.kind, id: item.id, marking: PACK_ITEM_WORDS.marking(item.marking), tag: undefined, lists: [], trend: undefined };
   if (item.kind === "trend") {
     const trend = trendView(item.id, item["trend"] as Parameters<typeof trendView>[1], item.marking);

@@ -32,10 +32,12 @@ import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { itemsOf, readPackDraft } from "./views/packItemWords.js";
+import { swapped } from "./views/packTrendsWords.js";
 import {
   NOTE_TOO_HIGH,
   PACKS_WORDS,
   PACK_ADD_WORDS,
+  PACK_ITEMS_WORDS,
   madeId,
   noteFits,
   packHref,
@@ -56,6 +58,8 @@ declare module "express-session" {
   interface SessionData {
     /** The pack (`case pack`) an item was just added to, and what: its page says so once, at its next view (slice GR5a2). */
     packAdded?: { at: string; what: string };
+    /** A notice the pack (`case pack`) says once at its next view: an order changed, a refresh, an item gone (slice GR5a3). */
+    packNotice?: { at: string; said: string };
   }
 }
 
@@ -67,7 +71,7 @@ interface Settings {
 const RECORD_ASSESSMENT = "record_assessment";
 
 function draw(res: Response, status: number, view: Record<string, unknown>, title: string = PACKS_WORDS.title): void {
-  res.status(status).render("packs", { title, page: "packs", words: PACKS_WORDS, addWords: PACK_ADD_WORDS, view });
+  res.status(status).render("packs", { title, page: "packs", words: PACKS_WORDS, addWords: PACK_ADD_WORDS, itemWords: PACK_ITEMS_WORDS, view });
 }
 
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
@@ -175,9 +179,39 @@ async function drawPack(req: Request, res: Response, conduit: Conduit, caseId: s
     if (add === undefined) return;
   }
   const key = `${caseId} ${packId}`;
-  const added = req.method === "GET" && req.session.packAdded?.at === key ? req.session.packAdded.what : undefined;
+  let added = req.method === "GET" && req.session.packAdded?.at === key ? req.session.packAdded.what : undefined;
   if (added !== undefined) delete req.session.packAdded;
-  draw(res, status, { kind: "pack", ...pack, add, added, trends: trendsHref(caseId, packId), toPacks: packsHref(caseId), places: placesOf(req, rights, caseId) }, error ? `${PACKS_WORDS.errorPrefix} ${pack.title}` : pack.title);
+  const notice = req.method === "GET" && req.session.packNotice?.at === key ? req.session.packNotice.said : undefined;
+  if (notice !== undefined) delete req.session.packNotice;
+  added ??= notice;
+  // GR5a3: each item's actions, drawn beside it: its moves (the first with no move up, the last with no move down), a refresh on a
+  // trend or an alert, and a link to remove it. Every item the reader was sent is movable; the order seen travels in the form.
+  const here = packHref(caseId, packId);
+  const seen = pack.ids.join(" ");
+  const items = pack.items.map((item, i) => ({
+    ...item,
+    actions: {
+      here,
+      seen,
+      up: i > 0,
+      down: i < pack.items.length - 1,
+      refresh: item.kind === "trend" || item.kind === "alert",
+      remove: `${here}&remove=${encodeURIComponent(item.id)}`,
+    },
+  }));
+  draw(res, status, { kind: "pack", ...pack, items, add, added, trends: trendsHref(caseId, packId), toPacks: packsHref(caseId), places: placesOf(req, rights, caseId) }, error ? `${PACKS_WORDS.errorPrefix} ${pack.title}` : pack.title);
+}
+
+/** "Remove 'item'" asks first (GR5a3, Q1 (a): a draft item cannot be put back); an item no longer there says so, with the way back. */
+async function drawRemove(res: Response, conduit: Conduit, caseId: string, packId: string, itemId: string): Promise<void> {
+  const reply = await ask(conduit, { path: v1("investigations", caseId, "packs", packId) });
+  if (refused(res, reply)) return;
+  const pack = readPackDraft((reply as Reply).json);
+  if (pack === undefined) return unreadable(res);
+  const back = packHref(caseId, packId);
+  const item = pack.items.find((i) => i.id === itemId);
+  if (item === undefined) return said(res, 404, PACK_ITEMS_WORDS.gone, back);
+  draw(res, 200, { kind: "remove", question: PACK_ITEMS_WORDS.removeQuestion(item.name), action: back, item: item.id, back }, PACK_ITEMS_WORDS.removeTitle);
 }
 
 async function packsGet(req: Request, res: Response): Promise<void> {
@@ -186,10 +220,58 @@ async function packsGet(req: Request, res: Response): Promise<void> {
   if (caseId === undefined || (req.query["pack"] !== undefined && packId === undefined)) return notFound(res);
   const kind = req.query["add"] === undefined ? undefined : addKind(req.query["add"]);
   if (req.query["add"] !== undefined && (kind === undefined || packId === undefined)) return notFound(res);
+  const removing = req.query["remove"] === undefined ? undefined : identifier(req.query["remove"]);
+  if (req.query["remove"] !== undefined && (removing === undefined || packId === undefined)) return notFound(res);
   const conduit = await conduitAs(req, res);
   if (conduit === undefined) return;
   if (packId === undefined) return drawList(req, res, conduit, caseId);
+  if (removing !== undefined) return drawRemove(res, conduit, caseId, packId, removing);
   await drawPack(req, res, conduit, caseId, packId, kind);
+}
+
+/** A notice said once at the pack's next view, then `303` there (the moved item's heading as the fragment, when it is a move). */
+function noticeAndBack(req: Request, res: Response, caseId: string, packId: string, said: string | undefined, fragment = ""): void {
+  if (said !== undefined) req.session.packNotice = { at: `${caseId} ${packId}`, said };
+  res.redirect(303, `${packHref(caseId, packId)}${fragment}`);
+}
+
+/** Move up, Move down, Refresh and Remove (GR5a3): each a write as the person; nothing sent on a refusal of the read before a move. */
+async function itemPost(req: Request, res: Response, caseId: string, packId: string, action: "move" | "refresh" | "remove"): Promise<void> {
+  const itemId = identifier(field(req.body, "item"));
+  if (itemId === undefined) return notFound(res);
+  const back = packHref(caseId, packId);
+  const conduit = await conduitAs(req, res);
+  if (conduit === undefined) return;
+  let reply: Reply | undefined;
+  let fragment = "";
+  if (action === "move") {
+    const move = field(req.body, "move");
+    const seen = field(req.body, "seen");
+    if ((move !== "up" && move !== "down") || seen === undefined) return notFound(res);
+    // The pack again, as the person: a move is made from what the pack holds now (GR4b's rule, reused).
+    const read = await ask(conduit, { path: v1("investigations", caseId, "packs", packId) });
+    if (refused(res, read)) return;
+    const pack = readPackDraft((read as Reply).json);
+    if (pack === undefined) return unreadable(res);
+    if (pack.ids.join(" ") !== seen) return noticeAndBack(req, res, caseId, packId, PACK_ITEMS_WORDS.changed);
+    const moved = swapped(pack.ids, pack.ids, itemId, move);
+    if (moved === undefined) return notFound(res);
+    reply = await ask(conduit, { method: "PUT", path: v1("investigations", caseId, "packs", packId, "order"), json: { item_ids: moved.items } });
+    fragment = `#pack-item-${moved.landsAt + 1}`;
+    if (reply?.status === 200) return noticeAndBack(req, res, caseId, packId, undefined, fragment);
+    if (reply?.status === 422) return noticeAndBack(req, res, caseId, packId, PACK_ITEMS_WORDS.changed);
+  } else if (action === "refresh") {
+    reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "packs", packId, "items", itemId, "refresh") });
+    if (reply?.status === 201) return noticeAndBack(req, res, caseId, packId, PACK_ITEMS_WORDS.refreshed);
+  } else {
+    reply = await ask(conduit, { method: "DELETE", path: v1("investigations", caseId, "packs", packId, "items", itemId) });
+    if (reply?.status === 204) return noticeAndBack(req, res, caseId, packId, undefined);
+  }
+  if (reply?.status === 401) return ended(res);
+  if (reply?.status === 403) return said(res, 403, PACK_ITEMS_WORDS.editorOnly, back);
+  // Q2 (a): an item no longer there, refreshed or removed, says so with the pack as it is now.
+  if (reply?.status === 404) return noticeAndBack(req, res, caseId, packId, PACK_ITEMS_WORDS.gone);
+  said(res, 502, PACK_ITEMS_WORDS.failed, back);
 }
 
 /** Said on a page of its own, with the way back to the pack: a refusal or a failure of a write. */
@@ -251,7 +333,9 @@ async function addPost(req: Request, res: Response, caseId: string, packId: stri
 async function packsPost(req: Request, res: Response): Promise<void> {
   const caseId = identifier(req.query["case"]);
   const packId = req.query["pack"] === undefined ? undefined : identifier(req.query["pack"]);
-  if (caseId !== undefined && packId !== undefined && field(req.body, "action") === "add") return addPost(req, res, caseId, packId);
+  const action = field(req.body, "action");
+  if (caseId !== undefined && packId !== undefined && action === "add") return addPost(req, res, caseId, packId);
+  if (caseId !== undefined && packId !== undefined && (action === "move" || action === "refresh" || action === "remove")) return itemPost(req, res, caseId, packId, action);
   if (caseId === undefined || req.query["pack"] !== undefined) return notFound(res);
   const title = field(req.body, "title");
   if (title === undefined) return notFound(res);

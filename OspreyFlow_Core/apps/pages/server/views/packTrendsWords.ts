@@ -111,13 +111,21 @@ export const seenOf = (view: PackTrendsView): string => view.trends.map((t) => t
  * items' places are the store's to keep.
  */
 export function movedOrder(view: PackTrendsView, id: string, direction: "up" | "down"): { items: string[]; landsAt: number } | undefined {
-  const at = view.trends.findIndex((t) => t.id === id);
+  return swapped(view.items, view.trends.map((t) => t.id), id, direction);
+}
+
+/**
+ * The one move, for every page that moves a pack's items (this page's trends; the Packs page's items of every kind, slice GR5a3): in
+ * `items`, the whole visible order, `id` swapped with the next of `movable` in `direction`, and every other item where it was.
+ * `landsAt` is its new place among `movable`. `undefined` when `id` is not movable or has nothing to swap with that way.
+ */
+export function swapped(items: readonly string[], movable: readonly string[], id: string, direction: "up" | "down"): { items: string[]; landsAt: number } | undefined {
+  const at = movable.indexOf(id);
   if (at === -1) return undefined;
   const to = direction === "up" ? at - 1 : at + 1;
-  const other = view.trends[to];
+  const other = movable[to];
   if (other === undefined) return undefined;
-  const items = view.items.map((item) => (item === id ? other.id : item === other.id ? id : item));
-  return { items, landsAt: to };
+  return { items: items.map((item) => (item === id ? other : item === other ? id : item)), landsAt: to };
 }
 
 // ------------------------------------------------------------------------------------------------ the strict reader

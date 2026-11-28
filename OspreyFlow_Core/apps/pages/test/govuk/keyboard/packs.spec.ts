@@ -119,3 +119,42 @@ test.describe("adding an item to a pack with scripts", () => {
     });
   });
 });
+
+// A working pack's items moved, refreshed and removed (slice GR5a3; scenario PK44; rule 13: a case per action).
+test.describe("a pack's items by keyboard, with scripts", () => {
+  const NOTE = "Seen from the quay on the Tuesday.";
+
+  test("PKK8: by keyboard alone, moves an item, the page coming back at it", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/packs?case=case-estuary&pack=pack-items`);
+      await page.getByRole("button", { name: `Move '${NOTE}' down` }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/#pack-item-3$/);
+      await expect(page.locator("#pack-item-3")).toHaveText("Note");
+    });
+  });
+
+  test("PKK9: by keyboard alone, refreshes a trend", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/packs?case=case-estuary&pack=pack-refresh`);
+      await page.getByRole("button", { name: "Refresh 'Ferry crossings'" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Refreshed: the earlier snapshot is kept in the pack's history.")).toHaveCount(1);
+    });
+  });
+
+  test("PKK10: by keyboard alone, removes an item, after its question", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/packs?case=case-estuary&pack=pack-remove`);
+      await page.getByRole("link", { name: `Remove '${NOTE}'` }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText(`Remove '${NOTE}' from this pack? A published version keeps it.`)).toHaveCount(1);
+      await page.getByRole("button", { name: "Remove", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("section.pack-item")).toHaveCount(4);
+    });
+  });
+});

@@ -46,7 +46,7 @@ FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "packs.test.ts"
 #: Each later part's page test, and the first row that is its: a row names the test of the part that wrote it.
-PART_TESTS = [(18, PAGES / "test" / "govuk" / "packs-add.test.ts")]
+PART_TESTS = [(18, PAGES / "test" / "govuk" / "packs-add.test.ts"), (33, PAGES / "test" / "govuk" / "packs-items.test.ts")]
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "packs.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "packs.spec.ts"
 PAGE_MODULE = PAGES / "server" / "packs.ts"
@@ -60,9 +60,9 @@ PAGE_TEST_NAME = "packs.test.ts"
 PATH = "/packs"
 ROW = "reports-packs"
 #: The rows of each part, in order: GR5a1's, then each later part's after them.
-EXPECTED_IDS = [f"PK{n}" for n in range(1, 33)]
+EXPECTED_IDS = [f"PK{n}" for n in range(1, 47)]
 ROW_NAME = "Reports: packs, made, assembled, ordered, published and withdrawn"
-ROW_SLICE = "GR5a1, GR5a2"
+ROW_SLICE = "GR5a1, GR5a2, GR5a3"
 #: The types the census walks.
 CENSUS_TYPES = ("PackDraft", "ReportPack", "PackItem", "AssessmentSnapshot", "EntitySnapshot", "AlertSnapshot", "AlertEntitySnapshot",
                 "AlertLinkSnapshot", "AlertTransactionSnapshot")  # fmt: skip

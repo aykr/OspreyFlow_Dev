@@ -242,6 +242,13 @@ const SETUP: Record<string, (b: Body) => void> = {
   "AlertSnapshot.reason": (b) => void (at(itemOfKind(b, "alert"), "alert")["status"] = "closed"),
 };
 
+/** Left out of what is drawn, and sent (slice GR5a3): an item's id goes in its actions' hidden fields and its remove link's address,
+ * never in a word of the page. For it alone the census compares the page without those values, so a change shows only if it reaches
+ * what is drawn. */
+const SENT_NOT_DRAWN = new Set(["PackItem.id"]);
+const unsent = (html: string): string =>
+  html.replace(/(name="(?:item|seen)" value=")[^"]*"/g, '$1SENT"').replace(/(&amp;remove=)[^"]*"/g, '$1SENT"');
+
 function otherValue(value: unknown): unknown {
   if (typeof value === "string") return `${value}-changed`;
   if (typeof value === "number") return value + 1;
@@ -274,7 +281,7 @@ async function censusProblems(render: Render, named: Set<string> = new Set(LEFT_
       const after = clone(before);
       if (drawn) drawn(after);
       else type.locate(after)[field] = otherValue(type.locate(after)[field]);
-      const [a, b] = [await render(before), await render(after)];
+      const [a, b] = [await render(before), await render(after)].map((r) => (SENT_NOT_DRAWN.has(key) ? { ...r, text: unsent(r.text) } : r)) as [Awaited<ReturnType<Render>>, Awaited<ReturnType<Render>>];
       if (a.status !== 200) found.push(`${key}: the body before the change was not drawn (${a.status})`);
       if (drawn && a.text === b.text) found.push(`${key} is not drawn: changing it does not change the page`);
       if (!drawn && b.status === 200 && a.text !== b.text) found.push(`${key} is named as left out, but changing it changes the page`);

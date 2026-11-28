@@ -96,6 +96,25 @@
 {% endfor %}</tbody>
 </table>
 {% endif %}
+{% if item.actions %}
+{% if item.actions.up or item.actions.down %}<form method="post" action="{{ item.actions.here }}" class="pack-item__actions">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="move">
+<input type="hidden" name="item" value="{{ item.id }}">
+<input type="hidden" name="seen" value="{{ item.actions.seen }}">
+{% if item.actions.up %}<button type="submit" class="btn" name="move" value="up">{{ itemWords.moveUp(item.name) }}</button>
+{% endif %}{% if item.actions.down %}<button type="submit" class="btn" name="move" value="down">{{ itemWords.moveDown(item.name) }}</button>
+{% endif %}</form>
+{% endif %}
+{% if item.actions.refresh %}<form method="post" action="{{ item.actions.here }}" class="pack-item__actions">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="refresh">
+<input type="hidden" name="item" value="{{ item.id }}">
+<button type="submit" class="btn">{{ itemWords.refresh(item.name) }}</button>
+</form>
+{% endif %}
+<p><a class="pack-item__remove" href="{{ item.actions.remove }}">{{ itemWords.remove(item.name) }}</a></p>
+{% endif %}
 </section>
 {% else %}
 <p>{{ words.noItems }}</p>
@@ -158,6 +177,16 @@
 {% endif %}
 <p><a href="{{ view.trends }}">{{ words.trends }}</a></p>
 <p><a href="{{ view.toPacks }}">{{ words.toPacks }}</a></p>
+{% elif view.kind == "remove" %}
+<h1>{{ itemWords.removeTitle }}</h1>
+<p>{{ view.question }}</p>
+<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="remove">
+<input type="hidden" name="item" value="{{ view.item }}">
+<button type="submit" class="btn">{{ itemWords.removeButton }}</button>
+</form>
+<p><a href="{{ view.back }}">{{ itemWords.cancel }}</a></p>
 {% elif view.kind == "said" %}
 <h1>{{ words.title }}</h1>
 <p role="alert">{{ view.sentence }}</p>
