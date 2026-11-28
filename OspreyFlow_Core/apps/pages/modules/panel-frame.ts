@@ -6,7 +6,8 @@
 //                     markup's words and the tree's classes, before the attach draws on them. *Arrange* is a native
 //                     `details`, which opens and closes with no listener of ours.
 //   what is shown     which of Hide, Show, Full width and Normal width, which of the timeline's two, and which sashes.
-//                     When the control that was just pressed goes, focus goes to the one that undoes it.
+//                     When the control that was just pressed goes, focus goes to the one that undoes it: after the column's
+//                     *Hide* that is *Show*, or *Details* where the closed column is not drawn.
 //   the sizes         put on the frame's elements by `setFrameSize`, the one CSSOM write; the stylesheet does the rest.
 //   a measured height a stacked panel that shares the column has no height of its own, so its sash is told the height it
 //                     has now (`data-from`), which is where a key steps from.
@@ -42,6 +43,8 @@ const COUNTERPART: Record<string, string> = {
 };
 
 const find = (within: Element, selector: string): HTMLElement | null => within.querySelector<HTMLElement>(selector);
+/** Whether the page draws a control now. One in a box the stylesheet does not draw takes no focus. */
+const drawn = (control: HTMLElement | null): boolean => (control?.getClientRects().length ?? 0) > 0;
 const slotsOf = (side: Element): HTMLElement[] => Array.from(side.querySelectorAll<HTMLElement>(":scope > [data-panel-slot]"));
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, attributes: Record<string, string>, text = ""): HTMLElementTagNameMap[K] {
@@ -212,7 +215,11 @@ function draw(root: HTMLElement, state: PanelFrameState): void {
   if (side) drawSide(root, side, state);
   if (focused && focused.hidden && root.contains(focused)) {
     const other = COUNTERPART[focused.getAttribute("data-action") ?? ""];
-    if (other) find(root, `[data-action="${other}"]`)?.focus();
+    if (other) {
+      const next = find(root, `[data-action="${other}"]`);
+      // Below 1200px a closed column on a page with *Details* is not drawn, nor its *Show*: *Details* undoes *Hide* there.
+      (drawn(next) ? next : find(root, '[data-action="toggle-details"]'))?.focus();
+    }
   }
 }
 
