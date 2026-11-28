@@ -257,8 +257,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     # together's and this queue's do not, because each is one section of a function that is not complete.
     if routed != {"help": "/help", "reports-figures": "/reports"}:
         found.append(f"the rows that have a route are {routed!r}, not Help's and the alert monitoring page's")
-    if len(data["functions"]) != 50:
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 50: this slice adds none")
+    if len(data["functions"]) != 51:
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 51: RM1a added none, RM1c `alert-detail`")
     return found
 
 
