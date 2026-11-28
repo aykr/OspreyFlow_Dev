@@ -166,7 +166,8 @@ def section_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"the System section does not name {label}: {needle!r}")
     # O-A6 (a): the words never read a component's own failure text.
     code = re.sub(r"//.*|/\*[\s\S]*?\*/", "", data["words"])
-    if re.search(r"""\[\s*["']detail["']\s*\]|\.detail\b""", code):
+    # A component's field, read by index or by name (the update notice's own `detail`, its words, is another thing).
+    if re.search(r"""\[\s*["']detail["']\s*\]|\b(?:c|component)\.detail\b""", code):
         found.append("the words read a component's own failure text (detail)")
     return found
 
