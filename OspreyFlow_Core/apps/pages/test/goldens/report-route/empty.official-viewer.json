@@ -97,6 +97,8 @@
   ],
   "clearance": "OFFICIAL",
   "levels": {
+    "case-old-closures": "viewer",
+    "case-old-open": "viewer",
     "case-quiet": "viewer",
     "case-wing": "viewer"
   },

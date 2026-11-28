@@ -46,7 +46,24 @@ ROUTE_ID = "report-route"
 #: (`reports`), and the POLE counts' `counted_at` when the counts are taken fresh (`explore`).
 CLOCK_MODULES: tuple[str, ...] = ("services.api.app", "services.api.reports", "services.api.explore")
 
-CASES = {"main": "case-wing", "empty": "case-quiet", "past-the-bound": "case-busy", "missing": "case-that-is-not-there"}
+CASES = {
+    "main": "case-wing",
+    "empty": "case-quiet",
+    "past-the-bound": "case-busy",
+    "missing": "case-that-is-not-there",
+    # GR3b2: each world a page case builds of its own, named for what it holds.
+    "closed-not-raised": "case-old-closures",
+    "open-by-age": "case-open-ages",
+    "none-open": "case-none-open",
+    "open-not-raised": "case-old-open",
+    "team": "case-team",
+    "nothing-closed": "case-nothing-closed",
+    "other-kinds": "case-other-kinds",
+    "customers-past-the-bound": "case-customers",
+    "keyboard": "case-keys",
+}
+#: The worlds whose case reads the `fibo` pack (ADR-126 decision 3): its KYC card is counted, so its customers' bound is met.
+FIBO = {CASES["customers-past-the-bound"]}
 SECRET_ONLY_TYPOLOGY = "circular_flow"
 #: What the OFFICIAL reader may see of `main`: 7 typology alerts (`alerts_total`), 8 raised of every kind, 5 open, and the
 #: held rows of their marking. The leak check reads the golden against these.
@@ -67,11 +84,14 @@ def _reader(id_: str, clearance: str, levels: dict[str, str], roles: Sequence[st
     return Reader(Principal(id=id_, clearance=clearance, org_unit="unit-1", roles=list(roles)), levels)
 
 
-_EDITOR_ON_ALL = {CASES["main"]: "editor", CASES["empty"]: "editor", CASES["past-the-bound"]: "editor"}
+_EDITOR_ON_ALL = {case: "editor" for world, case in CASES.items() if world != "missing"}
+_VIEWER_ON = ("main", "empty", "closed-not-raised", "open-not-raised")
 READERS: dict[str, Reader] = {
     "official-editor": _reader("reader-official", "OFFICIAL", _EDITOR_ON_ALL),
     "secret-editor": _reader("reader-secret", "SECRET", _EDITOR_ON_ALL),
-    "official-viewer": _reader("viewer", "OFFICIAL", {CASES["main"]: "viewer", CASES["empty"]: "viewer"}),
+    "official-viewer": _reader("viewer", "OFFICIAL", {CASES[w]: "viewer" for w in _VIEWER_ON}),
+    # Another member of the `team` world's case: the team view's "Mine" is each reader's own.
+    "colleague": _reader("colleague", "OFFICIAL", {CASES["team"]: "editor"}),
     # Holds a level on the case and lacks the right: the right is asked first, so the level is never reached.
     "no-right": _reader("no-right", "SECRET", {CASES["main"]: "editor"}, roles=("viewer",)),
     # Holds the right and no level on any case.
@@ -97,6 +117,18 @@ def goldens() -> list[Golden]:
         Golden("past-the-bound", "official-editor", [_ask("past-the-bound", 12)]),
         Golden("missing", "official-editor", [_ask("missing", 12)]),
         Golden("missing", "no-right", [_ask("missing", 12)]),
+        Golden("closed-not-raised", "official-editor", [_ask("closed-not-raised", 12)]),
+        Golden("closed-not-raised", "official-viewer", [_ask("closed-not-raised", 12)]),
+        Golden("open-by-age", "official-editor", [_ask("open-by-age", 52)]),
+        Golden("none-open", "official-editor", [_ask("none-open", 12)]),
+        Golden("open-not-raised", "official-editor", [_ask("open-not-raised", 12)]),
+        Golden("open-not-raised", "official-viewer", [_ask("open-not-raised", 12)]),
+        Golden("team", "official-editor", [_ask("team", 12)]),
+        Golden("team", "colleague", [_ask("team", 12)]),
+        Golden("nothing-closed", "official-editor", [_ask("nothing-closed", 12)]),
+        Golden("other-kinds", "official-editor", [_ask("other-kinds", 12)]),
+        Golden("customers-past-the-bound", "official-editor", [_ask("customers-past-the-bound", 12), _ask("customers-past-the-bound", 4)]),
+        Golden("keyboard", "official-editor", [_ask("keyboard", 12), _ask("keyboard", 4)]),
     ]
 
 
@@ -108,14 +140,86 @@ def _at(day: str, hours: float = 0) -> datetime:
 
 
 def _alert(number: int, *, day: str, kind: str = "typology", typology: str | None = "structuring", node: str = "n-official",
-           closed_as: str | None = None, took_hours: float = 0) -> Any:  # fmt: skip
+           closed_as: str | None = None, took_hours: float = 0, decided_on: str | None = None,
+           assignee: str | None = None) -> Any:  # fmt: skip
+    """One alert. Closed (`closed_as`), it was decided `took_hours` after it was raised, or on `decided_on` (at 02:00) when
+    the week of its decision is what a case is about; claimed by `assignee` while open."""
     from schemas.domain import Alert, AlertMode, QueuedAlert
 
-    closed = {"status": "closed", "disposition": closed_as, "decided_at": _at(day, took_hours)} if closed_as else {}
+    state: dict[str, Any] = {}
+    if closed_as:
+        decided = _at(decided_on, 2) if decided_on else _at(day, took_hours)
+        state = {"status": "closed", "disposition": closed_as, "decided_at": decided}
+    if assignee:
+        state = {"status": state.get("status", "claimed"), "assignee": assignee, **state}
     alert = Alert(id=f"a-{number}", rule_id=f"{kind}:{typology or 'r'}", owner_id="raiser", mode=AlertMode.FULL,
                   created_at=_at(day), typology=typology if kind == "typology" else None, referent_node_ids=[node],
-                  **closed)  # fmt: skip
+                  **state)  # fmt: skip
     return QueuedAlert(alert=alert, summary="", kind=kind)
+
+
+#: How long after it was raised an alert is decided, for each age band it is to close in.
+_TOOK = {"under a day": 2, "1 to 7 days": 72, "7 to 30 days": 240, "over 30 days": 800}
+
+
+def _worlds() -> dict[str, list[Any]]:
+    """The worlds each page case of GR3b2 built inline against the old fixture, each now its own case (`alert-monitoring.test.ts`
+    names the case each serves). Days are 2026; `FIXED_NOW` is 23 November, 09:00 UTC."""
+    old = "2026-01-05"
+    return {
+        # AM5: nothing raised in the period, and closures decided in it, one decided before it; one open; a hotlist open.
+        "closed-not-raised": [
+            _alert(1, day=old, closed_as="true_positive", decided_on="2026-11-16"),
+            _alert(2, day=old, closed_as="false_positive", decided_on="2026-11-09"),
+            _alert(3, day=old),
+            _alert(4, day=old, closed_as="false_positive", decided_on="2026-02-02"),
+            _alert(5, day=old, kind="hotlist", typology=None),
+        ],
+        # AM1: the open alerts by source and age, over 52 weeks.
+        "open-by-age": [
+            _alert(1, day="2026-11-23"),
+            _alert(2, day="2026-11-23", closed_as="true_positive", took_hours=_TOOK["under a day"]),
+            _alert(3, day="2026-11-20"),
+            _alert(4, day="2026-11-02", kind="monitor", typology=None),
+            _alert(5, day="2026-09-28", kind="monitor", typology=None),
+            _alert(6, day="2026-09-28", kind="monitor", typology=None),
+            _alert(7, day="2026-09-28", kind="hotlist", typology=None, closed_as="false_positive", took_hours=_TOOK["over 30 days"]),
+        ],
+        # AM1: no alert open.
+        "none-open": [_alert(1, day="2026-11-09", closed_as="true_positive", took_hours=_TOOK["1 to 7 days"])],
+        # AM5: nothing raised in the period, and alerts raised long ago still open.
+        "open-not-raised": [
+            _alert(1, day=old),
+            _alert(2, day=old),
+            _alert(3, day=old, kind="hotlist", typology=None),
+            _alert(4, day=old, closed_as="true_positive", decided_on="2026-11-16"),
+        ],
+        # AM1: the team view, distinct figures in every column; claimed by the official editor or by the colleague.
+        "team": [
+            _alert(1, day="2026-11-23"),
+            _alert(2, day="2026-11-23"),
+            _alert(3, day="2026-11-09"),
+            _alert(4, day="2026-11-16", assignee="reader-official"),
+            _alert(5, day="2026-11-02", assignee="reader-official"),
+            _alert(6, day="2026-10-05", assignee="colleague"),
+            _alert(7, day="2026-10-05", assignee="colleague"),
+            _alert(8, day="2026-10-05", assignee="colleague"),
+            _alert(9, day="2026-11-09", closed_as="false_positive", decided_on="2026-11-16", assignee="reader-official"),
+        ],
+        # AM5: one alert raised and none closed.
+        "nothing-closed": [_alert(1, day="2026-11-09")],
+        # AM5: hotlist and monitor alerts alone, so the typology total is 0.
+        "other-kinds": [
+            _alert(1, day="2026-11-09", kind="hotlist", typology=None),
+            _alert(2, day="2026-11-16", kind="hotlist", typology=None, closed_as="true_positive", took_hours=_TOOK["1 to 7 days"]),
+            _alert(3, day="2026-11-16", kind="monitor", typology=None),
+        ],
+        # The keyboard case (AK1, AK2): two alerts in the last four weeks.
+        "keyboard": [
+            _alert(1, day="2026-11-09"),
+            _alert(2, day="2026-11-16", typology="rapid_movement", closed_as="false_positive", took_hours=_TOOK["under a day"]),
+        ],
+    }
 
 
 @cache
@@ -141,6 +245,9 @@ def world_of(case_id: str) -> tuple[Any, ...]:
         official = [_alert(i, day="2026-11-16") for i in range(ALERT_BOUND - 5)]
         secret = [_alert(ALERT_BOUND + i, day="2026-11-16", typology=SECRET_ONLY_TYPOLOGY, node="n-secret") for i in range(10)]
         return tuple(official + secret)
+    for world, made in _worlds().items():
+        if case_id == CASES[world]:
+            return tuple(made)
     return ()
 
 
@@ -158,10 +265,49 @@ async def queue_as_the_reader(store: Any, graph: Any, analytics: Any, investigat
 
 
 #: Each case's held rows, as (status, the clearance a row needs): one held row on `main` only the SECRET reader may see.
+_TWO_FIVE_ONE = [("held", "OFFICIAL")] * 2 + [("released", "OFFICIAL")] * 5 + [("rejected", "OFFICIAL")]
 HELD = {
     CASES["main"]: [("held", "OFFICIAL")] * 2 + [("held", "SECRET")] + [("released", "OFFICIAL")] * 5 + [("rejected", "OFFICIAL")],
-    CASES["empty"]: [("held", "OFFICIAL")] * 2 + [("released", "OFFICIAL")] * 5 + [("rejected", "OFFICIAL")],
-}
+    **{CASES[w]: _TWO_FIVE_ONE for w in ("empty", "closed-not-raised", "open-not-raised", "team", "open-by-age", "none-open",
+                                         "nothing-closed", "other-kinds", "keyboard")},
+}  # fmt: skip
+
+
+#: The graph's verifying documents: one per customer, each held by one person, more of them than the route's `CUSTOMER_BOUND`,
+#: every one at OFFICIAL. The graph is the deployment's, not a case's: the KYC card counts every document the reader can see
+#: (`reports._customers`, with no case and no date), so only a case that reads the `fibo` pack asks, and the bound is met for
+#: every period.
+def customer_count() -> int:
+    from services.api.reports import CUSTOMER_BOUND
+
+    return CUSTOMER_BOUND + 100
+
+
+def documents_seen_by(reader: Principal) -> list[str]:
+    """The documents the reader can see: all OFFICIAL here, so a reader below OFFICIAL would see none."""
+    return [f"doc-{i}" for i in range(customer_count())] if _RANK.get(reader.clearance, -1) >= _RANK["OFFICIAL"] else []
+
+
+class CustomersGraph:
+    """The two graph reads the KYC card makes (`reports._customers`), each as the reader: the documents it can see, a page
+    at a time, and the people each is held by. Only `id`, `type`, `nodes` and `next_cursor` are read of what it answers."""
+
+    async def list_nodes(self, entity_type: str, principal: Principal, *, cursor: Any = None, limit: int = 500) -> Any:
+        from types import SimpleNamespace
+
+        every = documents_seen_by(principal) if entity_type == "Document" else []
+        start = int(cursor or 0)
+        page = every[start : start + limit]
+        more = start + limit < len(every)
+        return SimpleNamespace(nodes=[SimpleNamespace(id=d, type="Document") for d in page],
+                               next_cursor=str(start + limit) if more else None)  # fmt: skip
+
+    async def expand(self, req: Any, principal: Principal) -> Any:
+        from types import SimpleNamespace
+
+        seen = set(documents_seen_by(principal))
+        holders = [SimpleNamespace(id=f"person-{d}", type="Person") for d in req.node_ids if d in seen]
+        return SimpleNamespace(nodes=holders, edges=[])
 
 
 def held_seen_by(rows: Sequence[tuple[str, str]], reader: Principal) -> list[tuple[str, str]]:
@@ -190,8 +336,9 @@ class Cases:
             raise InvestigationNotFoundError(investigation_id)
         if need.rank > AccessLevel(level).rank:
             raise InsufficientAccessError(investigation_id)
+        domains = ["fibo"] if investigation_id in FIBO else []
         return Investigation(id=investigation_id, name="A synthetic case", created_at=datetime(2026, 1, 5, tzinfo=UTC),
-                             created_by="someone", owning_unit="unit-1", domains=[])  # fmt: skip
+                             created_by="someone", owning_unit="unit-1", domains=domains)  # fmt: skip
 
     async def effective_level(self, investigation_id: str, principal: Principal) -> Any:
         from services.api.investigations import AccessLevel
@@ -215,7 +362,7 @@ def _body(response: Any) -> Any:
 
 def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     from services.api import reports
-    from services.api.app import app, get_alerts_store, get_held_rows, get_investigations, get_principal
+    from services.api.app import app, get_alerts_store, get_graph, get_held_rows, get_investigations, get_principal
 
     from tests.services.api.report_store_fakes import UnlimitedReachAlerts
     from tests.services.api.test_reports_viewer_journey import _journey_client
@@ -226,6 +373,7 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
     app.dependency_overrides[get_investigations] = Cases
     app.dependency_overrides[get_held_rows] = HeldRows
     app.dependency_overrides[get_alerts_store] = UnlimitedReachAlerts
+    app.dependency_overrides[get_graph] = CustomersGraph
     out: dict[str, Any] = {}
     for golden in chosen:
         reader = READERS[golden.reader]
