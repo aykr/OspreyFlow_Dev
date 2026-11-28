@@ -1,6 +1,6 @@
 {#- Studio › 2 Sources, on the GOV.UK tree (slice IS5b1; scenario SN): the dataset's registered sources as a GOV.UK table captioned
-    "Source tables", with the React screen's five columns and each source's name as its row's header (plain text until a source's page
-    exists, IS5b2). A refusal is one sentence; a read that failed, or an answer the page cannot read whole, is an error summary and never
+    "Source tables", with the React screen's five columns and each source's name as its row's header, a link to its own page
+    (`studio/source.njk`, slice IS5b2). A refusal is one sentence; a read that failed, or an answer the page cannot read whole, is an error summary and never
     "none". Complete without a script. The words are `server/views/studioSourcesWords.ts`'s. -#}
 {% extends "studio/frame.njk" %}
 {% block place %}
@@ -18,7 +18,7 @@
 <caption class="govuk-table__caption govuk-table__caption--m">{{ sw.caption }}</caption>
 <thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in sw.columns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}</tr></thead>
 <tbody class="govuk-table__body">
-{% for r in sv.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ r.name }}</th>{% for cell in r.cells %}<td class="govuk-table__cell">{{ cell }}</td>{% endfor %}</tr>
+{% for r in sv.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header"><a class="govuk-link" href="{{ r.href }}">{{ r.name }}</a></th>{% for cell in r.cells %}<td class="govuk-table__cell">{{ cell }}</td>{% endfor %}</tr>
 {% endfor %}</tbody>
 </table>
 {% endif %}
