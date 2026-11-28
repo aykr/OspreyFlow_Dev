@@ -851,7 +851,7 @@ def shared_sentence_problems(data: dict[str, Any]) -> list[str]:
     """The domains' sentence is the shared package's, written once (slice GR1f1): the React panel and the settings page import it."""
     found: list[str] = []
     if f'export const FROM_THE_DATASET = "{FROM_THE_DATASET_WORDS}"' not in data["shared_cases"]:
-        found.append("the shared package (investigation/cases.ts) does not define FROM_THE_DATASET")
+        found.append("the shared package does not define FROM_THE_DATASET")
     if FROM_THE_DATASET_WORDS in data["case_domains"]:
         found.append("CaseDomains.tsx writes the domains' sentence again rather than importing it")
     if not re.search(r"import \{[^}]*\bFROM_THE_DATASET\b[^}]*\} from \"@ospreyflow/glass-shared\"", data["case_domains"]):
