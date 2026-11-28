@@ -190,12 +190,13 @@ export function deliveryOf(body: unknown): { who: string; email: string | null; 
 
 /** What could not be read for the form, in the React screen's sentences; none when all four were read. */
 export function unreadSentences(inviter: unknown, scheme: { levels: string[] } | undefined, catalogue: unknown, giver: unknown): string[] {
-  return [
+  const said: (string | null)[] = [
     inviter === undefined ? ADMIN_INVITE_WORDS.meUnread : null,
     scheme === undefined ? ADMIN_INVITE_WORDS.schemeUnread : scheme.levels.length === 0 ? ADMIN_INVITE_WORDS.schemeEmpty : null,
     catalogue === undefined ? ADMIN_INVITE_WORDS.rolesUnread : null,
     giver === undefined ? ADMIN_INVITE_WORDS.rightsUnread : null,
-  ].filter((w): w is string => w !== null);
+  ];
+  return said.filter((w): w is string => w !== null);
 }
 
 /** A field of the form as a list: each box ticked, once. */
@@ -207,9 +208,10 @@ export function ticked(body: Record<string, unknown>, name: string): string[] {
 
 /** What the route requires and the person left empty: refused on the page, and nothing is sent. */
 export function missingAnswers(kept: Answers): FieldError[] {
-  return [
+  const found: (FieldError | null)[] = [
     kept.username === "" ? { field: "username" as const, words: ADMIN_INVITE_WORDS.usernameMissing } : null,
     kept.clearance === "" ? { field: "clearance" as const, words: ADMIN_INVITE_WORDS.clearanceMissing } : null,
     kept.org_unit === "" ? { field: "org_unit" as const, words: ADMIN_INVITE_WORDS.unitMissing } : null,
-  ].filter((e): e is FieldError => e !== null);
+  ];
+  return found.filter((e): e is FieldError => e !== null);
 }

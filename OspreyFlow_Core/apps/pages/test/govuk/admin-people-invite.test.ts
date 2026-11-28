@@ -192,7 +192,7 @@ describe("inviting a person (the govuk tree)", () => {
     for (const [fields, words] of [
       [{ clearance: "SECRET" }, "You cannot give a clearance above your own (SECRET asked)."],
       [{ receivable_handling_codes: ["OPEN", "RESTRICTED"] }, "You cannot give a handling code you do not hold yourself (RESTRICTED)."],
-    ] as const) {
+    ] as [Record<string, string | string[]>, string][]) {
       const w = await world();
       const sent = await post(w, { ...VALID, ...fields });
       expect(sent.status, words).toBe(403);

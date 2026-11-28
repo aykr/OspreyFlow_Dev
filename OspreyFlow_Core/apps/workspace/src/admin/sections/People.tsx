@@ -35,7 +35,6 @@ import {
   personOwnership,
   removePerson,
   resetSignIn,
-  rightName,
   ROLES,
   ADMINISTRATION_RIGHTS,
   rightsOf,
