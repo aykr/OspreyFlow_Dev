@@ -28,12 +28,18 @@ const ITEMS: Item[] = [
   { id: "d-tall", type: "Person", properties: { family_name: "Unknown" }, marking: "OFFICIAL", drawn: drawnBy("i-tall", "Tall man") },
   { id: "d-lark", type: "Person", properties: { family_name: "Lark" }, marking: "OFFICIAL", drawn: drawnBy("i-lark", "Lark") },
   { id: "n-vessel", type: "Vessel", properties: { name: "Morning Star" }, marking: "OFFICIAL" },
+  { id: "d-crane", type: "Person", properties: { family_name: "Crane" }, marking: "OFFICIAL", drawn: { ...drawnBy("i-crane", "Crane driver"), board_id: "b-yard" } },
 ];
 const LINKS: Link[] = [
   { id: "l-boards", type: "OWNS", source: "d-tall", target: "n-vessel", marking: "OFFICIAL", drawn: drawnBy("i-boards", "Boards at night") },
   { id: "l-minds", type: "OWNS", source: "d-lark", target: "n-vessel", marking: "OFFICIAL", drawn: drawnBy("i-minds", "Minds the boat") },
+  { id: "l-cab", type: "OWNS", source: "d-crane", target: "n-vessel", marking: "OFFICIAL", drawn: { ...drawnBy("i-cab", "Watches from the cab"), board_id: "b-yard" } },
 ];
-const BOARDS: Board[] = [{ id: "b-quay", case_id: CASE, name: "Quay sketch", created_by: ALEX, created_at: "2026-11-10T09:30:00Z", shared: false, references: ["n-vessel"], drawn: ["d-tall", "d-lark"] }];
+const BOARDS: Board[] = [
+  { id: "b-quay", case_id: CASE, name: "Quay sketch", created_by: ALEX, created_at: "2026-11-10T09:30:00Z", shared: false, references: ["n-vessel"], drawn: ["d-tall", "d-lark"] },
+  { id: "b-yard", case_id: CASE, name: "Yard sketch", created_by: ALEX, created_at: "2026-11-11T09:30:00Z", shared: false, references: ["n-vessel"], drawn: ["d-crane"] },
+];
+const YARD = `/cases/boards?case=${CASE}&board=b-yard`;
 
 const conduits: BoardsConduit[] = [];
 afterEach(async () => {
@@ -61,10 +67,10 @@ async function world() {
   const cookie = cookieFrom(await request(app).get("/session/sign-in"));
   const csrf = csrfFromPage((await request(app).get("/").set("Cookie", cookie)).text);
   const get = (path: string) => request(app).get(path).set("Cookie", cookie);
-  const withdraw = (item: string) =>
-    request(app).post(BOARD).set("Cookie", cookie).type("form").send(new URLSearchParams({ _csrf: csrf, action: "withdraw", item }).toString());
+  const withdraw = (item: string, board = BOARD) =>
+    request(app).post(board).set("Cookie", cookie).type("form").send(new URLSearchParams({ _csrf: csrf, action: "withdraw", item }).toString());
   /** The notification banner's one sentence, as the board's next view says it. */
-  const banner = async (): Promise<string> => textOf(/<p class="govuk-notification-banner__heading">([\s\S]*?)<\/p>/.exec((await get(BOARD)).text)?.[1] ?? "");
+  const banner = async (board = BOARD): Promise<string> => textOf(/<p class="govuk-notification-banner__heading">([\s\S]*?)<\/p>/.exec((await get(board)).text)?.[1] ?? "");
   return { get, withdraw, banner };
 }
 
@@ -79,5 +85,17 @@ describe("two withdrawals asked about before either is made (slice GG4d, questio
 
     expect((await w.withdraw("i-lark")).status).toBe(303);
     expect(await w.banner()).toBe("Lark withdrawn, with 1 link drawn to it (Minds the boat). It is kept in the audit.");
+  });
+
+  it("a confirmation opened on another board takes nothing from the first board's: each is said by its own name and links", async () => {
+    const w = await world();
+    expect((await w.get(`${BOARD}&withdraw=i-tall`)).status).toBe(200);
+    expect((await w.get(`${YARD}&withdraw=i-crane`)).status).toBe(200);
+
+    expect((await w.withdraw("i-tall")).status).toBe(303);
+    expect(await w.banner()).toBe("Tall man withdrawn, with 1 link drawn to it (Boards at night). It is kept in the audit.");
+
+    expect((await w.withdraw("i-crane", YARD)).status).toBe(303);
+    expect(await w.banner(YARD)).toBe("Crane driver withdrawn, with 1 link drawn to it (Watches from the cab). It is kept in the audit.");
   });
 });
