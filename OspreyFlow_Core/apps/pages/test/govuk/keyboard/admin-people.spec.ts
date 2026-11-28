@@ -14,8 +14,9 @@ import type { Running } from "../../../server/start.js";
 import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
 
-/** The stops of the People page, in the page's own order: the skip link, the layout's sign-out, the link to Help, the way back. */
-const PEOPLE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: What each role and right lets a person do", "a: Back to Home"];
+/** The stops of the People page, in the page's own order: the skip link, the layout's sign-out, the Admin side navigation's one link
+ * (slice AD3c), the link to Help, the way back. */
+const PEOPLE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: People and roles", "a: What each role and right lets a person do", "a: Back to Home"];
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -66,11 +67,11 @@ async function withPeople(run: (base: string) => Promise<void>): Promise<void> {
 
 async function openPeople(page: import("@playwright/test").Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
-  await page.goto(`${base}/admin/people`);
+  await page.goto(`${base}/admin?section=people`);
 }
 
 test.describe("the Admin People page with scripts", () => {
-  test("AK1: Tab reaches the skip link first, then the sign-out, the link to Help and the way back, in the page's order, and the table adds no stop", async ({ page }) => {
+  test("AK1: Tab reaches the skip link first, then the sign-out, the side navigation, the link to Help and the way back, in the page's order, and the table adds no stop", async ({ page }) => {
     await withPeople(async (base) => {
       await openPeople(page, base);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: People");
