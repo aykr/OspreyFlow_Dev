@@ -19,16 +19,17 @@
  *  - an unplaced reference on another item, off the surface, above a stored place, or its place written                        -> BD36
  *  - a board past 500 items drawn in part, or a table cut                                                                     -> BD37
  *  - the picture needing a script, without its name, or holding a tab stop                                                    -> BD38
- * Every planted fault is the real page (or the real file, or the real view's input) with one thing changed, run through the same function
- * that finds nothing in the real one (BD39, rule 15).
+ * Every planted fault is the real page (or the real file, the real view's input, or the real view model at its one call site) with one
+ * thing changed, run through the same function that finds nothing in the real one (BD39, rule 15).
  */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 
 import type { Express } from "express";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildAssets } from "../../scripts/assets.mjs";
 import { createApp } from "../../server/app.js";
@@ -41,6 +42,19 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { boardsConduit, openedOf } from "./boardsConduit.js";
 import type { Board, BoardsConduit, BoardsConduitOptions, Item, Link, Marking, Reader } from "./boardsConduit.js";
+import type * as BoardPictureModule from "../../server/views/boardPicture.js";
+
+/** Case 10's fault, off unless BD39 turns it on: the view model reads the layout's keys rather than the items the route sent. It stands
+ * at the view model's one real call (`boardView`'s, which the served page goes through); off, every call is the real one, unchanged. */
+const planted = vi.hoisted(() => ({ itemsFromLayoutKeys: false }));
+vi.mock("../../server/views/boardPicture.js", async (importOriginal) => {
+  const real = await importOriginal<typeof BoardPictureModule>();
+  const boardPicture: typeof real.boardPicture = (nodes, links, layout) => {
+    const keyed = Object.keys(layout).map((id) => nodes.find((n) => n.id === id) ?? { id, label: id, drawn: false });
+    return real.boardPicture(planted.itemsFromLayoutKeys ? keyed : nodes, links, layout);
+  };
+  return { ...real, boardPicture };
+});
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
@@ -375,8 +389,26 @@ const HIDDEN_BOARD: Partial<Board> = {
   layout: { ...PLACES, "node-secret-f": { x: 0.5, y: 0.95 } },
 };
 
-/** The ids a view model would draw from the layout's keys rather than the route's items (case 10's fault), and from the route's items. */
-const SECRET_PLACE = at(480, 456);
+/** What a place sent for an item that was not changes, which must be nothing: not the view, and not the picture served (neither a mark,
+ * nor where the grid begins, nor how tall the surface is). The board has one stored place, so its other items stand on the grid. */
+async function layoutKeyProblems(): Promise<string[]> {
+  const unplaced = { ...BOARD, layout: { "node-ledger-a": PLACES["node-ledger-a"] as { x: number; y: number } } };
+  const w = await world({ board: unplaced });
+  const body = sentTo(w);
+  const withKey = { ...body, layout: { ...(body["layout"] as Record<string, unknown>), "node-secret-f": { x: 0.5, y: 0.95 } } };
+  const view = boardView(CASE, "b-picture", body);
+  expect(view).toBeDefined();
+  const found: string[] = [];
+  if (!isDeepStrictEqual(boardView(CASE, "b-picture", withKey), view)) found.push("a place for an item not sent changes the view");
+  const keyed = await world({ board: unplaced, board_answer: { status: 200, body: withKey } });
+  const [asSent, served] = [pictureOf(await page(w)), pictureOf(await page(keyed))];
+  if (served.svg !== asSent.svg) {
+    const places = new Set(asSent.items.map((i) => at(i.x, i.y)));
+    const added = served.items.map((i) => at(i.x, i.y)).filter((place) => !places.has(place));
+    found.push(`a place for an item not sent changes the picture served, adding items at ${JSON.stringify(added)}`);
+  }
+  return found;
+}
 
 describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
   it("BD32: the picture holds each item at its stored place and each link as a line between its ends, the drawn ones by the drawn class, above the tables", async () => {
@@ -423,17 +455,9 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     expect(low.svg).not.toContain("Hidden");
     // No gap: the lower reader's picture is the very picture of a board the hidden item and its links were never on.
     expect(low.svg).toBe(pictureOf(await page(await world())).svg);
-    // The view model draws from the items sent, never from the layout's own keys: a place sent for an item that was not changes nothing,
-    // neither a mark nor where the grid begins nor how tall the surface is.
-    const unplaced = { ...BOARD, layout: { "node-ledger-a": PLACES["node-ledger-a"] as { x: number; y: number } } };
-    const w = await world({ board: unplaced });
-    const body = sentTo(w);
-    const withKey = { ...body, layout: { ...(body["layout"] as Record<string, unknown>), "node-secret-f": { x: 0.5, y: 0.95 } } };
-    const view = boardView(CASE, "b-picture", body);
-    expect(view).toBeDefined();
-    expect(boardView(CASE, "b-picture", withKey)).toEqual(view);
-    const keyed = await world({ board: unplaced, board_answer: { status: 200, body: withKey } });
-    expect(pictureOf(await page(keyed)).svg).toBe(pictureOf(await page(w)).svg);
+    // The view model draws from the items sent, never from the layout's own keys. (The fixture, as the route, sends a place only for an
+    // item it sends, so the two readers above cannot tell this apart: the place of an item not sent is put into the body here.)
+    expect(await layoutKeyProblems()).toEqual([]);
     // And no line to an end that is not among the items given, in the view model itself (the page refuses such a body whole: BD4).
     const { boardPicture } = await import("../../server/views/boardPicture.js");
     const built = boardPicture(
@@ -595,16 +619,17 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     // 9: an item in the tab order, and the picture without its name.
     expect(nameProblems(pictureOf(changed('<rect class="board-picture__item', '<rect tabindex="0" class="board-picture__item'))).join()).toContain("tab order");
     expect(nameProblems(pictureOf(changed('role="img"', 'role="group"'))).join()).toContain("not role img");
-    // 10: a view model that draws the layout's keys rather than the route's items.
-    const { boardPicture } = await import("../../server/views/boardPicture.js");
-    const hidden = await world({ items: HIDDEN_ITEMS, links: HIDDEN_LINKS, board: HIDDEN_BOARD });
-    const layout = { ...(sentTo(hidden)["layout"] as Record<string, { x: number; y: number }>), "node-secret-f": { x: 0.5, y: 0.95 } };
-    const places = (nodes: string[]): string[] => {
-      const built = boardPicture(nodes.map((id) => ({ id, label: id, drawn: false })), [], layout);
-      return built?.kind === "picture" ? built.items.map((i) => at(i.x, i.y)) : [];
-    };
-    expect(places((sentTo(hidden)["nodes"] as { id: string }[]).map((n) => n.id))).not.toContain(SECRET_PLACE);
-    expect(places(Object.keys(layout))).toContain(SECRET_PLACE);
+    // 10: a view model that draws the layout's keys rather than the route's items: BD33's own comparison, red in the view and in the
+    // page served, which then holds an item where the item not sent is stored.
+    planted.itemsFromLayoutKeys = true;
+    try {
+      expect(await layoutKeyProblems()).toEqual([
+        "a place for an item not sent changes the view",
+        'a place for an item not sent changes the picture served, adding items at ["480,456"]',
+      ]);
+    } finally {
+      planted.itemsFromLayoutKeys = false;
+    }
     // 11: a node's id written as the element's id.
     expect(idProblems(pictureOf(changed('<rect class="board-picture__item', '<rect id="node-ledger-a" class="board-picture__item')), ["node-ledger-a"])).toEqual([
       "the picture holds node-ledger-a",
