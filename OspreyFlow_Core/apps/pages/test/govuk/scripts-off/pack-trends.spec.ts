@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { TRENDS_TAB_ORDER, openTrends, withTrends } from "../packTrendsServer.js";
+import { ORDER_TAB_ORDER, TRENDS_TAB_ORDER, openOrderTrends, openTrends, withOrderTrends, withTrends } from "../packTrendsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -39,6 +39,18 @@ test.describe("trends shown together with scripts switched off", () => {
       await page.getByRole("link", { name: "Back to Home" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+    });
+  });
+
+  // Arranging (slice GR4b; scenario TS29): the move is a plain form, so with no script Enter on Move 'Harbour meetings' down still moves it.
+  test("TO3: the moves come in the same order, and Enter on Move 'Harbour meetings' down moves it with no script", async ({ page }) => {
+    await withOrderTrends(assets, async (base) => {
+      await openOrderTrends(page, base);
+      expect(await tabOrder(page)).toEqual(ORDER_TAB_ORDER);
+      await page.getByRole("button", { name: "Move 'Harbour meetings' down" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/#pack-trend-2$/);
+      await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Ferry crossings", "Harbour meetings", "Toll payments"]);
     });
   });
 });
