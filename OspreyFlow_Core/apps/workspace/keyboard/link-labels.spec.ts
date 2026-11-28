@@ -57,6 +57,20 @@ async function layerInk(page: Page, points: At[]): Promise<number> {
   }, points);
 }
 
+/** The link-label layer's opacity at each of `points` (`own`), and the most at it or a pixel beside it (`near`). */
+async function layerAlpha(page: Page, points: At[]): Promise<{ own: number; near: number }[]> {
+  return page.locator('[data-canvas-layer="link-labels"]').evaluate((element, pts) => {
+    const canvas = element as HTMLCanvasElement;
+    const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+    const alpha = (x: number, y: number) =>
+      x >= 0 && y >= 0 && x < canvas.width && y < canvas.height ? data[(y * canvas.width + x) * 4 + 3]! : 0;
+    return pts.map((p) => ({
+      own: alpha(p.x, p.y),
+      near: Math.max(...[-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => alpha(p.x + dx, p.y + dy)))),
+    }));
+  }, points);
+}
+
 /** Every inked pixel on the layer. */
 async function allInk(page: Page): Promise<number> {
   return page.locator('[data-canvas-layer="link-labels"]').evaluate((element) => {
@@ -129,10 +143,16 @@ test("the exported picture holds the selected link's label, beside its line", as
     return btoa(text);
   });
   const pixels: Pixels = readPng(Buffer.from(base64, "base64"));
-  const inked = (points: At[]) => points.filter((p) => pixels.alphaAt(p.x, p.y) >= 128).length;
-  const onScreen = await layerInk(page, band(at.c1!, at.c2!, 1));
+  const points = band(at.c1!, at.c2!, 1);
+  const layer = await layerAlpha(page, points);
+  const onScreen = layer.filter((p) => p.own >= 128).length;
   expect(onScreen, "the label on the canvas").toBeGreaterThan(40);
-  expect(inked(band(at.c1!, at.c2!, 1)), "the label in the export, where the canvas writes it").toBe(onScreen);
+  // Where, not how heavily: Chromium on macOS inks the same words about half as much again on a canvas outside the
+  // page (the export's) as on one in it (14px Arial: 228 pixels against 347, WS4b round 1); on Linux they match.
+  const missing = points.filter((p, i) => layer[i]!.own >= 128 && pixels.alphaAt(p.x, p.y) < 128);
+  expect(missing.length, "each pixel the canvas inks, inked in the export").toBe(0);
+  const astray = points.filter((p, i) => pixels.alphaAt(p.x, p.y) >= 128 && layer[i]!.near === 0);
+  expect(astray.length, "no ink in the export more than a pixel from the canvas's label").toBe(0);
 });
 
 /** The colours of the layer's wholly opaque pixels among `points` (a glyph's inside), as "#rrggbb". */
