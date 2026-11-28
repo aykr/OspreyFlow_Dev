@@ -307,9 +307,9 @@ functions:
   - id: reports-trends-shown-together
     name: "Reports: trends shown together, a pack's saved trends on one page, read-only"
     where: "apps/workspace/src/reports/PackItemView.tsx (a pack item's trend, shown in the Packs tab); GOV.UK page apps/pages/server/packTrends.ts"
-    slice: "GR4a"
-    scenario: "TS1, TS2, TS3, TS4, TS5, TS6, TS7, TS8, TS9, TS10, TS11, TS12, TS13, TS14, TS15"
-    route: ""
+    slice: "GR4a, GR4b"
+    scenario: "TS1, TS2, TS3, TS4, TS5, TS6, TS7, TS8, TS9, TS10, TS11, TS12, TS13, TS14, TS15, TS16, TS17, TS18, TS19, TS20, TS21, TS22, TS23, TS24, TS25, TS26, TS27, TS28, TS29, TS30, TS31, TS32"
+    route: "/packs/trends"
     status: "planned"
   # The other half of the old `reports` row (the owner, 24 November 2026): the dashboards are later, and no slice has them yet.
   - id: reports-dashboards

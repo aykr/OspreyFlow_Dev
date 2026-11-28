@@ -407,12 +407,14 @@ describe("arranging the trends shown together (the govuk tree)", () => {
     const real = (await v.get(page(PACK.order))).text;
     expect(buttonProblems(real)).toEqual([]);
     expect(orderProblems(mainOf(real))).toEqual([]);
-    // TS27: a button that says only its direction, a style attribute, a script.
+    // TS27: a button that says only its direction, a style attribute, a script (each in a move form, where the page draws them).
+    const move = '<button type="submit" class="btn" name="move"';
+    expect(real).toContain(move);
     expect(buttonProblems(real.replace("Move &#39;Harbour meetings&#39; down", "Down"))).not.toEqual([]);
-    expect(buttonProblems(real.replace('<button type="submit"', '<button style="float:left" type="submit"'))).not.toEqual([]);
-    expect(buttonProblems(real.replace("</form>", '<script>void 0</script></form>'))).not.toEqual([]);
+    expect(buttonProblems(real.replace(move, move.replace("<button", '<button style="float:left"')))).not.toEqual([]);
+    expect(buttonProblems(real.replace(move, `<script>void 0</script>${move}`))).not.toEqual([]);
     // TS28: a button taken out of the order, or put before its trend's heading.
-    expect(orderProblems(mainOf(real).replace('<button type="submit"', '<button tabindex="-1" type="submit"'))).not.toEqual([]);
+    expect(orderProblems(mainOf(real).replace(move, move.replace("<button", '<button tabindex="-1"')))).not.toEqual([]);
     const firstForm = /<form\b[\s\S]*?<\/form>/.exec(mainOf(real))?.[0] as string;
     expect(orderProblems(firstForm + mainOf(real).replace(firstForm, ""))).not.toEqual([]);
     // TS17: the write's ids checked against the reader's own read, planted with the higher reader's list.
