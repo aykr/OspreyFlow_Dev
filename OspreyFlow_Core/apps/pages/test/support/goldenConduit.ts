@@ -20,12 +20,20 @@
  *  - `POST /v1/session-events` (the page service's report of a sign-in, SE8c), for a known reader: 204, not recorded, as the
  *    hand-written fixtures do: it is the session's business, not the page's.
  *
+ * One server may serve several routes' goldens (`goldenConduit(["alert-queue-route", "case-list-route"], …)`, slice RM1b): a page that
+ * reads two routes is answered by each route's own goldens, keyed by reader, method, path and query as before.
+ *
+ * **`fault`: a Conduit that is not the route** (slice RM1b; the brief's question 1 (a)). While set, a known reader's request whose path
+ * matches is answered with its `status` and `body` instead: a 5xx, a body the route never sends, or a row the page must refuse. It
+ * models a dependency that misbehaves, so no golden is ever one (no real route produces it), and a test that sets it says so in its
+ * own words. It never answers an unknown bearer (still 401) and is recorded in `calls` like any request.
+ *
  * Each golden names a reader (`official-editor`, ...), never a bearer: the test gives each reader a bearer of its own, so a golden
  * file holds no token, and a page that sent one person's token for another is answered as that other person or not at all.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
-import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,9 +44,14 @@ export type GoldenReader = "official-editor" | "secret-editor" | "official-viewe
 
 export interface Seen {
   method: string;
+  /** The request's own target, as sent (path and query). */
+  url: string;
   path: string;
   query: URLSearchParams;
   authorization: string | undefined;
+  /** Every header the request carried (RM1b: a page test proves nothing the browser sent reaches the Conduit). */
+  headers: IncomingHttpHeaders;
+  rawHeaders: string[];
 }
 
 /** One answer of the route, as the golden holds it. */
@@ -52,8 +65,19 @@ export interface GoldenAnswer {
   writtenBy: string;
 }
 
+/** A Conduit that is not the route: what the next requests to a path are answered with, until it is cleared. */
+export interface Fault {
+  /** The path (exactly), or a pattern of it. */
+  path: string | RegExp;
+  /** The status: 200 when only a body is given. */
+  status?: number;
+  /** The body, as it is: `{"detail": "Internal Server Error"}` when only a status is given. */
+  body?: unknown;
+}
+
 export interface GoldenConduit {
   url: string;
+  fault: Fault | undefined;
   /** Each golden reader's bearer, as given. */
   tokens: Record<string, string>;
   /** Every request but the sign-in's own report. */
@@ -92,10 +116,13 @@ function filesOf(routeId: string): GoldenFile[] {
     });
 }
 
-/** One golden answer, by route, world, reader and query (`weeks=12`): for a test that reads what the route said, never through the page. */
-export function goldenOf(routeId: string, world: string, reader: string, query: string): GoldenAnswer {
+/**
+ * One golden answer, by route, world, reader and query (`weeks=12`), and by path where one golden asks more than one (RM1b): for a test
+ * that reads what the route said, never through the page.
+ */
+export function goldenOf(routeId: string, world: string, reader: string, query: string, path?: string): GoldenAnswer {
   const file = filesOf(routeId).find((f) => f.world === world && f.reader === reader);
-  const answer = file?.answers.find((a) => queryKey(a.query) === queryKey(new URLSearchParams(query)));
+  const answer = file?.answers.find((a) => queryKey(a.query) === queryKey(new URLSearchParams(query)) && (path === undefined || a.path === path));
   if (!file || !answer) throw new Error(`no golden for ${routeId} ${world}.${reader} ?${query}: write it with python -m scripts.page_goldens --write ${routeId}`);
   return { ...answer, writtenBy: file.written_by };
 }
@@ -105,15 +132,17 @@ const reply = (res: ServerResponse, status: number, body: unknown): void => {
   res.end(JSON.stringify(body));
 };
 
-export async function goldenConduit(routeId: string, tokens: Record<string, string>): Promise<GoldenConduit> {
+export async function goldenConduit(routeIds: string | string[], tokens: Record<string, string>): Promise<GoldenConduit> {
   const answers = new Map<string, Omit<GoldenAnswer, "writtenBy">>();
-  for (const file of filesOf(routeId)) {
+  for (const file of (typeof routeIds === "string" ? [routeIds] : routeIds).flatMap((routeId) => filesOf(routeId))) {
+    const routeId = file.route;
     if (tokens[file.reader] === undefined) throw new Error(`no bearer for the golden reader ${file.reader} (${routeId}/${file.world}.${file.reader}.json)`);
     for (const answer of file.answers) answers.set(keyOf(file.reader, answer.method, answer.path, answer.query), answer);
   }
   const readerOf = new Map(Object.entries(tokens).map(([reader, token]) => [token, reader]));
   const conduit: GoldenConduit = {
     url: "",
+    fault: undefined,
     tokens: { ...tokens },
     calls: [],
     misses: [],
@@ -125,7 +154,7 @@ export async function goldenConduit(routeId: string, tokens: Record<string, stri
     const target = new URL(req.url ?? "/", "http://conduit.test");
     const method = req.method ?? "GET";
     const header = req.headers["authorization"];
-    const seen: Seen = { method, path: target.pathname, query: target.searchParams, authorization: header };
+    const seen: Seen = { method, url: req.url ?? "/", path: target.pathname, query: target.searchParams, authorization: header, headers: req.headers, rawHeaders: req.rawHeaders };
     const reported = method === "POST" && target.pathname === "/v1/session-events";
     if (!reported) conduit.calls.push(seen);
     const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
@@ -135,6 +164,10 @@ export async function goldenConduit(routeId: string, tokens: Record<string, stri
       res.writeHead(204);
       res.end();
       return;
+    }
+    const fault = conduit.fault;
+    if (fault && (typeof fault.path === "string" ? fault.path === target.pathname : fault.path.test(target.pathname))) {
+      return reply(res, fault.status ?? 200, fault.body === undefined && fault.status !== undefined ? { detail: "Internal Server Error" } : fault.body);
     }
     const answer = answers.get(keyOf(reader, method, target.pathname, target.searchParams));
     if (!answer) {

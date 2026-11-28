@@ -1,0 +1,109 @@
+{
+  "answers": [
+    {
+      "body": [
+        {
+          "created_at": "2026-11-02T09:00:00Z",
+          "created_by": "analyst-official",
+          "dataset_ids": [
+            "harbour-extract"
+          ],
+          "datasets": [
+            "Harbour prison extract (synthetic)"
+          ],
+          "domains": [
+            "niem"
+          ],
+          "id": "case-wing",
+          "level": "viewer",
+          "name": "Wing review",
+          "tab_hidden": false
+        },
+        {
+          "created_at": "2026-11-02T09:00:00Z",
+          "created_by": "analyst-official",
+          "dataset_ids": [
+            "harbour-extract"
+          ],
+          "datasets": [
+            "Harbour prison extract (synthetic)"
+          ],
+          "domains": [
+            "niem"
+          ],
+          "id": "case-quiet",
+          "level": "viewer",
+          "name": "Quiet case",
+          "tab_hidden": false
+        },
+        {
+          "created_at": "2026-11-02T09:00:00Z",
+          "created_by": "analyst-official",
+          "dataset_ids": [
+            "harbour-extract"
+          ],
+          "datasets": [
+            "Harbour prison extract (synthetic)"
+          ],
+          "domains": [
+            "niem"
+          ],
+          "id": "case-words",
+          "level": "viewer",
+          "name": "Kinds and states",
+          "tab_hidden": false
+        },
+        {
+          "created_at": "2026-11-02T09:00:00Z",
+          "created_by": "analyst-official",
+          "dataset_ids": [
+            "harbour-extract"
+          ],
+          "datasets": [
+            "Harbour prison extract (synthetic)"
+          ],
+          "domains": [
+            "niem"
+          ],
+          "id": "case-many",
+          "level": "viewer",
+          "name": "Busy case",
+          "tab_hidden": false
+        },
+        {
+          "created_at": "2026-11-02T09:00:00Z",
+          "created_by": "analyst-official",
+          "dataset_ids": [
+            "harbour-extract"
+          ],
+          "datasets": [
+            "Harbour prison extract (synthetic)"
+          ],
+          "domains": [
+            "niem"
+          ],
+          "id": "case with / and ?",
+          "level": "viewer",
+          "name": "Harbour & <quay> case",
+          "tab_hidden": false
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case with / and ?": "viewer",
+    "case-many": "viewer",
+    "case-quiet": "viewer",
+    "case-wing": "viewer",
+    "case-words": "viewer"
+  },
+  "reader": "official-analyst",
+  "route": "case-list-route",
+  "world": "cases",
+  "written_by": "python -m scripts.page_goldens --write case-list-route"
+}
