@@ -17,12 +17,19 @@ the Default tree. This file holds the three in step:
 * the two FUNCTIONS rows left without their scenarios -> `test_the_function_rows_name_the_scenarios`
 * the three keyboard cases and their scripts-off twins (rule 13)
       -> `test_the_keyboard_cases_are_in_the_pages_runner`
+* the frame on the GOV.UK tree (slice GS0): each SF row runs on both trees and names both trees'
+  tests; Releases' rows stay the Default tree's; `/studio` is in the GOV.UK route list once; the
+  GOV.UK frame has its keyboard and scripts-off walks (rule 13)
+      -> `problems`' tree checks, `test_the_frame_s_own_route_is_listed_once`,
+         `test_the_govuk_frame_has_its_keyboard_and_scripts_off_walks`
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only,
 by path:
 `OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md`,
 `OspreyFlow_Build/tests/glass_trees/test_functions_yaml.py`, and under `OspreyFlow_Core`:
-`apps/pages/FUNCTIONS.yaml`, `apps/pages/test/default/studio-frame.test.ts`,
+`apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`,
+`apps/pages/test/default/studio-frame.test.ts`, `apps/pages/test/govuk/studio-frame.test.ts`,
+`apps/pages/test/govuk/keyboard/studio-frame.spec.ts`, `apps/pages/test/govuk/scripts-off/studio-frame.spec.ts`,
 `apps/pages/test/default/studio-releases.test.ts`, `apps/pages/keyboard/studio-releases.spec.ts`,
 and the React files a row cites (`apps/workspace/src/ingest/IngestStudio.tsx`,
 `studio/ReadinessStrip.tsx`, `studio/rightsGate.tsx`, `releases/ReleasesTab.tsx`,
@@ -46,6 +53,13 @@ CORE = BUILD.parent / "OspreyFlow_Core"
 SPEC = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = CORE / "apps" / "pages" / "FUNCTIONS.yaml"
 FUNCTIONS_TEST = BUILD / "tests" / "glass_trees" / "test_functions_yaml.py"
+ROUTES = CORE / "apps" / "pages" / "tree-govuk" / "routes.yaml"
+GOVUK_WALKS = {
+    "keyboard": CORE / "apps" / "pages" / "test" / "govuk" / "keyboard" / "studio-frame.spec.ts",
+    "scripts-off": CORE / "apps" / "pages" / "test" / "govuk" / "scripts-off" / "studio-frame.spec.ts",
+}
+#: The frame's own path, which the GOV.UK tree serves since slice GS0.
+PATH = "/studio"
 
 #: The three files a row's page test may be in, by the name a row cites.
 PAGE_TESTS = {
@@ -56,6 +70,7 @@ PAGE_TESTS = {
     / "test"
     / "default"
     / "studio-releases.test.ts",
+    "govuk/studio-frame.test.ts": CORE / "apps" / "pages" / "test" / "govuk" / "studio-frame.test.ts",
     "keyboard/studio-releases.spec.ts": CORE
     / "apps"
     / "pages"
@@ -101,6 +116,13 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the three keyboard cases": ("SK1", "SK2", "SK3"),
     "the same three with scripts off": ("SO1", "SO2", "SO3"),
 }
+
+#: The trees a row may run on, and which page tests each needs: a row's Tree cell names one of these, and its Page test
+#: cell names a test of the row's id in a file of each of its trees. The frame's rows (SF) run on both trees since slice
+#: GS0; the others stay the Default tree's until their GOV.UK pages.
+TREES = {"Default": ("Default",), "Default, GOV.UK": ("Default", "GOV.UK")}
+GOVUK_TESTS = {"govuk/studio-frame.test.ts"}
+BOTH_TREES = ("SF",)
 
 #: A row that is a duty of the page with no counterpart in the React screen says so, with a
 #: reason; no other row may.
@@ -164,18 +186,23 @@ def problems(
     titled = {name: titles_in(text) for name, text in page_tests.items()}
     for sid, cells in rows.items():
         _, behaviour, source, page, tree = cells
-        if tree != "Default":
-            found.append(f"{sid} runs on {tree!r}, not on the Default tree")
+        want_tree = "Default, GOV.UK" if sid.startswith(BOTH_TREES) else "Default"
+        if tree != want_tree:
+            found.append(f"{sid} runs on {tree!r}, not on {want_tree!r}")
         if not behaviour:
             found.append(f"{sid} says nothing of the behaviour")
-        # (b) the page's test
-        name = page.strip("` ")
-        if name not in page_tests:
-            found.append(
-                f"{sid} names the page test {name!r}, which is not one of {sorted(page_tests)}"
-            )
-        elif sid not in titled[name]:
-            found.append(f"{sid} names {name}, which has no test titled {sid}")
+        # (b) the page's tests: one in a file of each tree the row runs on
+        names = [part.strip("` ") for part in page.split(",") if part.strip("` ")]
+        for name in names:
+            if name not in page_tests:
+                found.append(
+                    f"{sid} names the page test {name!r}, which is not one of {sorted(page_tests)}"
+                )
+            elif sid not in titled[name]:
+                found.append(f"{sid} names {name}, which has no test titled {sid}")
+        for each in TREES.get(tree, ()):
+            if not any((name in GOVUK_TESTS) == (each == "GOV.UK") for name in names):
+                found.append(f"{sid} runs on the {each} tree and names no page test of it")
         # (a) the React source
         if source.startswith(NONE_PREFIX):
             if sid not in PAGE_ONLY:
@@ -199,9 +226,12 @@ def problems(
     for name, ids in titled.items():
         for orphan in sorted(ids - set(rows)):
             found.append(f"{name} has a test for {orphan}, which is no scenario of spec/08")
-    for sid in rows:
+    for sid, cells in rows.items():
         if not any(sid in ids for ids in titled.values()):
             found.append(f"{sid} has no page test")
+        for name in GOVUK_TESTS:
+            if sid in titled.get(name, set()) and name not in cells[3]:
+                found.append(f"{name} has a test for {sid}, whose row does not name it")
     for line, ids in BRIEF.items():
         for sid in ids:
             if sid not in rows:
@@ -303,6 +333,34 @@ def test_the_function_rows_name_the_scenarios() -> None:
     assert '"studio-frame"' not in listed and '"studio-releases"' not in listed
 
 
+def inputs() -> dict[str, list[str]]:
+    """What the frame's route check reads: the GOV.UK tree's route list."""
+    return {"routes": yaml.safe_load(read(ROUTES))["routes"]}
+
+
+def route_problems(data: dict[str, list[str]]) -> list[str]:
+    """The frame's own path is in the GOV.UK route list, once (it pins no other path: test_route_pins.py)."""
+    n = data["routes"].count(PATH)
+    return [] if n == 1 else [f"{PATH} is listed {n} times in tree-govuk/routes.yaml, not once"]
+
+
+def test_the_frame_s_own_route_is_listed_once() -> None:
+    assert route_problems(inputs()) == []
+    assert route_problems({"routes": [r for r in inputs()["routes"] if r != PATH]})
+    assert route_problems({"routes": [*inputs()["routes"], PATH]})
+
+
+def test_the_govuk_frame_has_its_keyboard_and_scripts_off_walks() -> None:
+    """Rule 13: on the GOV.UK tree, Tab reaches the switch, the help, the reminder and each place, Enter on Switch
+    dataset switches and Enter on a place follows it, with scripts and without."""
+    for kind, path in GOVUK_WALKS.items():
+        text = read(path)
+        for needle in ('OSPREY_PAGES_TREE: "govuk"', "keyboard.press(\"Enter\")", "Switch dataset", "tabOrder("):
+            assert needle in text, f"the GOV.UK frame's {kind} walk never says {needle!r}"
+    assert "javaScriptEnabled: false" in read(GOVUK_WALKS["scripts-off"])
+    assert "javaScriptEnabled: false" not in read(GOVUK_WALKS["keyboard"])
+
+
 def test_the_keyboard_cases_are_in_the_pages_runner() -> None:
     """Rule 13: each Releases action has a case that proves it end to end on the page, with
     scripts and without."""
@@ -373,9 +431,33 @@ def test_a_line_of_the_brief_with_no_scenario_is_caught() -> None:
 
 def test_a_row_on_another_tree_is_caught() -> None:
     spec, tests, react, functions = planted()
-    changed = re.sub(r"(\| SF1 \|[^\n]*\|) Default \|", r"\1 GOV.UK |", spec)
+    changed = re.sub(r"(\| SR1 \|[^\n]*\|) Default \|", r"\1 GOV.UK |", spec)
     assert changed != spec
-    assert any("SF1 runs on 'GOV.UK'" in p for p in problems(changed, tests, react, functions))
+    assert any("SR1 runs on 'GOV.UK'" in p for p in problems(changed, tests, react, functions))
+
+
+def test_a_frame_row_back_on_the_default_tree_alone_is_caught() -> None:
+    """GS0: the frame's rows run on both trees; one put back to the Default tree alone is a page left unbuilt."""
+    spec, tests, react, functions = planted()
+    changed = re.sub(r"(\| SF6 \|[^\n]*\|) Default, GOV\.UK \|", r"\1 Default |", spec)
+    assert changed != spec
+    assert any("SF6 runs on 'Default', not on 'Default, GOV.UK'" in p
+               for p in problems(changed, tests, react, functions))
+
+
+def test_a_frame_row_that_names_no_govuk_test_is_caught() -> None:
+    spec, tests, react, functions = planted()
+    changed = re.sub(r"(\| SF3 \|[^\n]*\| `studio-frame\.test\.ts`), `govuk/studio-frame\.test\.ts`", r"\1", spec)
+    assert changed != spec
+    found = problems(changed, tests, react, functions)
+    assert any("SF3 runs on the GOV.UK tree and names no page test of it" in p for p in found), found
+
+
+def test_a_govuk_test_with_its_case_removed_is_caught() -> None:
+    spec, tests, react, functions = planted()
+    tests["govuk/studio-frame.test.ts"] = re.sub(r'it\(\s*"SF8: ', 'it("dropped: ', tests["govuk/studio-frame.test.ts"])
+    found = problems(spec, tests, react, functions)
+    assert any("SF8 names govuk/studio-frame.test.ts, which has no test titled SF8" in p for p in found), found
 
 
 def test_a_row_may_claim_no_react_behaviour_only_where_the_page_alone_has_the_duty() -> None:
