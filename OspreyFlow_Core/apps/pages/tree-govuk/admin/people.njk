@@ -1,11 +1,11 @@
-{#- Admin › People (slice AD3a; scenario AP): the people the Conduit lists, read-only, drawn on the server and complete without a script.
+{#- Admin › People (slice AD3a; scenarios AP and AX): the people the Conduit lists, read-only, drawn on the server and complete without a script.
     A table with a caption, column headers (th, scope col) and a row header for each person (th, scope row); a person's roles and
     state are lists of words. Nothing here is a form, a button or a control, and nothing counts: the page draws what it is given.
     The words are `server/views/adminPeopleWords.ts`'s. The two links are the page's only actions: Help, which says what each role
-    and right lets a person do, and the way back. -#}
-{% extends "layout.njk" %}
-{% block content %}
-<h1>{{ words.title }}</h1>
+    and right lets a person do, and the way back. Since slice AD3c it is the People section of the Admin page, drawn inside the Admin frame
+    (`admin/frame.njk`), which draws the heading and the side navigation. -#}
+{% extends "admin/frame.njk" %}
+{% block section %}
 {% if view.kind == "table" %}
 <p>{{ words.lede }}</p>
 <table class="table">
