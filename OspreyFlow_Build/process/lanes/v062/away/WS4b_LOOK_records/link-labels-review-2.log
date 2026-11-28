@@ -1,0 +1,21 @@
+== link-labels-review-2 at 7c87b3a5c (changed files outside the records: 6), start 04:36:36, load 2.45 2.82 3.22
+   other test processes before the run: 3
+time="2026-11-27T04:36:36Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T04:36:36Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 8 tests using 1 worker
+
+[1/8] keyboard/export-links.spec.ts:81:1 › the exported picture holds every link the canvas draws
+[2/8] keyboard/export-links.spec.ts:93:1 › the exported picture draws each node as the canvas does, with its label
+[3/8] keyboard/export-links.spec.ts:109:1 › the exported picture holds the links between communities the canvas draws
+[4/8] keyboard/link-labels.spec.ts:84:1 › the links of the node under the pointer are labelled beside their lines, below them, and no other link is
+[5/8] keyboard/link-labels.spec.ts:103:1 › the selected link is labelled beside its line, and no other link is
+[6/8] keyboard/link-labels.spec.ts:115:1 › the exported picture holds the selected link's label, beside its line
+[7/8] keyboard/link-labels.spec.ts:182:1 › a link's label is written in the theme's primary text
+[8/8] keyboard/link-labels.spec.ts:190:1 › the selected link's label sits further from its thicker line, by half the difference in size, as Sigma 3 placed it
+keyboard/link-labels.spec.ts:190:1 › the selected link's label sits further from its thicker line, by half the difference in size, as Sigma 3 placed it
+link-labels: the label's mean distance from its line, hovered 10.786 px, selected 12.254 px
+
+  8 passed (41.9s)
+time="2026-11-27T04:37:19Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 04:37:19, load 3.15 2.95 3.24

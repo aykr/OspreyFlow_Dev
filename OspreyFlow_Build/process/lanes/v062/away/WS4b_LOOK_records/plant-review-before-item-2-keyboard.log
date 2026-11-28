@@ -1,0 +1,133 @@
+== plant-review-before-item-2-keyboard at 5419a8561 (changed files outside the records: 2), start 04:39:06, load 4.17 3.40 3.37
+   other test processes before the run: 3
+time="2026-11-27T04:39:06Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T04:39:06Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 5 tests using 1 worker
+
+[1/5] keyboard/link-labels.spec.ts:84:1 › the links of the node under the pointer are labelled beside their lines, below them, and no other link is
+  1) keyboard/link-labels.spec.ts:84:1 › the links of the node under the pointer are labelled beside their lines, below them, and no other link is 
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.evaluate: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for locator('[data-canvas-layer="link-labels"]')
+
+
+      60 | /** Every inked pixel on the layer. */
+      61 | async function allInk(page: Page): Promise<number> {
+    > 62 |   return page.locator('[data-canvas-layer="link-labels"]').evaluate((element) => {
+         |                                                            ^
+      63 |     const canvas = element as HTMLCanvasElement;
+      64 |     const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+      65 |     let n = 0;
+        at allInk (/home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:62:60)
+        at /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:87:16
+
+    Error Context: test-results/link-labels-the-links-of-t-bd9bf-w-them-and-no-other-link-is/error-context.md
+
+
+[2/5] keyboard/link-labels.spec.ts:103:1 › the selected link is labelled beside its line, and no other link is
+  2) keyboard/link-labels.spec.ts:103:1 › the selected link is labelled beside its line, and no other link is 
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.evaluate: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for locator('[data-canvas-layer="link-labels"]')
+
+
+      51 | /** How many of `points` the link-label layer has inked (at least half opaque). */
+      52 | async function layerInk(page: Page, points: At[]): Promise<number> {
+    > 53 |   return page.locator('[data-canvas-layer="link-labels"]').evaluate((element, pts) => {
+         |                                                            ^
+      54 |     const canvas = element as HTMLCanvasElement;
+      55 |     const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+      56 |     return pts.filter((p) => p.x >= 0 && p.y >= 0 && p.x < canvas.width && p.y < canvas.height && data[(p.y * canvas.width + p.x) * 4 + 3]! >= 128).length;
+        at layerInk (/home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:53:60)
+        at inkBeside (/home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:74:30)
+        at /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:106:21
+
+    Error Context: test-results/link-labels-the-selected-l-5aa64-s-line-and-no-other-link-is/error-context.md
+
+
+[3/5] keyboard/link-labels.spec.ts:115:1 › the exported picture holds the selected link's label, beside its line
+  3) keyboard/link-labels.spec.ts:115:1 › the exported picture holds the selected link's label, beside its line 
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.evaluate: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for locator('[data-canvas-layer="link-labels"]')
+
+
+      51 | /** How many of `points` the link-label layer has inked (at least half opaque). */
+      52 | async function layerInk(page: Page, points: At[]): Promise<number> {
+    > 53 |   return page.locator('[data-canvas-layer="link-labels"]').evaluate((element, pts) => {
+         |                                                            ^
+      54 |     const canvas = element as HTMLCanvasElement;
+      55 |     const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+      56 |     return pts.filter((p) => p.x >= 0 && p.y >= 0 && p.x < canvas.width && p.y < canvas.height && data[(p.y * canvas.width + p.x) * 4 + 3]! >= 128).length;
+        at layerInk (/home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:53:60)
+        at /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:133:26
+
+    Error Context: test-results/link-labels-the-exported-p-a927a-ink-s-label-beside-its-line/error-context.md
+
+
+[4/5] keyboard/link-labels.spec.ts:182:1 › a link's label is written in the theme's primary text
+  4) keyboard/link-labels.spec.ts:182:1 › a link's label is written in the theme's primary text ────
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.evaluate: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for locator('[data-canvas-layer="link-labels"]')
+
+
+      138 | /** The colours of the layer's wholly opaque pixels among `points` (a glyph's inside), as "#rrggbb". */
+      139 | async function solidColours(page: Page, points: At[]): Promise<string[]> {
+    > 140 |   return page.locator('[data-canvas-layer="link-labels"]').evaluate((element, pts) => {
+          |                                                            ^
+      141 |     const canvas = element as HTMLCanvasElement;
+      142 |     const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+      143 |     const seen = new Set<string>();
+        at solidColours (/home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:140:60)
+        at /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:186:25
+
+    Error Context: test-results/link-labels-a-link-s-label-48e97-in-the-theme-s-primary-text/error-context.md
+
+
+[5/5] keyboard/link-labels.spec.ts:190:1 › the selected link's label sits further from its thicker line, by half the difference in size, as Sigma 3 placed it
+  5) keyboard/link-labels.spec.ts:190:1 › the selected link's label sits further from its thicker line, by half the difference in size, as Sigma 3 placed it 
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.evaluate: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for locator('[data-canvas-layer="link-labels"]')
+
+
+      156 |   const uy = (b.y - a.y) / length;
+      157 |   const [nx, ny] = ux >= 0 ? [-uy, ux] : [uy, -ux];
+    > 158 |   return page.locator('[data-canvas-layer="link-labels"]').evaluate(
+          |                                                            ^
+      159 |     (element, g) => {
+      160 |       const canvas = element as HTMLCanvasElement;
+      161 |       const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+        at inkDistance (/home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:158:60)
+        at /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:198:27
+
+    Error Context: test-results/link-labels-the-selected-l-308f0-n-size-as-Sigma-3-placed-it/error-context.md
+
+
+  5 failed
+    keyboard/link-labels.spec.ts:84:1 › the links of the node under the pointer are labelled beside their lines, below them, and no other link is 
+    keyboard/link-labels.spec.ts:103:1 › the selected link is labelled beside its line, and no other link is 
+    keyboard/link-labels.spec.ts:115:1 › the exported picture holds the selected link's label, beside its line 
+    keyboard/link-labels.spec.ts:182:1 › a link's label is written in the theme's primary text ─────
+    keyboard/link-labels.spec.ts:190:1 › the selected link's label sits further from its thicker line, by half the difference in size, as Sigma 3 placed it 
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.aLPLJ5/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.aLPLJ5/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.aLPLJ5/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.aLPLJ5/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.aLPLJ5/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=23 sh -c cd apps/workspace && npx playwright test --config keyboard/playwright.config.ts --workers=1 --reporter=line link-labels.spec.ts] exited: exit status 1
+time="2026-11-27T04:44:12Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 04:44:12, load 2.61 2.89 3.15

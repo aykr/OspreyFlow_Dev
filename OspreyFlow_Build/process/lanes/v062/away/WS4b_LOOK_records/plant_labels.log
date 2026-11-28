@@ -1,0 +1,69 @@
+== plant sigma-4-labels-no-layer: src/canvas/sigmaSettings.ts e480ab62dc86780f717d52f081a1dc4e -> 647bdcafab3a94634f20f9084bcf75ed; src/canvas/GlassCanvas.tsx 9ecd71f1f2dcfc48e12dd40ba8cb6f5e -> bb9b9372836c167eaaff1d46cb5995d3
+== labels plant-sigma-4-labels-no-layer at 0798b4688 (changed files outside the records, the probe included: 3), start 03:43:50, load 0.53 0.44 1.24, other test processes 0
+exit 1 end 03:44:03
+ws4b-look labels {"scene":"hover","link_label_layers":0,"mine_pixels":0,"sigma3_pixels":892,"area_pixels":1880,"differing_by_more_than_16":924,"differing_at_all":1029,"share_of_scene":0.0017111111111111112,"tolerance_share":0.0001,"within":false,"where":[[478,282],[477,283],[478,283],[179,286],[180,286],[179,287],[180,287],[496,287],[497,287],[178,288],[179,288],[180,288],[184,288],[185,288],[186,
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+ws4b-look labels {"scene":"selected-link","link_label_layers":0,"mine_pixels":0,"sigma3_pixels":468,"area_pixels":1036,"differing_by_more_than_16":474,"differing_at_all":531,"share_of_scene":0.0008777777777777778,"tolerance_share":0.0001,"within":false,"where":[[514,257],[515,257],[516,257],[517,257],[518,257],[519,257],[520,257],[521,257],[522,257],[515,260],[516,262],[517,265],[532,279],[523,280
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+  2 failed
+   src/canvas/sigmaSettings.ts restored by md5: True
+   src/canvas/GlassCanvas.tsx restored by md5: True
+== plant no-layer: src/canvas/GlassCanvas.tsx 9ecd71f1f2dcfc48e12dd40ba8cb6f5e -> bb9b9372836c167eaaff1d46cb5995d3
+== labels plant-no-layer at 0798b4688 (changed files outside the records, the probe included: 2), start 03:44:03, load 0.55 0.45 1.23, other test processes 0
+exit 1 end 03:44:16
+ws4b-look labels {"scene":"hover","link_label_layers":0,"mine_pixels":0,"sigma3_pixels":889,"area_pixels":1853,"differing_by_more_than_16":911,"differing_at_all":1015,"share_of_scene":0.001687037037037037,"tolerance_share":0.0001,"within":false,"where":[[179,286],[180,286],[179,287],[180,287],[496,287],[497,287],[178,288],[179,288],[180,288],[184,288],[185,288],[186,288],[496,288],[497,288],[498,2
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+ws4b-look labels {"scene":"selected-link","link_label_layers":0,"mine_pixels":0,"sigma3_pixels":467,"area_pixels":1027,"differing_by_more_than_16":469,"differing_at_all":525,"share_of_scene":0.0008685185185185185,"tolerance_share":0.0001,"within":false,"where":[[514,257],[515,257],[516,257],[517,257],[518,257],[519,257],[520,257],[521,257],[522,257],[515,260],[516,262],[517,265],[532,279],[523,280
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+  2 failed
+   src/canvas/GlassCanvas.tsx restored by md5: True
+== plant sigma-4-labels-as-well: src/canvas/sigmaSettings.ts e480ab62dc86780f717d52f081a1dc4e -> 647bdcafab3a94634f20f9084bcf75ed
+== labels plant-sigma-4-labels-as-well at 0798b4688 (changed files outside the records, the probe included: 2), start 03:44:16, load 0.84 0.53 1.24, other test processes 0
+exit 0 end 03:44:29
+ws4b-look labels {"scene":"hover","link_label_layers":1,"mine_pixels":1017,"sigma3_pixels":892,"area_pixels":1976,"differing_by_more_than_16":13,"differing_at_all":14,"share_of_scene":0.000024074074074074074,"tolerance_share":0.0001,"within":true,"where":[[478,282],[477,283],[478,283],[441,297],[442,297],[440,298],[441,298],[442,298],[403,312],[404,312],[402,313],[403,313],[404,313]],"ends":{"c0":
+ws4b-look labels {"scene":"selected-link","link_label_layers":1,"mine_pixels":498,"sigma3_pixels":468,"area_pixels":1068,"differing_by_more_than_16":27,"differing_at_all":33,"share_of_scene":0.00005,"tolerance_share":0.0001,"within":true,"where":[[514,257],[515,257],[516,257],[517,257],[518,257],[519,257],[520,257],[521,257],[522,257],[515,260],[516,262],[517,265],[532,279],[523,280],[531,280],[53
+  2 passed (11.6s)
+   src/canvas/sigmaSettings.ts restored by md5: True
+== plant on-the-line: src/canvas/linkLabelLayer.ts cfa83284668132a0c8002792596d2840 -> 43e0c1a4daaf0aa8dbcb1b38c891149e
+== labels plant-on-the-line at 0798b4688 (changed files outside the records, the probe included: 2), start 03:44:29, load 0.71 0.51 1.23, other test processes 0
+exit 1 end 03:44:42
+ws4b-look labels {"scene":"hover","link_label_layers":1,"mine_pixels":1016,"sigma3_pixels":889,"area_pixels":3764,"differing_by_more_than_16":1957,"differing_at_all":2194,"share_of_scene":0.0036240740740740743,"tolerance_share":0.0001,"within":false,"where":[[183,276],[184,276],[493,276],[183,277],[184,277],[492,277],[493,277],[183,278],[184,278],[188,278],[189,278],[190,278],[492,278],[493,278],[
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+ws4b-look labels {"scene":"selected-link","link_label_layers":1,"mine_pixels":489,"sigma3_pixels":467,"area_pixels":1956,"differing_by_more_than_16":998,"differing_at_all":1249,"share_of_scene":0.0018481481481481482,"tolerance_share":0.0001,"within":false,"where":[[514,257],[515,257],[516,257],[517,257],[518,257],[519,257],[520,257],[521,257],[522,257],[515,260],[516,262],[517,265],[493,276],[492,
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+  2 failed
+   src/canvas/linkLabelLayer.ts restored by md5: True
+== plant line-size-not-given: src/canvas/GlassCanvas.tsx 9ecd71f1f2dcfc48e12dd40ba8cb6f5e -> 1bbdb7a25c678c826671133d6043d031
+== labels plant-line-size-not-given at 0798b4688 (changed files outside the records, the probe included: 2), start 03:44:42, load 0.63 0.50 1.21, other test processes 0
+exit 1 end 03:44:55
+ws4b-look labels {"scene":"hover","link_label_layers":1,"mine_pixels":1027,"sigma3_pixels":889,"area_pixels":2135,"differing_by_more_than_16":998,"differing_at_all":1259,"share_of_scene":0.0018481481481481482,"tolerance_share":0.0001,"within":false,"where":[[180,285],[181,285],[180,286],[181,286],[496,286],[497,286],[179,287],[180,287],[185,287],[186,287],[497,287],[178,288],[180,288],[182,288],[1
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+ws4b-look labels {"scene":"selected-link","link_label_layers":1,"mine_pixels":497,"sigma3_pixels":467,"area_pixels":1292,"differing_by_more_than_16":667,"differing_at_all":775,"share_of_scene":0.001235185185185185,"tolerance_share":0.0001,"within":false,"where":[[514,257],[515,257],[516,257],[517,257],[518,257],[519,257],[520,257],[521,257],[522,257],[515,260],[516,262],[517,265],[532,279],[523,28
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+  2 failed
+   src/canvas/GlassCanvas.tsx restored by md5: True
+== plant size-12: src/canvas/linkLabelLayer.ts cfa83284668132a0c8002792596d2840 -> 8e9772e6b6f5a2b70bc1064fdc235cbf
+== labels plant-size-12 at 0798b4688 (changed files outside the records, the probe included: 2), start 03:44:55, load 1.81 0.75 1.29, other test processes 0
+exit 1 end 03:45:08
+ws4b-look labels {"scene":"hover","link_label_layers":1,"mine_pixels":825,"sigma3_pixels":889,"area_pixels":2177,"differing_by_more_than_16":1249,"differing_at_all":1421,"share_of_scene":0.002312962962962963,"tolerance_share":0.0001,"within":false,"where":[[179,286],[180,286],[179,287],[180,287],[496,287],[497,287],[178,288],[179,288],[180,288],[184,288],[185,288],[187,288],[496,288],[497,288],[49
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+ws4b-look labels {"scene":"selected-link","link_label_layers":1,"mine_pixels":394,"sigma3_pixels":467,"area_pixels":1177,"differing_by_more_than_16":620,"differing_at_all":697,"share_of_scene":0.0011481481481481481,"tolerance_share":0.0001,"within":false,"where":[[514,257],[515,257],[516,257],[517,257],[518,257],[519,257],[520,257],[521,257],[522,257],[515,260],[516,262],[517,265],[532,279],[523,2
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+  2 failed
+   src/canvas/linkLabelLayer.ts restored by md5: True
+== plant secondary-text: src/canvas/GlassCanvas.tsx 9ecd71f1f2dcfc48e12dd40ba8cb6f5e -> ca4673c5d56bbea85d05761485f80b7d
+== labels plant-secondary-text at 0798b4688 (changed files outside the records, the probe included: 2), start 03:45:08, load 1.71 0.78 1.29, other test processes 0
+exit 1 end 03:45:21
+ws4b-look labels {"scene":"hover","link_label_layers":1,"mine_pixels":1000,"sigma3_pixels":889,"area_pixels":1942,"differing_by_more_than_16":714,"differing_at_all":1017,"share_of_scene":0.0013222222222222222,"tolerance_share":0.0001,"within":false,"where":[[179,286],[180,286],[179,287],[180,287],[496,287],[497,287],[178,288],[179,288],[185,288],[496,288],[497,288],[178,289],[179,289],[182,289],[1
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+ws4b-look labels {"scene":"selected-link","link_label_layers":1,"mine_pixels":489,"sigma3_pixels":467,"area_pixels":1056,"differing_by_more_than_16":360,"differing_at_all":525,"share_of_scene":0.0006666666666666666,"tolerance_share":0.0001,"within":false,"where":[[514,257],[515,257],[516,257],[517,257],[518,257],[519,257],[520,257],[521,257],[522,257],[515,260],[516,262],[517,265],[532,279],[523,2
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+  2 failed
+   src/canvas/GlassCanvas.tsx restored by md5: True
+== plant hovered-not-kept: src/canvas/linkLabelLayer.ts cfa83284668132a0c8002792596d2840 -> afa92915cb37ad4d9d13e724123770f0
+== labels plant-hovered-not-kept at 0798b4688 (changed files outside the records, the probe included: 2), start 03:45:21, load 1.62 0.81 1.29, other test processes 0
+exit 0 end 03:45:33
+ws4b-look labels {"scene":"hover","link_label_layers":1,"mine_pixels":1017,"sigma3_pixels":889,"area_pixels":1949,"differing_by_more_than_16":0,"differing_at_all":0,"share_of_scene":0,"tolerance_share":0.0001,"within":true,"where":[],"ends":{"c0":{"x":119.99999284744263,"y":255.9999990463257},"c1":{"x":339.99999761581427,"y":344.0000009536743},"c2":{"x":560.0000023841858,"y":255.9999990463257},"c3
+ws4b-look labels {"scene":"selected-link","link_label_layers":1,"mine_pixels":498,"sigma3_pixels":467,"area_pixels":1059,"differing_by_more_than_16":22,"differing_at_all":27,"share_of_scene":0.00004074074074074074,"tolerance_share":0.0001,"within":true,"where":[[514,257],[515,257],[516,257],[517,257],[518,257],[519,257],[520,257],[521,257],[522,257],[515,260],[516,262],[517,265],[532,279],[523,280
+  2 passed (11.5s)
+   src/canvas/linkLabelLayer.ts restored by md5: True

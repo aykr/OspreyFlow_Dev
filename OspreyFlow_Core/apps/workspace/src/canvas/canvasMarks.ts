@@ -13,7 +13,8 @@
 //   data-canvas-layer   on each layer the renderer draws on. On Sigma 4 (slice WS4b): "stage", the one WebGL canvas
 //                       that draws links, nodes, labels and the hover box together (Sigma 3 drew each on a canvas of
 //                       its own: "links", "link-labels", "nodes", "labels", "hovers", "hover-nodes"); "pointer", the
-//                       layer that takes the pointer; and the canvas's own "community-links" (ADR-119).
+//                       layer that takes the pointer; and the canvas's own "community-links" (ADR-119) and
+//                       "link-labels" (each link's label written beside its line as Sigma 3 wrote it: D281, WS4b-look).
 //
 // `canvasMarks.test.ts` holds both states and their taking off, without a browser. The developer repository's
 // `tests/glass_trees/test_no_sigma_class_names_in_the_workspace.py` fails on any `sigma-` class name left in the
@@ -30,6 +31,7 @@ const LAYER_NAMES: Readonly<Record<string, string>> = {
   stage: "stage",
   mouse: "pointer",
   communityLinks: "community-links",
+  linkLabels: "link-labels",
 };
 
 /** Names every layer the renderer draws on now: its stage, its pointer layer, and each of `extra` (the layers the

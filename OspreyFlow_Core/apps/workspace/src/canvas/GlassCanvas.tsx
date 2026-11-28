@@ -101,6 +101,7 @@ import {
   type NodeProgramName,
 } from "./sigmaPrimitives";
 import { GLASS_SIGMA_SETTINGS } from "./sigmaSettings";
+import { attachLinkLabelLayer } from "./linkLabelLayer";
 import { drawnText, glassLabelStyles, labelFontFor, labelSides } from "./labelStyle";
 import { markRenderer } from "./canvasMarks";
 import {
@@ -124,7 +125,7 @@ import type {
   Path as GraphPath,
   StrengthLegend,
 } from "../../../../packages/schemas/generated";
-import { captureChartImage } from "../export/chartExport";
+import { captureChartImage, type CanvasDrawing } from "../export/chartExport";
 import { pointInPolygon } from "../map/geometry";
 import type {
   OntologyRegistry,
@@ -552,6 +553,9 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
       WorkingSetNodeAttributes,
       WorkingSetEdgeAttributes
     > | null>(null);
+    /** What the export draws with besides the renderer (`captureChartImage`): the reducers the renderer was made with,
+     * which `@sigma/export-image` 4 does not carry over (D281, item 1). */
+    const canvasDrawingRef = useRef<CanvasDrawing<WorkingSetNodeAttributes, WorkingSetEdgeAttributes> | null>(null);
     const [selected, setSelected] = useState<Set<string>>(
       () => new Set((initialSelectedNodeIds ?? []).filter((id) => graph.hasNode(id))),
     );
@@ -1703,6 +1707,8 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           canvasWidth: currentSigma.getDimensions().width,
         });
       };
+      // The reducers are kept as they are given (each assignment below), so the export draws with them too.
+      const drawing: Partial<CanvasDrawing<WorkingSetNodeAttributes, WorkingSetEdgeAttributes>> = {};
       const sigma = new Sigma<
         WorkingSetNodeAttributes,
         WorkingSetEdgeAttributes
@@ -1716,7 +1722,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           nodes: [DEFAULT_STYLES.nodes, glassLabelStyles(activePalette).nodes],
           edges: [DEFAULT_STYLES.edges, glassLabelStyles(activePalette).edges],
         },
-        nodeReducer: (nodeId, data, attrs) => {
+        nodeReducer: (drawing.nodeReducer = (nodeId, data, attrs) => {
           if (linksOnlyRef.current) {
             return { ...data, size: 0.01, labelVisibility: "hidden" as const, backdropVisibility: "hidden" as const };
           }
@@ -1775,8 +1781,8 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           // small to see, so a link from outside still reaches the group.
           if (folded.hidden.has(nodeId)) return { ...drawn, size: 0.1, label: "" };
           return drawn;
-        },
-        edgeReducer: (edgeId, data, raw) => {
+        }),
+        edgeReducer: (drawing.edgeReducer = (edgeId, data, raw) => {
           const ratio = currentSigma?.getCamera().ratio ?? 1;
           // ADR-119: a link standing in a link between communities is not drawn, and nothing else
           // about how it looks is worked out (a large working set has a quarter of a million).
@@ -1838,6 +1844,9 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
                   label: caption(),
                 }
               : {}),
+            // The size the canvas gives the link, as Sigma 3 was given it (the programs below are given twice it): its
+            // label is written beside the line by half of it (`linkLabelLayer.ts`, D281 item 2).
+            lineSize: isSelected ? Math.max(attrs.size * 2, 4) : faint ? Math.min(attrs.size, 0.5) : attrs.size,
             ...displayForEdgeProgram(
               edgeProgramFor(
                 raw.data.type,
@@ -1853,14 +1862,27 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
               isSelected ? Math.max(attrs.size * 2, 4) : faint ? Math.min(attrs.size, 0.5) : attrs.size,
             ),
           };
-        },
+        }),
         // Sigma 4 reads its settings here and ignores them at the top level of the options without a word (GG2a's
         // finding): `keyboard/sigma-settings.spec.ts` reads each one back from the live renderer (WS4b, draft question 5).
         settings: GLASS_SIGMA_SETTINGS,
       });
       currentSigma = sigma;
       sigmaRef.current = sigma;
-      const detachCommunityLinks = attachCommunityLinkLayer(sigma as never, () => ({
+      // A link's label, written beside its line as Sigma 3 wrote it (D281 item 2): Sigma 4's own are off.
+      const linkLabels = attachLinkLabelLayer(sigma, () => activePalette().textPrimary);
+      canvasDrawingRef.current = {
+        nodeReducer: drawing.nodeReducer!,
+        edgeReducer: drawing.edgeReducer!,
+        // The canvas's own layers over the stage, in the order the page stacks them: each `createCanvas` "after the
+        // stage" goes straight after it, so the links between communities (made below, after the link labels) sit
+        // under the link labels, and are drawn first.
+        drawOver: (context, renderer) => {
+          communityLinkLayer.drawFor(context, renderer as never);
+          linkLabels.drawFor(context, renderer);
+        },
+      };
+      const communityLinkLayer = attachCommunityLinkLayer(sigma as never, () => ({
         active: drawsCommunityLinks(zoomBandForRatio(sigma.getCamera().ratio), graph.size),
         ...communityLinksRef.current,
       }));
@@ -2115,11 +2137,13 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         modifierListenersRef.current = null;
         resizeObserverRef.current?.disconnect();
         resizeObserverRef.current = null;
-        detachCommunityLinks();
+        communityLinkLayer.detach();
+        linkLabels.detach();
         unmarkRenderer();
         sides.dispose();
         sigma.kill();
         sigmaRef.current = null;
+        canvasDrawingRef.current = null;
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [graph]);
@@ -2246,7 +2270,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
               new Error("exportImage: no Sigma instance mounted"),
             );
           }
-          return captureChartImage(sigma, mark);
+          return captureChartImage(sigma, mark, canvasDrawingRef.current ?? undefined);
         },
       }),
       [graph, onSelectionChange],

@@ -1,0 +1,9 @@
+== lint at b121e61fc, changed files outside the records 1, start 04:46:11, load 3.41 3.08 3.19, other test processes 0
+time="2026-11-27T04:46:11Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T04:46:11Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+> ospreyflow@0.0.0 lint
+> eslint .
+
+time="2026-11-27T04:46:24Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 04:46:24

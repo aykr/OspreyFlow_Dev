@@ -1,0 +1,81 @@
+== plant-units-not-redrawn-after-render at e4afe7f76 (changed files outside the records: 1), start 03:48:53, load 0.89 0.69 1.13
+   other test processes before the run: 3
+time="2026-11-27T03:48:53Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T03:48:53Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 3 tests using 1 worker
+
+[1/3] keyboard/link-labels.spec.ts:83:1 › the links of the node under the pointer are labelled beside their lines, below them, and no other link is
+  1) keyboard/link-labels.spec.ts:83:1 › the links of the node under the pointer are labelled beside their lines, below them, and no other link is 
+
+    Error: c1's link to c0, below its line
+
+    expect(received).toBeGreaterThan(expected)
+
+    Expected: > 40
+    Received:   0
+
+      88 |   await settle(page);
+      89 |   const ink = await inkBeside(page, at);
+    > 90 |   expect(ink["c-link-0"].below, "c1's link to c0, below its line").toBeGreaterThan(40);
+         |                                                                    ^
+      91 |   expect(ink["c-link-1"].below, "c1's link to c2, below its line").toBeGreaterThan(40);
+      92 |   expect({ ...ink, "c-link-0": { ...ink["c-link-0"], below: 0 }, "c-link-1": { ...ink["c-link-1"], below: 0 } }, "nothing above a line, nor by c2's link to c3").toEqual({
+      93 |     "c-link-0": { below: 0, above: 0 },
+        at /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:90:68
+
+    Error Context: test-results/link-labels-the-links-of-t-bd9bf-w-them-and-no-other-link-is/error-context.md
+
+
+[2/3] keyboard/link-labels.spec.ts:102:1 › the selected link is labelled beside its line, and no other link is
+  2) keyboard/link-labels.spec.ts:102:1 › the selected link is labelled beside its line, and no other link is 
+
+    Error: the selected link, below its line
+
+    expect(received).toBeGreaterThan(expected)
+
+    Expected: > 40
+    Received:   0
+
+      104 |   await settle(page);
+      105 |   const ink = await inkBeside(page, at);
+    > 106 |   expect(ink["c-link-1"].below, "the selected link, below its line").toBeGreaterThan(40);
+          |                                                                      ^
+      107 |   expect({ ...ink, "c-link-1": { ...ink["c-link-1"], below: 0 } }).toEqual({
+      108 |     "c-link-0": { below: 0, above: 0 },
+      109 |     "c-link-1": { below: 0, above: 0 },
+        at /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:106:70
+
+    Error Context: test-results/link-labels-the-selected-l-5aa64-s-line-and-no-other-link-is/error-context.md
+
+
+[3/3] keyboard/link-labels.spec.ts:114:1 › the exported picture holds the selected link's label, beside its line
+  3) keyboard/link-labels.spec.ts:114:1 › the exported picture holds the selected link's label, beside its line 
+
+    Error: the label on the canvas
+
+    expect(received).toBeGreaterThan(expected)
+
+    Expected: > 40
+    Received:   0
+
+      131 |   const inked = (points: At[]) => points.filter((p) => pixels.alphaAt(p.x, p.y) >= 128).length;
+      132 |   const onScreen = await layerInk(page, band(at.c1!, at.c2!, 1));
+    > 133 |   expect(onScreen, "the label on the canvas").toBeGreaterThan(40);
+          |                                               ^
+      134 |   expect(inked(band(at.c1!, at.c2!, 1)), "the label in the export, where the canvas writes it").toBe(onScreen);
+      135 | });
+      136 |
+        at /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:133:47
+
+    Error Context: test-results/link-labels-the-exported-p-a927a-ink-s-label-beside-its-line/error-context.md
+
+
+  3 failed
+    keyboard/link-labels.spec.ts:83:1 › the links of the node under the pointer are labelled beside their lines, below them, and no other link is 
+    keyboard/link-labels.spec.ts:102:1 › the selected link is labelled beside its line, and no other link is 
+    keyboard/link-labels.spec.ts:114:1 › the exported picture holds the selected link's label, beside its line 
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.KPybDs/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.KPybDs/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.KPybDs/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.KPybDs/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.KPybDs/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=23 sh -c cd apps/workspace && npx playwright test --config keyboard/playwright.config.ts --workers=1 --reporter=line link-labels.spec.ts] exited: exit status 1
+time="2026-11-27T03:49:09Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 03:49:09, load 1.04 0.74 1.14

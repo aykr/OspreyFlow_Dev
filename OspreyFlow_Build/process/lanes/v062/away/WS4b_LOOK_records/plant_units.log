@@ -1,0 +1,69 @@
+== plant hovered-not-kept: src/canvas/linkLabelLayer.ts cfa83284668132a0c8002792596d2840 -> afa92915cb37ad4d9d13e724123770f0
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[31m[1mAssertionError[22m: expected [] to deeply equal [ 'Knows' ][39m
+[32m- Expected[39m
+[31m+ Received[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+   src/canvas/linkLabelLayer.ts restored by md5: True
+== plant sigma-4-labels-as-well: src/canvas/sigmaSettings.ts e480ab62dc86780f717d52f081a1dc4e -> 647bdcafab3a94634f20f9084bcf75ed
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[31m[1mAssertionError[22m: expected true to be false // Object.is equality[39m
+[32m- Expected[39m
+[31m+ Received[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+   src/canvas/sigmaSettings.ts restored by md5: True
+== plant upside-down: src/canvas/linkLabelLayer.ts cfa83284668132a0c8002792596d2840 -> c75b6dc42e2377e559e9b23a97b81b18
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[31m[1mAssertionError[22m: expected [ [ 'rotate', 3.141592653589793 ] ] to deeply equal [ [ 'rotate', +0 ] ][39m
+[32m- Expected[39m
+[31m+ Received[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+   src/canvas/linkLabelLayer.ts restored by md5: True
+== plant no-ellipsis: src/canvas/linkLabelLayer.ts cfa83284668132a0c8002792596d2840 -> edfa1349b5ae002503f7cf37680a721c
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[31m[1mAssertionError[22m: expected [ 'abcdefghijklmnopqrst', -60 ] to deeply equal [ 'abcdefghijklmn…', -45 ][39m
+[32m- Expected[39m
+[31m+ Received[39m
+[31m[1mAssertionError[22m: Knows to 30: expected [ [ 'save' ], …(4) ] to deeply equal [][39m
+[32m- Expected[39m
+[31m+ Received[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+   src/canvas/linkLabelLayer.ts restored by md5: True
+== plant listener-left-on: src/canvas/linkLabelLayer.ts cfa83284668132a0c8002792596d2840 -> 0aba473f99ceeebf893ed64ea619d663
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+[32m- Expected[39m
+[31m+ Received[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+   src/canvas/linkLabelLayer.ts restored by md5: True
+== plant above-the-line: src/canvas/linkLabelLayer.ts cfa83284668132a0c8002792596d2840 -> f47cecea58c96872cde80c0a1f2c6bce
+    Error: c1's link to c0, below its line
+    Expected: > 40
+    Received:   0
+    Error: the selected link, below its line
+    Expected: > 40
+    Received:   0
+    Error: the label on the canvas
+    Expected: > 40
+    Received:   0
+  3 failed
+   src/canvas/linkLabelLayer.ts restored by md5: True
+== plant labels-not-in-the-export: src/canvas/GlassCanvas.tsx 9ecd71f1f2dcfc48e12dd40ba8cb6f5e -> b8afcdb8647db96945c5cd2d541ee2f7
+    Error: the label in the export, where the canvas writes it
+    Expected: 218
+    Received: 0
+  1 failed
+  2 passed (14.3s)
+   src/canvas/GlassCanvas.tsx restored by md5: True
+== plant not-redrawn-after-render: src/canvas/linkLabelLayer.ts cfa83284668132a0c8002792596d2840 -> 652395080d9a0ed88c194e6b6de0e942
+    Error: c1's link to c0, below its line
+    Expected: > 40
+    Received:   0
+    Error: the selected link, below its line
+    Expected: > 40
+    Received:   0
+    Error: the label on the canvas
+    Expected: > 40
+    Received:   0
+  3 failed
+   src/canvas/linkLabelLayer.ts restored by md5: True

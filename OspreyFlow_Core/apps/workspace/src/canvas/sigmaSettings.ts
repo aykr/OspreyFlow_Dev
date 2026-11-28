@@ -11,9 +11,10 @@ export const GLASS_SIGMA_SETTINGS = {
   // Sigma 3's default, which the canvas has always drawn by: a node's size is in screen pixels. Sigma 4's default is
   // "positions" (graph units), which drew every node about five times larger (WS4b, the comparison's first run).
   itemSizesReference: "screen",
-  // Edge labels were worked out (`computeEdgeAttributes`) but never drawn until this was
-  // switched on. They appear only at the closest zoom, or beside the node under the pointer.
-  renderEdgeLabels: true,
+  // A link's label appears only at the closest zoom, or beside the node under the pointer (`computeEdgeAttributes`).
+  // The canvas writes it itself, beside the line as Sigma 3 did (`linkLabelLayer.ts`; the owner's ruling D281, item 2),
+  // so Sigma 4's own, written on the line, are off.
+  renderEdgeLabels: false,
   labelRenderedSizeThreshold: 0,
   // Sigma 3 drew a label where its node fell, not snapped to a whole pixel (Sigma 4's default snaps).
   labelPixelSnapping: false,
