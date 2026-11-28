@@ -11,6 +11,9 @@
  *    real route's `reach_clause` does (`services/api/dataset_scope.py`): a recipe whose `dataset_id` is one of the case's datasets,
  *    or none (made before the datasets were stamped); never another dataset's. `registryScope: "none"` models a Conduit that did
  *    not, to show the page keeps its own filter (slice IS3);
+ *  - one pipeline's own read (`GET /v1/investigations/{id}/ingest/recipes/{recipe_id}`, slice IS4a) asks `edit_pipelines`, then
+ *    the case, then the pipeline: another unit's, one of a dataset the case does not read and one that does not exist are one 404;
+ *    a pipeline kept without a graph is answered as its chain of stages. The registry too holds the person's own unit's alone;
  *  - the readiness strip's three reads need a right each, checked before the case or the dataset (a route's dependency runs
  *    before its handler): the pipelines `edit_pipelines`, a pipeline's runs `run_pipelines`, a dataset's sources
  *    `add_ingest_files`; 403 `{"detail": "Missing right: ..."}`, which the page must never show;
@@ -81,6 +84,11 @@ export interface Person {
    * for a case that does not exist (slice IS3).
    */
   casesDenied?: string[];
+  /**
+   * Pipelines the registry lists but whose own read the Conduit refuses (the person's access changed between the two): 404, exactly
+   * as for a pipeline that does not exist (slice IS4a).
+   */
+  recipesDenied?: string[];
   /** `"none"`: the registry answers every recipe the person holds, whatever the case's datasets (a fault the page must survive). */
   registryScope?: "case" | "none";
   /**
@@ -251,6 +259,19 @@ const missing = (where: string[]): unknown => ({
   detail: where.map((field) => ({ type: "missing", loc: ["query", field], msg: "Field required" })),
 });
 
+/** A pipeline kept without a graph, as the real read answers it (`services/ingest/pipeline.py`, `pipeline_from_recipe`). */
+function canonicalChain(recipe: Record<string, unknown>): unknown {
+  const node = (id: string, kind: string, label: unknown, config: Record<string, unknown> = {}) => ({ id, kind, label, config });
+  const nodes = [
+    node("domain", "domain_model", "Domain model", { pack: "pole" }),
+    node("source", "source", recipe["label"], { connector_profile: recipe["connector_profile"] ?? null, source_location: recipe["source_location"] ?? null }),
+    node("profile", "profile", "Profile"),
+    node("map", "map", "Map"),
+    node("load", "load", "Load", { dataset_id: recipe["dataset_id"] ?? null }),
+  ];
+  return { nodes, edges: nodes.slice(1).map((n, i) => ({ source: (nodes[i] as { id: string }).id, target: n.id })) };
+}
+
 export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
   const fake: FakeConduit = {
     url: "",
@@ -320,6 +341,8 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
         schedule_notices_total: 0,
       });
     }
+    // `StudioRecipeStore.list_all` and `get_authorized` read the person's own unit's pipelines (`/v1/me`'s), in the query itself.
+    const inUnit = (r: Record<string, unknown>): boolean => r["owning_unit"] === undefined || r["owning_unit"] === "unit-1";
     let found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipe-registry$/.exec(path);
     if (found && method === "GET") {
       // The right first: the real route's dependency runs before its handler, so a person without it learns nothing of the case.
@@ -327,7 +350,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       const opened = visibleCase(decodeURIComponent(found[1] as string));
       if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
       const reach = new Set(opened.dataset_ids ?? []);
-      const recipes = person.pipelines ?? [];
+      const recipes = (person.pipelines ?? []).filter(inUnit);
       return json(
         res,
         200,
@@ -341,6 +364,23 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       if (!has("run_pipelines")) return json(res, 403, { detail: "Missing right: run_pipelines" });
       if (!visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
       return json(res, 200, person.runs?.[decodeURIComponent(found[2] as string)] ?? []);
+    }
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)$/.exec(path);
+    if (found && method === "GET") {
+      // One pipeline's own read (`get_studio_recipe_draft`), in the real order: the right, then the case, then the pipeline, which
+      // another unit's, one of a dataset the case does not read and one that does not exist are all 404.
+      if (!has("edit_pipelines")) return json(res, 403, { detail: "Missing right: edit_pipelines" });
+      const opened = visibleCase(decodeURIComponent(found[1] as string));
+      if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
+      const id = decodeURIComponent(found[2] as string);
+      const reach = new Set(opened.dataset_ids ?? []);
+      const versions = (person.pipelines ?? [])
+        .filter((r) => r["recipe_id"] === id && inUnit(r))
+        .filter((r) => r["dataset_id"] === undefined || r["dataset_id"] === null || reach.has(String(r["dataset_id"])))
+        .sort((a, b) => Number(b["version"] ?? 0) - Number(a["version"] ?? 0));
+      const latest = versions[0];
+      if (!latest || (person.recipesDenied ?? []).includes(id)) return json(res, 404, { detail: "Not Found" });
+      return json(res, 200, { ...latest, pipeline: latest["pipeline"] ?? canonicalChain(latest) });
     }
     found = /^\/v1\/datasets\/([^/]+)\/sources$/.exec(path);
     if (found && method === "GET") {

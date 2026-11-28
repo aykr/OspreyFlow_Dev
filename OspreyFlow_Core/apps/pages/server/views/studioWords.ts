@@ -69,7 +69,7 @@ export const STUDIO_WORDS = {
 export const PLACES: readonly { id: StudioPlace; label: string; path: string | null }[] = [
   { id: "model", label: "1 Model", path: "/studio/model" },
   { id: "sources", label: "2 Sources", path: null },
-  { id: "pipelines", label: "3 Pipelines", path: null },
+  { id: "pipelines", label: "3 Pipelines", path: "/studio/pipelines" },
   { id: "runs", label: "4 Runs", path: null },
   { id: "releases", label: "5 Releases", path: "/studio/releases" },
 ];

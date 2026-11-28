@@ -123,8 +123,9 @@ SPEC_09_SAYS = (
 #: A template's control that writes or edits, and a graph library: none belongs on this page.
 WRITES = re.compile(r"<(form|button|input|select|textarea)\b|\bcontenteditable\b|\bdraggable\b")
 GRAPH_LIBRARY = re.compile(r"""["'](?:sigma|@sigma/[^"']+|graphology[^"']*)["']""")
-#: A step's settings: the page reads a step's id, kind and label, never what it is configured with.
-SETTINGS = re.compile(r"\bconfig\b")
+#: A step's settings: the page reads a step's id, kind and label, never what it is configured with. A member, a key or a field
+#: named `config` (the import of the server's own `./config.js`, its address settings, is none of those).
+SETTINGS = re.compile(r"""\.config\b|\[["']config["']\]|\bconfig\??\s*:""")
 
 
 def read(path: Path) -> str:
