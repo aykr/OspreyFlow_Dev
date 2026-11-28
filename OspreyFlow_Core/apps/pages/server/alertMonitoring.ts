@@ -26,6 +26,12 @@
  * `GET /v1/investigations/{id}/reports/feed?weeks=…&format=csv`, as the person, and sends the route's CSV as it came, byte for byte,
  * named as React names it. The feed route asks its own right and level: a refusal is the page's one 404, a report past its bound the
  * page's words for it, and a body that is not the route's CSV the 502 page; the page never makes a CSV of its own.
+ *
+ * **GR3d.** `rule=<label>:<typology>` chooses one of the reader's own rule groups among the rows the route sent (the route is asked as
+ * before: the filter decides nothing about access); `from=<alert>`, a plain name, draws the inset and the way back to that alert's page;
+ * and a drawn page reads the queue's rows once (`GET /v1/investigations/{id}/alert-queue`, as React's `fetchNewestAlerts`) for the
+ * *Alerts* panel's five newest and the link to the whole queue. A 403 there (the rows are not offered to this reader) draws nothing of
+ * them; a failed read says so, and the figures stand.
  */
 import type { Request, Response } from "express";
 
@@ -37,6 +43,10 @@ import type { PageModule } from "./pages.js";
 import { ALERT_MONITORING_WORDS, CSV_HEADER, csvName, limitView, monitoringView, periodOf, readLimit, readReport } from "./views/alertMonitoringWords.js";
 import type { MonitoringView, Place } from "./views/alertMonitoringWords.js";
 import { placesFor, rightsOf } from "./views/reportsNav.js";
+import { identifier } from "./plainName.js";
+import { queueRows } from "./views/alertQueueWords.js";
+import { newestRowsOf } from "./views/alertMonitoringWords.js";
+import type { Newest } from "./views/alertMonitoringWords.js";
 
 const MAX_ID_CHARS = 200;
 
@@ -75,6 +85,19 @@ async function rightsFor(conduit: Conduit): Promise<ReadonlySet<string> | undefi
   } catch (error) {
     if (error instanceof SessionEnded) throw error;
     return undefined;
+  }
+}
+
+/** The queue's rows for the newest few, once a render: a 403 is said as nothing, anything else that is not the rows as a failed read. */
+async function newestFor(conduit: Conduit, caseId: string): Promise<Newest> {
+  try {
+    const reply = await conduit({ path: v1("investigations", caseId, "alert-queue") });
+    if (reply.status === 403) return { kind: "refused" };
+    const rows = reply.status === 200 ? newestRowsOf(reply.json, queueRows) : undefined;
+    return rows === undefined ? { kind: "unread" } : { kind: "rows", rows };
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    return { kind: "unread" };
   }
 }
 
@@ -143,7 +166,14 @@ async function alertMonitoringGet(req: Request, res: Response): Promise<void> {
       return;
     }
     const rights = await rightsFor(conduit);
-    draw(res, 200, asked, monitoringView(report, asked, { download: rights?.has("read_report_feed") === true, places: placesOf(req, rights, asked) }));
+    const newest = await newestFor(conduit, asked);
+    draw(res, 200, asked, monitoringView(report, asked, {
+      download: rights?.has("read_report_feed") === true,
+      places: placesOf(req, rights, asked),
+      rule: one(req.query["rule"]),
+      from: identifier(req.query["from"]) ?? null,
+      newest,
+    }));
     return;
   }
   if (reply.status === 409) {

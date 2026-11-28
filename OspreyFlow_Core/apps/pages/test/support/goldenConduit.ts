@@ -38,7 +38,7 @@ import { fileURLToPath } from "node:url";
 
 export const GOLDENS = join(dirname(fileURLToPath(import.meta.url)), "..", "goldens");
 
-export type GoldenReader = "official-editor" | "secret-editor" | "official-viewer" | "colleague" | "no-right" | "outsider" | "analyst";
+export type GoldenReader = "official-editor" | "secret-editor" | "official-viewer" | "colleague" | "no-right" | "outsider" | "analyst" | "data-engineer";
 
 export interface Seen {
   method: string;

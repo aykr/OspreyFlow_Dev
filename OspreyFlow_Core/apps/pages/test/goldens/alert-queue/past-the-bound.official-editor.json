@@ -1,0 +1,78 @@
+{
+  "answers": [
+    {
+      "body": [
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-16T00:00:00Z",
+            "dataset_id": null,
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "a-0",
+            "investigation_id": null,
+            "mode": "full",
+            "owner_id": "raiser",
+            "referent_node_ids": [
+              "n-official"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": null
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Synthetic alert number 0",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-busy/alert-queue",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-busy": "editor",
+    "case-cards": "editor",
+    "case-customers": "editor",
+    "case-keys": "editor",
+    "case-kyc": "editor",
+    "case-none-open": "editor",
+    "case-nothing-closed": "editor",
+    "case-old-closures": "editor",
+    "case-old-open": "editor",
+    "case-open-ages": "editor",
+    "case-other-kinds": "editor",
+    "case-quiet": "editor",
+    "case-team": "editor",
+    "case-wing": "editor"
+  },
+  "reader": "official-editor",
+  "route": "alert-queue",
+  "world": "past-the-bound",
+  "written_by": "python -m scripts.page_goldens --write alert-queue"
+}

@@ -77,9 +77,9 @@ const NOTHING_CLOSED = "case-nothing-closed";
 const OTHER_KINDS = "case-other-kinds";
 const CUSTOMERS_CASE = "case-customers";
 const CARDS = "case-cards";
-const GOLDEN_READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "colleague", "no-right", "outsider", "analyst"];
+const GOLDEN_READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "colleague", "no-right", "outsider", "analyst", "data-engineer"];
 /** The routes a drawn page reads: the figures, and (GR3c) the person's rights; the download, the feed. */
-const GOLDEN_ROUTES = ["report-route", "me-rights", "report-feed"];
+const GOLDEN_ROUTES = ["report-route", "me-rights", "report-feed", "alert-queue"];
 
 interface GoldenVisit {
   conduit: GoldenConduit;
@@ -343,7 +343,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(text).toContain(`${OFFICIAL_TOTAL} alerts raised in the last 12 weeks`);
     expect(text).toContain("1 match");
     expect(text).toContain("5 alerts open");
-    expect(headingsOf(res.text)).toEqual(["Alert monitoring", "Alerts", "Raised each week", "Raised by rule", "Closed by outcome", "Time to close", "Hotlist matches", "Team view", "POLE summary", "Held rows"]);
+    expect(headingsOf(res.text)).toEqual(["Alert monitoring", "Alerts", "Newest", "Raised each week", "Raised by rule", "Closed by outcome", "Time to close", "Hotlist matches", "Team view", "POLE summary", "Held rows"]);
   });
 
   it("AM1: the period is the week of a link, and a value that is not a period is the default", async () => {
@@ -442,7 +442,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(figures.status).toBe(200);
     const raised = weeklyFrom(await routeSays(v.conduit, under.token, BUSY_CASE)).reduce((n, [, count]) => n + count, 0);
     expect(raised).toBeLessThanOrEqual(cap);
-    expect(words(figures.text)).toContain(`${raised.toLocaleString("en-GB")} alerts raised`);
+    expect(words(figures.text)).toContain(`${raised.toLocaleString("en-GB")} ${raised === 1 ? "alert" : "alerts"} raised`);
   });
 
   it("AM4: at the shortest period it says there is none shorter, and the customers' bound is said as customers", async () => {
@@ -772,17 +772,27 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(stops).toEqual([
       "#main Skip to main content",
       "button Sign out",
+      // GR3d: the rule filter's button (its select is a stop too, not matched here: `keyboard/alert-monitoring.spec.ts` has it).
+      "button Show",
       `/reports?case=${CASE}&weeks=4 Last 4 weeks`,
       `/reports?case=${CASE}&weeks=26 Last 26 weeks`,
       `/reports?case=${CASE}&weeks=52 Last 52 weeks`,
       // GR3c: the download, for a holder of read_report_feed (the Reports Viewer's role holds it).
       `/reports?case=${CASE}&weeks=12&format=csv Download the figures (CSV)`,
+      // GR3d: the five newest alerts, newest first, each to its own page, and the way to the whole queue.
+      "/alerts?alert=a-5 Structuring: Synthetic alert number 5",
+      "/alerts?alert=a-7 Rapid movement: Synthetic alert number 7",
+      "/alerts?alert=a-8 Rapid movement: Synthetic alert number 8",
+      "/alerts?alert=a-1 Structuring: Synthetic alert number 1",
+      "/alerts?alert=a-4 Hotlists: Synthetic alert number 4",
+      `/alert-queue?case=${CASE} See every alert in the queue`,
       "/ Back to Home",
     ]);
     expect(mainOf(res.text)).toContain('aria-current="page"');
-    // The page adds no action beyond links: no form but sign-out, no input, no select.
-    expect([...strip(res.text).matchAll(/<form\b/g)].length).toBe(1);
-    expect(mainOf(res.text)).not.toMatch(/<(?:form|input|select|textarea|button)\b/);
+    // The page adds no action beyond links but the rule filter (GR3d), a GET form that writes nothing: no other form, no textarea.
+    expect([...strip(res.text).matchAll(/<form\b/g)].length).toBe(2);
+    expect([...mainOf(res.text).matchAll(/<form\b([^>]*)>/g)].map((m) => m[1])).toEqual([' method="get" action="/reports"']);
+    expect(mainOf(res.text)).not.toMatch(/<textarea\b|method="post"/i);
   });
 
   it("AM8: answers GET alone: a write with the anti-forgery token is a path nothing serves", async () => {
@@ -798,8 +808,9 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     const v = await goldenVisit("official-editor");
     await v.get(`/reports?case=${CASE}`);
     expect(reportCalls(v.conduit)).toEqual([`GET /v1/investigations/${CASE}/reports?weeks=12`]);
-    // GR3c: and the person's rights, once, for the Reports places and the download link; nothing else.
-    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${CASE}/reports`, "/v1/me/rights"]);
+    // GR3c: and the person's rights, once, for the Reports places and the download link; GR3d: and the queue's rows, once, for the
+    // newest alerts; nothing else.
+    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${CASE}/reports`, "/v1/me/rights", `/v1/investigations/${CASE}/alert-queue`]);
     expect(v.conduit.calls.some((c) => c.path.includes("dashboards"))).toBe(false);
     expect(v.conduit.calls.every((c) => c.authorization === `Bearer ${v.token}`)).toBe(true);
     const page = PAGES.find((p) => p.id === "reports-figures");
@@ -897,7 +908,7 @@ describe("the golden Conduit answers only what the route answered, and anything 
 // The list of cases is made from the generated type's own field list, so a field added to the model is a case with no one writing it.
 
 /** The fields of `ReportFigures` that the page does not draw, by name (a nested one as `Interface.field`): spec/08, scenario AM, "Fields of the report the page leaves out". */
-const LEFT_OUT = ["generated_at", "alerts_total", "alerts_by_week", "open_by_age", "outcomes", "drawing"];
+const LEFT_OUT = ["alerts_total", "alerts_by_week", "open_by_age", "outcomes", "drawing"];
 
 interface Field {
   name: string;

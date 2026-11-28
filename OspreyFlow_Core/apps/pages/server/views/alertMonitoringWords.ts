@@ -214,6 +214,15 @@ export const ALERT_MONITORING_WORDS = {
   },
   download: "Download the figures (CSV)",
   places: "Reports",
+  // GR3d: the rule filter (React's `AlertMonitoringBoard.tsx`), opened from an alert, and the *Alerts* panel's newest (`AlertsPanel.tsx`).
+  filter: { label: "Rule", every: "Every rule", show: "Show", everyRule: " (every rule)" },
+  from: { says: "Opened from an alert", back: "← Back to the alert" },
+  newest: {
+    heading: "Newest",
+    rest: "See every alert in the queue",
+    unread: "The newest alerts could not be read just now.",
+    age: (days: number): string => (days < 1 ? "today" : days === 1 ? "1 day old" : `${days} days old`),
+  },
   notFound: { title: "Case not found", message: "This case is not one you can open." },
   unreadable: {
     title: "The figures could not be read",
@@ -255,6 +264,8 @@ interface Team {
 export interface Report {
   weeks: number;
   asOf: string;
+  /** The moment the route counted the figures: the newest alerts' ages are counted from it, never from the page's own clock. */
+  generatedAt: string;
   /** The alerts raised in the period, of every kind: the sum of the rows of `raised_by_rule`, never the route's `alerts_total` (typology alerts alone). */
   total: number;
   raised: Count[];
@@ -383,6 +394,7 @@ export function readReport(body: unknown): Report | undefined {
   return {
     weeks: period,
     asOf: body["as_of"],
+    generatedAt: body["generated_at"],
     total: raised.reduce((n, row) => n + row.count, 0),
     raised,
     closed,
@@ -450,6 +462,8 @@ export interface Figure {
   more?: { caption: string; columns: readonly string[]; rows: TableRow[] }[];
   /** Sentences after the tables (the POLE summary's links and the day it was counted). */
   notes?: string[];
+  /** The *Alerts* panel's newest few (GR3d). */
+  newest?: NewestView | undefined;
 }
 
 /** One of the Reports places, drawn by `views/reportsNav.ts`: a link, or the place the person is on. */
@@ -464,8 +478,39 @@ export interface Period {
   href: string | null;
 }
 
+/** A rule group of the figures: `label` and `typology` as the route sends them, `key` as the filter's address has it. */
+export interface RuleGroup {
+  label: string;
+  typology: string;
+  key: string;
+}
+
+export interface FilterView {
+  caseId: string;
+  weeks: number;
+  from: string | null;
+  options: { value: string; text: string; selected: boolean }[];
+}
+
+/** The newest few: the route's rows, a refusal said as nothing (React's `null`), or a read that failed. */
+export type Newest = { kind: "rows"; rows: NewestRow[] } | { kind: "refused" } | { kind: "unread" };
+
+export interface NewestRow {
+  id: string;
+  group: RuleGroup;
+  /** "Structuring: <the alert's summary>", as the React panel words a row. */
+  words: string;
+  createdAt: string;
+}
+
+export interface NewestView {
+  rows: { href: string; words: string; age: string }[];
+  rest: string | null;
+  unread: string | null;
+}
+
 export type MonitoringView =
-  | { kind: "figures"; headline: string; countedOn: string | null; periods: Period[]; nothing: string | null; figures: Figure[]; download: string | null; places: Place[] }
+  | { kind: "figures"; headline: string; countedOn: string | null; periods: Period[]; nothing: string | null; figures: Figure[]; download: string | null; places: Place[]; filter: FilterView; from: string | null }
   | { kind: "limit"; sentence: string; periods: Period[]; places: Place[] };
 
 /** `/reports?case=…&weeks=…&format=csv`: the page's own address for the CSV, which it reads of the feed route as the person (GR3c). */
@@ -477,8 +522,72 @@ export const csvName = (weeks: number): string => `case-report-${weeks}-weeks.cs
 /** The feed's CSV header, as the route writes it: a body that does not start with it is not the route's CSV. */
 export const CSV_HEADER = "section,label,typology,week_start,value";
 
-/** `/reports?case=…&weeks=…`: the case is encoded as one piece. */
-export const periodHref = (caseId: string, weeks: number): string => `/reports?case=${encodeURIComponent(caseId)}&weeks=${weeks}`;
+/** `/reports?case=…&weeks=…`: the case is encoded as one piece; the rule chosen and where the page was opened from are kept. */
+export const periodHref = (caseId: string, weeks: number, keep: { rule?: string | null; from?: string | null } = {}): string =>
+  `/reports?case=${encodeURIComponent(caseId)}&weeks=${weeks}` +
+  (keep.rule ? `&rule=${encodeURIComponent(keep.rule)}` : "") +
+  (keep.from ? `&from=${encodeURIComponent(keep.from)}` : "");
+
+/** An alert's own page (slice RM1c's address, ADR-146 decision 6): the id as one encoded piece. */
+export const alertHref = (alertId: string): string => `/alerts?alert=${encodeURIComponent(alertId)}`;
+
+/** The case's whole queue (the queue page): the newest few are never the whole list said silently (rule 2). */
+export const queueHref = (caseId: string): string => `/alert-queue?case=${encodeURIComponent(caseId)}`;
+
+/** `groupKey`, React's (`figureParts.tsx`): `<label>:<typology>`. */
+export const groupKey = (label: string, typology: string): string => `${label}:${typology}`;
+
+/** Every rule group the figures name, as React's `groupsOf`: typologies by name, then hotlists, then the rest. Only what the route sent
+ *  this reader, so a group only a more cleared reader's figures hold is never offered (rule 4). */
+export function groupsOf(report: Report): RuleGroup[] {
+  const seen = new Map<string, RuleGroup>();
+  for (const g of [...report.raised, ...report.open, ...report.team]) seen.set(groupKey(g.label, g.typology), { label: g.label, typology: g.typology, key: groupKey(g.label, g.typology) });
+  const rank = (g: RuleGroup): number => (g.label === "typology" ? 0 : g.label === "hotlists" ? 1 : 2);
+  return [...seen.values()].sort((a, b) => rank(a) - rank(b) || a.typology.localeCompare(b.typology));
+}
+
+/** The rule group asked for, if it is one of the reader's own; anything else is every rule. */
+export function chosenGroup(report: Report, asked: string | undefined): RuleGroup | null {
+  return groupsOf(report).find((g) => g.key === asked) ?? null;
+}
+
+/** The queue's kind as the figures group it (`reports.py`'s `_RULE_GROUP`; glass-shared's `alertRuleGroup`). */
+const KIND_GROUP: Record<string, string> = { typology: "typology", hotlist: "hotlists", monitor: "monitors", drawn_watch: "drawn_items" };
+
+/**
+ * The newest few from the queue's own body, read through the queue page's strict reader (`views/alertQueueWords.ts`, `queueRows`) and
+ * then for the fields the panel needs; `undefined` when the body is not the route's list, or a row has no id that can be a link.
+ */
+export function newestRowsOf(body: unknown, strict: (body: unknown) => unknown[] | undefined): NewestRow[] | undefined {
+  if (strict(body) === undefined || !Array.isArray(body)) return undefined;
+  const rows: NewestRow[] = [];
+  for (const item of body as Record<string, Record<string, unknown>>[]) {
+    const alert = item["alert"] as Record<string, unknown>;
+    const id = alert["id"];
+    const status = alert["status"];
+    if (typeof id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) || id.length > 200) return undefined;
+    if (status !== "open" && status !== "claimed" && status !== "closing") continue;
+    const kind = item["kind"] as unknown as string;
+    const typology = typeof alert["typology"] === "string" ? (alert["typology"] as string) : "";
+    const label = KIND_GROUP[kind] ?? kind;
+    const group = { label, typology: label === "typology" ? typology : "", key: groupKey(label, label === "typology" ? typology : "") };
+    const name = kind === "typology" && typology ? typologyLabel(typology) : groupName(group.label, group.typology);
+    rows.push({ id, group, words: `${name}: ${item["summary"] as unknown as string}`, createdAt: alert["created_at"] as string });
+  }
+  // Newest first, as React's `fetchNewestAlerts`; alerts raised at the same moment keep the route's order.
+  return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export const NEWEST_FEW = 5;
+
+function newestView(newest: Newest, chosen: RuleGroup | null, caseId: string, now: string): NewestView {
+  const words = ALERT_MONITORING_WORDS.newest;
+  if (newest.kind === "refused") return { rows: [], rest: null, unread: null };
+  if (newest.kind === "unread") return { rows: [], rest: null, unread: words.unread };
+  const rows = newest.rows.filter((r) => chosen === null || r.group.key === chosen.key).slice(0, NEWEST_FEW);
+  const age = (createdAt: string): string => words.age(Math.floor((Date.parse(now) - Date.parse(createdAt)) / 86_400_000));
+  return { rows: rows.map((r) => ({ href: alertHref(r.id), words: r.words, age: age(r.createdAt) })), rest: queueHref(caseId), unread: null };
+}
 
 /** A period asked for: one of the four, or the default. */
 export function periodOf(asked: string | undefined): number {
@@ -486,8 +595,8 @@ export function periodOf(asked: string | undefined): number {
   return (PERIODS as readonly number[]).includes(weeks) && /^\d+$/.test(asked ?? "") ? weeks : DEFAULT_PERIOD;
 }
 
-function periodsFor(caseId: string, current: number, only: (weeks: number) => boolean): Period[] {
-  return PERIODS.filter(only).map((weeks) => ({ weeks, text: ALERT_MONITORING_WORDS.periodLink(weeks), href: weeks === current ? null : periodHref(caseId, weeks) }));
+function periodsFor(caseId: string, current: number, only: (weeks: number) => boolean, keep: { rule?: string | null; from?: string | null } = {}): Period[] {
+  return PERIODS.filter(only).map((weeks) => ({ weeks, text: ALERT_MONITORING_WORDS.periodLink(weeks), href: weeks === current ? null : periodHref(caseId, weeks, keep) }));
 }
 
 /** The chart of a figure's rows: one bar for each, the largest `WIDEST` wide and the others in proportion to it. */
@@ -549,11 +658,36 @@ function poleFigure(pole: Pole): Figure {
 }
 
 /** The report as a page: sections in the React board's order, each figure the sum of rows the route sent. */
-export function monitoringView(report: Report, caseId: string, extras: { download: boolean; places: Place[] } = { download: false, places: [] }): MonitoringView {
+export interface Extras {
+  download: boolean;
+  places: Place[];
+  /** The rule group asked for (`rule=<label>:<typology>`); one the reader's figures do not hold is every rule. */
+  rule?: string | undefined;
+  /** The alert the page was opened from, a plain name already checked. */
+  from?: string | null;
+  newest?: Newest;
+}
+
+export function monitoringView(report: Report, caseId: string, extras: Extras = { download: false, places: [] }): MonitoringView {
   const words = ALERT_MONITORING_WORDS;
+  // The filter chooses among the rows the reader was sent and decides nothing about access (rule 3): the route was asked as before.
+  const chosen = chosenGroup(report, extras.rule);
+  const ruleGroups = groupsOf(report);
+  const from = extras.from ?? null;
+  const inGroup = (g: { label: string; typology: string }): boolean => chosen === null || groupKey(g.label, g.typology) === chosen.key;
+  const every = chosen === null ? "" : words.filter.everyRule;
+  const raisedRows = report.raised.filter(inGroup);
+  report = { ...report, raised: raisedRows, open: report.open.filter(inGroup), team: report.team.filter(inGroup), total: raisedRows.reduce((n, row) => n + row.count, 0) };
   const headline = words.raised(report.total, report.weeks);
   const countedOn = !Number.isNaN(new Date(report.asOf).getTime()) ? words.countedOn(formatDay(report.asOf)) : null;
-  const periods = periodsFor(caseId, report.weeks, () => true);
+  const keep = { rule: chosen?.key ?? null, from };
+  const periods = periodsFor(caseId, report.weeks, () => true, keep);
+  const filter: FilterView = {
+    caseId,
+    weeks: report.weeks,
+    from,
+    options: [{ value: "", text: words.filter.every, selected: chosen === null }, ...ruleGroups.map((g) => ({ value: g.key, text: groupName(g.label, g.typology), selected: g.key === chosen?.key }))],
+  };
   // The period bounds what was RAISED in it and nothing else: the route counts a closure by when it was decided and the team view over
   // every alert the reader may see (`services/api/reports.py` `_monitoring_figures`, `_panel_figures`), and sends the held rows to
   // Editors whatever the period holds. With nothing raised, the two sections of what was raised are said once in words and every other
@@ -598,11 +732,17 @@ export function monitoringView(report: Report, caseId: string, extras: { downloa
       chart: null,
       empty: null,
       says: words.open.says(openTotal),
+      // GR3d: the newest few of the group, from the queue's own rows, and always the way to the rest.
+      newest: extras.newest === undefined ? undefined : newestView(extras.newest, chosen, caseId, report.generatedAt),
     },
     ...(nothing === null ? [figureOf(words.bars.week, week, words.noAlerts), figureOf(words.bars.rule, byRule, words.noAlerts)] : []),
-    figureOf(words.bars.outcome, outcome, words.noClosed),
-    figureOf(words.bars.time, time, words.noClosed),
-    { id: words.hotlist.id, heading: words.hotlist.heading, caption: "", columns: [], rows: [], chart: null, empty: null, says: words.hotlist.says(report.hotlists) },
+    // Closures and the time to close carry no rule group the board could filter by: drawn whole, and said to be, under a rule.
+    { ...figureOf(words.bars.outcome, outcome, words.noClosed), heading: `${words.bars.outcome.heading}${every}` },
+    { ...figureOf(words.bars.time, time, words.noClosed), heading: `${words.bars.time.heading}${every}` },
+    // The hotlist matches are the hotlists' group's: drawn for every rule or for the hotlists, as the board does.
+    ...(chosen === null || chosen.label === "hotlists"
+      ? [{ id: words.hotlist.id, heading: words.hotlist.heading, caption: "", columns: [], rows: [], chart: null, empty: null, says: words.hotlist.says(report.hotlists) }]
+      : []),
   ];
   if (report.team.length > 0) {
     const team = [...report.team]
@@ -635,7 +775,7 @@ export function monitoringView(report: Report, caseId: string, extras: { downloa
       says: null,
     });
   }
-  return { kind: "figures", headline, countedOn, periods, nothing, figures, download: extras.download ? downloadHref(caseId, report.weeks) : null, places: extras.places };
+  return { kind: "figures", headline, countedOn, periods, nothing, figures, download: extras.download ? downloadHref(caseId, report.weeks) : null, places: extras.places, filter, from };
 }
 
 /**

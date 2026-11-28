@@ -256,9 +256,11 @@ def world_of(case_id: str) -> tuple[Any, ...]:
     if case_id == CASES["past-the-bound"]:
         from services.api.reports import ALERT_BOUND
 
-        # Five fewer than the bound for the OFFICIAL reader, five more for the SECRET one, all within the last four weeks.
-        official = [_alert(i, day="2026-11-16") for i in range(ALERT_BOUND - 5)]
-        secret = [_alert(ALERT_BOUND + i, day="2026-11-16", typology=SECRET_ONLY_TYPOLOGY, node="n-secret") for i in range(10)]
+        # One alert the OFFICIAL reader may see, under the bound, and five more than the bound for the SECRET reader, all within the
+        # last four weeks: the bound is counted from what each reader sees. (One, not thousands, since the OFFICIAL reader's drawn
+        # page reads the queue's rows too, GR3d, and its golden holds every row the reader may see.)
+        official = [_alert(0, day="2026-11-16")]
+        secret = [_alert(1 + i, day="2026-11-16", typology=SECRET_ONLY_TYPOLOGY, node="n-secret") for i in range(ALERT_BOUND + 4)]
         return tuple(official + secret)
     for world, made in _worlds().items():
         if case_id == CASES[world]:

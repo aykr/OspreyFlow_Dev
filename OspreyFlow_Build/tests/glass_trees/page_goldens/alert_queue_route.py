@@ -8,9 +8,8 @@ row, and FastAPI's serialisation of `QueuedAlert`. **What stands in**, at the se
 read (`alert_queue.monitoring_queue`, which reads the alert store and the graph) is `queue_rows_as_the_reader`, the world's
 alerts filtered by `report_route.seen_by` **as the reader it is handed** and by the statuses the route asks for.
 
-One golden for each world and reader whose figures page the page tests draw (a drawn page reads the queue once), but the two
-worlds past a bound (their pages draw no figure, so they read no queue, and the busy world's ten thousand rows would be
-written for nothing).
+One golden for each world and reader whose figures page the page tests draw (a drawn page reads the queue once): not for a reader
+past a bound (that page draws no figure and reads no queue), nor a refused reader, nor a missing case.
 """
 
 from __future__ import annotations
@@ -32,7 +31,9 @@ _NO_QUEUE = {"past-the-bound", "customers-past-the-bound", "missing"}
 def goldens() -> list[Golden]:
     seen: list[Golden] = []
     for golden in report_route.goldens():
-        if golden.world in _NO_QUEUE or golden.reader in ("no-right", "outsider"):
+        # A world past its bound draws no figure for the reader past it, so reads no queue; the reader under it does.
+        under_the_bound = golden.world == "past-the-bound" and golden.reader == "official-editor"
+        if (golden.world in _NO_QUEUE and not under_the_bound) or golden.reader in ("no-right", "outsider"):
             continue
         if any(g.world == golden.world and g.reader == golden.reader for g in seen):
             continue

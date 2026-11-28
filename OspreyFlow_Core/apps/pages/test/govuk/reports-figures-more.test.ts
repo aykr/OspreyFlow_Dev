@@ -37,8 +37,8 @@ const CARDS = "case-cards";
 const KYC_ONLY = "case-kyc";
 const MAIN = "case-wing";
 const MISSING = "case-that-is-not-there";
-const ROUTES = ["report-route", "report-feed", "me-rights"];
-const READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "colleague", "no-right", "outsider", "analyst"];
+const ROUTES = ["report-route", "report-feed", "me-rights", "alert-queue"];
+const READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "colleague", "no-right", "outsider", "analyst", "data-engineer"];
 
 // ------------------------------------------------------------------------------------------------ a visit
 
@@ -288,7 +288,8 @@ describe("the CSV download (the govuk tree)", () => {
     const v = await visit("official-editor");
     const page = (await v.get(`/reports?case=${MAIN}`)).text;
     expect(downloadHref(page)).toBe(`/reports?case=${MAIN}&weeks=12&format=csv`);
-    expect(mainOf(page)).not.toMatch(/<(?:form|button|input)\b/);
+    // A link, never a form: the page's one form is the rule filter (GR3d), and the download is not in it.
+    expect(/<form\b[\s\S]*?<\/form>/.exec(mainOf(page))?.[0] ?? "").not.toContain(DOWNLOAD);
     expect((await v.get(downloadHref(page) as string)).headers["content-disposition"]).toBe('attachment; filename="case-report-12-weeks.csv"');
   });
 
@@ -388,7 +389,8 @@ describe("the Reports places (the govuk tree)", () => {
   it("AM17: one render is one reports read and one rights read, whatever the places; the download is one feed read", async () => {
     const v = await visit("analyst", { pages: LATER });
     await v.get(`/reports?case=${MAIN}`);
-    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${MAIN}/reports`, "/v1/me/rights"]);
+    // GR3d adds the queue's rows, once, for the newest alerts.
+    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${MAIN}/reports`, "/v1/me/rights", `/v1/investigations/${MAIN}/alert-queue`]);
   });
 });
 

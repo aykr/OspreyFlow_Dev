@@ -174,7 +174,7 @@ describe("opened from an alert (the govuk tree)", () => {
   it("AM20: with from=<alert>, an inset says so and links back to the alert itself, the id encoded as one piece", async () => {
     const v = await visit("official-editor");
     const html = (await v.get(`/reports?case=${MAIN}&from=a-14&rule=${encodeURIComponent(STRUCTURING)}`)).text;
-    const inset = /<div class="inset-text"[^>]*>([\s\S]*?)<\/div>/.exec(mainOf(html))?.[1] ?? "";
+    const inset = /<div class="govuk-inset-text"[^>]*>([\s\S]*?)<\/div>/.exec(mainOf(html))?.[1] ?? "";
     expect(textOf(inset)).toContain("Opened from an alert");
     expect([...inset.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map((m) => `${attr(m[1] as string, "href") ?? ""} ${m[2] as string}`)).toEqual(["/alerts?alert=a-14 ← Back to the alert"]);
     // The period links keep where the page was opened from.
@@ -186,7 +186,8 @@ describe("opened from an alert (the govuk tree)", () => {
     for (const from of ["../x", "a/b", "", "<b>x</b>"]) {
       const html = (await v.get(`/reports?case=${MAIN}&from=${encodeURIComponent(from)}`)).text;
       expect(mainOf(html), from).not.toContain("Opened from an alert");
-      expect(mainOf(html), from).not.toContain("/alerts?");
+      expect(mainOf(html), from).not.toContain("Back to the alert");
+      expect(mainOf(html), from).not.toContain("from=");
       if (from !== "") expect(html, from).not.toContain(from.replace(/</g, "&lt;"));
     }
   });
