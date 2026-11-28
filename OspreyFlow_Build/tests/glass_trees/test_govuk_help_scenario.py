@@ -84,7 +84,8 @@ BRIEF: dict[str, tuple[str, ...]] = {
 SPLIT_ROWS = {
     "top-bar-home": "Top bar, context banner, Home, Welcome",
     "help": "Help: the roles, teams and Authors, and what each right lets a person do",
-    "reports-figures": "Reports: Reports and Figures views, trends, packs, published and data feeds",
+    # Narrowed by GR3d to the Figures: trends, packs, published and data feeds are rows of their own.
+    "reports-figures": "Reports: the Figures (the alert monitoring figures, the POLE summary, customers by KYC status and the CSV download)",
     "reports-dashboards": "Reports: embedded dashboards and the alert monitoring board",
 }
 EXPECTED_FUNCTIONS = 50
@@ -274,11 +275,10 @@ def route_problems(data: dict[str, Any]) -> list[str]:
     if len(set(data["routes"])) != len(data["routes"]):
         found.append("the route list names a path twice")
     routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
-    # The rows whose function is complete carry their route (Help's); a page whose function is not complete is in the list, and its
-    # row's route stays empty (each page's own scenario test holds its row). The alert monitoring figures' row is emptied from GR3c
-    # until GR3d closes it (the reports and alerts briefs' question O1, recommendation (a)), when "/reports" is back here.
-    if routed != ["/help"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help")
+    # The rows whose function is complete carry their route (Help's and the Figures', closed by GR3d); a page whose function is not
+    # complete is in the list, and its row's route stays empty (each page's own scenario test holds its row).
+    if routed != ["/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
     return found
 
 

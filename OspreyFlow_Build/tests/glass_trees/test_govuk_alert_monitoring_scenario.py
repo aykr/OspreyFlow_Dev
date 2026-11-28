@@ -37,7 +37,7 @@ answering from memory (no database, no port), as `tests/services/api/test_report
 repository's root: `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,02_GLASS_FRONTEND}.md`,
 `OspreyFlow_Build/tests/services/api/test_reports_viewer_journey.py` (its harness is imported), and under `OspreyFlow_Core`:
 `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `packages/schemas/generated/ReportFigures.ts`, `apps/pages/test/govuk/alert-monitoring.test.ts`,
-`apps/pages/test/govuk/reports-figures-more.test.ts` (slice GR3c),
+`apps/pages/test/govuk/reports-figures-more.test.ts` (slice GR3c), `apps/pages/test/govuk/reports-figures-filter.test.ts` (slice GR3d),
 `apps/pages/test/govuk/keyboard/alert-monitoring.spec.ts`, `apps/pages/server/{alertMonitoring,pageList}.ts`,
 `apps/pages/server/views/alertMonitoringWords.ts`, `apps/pages/tree-govuk/alert-monitoring.njk`,
 `apps/workspace/src/reports/AlertMonitoringBoard.tsx`, `services/api/{app,investigations,reports}.py`.
@@ -74,6 +74,8 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "alert-monitoring.test.ts"
 #: Slice GR3c's page test: the POLE and KYC cards, the CSV download and the Reports places (AM12 onward).
 PAGE_TEST_MORE = PAGES / "test" / "govuk" / "reports-figures-more.test.ts"
+#: Slice GR3d's page test: the rule filter, opened from an alert, and the newest alerts (AM18 onward).
+PAGE_TEST_FILTER = PAGES / "test" / "govuk" / "reports-figures-filter.test.ts"
 GENERATED = CORE / "packages" / "schemas" / "generated" / "ReportFigures.ts"
 KEYBOARD_TESTS = {
     "keyboard/alert-monitoring.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "alert-monitoring.spec.ts",
@@ -83,7 +85,7 @@ SECTION = "## Scenario AM"
 ID = re.compile(r"^AM\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|'|`)(AM\d+): """)
 PAGE_TEST_NAME = "alert-monitoring.test.ts"
-PAGE_TEST_NAMES = (PAGE_TEST_NAME, "reports-figures-more.test.ts")
+PAGE_TEST_NAMES = (PAGE_TEST_NAME, "reports-figures-more.test.ts", "reports-figures-filter.test.ts")
 PATH = "/reports"
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
@@ -106,6 +108,12 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the CSV download: a link for a holder, the route's CSV as an attachment, one feed read": ("AM15",),
     "the download asks its own right, and each reader is sent their own CSV": ("AM16",),
     "the Reports places, from the page list and the person's rights, never the level": ("AM17",),
+    # Slice GR3d.
+    "the rule filter, a GET form over the rows the reader was sent": ("AM18",),
+    "the filter offers the reader's own groups alone": ("AM19",),
+    "opened from an alert, and the way back to the alert itself": ("AM20",),
+    "the five newest alerts, newest first, and always the way to the whole queue": ("AM21",),
+    "the queue's refusal said as nothing, a failed read said, the figures standing": ("AM22",),
 }
 
 # ---------------------------------------------------------------------------------------------------- reading the scenario
@@ -166,7 +174,7 @@ def inputs() -> dict[str, Any]:
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         # Both page tests, as one text: a case of either is a case of the scenario.
-        "page_test": read(PAGE_TEST) + "\n" + read(PAGE_TEST_MORE),
+        "page_test": read(PAGE_TEST) + "\n" + read(PAGE_TEST_MORE) + "\n" + read(PAGE_TEST_FILTER),
         "generated": read(GENERATED),
     }
 
@@ -259,11 +267,12 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append("the figures row's scenario ids are not the section's rows")
     if figures["slice"] != "GR3":
         found.append(f"the figures row's slice is {figures['slice']!r}, not GR3")
-    # The owner's question O1 of the reports and alerts briefs, built to its recommendation (a): the row's route is empty from GR3c
-    # until GR3d writes it back, so the tree's state cannot read the Reports place complete while the function is not
-    # (`harness/pages_service.py`, I22). `help.test.ts` HP9 allows a row an empty route while its function is not complete.
-    if figures["route"] != "":
-        found.append(f"the figures row's route is {figures['route']!r}: it is empty until GR3d closes the row (O1 (a)), not {PATH} yet")
+    # GR3d closes the row: its route is the page's (under the briefs' question O1 (a) it was empty from GR3c until here), and its name
+    # is the Figures alone, since trends, packs, published and data feeds have rows of their own.
+    if figures["route"] != PATH:
+        found.append(f"the figures row's route is {figures['route']!r}, not {PATH} (every page's row names its route once it is complete)")
+    if any(place in figures["name"].lower() for place in ("trends", "packs", "published", "data feeds")):
+        found.append(f"the figures row's name {figures['name']!r} still names the other Reports places, which have rows of their own")
     dashboards = rows.get("reports-dashboards", {})
     if dashboards.get("slice") != "none named" or dashboards.get("route") or dashboards.get("scenario"):
         found.append("the dashboards row must be later: slice 'none named', no route, no scenario")
@@ -342,7 +351,7 @@ def test_the_real_inputs_have_no_problem() -> None:
 
 def test_every_scenario_has_a_page_test_and_back() -> None:
     assert scenario_problems(inputs()) == []
-    assert PAGE_TEST.is_file() and PAGE_TEST_MORE.is_file()
+    assert PAGE_TEST.is_file() and PAGE_TEST_MORE.is_file() and PAGE_TEST_FILTER.is_file()
     section = section_of(read(SPEC_08))
     for name, path in KEYBOARD_TESTS.items():
         assert path.is_file(), f"AM8 names {name}, which is not a file"
@@ -750,7 +759,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the ruling left out of spec/02", _in_chart_rule("table of the same figures", "table"), spec_02_problems, "same figures"),
     ("the figures row with no scenario", _row("reports-figures", scenario=""), function_problems, "not AM ids"),
     ("the figures row on the wrong slice", _row("reports-figures", slice="R7"), function_problems, "not GR3"),
-    ("the figures row's route written back before GR3d", _row("reports-figures", route=PATH), function_problems, "empty until GR3d"),
+    ("the figures row without its route", _row("reports-figures", route=""), function_problems, "not /reports"),
+    ("the figures row's name left as the five places'", _row("reports-figures", name="Reports: Reports and Figures views, trends, packs, published and data feeds"), function_problems, "other Reports places"),
     ("the dashboards row given a slice", _row("reports-dashboards", slice="GR3"), function_problems, "must be later"),
     ("the dashboards row given a route", _row("reports-dashboards", route=PATH), function_problems, "must be later"),
     ("a field left out and not named in spec/08", _in_section("`outcomes` and ", ""), field_problems, "does not name it"),
