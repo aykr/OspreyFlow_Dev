@@ -26,6 +26,8 @@ What the merged tree needed:
   label left out (204 missing), shifted 3 px (150 missing), drawn twice 8 px apart (187 astray).
 - `citation-check` was red: two decision-log entries name the removed local map binding (now on the citation
   allowlist, with its reason), and the speed report cited a script without its folder (now its full path).
+- `test_core_stands_alone.py` was red (found by the Stop hook's scans): a comment in `reducerDependency.ts`, from
+  the speed branch, named the Build folder in a path. The comment now names the upstream report without it.
 
 ## Q3: the picking ratio is 4
 
@@ -74,8 +76,9 @@ this Mac's renderer: the spec refuses them on any other, the server's Linux Swif
 
 ## The perf suite, with the ratio at 4
 
-`npm run test:perf --workspace apps/workspace -- --workers=1`, three runs one after another at `e90bce3` (no product
-file changed since). Budgets unchanged; nothing under `perf/` touched. 4 or 5 other test processes ran beside each.
+`npm run test:perf --workspace apps/workspace -- --workers=1`, three runs one after another at `e90bce3` (since then
+only a comment in `reducerDependency.ts` has changed in the product). Budgets unchanged; nothing under `perf/` touched.
+4 or 5 other test processes ran beside each.
 
 | Run | Load, start to end | First frame (gate 30,000 ms) | Sweep, a frame (gate 3,000 ms) | Community links |
 | --- | --- | --- | --- | --- |

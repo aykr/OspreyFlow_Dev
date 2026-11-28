@@ -24,7 +24,7 @@
 // read Sigma's graph state would be declared item state here, without a word, and needs this file changed with it.
 // Sigma has no option for this; the two fields set here are its private ones, read back by
 // `keyboard/canvas-reducer-passes.spec.ts` from the live renderer, which fails if Sigma moves them. The upstream report
-// asking for an option is `OspreyFlow_Build/process/lanes/v062/away/UPSTREAM_SIGMA_REPORT.md`.
+// asking for an option is the developer repository's `UPSTREAM_SIGMA_REPORT.md` (the owner's to send).
 
 /** Sigma 4.0.6's private style analyses, where its constructor writes the dependency it forces on reducers. */
 interface DependencyFields {
