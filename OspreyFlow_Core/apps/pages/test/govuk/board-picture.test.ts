@@ -271,7 +271,14 @@ function styleProblems(html: string): string[] {
   return found;
 }
 
-const SHEET = ["tree-govuk", "board-picture.css"];
+/** The picture's rules, each on its own line of the design package's `primitives.css`, which the pages' stylesheet is built from (the
+ * pages service keeps no stylesheet of its own). A rule of the picture written any other way would be missed, so that is refused. */
+function pictureSheet(): string {
+  const css = read(CORE, "packages", "design", "primitives.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const lines = css.split("\n").filter((l) => /^\.board-picture[\w-]* \{[^{}]*\}$/.test(l));
+  expect(lines.length, "every rule naming the picture is one line of its own").toBe(css.split(".board-picture").length - 1);
+  return lines.join("\n");
+}
 const TOKENS = (): string => read(CORE, "packages", "design", "tokens.css");
 
 /** The rules of the picture's stylesheet: `[selector, {property: value}]`. */
@@ -359,7 +366,7 @@ function tooLargeProblems(html: string, items: number): string[] {
 
 // ------------------------------------------------------------------------------------------------ two readers
 
-const HIDDEN_ITEMS: Item[] = [...ITEMS, drawn("node-secret-f", "Hidden informant", "SECRET")];
+const HIDDEN_ITEMS: Item[] = [...ITEMS, drawn("node-secret-f", "Hidden source", "SECRET")];
 const HIDDEN_LINKS: Link[] = [...LINKS, tie("edge-secret", "node-drawn-c", "node-secret-f", true, "SECRET"), tie("edge-high", "node-ledger-a", "node-ledger-b", true, "SECRET")];
 /** The hidden item stored lowest of all, and unplaced references beside it: a grid measured from it would move them. */
 const HIDDEN_BOARD: Partial<Board> = {
@@ -411,7 +418,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     const low = pictureOf(await page(lower));
     const high = pictureOf(await page(higher));
     expect(drawingProblems(low, EXPECTED_ITEMS, EXPECTED_LINES)).toEqual([]);
-    expect(drawingProblems(high, [...EXPECTED_ITEMS, "Hidden informant at 480,456 drawn"], [...EXPECTED_LINES, "192,360 to 480,456 drawn", "192,120 to 480,120 drawn"])).toEqual([]);
+    expect(drawingProblems(high, [...EXPECTED_ITEMS, "Hidden source at 480,456 drawn"], [...EXPECTED_LINES, "192,360 to 480,456 drawn", "192,120 to 480,120 drawn"])).toEqual([]);
     expect(looseLines(low)).toEqual([]);
     expect(low.svg).not.toContain("Hidden");
     // No gap: the lower reader's picture is the very picture of a board the hidden item and its links were never on.
@@ -462,7 +469,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     expect(styleProblems(html)).toEqual([]);
     const picture = pictureOf(html);
     expect(picture.items.map((i) => i.drawn)).toEqual([false, false, true, true, true]);
-    const css = read(PAGES_DIR, ...SHEET);
+    const css = pictureSheet();
     expect(sheetProblems(css, TOKENS())).toEqual([]);
     // Every class the picture names has a rule.
     const named = new Set([...html.matchAll(/class="(board-picture[^"]*)"/g)].flatMap((m) => (m[1] as string).split(/\s+/)));
@@ -568,7 +575,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     expect(styleProblems(changed("<line ", '<line style="stroke-width:9" '))).toContain("an inline style attribute");
     expect(styleProblems(changed("<line ", '<line stroke="var(--warning)" ')).join()).toContain("written as an attribute");
     // 5: a hex colour in the stylesheet, and the drawn class not dashed.
-    const css = read(PAGES_DIR, ...SHEET);
+    const css = pictureSheet();
     expect(css).toContain("stroke: var(--warning)");
     expect(sheetProblems(css.replace("stroke: var(--warning)", "stroke: #d9a63f"), TOKENS()).join()).toContain("a literal colour");
     expect(sheetProblems(css.replace("stroke: var(--warning)", "stroke: var(--amber)"), TOKENS()).join()).toContain("not a token");

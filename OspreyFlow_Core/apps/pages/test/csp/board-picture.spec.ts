@@ -139,7 +139,7 @@ const overlaps = (page: Page): Promise<number> =>
   });
 
 test.describe("the board's picture under the page service's policy (scenario BD)", () => {
-  test("the page draws the picture by class, with no refusal, as an image with its name and no stop of its own", async ({ page }) => {
+  test("the page draws the picture by class, with no refusal, as an image with its name and no stop of its own", async ({ page, browserName }) => {
     await withBoards(assets, async (base) => {
       const policy = await openQuay(page, base);
       await expect(page.getByRole("img", { name: PICTURE_NAME })).toBeVisible();
@@ -149,7 +149,17 @@ test.describe("the board's picture under the page service's policy (scenario BD)
       expect(run.lines.map((l) => l.drawn)).toEqual([true]);
       expect(run.warning).not.toBe(run.plain);
       await expect(page.locator("[style]")).toHaveCount(0);
-      expect(await tabOrder(page)).toEqual(BOARD_TAB_ORDER);
+      // Nothing in the picture takes the focus, in either browser.
+      const focusable = await page.evaluate(() =>
+        [...document.querySelectorAll<SVGElement>("svg.board-picture, svg.board-picture *")].filter((el) => {
+          el.focus();
+          return document.activeElement === el;
+        }).length,
+      );
+      expect(focusable).toBe(0);
+      // And the page's stops are what they were. Walked by Tab in Chromium: WebKit on macOS leaves links and buttons out of the Tab
+      // walk unless the system asks for them, so the walk there would say nothing of the picture.
+      if (browserName === "chromium") expect(await tabOrder(page)).toEqual(BOARD_TAB_ORDER);
     });
   });
 

@@ -51,7 +51,7 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/workspace/src/workingset/ViewOverCapDialog.tsx`,
 `apps/workspace/src/boards/{BoardsPlace,BoardEditor}.tsx`, and for the picture `apps/pages/test/govuk/board-picture.test.ts`,
 `apps/pages/test/csp/{board-picture.spec,playwright.config}.ts`, `apps/pages/server/views/boardPicture.ts`,
-`apps/pages/tree-govuk/{boards,board-picture}.njk`, `apps/pages/tree-govuk/board-picture.css`, `apps/pages/scripts/assets.mjs` and
+`apps/pages/tree-govuk/{boards,board-picture}.njk`, `packages/design/primitives.css`, `apps/pages/scripts/assets.mjs` and
 `apps/workspace/src/boards/{boards.css,boardModel.ts}`.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,
@@ -93,7 +93,7 @@ PICTURE_FILES: dict[str, Path] = {
     "picture_module": PAGES / "server" / "views" / "boardPicture.ts",
     "template": PAGES / "tree-govuk" / "boards.njk",
     "partial": PAGES / "tree-govuk" / "board-picture.njk",
-    "sheet": PAGES / "tree-govuk" / "board-picture.css",
+    "sheet": CORE / "packages" / "design" / "primitives.css",
     "assets_build": PAGES / "scripts" / "assets.mjs",
     "react_css": CORE / "apps" / "workspace" / "src" / "boards" / "boards.css",
     "react_model": CORE / "apps" / "workspace" / "src" / "boards" / "boardModel.ts",
@@ -746,7 +746,8 @@ def picture_problems(data: dict[str, Any]) -> list[str]:
     tables = data["template"].find("<h2>{{ words.drawnCaption }}</h2>")
     if included == -1 or tables == -1 or included > tables:
         found.append("the picture is not included above the tables")
-    sheet = re.sub(r"/\*.*?\*/", "", data["sheet"], flags=re.DOTALL)
+    # The picture's rules alone, each a line of its own in the design package's stylesheet.
+    sheet = "\n".join(line for line in data["sheet"].splitlines() if line.startswith(".board-picture"))
     for part in ("line", "item"):
         rule = re.search(rf"\.board-picture__{part}--drawn \{{([^}}]*)\}}", sheet)
         body = rule.group(1) if rule else ""
@@ -756,8 +757,8 @@ def picture_problems(data: dict[str, Any]) -> list[str]:
         found.append("the picture's stylesheet holds a literal colour")
     if ".board__line--drawn { stroke: var(--warning); stroke-width: 2; stroke-dasharray: 6 4; }" not in data["react_css"]:
         found.append("the React board no longer dashes a drawn link on var(--warning)")
-    if '"board-picture.css"' not in data["assets_build"]:
-        found.append("the assets build does not put the picture's stylesheet in the page's")
+    if 'join(DESIGN, "primitives.css")' not in data["assets_build"]:
+        found.append("the pages' stylesheet is no longer built from the file that holds the picture's classes")
     if "securitypolicyviolation" not in data["policy_spec"] or "withBoards(" not in data["policy_spec"]:
         found.append("the policy spec does not run the boards page and record its refusals")
     for browser in ("chromium", "webkit"):
@@ -1238,8 +1239,18 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         picture_problems,
         "not included above the tables",
     ),
-    ("a hex in the picture's stylesheet", _replace("sheet", "stroke: var(--warning);", "stroke: #d9a63f;"), picture_problems, "literal colour"),
-    ("the stylesheet not built", _replace("assets_build", '"board-picture.css"', '"other.css"'), picture_problems, "assets build"),
+    (
+        "a hex in the picture's stylesheet",
+        _replace("sheet", ".board-picture__line--drawn { stroke: var(--warning);", ".board-picture__line--drawn { stroke: #d9a63f;"),
+        picture_problems,
+        "literal colour",
+    ),
+    (
+        "the stylesheet not built",
+        _replace("assets_build", 'join(DESIGN, "primitives.css")', 'join(DESIGN, "other.css")'),
+        picture_problems,
+        "no longer built from",
+    ),
     ("the name's words changed", _replace("words", f'"{PICTURE_NAME}"', '"A picture of the board"'), picture_problems, "picture's words"),
     (
         "nothing written left unsaid",
