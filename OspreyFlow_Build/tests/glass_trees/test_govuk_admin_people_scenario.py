@@ -387,7 +387,15 @@ def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
 
 
 def _replace(key: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    """One change. A change to spec/08 is made inside this page's own section: another page's section above it may hold the same
+    sentence (GR5a1's Scenario PK, after Scenario C, holds several), and a plant that changed that one would change nothing here."""
+
     def plant(data: dict[str, Any]) -> None:
+        if key == "spec_08":
+            section = section_of(data[key])
+            assert old in section, f"the plant's anchor {old!r} is not in this page's section"
+            data[key] = data[key].replace(section, section.replace(old, new, 1), 1)
+            return
         assert old in data[key], f"the plant's anchor {old!r} is not in {key}"
         data[key] = data[key].replace(old, new, 1)
 
