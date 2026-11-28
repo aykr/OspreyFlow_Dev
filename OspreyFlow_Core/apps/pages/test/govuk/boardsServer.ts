@@ -60,6 +60,8 @@ export const CONFIRM_TAB_ORDER = ["a: Skip to main content", "button: Sign out",
 export const EMPTY_PATH = `/cases/boards?case=${CASE}&board=k-empty`;
 /** The rights of a person who may make, share and delete boards. */
 export const DRAWS = ["investigate", "draw_on_boards"];
+/** The rights of a person who may also promote from a board (slice GG4f3). */
+export const PROMOTES = ["investigate", "draw_on_boards", "promote_to_dataset"];
 
 export async function withBoards(assets: Assets, run: (base: string) => Promise<void>, rights: string[] = ["investigate"]): Promise<void> {
   const token = bearer();

@@ -9,7 +9,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { BOARD_TAB_ORDER, CONFIRM_TAB_ORDER, DRAWS, DRAW_BOARD_TAB_ORDER, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, QUAY_PATH, openBoards, withBoards } from "../boardsServer.js";
+import { BOARD_TAB_ORDER, CONFIRM_TAB_ORDER, DRAWS, DRAW_BOARD_TAB_ORDER, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, openBoards, withBoards } from "../boardsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -272,5 +272,27 @@ test.describe("the boards page with scripts", () => {
       await expect(page.getByRole("alert")).toContainText("Picture added to Tall man.");
       await expect(page.getByRole("img", { name: "Picture of Tall man" })).toHaveCount(1);
     }, DRAWS);
+  });
+
+  // Slice GG4f3 (scenario BD91; rule 13): a promotion by keyboard alone, from Promote… to the board that says what went.
+  test("BK13: a board is promoted by keyboard: Promote…, a box by Space, Enter on Promote, and the board says what went", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, QUAY_PATH);
+      await tabTo(page, page.getByRole("link", { name: "Promote…" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Promote into Port records");
+      const box = page.getByRole("checkbox", { name: "Item: Tall man (Person, OFFICIAL)" });
+      await tabTo(page, box);
+      await expect(box).toBeChecked();
+      await page.keyboard.press("Space");
+      await expect(box).not.toBeChecked();
+      await page.keyboard.press("Space");
+      await expect(box).toBeChecked();
+      await tabTo(page, page.getByRole("button", { name: "Promote" }));
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=k-quay$`));
+      await expect(page.getByRole("alert")).toContainText("Promoted into Port records.");
+      await expect(page.getByRole("table", { name: "Promotions from this board" }).getByRole("rowheader")).toHaveText(["1 item and 1 link"]);
+    }, PROMOTES);
   });
 });
