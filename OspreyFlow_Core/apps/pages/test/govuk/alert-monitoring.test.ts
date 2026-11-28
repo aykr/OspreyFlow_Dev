@@ -76,7 +76,10 @@ const TEAM_CASE = "case-team";
 const NOTHING_CLOSED = "case-nothing-closed";
 const OTHER_KINDS = "case-other-kinds";
 const CUSTOMERS_CASE = "case-customers";
-const GOLDEN_READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "colleague", "no-right", "outsider"];
+const CARDS = "case-cards";
+const GOLDEN_READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "colleague", "no-right", "outsider", "analyst"];
+/** The routes a drawn page reads: the figures, and (GR3c) the person's rights; the download, the feed. */
+const GOLDEN_ROUTES = ["report-route", "me-rights", "report-feed"];
 
 interface GoldenVisit {
   conduit: GoldenConduit;
@@ -98,7 +101,7 @@ afterEach(async () => {
 
 /** One golden Conduit, each golden reader given a bearer of its own, and a signed-in visit as the reader named. */
 async function goldenVisit(reader: GoldenReader, tree: "govuk" | "default" = "govuk"): Promise<GoldenVisit> {
-  const conduit = await goldenConduit("report-route", Object.fromEntries(GOLDEN_READERS.map((r) => [r, bearer()])));
+  const conduit = await goldenConduit(GOLDEN_ROUTES, Object.fromEntries(GOLDEN_READERS.map((r) => [r, bearer()])));
   goldens.push(conduit);
   return goldenVisitOn(conduit, reader, tree);
 }
@@ -297,7 +300,8 @@ function openProblems(html: string): string[] {
   return found;
 }
 
-const reportCalls = (conduit: { calls: Seen[] }): string[] => conduit.calls.map((c) => `${c.method} ${c.path}${c.query.size > 0 ? `?${c.query.toString()}` : ""}`);
+/** The calls to the report route alone (GR3c: a drawn page also reads the person's rights, once; AM9 holds the two). */
+const reportCalls = (conduit: { calls: Seen[] }): string[] => conduit.calls.filter((c) => c.path.endsWith("/reports")).map((c) => `${c.method} ${c.path}${c.query.size > 0 ? `?${c.query.toString()}` : ""}`);
 
 // ------------------------------------------------------------------------------------------------ the page
 
@@ -339,7 +343,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(text).toContain(`${OFFICIAL_TOTAL} alerts raised in the last 12 weeks`);
     expect(text).toContain("1 match");
     expect(text).toContain("5 alerts open");
-    expect(headingsOf(res.text)).toEqual(["Alert monitoring", "Alerts", "Raised each week", "Raised by rule", "Closed by outcome", "Time to close", "Hotlist matches", "Team view", "Held rows"]);
+    expect(headingsOf(res.text)).toEqual(["Alert monitoring", "Alerts", "Raised each week", "Raised by rule", "Closed by outcome", "Time to close", "Hotlist matches", "Team view", "POLE summary", "Held rows"]);
   });
 
   it("AM1: the period is the week of a link, and a value that is not a period is the default", async () => {
@@ -392,7 +396,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(leakProblems(seenByOfficial, ["Circular flow", String(SECRET_TOTAL)])).toEqual([]);
     expect(leakProblems(seenBySecret, ["Circular flow"])).toEqual(["the page shows \"Circular flow\""]);
     // Each page was asked for with its own reader's bearer, never a service identity or a token shared between the two.
-    const tokens = asOfficial.conduit.calls.map((c) => c.authorization);
+    const tokens = asOfficial.conduit.calls.filter((c) => c.path.endsWith("/reports")).map((c) => c.authorization);
     expect(tokens).toEqual([`Bearer ${official.token}`, `Bearer ${secret.token}`]);
     // The page adds nothing of its own: every table is the route's answer for that reader.
     expect(figuresOnPage(seenByOfficial)["Alerts raised each week"]).toEqual(weeklyFrom(await routeSays(asOfficial.conduit, official.token, CASE)).map(([w, n]) => [day(w), String(n)]));
@@ -763,7 +767,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(policy).not.toContain("unsafe-inline");
     expect(policy).not.toContain("unsafe-eval");
     expect(policy).toMatch(/default-src 'self'/);
-    // The stops, in the page's own order: the skip link, the layout's sign-out, the periods but the one drawn, the way back.
+    // The stops, in the page's own order: the skip link, the layout's sign-out, the periods but the one drawn, the download, the way back.
     const stops = [...strip(res.text).matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => `${attr(m[2] as string, "href") ?? "button"} ${textOf(m[3] as string)}`);
     expect(stops).toEqual([
       "#main Skip to main content",
@@ -771,6 +775,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       `/reports?case=${CASE}&weeks=4 Last 4 weeks`,
       `/reports?case=${CASE}&weeks=26 Last 26 weeks`,
       `/reports?case=${CASE}&weeks=52 Last 52 weeks`,
+      // GR3c: the download, for a holder of read_report_feed (the Reports Viewer's role holds it).
+      `/reports?case=${CASE}&weeks=12&format=csv Download the figures (CSV)`,
       "/ Back to Home",
     ]);
     expect(mainOf(res.text)).toContain('aria-current="page"');
@@ -792,6 +798,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     const v = await goldenVisit("official-editor");
     await v.get(`/reports?case=${CASE}`);
     expect(reportCalls(v.conduit)).toEqual([`GET /v1/investigations/${CASE}/reports?weeks=12`]);
+    // GR3c: and the person's rights, once, for the Reports places and the download link; nothing else.
+    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${CASE}/reports`, "/v1/me/rights"]);
     expect(v.conduit.calls.some((c) => c.path.includes("dashboards"))).toBe(false);
     expect(v.conduit.calls.every((c) => c.authorization === `Bearer ${v.token}`)).toBe(true);
     const page = PAGES.find((p) => p.id === "reports-figures");
@@ -889,7 +897,7 @@ describe("the golden Conduit answers only what the route answered, and anything 
 // The list of cases is made from the generated type's own field list, so a field added to the model is a case with no one writing it.
 
 /** The fields of `ReportFigures` that the page does not draw, by name (a nested one as `Interface.field`): spec/08, scenario AM, "Fields of the report the page leaves out". */
-const LEFT_OUT = ["generated_at", "alerts_total", "alerts_by_week", "open_by_age", "outcomes", "kyc", "pole", "drawing"];
+const LEFT_OUT = ["generated_at", "alerts_total", "alerts_by_week", "open_by_age", "outcomes", "drawing"];
 
 interface Field {
   name: string;
@@ -987,11 +995,12 @@ describe("the figures the page reads are the figures the route always sends (the
 
   /** One visit, the route's own answer for it, and a way to have the page draw any body in place of it. */
   async function sample(): Promise<{ body: Record<string, unknown>; page: (body: unknown) => Promise<{ status: number; html: string }> }> {
+    // The `cards` world (GR3c): `main`'s alerts and held rows, and both cards, so every field the route can send is in the sample.
     const v = await goldenVisit("official-editor");
-    const body = (await routeSays(v.conduit, v.token, CASE)) as unknown as Record<string, unknown>;
+    const body = (await routeSays(v.conduit, v.token, CARDS)) as unknown as Record<string, unknown>;
     const page = async (sent: unknown): Promise<{ status: number; html: string }> => {
       v.conduit.next = { status: 200, body: JSON.stringify(sent) };
-      const res = await v.get(`/reports?case=${CASE}`);
+      const res = await v.get(`/reports?case=${CARDS}`);
       return { status: res.status, html: sameFor(res.text, v.csrf) };
     };
     return { body, page };

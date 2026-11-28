@@ -51,6 +51,16 @@ export function formatDay(iso: string): string {
   return Number.isNaN(when.getTime()) ? iso : DAY.format(when);
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** `packages/glass-shared/src/time/utcStamp.ts`'s `utcStampOf`: "24 Oct 2026 09:05 UTC"; what was sent, unchanged, if it is not a date. */
+export function utcStampOf(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso;
+  const two = (n: number): string => String(n).padStart(2, "0");
+  return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()] as string} ${at.getUTCFullYear()} ${two(at.getUTCHours())}:${two(at.getUTCMinutes())} UTC`;
+}
+
 /** `packages/glass-shared/src/alerts/names.ts`'s `TYPOLOGY_LABELS`. */
 const TYPOLOGY_LABELS: Record<string, string> = {
   structuring: "Structuring",
@@ -175,6 +185,35 @@ export const ALERT_MONITORING_WORDS = {
     // The customers' bound counts every verifying document the reader can see, with no date (`_customers`), so no period clears it.
     notByPeriod: "A shorter period does not change this limit.",
   },
+  // GR3c: the KYC and POLE cards (React's `ReportsView.tsx` "Customers by KYC status", "POLE summary"), the download and the places.
+  kyc: {
+    id: "am-kyc",
+    heading: "Customers by KYC status",
+    says: (customers: number, verified: number, unverified: number): string => `${plural(customers, "customer")}: ${formatNumber(verified)} verified, ${formatNumber(unverified)} unverified`,
+    band: (label: string): string => `${label.charAt(0).toUpperCase()}${label.slice(1)} risk`,
+    caption: "Customers by risk band",
+    columns: ["Risk band", "Customers"],
+    title: "Bar chart: customers by risk band",
+    desc: "One bar for each risk band; the longest bar is the band with most customers.",
+    none: "No customer is counted for you in this case.",
+  },
+  pole: {
+    id: "am-pole",
+    heading: "POLE summary",
+    caption: "Records by POLE class",
+    columns: ["POLE class", "Records"],
+    title: "Bar chart: records by POLE class",
+    desc: "One bar for each POLE class, and one for the types this ontology does not know; the longest bar is the class with most records.",
+    classes: { person: "Person", object: "Object", location: "Location", event: "Event", organisation: "Organisation" } as Record<string, string>,
+    other: "Other (not in this ontology)",
+    typesCaption: "Records by type",
+    typesColumns: ["Type", "POLE class", "Records"],
+    links: (n: number): string => `Links: ${formatNumber(n)}`,
+    counted: (stamp: string): string => `Records before resolution, counted at ${stamp}; not for the period.`,
+    none: "No records are counted for you in this case.",
+  },
+  download: "Download the figures (CSV)",
+  places: "Reports",
   notFound: { title: "Case not found", message: "This case is not one you can open." },
   unreadable: {
     title: "The figures could not be read",
@@ -226,6 +265,24 @@ export interface Report {
   open: OpenCount[];
   team: Team[];
   held: { held: number; released: number; rejected: number } | null;
+  /** `null` where the case reads no `fibo` pack (the route sends none: ADR-126 decision 3). */
+  kyc: Kyc | null;
+  /** `null` where the case's packs are exactly `fibo`. */
+  pole: Pole | null;
+}
+
+export interface Kyc {
+  customers: number;
+  verified: number;
+  unverified: number;
+  byBand: { label: string; value: number }[];
+}
+
+export interface Pole {
+  classes: { poleClass: string; total: number; types: { type: string; count: number }[] }[];
+  other: { type: string; count: number }[];
+  links: number;
+  countedAt: string;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -265,6 +322,34 @@ function teamRow(item: unknown): Team | undefined {
   return { label: item["label"], typology: item["typology"], unassigned, mine, older, closed, notOfInterest };
 }
 
+const typeCount = (item: unknown): { type: string; count: number } | undefined =>
+  isRecord(item) && isText(item["entity_type"]) && isCount(item["count"]) ? { type: item["entity_type"], count: item["count"] } : undefined;
+
+/** `KycFigures`, every field required (a default included, as the route serialises the model); `undefined` when it is not one. */
+function kycOf(value: unknown): Kyc | undefined {
+  if (!isRecord(value) || !isCount(value["customers"]) || !isCount(value["verified"]) || !isCount(value["unverified"])) return undefined;
+  const byBand = listOf(value["by_band"], (item) => (isRecord(item) && isText(item["label"]) && isCount(item["value"]) ? { label: item["label"], value: item["value"] } : undefined));
+  return byBand === undefined ? undefined : { customers: value["customers"], verified: value["verified"], unverified: value["unverified"], byBand };
+}
+
+/** `PoleFigures`, every field required; `undefined` when it is not one. */
+function poleOf(value: unknown): Pole | undefined {
+  if (!isRecord(value) || !isCount(value["links"]) || !isText(value["counted_at"])) return undefined;
+  const classes = listOf(value["classes"], (item) => {
+    if (!isRecord(item) || !isText(item["pole_class"]) || !isCount(item["total"])) return undefined;
+    const types = listOf(item["types"], typeCount);
+    return types === undefined ? undefined : { poleClass: item["pole_class"], total: item["total"], types };
+  });
+  const other = listOf(value["other"], typeCount);
+  return classes === undefined || other === undefined ? undefined : { classes, other, links: value["links"], countedAt: value["counted_at"] };
+}
+
+/** A card the route always sends, as `null` where the case has none: absent is not `null`, and is not read as it. */
+function cardOf<T>(body: Record<string, unknown>, key: string, read: (value: unknown) => T | undefined): T | null | undefined {
+  if (!(key in body)) return undefined;
+  return body[key] === null ? null : read(body[key]);
+}
+
 /**
  * The route's figures, or `undefined` when the body is anything but them: a partial figure is never made from what could be read, and a
  * field the route always sends but this body lacks is "could not be read", never a zero (the owner's ruling of 25 November 2026, from
@@ -292,6 +377,9 @@ export function readReport(body: unknown): Report | undefined {
     if (!isRecord(sent) || !isCount(sent["held"]) || !isCount(sent["released"]) || !isCount(sent["rejected"])) return undefined;
     held = { held: sent["held"], released: sent["released"], rejected: sent["rejected"] };
   }
+  const kyc = cardOf(body, "kyc", kycOf);
+  const pole = cardOf(body, "pole", poleOf);
+  if (kyc === undefined || pole === undefined) return undefined;
   return {
     weeks: period,
     asOf: body["as_of"],
@@ -303,6 +391,8 @@ export function readReport(body: unknown): Report | undefined {
     open,
     team,
     held,
+    kyc,
+    pole,
   };
 }
 
@@ -356,6 +446,16 @@ export interface Figure {
   empty: string | null;
   /** A sentence under the heading (the hotlist matches). */
   says: string | null;
+  /** More tables after the first, with no chart of their own (the POLE summary's types). */
+  more?: { caption: string; columns: readonly string[]; rows: TableRow[] }[];
+  /** Sentences after the tables (the POLE summary's links and the day it was counted). */
+  notes?: string[];
+}
+
+/** One of the Reports places, drawn by `views/reportsNav.ts`: a link, or the place the person is on. */
+export interface Place {
+  text: string;
+  href: string | null;
 }
 
 export interface Period {
@@ -365,8 +465,17 @@ export interface Period {
 }
 
 export type MonitoringView =
-  | { kind: "figures"; headline: string; countedOn: string | null; periods: Period[]; nothing: string | null; figures: Figure[] }
-  | { kind: "limit"; sentence: string; periods: Period[] };
+  | { kind: "figures"; headline: string; countedOn: string | null; periods: Period[]; nothing: string | null; figures: Figure[]; download: string | null; places: Place[] }
+  | { kind: "limit"; sentence: string; periods: Period[]; places: Place[] };
+
+/** `/reports?case=…&weeks=…&format=csv`: the page's own address for the CSV, which it reads of the feed route as the person (GR3c). */
+export const downloadHref = (caseId: string, weeks: number): string => `${periodHref(caseId, weeks)}&format=csv`;
+
+/** The CSV's name, React's (`ReportsView.tsx`): `case-report-<weeks>-weeks.csv`. */
+export const csvName = (weeks: number): string => `case-report-${weeks}-weeks.csv`;
+
+/** The feed's CSV header, as the route writes it: a body that does not start with it is not the route's CSV. */
+export const CSV_HEADER = "section,label,typology,week_start,value";
 
 /** `/reports?case=…&weeks=…`: the case is encoded as one piece. */
 export const periodHref = (caseId: string, weeks: number): string => `/reports?case=${encodeURIComponent(caseId)}&weeks=${weeks}`;
@@ -414,8 +523,33 @@ function figureOf(words: { id: string; heading: string; caption: string; columns
 const RANK: Record<string, number> = { typology: 0, hotlists: 1, monitors: 2 };
 const rankOf = (label: string): number => RANK[label] ?? 3;
 
+/** The KYC card as a figure: the route's three counts in words, and a chart of its bands before their table. */
+function kycFigure(kyc: Kyc): Figure {
+  const words = ALERT_MONITORING_WORDS.kyc;
+  const figure = figureOf(words, kyc.byBand.map((b) => ({ label: words.band(b.label), count: b.value })), words.none);
+  return { ...figure, says: words.says(kyc.customers, kyc.verified, kyc.unverified) };
+}
+
+/** The POLE card as a figure: a bar and a row for each class in the route's order (and *Other*), the types, the links and the day counted. */
+function poleFigure(pole: Pole): Figure {
+  const words = ALERT_MONITORING_WORDS.pole;
+  const className = (c: string): string => words.classes[c] ?? c;
+  const otherTotal = pole.other.reduce((n, t) => n + t.count, 0);
+  const rows = [...pole.classes.map((c) => ({ label: className(c.poleClass), count: c.total })), ...(pole.other.length > 0 ? [{ label: words.other, count: otherTotal }] : [])];
+  const figure = figureOf(words, rows, words.none);
+  const types = [
+    ...pole.classes.flatMap((c) => c.types.map((t): TableRow => ({ head: t.type, cells: [className(c.poleClass), formatNumber(t.count)] }))),
+    ...pole.other.map((t): TableRow => ({ head: t.type, cells: [words.other, formatNumber(t.count)] })),
+  ];
+  return {
+    ...figure,
+    more: figure.rows.length > 0 && types.length > 0 ? [{ caption: words.typesCaption, columns: words.typesColumns, rows: types }] : [],
+    notes: [words.links(pole.links), words.counted(utcStampOf(pole.countedAt))],
+  };
+}
+
 /** The report as a page: sections in the React board's order, each figure the sum of rows the route sent. */
-export function monitoringView(report: Report, caseId: string): MonitoringView {
+export function monitoringView(report: Report, caseId: string, extras: { download: boolean; places: Place[] } = { download: false, places: [] }): MonitoringView {
   const words = ALERT_MONITORING_WORDS;
   const headline = words.raised(report.total, report.weeks);
   const countedOn = !Number.isNaN(new Date(report.asOf).getTime()) ? words.countedOn(formatDay(report.asOf)) : null;
@@ -484,6 +618,9 @@ export function monitoringView(report: Report, caseId: string): MonitoringView {
       }));
     figures.push({ id: words.team.id, heading: words.team.heading, caption: words.team.caption, columns: words.team.columns, rows: team, chart: null, empty: null, says: null });
   }
+  // The cards, as the React view orders them (KYC, POLE, then the held rows), each only when the route sent it.
+  if (report.kyc !== null) figures.push(kycFigure(report.kyc));
+  if (report.pole !== null) figures.push(poleFigure(report.pole));
   // Only when the route sent them: for a Viewer it sends none, and nothing here says there are any.
   if (report.held !== null) {
     const h = report.held;
@@ -498,7 +635,7 @@ export function monitoringView(report: Report, caseId: string): MonitoringView {
       says: null,
     });
   }
-  return { kind: "figures", headline, countedOn, periods, nothing, figures };
+  return { kind: "figures", headline, countedOn, periods, nothing, figures, download: extras.download ? downloadHref(caseId, report.weeks) : null, places: extras.places };
 }
 
 /**
@@ -506,10 +643,10 @@ export function monitoringView(report: Report, caseId: string): MonitoringView {
  * shorter period; the customers' bound does not (it counts every verifying document the reader can see, with no date), so for it the page
  * offers no link that would answer the same and says so.
  */
-export function limitView(limit: Limit, caseId: string, current: number): MonitoringView {
+export function limitView(limit: Limit, caseId: string, current: number, places: Place[] = []): MonitoringView {
   const words = ALERT_MONITORING_WORDS.limit;
   const sentence = words.would(limit.wouldBe, limit.what, limit.cap);
-  if (limit.what === "customers") return { kind: "limit", sentence: `${sentence} ${words.notByPeriod}`, periods: [] };
+  if (limit.what === "customers") return { kind: "limit", sentence: `${sentence} ${words.notByPeriod}`, periods: [], places };
   const periods = periodsFor(caseId, current, (weeks) => weeks < current);
-  return { kind: "limit", sentence: `${sentence} ${periods.length > 0 ? words.choose : words.shortest}`, periods };
+  return { kind: "limit", sentence: `${sentence} ${periods.length > 0 ? words.choose : words.shortest}`, periods, places };
 }
