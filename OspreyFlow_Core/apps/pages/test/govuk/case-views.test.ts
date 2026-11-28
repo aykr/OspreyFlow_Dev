@@ -12,7 +12,7 @@
  *  - a view added, missing, out of order, a column other than the five, a name that is not a link to GG2b's address   -> CS45
  *  - `chosen` said as the view's size, the first item not said                                                         -> CS46
  *  - a hidden item said, or counted                                                                                     -> CS47
- *  - a filter not said in words; a converted or merged view said, or its id held (the row stopped: rule 3)             -> CS48
+ *  - a filter not said in words; a converted or merged view not said, or either's id anywhere on the page             -> CS48
  *  - the boards sentence or its link missing                                                                            -> CS49
  *  - a save that sends more than `name` and `filter`, or none, or no 303 and sentence after it                          -> CS50
  *  - a window ending before it starts sent, or said in the Conduit's words                                              -> CS51
@@ -321,6 +321,11 @@ const refusalProblems = (refused: { status: number; text: string }, unknown: { s
 
 /** Identifiers the page must never hold, anywhere in it: an account id, the Conduit's codes, a retired case's or a load's id. */
 const NEVER_HELD = ["acct-", "view_not_found", "not_the_views_creator", "right_required", "c-retired", "load-8812", "v-private", "v-board"];
+const CONVERTED = "Made from the case this view replaced";
+const MERGED = "A drawing merged into the dataset";
+/** The retired case's id and the merging load's id the route sends of these views, anywhere in the page's bytes, comments included
+ * (`neverProblems` reads the page with its comments taken out, so it would miss one left in a comment). */
+const idProblems = (html: string): string[] => ["c-retired", "load-8812"].filter((id) => html.includes(id)).map((id) => `the page holds the id ${id}`);
 /** Words the page must never say: the Conduit's words, a hidden item's name, a board's, another's private view's, and "hidden". */
 const NEVER_SAID = ["Value error", "Customs locker", "Sealed ledger", "Withheld crate", "Annex shed", "Annex yard", "Quay board", "Blake's own notes", "hidden", "Hidden"];
 const neverProblems = (html: string): string[] => [
@@ -349,6 +354,9 @@ function showsOf(v: View): string {
     else if (from !== null) out.push(`From ${day(from)}`);
     else if (to !== null) out.push(`Up to ${day(to)}`);
   }
+  // The two sentences, in the owner's words (28 November 2026): whether each field is there, never what it holds.
+  if (wired.converted_from_case !== null) out.push(CONVERTED);
+  if (wired.merged_load !== null) out.push(MERGED);
   return out.join(" ");
 }
 
@@ -501,12 +509,12 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
     const w = await world();
     const rows = viewsTableOf((await getAs(w, pageOf("c-harbour"))).text)?.rows ?? [];
     // Every chosen item of the merged drawing is hidden from this reader: no first item, no count but `chosen`'s 0.
-    expect(rows[4]?.cells[2]).toBe("No items you can see");
+    expect(rows[4]?.cells[2]).toBe(`No items you can see ${MERGED}`);
     expect(rows[4]?.cells[2]).not.toMatch(/First|hidden|2/);
-    expect(rows[3]?.cells[2]).toBe("No items you can see");
+    expect(rows[3]?.cells[2]).toBe(`No items you can see ${CONVERTED}`);
   });
 
-  it("CS48: a filtered view says its filter in words; of a converted or merged view nothing is said (the row stopped: rule 3)", async () => {
+  it("CS48: a filtered view says its filter in words, a converted or merged one says so in words, and neither id is on the page", async () => {
     const w = await world();
     const rows = viewsTableOf((await getAs(w, pageOf("c-harbour"))).text)?.rows ?? [];
     expect(rows[2]?.cells[2]).toBe("Entity types: Person, Vehicle From 1 March 2026 to 30 April 2026");
@@ -521,11 +529,22 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       const one = await world({ views: [{ id: "v-f", case_id: "c-harbour", name: "Filtered", created_by: ME, created_at: "2026-10-01T08:00:00Z", shared: false, ...(filter ? { filter } : {}) }] });
       expect(viewsTableOf((await getAs(one, pageOf("c-harbour"))).text)?.rows[0]?.cells[2], said).toBe(said);
     }
-    // The converted and merged views: the route sends a retired case's id and a load's id to every reader of a shared view, so the page
-    // says nothing of either, and holds neither, until the owner rules (the slice's report).
-    const page = (await getAs(w, pageOf("c-harbour"))).text;
-    expect(mainText(page)).not.toMatch(/replaced|merged|retired|load/i);
-    expect(page).not.toMatch(/c-retired|load-8812/);
+    // The converted and merged views (the owner, 28 November 2026): the route sends the retired case's id and the load's id to every
+    // reader of a shared view, and the page says each in words, on its own row alone, and draws neither id.
+    const res = await getAs(w, pageOf("c-harbour"));
+    expect(rows.map((r) => r.cells[2]?.includes(CONVERTED))).toEqual([false, false, false, true, false]);
+    expect(rows.map((r) => r.cells[2]?.includes(MERGED))).toEqual([false, false, false, false, true]);
+    expect(idProblems(res.text)).toEqual([]);
+    // Nor on the page that asks before the converted view is deleted, nor on the case's page drawn again after a form's error.
+    expect(idProblems((await getAs(w, askingOf("c-harbour", "v-ferry"))).text)).toEqual([]);
+    expect(idProblems((await postAs(w, saveFields({ name: "" }))).text)).toEqual([]);
+    // Another's shared view, filtered, converted and merged at once: its filter, then both sentences, and neither id.
+    const both = await world({
+      views: [{ id: "v-b", case_id: "c-harbour", name: "Both", created_by: OTHER, created_at: "2026-10-01T08:00:00Z", shared: true, filter: { entity_types: ["Vessel"], valid_from: null, valid_to: null }, converted_from_case: "c-retired", merged_load: "load-8812" }],
+    });
+    const drawn = await getAs(both, pageOf("c-harbour"));
+    expect(viewsTableOf(drawn.text)?.rows[0]?.cells[2]).toBe(`Entity types: Vessel ${CONVERTED} ${MERGED}`);
+    expect(idProblems(drawn.text)).toEqual([]);
   });
 
   it("CS49: the part says drawing boards are not listed here, with a link to the case's boards page, and lists no board", async () => {
@@ -970,6 +989,29 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       expect(boardsProblems(noBoards, "c-harbour")).not.toEqual([]);
     });
 
+    it("CS61: the converted and merged checks fail for a sentence left out, and for either id drawn in words, an attribute or a comment", async () => {
+      const w = await world();
+      const real = (await getAs(w, pageOf("c-harbour"))).text;
+      expect(viewsProblems(real, "c-harbour", SENT)).toEqual([]);
+      expect(idProblems(real)).toEqual([]);
+      for (const sentence of [CONVERTED, MERGED]) {
+        const planted = real.replace(`<p>${sentence}</p>`, "");
+        expect(planted, sentence).not.toBe(real);
+        expect(viewsProblems(planted, "c-harbour", SENT), sentence).toHaveLength(1);
+      }
+      for (const [sentence, id] of [[CONVERTED, "c-retired"], [MERGED, "load-8812"]] as const) {
+        const plants = [
+          real.replace(`<p>${sentence}</p>`, `<p>${sentence}: ${id}</p>`),
+          real.replace(`<p>${sentence}</p>`, `<p data-from="${id}">${sentence}</p>`),
+          real.replace(`<p>${sentence}</p>`, `<p>${sentence}</p><!-- ${id} -->`),
+        ];
+        for (const planted of plants) {
+          expect(planted, id).not.toBe(real);
+          expect(idProblems(planted), id).toEqual([`the page holds the id ${id}`]);
+        }
+      }
+    });
+
     it("CS61: the offer's check fails for share on another's view or on a shared one, and for delete on another's", async () => {
       const w = await world();
       const real = (await getAs(w, pageOf("c-harbour"))).text;
@@ -1049,6 +1091,9 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       expect(await viewsCensusProblems(moved("window", "left", "drawn"))).toContain("CaseView.window is drawn but changes nothing");
       expect(await viewsCensusProblems(moved("shared", "drawn", "left"))).toContain("CaseView.shared is left out but changes the page");
       expect(await viewsCensusProblems(moved("created_by", "used", "left"))).toContain("CaseView.created_by is left out but changes the page");
+      for (const field of ["converted_from_case", "merged_load"]) {
+        expect(await viewsCensusProblems(moved(field, "used", "left"))).toContain(`CaseView.${field} is left out but changes the page`);
+      }
       expect(await viewsCensusProblems(moved("name", "drawn", "used"))).toContain("CaseView.name is used but its value is on the page");
     });
 
