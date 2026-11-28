@@ -20,7 +20,10 @@
  * whose `drawn` list and whose elements' assertions disagree, and one with a link whose end is not among the items sent: the page never
  * looks an end up elsewhere. What is nested in a field the page leaves out (an element's audit, its resolution, a source reference, a
  * position) is read only as being of its kind.
- * **The field census.** `CENSUS` names, for each model, the fields the page draws, the fields it reads only to know the body is the one it
+ * **The field census.** It is the census of the board's tables, drawn for a reader who may not draw. Drawing (slice GG4d) reads more of
+ * `BoardOpened` for a reader who may (`boardView`'s `draw`), and compares `Board.created_by` with `DrawnAssertion.asserted_by` to offer
+ * the reader's own items: none of these is written on the page, and BD32 onward prove what each offers.
+ * `CENSUS` names, for each model, the fields the page draws, the fields it reads only to know the body is the one it
  * asked for (`checked`: a change makes the body one the page cannot draw from), and the fields it leaves out; Scenario BD's "Left out, by
  * field name" and "Checked, not drawn" sentences name the same, and `tests/glass_trees/test_govuk_boards_scenario.py` holds them to the
  * models' own fields.
@@ -156,7 +159,7 @@ export const BOARDS_WORDS = {
   // The page's own checks, before anything is sent (BD36).
   needsLabel: "Say what you call it, in 1 to 200 characters",
   needsLinkLabel: "Say what the link says, in 1 to 200 characters",
-  needsNote: "Give a source note: where this comes from",
+  needsNote: "Give a source note: where this comes from.",
   noteTooLong: "Keep the source note to 2,000 characters",
   needsMarking: "Choose a handling marking",
   needsGrade: "Choose a grade for each of source, intelligence and handling",
@@ -175,7 +178,7 @@ export const BOARDS_WORDS = {
     above_your_clearance: "You cannot mark it higher than your own clearance",
     grading_scheme: "Grade it in this deployment's grading scheme",
     no_such_document: "That document is not one this case holds",
-    no_source: "Give a source note: where this comes from",
+    no_source: "Give a source note: where this comes from.",
     same_item: "A link joins two different items: choose another item at one end",
     ends_not_on_the_board: "Both ends of a link must be items shown on this board",
     wrong_ends: "That type of link cannot join these two kinds of item",
@@ -191,12 +194,12 @@ export const BOARDS_WORDS = {
 
 /** Each model the page reads: the fields it draws, the fields it only checks, and the fields it leaves out (Scenario BD names the same). */
 export const CENSUS = {
-  Board: { drawn: ["id", "name", "created_by", "created_at", "shared", "drawn"], checked: ["case_id"], left: ["start"] },
-  BoardOpened: { drawn: ["board", "nodes", "edges", "items", "missing", "may_draw"], checked: ["drawn"], left: ["layout", "node_types", "link_types", "markings", "ceiling", "grading_scheme", "grading_grades", "may_promote"] },
+  Board: { drawn: ["id", "name", "created_at", "shared", "drawn"], checked: ["case_id"], left: ["created_by", "start"] },
+  BoardOpened: { drawn: ["board", "nodes", "edges", "missing", "may_draw"], checked: ["drawn"], left: ["items", "layout", "node_types", "link_types", "markings", "ceiling", "grading_scheme", "grading_grades", "may_promote"] },
   Node: { drawn: ["type", "properties", "provenance", "handling"], checked: ["id"], left: ["resolution", "audit", "datasets"] },
   Edge: { drawn: ["type", "source", "target", "provenance", "handling"], checked: ["id"], left: ["properties", "interval", "occurrences", "weight", "weight_components", "basis", "audit", "datasets"] },
   Provenance: { drawn: ["drawn"], checked: [], left: ["state", "sources", "sources_withheld", "extracted_by", "extraction_confidence", "first_seen", "last_confirmed", "confirmed_by", "gazetteer"] },
-  DrawnAssertion: { drawn: ["label", "asserted_by", "grading"], checked: ["provenance_class"], left: ["item_id", "board_id", "case_id", "original_grading", "source_note", "source_document", "icon"] },
+  DrawnAssertion: { drawn: ["label", "grading"], checked: ["provenance_class"], left: ["item_id", "asserted_by", "board_id", "case_id", "original_grading", "source_note", "source_document", "icon"] },
   Grading: { drawn: ["scheme", "source", "intelligence", "handling"], checked: [], left: [] },
   Handling: { drawn: ["classification"], checked: [], left: ["handling_code", "action_code", "sanitisation_code", "originator", "owning_unit", "review_date", "legal_basis"] },
   LimitExceeded: { drawn: ["cap_kind", "cap", "would_be", "options"], checked: ["error"], left: [] },

@@ -53,7 +53,7 @@ const NOT_IN_MODEL = "That type is not in this case's model";
 const ABOVE_YOU = "You cannot mark it higher than your own clearance";
 const ABOVE_DEPLOYMENT = "above the highest marking this deployment holds";
 const CANNOT_DRAW = "You cannot draw on this board";
-const NEEDS_NOTE = "Give a source note: where this comes from";
+const NEEDS_NOTE = "Give a source note: where this comes from.";
 
 // ------------------------------------------------------------------------------------------------ the world
 
@@ -384,7 +384,9 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     for (const path of [addOf("b-shift"), addTypeOf("Person", "b-shift"), linkOf("b-shift"), changeOf("i-crew", "b-shift"), withdrawOf("i-crew", "b-shift")]) {
       expect(notFoundProblems(await getAs(w, path), unknown), path).toEqual([]);
     }
-    for (const path of [addOf(), linkOf(), changeOf("i-tall"), withdrawOf("i-tall")]) expect(notFoundProblems(await getAs(unrighted, path), unknown), path).toEqual([]);
+    // Each 404 compared with the same session's own: the layout's sign-out carries the session's token.
+    const unrightedUnknown = await getAs(unrighted, NOWHERE);
+    for (const path of [addOf(), linkOf(), changeOf("i-tall"), withdrawOf("i-tall")]) expect(notFoundProblems(await getAs(unrighted, path), unrightedUnknown), path).toEqual([]);
     // Another's item on the reader's own board: no change and no withdrawal page either.
     for (const path of [changeOf("i-crew"), withdrawOf("i-crew"), changeOf("i-hidden"), changeOf("i-none")]) expect(notFoundProblems(await getAs(w, path), unknown), path).toEqual([]);
   });
@@ -595,7 +597,8 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     const board = await getAs(w, boardOf());
     expect(bannerOf(board.text)).toBe("Tall man withdrawn, with 2 links drawn to it (Boards at night, 1 on another board). It is kept in the audit.");
     expect(bannerOf(board.text)).not.toMatch(/Meets|3 links/);
-    expect(mainText(board.text)).not.toContain("Boards at night");
+    // Gone from every table: the links table says none is shown (the banner alone names it).
+    expect(mainText(board.text)).toContain("No links are shown on this board.");
     expect(ownListed(board.text)).toEqual(["Lark"]);
     // An item with no link: its banner says so plainly.
     await getAs(w, withdrawOf("i-sensitive"));
@@ -857,8 +860,9 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
       for (const planted of [
         page.replace('for="item-label"', 'for="other"'),
         page.replace('for="item-marking"', 'for="other"'),
-        page.replace('<button type="submit"', '<button type="submit" tabindex="-1"'),
-        page.replace(`name="_csrf" value="${w.csrf}"`, 'name="_csrf" value=""'),
+        // The form's own button, in the main landmark (the layout's sign-out comes first in the page, outside it).
+        page.replace('<button type="submit" class="btn btn--primary">', '<button type="submit" class="btn btn--primary" tabindex="-1">'),
+        page.replace(`name="_csrf" value="${w.csrf}">\n<input type="hidden" name="action" value="add-item"`, 'name="_csrf" value="">\n<input type="hidden" name="action" value="add-item"'),
         page.replace("</main>", '<script src="/x.js"></script></main>'),
         page.replace(/<legend\b[^>]*>[\s\S]*?<\/legend>/, ""),
       ]) {
