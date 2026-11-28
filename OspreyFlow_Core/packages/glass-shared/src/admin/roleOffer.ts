@@ -1,5 +1,5 @@
 // The role-offer rule of Admin › People, kept once for both front ends (ADR-152 decision 6; ADR-145 Amendment 5; slice AD3d moved it,
-// byte for byte but for the context's name, out of the React `admin/sections/People.tsx`, which imports it back): the built-in roles a
+// byte for byte but for the context's name (and, slice AD3e1, the Super user preset), out of the React `admin/sections/People.tsx`, which imports it back): the built-in roles a
 // form offers, the administration rights only their holder may give, the rights a set of roles confers, the rights a change would newly
 // give that the giver does not hold, and the words that say so. An offer only: the Conduit's `_may_give` refuses all the same (rule 3).
 import { rightName } from "../help/roles";
@@ -13,6 +13,9 @@ export const ROLES: { id: string; label: string }[] = [
   { id: "reports_viewer", label: "Reports Viewer" },
   { id: "rule_author", label: "Rule author" },
 ];
+
+/** The Super user preset (ADR-145 Amendment 5 point 2): three roles given together, never one. */
+export const SUPER_USER = ["analyst", "data_engineer", "rule_author"];
 
 /** The rights only their holder may give (`schemas.rights.ADMINISTRATION_RIGHTS`, ADR-145 Amendment 5;
  * `test_admin_giver_rights.py` holds this list to it). Every other right is given freely. */

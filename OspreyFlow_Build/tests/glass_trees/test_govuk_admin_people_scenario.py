@@ -67,8 +67,10 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AP\d+): """)
 PAGE_TEST_NAME = "admin-people.test.ts"
 PATH = "/admin"
 #: AP1 to AP11 (slice AD3a), then the invite's AP12 to AP24 (slice AD3d), proved by its own page test.
-EXPECTED_IDS = [f"AP{n}" for n in range(1, 25)]
+EXPECTED_IDS = [f"AP{n}" for n in range(1, 38)]
 INVITE_TEST = PAGES / "test" / "govuk" / "admin-people-invite.test.ts"
+#: A person's page, their roles and access (slice AD3e1: AP25 to AP37), proved by its own page test.
+PERSON_TEST = PAGES / "test" / "govuk" / "admin-person.test.ts"
 EXPECTED_FUNCTIONS = 50
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
@@ -96,6 +98,9 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "each check is red against the real page with one thing changed": ("AP11",),
     "inviting a person on Keycloak: the form, the offer, the write, the one-time code, the refusals": (
         "AP12", "AP13", "AP14", "AP15", "AP16", "AP17", "AP18", "AP19", "AP20", "AP21", "AP22", "AP23", "AP24",
+    ),
+    "a person's page: their roles and their access changed, the offer the shared rule's, the Conduit deciding": (
+        "AP25", "AP26", "AP27", "AP28", "AP29", "AP30", "AP31", "AP32", "AP33", "AP34", "AP35", "AP36", "AP37",
     ),
 }
 
@@ -156,7 +161,7 @@ def inputs() -> dict[str, Any]:
         "spec_08": read(SPEC_08),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
-        "page_test": read(PAGE_TEST) + "\n" + read(INVITE_TEST),
+        "page_test": read(PAGE_TEST) + "\n" + read(INVITE_TEST) + "\n" + read(PERSON_TEST),
         "page_module": read(PAGE_MODULE),
         "section_module": read(SECTION_MODULE),
         "section_list": read(SECTION_LIST),
@@ -188,7 +193,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             )
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        if PAGE_TEST_NAME not in page_test and "admin-people-invite.test.ts" not in page_test:
+        if PAGE_TEST_NAME not in page_test and "admin-people-invite.test.ts" not in page_test and "admin-person.test.ts" not in page_test:
             found.append(f"{row_id} names no page test")
     if list(rows) != EXPECTED_IDS:
         found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")

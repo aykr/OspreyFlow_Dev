@@ -36,6 +36,7 @@ import {
   removePerson,
   resetSignIn,
   ROLES,
+  SUPER_USER,
   ADMINISTRATION_RIGHTS,
   rightsOf,
   withheldRights,
@@ -55,7 +56,7 @@ import { useInviter } from "../inviter";
 
 // The role-offer rule and its words are kept once in the shared package (slice AD3d: the GOV.UK invite form offers by the same rule);
 // re-exported for the importers that read them here.
-export { ROLES, ADMINISTRATION_RIGHTS, rightsOf, withheldRights, withheldWords, WITHHELD_ID, WITHHELD_RULE };
+export { ROLES, SUPER_USER, ADMINISTRATION_RIGHTS, rightsOf, withheldRights, withheldWords, WITHHELD_ID, WITHHELD_RULE };
 
 const utc = (iso: string) => `${iso.slice(0, 16).replace("T", " ")} UTC`;
 
@@ -69,8 +70,6 @@ function namesEveryRoleOffered(builtIn: unknown): builtIn is { id: string; right
     return Array.isArray(named?.rights) && named.rights.length > 0 && named.rights.every((r) => typeof r === "string");
   });
 }
-/** The Super user preset (ADR-145 Amendment 5 point 2): three roles given together, never one. */
-export const SUPER_USER = ["analyst", "data_engineer", "rule_author"];
 
 /** What the People rows need besides the people: the custom roles, the built-in roles' rights,
  * the case levels, read once for the section, and the giver's own rights. */

@@ -33,6 +33,14 @@
  *    422 `not_allowed`; an administration right the reader does not hold 409 `beyond_your_rights`); a sign-in name or email already held
  *    409 `person_exists`; then 201 `SignInDelivery`: `email` when an address was given and the deployment has a mail server, else
  *    `one_time_code` with a synthetic code, shown once. The person made joins the world, so a second invite of the same name is refused.
+ *
+ * Slice AD3e1 taught it a person's roles and access set (`PUT /v1/admin/people/{id}/roles` and `…/access`, both behind `manage_people`):
+ *  - roles, in `set_person_roles_route`'s order: the body (`RolesInput`, at most 64); a name not granted 422 `not_allowed`; the person
+ *    404 `no_such_person`; `_may_give` over what they hold now (409 `beyond_your_rights`, its `message` and `rights`); a team's role to
+ *    a service account 409 `service_account`; a team lead's team taken away 409 `lead_leaves_team`; a change leaving no enabled,
+ *    signed-in, non-service person holding `manage_people` 409 `locks_out_administrators`; then the person, roles set;
+ *  - access: on Keycloak a clearance and a unit together (else 422 `not_allowed`), on Entra ID at least one value; then
+ *    `_within_your_reach` as the invite's; then the person, access set.
  * A test can make it fail (`people`, `roles`) to show what the page does with a Conduit that does.
  */
 import { createServer } from "node:http";
@@ -90,7 +98,7 @@ export interface AdminConduitOptions {
   readers: Reader[];
   people: Account[];
   /** The roles catalogue's custom roles; the built-in roles are the real ones' ids and labels. */
-  custom?: { id: string; name: string }[];
+  custom?: { id: string; name: string; rights?: string[] }[];
   /** A failing or odd answer for the people route, given to a reader who holds the right. */
   people_answer?: Canned;
   /** The same for the roles route. */
@@ -105,6 +113,10 @@ export interface AdminConduitOptions {
   me_answer?: Canned;
   scheme_answer?: Canned;
   sign_in_answer?: Canned;
+  /** On Entra ID, the values Admin › People sets itself (`administrator_sets`). */
+  administrator_sets?: string[];
+  /** Custom roles that are teams, and who leads or covers each (`role:<id>` → person ids). */
+  team_leads?: Record<string, string[]>;
   /** A failing or odd answer for `GET /v1/me/rights`, given to a known reader (slice AD3c). */
   rights_answer?: Canned;
   /** `GET /v1/me/rights` gives no answer: the connection is cut after the person is known. */
@@ -191,6 +203,25 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       res.end(JSON.stringify(body));
     };
     const path = url.split("?")[0] ?? "";
+    // A person's roles or access (slice AD3e1): served by PUT alone, behind the right, before the routes below.
+    const personWrite = /^\/v1\/admin\/people\/([^/]+)\/(roles|access)$/.exec(path);
+    if (personWrite && personWrite[1] !== "rows") {
+      if (req.method !== "PUT") return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: "Not authenticated" });
+      if (!reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
+      let sent: Record<string, unknown>;
+      try {
+        const parsed: unknown = JSON.parse(text);
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return send(422, { detail: [{ type: "model_attributes_type", loc: ["body"] }] });
+        sent = parsed as Record<string, unknown>;
+      } catch {
+        return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0] }] });
+      }
+      return personWrite[2] === "roles" ? setRoles(decodeURIComponent(personWrite[1] as string), sent, reader, send) : setAccess(decodeURIComponent(personWrite[1] as string), sent, reader, send);
+    }
     const get: Record<string, (reader: Reader) => void> = {
       "/v1/me": (reader) =>
         options.me_answer
@@ -201,7 +232,7 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
           ? send(options.scheme_answer.status, options.scheme_answer.body)
           : send(200, { name: "synthetic-scheme", classification: SCHEME.classification, handling_codes: Object.fromEntries(SCHEME.handling_codes.map((c) => [c, {}])), action_codes: {}, sanitisation_codes: {} }),
       "/v1/admin/sign-in": () =>
-        options.sign_in_answer ? send(options.sign_in_answer.status, options.sign_in_answer.body) : send(200, { kind: options.sign_in_kind ?? "keycloak", administrator_sets: [] }),
+        options.sign_in_answer ? send(options.sign_in_answer.status, options.sign_in_answer.body) : send(200, { kind: options.sign_in_kind ?? "keycloak", administrator_sets: options.administrator_sets ?? [] }),
       "/v1/me/rights": (reader) =>
         options.rights_no_answer === true ? req.socket.destroy() : send(options.rights_answer?.status ?? 200, options.rights_answer?.body ?? { rights: [...reader.rights].sort() }),
       "/v1/admin/people": () => send(options.people_answer?.status ?? 200, options.people_answer?.body ?? options.people),
@@ -211,7 +242,7 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
           ? req.socket.destroy()
           : send(options.roles_answer?.status ?? 200, options.roles_answer?.body ?? {
           built_in: BUILT_IN.map((role) => ({ ...role, rights: BUILT_IN_RIGHTS[role.id] ?? [], gives: [] })),
-          custom: (options.custom ?? []).map((role) => ({ ...role, version: 1, rights: [], changed_by: "someone", changed_at: "2026-11-01T09:00:00Z", holders: 0, team: null })),
+          custom: (options.custom ?? []).map((role) => ({ ...role, version: 1, rights: role.rights ?? [], changed_by: "someone", changed_at: "2026-11-01T09:00:00Z", holders: 0, team: null })),
         }),
     };
     // The methods each path serves, and for a POST the fields its body model requires (`InviteInput`, `CustomRoleInput`).
@@ -252,6 +283,61 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
     }
     // A write that would succeed: not modelled (see the head of this file).
     return send(500, { detail: "the fixture Conduit does not model a successful write" });
+  };
+  const rightsFor = (roles: readonly string[]): Set<string> =>
+    new Set(roles.flatMap((r) => BUILT_IN_RIGHTS[r] ?? (r.startsWith("right:") ? [r.slice(6)] : r.startsWith("role:") ? (options.custom ?? []).find((c) => `role:${c.id}` === r)?.rights ?? [] : [])));
+  const setRoles = (id: string, sent: Record<string, unknown>, reader: Reader, send: (status: number, body: unknown) => void): void => {
+    const roles = sent["roles"];
+    if (!Array.isArray(roles) || !roles.every((r) => typeof r === "string") || roles.length > 64) return send(422, { detail: [{ type: "list_type", loc: ["body", "roles"] }] });
+    const notRoles = (roles as string[]).filter((r) => !(r in BUILT_IN_RIGHTS) && !r.startsWith("right:") && !r.startsWith("role:"));
+    if (notRoles.length > 0) return send(422, { error: "not_allowed", detail: `not a role or right this deployment grants: ${notRoles.join(", ")}` });
+    const missing = (roles as string[]).filter((r) => r.startsWith("role:") && !(options.custom ?? []).some((c) => `role:${c.id}` === r));
+    if (missing.length > 0) return send(422, { detail: `no such custom role: ${missing.join(", ")}` });
+    const before = options.people.find((p) => p.id === id);
+    if (!before) return send(404, { detail: { error: "no_such_person" } });
+    const had = rightsFor(before.roles);
+    const given = [...rightsFor(roles as string[])].filter((r) => !had.has(r));
+    const beyond = given.filter((r) => ADMINISTRATION.includes(r) && !reader.rights.includes(r)).sort();
+    if (beyond.length > 0) return send(409, { detail: { error: "beyond_your_rights", message: `you cannot give a right you do not hold: ${beyond.join(", ")}`, rights: beyond } });
+    const teams = Object.keys(options.team_leads ?? {});
+    if (before.system_account === true && (roles as string[]).some((r) => teams.includes(r))) return send(409, { detail: { error: "service_account", message: "a service account is never a team member" } });
+    const leaving = before.roles.filter((r) => r.startsWith("role:") && !(roles as string[]).includes(r));
+    const led = leaving.find((r) => (options.team_leads?.[r] ?? []).includes(id));
+    if (led) return send(409, { detail: { error: "lead_leaves_team", message: `${before.name} is the lead or cover of ${led}: hand the lead over, or end the cover, before taking the team's role away` } });
+    const after = options.people.map((p) => (p.id === id ? { ...p, roles: roles as string[] } : p));
+    if (!after.some((p) => p.enabled && p.signed_in !== false && p.system_account !== true && rightsFor(p.roles).has(MANAGE_PEOPLE))) {
+      return send(409, { detail: { error: "locks_out_administrators", message: "this would leave nobody able to manage people: keep manage_people with at least one enabled person who has signed in" } });
+    }
+    before.roles = roles as string[];
+    return send(200, before);
+  };
+  const setAccess = (id: string, sent: Record<string, unknown>, reader: Reader, send: (status: number, body: unknown) => void): void => {
+    const clearance = sent["clearance"] ?? null;
+    const unit = sent["org_unit"] ?? null;
+    const codes = sent["receivable_handling_codes"] ?? null;
+    if (clearance !== null && (typeof clearance !== "string" || clearance.length < 1 || clearance.length > 40)) return send(422, { detail: [{ type: "string_type", loc: ["body", "clearance"] }] });
+    if (unit !== null && (typeof unit !== "string" || unit.length < 1 || unit.length > 60)) return send(422, { detail: [{ type: "string_type", loc: ["body", "org_unit"] }] });
+    if (codes !== null && (!Array.isArray(codes) || !codes.every((c) => typeof c === "string") || codes.length > 16)) return send(422, { detail: [{ type: "list_type", loc: ["body", "receivable_handling_codes"] }] });
+    if ((options.sign_in_kind ?? "keycloak") === "entra") {
+      if (clearance === null && unit === null && codes === null) return send(422, { error: "not_allowed", detail: "Access sets at least one of clearance, unit and handling codes" });
+    } else if (clearance === null || unit === null) {
+      return send(422, { error: "not_allowed", detail: "Access sets a clearance and a unit together here" });
+    }
+    const order = SCHEME.classification;
+    if (clearance !== null && !order.includes(clearance as string)) return send(422, { error: "not_allowed", detail: `${String(clearance)} is not a classification of this deployment` });
+    const given = (codes ?? []) as string[];
+    const unknown = given.filter((c) => !SCHEME.handling_codes.includes(c));
+    if (unknown.length > 0) return send(422, { error: "not_allowed", detail: `not a handling code of this deployment: ${unknown.join(", ")}` });
+    const own = reader.clearance ?? "OFFICIAL-SENSITIVE";
+    if (clearance !== null && order.indexOf(clearance as string) > order.indexOf(own)) return send(403, { detail: { error: "above_your_clearance", clearance } });
+    const beyond = given.filter((c) => !(reader.codes ?? ["OPEN"]).includes(c)).sort();
+    if (beyond.length > 0) return send(403, { detail: { error: "handling_code_you_do_not_hold", codes: beyond } });
+    const person = options.people.find((p) => p.id === id);
+    if (!person) return send(404, { error: "no_such_person", detail: "no such person" });
+    if (clearance !== null) person.clearance = clearance as string;
+    if (unit !== null) person.org_unit = unit as string;
+    if (codes !== null) person.receivable_handling_codes = given;
+    return send(200, person);
   };
   /** `invite_person_route`, after the right and the required fields: the rest of the body, the reach, the giver rule, the provider. */
   const invite = (sent: Record<string, unknown>, reader: Reader, send: (status: number, body: unknown) => void): void => {
