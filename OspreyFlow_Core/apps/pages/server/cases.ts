@@ -1,6 +1,6 @@
 /**
- * The reader's cases, one case's page with its brief, its history and its saved views, and New case, a page of the GOV.UK tree (slices
- * GR1a, GR1e, GR1b and GR1d; ADR-152 decisions 1, 4, 5, 6, 7 and 12; ADR-099 Amendment 12 item 6; ADR-126; ADR-144; FUNCTIONS row
+ * The reader's cases, one case's page with its brief, its history and its saved views, New case, and a case's settings and access, a page
+ * of the GOV.UK tree (slices GR1a, GR1e, GR1b, GR1d and GR1f1; ADR-152 decisions 1, 4, 5, 6, 7 and 12; ADR-099 Amendment 12 item 6; ADR-126; ADR-144; FUNCTIONS row
  * `cases-and-views`, its first four parts; scenario CS):
  *
  *   GET  /cases              the cases the reader holds a level on (`GET /v1/investigations`), as a table, then the person's rights
@@ -10,6 +10,9 @@
  *                            (whose views are the reader's own)
  *   GET  /cases?case=<id>&delete=<view>  the page that asks before a view is deleted: the case, its brief (the same gate as the
  *                            case's page: CS7), its views and `GET /v1/me`
+ *   GET  /cases?case=<id>&settings=1  the case's settings and access, read-only (slice GR1f1): the case (its gate, first), the list (the
+ *                            reader's level), `GET /v1/investigations/{id}/datasets`, then `GET /v1/investigations/{id}/access`, each
+ *                            once; the access read's 403 (no right to share cases) is the reader's own level and nothing about anyone else
  *   GET  /cases?new=1        the New case form: the rights, then the unit's datasets (`GET /v1/datasets`)
  *   POST /cases?new=1        one `POST /v1/investigations`, then a `303` to the new case's page
  *   POST /cases              a saved views' form (`action` save, share or delete, with `case`, and `view` for a share or a delete):
@@ -60,6 +63,10 @@
  *    that does not hold the case: could not be read (a 502), with no table, no brief, no history, no view, no form and no part of one
  *    (rule 2).
  *
+ * **The settings page** (slice GR1f1; the owner's standing (a) on its draft) is read-only: it offers no change of who can open the case,
+ * what it reads, its domain models (the Conduit refuses those through a case) or its name. Its access history, whose entries are account
+ * ids with no names, is left out until the Conduit names them.
+ *
  * It is the GOV.UK tree's alone for now: a service started for the Default tree answers `/cases` as a path nothing serves. GET and
  * POST are the only methods it answers, and it has no script. Its id is the `cases-and-views` row's, whose route stays empty until the
  * function is whole (settings, access and the history's own page are later slices').
@@ -87,6 +94,7 @@ import {
   newCaseView,
 } from "./views/casesWords.js";
 import type { NewCaseFields } from "./views/casesWords.js";
+import { SETTINGS_WORDS, settingsView } from "./views/caseSettingsWords.js";
 import { VIEWS_WORDS, emptyForm, readSaveForm, viewsPart } from "./views/caseViewsWords.js";
 import type { SaveForm } from "./views/caseViewsWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
@@ -111,7 +119,7 @@ interface Settings {
 }
 
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return { title, page: "cases", words: CASES_WORDS, viewsWords: VIEWS_WORDS, view, newCaseHref: NEW_CASE_HREF, ...extra };
+  return { title, page: "cases", words: CASES_WORDS, viewsWords: VIEWS_WORDS, settingsWords: SETTINGS_WORDS, view, newCaseHref: NEW_CASE_HREF, ...extra };
 }
 
 async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
@@ -202,16 +210,20 @@ async function newCasePost(req: Request, res: Response): Promise<void> {
 
 // ------------------------------------------------------------------------------------------------ one case's page and its saved views
 
-/** The reads a case's page, or the page that asks before a delete, is drawn from: each made once and in the order given, the case's own
- * read first, so the Conduit's gate decides before anything else is asked. A refusal of a read marked `not-found` is the 404 page; of any
- * other read, like a failure, "could not be read". `undefined` once the page has answered. */
-async function readEach(res: Response, conduit: Conduit, title: string, reads: [string, "not-found" | "unreadable"][], unreadable: () => void): Promise<unknown[] | undefined> {
+/** How a read's refusal is answered: `not-found`, any refusal is the 404 page; `gone`, a 404 alone is (the case's gate, met again after
+ * the case's own read: slice GR1f1), any other refusal "could not be read"; `unreadable`, any refusal, like a failure, is "could not be
+ * read". */
+type Refusal = "not-found" | "gone" | "unreadable";
+
+/** The reads a case's page, the page that asks before a delete, or the settings page is drawn from: each made once and in the order
+ * given, the case's own read first, so the Conduit's gate decides before anything else is asked. `undefined` once the page has answered. */
+async function readEach(res: Response, conduit: Conduit, title: string, reads: [string, Refusal][], unreadable: () => void): Promise<unknown[] | undefined> {
   const bodies: unknown[] = [];
   for (const [path, refusal] of reads) {
     const reply = await ask(conduit, { path });
     if (reply === undefined || reply.status !== 200) {
       if (reply?.status === 401) ended(res, title);
-      else if (reply !== undefined && refused(reply) && refusal === "not-found") notFound(res);
+      else if (reply !== undefined && refused(reply) && (refusal === "not-found" || (refusal === "gone" && reply.status === 404))) notFound(res);
       else unreadable();
       return undefined;
     }
@@ -287,6 +299,37 @@ async function drawAsking(res: Response, conduit: Conduit, caseId: string, viewI
   res.render("cases", context(title, { kind: "ask", name: row.name }, { caseId, viewId, caseHref: caseHref(caseId) }));
 }
 
+/**
+ * A case's settings and access, read-only (slice GR1f1): the case's read (its gate), the list (the reader's level), its datasets, then its
+ * access, each once. The access read's 403 is a reader without the right to share cases, who may see the case: their own level is drawn
+ * and nothing about anyone else, never a failure. The Conduit sends the grants to the case's Author alone; this page draws them only when
+ * it sends them, and never another reader's answer: nothing is kept between renders.
+ */
+async function drawSettings(res: Response, conduit: Conduit, caseId: string): Promise<void> {
+  const title = SETTINGS_WORDS.title;
+  const unreadable = (): void => void res.status(502).render("cases", context(title, { kind: "unreadable-settings" }, { caseHref: caseHref(caseId) }));
+  const bodies = await readEach(
+    res,
+    conduit,
+    title,
+    [
+      [v1("investigations", caseId), "not-found"],
+      [v1("investigations"), "unreadable"],
+      [v1("investigations", caseId, "datasets"), "gone"],
+    ],
+    unreadable,
+  );
+  if (bodies === undefined) return;
+  const reply = await ask(conduit, { path: v1("investigations", caseId, "access") });
+  if (reply?.status === 401) return ended(res, title);
+  if (reply?.status === 404) return notFound(res);
+  if (reply === undefined || (reply.status !== 200 && reply.status !== 403)) return unreadable();
+  const [investigation, list, datasets] = bodies;
+  const view = settingsView(caseId, investigation, list, datasets, reply.status === 403 ? "refused" : reply.json);
+  if (view === undefined) return unreadable();
+  res.render("cases", context(title, view));
+}
+
 /** A views' form's fields, each one string: a field sent twice (or any other shape) is not what the page's forms send. */
 function fieldsOf(req: Request): Record<string, string> | undefined {
   const body: unknown = req.body;
@@ -360,8 +403,9 @@ async function casesGet(req: Request, res: Response): Promise<void> {
   const asked = req.query["new"];
   const wanted = req.query["case"];
   const deleting = req.query["delete"];
+  const settings = req.query["settings"];
   // `new=1`, named once and alone, is the New case form; any other `new` is a page that is not there, and nothing is asked.
-  if (asked !== undefined) return asked === "1" && wanted === undefined && deleting === undefined ? newCaseGet(req, res) : notFound(res);
+  if (asked !== undefined) return asked === "1" && wanted === undefined && deleting === undefined && settings === undefined ? newCaseGet(req, res) : notFound(res);
   const oneCase = wanted !== undefined;
   // A case named once, as a plain value: anything else is a page that is not there, and nothing is asked.
   // `.`, `..` and a value holding a slash are refused too: `v1` encodes each segment, but a dot segment is one the address's own parser
@@ -370,6 +414,8 @@ async function casesGet(req: Request, res: Response): Promise<void> {
   if (oneCase && !plain(wanted)) return notFound(res);
   // The view the asking page is for is a plain value too, and is asked for only within a case.
   if (deleting !== undefined && (!oneCase || !plain(deleting))) return notFound(res);
+  // `settings=1`, named once, within a case and with nothing else asked of it, is the case's settings page (slice GR1f1).
+  if (settings !== undefined && (settings !== "1" || !oneCase || deleting !== undefined)) return notFound(res);
   const title = oneCase ? CASES_WORDS.about : CASES_WORDS.listTitle;
   const unreadable = (status = 502): void => void res.status(status).render("cases", context(title, { kind: oneCase ? "unreadable-case" : "unreadable-list" }));
   const conduit = await conduitAs(req, unreadable);
@@ -389,6 +435,7 @@ async function casesGet(req: Request, res: Response): Promise<void> {
     return;
   }
 
+  if (settings === "1") return drawSettings(res, conduit, wanted);
   if (plain(deleting)) return drawAsking(res, conduit, wanted, deleting);
   await drawCase(req, res, conduit, wanted);
 }

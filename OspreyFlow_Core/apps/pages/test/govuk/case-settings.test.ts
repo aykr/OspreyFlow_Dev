@@ -485,7 +485,6 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
     expect(settingsHref("c-harbour")).toBe(settingsOf("c-harbour"));
     // Each read after the case's: a failure, no answer or a refusal (but the access read's 403) is could not be read, a 404 the 404 page,
     // a 401 the sign-in words; nothing after it is asked, and no part of the page is drawn.
-    const unknown = await getAs(w, s, NOWHERE);
     const ended = unescape(refusalWords(401, undefined, ""));
     const cases: [Partial<CasesConduitOptions>, number, number][] = [
       [{ list_answer: { status: 500, body: "boom" } }, 502, 2],
@@ -510,7 +509,7 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
       const said = JSON.stringify(answers);
       expect(failed.status, said).toBe(status);
       expect(calls(wf.conduit), said).toEqual(FOUR("c-harbour").slice(0, asked));
-      if (status === 404) expect(refusalProblems(failed, unknown), said).toEqual([]);
+      if (status === 404) expect(refusalProblems(failed, await getAs(wf, sf, NOWHERE)), said).toEqual([]);
       if (status === 502) expect(mainText(failed.text), said).toContain(SETTINGS_WORDS.unreadable);
       if (status === 401) expect(mainText(failed.text), said).toContain(ended);
       for (const part of [SETTINGS_WORDS.datasetsHeading, SETTINGS_WORDS.domainsHeading, SETTINGS_WORDS.accessHeading]) expect(mainText(failed.text), `${said} ${part}`).not.toContain(part);

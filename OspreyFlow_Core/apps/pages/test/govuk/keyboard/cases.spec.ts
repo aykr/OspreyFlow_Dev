@@ -6,6 +6,8 @@
 // the case for the `govuk` tree against a fixture Conduit that refuses what the real routes refuse.
 // **New case** (slice GR1b; scenario CS40): CK5 walks the form's stops, chooses an existing dataset by the arrow keys, ticks a box by
 // Space and makes the case by Enter; CK6 makes one with a new dataset, from a refused name to the banner.
+// **The settings page** (slice GR1f1; scenario CS72): CK10 follows the case's "Settings and access" link by Enter, walks the page's
+// stops and goes back to the case by Enter.
 // **The saved views** (slice GR1d) are forms: CK7 to CK9 save a view, share one and delete one by keyboard (Tab, typing and Enter; a
 // control is reached with `.focus()` where the tab order is proved by its own step, as GR1a's cases do), each ending on the case's page
 // with the sentence that says what was done.
@@ -14,7 +16,7 @@ import type { Page } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { ASKING_TAB_ORDER, CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, focused, openCases, withCases } from "../casesServer.js";
+import { ASKING_TAB_ORDER, CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, focused, openCases, withCases } from "../casesServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -190,6 +192,7 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "a: History");
         await tabTo(page, "a: Saved views");
         await tabTo(page, "a: Drawing boards in this case");
+        await tabTo(page, "a: Settings and access");
         await tabTo(page, "a: See this case's drawing boards");
         for (const stop of ["input: Name", "input: Day", "input: Month", "input: Year", "input: Day", "input: Month", "input: Year", "button: Save the view"]) await tabTo(page, stop);
         await tabTo(page, "a: Back to your cases");
@@ -261,6 +264,24 @@ test.describe("a case's saved views with scripts", () => {
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
       await expect(page.getByRole("status")).toHaveText("Your view was deleted. Nothing else was deleted with it.");
       await expect(page.getByRole("table", { name: "Saved views in this case" }).getByRole("rowheader")).toHaveText(["Shared manifests"]);
+    });
+  });
+  test("CK10 (CS72): Enter on Settings and access opens the case's settings page; its stops come in order; Enter on the way back returns to the case", async ({ page }) => {
+    await withCases(assets, async (base) => {
+      await openCases(page, base, "/cases?case=k-harbour");
+      await page.getByRole("link", { name: "Drawing boards in this case" }).focus();
+      await page.keyboard.press("Tab");
+      expect(await focused(page)).toBe("a: Settings and access");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings and access");
+      await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Data this case reads", "Domain models", "Who can open this case"]);
+      await expect(page.getByText("Quay ledger · ds-k")).toBeVisible();
+      expect(await caseTabOrder(page)).toEqual(SETTINGS_TAB_ORDER);
+      await page.getByRole("link", { name: "Back to the case" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
     });
   });
 });

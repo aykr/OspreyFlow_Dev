@@ -248,6 +248,7 @@ export {
   datasetLabel,
   DOMAIN_PACKS,
   domainLabels,
+  FROM_THE_DATASET,
   type DomainPack,
   listCases,
   listDatasets,
