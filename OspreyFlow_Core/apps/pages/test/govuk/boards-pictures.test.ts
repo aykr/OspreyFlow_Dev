@@ -387,6 +387,25 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     }
   });
 
+  it("BD74: the picture page is native fields, radios and buttons, each labelled, in the page's order, with no script", async () => {
+    const w = await world();
+    const page = await getAs(w, pictureOf("i-tall"));
+    const main = mainOf(page.text);
+    const stopsOf = [...main.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>|<(input|textarea)\b([^>]*)>/g)].flatMap((m) => {
+      if (m[1] !== undefined) return [`${m[1]}: ${unescape(textOf(m[2] as string)).trim()}`];
+      const a = m[4] as string;
+      return attr(a, "type") === "hidden" ? [] : [`${m[3] as string}: ${attr(a, "name") ?? ""}${attr(a, "type") === "radio" ? `=${attr(a, "value") ?? ""}` : ""}`];
+    });
+    expect(stopsOf).toEqual([
+      "input: marking=OFFICIAL", "input: marking=OFFICIAL-SENSITIVE", "textarea: source_note", "input: file", "button: Upload the picture",
+      "input: document=doc-quay", "input: document=doc-plan", "input: marking=OFFICIAL", "input: marking=OFFICIAL-SENSITIVE", "button: Use this picture",
+      "a: Cancel and go back to the board", "a: Back to Home",
+    ]);
+    for (const id of [...main.matchAll(/<(?:input|textarea)\b[^>]*\sid="([^"]+)"/g)].map((m) => m[1] as string)) expect(main, id).toMatch(new RegExp(`<label\\b[^>]*for="${id}"`));
+    for (const tag of strip(page.text).matchAll(/<script\b([^>]*)>/g)) expect(attr(tag[1] as string, "type")).toBe("application/json");
+    expect(strip(page.text)).not.toMatch(/\son[a-z]+\s*=|\sstyle\s*=|tabindex="[1-9]/i);
+  });
+
   it("BD75: the fixture refuses as the routes do, in their order", async () => {
     const w = await world();
     const t = w.reader.token;
