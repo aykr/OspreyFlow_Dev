@@ -53,7 +53,7 @@ export const ADMIN_OPERATIONS_WORDS = {
   schedules: "Schedules",
   schedulesLede: "Every scheduled pipeline in this deployment. A scheduled run acts as its owner, in the case the schedule was set in. A run's counts are shown only where its source is within your clearance.",
   schedulesCaption: "Scheduled pipelines",
-  schedulesColumns: ["Pipeline", "Case", "Schedule", "Next run", "Last run"],
+  schedulesColumns: ["Pipeline", "Case", "Schedule", "Next run", "Last run", "Actions"],
   noSchedules: "No pipeline is scheduled.",
   flagged: "Needs attention: the ontology changed since it was deployed",
   paused: "Paused",
@@ -69,7 +69,58 @@ export const ADMIN_OPERATIONS_WORDS = {
   unreadable: "Operations could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   withheld: OPERATIONS_WORDS.withheld,
   notMeasured: "not measured",
+  // The actions (slice AD3m). The banners are said once, after the 303; none names the schedule's owner.
+  actions: "Actions",
+  pause: "Pause",
+  resume: "Resume",
+  runNow: "Run now",
+  change: "Change",
+  pauseLabel: (label: string): string => `Pause ${label}`,
+  resumeLabel: (label: string): string => `Resume ${label}`,
+  runNowLabel: (label: string): string => `Run now: ${label}`,
+  changeLabel: (label: string): string => `Change schedule of ${label}`,
+  pausedSaid: (label: string): string => `${label} is paused.`,
+  resumed: (label: string): string => `${label} runs on its schedule again.`,
+  ranNow: (label: string): string => `${label} was run now.`,
+  changed: (label: string, schedule: string): string => `${label} now runs ${schedule}.`,
+  aSchedule: "The schedule",
+  notRun: (detail: string): string => `Not run: ${detail}`,
+  changeTitle: (label: string): string => `Change the schedule of ${label}`,
+  cronLabel: "Schedule, as five fields: minute, hour, day of month, month, day of week",
+  cronHint: "For example, 0 6 * * 1-5 runs on weekdays at 06:00.",
+  timezoneLabel: "Time zone",
+  timezoneHint: "For example, Europe/London. Left empty, Europe/London.",
+  save: "Save",
+  errorTitle: "There is a problem",
+  alertDaysLabel: "Alert the reviewers and administrators after N days",
+  alertDaysWrong: "The number of days must be a whole number from 1 to 90.",
+  alertDaysSaved: (n: number): string => `Reviewers and administrators are now alerted after ${days(n)}.`,
+  quotaLabel: (forWhat: string): string => `Runs a day for ${forWhat}`,
+  quotaHint: "Empty for no limit.",
+  quotaRight: OPERATIONS_WORDS.quotaRight,
+  quotaWrong: "Runs a day is a whole number from 1 to 100,000, or empty for no limit.",
+  quotaSaved: (key: string, runs: number | null): string => (runs === null ? `${key} has no limit now.` : `${key} may now start ${formatNumber(runs)} runs a day.`),
+  quotasUnavailable: "Run quotas are not available just now, so the quota was not saved. Nothing has changed.",
+  notDone: "That could not be done just now. Nothing has changed. Try again in a few minutes.",
 } as const;
+
+/**
+ * A pause's reason as the page says it (OP24). The Conduit words it "paused by <the pausing principal's id>", then ": <reason>" when
+ * one was given; the page says "Paused" and the reason, and never the id (no account's id is shown, rule 7). A reason not in that
+ * form is said as it came.
+ */
+export function pauseWords(reason: string | null | undefined): string {
+  if (typeof reason !== "string" || reason.trim() === "") return ADMIN_OPERATIONS_WORDS.paused;
+  const by = /^paused by [^:\s]+(?:: ([\s\S]+))?$/.exec(reason);
+  if (by) return by[1] ? `${ADMIN_OPERATIONS_WORDS.paused}: ${by[1]}` : ADMIN_OPERATIONS_WORDS.paused;
+  return `${ADMIN_OPERATIONS_WORDS.paused}: ${reason}`;
+}
+
+/** The reason alone, for a sentence that already says the pipeline is paused; `null` when none was given. */
+export function pauseReason(reason: string | null | undefined): string | null {
+  const said = pauseWords(reason);
+  return said === ADMIN_OPERATIONS_WORDS.paused ? null : said.slice(ADMIN_OPERATIONS_WORDS.paused.length + 2);
+}
 
 /** The route's cap: `recipe_runs.for_recipe(limit=50)`, which the route passes on and does not say (the owner's O-A5 (a)). */
 export const RUNS_CAP = 50;
@@ -120,6 +171,8 @@ export interface RollupView {
   external: string[][];
   alerts: string[];
   quotas: string[][];
+  /** Each quota's own scope, key and alert share, for its form (AD3m: a save sends the share back, never resetting it). */
+  quotaRows: { scope: string; key: string; share: number; forWhat: string; runs: string }[];
 }
 
 export function rollupView(body: unknown): RollupView | undefined {
@@ -152,7 +205,8 @@ export function rollupView(body: unknown): RollupView | undefined {
   const paused: string[] = [];
   for (const p of (s["paused"] ?? []) as unknown[]) {
     if (!isObject(p) || !isString(p["pipeline_label"]) || !optionalString(p["reason"])) return undefined;
-    paused.push(ADMIN_OPERATIONS_WORDS.pausedFor(p["pipeline_label"], p["reason"] as string | null | undefined));
+    // The scheduler's paused pipelines carry the same reason as a schedule's: said without the pausing principal (OP24).
+    paused.push(ADMIN_OPERATIONS_WORDS.pausedFor(p["pipeline_label"], pauseReason(p["reason"] as string | null | undefined)));
   }
   if (!Array.isArray(s["refused"] ?? []) || !Array.isArray(s["paused"] ?? [])) return undefined;
   const external: string[][] = [];
@@ -168,9 +222,17 @@ export function rollupView(body: unknown): RollupView | undefined {
     alerts.push(ADMIN_OPERATIONS_WORDS.alert(a["day"], a["words"]));
   }
   const quotas: string[][] = [];
+  const quotaRows: RollupView["quotaRows"] = [];
   for (const q of (body["quotas"] ?? []) as unknown[]) {
     if (!isObject(q) || !isString(q["scope"]) || !isString(q["key"]) || !optionalNumber(q["runs_per_day"]) || !optionalNumber(q["alert_at_share"])) return undefined;
     const share = isNumber(q["alert_at_share"]) ? q["alert_at_share"] : 0.8;
+    quotaRows.push({
+      scope: q["scope"],
+      key: q["key"],
+      share,
+      forWhat: ADMIN_OPERATIONS_WORDS.quotaFor(q["scope"], q["key"]),
+      runs: isNumber(q["runs_per_day"]) ? String(q["runs_per_day"]) : "",
+    });
     quotas.push([
       ADMIN_OPERATIONS_WORDS.quotaFor(q["scope"], q["key"]),
       isNumber(q["runs_per_day"]) ? formatNumber(q["runs_per_day"]) : ADMIN_OPERATIONS_WORDS.noLimit,
@@ -186,6 +248,7 @@ export function rollupView(body: unknown): RollupView | undefined {
     external,
     alerts,
     quotas,
+    quotaRows,
   };
 }
 
@@ -197,6 +260,9 @@ const isRun = (r: unknown): r is ScheduleRunView =>
 export interface ScheduleRow {
   id: string;
   label: string;
+  paused: boolean;
+  cron: string;
+  timezone: string;
   caseId: string;
   schedule: string;
   nextRun: string;
@@ -215,10 +281,13 @@ export function schedulesView(body: unknown): ScheduleRow[] | undefined {
     const paused = s["paused"] === true;
     const notes: string[] = [];
     if (s["flagged"] === true) notes.push(ADMIN_OPERATIONS_WORDS.flagged);
-    if (paused) notes.push(isString(s["paused_reason"]) ? s["paused_reason"] : "paused");
+    if (paused) notes.push(pauseWords(s["paused_reason"] as string | null | undefined));
     rows.push({
       id: s["recipe_id"],
       label: s["label"],
+      paused,
+      cron: isString(s["cron"]) ? s["cron"] : "",
+      timezone: isString(s["timezone"]) ? s["timezone"] : "",
       caseId: isString(s["case_id"]) ? s["case_id"] : ADMIN_OPERATIONS_WORDS.noCase,
       schedule: s["schedule"],
       nextRun: paused ? ADMIN_OPERATIONS_WORDS.paused : isString(s["next_run"]) ? utcStampOf(s["next_run"]) : "—",

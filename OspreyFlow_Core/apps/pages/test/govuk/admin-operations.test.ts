@@ -109,14 +109,21 @@ const tableNamed = (html: string, caption: string): Table | undefined => tablesO
 const PEOPLE = ["Proposer Synthetic", "Another Proposer", "Owner Synthetic", "owner-synthetic"];
 const peopleProblems = (html: string): string[] => PEOPLE.filter((p) => mainOf(html).includes(p)).map((p) => `the page names ${p}`);
 
-/** The page's controls: the window's GET form and its radios and button are the only ones the main landmark may hold (OP11). */
+/**
+ * The page's controls (OP11): the window's GET form, and since slice AD3m the writes' POST forms, each to the section's own address and
+ * carrying the anti-forgery token first; no control outside a form, and none that needs a script.
+ */
 function controlProblems(html: string): string[] {
   const main = mainOf(html);
   const found: string[] = [];
-  for (const f of main.matchAll(/<form\b([^>]*)>/g)) if (!/method="get"/.test(f[1] as string)) found.push(`a form that is not a GET: ${f[1] as string}`);
-  for (const i of main.matchAll(/<input\b([^>]*)>/g)) {
-    if (!/type="radio"/.test(i[1] as string) && !/type="hidden"/.test(i[1] as string)) found.push(`an input that is not the window's: ${i[1] as string}`);
+  for (const f of main.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)) {
+    const attrs = f[1] as string;
+    if (/method="get"/.test(attrs)) continue;
+    if (!/method="post"/.test(attrs) || !/action="\/admin\?section=operations"/.test(attrs)) found.push(`a form that is neither the window's nor a write to the section: ${attrs}`);
+    else if (!/^\s*<input type="hidden" name="_csrf" value="[^"]+">/.test(f[2] as string)) found.push(`a write's form without the anti-forgery token first: ${attrs}`);
   }
+  const outside = main.replace(/<form\b[\s\S]*?<\/form>/g, "");
+  if (/<(input|button|select|textarea)\b/.test(outside)) found.push("a control outside a form");
   if (/<script\b(?![^>]*application\/json)/.test(strip(html)) || /\son[a-z]+=/.test(strip(html)) || /\sstyle=/.test(strip(html))) found.push("a script, handler or style");
   return found;
 }
@@ -244,12 +251,13 @@ describe("Admin › Operations (the govuk tree)", () => {
     const res = await getAs(w, SECTION);
     expect(controlProblems(res.text)).toEqual([]);
     const schedules = tableNamed(res.text, "Scheduled pipelines");
-    expect(schedules?.columns).toEqual(["Pipeline", "Case", "Schedule", "Next run", "Last run"]);
+    expect(schedules?.columns).toEqual(["Pipeline", "Case", "Schedule", "Next run", "Last run", "Actions"]);
     expect(schedules?.rows[1]?.[3]).toBe("Paused");
     expect(mainOf(res.text)).toContain('href="/admin?section=operations&amp;schedule=pl-moor"');
     expect(peopleProblems(res.text)).toEqual([]);
     // Planted: a write control in the real page is found by the same check.
     expect(controlProblems(res.text.replace("</main>", '<form method="post" action="/admin?section=operations"><button>Pause</button></form></main>'))).not.toEqual([]);
+    expect(controlProblems(res.text.replace("</main>", '<button type="button">Pause</button></main>'))).not.toEqual([]);
   });
 
   it("OP12: the failure states: a 5xx, no answer, or a body the page cannot draw says it could not be read (502), with no part of the section; a 401 is the session's", async () => {

@@ -2,14 +2,25 @@
     and headings. Each list is a table with a caption, column headers and a row header; the window is a GET form of radios; each schedule's
     runs are a link. A withheld count is the word, never a number; a schedule's runs say once that some counts are withheld (F2's macro)
     and, at the route's cap of 50, that older runs are not listed. No person who sent a promotion or owns a schedule is named. The words
-    are `server/views/adminOperationsWords.ts`'s. -#}
+    are `server/views/adminOperationsWords.ts`'s.
+    The actions (slice AD3m) are plain POST forms to the section's own address, each with the anti-forgery token: a schedule's Pause or
+    Resume, Run now and a link to its change form; a quota's runs a day (offered only to a holder of both rights the route asks); the
+    promotion alert's days. What a write did is said once, in a banner, by the next view. -#}
 {% extends "admin/frame.njk" %}
 {% from "macros/withheld.njk" import withheld %}
 {% block section %}
 {% if view.kind == "section" %}
-<h2>{{ words.ageing }}</h2>
+{% if view.said %}<div class="notification-banner" role="status"><p>{{ view.said }}</p></div>
+{% endif %}<h2>{{ words.ageing }}</h2>
 <ul>{% for rule in view.ageing.rules %}<li><strong>{{ rule.what }}.</strong> {{ rule.then }}</li>{% endfor %}</ul>
 <p>{{ view.ageing.alertAfter }}</p>
+<form method="post" action="{{ view.sectionHref }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="alert-days">
+<label for="alert-days">{{ words.alertDaysLabel }}</label>
+<input type="number" id="alert-days" name="days" min="1" max="90" inputmode="numeric">
+<button type="submit" class="btn">{{ words.save }}</button>
+</form>
 <h2>{{ words.waiting }}</h2>
 {% if not view.ageing.recorded %}<p>{{ words.notRecorded }}</p>
 {% elif view.ageing.waiting | length == 0 %}<p>{{ words.noneWaiting }}</p>
@@ -67,7 +78,18 @@
 {% for row in view.rollup.quotas %}<tr><th scope="row">{{ row[0] }}</th>{% for cell in row.slice(1) %}<td>{{ cell }}</td>{% endfor %}</tr>
 {% endfor %}</tbody>
 </table>
-{% endif %}
+{% if "administer_system" in rights and "operate_schedules" in rights %}{% for q in view.rollup.quotaRows %}<form method="post" action="{{ view.sectionHref }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="quota">
+<input type="hidden" name="scope" value="{{ q.scope }}">
+<input type="hidden" name="key" value="{{ q.key }}">
+<input type="hidden" name="share" value="{{ q.share }}">
+<label for="quota-{{ loop.index }}">{{ words.quotaLabel(q.forWhat) }}</label> <span class="hint">{{ words.quotaHint }}</span>
+<input type="number" id="quota-{{ loop.index }}" name="runs_per_day" min="1" max="100000" value="{{ q.runs }}" inputmode="numeric">
+<button type="submit" class="btn">{{ words.save }}</button>
+</form>
+{% endfor %}{% else %}<p>{{ words.quotaRight }}</p>
+{% endif %}{% endif %}
 <h2>{{ words.schedules }}</h2>
 <p>{{ words.schedulesLede }}</p>
 {% if view.schedules | length == 0 %}<p>{{ words.noSchedules }}</p>
@@ -75,7 +97,7 @@
 <caption class="caption">{{ words.schedulesCaption }}</caption>
 <thead><tr>{% for column in words.schedulesColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
 <tbody>
-{% for s in view.schedules %}<tr><th scope="row">{{ s.label }}{% for note in s.notes %}<br><span class="caption">{{ note }}</span>{% endfor %}<br><a href="/admin?section=operations&amp;schedule={{ s.id | urlencode }}">{{ words.runsLink(s.label) }}</a></th><td>{{ s.caseId }}</td><td>{{ s.schedule }}</td><td>{{ s.nextRun }}</td><td>{{ s.lastRun }}</td></tr>
+{% for s in view.schedules %}<tr><th scope="row">{{ s.label }}{% for note in s.notes %}<br><span class="caption">{{ note }}</span>{% endfor %}<br><a href="/admin?section=operations&amp;schedule={{ s.id | urlencode }}">{{ words.runsLink(s.label) }}</a></th><td>{{ s.caseId }}</td><td>{{ s.schedule }}</td><td>{{ s.nextRun }}</td><td>{{ s.lastRun }}</td><td><form method="post" action="{{ view.sectionHref }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="{% if s.paused %}resume{% else %}pause{% endif %}"><input type="hidden" name="schedule" value="{{ s.id }}"><button type="submit" class="btn" aria-label="{% if s.paused %}{{ words.resumeLabel(s.label) }}{% else %}{{ words.pauseLabel(s.label) }}{% endif %}">{% if s.paused %}{{ words.resume }}{% else %}{{ words.pause }}{% endif %}</button></form> <form method="post" action="{{ view.sectionHref }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="run"><input type="hidden" name="schedule" value="{{ s.id }}"><button type="submit" class="btn" aria-label="{{ words.runNowLabel(s.label) }}">{{ words.runNow }}</button></form> <a href="/admin?section=operations&amp;schedule={{ s.id | urlencode }}&amp;change=1" aria-label="{{ words.changeLabel(s.label) }}">{{ words.change }}</a></td></tr>
 {% endfor %}</tbody>
 </table>
 {% endif %}
@@ -93,6 +115,39 @@
 {% if view.capped %}<p>{{ words.capped }}</p>
 {% endif %}{% endif %}
 <p><a href="/admin?section=operations">{{ words.backToOperations }}</a></p>
+{% elif view.kind == "change" %}
+{% if view.error %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul><li><a href="#cron">{{ view.error }}</a></li></ul></div>
+{% endif %}<h2>{{ words.changeTitle(view.label) }}</h2>
+<form method="post" action="{{ view.sectionHref }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="change">
+<input type="hidden" name="schedule" value="{{ view.id }}">
+<div><label for="cron">{{ words.cronLabel }}</label> <span class="hint" id="cron-hint">{{ words.cronHint }}</span>
+{% if view.error %}<p class="error-message" id="cron-error">{{ view.error }}</p>
+{% endif %}<input type="text" id="cron" name="cron" value="{{ view.cron }}" aria-describedby="cron-hint{% if view.error %} cron-error{% endif %}" spellcheck="false"></div>
+<div><label for="timezone">{{ words.timezoneLabel }}</label> <span class="hint" id="timezone-hint">{{ words.timezoneHint }}</span>
+<input type="text" id="timezone" name="timezone" value="{{ view.timezone }}" aria-describedby="timezone-hint" spellcheck="false"></div>
+<button type="submit" class="btn">{{ words.save }}</button>
+</form>
+<p><a href="{{ view.sectionHref }}">{{ words.backToOperations }}</a></p>
+{% elif view.kind == "alert-days-error" %}
+<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul><li><a href="#alert-days">{{ view.error }}</a></li></ul></div>
+<form method="post" action="{{ view.sectionHref }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="alert-days">
+<label for="alert-days">{{ words.alertDaysLabel }}</label>
+<p class="error-message" id="alert-days-error">{{ view.error }}</p>
+<input type="number" id="alert-days" name="days" min="1" max="90" value="{{ view.kept }}" aria-describedby="alert-days-error" inputmode="numeric">
+<button type="submit" class="btn">{{ words.save }}</button>
+</form>
+<p><a href="{{ view.sectionHref }}">{{ words.backToOperations }}</a></p>
+{% elif view.kind == "quota-error" %}
+<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul><li>{{ view.error }}</li></ul></div>
+<p>{{ view.forWhat }}</p>
+<p><a href="{{ view.sectionHref }}">{{ words.backToOperations }}</a></p>
+{% elif view.kind == "message" %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ view.sectionHref }}">{{ words.backToOperations }}</a></p>
 {% elif view.kind == "ended" %}
 <p role="alert">{{ ended }}</p>
 {% else %}

@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { OPERATE_SCHEDULES, operationsConduit } from "../adminOperationsConduit.js";
+import { ADMINISTER_SYSTEM, OPERATE_SCHEDULES, operationsConduit } from "../adminOperationsConduit.js";
 import { MemorySessionStore } from "../../../server/sessionStore.js";
 import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
@@ -21,9 +21,9 @@ test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
 
-async function withOperations(run: (base: string) => Promise<void>): Promise<void> {
+async function withOperations(run: (base: string) => Promise<void>, rights: string[] = [OPERATE_SCHEDULES]): Promise<void> {
   const token = bearer();
-  const conduit = await operationsConduit({ readers: [{ token, rights: [OPERATE_SCHEDULES] }] });
+  const conduit = await operationsConduit({ readers: [{ token, rights }] });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
     {
@@ -85,5 +85,48 @@ test.describe("Admin › Operations with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=operations$`));
     });
+  });
+
+  test("OP23: Pause by Enter posts the form and the section says so once", async ({ page }) => {
+    await withOperations(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=operations`);
+      await page.getByRole("button", { name: "Pause Harbour nightly" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=operations$`));
+      await expect(page.getByRole("status").filter({ hasText: "Harbour nightly is paused." })).toHaveCount(1);
+    });
+  });
+
+  test("OP23: the change form by keyboard: the link, the fields, Save", async ({ page }) => {
+    await withOperations(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=operations`);
+      await page.getByRole("link", { name: "Change schedule of Harbour nightly" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=operations&schedule=pl-harbour&change=1$`));
+      await page.getByRole("textbox", { name: /Schedule, as five fields/ }).focus();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("0 7 * * 1-5");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=operations$`));
+      await expect(page.getByRole("status").filter({ hasText: "Harbour nightly now runs 0 7 * * 1-5 (Europe/London)." })).toHaveCount(1);
+    });
+  });
+
+  test("OP23: the promotion alert's days and a quota, typed and saved by keyboard", async ({ page }) => {
+    await withOperations(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=operations`);
+      await page.getByRole("spinbutton", { name: "Alert the reviewers and administrators after N days" }).focus();
+      await page.keyboard.type("6");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Reviewers and administrators are now alerted after 6 days." })).toHaveCount(1);
+      await page.getByRole("spinbutton", { name: "Runs a day for Dataset harbour-extract" }).focus();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("30");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "harbour-extract may now start 30 runs a day." })).toHaveCount(1);
+    }, [OPERATE_SCHEDULES, ADMINISTER_SYSTEM]);
   });
 });
