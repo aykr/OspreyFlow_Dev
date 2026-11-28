@@ -85,15 +85,21 @@ class Reader:
     levels: dict[str, str] = field(default_factory=dict)
 
 
-def _reader(id_: str, clearance: str, levels: dict[str, str], roles: Sequence[str] = ("reports_viewer",)) -> Reader:
-    return Reader(Principal(id=id_, clearance=clearance, org_unit="unit-1", roles=list(roles)), levels)
+def _reader(id_: str, clearance: str, levels: dict[str, str], roles: Sequence[str] = ("reports_viewer",),
+            datasets: Sequence[str] = ()) -> Reader:  # fmt: skip
+    return Reader(Principal(id=id_, clearance=clearance, org_unit="unit-1", roles=list(roles), datasets=list(datasets)), levels)
+
+
+#: GR6b: the dataset the data feeds' pipelines load into, which the two editors may read (`DataFeed`s are the recipes feeding
+#: the reader's datasets: `data_feeds_route`).
+FEED_DATASET = "ds-case"
 
 
 _EDITOR_ON_ALL = {case: "editor" for world, case in CASES.items() if world != "missing"}
 _VIEWER_ON = ("main", "empty", "closed-not-raised", "open-not-raised")
 READERS: dict[str, Reader] = {
-    "official-editor": _reader("reader-official", "OFFICIAL", _EDITOR_ON_ALL),
-    "secret-editor": _reader("reader-secret", "SECRET", _EDITOR_ON_ALL),
+    "official-editor": _reader("reader-official", "OFFICIAL", _EDITOR_ON_ALL, datasets=[FEED_DATASET]),
+    "secret-editor": _reader("reader-secret", "SECRET", _EDITOR_ON_ALL, datasets=[FEED_DATASET]),
     "official-viewer": _reader("viewer", "OFFICIAL", {CASES[w]: "viewer" for w in _VIEWER_ON}),
     # Another member of the `team` world's case: the team view's "Mine" is each reader's own.
     "colleague": _reader("colleague", "OFFICIAL", {CASES["team"]: "editor"}),
