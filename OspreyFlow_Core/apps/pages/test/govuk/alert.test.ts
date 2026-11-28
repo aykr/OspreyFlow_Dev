@@ -449,8 +449,13 @@ describe("an alert's own page (the govuk tree)", () => {
     expect(CLOSING_REASON_WORDS).toEqual(CLOSING_REASONS);
     const template = read("tree-govuk", "alert.njk").replace(/\{#[\s\S]*?#\}/g, "");
     expect(template).not.toBe("");
-    const leaves = JSON.stringify(ALERT_WORDS).match(/"([^"]{7,})"/g) ?? [];
-    for (const leaf of leaves) expect(template, `the template writes ${leaf} again`).not.toContain(leaf.slice(1, -1));
+    const leaves: string[] = [];
+    const walk = (value: unknown): void => {
+      if (typeof value === "string") leaves.push(value);
+      else if (value !== null && typeof value === "object") Object.values(value).forEach(walk);
+    };
+    walk(ALERT_WORDS);
+    for (const leaf of leaves.filter((l) => l.length > 6)) expect(template, `the template writes ${leaf} again`).not.toContain(leaf);
     expect(read("server", "views", "alertWords.ts")).not.toMatch(/\b(color|center|organization|behavior|analyze|catalog|gray)\b/i);
   });
 });

@@ -295,9 +295,14 @@ const NOWHERE = "/nothing-is-served-here";
 
 // ------------------------------------------------------------------------------------------------ the table
 
+/** The page with each row's own link to its alert taken out (RM1c): what is left must carry no id. */
+const withoutOwnLinks = (html: string, rows: QueuedAlert[]): string =>
+  rows.reduce((page, r) => page.split(`href="/alerts?alert=${encodeURIComponent(r.alert.id)}"`).join('href=""'), html);
+
 const COLUMNS = ["Alert", "Kind", "State", "When", "Case"];
+/** What a row rests on and the ids it carries: none is on the page. The alert's own id is not here: since RM1c it is written once, inside
+ * the row's link to the alert's own page, and `withoutOwnLinks` takes those links out before a page is searched. */
 const MARKER_FIELDS = (r: QueuedAlert): string[] => [
-  r.alert.id,
   r.alert.rule_id,
   r.alert.owner_id,
   ...(r.alert.referent_node_ids ?? []),
@@ -327,7 +332,10 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(grid?.rows.every((r) => r.length === COLUMNS.length && r[4] === "Wing review")).toBe(true);
     // Nothing an alert rests on, and no id: every field the page does not draw is a marker, and none is in the page. (A typology alert's
     // stored words name its entities by id; the route sends its summary with each named instead.)
-    expect(leakProblems(res.text, rows.flatMap(MARKER_FIELDS).filter((m) => !rows.some((r) => r.summary === m)))).toEqual([]);
+    expect(leakProblems(withoutOwnLinks(res.text, rows), rows.flatMap(MARKER_FIELDS).filter((m) => !rows.some((r) => r.summary === m)))).toEqual([]);
+    // Each row's alert words are a link to the alert's own page (RM1c), and its id is written nowhere else.
+    expect(focusable(mainOf(res.text)).filter((s) => s.href?.startsWith("/alerts?")).map((s) => s.href)).toEqual(rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`));
+    expect(leakProblems(withoutOwnLinks(res.text, rows), rows.map((r) => r.alert.id))).toEqual([]);
     // One read of the queue, with no filter, and one of the case list for the case's name: nothing else, and never a write.
     expect(queueCalls(w.conduit)).toEqual([queuePath(WING)]);
     expect(w.conduit.calls.map((c) => `${c.method} ${c.path}`).sort()).toEqual([`GET /v1/investigations`, `GET ${queuePath(WING)}`]);
@@ -353,7 +361,8 @@ describe("the alert queue page (the govuk tree)", () => {
       return sameFor(res.text, p.signed.csrf);
     };
     for (const whole of [claimed, hotlist]) {
-      const drawnAlert = new Set(["status", "created_at", ...(whole.kind === "typology" ? ["typology"] : [])]);
+      // The id is the address of the alert's own page (RM1c): drawn, inside its link alone.
+      const drawnAlert = new Set(["id", "status", "created_at", ...(whole.kind === "typology" ? ["typology"] : [])]);
       const real = await readPage(whole);
       for (const key of Object.keys(whole)) {
         if (DRAWN_ROW.has(key)) continue;
@@ -697,9 +706,10 @@ describe("the alert queue page (the govuk tree)", () => {
       expect(page.headers["content-security-policy"], name).not.toMatch(/unsafe-inline/);
     }
     const order = (html: string): string[] => focusable(html).map((s) => `${s.tag}: ${s.text}`);
-    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: All cases", "a: Back to Home"]);
+    const rows = queueOf("wing", "official-analyst");
+    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home"]);
     expect(order(list.text)).toEqual(["a: Skip to main content", "button: Sign out", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home"]);
-    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, "/alert-queue", "/"]);
+    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/"]);
   });
 
   it("AQ10: the route is in the tree's list and in its table of pages, the govuk tree serves it and the default tree does not", async () => {
@@ -758,12 +768,13 @@ describe("the alert queue page (the govuk tree)", () => {
     const refused = (await p.get(queueUrl("no-such-case"))).text;
     expect(refused).toContain("That page could not be found.");
     const markers = MARKER_FIELDS(row).filter((m) => m !== row.summary);
+    const cleanOf = (html: string): string => withoutOwnLinks(html, rows);
     // The real page and the real Conduit call are clean under every check (so a finding below is the plant's).
     expect(structureProblems(real)).toEqual([]);
     expect(scriptsOffProblems(real)).toEqual([]);
     expect(formProblems(real)).toEqual([]);
     expect(countProblems(real)).toEqual([]);
-    expect(leakProblems(real, markers)).toEqual([]);
+    expect(leakProblems(cleanOf(real), markers)).toEqual([]);
     const seen = w.conduit.calls[w.conduit.calls.length - 1];
     expect(headerProblems(seen?.headers ?? {}, p.token)).toEqual([]);
     const hidden = hiddenRow().alert.id;
@@ -786,7 +797,7 @@ describe("the alert queue page (the govuk tree)", () => {
       ["a total", countProblems(real.replace("<table", "<p>Showing 3 of 9</p><table")), "'of'"],
       ["a count in an attribute", countProblems(real.replace("<table", '<table aria-rowcount="4"')), "attribute"],
       ["a hidden alert's id in the data block", leakProblems(real.replace('{"page":"alert-queue"}', `{"page":"alert-queue","hidden":"${hidden}"}`), [hidden]), hidden],
-      ["an entity's id in the page", leakProblems(real.replace("<table", `<table data-node="${row.alert.referent_node_ids?.[0] ?? ""}"`), markers), row.alert.referent_node_ids?.[0] ?? "no entity"],
+      ["an entity's id in the page", leakProblems(cleanOf(real).replace("<table", `<table data-node="${row.alert.referent_node_ids?.[0] ?? ""}"`), markers), row.alert.referent_node_ids?.[0] ?? "no entity"],
       ["a cookie sent on to the Conduit", headerProblems({ authorization: `Bearer ${p.token}`, cookie: "session=1" }, p.token), "cookie"],
       ["another person's bearer", headerProblems({ authorization: "Bearer someone-else" }, p.token), "own bearer"],
       ["the browser's own bearer", headerProblems({ ...(seen?.headers ?? {}), authorization: "Bearer browser" }, p.token), "own bearer"],
