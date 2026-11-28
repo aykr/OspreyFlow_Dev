@@ -16,10 +16,12 @@
  * match no person has confirmed is also tagged "Suggested, not confirmed" (rule 5).
  */
 import { alertEntityWords, alertEvidence, alertLine, alertMatchSentence, alertStatusSentence, formatDay, formatNumber } from "@ospreyflow/glass-shared";
-import type { AlertSnapshot } from "@ospreyflow/glass-shared";
 
 import { isDay, isItem, isList, isNumber, isObject, isReportPack, isText, oneOf, optional, trendView } from "./packTrendsWords.js";
 import type { Fields, TrendView } from "./packTrendsWords.js";
+
+/** The generated `AlertSnapshot`, as the shared words read it (the pages build declares it: `server/types/glassShared.d.ts`). */
+type AlertSnapshot = Parameters<typeof alertLine>[0];
 
 export const PACK_ITEM_WORDS = {
   marking: (marking: string): string => `Marking: ${marking}`,

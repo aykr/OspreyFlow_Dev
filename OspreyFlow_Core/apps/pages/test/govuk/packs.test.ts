@@ -420,7 +420,7 @@ describe("packs (the govuk tree)", () => {
 
   it("PK11: a make with no anti-forgery token, or the wrong one, is refused and nothing is sent", async () => {
     const v = await visit();
-    for (const form of [{ title: "Harbour review" }, { _csrf: "not-this-sessions", title: "Harbour review" }]) {
+    for (const form of [{ title: "Harbour review" }, { _csrf: "not-this-sessions", title: "Harbour review" }] as Record<string, string>[]) {
       const before = v.conduit.calls.length;
       expect((await v.post(list(), form)).status).toBe(403);
       expect(v.conduit.calls.slice(before)).toEqual([]);

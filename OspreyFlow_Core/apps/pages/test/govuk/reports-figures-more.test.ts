@@ -341,12 +341,15 @@ describe("the CSV download (the govuk tree)", () => {
 // ------------------------------------------------------------------------------------------------ the Reports places
 
 describe("the Reports places (the govuk tree)", () => {
+  // A later part's place stands in only while its own page is not yet in the page list (GR5a1's Packs page is, from GR5a1 on): one path
+  // is one page.
   const LATER = [
     placeholder("reports-trends", "/reports/trends"),
     placeholder("reports-packs", "/packs"),
     placeholder("reports-published", "/reports/published"),
     placeholder("reports-data-feeds", "/reports/data-feeds"),
-  ];
+  ].filter((later) => !PAGES.some((page) => page.path === later.path));
+  const feeds = LATER.find((later) => later.path === "/reports/data-feeds") as PageModule;
 
   it("AM17: with no other place's page in the service, the places are Figures alone, the current one", async () => {
     const v = await visit("official-editor");
@@ -366,8 +369,12 @@ describe("the Reports places (the govuk tree)", () => {
     const viewer = await visit("official-editor", { pages: LATER, conduit: analyst.conduit });
     expect(placesOf((await viewer.get(`/reports?case=${MAIN}`)).text)).toEqual(["current Figures", `/reports/published?case=${MAIN} Published`, `/reports/data-feeds?case=${MAIN} Data feeds`]);
     // A place with its right and no page is not drawn: the page list decides, not a fixed list.
-    const some = await visit("analyst", { pages: [LATER[3] as PageModule], conduit: analyst.conduit });
-    expect(placesOf((await some.get(`/reports?case=${MAIN}`)).text)).toEqual(["current Figures", `/reports/data-feeds?case=${MAIN} Data feeds`]);
+    const some = await visit("analyst", { pages: [feeds], conduit: analyst.conduit });
+    expect(placesOf((await some.get(`/reports?case=${MAIN}`)).text)).toEqual([
+      "current Figures",
+      ...(PAGES.some((page) => page.path === "/packs") ? [`/packs?case=${MAIN} Packs`] : []),
+      `/reports/data-feeds?case=${MAIN} Data feeds`,
+    ]);
   });
 
   it("AM17: the places are the person's rights, not the case's level (rule 4): a Viewer of the case is drawn what an Editor with the same rights is", async () => {
