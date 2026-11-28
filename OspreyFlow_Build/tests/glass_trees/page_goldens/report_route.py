@@ -103,6 +103,8 @@ READERS: dict[str, Reader] = {
     "outsider": _reader("outsider", "OFFICIAL", {}),
     # GR3c: the analyst's role, which holds the four rights of the Reports places' tabs and not `read_report_feed`.
     "analyst": _reader("analyst", "OFFICIAL", {CASES["main"]: "editor"}, roles=("analyst",)),
+    # GR3d: the data engineer's role holds the queue's read and the figures' and is refused the queue's rows (ADR-146 Amendment 2).
+    "data-engineer": _reader("data-engineer", "OFFICIAL", {CASES["main"]: "editor"}, roles=("data_engineer",)),
 }
 
 
@@ -118,6 +120,7 @@ def goldens() -> list[Golden]:
         Golden("main", "no-right", [_ask("main", 12)]),
         Golden("main", "outsider", [_ask("main", 12)]),
         Golden("main", "analyst", [_ask("main", 12)]),
+        Golden("main", "data-engineer", [_ask("main", 12)]),
         Golden("empty", "official-editor", [_ask("empty", 12)]),
         Golden("empty", "official-viewer", [_ask("empty", 12)]),
         Golden("empty", "secret-editor", [_ask("empty", 12)]),
@@ -166,7 +169,7 @@ def _alert(number: int, *, day: str, kind: str = "typology", typology: str | Non
     alert = Alert(id=f"a-{number}", rule_id=f"{kind}:{typology or 'r'}", owner_id="raiser", mode=AlertMode.FULL,
                   created_at=_at(day), typology=typology if kind == "typology" else None, referent_node_ids=[node],
                   **state)  # fmt: skip
-    return QueuedAlert(alert=alert, summary="", kind=kind)
+    return QueuedAlert(alert=alert, summary=f"Synthetic alert number {number}", kind=kind)
 
 
 #: How long after it was raised an alert is decided, for each age band it is to close in.
@@ -448,10 +451,18 @@ def _answer(ask: Ask, response: Any) -> dict[str, Any]:
     return {**answer, "body": response.text, "media_type": media}
 
 
-def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: str = ROUTE_ID) -> dict[str, Any]:
+def _journey_client_hook(monkeypatch: pytest.MonkeyPatch) -> None:
+    """What every route's run sets after the journey harness: the report's queue read as the reader."""
+    from services.api import reports
+
+    # Looked up at call time, so a plant on this module's `seen_by` or `held_seen_by` reaches the route.
+    monkeypatch.setattr(reports, "monitoring_queue_and_left_out", queue_as_the_reader)
+
+
+def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: str = ROUTE_ID,
+        after_harness: Any = None) -> dict[str, Any]:  # fmt: skip
     """Every golden of `chosen` asked of the app with this module's stand-ins in place. The feed and the rights routes'
     modules (`report_feed.py`, `me_rights.py`) run their own asks through it, over the same worlds and readers."""
-    from services.api import reports
     from services.api.app import app, get_alerts_store, get_explore, get_graph, get_held_rows, get_investigations, get_principal
     from services.api.explore import ExploreService
 
@@ -462,8 +473,7 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: str
     from services.api.app import get_explore as _explore_dep
 
     explore = app.dependency_overrides[_explore_dep]
-    # Looked up at call time, so a plant on this module's `seen_by` or `held_seen_by` reaches the route.
-    monkeypatch.setattr(reports, "monitoring_queue_and_left_out", queue_as_the_reader)
+    (after_harness or _journey_client_hook)(monkeypatch)
     app.dependency_overrides[get_investigations] = Cases
     app.dependency_overrides[get_held_rows] = HeldRows
     app.dependency_overrides[get_alerts_store] = UnlimitedReachAlerts

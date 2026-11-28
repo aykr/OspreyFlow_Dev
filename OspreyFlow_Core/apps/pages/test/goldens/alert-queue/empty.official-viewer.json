@@ -1,0 +1,22 @@
+{
+  "answers": [
+    {
+      "body": [],
+      "method": "GET",
+      "path": "/v1/investigations/case-quiet/alert-queue",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-old-closures": "viewer",
+    "case-old-open": "viewer",
+    "case-quiet": "viewer",
+    "case-wing": "viewer"
+  },
+  "reader": "official-viewer",
+  "route": "alert-queue",
+  "world": "empty",
+  "written_by": "python -m scripts.page_goldens --write alert-queue"
+}
