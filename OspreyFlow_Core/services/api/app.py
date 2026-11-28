@@ -2777,6 +2777,38 @@ def require_right(right: Right) -> Any:
     return _dependency
 
 
+def refuse_override_without_the_right(
+    principal: Principal, body: ExportRequest | PackExportRequest
+) -> None:
+    """SE4b (the owner's ruling of 28 November 2026, R-O4 (a)): every export route that takes an
+    override asks for `export_override` for it, beside `export` for the export itself. A request
+    that sends a justification or an originator reference is an override attempt, whether or not
+    the item needs one; the person without the right is refused in words and nothing is exported.
+    Called first in the route's own body, so it runs before the gate, the ledger and the audit, and
+    after the case's own level (a person who may not open the case still gets the case's answer).
+
+    The attempt is exactly what the gate reads as given (`bool(...)`, not a stripped value): a
+    field the gate counts as an override is a field this asks the right for. A request with neither
+    is no attempt, and is unchanged for a holder of `export` alone. The refusal keeps
+    `require_right`'s shape (`right_required` naming the right) so the Glass reads it as it reads
+    every other missing right, and adds `message`, which says what happened and what to do."""
+    if not (body.justification or body.originator_reference):
+        return
+    if Right.EXPORT_OVERRIDE in rights_for(principal.roles):
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={
+            "error": "right_required",
+            "right": Right.EXPORT_OVERRIDE.value,
+            "message": "Exporting an item that asks its originator first, with a reason, needs "
+            "the Export override right, which this account does not hold. Nothing was exported. "
+            "Ask an administrator for the right, or export without a justification and an "
+            "originator reference.",
+        },
+    )
+
+
 async def require_rules_place(principal: PrincipalDep) -> Principal:
     """ADR-146 decision 2: Rules and Monitoring's gate, asked by every route of the place beside the
     right its own action takes (`rules_place.py`), checked after that right (whose refusal names
@@ -9010,7 +9042,10 @@ async def submit_export_route(
     propagate to their own handlers above; a raised exception here means nothing was written to
     the ledger and no `ExportResult` — with its required `mark` — was ever constructed
     (`services/api/export.py::submit_export`'s own docstring). `body` carries no `withheld`
-    field at all — `submit_export` obtains it from `working_set` itself, never from the client."""
+    field at all — `submit_export` obtains it from `working_set` itself, never from the client.
+    SE4b: a justification or an originator reference is an override,
+    which asks `export_override`."""
+    refuse_override_without_the_right(principal, body)
     result = await submit_export(
         investigation_id=investigation.id,
         request=body,
@@ -20468,7 +20503,9 @@ async def export_pack_route(
 ) -> PackExport:
     """The newest live publication through the export gate (ADR-113 decision 6, ADR-045/047): the
     approved manifest, from which the Glass renders the PDF. Editor and `export`, as every
-    export."""
+    export. SE4b: an override (a justification or an originator reference) asks `export_override`
+    as well."""
+    refuse_override_without_the_right(principal, body)
     pack = await _pack_or_404(packs, investigation.id, pack_id)
     found = await packs.readable_version(pack.id, principal, scheme)
     if found is None:
