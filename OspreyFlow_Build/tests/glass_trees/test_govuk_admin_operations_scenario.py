@@ -37,6 +37,8 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "admin-operations.test.ts"
+#: Slice AD3m's actions (OP13 on) are proved by their own file.
+ACTIONS_TEST = PAGES / "test" / "govuk" / "admin-operations-actions.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "admin-operations.spec.ts"
 SECTIONS = PAGES / "server" / "admin" / "sections.ts"
 MODULE = PAGES / "server" / "admin" / "operations.ts"
@@ -45,7 +47,7 @@ WORDS = PAGES / "server" / "views" / "adminOperationsWords.ts"
 SECTION = "## Scenario OP"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(OP\d+): """)
 PAGE_TEST_NAME = "admin-operations.test.ts"
-EXPECTED_IDS = [f"OP{n}" for n in range(1, 13)]
+EXPECTED_IDS = [f"OP{n}" for n in range(1, 25)]
 BEFORE = [f"AP{n}" for n in range(1, 12)] + [f"AX{n}" for n in range(1, 16)]
 CAP = "The latest runs are shown, up to 50; older runs are not listed here."
 
@@ -84,7 +86,7 @@ def inputs() -> dict[str, Any]:
         "spec_08": read(SPEC_08),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
-        "page_test": read(PAGE_TEST),
+        "page_test": read(PAGE_TEST) + "\n" + read(ACTIONS_TEST),
         "sections": read(SECTIONS),
         "module": read(MODULE),
         "words": read(WORDS),
@@ -101,10 +103,10 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} says no behaviour or nothing of what it was read from")
         if tree != "GOV.UK":
             found.append(f"{row_id} runs on {tree!r}: the section is the GOV.UK tree's")
-        if PAGE_TEST_NAME not in page_test:
+        if PAGE_TEST_NAME not in page_test and "admin-operations-actions.test.ts" not in page_test:
             found.append(f"{row_id} names no page test")
     named = set(TITLE.findall(data["page_test"]))
-    found += [f"{r} names {PAGE_TEST_NAME} but no case of it is titled {r}" for r in sorted(set(rows) - named)]
+    found += [f"{r} names a page test but no case of it is titled {r}" for r in sorted(set(rows) - named)]
     found += [f"{PAGE_TEST_NAME} has a case titled {r}, which is no scenario" for r in sorted(named - set(rows))]
     return found
 
