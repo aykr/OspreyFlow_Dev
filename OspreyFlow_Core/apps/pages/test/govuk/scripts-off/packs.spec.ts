@@ -23,7 +23,7 @@ test.describe("packs with scripts switched off", () => {
       await expect(page.getByRole("table", { name: "The packs of this case, in the order they were made" }).getByRole("row")).toHaveCount(3);
       await page.getByRole("link", { name: "Quayside review" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByText("Suggested, not confirmed")).toHaveCount(1);
+      await expect(page.getByText("Suggested", { exact: true })).toHaveCount(1);
       await page.goto(`${base}/packs?case=case-estuary`);
       await page.getByLabel("Title").fill("Harbour review");
       await page.getByRole("button", { name: "Create pack" }).focus();

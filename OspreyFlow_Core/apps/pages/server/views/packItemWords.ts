@@ -11,9 +11,9 @@
  * `added_by`, an id, and no name.
  *
  * The items are kept in the order sent (a `PackItem` "carries no position: the order of the list is the order"); nothing sorts them
- * or groups them by kind. What an alert says is the shared package's (`packText.ts`: `alertLine`, `alertStatusSentence`,
+ * or groups them by kind. What an alert says is the shared package's (`packages/glass-shared/src/reports/packText.ts`: `alertLine`, `alertStatusSentence`,
  * `alertMatchSentence`, `alertEntityWords`, `alertEvidence`), so the screens and the print document never say different things; a
- * match no person has confirmed is also tagged "Suggested, not confirmed" (rule 5).
+ * match no person has confirmed is also tagged "Suggested" beside the shared sentence (rule 5).
  */
 import { alertEntityWords, alertEvidence, alertLine, alertMatchSentence, alertStatusSentence, formatDay, formatNumber } from "@ospreyflow/glass-shared";
 
@@ -33,7 +33,7 @@ export const PACK_ITEM_WORDS = {
   note: "Note",
   assessment: "Assessment",
   alert: "Alert",
-  inferred: "Suggested, not confirmed",
+  inferred: "Suggested",
   hotlistEntry: (entry: string): string => `The hotlist entry it matched: ${entry}`,
   window: (from: string, to: string | undefined): string => (to === undefined ? `From ${from}` : `From ${from} to ${to}`),
   entities: "Entities it concerns",

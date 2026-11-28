@@ -32,7 +32,7 @@ export const PACKS_WORDS = {
   toPacks: "All packs of this case",
   back: "Back to Home",
   places: "Reports places",
-  inferred: "Suggested, not confirmed",
+  inferred: "Suggested",
   unreadable: "The packs could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   makeFailed: "The pack could not be made just now. Open the packs again to see whether it was, then try again.",
 } as const;

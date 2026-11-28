@@ -363,7 +363,7 @@ describe("packs (the govuk tree)", () => {
     expect(mainOf(res.text)).toContain(`href="/packs/trends?case=${CASE}&amp;pack=pack-kinds"`);
   });
 
-  it("PK6: an alert whose match no person has confirmed says Suggested, not confirmed (rule 5)", async () => {
+  it("PK6: an alert whose match no person has confirmed is tagged Suggested beside the shared sentence that no one has confirmed it (rule 5)", async () => {
     const v = await visit();
     const alert = itemsOf((await v.get(packPage("pack-kinds"))).text).find((i) => i.kind === "alert");
     expect(alert?.text).toContain(PACKS_WORDS.inferred);

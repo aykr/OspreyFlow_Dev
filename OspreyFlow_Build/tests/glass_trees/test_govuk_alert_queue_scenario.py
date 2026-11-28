@@ -240,8 +240,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     for r in data["functions"]:
         if r.get("route") and r["route"] not in data["routes"]:
             found.append(f"the row {r['id']} has the route {r['route']!r}, which is not in the route list (I8)")
-    if len(data["functions"]) != 50:
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 50: this slice adds none")
+    if len(data["functions"]) != 51:
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 51 (GR5a1 added reports-packs): this slice adds none")
     return found
 
 

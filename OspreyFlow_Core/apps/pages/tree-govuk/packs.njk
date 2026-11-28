@@ -3,7 +3,7 @@
     title as a row header (th, scope row) and a link to the pack. The make is a POST with this session's anti-forgery token and the title
     alone; its error summary and field are marked up as the GOV.UK Design System marks them up. A pack names its own marking, says once
     that some items are not shown (never how many or which), and draws each item in a section of its kind: a trend as trends shown
-    together draws one (a plain SVG chart with classes and the table of the same figures), an alert with "Suggested, not confirmed"
+    together draws one (a plain SVG chart with classes and the table of the same figures), an alert tagged "Suggested"
     while no person has confirmed its match (rule 5). No id is drawn. The words are `server/views/packsWords.ts`'s and
     `server/views/packItemWords.ts`'s. -#}
 {% extends "layout.njk" %}

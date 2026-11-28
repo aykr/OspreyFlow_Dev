@@ -54,7 +54,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-
 from schemas.domain import Handling, Principal
 
 from .shapes import Ask, Golden, Happen
@@ -214,7 +213,7 @@ def _trend(item_id: str, title: str, points: Sequence[tuple[str, float]], *, min
         definition=TrendDefinitionInput(title=title, event_types=["MET"], weeks=8),
         result=TrendResult(interval="week", measure="count", total=sum(v for _, v in points), events=len(points),
                            points=[TrendPoint(period_start=datetime.fromisoformat(f"{d}T00:00:00+00:00"), value=v) for d, v in points],
-                           classifications=["OFFICIAL"], handlings=counted),  # fmt: skip
+                           classifications=["OFFICIAL"], handlings=counted),
         as_of=datetime(2026, 10, 30, 8, 0, tzinfo=UTC),
         window_start=datetime(2026, 9, 4, tzinfo=UTC),
         marking="OFFICIAL",
@@ -265,7 +264,12 @@ def _assessment_item(item_id: str, *, minute: int) -> Any:
 
 def _alert_item(item_id: str, *, minute: int) -> Any:
     from schemas.domain import Interval
-    from schemas.packs import AlertEntitySnapshot, AlertLinkSnapshot, AlertSnapshot, AlertTransactionSnapshot
+    from schemas.packs import (
+        AlertEntitySnapshot,
+        AlertLinkSnapshot,
+        AlertSnapshot,
+        AlertTransactionSnapshot,
+    )
     from services.api.packs import StoredPackItem, marking_of
 
     handlings = [_handling()]
@@ -341,7 +345,6 @@ class MemoryPacks:
         return [i for i in items if item_visible(i.handlings, reader, _scheme())]
 
     async def get(self, case_id: str, pack_id: str) -> Any:
-        from schemas.packs import ReportPack
 
         pack = self.packs.get(pack_id)
         if pack is None or self.cases.get(pack_id, CASE) != case_id:
@@ -439,7 +442,12 @@ class Cases:
         self.reader = reader
 
     async def get_authorized(self, investigation_id: str, principal: Principal, *, need: Any) -> Any:
-        from services.api.investigations import AccessLevel, InsufficientAccessError, Investigation, InvestigationNotFoundError
+        from services.api.investigations import (
+            AccessLevel,
+            InsufficientAccessError,
+            Investigation,
+            InvestigationNotFoundError,
+        )
 
         level = self.reader.level if investigation_id in (CASE, QUIET_CASE) and principal.id == self.reader.principal.id else None
         if level is None:
@@ -553,7 +561,7 @@ def _giving(value: Any) -> Any:
 def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     """Every golden of `chosen` asked of the app in a world of its own, the asks in order and each world event between them."""
     from fastapi.testclient import TestClient
-
+    from services.api import packs
     from services.api.app import (
         app,
         get_alerts_store,
@@ -566,8 +574,6 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         get_principal,
         get_principal_names,
     )
-
-    from services.api import packs
 
     scheme = _scheme()
     out: dict[str, Any] = {}
