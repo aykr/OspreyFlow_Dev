@@ -18,6 +18,8 @@
  *  - items drawn by form put on one place                                                                    -> BD35
  *  - a form sent that the route would refuse for a field the page can check                                 -> BD36
  *  - a refusal said in the Conduit's words, or the deployment's highest marking named                        -> BD37
+ *  - a refusal only a change can meet said as the fallback sentence, or at another field                      -> BD37
+ *  - a refused withdrawal drawn as another page, with no summary, a link to nothing or the Conduit's words    -> BD40
  *  - a link whose ends are not the board's items, or a link to itself sent                                   -> BD38
  *  - a change that sends what did not change, or offers a lower marking                                       -> BD39
  *  - a withdrawal not asked first, or whose banner drops what went with it (rule 2) or names what is hidden   -> BD40
@@ -56,6 +58,12 @@ const ABOVE_YOU = "You cannot mark it higher than your own clearance";
 const ABOVE_DEPLOYMENT = "above the highest marking this deployment holds";
 const CANNOT_DRAW = "You cannot draw on this board";
 const NEEDS_NOTE = "Give a source note: where this comes from.";
+const PROMOTED = "This item has been promoted into a dataset: it is changed only by reverting its promotion";
+const MERGED = "This drawing has been merged into a dataset: it is kept read-only";
+const LINK_KEPT = "A drawn link's marking is not changed: withdraw it and draw it again";
+const NO_DOCUMENT = "That document is not one this case holds";
+/** Words only the route's own `detail` for those refusals holds (`services/api/boards.py`): none may reach a page. */
+const ROUTES_WORDS = ["a drawn item needs a source note", "this item has been promoted", "this drawing has been merged", "kept read-only for its audit", "again at the marking it needs", "that document is not one"];
 
 // ------------------------------------------------------------------------------------------------ the world
 
@@ -301,6 +309,34 @@ function errorProblems(html: string, sentence: string, kept: Record<string, stri
   if (/extra_forbidden|"loc"|Input should|String should|is above your own clearance|is not a type of this case|Value error|"error":/.test(main)) found.push("the Conduit's detail is shown");
   return found;
 }
+
+/** A refused write's page: the route's status, the error summary saying `sentence` and nothing else, linked to `anchor` alone, the words
+ * kept, and none of the route's own words. The exact link is asked for: a code the page did not know would be said at another field. */
+function refusedProblems(res: { status: number; text: string }, status: number, sentence: string, anchor: string, action: string, kept: Record<string, string> = {}): string[] {
+  const found = errorProblems(res.text, sentence, kept, action);
+  if (res.status !== status) found.push(`answered ${res.status}, not ${status}`);
+  const summary = /<ul class="govuk-list govuk-error-summary__list">([\s\S]*?)<\/ul>/.exec(mainOf(res.text))?.[1] ?? "";
+  const said = [...summary.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => [m[1] as string, unescape(m[2] as string)]);
+  if (JSON.stringify(said) !== JSON.stringify([[anchor, sentence]])) found.push(`the summary is ${JSON.stringify(said)}, not ${JSON.stringify([[anchor, sentence]])}`);
+  for (const words of ROUTES_WORDS) if (mainText(res.text).includes(words)) found.push(`the route's words are shown: ${words}`);
+  return found;
+}
+
+/** A refused withdrawal's page: the confirmation drawn again as it was asked (its words, its one button, which the summary links to, and
+ * the same item in its form), under the refusal. */
+function refusedWithdrawalProblems(res: { status: number; text: string }, sentence: string, item: string, label: string, csrf: string): string[] {
+  const found = refusedProblems(res, 409, sentence, "#withdraw-it", "withdraw");
+  if (h1Of(res.text) !== `Withdraw ${label}?`) found.push(`the heading is ${h1Of(res.text)}`);
+  if (!mainText(res.text).includes(GOES)) found.push("the confirmation's words are gone");
+  if (!/<button type="submit" class="btn" id="withdraw-it">[^<]*\S[^<]*<\/button>/.test(mainOf(res.text))) found.push("the summary's link is not the withdraw button");
+  const hidden = formFor(res.text, "withdraw")?.hidden;
+  if (JSON.stringify(hidden) !== JSON.stringify({ _csrf: csrf, action: "withdraw", item })) found.push(`the form holds ${JSON.stringify(hidden)}`);
+  return found;
+}
+
+/** Worlds where the route refuses any write to Alex's Tall man, as `_own_item` does. */
+const tallAs = (state: Partial<Item>): WorldOptions => ({ items: ITEMS.map((i) => (i.id === "d-tall" ? { ...i, ...state } : i)) });
+const noNote: WorldOptions = { items: ITEMS.map((i) => (i.id === "d-tall" ? { ...i, drawn: { ...(i.drawn as Assertion), source_note: null } } : i)) };
 
 const notFoundProblems = (res: { status: number; text: string }, unknown: { status: number; text: string }): string[] =>
   res.status === 404 && unknown.status === 404 && withoutNonce(res.text) === withoutNonce(unknown.text) ? [] : ["not the page of a path nothing serves"];
@@ -598,6 +634,31 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     expect(w.conduit.audits.map((a) => a.changed)).toEqual([["label"], ["marking", "source_note"]]);
   });
 
+  it("BD37: each refusal only a change can meet is its own sentence over the change form, linked to its field, the words kept, sent once", async () => {
+    // The last two cannot come of this page's own form (it offers no change of a link and sends no document), so the fixture's checks
+    // pass and the answer is the route's own, in its shape, in place of carrying the change out.
+    const cases: [string, WorldOptions, number, string, string][] = [
+      ["an old item with no note, no note typed", noNote, 422, NEEDS_NOTE, "#change-note"],
+      ["a promoted item", tallAs({ promoted: true }), 409, PROMOTED, "#change-label"],
+      ["a merged drawing", tallAs({ merged: true }), 409, MERGED, "#change-label"],
+      ["a link's marking", { write_answer: { status: 409, body: { error: "link_marking_kept", detail: "a drawn link's marking is not changed: withdraw it and draw it again at the marking it needs" } } }, 409, LINK_KEPT, "#change-marking"],
+      ["a document not held", { write_answer: { status: 422, body: { error: "no_such_document", detail: "that document is not one this case holds" } } }, 422, NO_DOCUMENT, "#change-note"],
+    ];
+    for (const [label, options, status, sentence, anchor] of cases) {
+      const w = await world(options);
+      const res = await change(w, "i-tall", { label: "Taller man" });
+      expect(refusedProblems(res, status, sentence, anchor, "change", { label: "Taller man" }), label).toEqual([]);
+      expect(h1Of(res.text), label).toBe("Change Tall man");
+      expect(lines(w.conduit.calls), label).toEqual([`PATCH ${base}/board-items/i-tall`, `GET ${base}/boards/b-quay`]);
+      expect(w.conduit.audits, label).toEqual([]);
+      expect(bannerOf((await getAs(w, boardOf())).text), label).toBeUndefined();
+    }
+    // The old item gains its note at its next change: one typed is sent, and the change is taken.
+    const gains = await world(noNote);
+    expect((await change(gains, "i-tall", { label: "Taller man", source_note: "From the gate log" })).status).toBe(303);
+    expect(JSON.parse((gains.conduit.calls[0] as Call).body)).toEqual({ label: "Taller man", source_note: "From the gate log" });
+  });
+
   it("BD40: Withdraw asks first; one POST; the item gone; the banner names what the route says went with it, and nothing hidden", async () => {
     const w = await world();
     const asked = await getAs(w, withdrawOf("i-tall"));
@@ -625,6 +686,23 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     await getAs(w, withdrawOf("i-sensitive"));
     await postAs(w, boardOf(), { _csrf: w.csrf, action: "withdraw", item: "i-sensitive" });
     expect(bannerOf((await getAs(w, boardOf())).text)).toBe("Lark withdrawn. It is kept in the audit.");
+  });
+
+  it("BD40: a withdrawal the route refuses draws the confirmation again under the refusal, linked to its button; nothing is said as done", async () => {
+    for (const [state, sentence] of [[{ promoted: true }, PROMOTED], [{ merged: true }, MERGED]] as [Partial<Item>, string][]) {
+      const w = await world(tallAs(state));
+      const asked = await getAs(w, withdrawOf("i-tall"));
+      const form = formFor(asked.text, "withdraw");
+      w.conduit.calls.splice(0);
+      const res = await postAs(w, form?.action ?? "", form?.hidden ?? {});
+      expect(refusedWithdrawalProblems(res, sentence, "i-tall", "Tall man", w.csrf), sentence).toEqual([]);
+      expect(formProblems(res.text, w.csrf), sentence).toEqual([]);
+      expect(lines(w.conduit.calls), sentence).toEqual([`POST ${base}/board-items/i-tall/withdraw`, `GET ${base}/boards/b-quay`]);
+      expect(w.conduit.audits, sentence).toEqual([]);
+      const board = await getAs(w, boardOf());
+      expect(bannerOf(board.text), sentence).toBeUndefined();
+      expect(ownListed(board.text), sentence).toEqual(["Tall man", "Lark"]);
+    }
   });
 
   it("BD41: another's board or item, or none, posted by hand, is a missing board's page; a 403 for the right or level is the page's own words", async () => {
@@ -840,6 +918,13 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     expect(code(await ask(noted.conduit, noted.reader.token, "PATCH", tall, { label: "y" }))).toBe("422 no_source");
     const promoted = await world({ items: ITEMS.map((i) => (i.id === "d-tall" ? { ...i, promoted: true } : i)) });
     expect(code(await ask(promoted.conduit, promoted.reader.token, "POST", `${tall}/withdraw`))).toBe("409 promoted");
+    // A merged drawing is kept read-only, for a change and a withdrawal alike: asked after the author and after a promotion.
+    const merged = await world({ items: ITEMS.map((i) => (i.id === "d-tall" || i.id === "d-crew" ? { ...i, merged: true } : i.id === "d-sensitive" ? { ...i, merged: true, promoted: true } : i)) });
+    expect(code(await ask(merged.conduit, merged.reader.token, "PATCH", tall, { label: "y" }))).toBe("409 drawing_merged");
+    expect(code(await ask(merged.conduit, merged.reader.token, "POST", `${tall}/withdraw`))).toBe("409 drawing_merged");
+    expect(code(await ask(merged.conduit, merged.reader.token, "POST", `${base}/board-items/i-crew/withdraw`))).toBe("403 not_your_item");
+    expect(code(await ask(merged.conduit, merged.reader.token, "POST", `${base}/board-items/i-sensitive/withdraw`))).toBe("409 promoted");
+    expect(merged.conduit.audits).toEqual([]);
     expect(w.conduit.audits).toEqual([]);
     // What passes is carried out once each; the withdrawal names to the reader only the links they may see.
     expect((await ask(w.conduit, w.reader.token, "POST", items, item)).status).toBe(201);
@@ -886,6 +971,38 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
         expect(planted).not.toBe(real);
         expect(errorProblems(planted, NEEDS_NOTE, { label: "J. Ashdown" }, "add-item")).not.toEqual([]);
       }
+    });
+
+    it("BD47: a refused change's and withdrawal's checks fail for the fallback sentence, another field, no summary, a link to nothing, the route's words", async () => {
+      const w = await world(noNote);
+      const changed = await change(w, "i-tall", { label: "Taller man" });
+      const changeCheck = (res: { status: number; text: string }): string[] => refusedProblems(res, 422, NEEDS_NOTE, "#change-note", "change", { label: "Taller man" });
+      expect(changeCheck(changed)).toEqual([]);
+      const promoted = await world(tallAs({ promoted: true }));
+      const withdrawn = await postAs(promoted, boardOf(), { _csrf: promoted.csrf, action: "withdraw", item: "i-tall" });
+      const withdrawCheck = (res: { status: number; text: string }): string[] => refusedWithdrawalProblems(res, PROMOTED, "i-tall", "Tall man", promoted.csrf);
+      expect(withdrawCheck(withdrawn)).toEqual([]);
+      const planted: [typeof changeCheck, { status: number; text: string }, string | RegExp, string][] = [
+        // What a code with no sentence of its own is said as, at the field it is said at.
+        [changeCheck, changed, `href="#change-note">${NEEDS_NOTE}<`, `href="#change-label">${OTHER_REFUSAL}<`],
+        [changeCheck, changed, 'href="#change-note"', 'href="#change-label"'],
+        [changeCheck, changed, "</main>", "<p>a drawn item needs a source note; a document of the case may be added to it</p></main>"],
+        [withdrawCheck, withdrawn, 'class="govuk-error-summary"', 'class="notice"'],
+        [withdrawCheck, withdrawn, 'href="#withdraw-it"', 'href="#nowhere"'],
+        [withdrawCheck, withdrawn, ' id="withdraw-it"', ""],
+        [withdrawCheck, withdrawn, GOES, ""],
+        [withdrawCheck, withdrawn, 'name="item" value="i-tall"', 'name="item" value="i-sensitive"'],
+        [withdrawCheck, withdrawn, "</main>", "<p>this item has been promoted into a dataset: it is changed only by reverting its promotion</p></main>"],
+        [withdrawCheck, withdrawn, /<title>Error: /, "<title>"],
+      ];
+      for (const [check, real, from, to] of planted) {
+        // The apostrophes of the page's words are escaped in what it sends; these plants hold none.
+        const text = real.text.replace(from, to);
+        expect(text, String(from)).not.toBe(real.text);
+        expect(check({ status: real.status, text }), `${String(from)} -> ${to}`).not.toEqual([]);
+      }
+      expect(changeCheck({ status: 200, text: changed.text })).not.toEqual([]);
+      expect(withdrawCheck({ status: 404, text: withdrawn.text })).not.toEqual([]);
     });
 
     it("BD47: the form's check fails for a field without its label, a radio without one, a button out of the tab order, a script", async () => {
