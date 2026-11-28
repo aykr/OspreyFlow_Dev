@@ -30,9 +30,9 @@
  *    `grading_scheme`), then the route's own checks in its order (`Boards.declare`: the type, the properties, the marking; `Boards.link`:
  *    the type, the same item, the ends on the board, their kinds, the marking, a link already drawn); for `PATCH .../board-items/{item}`
  *    the grade, then the item (404 `item_not_found`, one the reader may not see alike) before its author (403 `not_your_item`), then a
- *    promoted item (409), the marking (422 `not_a_marking`, 409 `marking_never_lowered`, then the ceiling and the clearance), then the
- *    note (422 `no_source`); for `POST .../board-items/{item}/withdraw` the item and its author, then the item and every drawn link
- *    touching it withdrawn, the links the reader may see named and none other. The marking's check is `check_marking`'s: a marking of
+ *    promoted item (409), a merged drawing (409 `drawing_merged`), the marking (422 `not_a_marking`, 409 `marking_never_lowered`, then
+ *    the ceiling and the clearance), then the note (422 `no_source`); for `POST .../board-items/{item}/withdraw` the item, its author,
+ *    the promotion and the merge alike (`_own_item`), then the item and every drawn link touching it withdrawn, the links the reader may see named and none other. The marking's check is `check_marking`'s: a marking of
  *    the scheme (422), the deployment's highest (422 `above_the_deployments_highest_marking`), the case's ceiling (409), the reader's
  *    clearance (409). `GET /v1/ontology` answers any signed-in person the fixture's model;
  *  - a write that passes all of these is carried out in the fixture's own world and recorded as one audit row, as the route writes one
@@ -96,6 +96,8 @@ export interface Item {
   withdrawn?: boolean;
   /** A drawn item promoted into a dataset: changed only by reverting its promotion (409 `promoted`). */
   promoted?: boolean;
+  /** A drawn item whose drawing has been merged into a dataset: kept read-only for its audit (409 `drawing_merged`). */
+  merged?: boolean;
 }
 
 export interface Link {
@@ -577,6 +579,7 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
     const drawn = element.drawn as Assertion;
     if (drawn.asserted_by !== reader.id) return drawingRefused("not_your_item", "only the person who drew an item edits or withdraws it", 403);
     if ((element as Item).promoted === true) return drawingRefused("promoted", "this item has been promoted into a dataset: it is changed only by reverting its promotion");
+    if ((element as Item).merged === true) return drawingRefused("drawing_merged", "this drawing has been merged into a dataset: it is kept read-only for its audit");
     const isLink = "source" in element;
     if (withdrawing) {
       return {
