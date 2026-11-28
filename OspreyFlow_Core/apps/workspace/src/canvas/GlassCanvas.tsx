@@ -1801,6 +1801,9 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
               labelVisibility: "visible" as const,
               borderColor: activePalette().borderStrong,
               borderSize: 0.3,
+              // Over its other members, which are at this point: every node reaches past its edge in the picking buffer
+              // (`nodePickingPadding`), so drawn above it they would take the pointer from it.
+              zIndex: 1,
               ...displayForNodeProgram("glass-node"),
             };
           }
