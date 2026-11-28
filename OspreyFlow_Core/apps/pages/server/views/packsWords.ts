@@ -67,3 +67,48 @@ export function readList(caseId: string, body: unknown): ListView | undefined {
 export function madeId(body: unknown): string | undefined {
   return isReportPack(body) ? (body["id"] as string) : undefined;
 }
+
+/** Adding an item (slice GR5a2): React's words where React has them (`apps/workspace/src/reports/PacksTab.tsx`, the add form). */
+export const PACK_ADD_WORDS = {
+  heading: "Add an item",
+  kindLegend: "What kind of item?",
+  kinds: [
+    { value: "trend", text: "Trend" },
+    { value: "assessment", text: "Assessment" },
+    { value: "note", text: "Note" },
+    { value: "alert", text: "Alert" },
+  ],
+  next: "Continue",
+  choose: { trend: "Choose a saved trend", assessment: "Choose an assessment", alert: "Choose an alert", note: "Write the note" } as Record<string, string>,
+  empty: {
+    trend: "No trends are saved in this case",
+    assessment: "No assessments have been recorded in this case",
+    alert: "No alerts in this case's queue that you can add",
+  } as Record<string, string>,
+  noteLabel: "The note",
+  noteHint: "At most 4,000 characters.",
+  markingLegend: "Marking",
+  markingHint: "Choose a marking for the note: it is never marked for you.",
+  addItem: "Add item",
+  otherKind: "Choose another kind of item",
+  errors: {
+    trend: "Choose a saved trend to add.",
+    assessment: "Choose an assessment to add.",
+    alert: "Choose an alert to add.",
+    text: "Write the note in 1 to 4,000 characters.",
+    classification: "Choose a marking for the note.",
+  } as Record<string, string>,
+  added: (what: string): string => `Added to the pack: ${what}`,
+  addedSomething: "An item was added to the pack.",
+  tooHigh: "You cannot mark a note higher than you may read.",
+  cannotAdd: "That item cannot be added.",
+  editorOnly: "Only an editor of this case can change a pack.",
+  cannotPick: "You cannot add this kind of item.",
+  addFailed: "The item could not be added just now. Open the pack again to see whether it was, then try again.",
+  bannerTitle: "Done",
+} as const;
+
+/** The store's refusal of a note marked above what its author may read, copied and matched, never passed through. */
+export const NOTE_TOO_HIGH = "a note cannot be marked above what its author may read";
+/** A note's words the route accepts (`AddPackItem.text`: at most 4,000), and never spaces alone. */
+export const noteFits = (text: string): boolean => text.trim().length > 0 && text.length <= 4000;
