@@ -91,7 +91,7 @@ make -C OspreyFlow_Build design-check              passed (skipped 2, cancelled 
 
 ## Findings
 
-1. **GR3c left six scenario files red.** GR3c emptied `reports-figures`' route (O1 (a)) but the route pins in
+1. **GR3c left six scenario files red** (its report's addendum, `ba4bc1c40`, names five and plans to merge GR3c with GR3d as one train). GR3c emptied `reports-figures`' route (O1 (a)) but the route pins in
    `test_govuk_pack_trends_scenario.py`, `test_govuk_admin_people_scenario.py`, `test_govuk_alert_queue_scenario.py`,
    `test_govuk_boards_scenario.py`, `test_govuk_cases_scenario.py` and `test_govuk_document_scenario.py` still required
    `["/help", "/reports"]`. GR4b's own route breaks the same pins again, so each now checks what holds for every row (Help keeps its
