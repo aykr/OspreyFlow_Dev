@@ -36,6 +36,8 @@ def goldens() -> list[Golden]:
         Golden("missing", "official-editor", [_ask("missing", 12)]),
         Golden("past-the-bound", "secret-editor", [_ask("past-the-bound", 12)]),
         Golden("cards", "official-editor", [_ask("cards", 12)]),
+        # The keyboard case's download (AK3).
+        Golden("keyboard", "official-editor", [_ask("keyboard", 12)]),
     ]
 
 
