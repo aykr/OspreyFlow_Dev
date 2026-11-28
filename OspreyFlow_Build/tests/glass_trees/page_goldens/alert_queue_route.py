@@ -108,10 +108,13 @@ READERS: dict[str, Reader] = {
     # The wing team (`TEAMS`): its lead, and a member who is not its lead.
     "lead": _reader("analyst-lead", "OFFICIAL", ["analyst", f"role:{TEAM}"], ["wing"], "editor"),
     "member": _reader("analyst-member", "OFFICIAL", ["analyst", f"role:{TEAM}"], ["wing"], "editor"),
+    # RM1d2's: a member of the words case who closes, and a second who decides a proposed close.
+    "closer": _reader("analyst-closer", "OFFICIAL", ["analyst"], ["words"], "editor"),
+    "approver": _reader("analyst-approver", "OFFICIAL", ["analyst"], ["words"], "editor"),
 }
 #: The people a claimed alert is held by, by the name the identity provider gives them (`principal_names`); `who` has none.
 PEOPLE = {"sam": "Sam Example", "analyst-claimer": "Casey Claimer", "analyst-assigner": "Ash Assigner", "analyst-lead": "Lee Lead",
-          "analyst-member": "Morgan Member"}  # fmt: skip
+          "analyst-member": "Morgan Member", "analyst-closer": "Cam Closer", "analyst-approver": "Avi Approver"}  # fmt: skip
 #: A case's grants beyond the readers' own levels: Sam holds the words case at Editor, so an alert there may be given to Sam.
 EXTRA_GRANTS = {"case-words": {"sam": "editor"}}
 
@@ -218,6 +221,16 @@ def everything() -> list[Any]:
                suppressed_by="sam"),
         _alert("alert-words-11", "words", rule_id="typology:structuring", typology="structuring",
                created_at="2026-11-20T10:15:00+01:00", words="Written with an offset", nodes=["n-jordan"]),
+        # RM1d2: a high-severity alert the case shares (its close is proposed, and a second person decides), and a high-severity hotlist
+        # alert its owner alone may read (closed at once: there is no second reader).
+        _alert("alert-words-12", "words", rule_id="typology:kyc_screening", typology="kyc_screening", created_at="2026-11-20T08:00:00+00:00",
+               words="A screening match to decide", nodes=["n-jordan"]),
+        _alert("alert-words-13", "words", rule_id="hotlist:h-closer", created_at="2026-11-20T07:00:00+00:00", nodes=["n-avery"],
+               owner="analyst-closer", severity="high"),
+        # A close Sam proposed, which a second member sends back.
+        _alert("alert-words-14", "words", rule_id="typology:structuring", typology="structuring", created_at="2026-11-19T09:15:00+00:00",
+               words="A close to send back", nodes=["n-jordan"], status="closing", disposition="false_positive",
+               disposition_reason="Looked like a duplicate", close_proposed_by="sam", close_proposed_at=_at(day)),
     ]  # fmt: skip
     many = [
         _alert(f"alert-many-{n}", "many", rule_id="typology:structuring", typology="structuring",
@@ -509,6 +522,13 @@ class Names:
         return set(ids) & ({r.principal.id for r in READERS.values()} | set(PEOPLE))
 
 
+class NoWorkingSet:
+    """The working-set service a close is handed (to purge a re-marked copy): no case's working set holds a copy here."""
+
+    async def remove_reverted(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
 class Teams:
     """The custom-role store's two team reads (`app.state.custom_roles`): the wing team, led by the lead, with no cover."""
 
@@ -568,6 +588,7 @@ def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: 
         get_hotlists_store,
         get_identity_admin,
         get_principal,
+        get_working_set,
         get_principal_names,
     )
 
@@ -584,7 +605,7 @@ def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: 
     app.dependency_overrides.update({
         get_investigations: Cases, get_graph: ClearedGraph, get_analytics: ClearedAnalytics, get_alerts_store: QueueStore,
         get_audit: Audit, get_principal_names: Names, get_datasets: CaseDatasets, get_hotlists_store: Hotlists,
-        get_identity_admin: People,
+        get_identity_admin: People, get_working_set: NoWorkingSet,
     })  # fmt: skip
     # The team reads (`_leads_today`, `_team_names`, the alert-teams route) read the app's own custom-role store.
     monkeypatch.setattr(app.state, "custom_roles", Teams(), raising=False)

@@ -47,8 +47,14 @@ def act(alert_id: str, action: str, body: dict[str, str] | None = None) -> list[
             Ask(path=f"/v1/investigations/{_case(alert_id)}/alert-queue/{alert_id}/{action}", method="POST", json=body)]  # fmt: skip
 
 
+def queue_of(alert_id: str) -> Ask:
+    """What the page reads after a close, to open the next open alert in the person's queue (ADR-146 decision 6)."""
+    return Ask(path=f"/v1/investigations/{_case(alert_id)}/alert-queue")
+
+
 def goldens() -> list[Golden]:
     w1, w3, w2, d1 = "alert-wing-1", "alert-wing-3", "alert-wing-2", "alert-words-1"
+    d2, d4, d7, d12, d13, d14 = "alert-words-2", "alert-words-4", "alert-words-7", "alert-words-12", "alert-words-13", "alert-words-14"
     return [
         # Claim, then release, an open alert; claim one someone else has claimed (409); give a team-shared alert to another (422).
         Golden("work", "claimer", [
@@ -69,6 +75,25 @@ def goldens() -> list[Golden]:
         Golden("work", "member", [*view(TEAM_ALERT), *act(TEAM_ALERT, "assign", {"assignee": "analyst-lead"}), *view(TEAM_ALERT)]),
         # A Viewer of the case who holds `triage_alerts`: the write is refused for the level (403).
         Golden("work", "official-analyst", [*act(w1, "claim")]),
+        # RM1d2. Close a medium alert as a true match, then the next open alert of the queue; propose the close of a high one the case
+        # shares; approve one's own proposal by hand (403 `own_change`); withdraw it; close a high alert its owner alone reads, at once;
+        # close a dataset alert as someone who is not an Author of its home case (403).
+        Golden("close", "closer", [
+            *view(d2, "assignees"), *act(d2, "disposition", {"disposition": "true_positive", "reason": "Matched the bank's own record"}),
+            queue_of(d2),
+            *view(d12, "assignees"), *act(d12, "disposition", {"disposition": "false_positive", "reason": "A different person of the same name"}),
+            queue_of(d12),
+            *view(d12, "assignees"), *act(d12, "approve-close"), *view(d12, "assignees"),
+            *act(d12, "send-back", {"reason": "I asked the wrong question"}), *view(d12, "assignees"),
+            *view(d13), *act(d13, "disposition", {"disposition": "false_positive", "reason": "Not the number we hold"}), queue_of(d13),
+            *view(d4, "assignees"), *act(d4, "disposition", {"disposition": "no_further_action", "reason": "Nothing more to do"}),
+            *view(d4, "assignees"),
+        ]),
+        # A second member decides two proposed closes: approves one, and sends the other back with a reason.
+        Golden("close", "approver", [
+            *view(d7, "assignees"), *act(d7, "approve-close"), queue_of(d7),
+            *view(d14, "assignees"), *act(d14, "send-back", {"reason": "Look at the second account first"}), *view(d14, "assignees"),
+        ]),
     ]
 
 

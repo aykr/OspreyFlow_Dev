@@ -226,8 +226,16 @@
     {
       "body": [
         {
+          "id": "analyst-approver",
+          "name": "Avi Approver"
+        },
+        {
           "id": "analyst-assigner",
           "name": "Ash Assigner"
+        },
+        {
+          "id": "analyst-closer",
+          "name": "Cam Closer"
         },
         {
           "id": "sam",
@@ -591,8 +599,16 @@
     {
       "body": [
         {
+          "id": "analyst-approver",
+          "name": "Avi Approver"
+        },
+        {
           "id": "analyst-assigner",
           "name": "Ash Assigner"
+        },
+        {
+          "id": "analyst-closer",
+          "name": "Cam Closer"
         },
         {
           "id": "sam",
@@ -986,8 +1002,16 @@
     {
       "body": [
         {
+          "id": "analyst-approver",
+          "name": "Avi Approver"
+        },
+        {
           "id": "analyst-assigner",
           "name": "Ash Assigner"
+        },
+        {
+          "id": "analyst-closer",
+          "name": "Cam Closer"
         },
         {
           "id": "sam",
