@@ -15,8 +15,13 @@
   border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);
 }
 .panel-frames__work { position: relative; display: flex; flex: 1 1 0; min-height: 0; }
-.panel-frames__main { flex: 1 1 0; min-width: 0; overflow: auto; padding: 0 var(--sp-8); }
-.panel-frames__toolbar { display: flex; justify-content: flex-end; }
+/* The canvas's side: the row *Details* stands in, which does not scroll, and under it what the page draws, which does. */
+.panel-frames__main { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
+.panel-frames__canvas { flex: 1 1 0; min-height: 0; overflow: auto; padding: 0 var(--sp-8); }
+.panel-frames__toolbar {
+  box-sizing: border-box; display: flex; flex: none; align-items: center; justify-content: flex-end;
+  height: var(--h-canvas-toolbar); padding: 0 var(--sp-8);
+}
 .panel-frames__toolbar:empty, .panel-frames__controls:empty { display: none; }
 
 /* The frame's boxes that scroll. That none of them moves the page is the module's rule (`containInnerScroll`), not
@@ -72,13 +77,15 @@
 .panel-frames__timeline-body { box-sizing: border-box; height: var(--panel-frame-timeline-height, 130px); padding: 0 var(--sp-8); }
 .panel-frames__timeline[data-panel-open="false"] > .panel-frames__timeline-body { display: none; }
 
-/* Below 1200px the column lies over the canvas, with a shadow and no hairline (DESIGN.md §6), and has no sash. Closed, a
-   page with Details shows no strip, since Details brings it back; a page without keeps the strip. */
+/* Below 1200px the column lies over the canvas, with a shadow and no hairline (DESIGN.md §6), and has no sash. On a page
+   with Details it starts under the Details row, so it never covers the button that closes it, which may have focus
+   (WCAG 2.4.11). Closed, that page shows no strip, since Details brings it back; a page without keeps the strip. */
 @media (max-width: 1199.98px) {
   .panel-frames__side[data-panel-mode="normal"] {
     position: absolute; top: 0; right: 0; bottom: 0; z-index: 20; padding-left: 0;
     border-left: 0; box-shadow: var(--overlay-shadow);
   }
   .panel-frames__side[data-panel-mode="normal"] > .panel-frames__sash { display: none; }
+  .panel-frames--details .panel-frames__side[data-panel-mode="normal"] { top: var(--h-canvas-toolbar); }
   .panel-frames--details .panel-frames__side[data-panel-mode="collapsed"] { display: none; }
 }

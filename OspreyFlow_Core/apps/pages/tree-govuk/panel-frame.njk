@@ -29,7 +29,9 @@
 <div class="panel-frames__work">
 <div class="panel-frames__main">
 {% if frame.details %}<div class="panel-frames__toolbar" data-panel-controls="details" data-label-details="Details" data-name-details="Details"></div>
-{% endif %}{{ caller("main") }}
+{% endif %}<div class="panel-frames__canvas">
+{{ caller("main") }}
+</div>
 </div>
 <div class="panel-frames__side" data-panel-frame="side" role="region" aria-label="{{ sideName | capitalize }}"
   data-label-full="Full width" data-name-full="Open the {{ sideName }} to the full width"
