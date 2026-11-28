@@ -6,6 +6,31 @@ import { expect, test, type Page } from "@playwright/test";
 
 const picking = (page: Page) => page.evaluate(() => window.__CANVAS__!.rendererSettings()!.enableEdgeEvents);
 
+const SOURCED = {
+  provenance: { state: "asserted", sources: [], first_seen: "2026-01-01T00:00:00Z" },
+  handling: { classification: "OFFICIAL", handling_code: "P", originator: "unit-1", owning_unit: "unit-1" },
+  audit: { created_at: "2026-01-01T00:00:00Z", created_by: "fixture" },
+};
+const pathNode = (id: string) => ({ id, type: "Person", properties: { family_name: id }, ...SOURCED });
+const pathEdge = (id: string, source: string, target: string) => ({ id, type: "ASSOCIATE_OF", source, target, ...SOURCED });
+
+/** Two people chosen and Find paths run from the radial list, by the keyboard alone: the canvas focused (the first node
+ * chosen), a neighbour walked to and added, the list opened on it. */
+async function findPathsByKeyboard(page: Page): Promise<void> {
+  await page.getByRole("application", { name: "Network canvas" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect.poll(() => page.evaluate(() => window.__KEYBOARD__?.selection.length)).toBe(2);
+  await page.keyboard.press("\\");
+  await expect(page.locator(".radial-menu__list[role='menu']")).toBeVisible();
+  const find = page.getByRole("menuitem", { name: /Find paths to / });
+  for (let i = 0; i < 30 && !(await find.evaluate((el) => el === document.activeElement)); i += 1) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(find).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
 test("on a small view the renderer picks links at every zoom band, as before", async ({ page }) => {
   await page.goto("/keyboard/harness.html");
   await expect.poll(() => page.evaluate(() => window.__CANVAS__?.rendererSettings() ?? null), { timeout: 30_000 }).not.toBeNull();
@@ -59,6 +84,65 @@ test.describe("a view past ADR-119's size (`?fixture=large`, 10,511 links)", () 
     // Let go of, it is no longer drawn by itself, and nothing is picked.
     await page.evaluate(() => window.__CANVAS__!.selectLink(null));
     await expect.poll(() => picking(page), { timeout: 20_000 }).toBe(false);
+  });
+
+  // A found path's links are drawn by themselves zoomed out too. The canvas has to tell `linkPicking.ts` so: its unit
+  // case proves the answer given that, and this one proves the canvas gives it. The path is found by the keyboard, as an
+  // analyst finds one (two chosen, Find paths in the radial list), with the search answered here from links the view
+  // holds. The camera stays still from before the search until the path is up, so no change of band puts picking right.
+  test("a found path's links are drawn by themselves, and Sigma picks links while the path is up, and not once it is gone", async ({
+    page,
+  }) => {
+    await page.route("**/*/v1/investigations/*/paths", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([{ nodes: [pathNode("r0"), pathNode("r1")], edges: [pathEdge("r0-1", "r0", "r1")], length: 1 }]),
+      }),
+    );
+    await page.evaluate(() => window.__CANVAS__!.zoomTo(1));
+    await expect.poll(() => picking(page), { timeout: 20_000 }).toBe(false);
+    await findPathsByKeyboard(page);
+    const camera = () => page.evaluate(() => window.__CANVAS__!.cameraState()!.ratio);
+    await expect(page.getByText("Path 1 of 1 (1 hop)")).toBeVisible({ timeout: 20_000 });
+    expect(await camera()).toBe(1);
+    await expect.poll(() => picking(page), { timeout: 20_000 }).toBe(true);
+    // In to where every link is picked, and out again with the path still up: still picked.
+    await page.evaluate(() => window.__CANVAS__!.zoomTo(0.3));
+    await expect.poll(camera, { timeout: 20_000 }).toBeCloseTo(0.3, 5);
+    await page.evaluate(() => window.__CANVAS__!.zoomTo(1));
+    await expect.poll(camera, { timeout: 20_000 }).toBeCloseTo(1, 5);
+    await page.waitForTimeout(1000);
+    expect(await picking(page)).toBe(true);
+    // Escape takes the path's result away: nothing is drawn by itself, and nothing is picked.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect.poll(() => picking(page), { timeout: 20_000 }).toBe(false);
+  });
+
+  // The canvas remakes its renderer when it is given another `graph` (the Studio's *Preview again*), and keeps the
+  // path it found. The new renderer starts at the camera's first ratio, zoomed out, and has to start with picking on.
+  test("a renderer remade while a found path is up picks links from the start", async ({ page }) => {
+    await page.route("**/*/v1/investigations/*/paths", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([{ nodes: [pathNode("r0"), pathNode("r1")], edges: [pathEdge("r0-1", "r0", "r1")], length: 1 }]),
+      }),
+    );
+    await page.evaluate(() => window.__CANVAS__!.zoomTo(1));
+    await expect.poll(() => picking(page), { timeout: 20_000 }).toBe(false);
+    await findPathsByKeyboard(page);
+    await expect.poll(() => picking(page), { timeout: 20_000 }).toBe(true);
+    // The renderer's own layers, marked now: a new renderer draws on new ones.
+    const canvases = page.getByRole("application", { name: "Network canvas" }).locator("canvas");
+    await canvases.evaluateAll((layers) => layers.forEach((layer) => layer.setAttribute("data-first-renderer", "")));
+    await expect(page.locator("canvas[data-first-renderer]")).not.toHaveCount(0);
+    await page.evaluate(() => window.__CANVAS__!.anotherWorkingSet!());
+    await expect(page.locator("canvas[data-first-renderer]")).toHaveCount(0);
+    await expect(canvases).not.toHaveCount(0);
+    await expect(page.getByText("Path 1 of 1 (1 hop)")).toBeVisible();
+    expect(await picking(page)).toBe(true);
   });
 
   test("a node's label follows its degree when a link goes, with the camera still (Sigma marks ends only under graph state)", async ({
