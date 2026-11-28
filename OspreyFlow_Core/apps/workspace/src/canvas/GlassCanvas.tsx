@@ -412,6 +412,11 @@ export interface GlassCanvasHandle {
   /** What the live renderer holds as its reducers' dependency, read from Sigma's private fields
    * (`reducerDependency.ts`); `null` while nothing is mounted. */
   reducerDependencies: () => { nodes: unknown; edges: unknown } | null;
+  /** The node Sigma's picking has the pointer on (its `enterNode`, until its `leaveNode`), or `null`. */
+  pointedNode: () => string | null;
+  /** The radius `nodeId` is drawn at now, in screen pixels, or `null` if it is not drawn or nothing is mounted. With
+   * `pointedNode`, a browser test measures the pointer on the smallest drawn node, at its edge (D286, Q3). */
+  drawnRadiusOf: (nodeId: string) => number | null;
   /** Which side of `nodeId` its label is drawn on now, or `null` if it is not in `graph` or nothing is mounted. */
   labelSideOf: (nodeId: string) => "left" | "right" | null;
   /** For a browser test that measures a link alone: draws every node transparent and unlabelled (`true`), or as usual.
@@ -2290,6 +2295,14 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
           return { ...reducerCallsRef.current, order: graph.order, size: graph.size };
         },
         reducerDependencies: () => (sigmaRef.current ? reducerDependencies(sigmaRef.current) : null),
+        pointedNode: () => hoveredRef.current,
+        drawnRadiusOf: (nodeId: string) => {
+          const sigma = sigmaRef.current;
+          if (!sigma || !graph.hasNode(nodeId)) return null;
+          const shown = sigma.getNodeDisplayData(nodeId);
+          if (!shown || shown.visibility === "hidden") return null;
+          return sigma.scaleSize(shown.size);
+        },
         labelSideOf: (nodeId: string) => {
           const sigma = sigmaRef.current;
           if (!sigma || !graph.hasNode(nodeId)) return null;

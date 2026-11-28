@@ -70,6 +70,10 @@ declare global {
       reducerCalls: () => { nodes: number; edges: number; order: number; size: number } | null;
       /** The reducers' dependency the live renderer holds (Sigma's private fields; WS4b-speed Q2). */
       reducerDependencies: () => { nodes: unknown; edges: unknown } | null;
+      /** The node Sigma's picking has the pointer on now. */
+      pointedNode: () => string | null;
+      /** The radius a node is drawn at now, in screen pixels. */
+      drawnRadiusOf: (nodeId: string) => number | null;
       /** Which side of a node its label is drawn on now. */
       labelSideOf: (nodeId: string) => "left" | "right" | null;
       /** Chooses a link as the keyboard does (or none), as the Inspector's list and the link walk do. */
@@ -197,6 +201,8 @@ window.__CANVAS__ = {
   reducerCalls: () => canvasHandle.current?.reducerCalls() ?? null,
   reducerDependencies: () => canvasHandle.current?.reducerDependencies() ?? null,
   labelSideOf: (id) => canvasHandle.current?.labelSideOf(id) ?? null,
+  pointedNode: () => canvasHandle.current?.pointedNode() ?? null,
+  drawnRadiusOf: (id) => canvasHandle.current?.drawnRadiusOf(id) ?? null,
   selectLink: (id) => canvasHandle.current?.selectLink(id),
   linksOnly: (on) => canvasHandle.current?.linksOnly(on),
   viewportPositionOf: (id) => canvasHandle.current?.viewportPositionOf(id) ?? null,
