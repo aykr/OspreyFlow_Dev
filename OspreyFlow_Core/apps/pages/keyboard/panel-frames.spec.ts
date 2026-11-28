@@ -302,7 +302,8 @@ for (const tree of TREES) {
       watched = await watch(page);
     });
     test.afterEach(async ({ page }, info) => {
-      if (info.status === "passed") await expectClean(page, watched);
+      // Every case that opened a page: the one that only reads the covered list opens none.
+      if (info.status === "passed" && page.url() !== "about:blank") await expectClean(page, watched);
     });
 
     test("hide and show the side panel: Hide leaves a strip with the contents kept, Show brings it back, and a reload opens it", async ({ page }) => {
