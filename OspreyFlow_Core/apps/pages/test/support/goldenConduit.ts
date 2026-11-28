@@ -20,6 +20,12 @@
  *  - `POST /v1/session-events` (the page service's report of a sign-in, SE8c), for a known reader: 204, not recorded, as the
  *    hand-written fixtures do: it is the session's business, not the page's.
  *
+ * Two PLANTS, and only these, are not the route's (rule 15: each proves the page refuses what is not figures, so it must be a
+ * fault, never a figure the route could have sent): `failing`, path fragments answered 500 as a Conduit that fails is, and `next`,
+ * the next golden request answered with a planted status and raw body in place of its golden. The page tests build a `next` body
+ * from a golden answer with one thing changed (the field census) or as a body that is not figures at all (AM7); neither is a
+ * hand-written figure, and a request no golden answers is a miss whatever is planted.
+ *
  * Each golden names a reader (`official-editor`, ...), never a bearer: the test gives each reader a bearer of its own, so a golden
  * file holds no token, and a page that sent one person's token for another is answered as that other person or not at all.
  */
@@ -32,7 +38,7 @@ import { fileURLToPath } from "node:url";
 
 export const GOLDENS = join(dirname(fileURLToPath(import.meta.url)), "..", "goldens");
 
-export type GoldenReader = "official-editor" | "secret-editor" | "official-viewer" | "no-right" | "outsider";
+export type GoldenReader = "official-editor" | "secret-editor" | "official-viewer" | "colleague" | "no-right" | "outsider";
 
 export interface Seen {
   method: string;
@@ -60,6 +66,10 @@ export interface GoldenConduit {
   calls: Seen[];
   /** Every request a known reader made that no golden answers (each answered 404 Not Found). */
   misses: Seen[];
+  /** A plant: path fragments answered 500 `{"detail": "Internal Server Error"}`, as a Conduit that fails. */
+  failing: Set<string>;
+  /** A plant: the next request a golden answers is answered with this status and raw body instead (then cleared). */
+  next: { status: number; body: string } | undefined;
   stop(): Promise<void>;
 }
 
@@ -117,6 +127,8 @@ export async function goldenConduit(routeId: string, tokens: Record<string, stri
     tokens: { ...tokens },
     calls: [],
     misses: [],
+    failing: new Set(),
+    next: undefined,
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
 
@@ -136,10 +148,20 @@ export async function goldenConduit(routeId: string, tokens: Record<string, stri
       res.end();
       return;
     }
+    for (const fragment of conduit.failing) {
+      if (target.pathname.includes(fragment)) return reply(res, 500, { detail: "Internal Server Error" });
+    }
     const answer = answers.get(keyOf(reader, method, target.pathname, target.searchParams));
     if (!answer) {
       conduit.misses.push(seen);
       return reply(res, 404, { detail: "Not Found" });
+    }
+    if (conduit.next) {
+      const planted = conduit.next;
+      conduit.next = undefined;
+      res.writeHead(planted.status, { "Content-Type": "application/json" });
+      res.end(planted.body);
+      return;
     }
     return reply(res, answer.status, answer.body);
   };

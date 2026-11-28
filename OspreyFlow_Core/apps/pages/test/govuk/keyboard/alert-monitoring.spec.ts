@@ -1,7 +1,8 @@
 // The GOV.UK tree's alert monitoring page by keyboard alone, with scripts on (slice GR3a; `CLAUDE.md` rule 13; ADR-152 decision 6 and I4;
 // scenario AM8). The page adds no action beyond links, so the case that proves it is the tab order through the whole page: every stop a
 // native one, in the page's own order, the skip link first, and that Enter on a period's link opens that period. No `page.mouse`, no
-// `.click()`. The Conduit is the fixture of `test/support/fakeReportConduit.ts`, which refuses what the real report route refuses.
+// `.click()`. The Conduit is the golden Conduit (`test/support/goldenConduit.ts`, slice GR3b2): the report route's own answers for its
+// `keyboard` world, written by the route in process, and anything else answered as the Conduit does.
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -9,10 +10,11 @@ import type { Assets } from "../helpServer.js";
 import { MemorySessionStore } from "../../../server/sessionStore.js";
 import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
-import { fakeReportConduit } from "../../support/fakeReportConduit.js";
+import { goldenConduit } from "../../support/goldenConduit.js";
 import { generateSecret } from "../../support/secret.js";
 
-const CASE = "case-wing";
+/** The `keyboard` world's case (`tests/glass_trees/page_goldens/report_route.py`): two alerts in the last four weeks. */
+const CASE = "case-keys";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -34,11 +36,9 @@ const TAB_ORDER = [
 
 async function withPage(run: (base: string) => Promise<void>): Promise<void> {
   const token = `kbd-${generateSecret(24)}`;
-  const conduit = await fakeReportConduit([{ token, id: "reader", clearance: "OFFICIAL", rights: ["read_reports"], cases: { [CASE]: "editor" } }]);
-  conduit.world.set(CASE, [
-    { week: "2026-11-09", label: "typology", typology: "structuring", needs: "OFFICIAL" },
-    { week: "2026-11-16", label: "typology", typology: "rapid_movement", needs: "OFFICIAL", closedAs: "false_positive", tookBand: "under a day" },
-  ]);
+  // Every reader the route's goldens name is given a bearer; the page signs in as the official editor.
+  const others = ["secret-editor", "official-viewer", "colleague", "no-right", "outsider"].map((r) => [r, `kbd-${generateSecret(24)}`]);
+  const conduit = await goldenConduit("report-route", { "official-editor": token, ...Object.fromEntries(others) });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
     {
@@ -67,6 +67,8 @@ async function withPage(run: (base: string) => Promise<void>): Promise<void> {
     await running.stop();
     await conduit.stop();
   }
+  // A page that asked for something the route was never asked would be a keyboard case over nothing.
+  expect(conduit.misses.map((m) => `${m.method} ${m.path}?${m.query.toString()}`)).toEqual([]);
 }
 
 test.describe("the alert monitoring page with scripts", () => {

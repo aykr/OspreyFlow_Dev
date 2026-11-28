@@ -392,3 +392,27 @@ def test_the_hand_written_check_fails_for_one_import_kept() -> None:
     assert any(name in p for p in hand_written_problems(kept))
     back = {**files, f"support/{HAND_WRITTEN}.ts": "export {};\n"}
     assert any("is the hand-written figure fixture" in p for p in hand_written_problems(back))
+
+
+def _every_golden() -> list[str]:
+    return page_goldens.names(ROUTE)
+
+
+@pytest.mark.parametrize("name", _every_golden())
+def test_each_golden_edited_by_hand_is_drift(name: str, now_answers: dict[str, str], disk: dict[str, str]) -> None:
+    """GR3b2's case 7, for every golden, the new worlds' among them: one status changed by hand is named with its file."""
+    edited = json.loads(disk[name])
+    edited["answers"][0]["status"] += 1
+    problems = page_goldens.drift(ROUTE, now_answers, {**disk, name: page_goldens.render(edited)})
+    assert any(name in p and "answers[0].status" in p for p in problems), problems
+
+
+def test_a_bound_patched_smaller_is_drift(disk: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """GR3b2's case 5: the world stands in for the count beneath the route and never shrinks the route's constant. Patched,
+    the route's own refusal is another refusal, and the drift check names its cap."""
+    from services.api import reports
+
+    monkeypatch.setattr(reports, "ALERT_BOUND", 10)
+    only = {"past-the-bound.secret-editor.json"}
+    problems = page_goldens.drift(ROUTE, page_goldens.compute(ROUTE, only=only), {k: disk[k] for k in only})
+    assert any("cap" in p for p in problems), problems
