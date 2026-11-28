@@ -228,6 +228,13 @@ async function box(target: Locator) {
 const widthOf = async (target: Locator) => Math.round((await box(target)).width);
 const heightOf = async (target: Locator) => Math.round((await box(target)).height);
 const cssOf = (target: Locator, property: string) => target.evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
+/** Whether nothing lies on top of `target`: at its middle and just inside each corner, what is on top is the target. */
+const uncovered = (target: Locator) =>
+  target.evaluate((el) => {
+    const { left, right, top, bottom, width, height } = el.getBoundingClientRect();
+    const points = [[left + width / 2, top + height / 2], [left + 3, top + 3], [right - 3, top + 3], [left + 3, bottom - 3], [right - 3, bottom - 3]];
+    return points.every(([x, y]) => el.contains(document.elementFromPoint(x ?? 0, y ?? 0)));
+  });
 
 /** Reaches `target` by pressing Tab from where focus is: the proof that a keyboard can get to it. */
 async function tabTo(page: Page, target: Locator): Promise<void> {
@@ -592,6 +599,11 @@ for (const tree of TREES) {
       expect(await widthOf(side(page))).toBe(340);
       expect(await widthOf(main(page)), "the panel lies over the canvas, which keeps its width").toBe(canvasWidth);
       await expect(sash(page, "Resize the side panel")).toHaveCount(0);
+      // Over the canvas, and not over *Details*: it has focus, and it is what closes the panel again (WCAG 2.4.11).
+      await expect(details).toBeFocused();
+      expect(await uncovered(details), "Details is not under the panel it opened").toBe(true);
+      await page.setViewportSize({ width: 400, height: 900 });
+      expect(await uncovered(details), "nor in a window the panel all but fills").toBe(true);
       await press(page, details);
       await expect(side(page)).toBeHidden();
       expect(await storedKeys(page)).toEqual([]);
