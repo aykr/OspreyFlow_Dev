@@ -55,6 +55,8 @@ CLOCK_MODULES: tuple[str, ...] = ("services.api.app", "services.api.alert_queue"
 
 #: The one team (a custom role, ADR-145 Amendment 5): the wing case's team-routed alert goes to it.
 TEAM = "team-wing"
+#: RM1e's team, led by the suppressor, whose alerts are in a case of their own (so no other world's lists change).
+TEAM_TWO = "team-desk"
 
 CASES: dict[str, tuple[str, str]] = {
     "wing": ("case-wing", "Wing review"),
@@ -64,6 +66,7 @@ CASES: dict[str, tuple[str, str]] = {
     "many": ("case-many", "Busy case"),
     # Listed by the case list alone (its id is not a plain name, so the page never reads its queue): the links' own escaping.
     "quay": ("case with / and ?", "Harbour & <quay> case"),
+    "desk": ("case-desk", "Desk review"),
 }
 MISSING_CASE = "no-such-case"
 #: The one alert of `wing` the OFFICIAL reader may not see: its entity needs SECRET.
@@ -111,10 +114,14 @@ READERS: dict[str, Reader] = {
     # RM1d2's: a member of the words case who closes, and a second who decides a proposed close.
     "closer": _reader("analyst-closer", "OFFICIAL", ["analyst"], ["words"], "editor"),
     "approver": _reader("analyst-approver", "OFFICIAL", ["analyst"], ["words"], "editor"),
+    # RM1e's: the desk team's lead, and a member of it who is not its lead.
+    "suppressor": _reader("analyst-suppressor", "OFFICIAL", ["analyst", f"role:{TEAM_TWO}"], ["desk"], "editor"),
+    "desk-member": _reader("analyst-desk", "OFFICIAL", ["analyst", f"role:{TEAM_TWO}"], ["desk"], "editor"),
 }
 #: The people a claimed alert is held by, by the name the identity provider gives them (`principal_names`); `who` has none.
 PEOPLE = {"sam": "Sam Example", "analyst-claimer": "Casey Claimer", "analyst-assigner": "Ash Assigner", "analyst-lead": "Lee Lead",
-          "analyst-member": "Morgan Member", "analyst-closer": "Cam Closer", "analyst-approver": "Avi Approver"}  # fmt: skip
+          "analyst-member": "Morgan Member", "analyst-closer": "Cam Closer", "analyst-approver": "Avi Approver",
+          "analyst-suppressor": "Sol Suppressor", "analyst-desk": "Dee Desk"}  # fmt: skip
 #: A case's grants beyond the readers' own levels: Sam holds the words case at Editor, so an alert there may be given to Sam.
 EXTRA_GRANTS = {"case-words": {"sam": "editor"}}
 
@@ -238,7 +245,14 @@ def everything() -> list[Any]:
                words=f"Finding number {n}", nodes=["n-jordan"])
         for n in range(1, 151)
     ]  # fmt: skip
-    return wing + harbour + words + many
+    desk = [
+        _alert("alert-desk-1", "desk", rule_id="typology:structuring", typology="structuring", created_at="2026-11-21T10:00:00+00:00",
+               words="Payments split across the desk's accounts by n-jordan", nodes=["n-jordan"], routed_team=TEAM_TWO),
+        _alert("alert-desk-closed", "desk", rule_id="typology:structuring", typology="structuring", created_at="2026-11-20T10:00:00+00:00",
+               words="A closed one of the desk's", nodes=["n-jordan"], routed_team=TEAM_TWO, status="closed", disposition="false_positive",
+               disposition_reason="Not ours", decided_by="sam", decided_at=_at("2026-11-21T10:00:00+00:00")),
+    ]  # fmt: skip
+    return wing + harbour + words + many + desk
 
 
 def _kind(alert: Any) -> str:
@@ -342,6 +356,16 @@ class QueueStore:
                     "alert_node_id": alert_node_id or a.alert_node_id, "close_proposed_by": close_proposed_by,
                     "close_proposed_at": None if close_proposed_by is None else (a.close_proposed_at if kept else FIXED_NOW),
                 })  # fmt: skip
+                return self.alerts[n]
+        raise AlertTriageConflict(alert_id)
+
+    async def set_suppression(self, alert_id: str, investigation_id: str, principal: Principal, *, until: Any, reason: str) -> Any:
+        """`AlertStore.set_suppression`: one update, of an alert in the reader's queue scope; its status unchanged."""
+        from services.api.alerts import AlertTriageConflict
+
+        for n, a in enumerate(self.alerts):
+            if a.id == alert_id and _in_scope(a, investigation_id, principal):
+                self.alerts[n] = a.model_copy(update={"suppressed_until": until, "suppress_reason": reason, "suppressed_by": principal.id})
                 return self.alerts[n]
         raise AlertTriageConflict(alert_id)
 
@@ -535,12 +559,14 @@ class Teams:
     async def team(self, role_id: str, today: Any) -> Any:
         from schemas.admin import Team
 
-        if role_id != TEAM:
+        leads = {TEAM: ("Wing team", "analyst-lead"), TEAM_TWO: ("Desk team", "analyst-suppressor")}
+        if role_id not in leads:
             return None
-        return Team(role_id=TEAM, display_name="Wing team", mailbox="wing-team@example.org", lead="analyst-lead", acting_lead="analyst-lead")
+        name, lead = leads[role_id]
+        return Team(role_id=role_id, display_name=name, mailbox=f"{role_id}@example.org", lead=lead, acting_lead=lead)
 
     async def teams(self, today: Any) -> list[Any]:
-        return [await self.team(TEAM, today)]
+        return [await self.team(TEAM, today), await self.team(TEAM_TWO, today)]
 
 
 class People:

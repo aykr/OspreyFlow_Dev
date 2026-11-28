@@ -238,6 +238,14 @@
             "analyst-member"
           ],
           "role_id": "team-wing"
+        },
+        {
+          "display_name": "Desk team",
+          "lead": false,
+          "member_count": 0,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-desk"
         }
       ],
       "method": "GET",
@@ -609,6 +617,14 @@
             "analyst-member"
           ],
           "role_id": "team-wing"
+        },
+        {
+          "display_name": "Desk team",
+          "lead": false,
+          "member_count": 0,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-desk"
         }
       ],
       "method": "GET",
@@ -1010,6 +1026,14 @@
             "analyst-member"
           ],
           "role_id": "team-wing"
+        },
+        {
+          "display_name": "Desk team",
+          "lead": false,
+          "member_count": 0,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-desk"
         }
       ],
       "method": "GET",

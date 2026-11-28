@@ -54,6 +54,7 @@ def queue_of(alert_id: str) -> Ask:
 
 def goldens() -> list[Golden]:
     w1, w3, w2, d1 = "alert-wing-1", "alert-wing-3", "alert-wing-2", "alert-words-1"
+    k1, kc = "alert-desk-1", "alert-desk-closed"
     d2, d4, d7, d12, d13, d14 = "alert-words-2", "alert-words-4", "alert-words-7", "alert-words-12", "alert-words-13", "alert-words-14"
     return [
         # Claim, then release, an open alert; claim one someone else has claimed (409); give a team-shared alert to another (422).
@@ -88,6 +89,17 @@ def goldens() -> list[Golden]:
             *view(d13), *act(d13, "disposition", {"disposition": "false_positive", "reason": "Not the number we hold"}), queue_of(d13),
             *view(d4, "assignees"), *act(d4, "disposition", {"disposition": "no_further_action", "reason": "Nothing more to do"}),
             *view(d4, "assignees"),
+        ]),
+        # RM1e. The desk team's lead suppresses one of its alerts: yesterday and 91 days ahead (the route's 422s), then a fortnight ahead;
+        # a closed one of the team's (409). A member who is not the lead: no form, and one posted by hand refused (422).
+        Golden("suppress", "suppressor", [
+            *view(k1, "teams"), *act(k1, "suppress", {"until": "2026-11-22", "reason": "Waiting for the bank"}), *view(k1, "teams"),
+            *act(k1, "suppress", {"until": "2027-02-22", "reason": "Waiting for the bank"}), *view(k1, "teams"),
+            *act(k1, "suppress", {"until": "2026-12-07", "reason": "Waiting for the bank"}), *view(k1, "teams"),
+            *view(kc, "teams"), *act(kc, "suppress", {"until": "2026-12-07", "reason": "Waiting for the bank"}), *view(kc, "teams"),
+        ]),
+        Golden("suppress", "desk-member", [
+            *view(k1), *act(k1, "suppress", {"until": "2026-12-07", "reason": "Not mine to quiet"}), *view(k1),
         ]),
         # A second member decides two proposed closes: approves one, and sends the other back with a reason.
         Golden("close", "approver", [
