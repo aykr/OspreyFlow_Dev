@@ -3,6 +3,97 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 28 November 2026, about 07:20 UTC: the 07:00 batch answered (the owner, in chat)
+
+1. **CO3d and the conformance-model parts: (a).** They wait until 0.7.0 is cut. Conformance reds are cleared by one rerun each (D44).
+2. **CO3d's job-split CI diff is written now, for the owner to apply** (technical, his standing word). The line never writes `.github/`.
+3. **The seats-test red on `d79baab`** (`test_build_seats.py::test_one_seat_per_part_at_a_time[verifier]`) gets one rerun after the conductor's push. It comes to the owner only if it is red twice.
+4. **The rest of the batch is agreed:**
+   - builders start at 09:00, in the order GR4c, CO3e, PL8b, IS4a, then GA1a, GG3a and GG3b;
+   - the first train (GG4b, SE9g, SE9i, GG2c, WS4a, SE8g, AD1c, CO3c) is pre-checked on the server while the Mac is off, and lands as one train when the owner is back.
+   - The owner closes the laptop at the conductor's "safe to close" and says "back" at about 09:00.
+
+## 28 November 2026, about 06:05 UTC: the new plan to get the build moving (the owner, in chat; it replaces his morning rulings of a few minutes earlier)
+
+1. **65 is reverted on main** (`bd646f1`, `git revert 087c0d7`; the owner's commit, pushed with the conductor's next records commit). The gate is as it was when SE9d merged. **"applied": merges restart now**: GR1b, GG4b, then trains of the clean parts, with server stacks at 3 jobs. **A standing rule until 0.7.0: no merge starts between 03:00 and 03:50 UTC.** (Line-fix's 68 and 69 of the earlier message are replaced by this revert and by item 3.)
+2. **The line is frozen until 0.7.0 is cut.** There are no hand-backs, no new away rounds, no server verifiers or builders, and no capacity changes. Builders and verifiers run on the Mac.
+3. **The `app.py:19905` citation that blocks SE9h, SE9j and SE9k: a small test-only part, cut now and merged first (GR4c).** It makes `test_govuk_pack_trends_scenario.py` find the add-item route by its text, not by a line number. It updates `away/GR4a_ADR152_DECISION10_CITATION.diff` to match, for the owner to apply. SE9h, SE9j and SE9k merge after it, with no re-citing.
+4. **CO3e: (B).** It lands as (A) now: the case waits for the field's focus and for the second ageing read before ArrowUp. A separate product-fix part (**CO3f**, after CO3e) does three things, red first, with the late-ageing plant as its proof:
+   - gives `AdminPlace` a stable `api`;
+   - makes sure a late read never overwrites an administrator's edit;
+   - checks the other Admin sections for the same shape.
+5. **Refreezes for GA1a, GG3a and GG3b, as their builders proposed**, each with `test_route_pins.py` and `test_page_lists_merge.py` added to its checks. The owner's resume.tsv lines are dated 2026-11-28.
+6. **Builders: the next parts in the build order, briefed on the owner's standing word (D274), keeping a night's queue.** Any question in a brief is answered (a) unless it is one of the owner's own kinds, which waits for him. Fill all four slots now.
+7. **The owner's decisions are batched:** sent to him at about 07:00 and 17:00, not one at a time, unless one stops all merging.
+8. `test_build_seats.py::test_one_seat_per_part_at_a_time[verifier]` (GitHub's runner red on `d79baab`) goes in line-fix's batch (from his earlier message).
+
+## 27 November 2026, 22:24 UTC: 66b and 65 applied (on the owner's word of about 19:40, tonight only)
+
+1. `/tmp/apply65.out` read "done: 087c0d7 committed on main (not pushed); suite: 1075 passed; early warning: 301 passed; citations: clean; install.sh not needed". So 66b (`8fbbeb4`) and 65 (`087c0d7`) count as applied. They are pushed with this records commit, and the overnight plan resumes.
+2. **CO3e's item 1 waits for the morning** (the owner, about 21:30). Options (A), (B) and (C) go in full in the 06:00 report, with what each changes for a user. CO3e's builder slot goes to the next part that is not blocked.
+
+## 27 November 2026, about 19:40 UTC: tonight's plan (the owner, in chat; tonight only where it says so)
+
+1. **Conformance: `8e01ceb`'s conformance job is D44's one rerun.** If `test_schedule_executor` is red again, it waits for the owner in the morning. The morning report says what cancelled 11ca672's rerun job at 18:42, if that can be found.
+2. **Merges:** SE9d, GR1b, GG4b, then trains of the clean parts in the planned order. The server stacks stay within 3 jobs, and `git merge-tree` runs before each merge.
+3. **No merge starts after 21:00 UTC that could still be running at 22:00.** At about 22:00 the owner applies 66b and then 65, in one command on the Mac, and is offline until about 06:00.
+   - While they run, no merge starts, and no seat starts that their install would stop on (`run_seat.py`).
+4. **The owner's word for tonight only:**
+   - **When the Mac's `/tmp/apply65.out` shows "done: … committed on main",** 66b and 65 count as applied. The conductor pushes them with its next records commit and resumes the overnight plan.
+   - **If either apply stops ("stopped at …"),** it has taken itself back. The overnight plan resumes without them, and the owner hears in the morning.
+5. **Overnight, no merge starts between 03:00 and 03:50 UTC** unless 65 is applied.
+6. **All 4 builder slots stay busy** on parts whose briefs are on main and that are not blocked. GA1a, GG3a and GG3b take main in after 66b, and GG2a after WS4a.
+7. **Anything that needs the owner's word stops and waits for the morning.**
+8. **At 06:00 the conductor has ready:**
+   - what merged;
+   - what waits for the owner;
+   - GitHub's state on main.
+9. **CO3c is briefed** (`slices/CO3c.md` and its row) under the 11:15 ruling. It goes in the next records commit, so a slot has work overnight.
+
+## 27 November 2026, about 18:20 UTC: 66s first, for speed (the owner, in chat)
+
+1. **66s comes first:** a one-row hand-back from line-fix, carrying `scan_map.tsv`'s row for `tests/glass_trees/test_route_pins.py`. It applies in minutes. After it, the owner says "applied" and merges restart in this order:
+   - SE9d;
+   - GR1b;
+   - GG4b;
+   - then trains of the clean parts.
+2. **66b and 65 go in together, in one later gap this evening.** The conductor gives the owner that gap when they are ready. 66b still carries the `shared-entries.test.ts` change, and GA1a, GG3a and GG3b wait for it.
+3. **From 28 November, line fixes go in as one batch, in one overnight window.** The only exception is a fix that unblocks merging.
+
+## 27 November 2026, about 18:05 UTC: the gap for 65, and the scan-map row (the owner, in chat)
+
+1. **65 is applied in the gap.** Then 66b straight after it, from line-fix and shown red first. 66b carries:
+   - the `scan_map.tsv` row for `tests/glass_trees/test_route_pins.py`, which 66 left out. That is why SE9d was refused at 17:59, by `slice-line-check`'s `test_the_real_scan_map_names_every_pure_walker_and_nothing_stale`;
+   - the `shared-entries.test.ts` change.
+2. **The owner says "applied" after both.** Only then is SE9d's merge rerun.
+3. **GR1b merges on its current row, with no refreeze.** Its unused line (`GR1b refreeze 2026-11-27`) lapses tonight.
+4. **`test_route_pins.py` and `test_page_lists_merge.py` join the rows only of parts that still have rounds** (GA1a, GG3a and GG3b), at their refreeze.
+5. **CO3e's brief goes in the conductor's next records commit.**
+
+## 27 November 2026, about 17:12 UTC: the page parts after 66, GA1a's question (the owner, in chat)
+
+1. **GA1a: option (b). 66b comes first, as line-fix's hand-back before 67.**
+   - Line-fix changes `shared-entries.test.ts` so that no new page edits it. The test checks that every server file importing the shared package is bundled, with no fixed list or count. It is shown red first.
+   - The owner applies 66b in tonight's gap, after 65.
+2. **After 66b, GA1a is refrozen with the builder's two changes:**
+   - AC17 (`ask.test.ts:790`) checks that `sharedPackageEntries(server)` includes `views/askWords.ts`.
+   - The ask scenario (`test_govuk_ask_scenario.py`) checks its own path appears once. Line 1022 says "not once", and a case lists the path twice.
+   - Then one round takes main in, with the builder's trial resolution: main's side in `build.mjs` and the test files, and `askPage` last in `pageList.ts`.
+3. **Every page part, at its refreeze, adds `test_route_pins.py` and `test_page_lists_merge.py` to its checks.**
+4. **Who asked each question: there is no exception.** The page leaves it out as ruled, and the route is not changed.
+5. **GG3a and GG3b take the same answer.**
+
+## 27 November 2026, about 17:00 UTC: 11ca672's two GitHub reds, and CO3e (the owner, in chat)
+
+1. **These two reds are not covered by the 11:15 rulings.** Those rulings cover CO3c (`rule-standards.spec.ts:21`) and the conformance jobs, and nothing else.
+2. **Keyboard (job `glass-perf-a11y-keyboard`, run 46012575717):**
+   - `admin.spec.ts:982` is a focus timing fault. It was green on `9e91748`, and `11ca672` is records-only.
+   - The list at `:1040` lost its proved set when Playwright replaced the worker.
+   - **CO3e, test-only, standing (a)** (`slices/CO3e.md`): line 982 waits for the field's focus before ArrowUp, and the list's proved set survives a worker restart, kept outside the worker's memory. Each is shown red first.
+3. **Conformance (`test_schedule_executor.py::test_run_now_is_refused_while_a_run_of_the_recipe_is_going`, TimeoutError):** its job is rerun once (D44), after `ab0fe78`'s run completes. A second failure goes to the owner.
+4. **GG3b** takes the same rule 5 round when a builder's slot frees.
+5. **The gap for 65:** when SE9d lands, the conductor says "gap for 65". The builders already running keep going. No new seat, merge or stack starts until the owner says "applied".
+
 ## 27 November 2026, about 16:40 UTC: 66 applied, and the order after it (the owner, in chat)
 
 1. **66 is on main as `22d967f`** (two pages built side by side merge cleanly: a union merge for the two page lists, the build finds its bundles, and no test pins the route list). The hold is over. `22d967f` is pushed with the conductor's next records commit.
