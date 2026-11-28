@@ -37,6 +37,8 @@ import {
   resetSignIn,
   ROLES,
   SUPER_USER,
+  clearsMarking,
+  removalWords,
   ADMINISTRATION_RIGHTS,
   rightsOf,
   withheldRights,
@@ -56,6 +58,7 @@ import { useInviter } from "../inviter";
 
 // The role-offer rule and its words are kept once in the shared package (slice AD3d: the GOV.UK invite form offers by the same rule);
 // re-exported for the importers that read them here.
+export { clearsMarking, removalWords };
 export { ROLES, SUPER_USER, ADMINISTRATION_RIGHTS, rightsOf, withheldRights, withheldWords, WITHHELD_ID, WITHHELD_RULE };
 
 const utc = (iso: string) => `${iso.slice(0, 16).replace("T", " ")} UTC`;
@@ -273,16 +276,6 @@ function AccessEditor({
   );
 }
 
-/** ADR-112 Amendment 3: what removing a person does, said before it is done. */
-export function removalWords(person: PersonAccount): string {
-  const who = person.name && person.name !== person.username ? `${person.name} (${person.username})` : person.username;
-  return (
-    `Remove ${who}? Their account is deleted: they can no longer sign in, and their sign-in name and email address ` +
-    "become free to use again. Cases, alerts and pipelines they made stay as they are and show their id in place of " +
-    "their name. This cannot be undone. To keep the account but stop them signing in, disable it instead."
-  );
-}
-
 function RemoveConfirmation({
   api,
   person,
@@ -324,13 +317,6 @@ function RemoveConfirmation({
 
 /** *Disable…* (ADR-145 decision 6, A4): everything the person owns, each with *Transfer to…*;
  * *Transfer and disable* is the Conduit's to refuse, in its words, while any item has no recipient. */
-/** Whether a clearance clears a marking, by the scheme's order; an unknown one clears nothing. */
-export function clearsMarking(levels: string[], clearance: string | null | undefined, marking: string): boolean {
-  const held = clearance ? levels.indexOf(clearance) : -1;
-  const needed = levels.indexOf(marking);
-  return held >= 0 && needed >= 0 && held >= needed;
-}
-
 function DisablePanel({
   api,
   person,

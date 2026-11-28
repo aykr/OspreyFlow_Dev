@@ -41,6 +41,16 @@
  *    signed-in, non-service person holding `manage_people` 409 `locks_out_administrators`; then the person, roles set;
  *  - access: on Keycloak a clearance and a unit together (else 422 `not_allowed`), on Entra ID at least one value; then
  *    `_within_your_reach` as the invite's; then the person, access set.
+ *
+ * Slice AD3e2 taught it disable, enable, remove and naming an Author, each behind `manage_people`, in the routes' order:
+ *  - `GET …/{id}/disable-plan` (`DisablePlan`, the world's plan for that person, empty when none);
+ *  - `POST …/{id}/disable` (`DisableInput`): one's own account 409 `cannot_disable_yourself`; nobody left to manage people 409
+ *    `locks_out_administrators`; an item of the plan with no recipient 409 `untransferred`; a recipient the world refuses 409
+ *    `recipient_refused`; the world's `disable_incomplete` 502; else the person, disabled;
+ *  - `POST …/{id}/enable` (no body); `DELETE …/{id}`: one's own 409 `cannot_remove_yourself`, the lock-out, a team's lead 409
+ *    `lead_leaves_team`, else the person, removed from the world;
+ *  - `GET /v1/admin/people/rows` sends the world's cases with no Author; `PUT /v1/admin/cases/{case}/authors/{account}` is 404
+ *    `case_not_found` for a case the world does not hold, 409 `has_an_author` for one with an Author, else 204.
  * A test can make it fail (`people`, `roles`) to show what the page does with a Conduit that does.
  */
 import { createServer } from "node:http";
@@ -117,6 +127,15 @@ export interface AdminConduitOptions {
   administrator_sets?: string[];
   /** Custom roles that are teams, and who leads or covers each (`role:<id>` → person ids). */
   team_leads?: Record<string, string[]>;
+  /** What each person answers for (`DisablePlan`'s items and `not_yet_listed`), by person id. */
+  plans?: Record<string, { items: Record<string, unknown>[]; not_yet_listed?: string[] }>;
+  /** Recipients the transfer refuses (409 `recipient_refused`). */
+  refused_recipients?: string[];
+  /** The identity provider does not disable the account after the transfers (502 `disable_incomplete`). */
+  disable_incomplete?: boolean;
+  /** The cases of the reader's unit with no Author, and the cases that have one (`has_an_author`). */
+  without_author?: { investigation_id: string; name: string }[];
+  with_author?: string[];
   /** A failing or odd answer for `GET /v1/me/rights`, given to a known reader (slice AD3c). */
   rights_answer?: Canned;
   /** `GET /v1/me/rights` gives no answer: the connection is cut after the person is known. */
@@ -210,6 +229,20 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       res.end(JSON.stringify(body));
     };
     const path = url.split("?")[0] ?? "";
+    // Disable, enable, remove and naming an Author (slice AD3e2): each behind the right, before the routes below.
+    const lifecycle = /^\/v1\/admin\/people\/([^/]+?)(?:\/(disable-plan|disable|enable))?$/.exec(path);
+    const author = /^\/v1\/admin\/cases\/([^/]+)\/authors\/([^/]+)$/.exec(path);
+    if ((lifecycle && lifecycle[1] !== "rows" && (lifecycle[2] !== undefined || req.method === "DELETE")) || author) {
+      const allowed = author ? "PUT" : lifecycle?.[2] === "disable-plan" ? "GET" : lifecycle?.[2] === undefined ? "DELETE" : "POST";
+      if (req.method !== allowed) return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: "Not authenticated" });
+      if (!reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
+      if (author) return nameAuthor(decodeURIComponent(author[1] as string), decodeURIComponent(author[2] as string), send);
+      return lifecycleAnswer(decodeURIComponent((lifecycle as RegExpExecArray)[1] as string), (lifecycle as RegExpExecArray)[2], text, reader, send);
+    }
     // A person's roles or access (slice AD3e1): served by PUT alone, behind the right, before the routes below.
     const personWrite = /^\/v1\/admin\/people\/([^/]+)\/(roles|access)$/.exec(path);
     if (personWrite && personWrite[1] !== "rows") {
@@ -243,7 +276,7 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       "/v1/me/rights": (reader) =>
         options.rights_no_answer === true ? req.socket.destroy() : send(options.rights_answer?.status ?? 200, options.rights_answer?.body ?? { rights: [...reader.rights].sort() }),
       "/v1/admin/people": () => send(options.people_answer?.status ?? 200, options.people_answer?.body ?? options.people),
-      "/v1/admin/people/rows": () => send(200, { rows: [], without_author: [] }),
+      "/v1/admin/people/rows": () => send(200, { rows: [], without_author: options.without_author ?? [] }),
       "/v1/admin/roles": () =>
         options.roles_no_answer === true
           ? req.socket.destroy()
@@ -317,6 +350,64 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
     }
     before.roles = roles as string[];
     return send(200, before);
+  };
+  const managersLeft = (people: Account[]): boolean =>
+    people.some((p) => p.enabled && p.signed_in !== false && p.system_account !== true && rightsFor(p.roles).has(MANAGE_PEOPLE));
+  const lifecycleAnswer = (id: string, verb: string | undefined, text: string, reader: Reader, send: (status: number, body: unknown) => void): void => {
+    const self = `id-${reader.token.slice(0, 6)}`;
+    const person = options.people.find((p) => p.id === id);
+    const plan = options.plans?.[id] ?? { items: [], not_yet_listed: [] };
+    if (verb === "disable-plan") {
+      if (!person) return send(404, { error: "no_such_person", detail: "no such person" });
+      return send(200, { person: id, items: plan.items, not_yet_listed: plan.not_yet_listed ?? [] });
+    }
+    if (verb === "enable") {
+      if (!person) return send(404, { error: "no_such_person", detail: "no such person" });
+      person.enabled = true;
+      return send(200, person);
+    }
+    if (verb === "disable") {
+      if (id === self) return send(409, { detail: { error: "cannot_disable_yourself" } });
+      if (!person) return send(404, { error: "no_such_person", detail: "no such person" });
+      if (!managersLeft(options.people.map((p) => (p.id === id ? { ...p, enabled: false } : p)))) {
+        return send(409, { detail: { error: "locks_out_administrators", message: "this would leave nobody able to manage people: keep manage_people with at least one enabled person who has signed in" } });
+      }
+      let body: Record<string, unknown> = {};
+      try {
+        body = text === "" ? {} : (JSON.parse(text) as Record<string, unknown>);
+      } catch {
+        return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0] }] });
+      }
+      const transfers = Array.isArray(body["transfers"]) ? (body["transfers"] as Record<string, unknown>[]) : [];
+      const given = new Map(transfers.map((t) => [`${String(t["kind"])}:${String(t["id"])}`, String(t["to"] ?? "")]));
+      const missing = plan.items.filter((i) => !given.get(`${String(i["kind"])}:${String(i["id"])}`));
+      if (missing.length > 0) return send(409, { detail: { error: "untransferred", message: "every item needs someone to take it before the account is disabled", items: missing } });
+      const refusedTo = transfers.find((t) => (options.refused_recipients ?? []).includes(String(t["to"])));
+      if (refusedTo) return send(409, { detail: { error: "recipient_refused", message: "the person chosen cannot take that item: they do not clear its marking", items: [] } });
+      if (options.disable_incomplete === true) {
+        return send(502, { detail: { error: "disable_incomplete", message: `every item was transferred (${transfers.length}), and those stand, but the identity provider did not disable the account: provider at idp.internal:8443 refused. Disable them again; there is nothing left to transfer.` } });
+      }
+      person.enabled = false;
+      return send(200, person);
+    }
+    // DELETE: the person removed.
+    if (id === self) return send(409, { detail: { error: "cannot_remove_yourself" } });
+    if (!managersLeft(options.people.filter((p) => p.id !== id))) {
+      return send(409, { detail: { error: "locks_out_administrators", message: "this would leave nobody able to manage people: keep manage_people with at least one enabled person who has signed in" } });
+    }
+    if (Object.values(options.team_leads ?? {}).some((leads) => leads.includes(id))) {
+      return send(409, { detail: { error: "lead_leaves_team", message: "they are the lead or cover of a team: hand the lead over, or end the cover, before removing them" } });
+    }
+    if (!person) return send(404, { error: "no_such_person", detail: "no such person" });
+    options.people.splice(options.people.indexOf(person), 1);
+    return send(200, person);
+  };
+  const nameAuthor = (caseId: string, account: string, send: (status: number, body: unknown) => void): void => {
+    const held = (options.without_author ?? []).find((c) => c.investigation_id === caseId);
+    if ((options.with_author ?? []).includes(caseId)) return send(409, { detail: { error: "has_an_author", message: `${caseId} has an Author already: its Authors name another` } });
+    if (!held) return send(404, { detail: { error: "case_not_found" } });
+    if (!options.people.some((p) => p.id === account)) return send(404, { detail: { error: "case_not_found" } });
+    return send(204, "");
   };
   const setAccess = (id: string, sent: Record<string, unknown>, reader: Reader, send: (status: number, body: unknown) => void): void => {
     const clearance = sent["clearance"] ?? null;

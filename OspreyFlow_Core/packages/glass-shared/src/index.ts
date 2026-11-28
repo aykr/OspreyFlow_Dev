@@ -21,6 +21,7 @@
 //                             the sizes, the panel order and the side panel's mode, kept in this browser: the plain
 //                             halves (the React hooks over them stay in the workspace's files of the same names); the
 //                             store that holds them with the fold and the ten panel actions, and its attach point
+//   admin/personWords        `removalWords` and `clearsMarking`, a person's account in words (slice AD3e2)
 //   admin/roleOffer          the role-offer rule: `ROLES`, `rightsOf`, `withheldRights`, `withheldWords` (slice AD3d)
 //   admin/inviter             what an inviter may give: the types and `givableLevels`, `givableCodes` (the context and
 //                             `useInviter` stay in the workspace)
@@ -111,6 +112,7 @@ export * from "./layout/panelFrameStore";
 export * from "./layout/panelFrameAttach";
 export * from "./admin/inviter";
 export * from "./admin/roleOffer";
+export * from "./admin/personWords";
 export * from "./ingest/api";
 export * from "./ingest/sources/api";
 export * from "./ingest/releases/releasesApi";
