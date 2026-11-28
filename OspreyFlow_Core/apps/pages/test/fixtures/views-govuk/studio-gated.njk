@@ -1,5 +1,0 @@
-{#- A throw-away Studio place on the GOV.UK tree (slice GS0's SF7 test): the frame with one action that needs a right, drawn by the
-    frame's own macro. Releases' Export (slice GS3) is the first real place to use it. -#}
-{% extends "studio/frame.njk" %}
-{% from "studio/rights.njk" import gated %}
-{% block place %}<form method="post" action="/_fixture/govuk-gated">{{ gated("Export", why, "export") }}</form>{% endblock %}

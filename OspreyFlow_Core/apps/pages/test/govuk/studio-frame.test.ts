@@ -8,20 +8,17 @@
  *  - a page that shows another person's case, dataset or count                            -> SF11
  *  - a refusal worded differently for "not allowed" and "no such dataset"                 -> SF11
  *  - a refused pipelines read said as "try again", or a 403's detail shown                 -> SF11
- *  - a control that needs a right drawn as a live control (or a link) for someone without -> SF7
+ *  - a control that needs a right drawn as a live control (or a link) for someone without -> SF7 (on Releases:
+ *    `studio-releases.test.ts`, since the frame alone has no such action)
  *  - a GOV.UK tab to a `/studio/…` path the GOV.UK tree does not serve                      -> SF6
  *  - a page that needs a script (a handler on the select, an inline script)               -> SF2, SF11
  * The fake Conduit is the Default tests' (`test/support/fakeConduit.ts`): it refuses as the real one does (rule 15).
  */
-import { fileURLToPath } from "node:url";
-
-import type { RequestHandler } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PAGES } from "../../server/pageList.js";
 import type { PageModule } from "../../server/pages.js";
 import { context, loadFrame, one } from "../../server/studio.js";
-import { whyNot } from "../../server/views/studioWords.js";
 import { request } from "../support/http.js";
 import { CASE_ID, DATASET, DATASET_NAME, caseRow, person, textOf, world } from "../support/studioWorld.js";
 import type { World, WorldOptions } from "../support/studioWorld.js";
@@ -216,35 +213,6 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(tabs[4]?.href).toBe(`/_fixture/govuk-releases?case=${CASE_ID}`);
     expect(tabs[4]?.attrs).toContain('aria-current="page"');
     expect(tabs.filter((t) => t.attrs.includes("aria-current"))).toHaveLength(1);
-  });
-
-  it("SF7: an action that needs a right is a real disabled button with the reason as hint text tied to it; with rights unknown it is offered", async () => {
-    // The frame alone has no such action (Releases' Export is GS3's): a throw-away place in the GOV.UK frame draws one with the
-    // frame's own macro (`tree-govuk/studio/rights.njk`) from the rights the frame read.
-    const gatedPlace: PageModule = {
-      id: "studio-checks",
-      path: "/_fixture/govuk-gated",
-      methods: ["GET"],
-      trees: ["govuk"],
-      handler: (async (req, res) => {
-        const frame = await loadFrame(req, res, { path: "/_fixture/govuk-gated", place: "releases", caseId: one(req.query["case"]) });
-        if (frame === "sent") return;
-        res.render("studio-gated", context(req, frame, { title: "Ingest Studio", why: whyNot(frame.rights, ["edit_target_model", "publish_pipelines"]) }));
-      }) as RequestHandler,
-    };
-    const options = { pages: [...PAGES, gatedPlace], viewDirs: [fileURLToPath(new URL("../fixtures/views-govuk", import.meta.url))] };
-    const w = await make(person({ rights: ["edit_pipelines"] }), options);
-    const res = await w.get(`/_fixture/govuk-gated?case=${CASE_ID}`);
-    const button = /<button\b[^>]*>Export<\/button>/.exec(res.text)?.[0] ?? "";
-    expect(button).toMatch(/^<button type="submit" class="govuk-button" disabled aria-describedby="why-export">/);
-    expect(res.text).toContain('<p id="why-export" class="govuk-hint" data-why-not>You need Edit domain model. Ask an administrator to give it to you.</p>');
-    expect(res.text).not.toMatch(/<a [^>]*aria-disabled/);
-    expect(res.text).not.toContain("edit_target_model");
-    const unknown = await make(person(), options);
-    unknown.conduit.failing.add("/me/rights");
-    const offered = await unknown.get(`/_fixture/govuk-gated?case=${CASE_ID}`);
-    expect(/<button\b[^>]*>Export<\/button>/.exec(offered.text)?.[0]).not.toMatch(/\bdisabled\b/);
-    expect(offered.text).not.toContain("data-why-not");
   });
 
   it("SF8: the help is a GOV.UK details element in the page: it opens with no navigation and says the person's own roles and rights", async () => {

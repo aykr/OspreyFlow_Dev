@@ -49,6 +49,8 @@ export const STUDIO_WORDS = {
   working: (caseName: string, datasetName: string) =>
     `Working through the case “${caseName}”: what loads here goes into ${datasetName}.`,
   stripLabel: "Where this dataset stands",
+  /** The title of a GOV.UK error summary on the Studio's pages (slice GS0). */
+  problemTitle: "There is a problem",
   placesLabel: "Ingest Studio places",
   needsYouCame: (proposed: number, datasetName: string) =>
     proposed > 0

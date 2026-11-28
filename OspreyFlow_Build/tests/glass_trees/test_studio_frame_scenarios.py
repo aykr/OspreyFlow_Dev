@@ -17,9 +17,10 @@ the Default tree. This file holds the three in step:
 * the two FUNCTIONS rows left without their scenarios -> `test_the_function_rows_name_the_scenarios`
 * the three keyboard cases and their scripts-off twins (rule 13)
       -> `test_the_keyboard_cases_are_in_the_pages_runner`
-* the frame on the GOV.UK tree (slice GS0): each SF row runs on both trees and names both trees'
-  tests; Releases' rows stay the Default tree's; `/studio` is in the GOV.UK route list once; the
-  GOV.UK frame has its keyboard and scripts-off walks (rule 13)
+* the frame on the GOV.UK tree (slice GS0) and Releases (slice GS3): every row runs on both trees
+  and names both trees' tests; `/studio` and `/studio/releases` are in the GOV.UK route list once;
+  the `studio-releases` row's route is `/studio/releases` and the frame's stays empty (it closes
+  when its places are pages); each has its GOV.UK keyboard and scripts-off walks (rule 13)
       -> `problems`' tree checks, `test_the_frame_s_own_route_is_listed_once`,
          `test_the_govuk_frame_has_its_keyboard_and_scripts_off_walks`
 
@@ -30,6 +31,8 @@ by path:
 `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`,
 `apps/pages/test/default/studio-frame.test.ts`, `apps/pages/test/govuk/studio-frame.test.ts`,
 `apps/pages/test/govuk/keyboard/studio-frame.spec.ts`, `apps/pages/test/govuk/scripts-off/studio-frame.spec.ts`,
+`apps/pages/test/govuk/studio-releases.test.ts`, `apps/pages/test/govuk/keyboard/studio-releases.spec.ts`,
+`apps/pages/test/govuk/scripts-off/studio-releases.spec.ts`,
 `apps/pages/test/default/studio-releases.test.ts`, `apps/pages/keyboard/studio-releases.spec.ts`,
 and the React files a row cites (`apps/workspace/src/ingest/IngestStudio.tsx`,
 `studio/ReadinessStrip.tsx`, `studio/rightsGate.tsx`, `releases/ReleasesTab.tsx`,
@@ -54,12 +57,15 @@ SPEC = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = CORE / "apps" / "pages" / "FUNCTIONS.yaml"
 FUNCTIONS_TEST = BUILD / "tests" / "glass_trees" / "test_functions_yaml.py"
 ROUTES = CORE / "apps" / "pages" / "tree-govuk" / "routes.yaml"
+GOVUK = CORE / "apps" / "pages" / "test" / "govuk"
 GOVUK_WALKS = {
-    "keyboard": CORE / "apps" / "pages" / "test" / "govuk" / "keyboard" / "studio-frame.spec.ts",
-    "scripts-off": CORE / "apps" / "pages" / "test" / "govuk" / "scripts-off" / "studio-frame.spec.ts",
+    "keyboard": GOVUK / "keyboard" / "studio-frame.spec.ts",
+    "scripts-off": GOVUK / "scripts-off" / "studio-frame.spec.ts",
 }
 #: The frame's own path, which the GOV.UK tree serves since slice GS0.
 PATH = "/studio"
+#: Releases' path, which the GOV.UK tree serves since slice GS3, and which is the `studio-releases` row's route.
+RELEASES = "/studio/releases"
 
 #: The three files a row's page test may be in, by the name a row cites.
 PAGE_TESTS = {
@@ -70,7 +76,10 @@ PAGE_TESTS = {
     / "test"
     / "default"
     / "studio-releases.test.ts",
-    "govuk/studio-frame.test.ts": CORE / "apps" / "pages" / "test" / "govuk" / "studio-frame.test.ts",
+    "govuk/studio-frame.test.ts": GOVUK / "studio-frame.test.ts",
+    "govuk/studio-releases.test.ts": GOVUK / "studio-releases.test.ts",
+    "govuk/keyboard/studio-releases.spec.ts": GOVUK / "keyboard" / "studio-releases.spec.ts",
+    "govuk/scripts-off/studio-releases.spec.ts": GOVUK / "scripts-off" / "studio-releases.spec.ts",
     "keyboard/studio-releases.spec.ts": CORE
     / "apps"
     / "pages"
@@ -121,8 +130,15 @@ BRIEF: dict[str, tuple[str, ...]] = {
 #: cell names a test of the row's id in a file of each of its trees. The frame's rows (SF) run on both trees since slice
 #: GS0; the others stay the Default tree's until their GOV.UK pages.
 TREES = {"Default": ("Default",), "Default, GOV.UK": ("Default", "GOV.UK")}
-GOVUK_TESTS = {"govuk/studio-frame.test.ts"}
-BOTH_TREES = ("SF",)
+GOVUK_TESTS = {
+    "govuk/studio-frame.test.ts",
+    "govuk/studio-releases.test.ts",
+    "govuk/keyboard/studio-releases.spec.ts",
+    "govuk/scripts-off/studio-releases.spec.ts",
+}
+BOTH_TREES = ("SF", "SR", "SK", "SO")
+#: Each FUNCTIONS row's GOV.UK route: Releases' is its page's since GS3; the frame's stays empty until its places are pages.
+ROUTE_OF = {"studio-frame": "", "studio-releases": RELEASES}
 
 #: A row that is a duty of the page with no counterpart in the React screen says so, with a
 #: reason; no other row may.
@@ -251,10 +267,10 @@ def problems(
             have = [part.strip() for part in row["scenario"].split(",") if part.strip()]
             if sorted(have) != sorted(want):
                 found.append(f"FUNCTIONS row {row['id']} names scenarios {have}, not {want}")
-            if row["route"]:
+            if row["route"] != ROUTE_OF[row["id"]]:
                 found.append(
-                    f"FUNCTIONS row {row['id']} has a GOV.UK route: "
-                    "this slice builds the Default tree only"
+                    f"FUNCTIONS row {row['id']} has the GOV.UK route {row['route']!r}, "
+                    f"not {ROUTE_OF[row['id']]!r}"
                 )
     return found
 
@@ -318,9 +334,7 @@ def test_the_function_rows_name_the_scenarios() -> None:
     rows = {row["id"]: row for row in functions}
     for function_id in ("studio-frame", "studio-releases"):
         assert rows[function_id]["scenario"].strip(), f"{function_id} has no scenario"
-        assert rows[function_id]["route"] == "", (
-            "the GOV.UK tree's route stays empty: this is the Default tree's page"
-        )
+        assert rows[function_id]["route"] == ROUTE_OF[function_id]
     assert rows_of(spec)
     # The list of functions with no scenario may only shrink (test_functions_yaml.py): these two
     # have theirs now.
@@ -339,15 +353,30 @@ def inputs() -> dict[str, list[str]]:
 
 
 def route_problems(data: dict[str, list[str]]) -> list[str]:
-    """The frame's own path is in the GOV.UK route list, once (it pins no other path: test_route_pins.py)."""
-    n = data["routes"].count(PATH)
-    return [] if n == 1 else [f"{PATH} is listed {n} times in tree-govuk/routes.yaml, not once"]
+    """The frame's and Releases' own paths are each in the GOV.UK route list, once (they pin no other path:
+    test_route_pins.py)."""
+    return [f"{path} is listed {data['routes'].count(path)} times in tree-govuk/routes.yaml, not once"
+            for path in (PATH, RELEASES) if data["routes"].count(path) != 1]
 
 
 def test_the_frame_s_own_route_is_listed_once() -> None:
     assert route_problems(inputs()) == []
-    assert route_problems({"routes": [r for r in inputs()["routes"] if r != PATH]})
-    assert route_problems({"routes": [*inputs()["routes"], PATH]})
+    for path in (PATH, RELEASES):
+        assert route_problems({"routes": [r for r in inputs()["routes"] if r != path]})
+        assert route_problems({"routes": [*inputs()["routes"], path]})
+
+
+def test_the_releases_walks_are_the_govuk_tree_s_and_press_every_step() -> None:
+    """Rule 13 (slice GS3): on the GOV.UK tree export, download, read, check, import, replace and help are each reached and
+    pressed by keyboard, with scripts and without."""
+    for name in ("govuk/keyboard/studio-releases.spec.ts", "govuk/scripts-off/studio-releases.spec.ts"):
+        text = read(PAGE_TESTS[name])
+        for needle in ('"Export"', '"model.yaml"', '"Check the release"', '"Import as drafts"',
+                       '"Replace my draft of the domain model"', "keyboard.press", "withStudio("):
+            assert needle in text, f"{name} never says {needle!r}"
+    assert "javaScriptEnabled: false" in read(PAGE_TESTS["govuk/scripts-off/studio-releases.spec.ts"])
+    assert '"Read the folder"' in read(PAGE_TESTS["govuk/scripts-off/studio-releases.spec.ts"])
+    assert "#studio-help" in read(PAGE_TESTS["govuk/keyboard/studio-releases.spec.ts"])
 
 
 def test_the_govuk_frame_has_its_keyboard_and_scripts_off_walks() -> None:
@@ -431,9 +460,18 @@ def test_a_line_of_the_brief_with_no_scenario_is_caught() -> None:
 
 def test_a_row_on_another_tree_is_caught() -> None:
     spec, tests, react, functions = planted()
-    changed = re.sub(r"(\| SR1 \|[^\n]*\|) Default \|", r"\1 GOV.UK |", spec)
+    changed = re.sub(r"(\| SR1 \|[^\n]*\|) Default, GOV\.UK \|", r"\1 GOV.UK |", spec)
     assert changed != spec
     assert any("SR1 runs on 'GOV.UK'" in p for p in problems(changed, tests, react, functions))
+
+
+def test_a_releases_row_back_on_the_default_tree_alone_is_caught() -> None:
+    """GS3: Releases' rows run on both trees; one put back to the Default tree alone is a page left unbuilt."""
+    spec, tests, react, functions = planted()
+    changed = re.sub(r"(\| SK2 \|[^\n]*\|) Default, GOV\.UK \|", r"\1 Default |", spec)
+    assert changed != spec
+    assert any("SK2 runs on 'Default', not on 'Default, GOV.UK'" in p
+               for p in problems(changed, tests, react, functions))
 
 
 def test_a_frame_row_back_on_the_default_tree_alone_is_caught() -> None:
@@ -473,12 +511,17 @@ def test_a_row_may_claim_no_react_behaviour_only_where_the_page_alone_has_the_du
     )
 
 
-def test_a_function_row_with_a_govuk_route_is_caught() -> None:
+def test_a_function_row_with_the_wrong_govuk_route_is_caught() -> None:
+    """GS3: Releases' row carries its page's route; the frame's stays empty until its places are pages."""
     spec, tests, react, functions = planted()
     for row in functions:
         if row["id"] == "studio-releases":
-            row["route"] = "/studio/releases"
-    assert any("has a GOV.UK route" in p for p in problems(spec, tests, react, functions))
+            row["route"] = ""
+        if row["id"] == "studio-frame":
+            row["route"] = "/studio"
+    found = problems(spec, tests, react, functions)
+    assert any("studio-releases has the GOV.UK route ''" in p for p in found), found
+    assert any("studio-frame has the GOV.UK route '/studio'" in p for p in found), found
 
 
 def test_the_words_gate_finds_target_model_in_the_scenarios() -> None:

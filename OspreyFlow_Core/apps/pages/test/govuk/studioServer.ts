@@ -10,6 +10,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
 import { fakeConduit } from "../support/fakeConduit.js";
+import type { FakeConduit, Person } from "../support/fakeConduit.js";
 import { generateSecret } from "../support/secret.js";
 import { CASE_ID, DATASET, DATASET_NAME, caseRow, person } from "../support/studioWorld.js";
 import type { Assets } from "./helpServer.js";
@@ -32,11 +33,20 @@ export const FRAME_TAB_ORDER = [
   "a: 5 Releases",
 ];
 
-export async function withStudio(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
+/**
+ * The service for the GOV.UK tree against the fake Conduit, for one walk: `run` is given the address and the fake (to read what it
+ * was asked). `over` changes the signed-in person (a Releases walk wants no reminder, or a draft of its own open).
+ */
+export async function withStudio(
+  assets: Assets,
+  run: (base: string, conduit: FakeConduit) => Promise<void>,
+  over: Partial<Person> = {},
+): Promise<void> {
   const me = person({
     cases: [caseRow(), caseRow({ id: OTHER_CASE, name: "Other work", datasets: [OTHER_DATASET_NAME], dataset_ids: ["second-ds"] })],
     proposals: [{ dataset_id: DATASET, dataset_name: DATASET_NAME, to_decide: 2 }],
     roles: ["data_engineer"],
+    ...over,
   });
   const conduit = await fakeConduit([me]);
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
@@ -62,7 +72,7 @@ export async function withStudio(assets: Assets, run: (base: string) => Promise<
   );
   if (!running) throw new Error("the pages server did not start");
   try {
-    await run(`http://127.0.0.1:${running.port}`);
+    await run(`http://127.0.0.1:${running.port}`, conduit);
   } finally {
     await running.stop();
     await conduit.stop();
