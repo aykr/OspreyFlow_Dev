@@ -273,12 +273,14 @@ def route_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the route list {data['routes']!r} holds {"/help"} {data['routes'].count("/help")} times, not once")
     if len(set(data["routes"])) != len(data["routes"]):
         found.append("the route list names a path twice")
-    routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
-    # The rows whose function is complete carry their route (Help's); a page whose function is not complete is in the list, and its
-    # row's route stays empty (each page's own scenario test holds its row). The alert monitoring figures' row is emptied from GR3c
-    # until GR3d closes it (the reports and alerts briefs' question O1, recommendation (a)), when "/reports" is back here.
-    if routed != ["/help"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help")
+    # The rows whose function is complete carry their route (Help's, and since GR4b trends shown together's); a page whose function is
+    # not complete is in the list, and its row's route stays empty (each page's own scenario test holds its row and says when it is
+    # routed). What this file holds for every row is I8's half that no page's own test can: a row's route is a path of the list.
+    for row in data["functions"]:
+        if row.get("route") and row["route"] not in data["routes"]:
+            found.append(f"the row {row['id']} has the route {row['route']!r}, which is not in the route list")
+    if not any(row.get("route") == "/help" for row in data["functions"]):
+        found.append("no row has the route /help")
     return found
 
 
@@ -411,7 +413,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("reports not split", _row("functions", "reports-figures", id="reports"), function_problems, "owner ruled it split"),
     ("the dashboards row given a slice", _row("functions", "reports-dashboards", slice="GR3"), function_problems, "must be later"),
     ("the page's path listed twice", lambda d: d["routes"].append("/help"), route_problems, "not once"),
-    ("a row routed with the list left short", _row("functions", "top-bar-home", route="/"), route_problems, "not just /help"),
+    ("a row routed with the list left short", _row("functions", "top-bar-home", route="/"), route_problems, "not in the route list"),
     ("no register row", _drop("register", "govuk-frontend"), register_problems, "not one"),
     ("a licence that is not MIT", _register_row(licence="GPL-3.0-only"), register_problems, "not MIT"),
     ("the identity condition left out of the row", _register_row(note="A package.", ships="Not shipped."), register_problems, "does not say"),
