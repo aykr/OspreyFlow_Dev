@@ -41,6 +41,7 @@ import {
   releaseName,
   rightName,
   stripItems,
+  stripRows,
   studioDatasets,
   whyNot,
   workspaceStudioHref,
@@ -323,6 +324,8 @@ export function context(req: Request, frame: Frame, extra: Record<string, unknow
     words: STUDIO_WORDS,
     needsWords: NEEDS_YOU_WORDS,
     release: RELEASE_WORDS,
+    // The GOV.UK tree draws the strip as a summary list (slice GS0); the Default tree's list reads `f.strip` as it is.
+    stripRows,
     f: frame,
     help: {
       rolesRead: frame.roles !== null,
@@ -339,6 +342,8 @@ export const studioFrame: PageModule = {
   id: "studio-frame",
   path: "/studio",
   methods: ["GET"],
+  // Both trees (slice GS0): one handler, so one set of reads and refusals; each tree draws `studio/index` with its own templates.
+  trees: ["default", "govuk"],
   handler: async (req, res) => {
     const frame = await loadFrame(req, res, {
       path: "/studio",

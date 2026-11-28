@@ -370,6 +370,16 @@ describe("the GOV.UK frame's access control (rules 3 and 4)", () => {
     expect(textOf(res.text)).toContain("pipelines could not be read");
   });
 
+  it("SF11: the Default tree's frame is still the Default tree's: its own layout and classes, and no GOV.UK markup", async () => {
+    const w = await make(person({ proposals: [{ dataset_id: DATASET, dataset_name: DATASET_NAME, to_decide: 1 }] }), { tree: "default" });
+    const res = await w.get(`/studio?case=${CASE_ID}`);
+    expect(res.status).toBe(200);
+    expect(res.text).not.toContain('data-tree="govuk"');
+    expect(res.text).not.toMatch(/class="[^"]*\bgovuk-/);
+    expect(res.text).toContain('<ul aria-label="Where this dataset stands" class="studio-strip">');
+    expect(res.text).toContain('<ul class="tabs">');
+  });
+
   it("SF11: GET only: a POST to the frame is not answered as a page", async () => {
     const w = await make();
     expect((await w.get(`/studio?case=${CASE_ID}`)).status).toBe(200);

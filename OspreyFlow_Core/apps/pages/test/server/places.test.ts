@@ -13,15 +13,12 @@
  *  - a place read that asks the Conduit anything, or changes what a refusal says (rules 3, 4) -> P7
  * Synthetic throughout (rule 9).
  */
-import { fileURLToPath } from "node:url";
-
 import type { RequestHandler } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PAGES } from "../../server/pageList.js";
 import { PageRegistrationError, placesOf } from "../../server/pages.js";
 import type { PageModule } from "../../server/pages.js";
-import { studioFrame } from "../../server/studio.js";
 import { PLACES } from "../../server/views/studioWords.js";
 import { build } from "../support/build.js";
 import { CASE_ID, caseRow, person, textOf, world } from "../support/studioWorld.js";
@@ -38,8 +35,6 @@ afterEach(async () => {
 });
 
 const WORKSPACE = `/?investigation=${CASE_ID}&amp;from=case&amp;view=ingest`;
-/** The Default tree's templates, for a GOV.UK app that serves a Default page's twin before the GOV.UK frame exists (GS0). */
-const DEFAULT_VIEWS = fileURLToPath(new URL("../../tree-default", import.meta.url));
 
 const answers: RequestHandler = (_req, res) => {
   res.status(200).type("text/plain").send("a throw-away place");
@@ -104,13 +99,13 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
 
   it("P3: a GOV.UK-only page naming Model leaves the Default Model tab alone, and on a GOV.UK app is the Model tab, which then asks the workspace for nothing", async () => {
     const govukModel = placePage({ id: "studio-model-text", path: "/_fixture/govuk-model", trees: ["govuk"], place: { area: "studio", id: "model" } });
-    const govukFrame: PageModule = { ...studioFrame, trees: ["govuk"] };
-    const pages = [...PAGES, govukModel, govukFrame];
+    // The frame is both trees' since slice GS0, so the GOV.UK app draws its own frame.
+    const pages = [...PAGES, govukModel];
 
     const onDefault = tabsOf((await (await make(person(), { pages })).get(`/studio?case=${CASE_ID}`)).text);
     expect(onDefault[0]).toMatchObject({ href: `/studio/model?case=${CASE_ID}`, opensModel: false });
 
-    const govuk = await make(person(), { pages, tree: "govuk", viewDirs: [DEFAULT_VIEWS] });
+    const govuk = await make(person(), { pages, tree: "govuk" });
     const onGovuk = tabsOf((await govuk.get(`/studio?case=${CASE_ID}`)).text);
     expect(onGovuk.map((t) => [t.label, t.href, t.opensModel])).toEqual([
       ["1 Model", `/_fixture/govuk-model?case=${CASE_ID}`, false],
@@ -122,7 +117,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     ]);
 
     // With no Model page in the GOV.UK tree, the tab goes to the workspace and asks it to open on Model: there only.
-    const bare = await make(person(), { pages: [...PAGES, govukFrame], tree: "govuk", viewDirs: [DEFAULT_VIEWS] });
+    const bare = await make(person(), { pages: PAGES, tree: "govuk" });
     const noModel = tabsOf((await bare.get(`/studio?case=${CASE_ID}`)).text);
     expect(noModel[0]).toMatchObject({ href: WORKSPACE, opensModel: true });
     expect(noModel.slice(1).some((t) => t.opensModel)).toBe(false);

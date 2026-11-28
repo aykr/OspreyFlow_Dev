@@ -213,6 +213,20 @@ export function stripItems(input: {
   ];
 }
 
+/** What each of the strip's four items is about, for a tree that draws the strip as a summary list (the GOV.UK tree: slice GS0). */
+export const STRIP_KEYS = ["Model", "Sources", "Pipelines", "Last run"] as const;
+
+/**
+ * The strip's items as a summary list's rows: each item's subject as the key and the item's own words as the value. The model's
+ * item says "Model: …", and the key says it once, so the value leaves the prefix off; the words are otherwise `stripItems`' own.
+ */
+export function stripRows(items: readonly string[]): { key: string; value: string }[] {
+  return items.map((item, i) => {
+    const key = STRIP_KEYS[i] ?? "";
+    return { key, value: i === 0 ? item.replace(/^Model: /, "") : item };
+  });
+}
+
 // -------------------------------------------------------------------------------------------------- the rights gate
 
 /** The screens' name for a right: `edit_target_model` is "Edit domain model"; any other is its words capitalised. */

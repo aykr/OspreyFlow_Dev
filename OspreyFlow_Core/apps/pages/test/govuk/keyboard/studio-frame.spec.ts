@@ -30,7 +30,7 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
       await expect(page.getByRole("button", { name: "Switch dataset" })).toBeVisible();
-      await page.getByLabel("Dataset").focus();
+      await page.getByLabel("Dataset", { exact: true }).focus();
       await page.keyboard.press("ArrowDown");
       await page.waitForURL(`${base}/studio?case=${OTHER_CASE}`);
       await expect(page.getByText("Working through the case “Other work”")).toBeVisible();
@@ -41,7 +41,7 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
       const before = page.url();
-      await page.getByText("Roles, teams and Authors").focus();
+      await page.locator("#studio-help > summary").focus();
       await page.keyboard.press("Enter");
       await expect(page.locator("#studio-help")).toHaveAttribute("open", "");
       await expect(page.locator("#studio-help").getByText("data_engineer")).toBeVisible();

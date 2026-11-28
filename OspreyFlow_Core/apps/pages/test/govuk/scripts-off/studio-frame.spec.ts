@@ -28,7 +28,7 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
   test("GO2 (SF2): with no script, choosing a dataset and pressing Enter on Switch dataset switches to the case that serves it", async ({ page }) => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
-      await page.getByLabel("Dataset").focus();
+      await page.getByLabel("Dataset", { exact: true }).focus();
       await page.keyboard.press("ArrowDown");
       // Nothing happens on its own with no script: the page is still the open case's.
       expect(page.url()).toBe(`${base}/studio?case=${CASE_ID}`);
@@ -42,7 +42,7 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
   test("GO3 (SF8, SF6): Enter on the help opens it with no script, and Enter on a place follows it", async ({ page }) => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
-      await page.getByText("Roles, teams and Authors").focus();
+      await page.locator("#studio-help > summary").focus();
       await page.keyboard.press("Enter");
       await expect(page.locator("#studio-help")).toHaveAttribute("open", "");
       await page.getByRole("link", { name: "5 Releases" }).focus();
