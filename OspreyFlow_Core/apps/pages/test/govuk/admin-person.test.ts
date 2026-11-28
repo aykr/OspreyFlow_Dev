@@ -38,7 +38,7 @@ afterEach(async () => {
 function people(): Account[] {
   return [
     account({ id: "p-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] }),
-    account({ id: "p-blake", username: "blake.sample", name: "Blake Sample", roles: ["analyst", "right:read_reports", "legacy_viewer"], clearance: "OFFICIAL", org_unit: "unit-north", receivable_handling_codes: ["OPEN"] }),
+    account({ id: "p-blake", username: "blake.sample", name: "Blake Sample", roles: ["analyst", "right:read_reports", "loader"], clearance: "OFFICIAL", org_unit: "unit-north", receivable_handling_codes: ["OPEN"] }),
   ];
 }
 
@@ -130,7 +130,7 @@ describe("a person's page (the govuk tree)", () => {
     expect(boxes(res.text, "super_user").map((b) => b.label)).toEqual(["Super user for Blake Sample (Analyst, Data Engineer and Rule author together)"]);
     // The offer is the shared rule's, over what the person holds now.
     const ctx = { builtIn: BUILT_IN_RIGHTS, custom: [{ id: "night-desk", rights: ["create_case"] }], giver: new Set([MANAGE_PEOPLE]) };
-    const held = ["analyst", "right:read_reports", "legacy_viewer"];
+    const held = ["analyst", "right:read_reports", "loader"];
     expect(roles.filter((r) => r.disabled).map((r) => r.value)).toEqual(roles.map((r) => r.value).filter((v) => !held.includes(v) && withheldRights([...held, v], held, ctx).length > 0));
   });
 
@@ -139,7 +139,7 @@ describe("a person's page (the govuk tree)", () => {
     const sent = await post(w, { action: "roles", roles: ["analyst", "role:night-desk"] });
     expect(sent.status).toBe(303);
     expect(sent.headers["location"]).toBe(BLAKE);
-    expect(writes(w.conduit)).toEqual(['/v1/admin/people/p-blake/roles {"roles":["analyst","role:night-desk","right:read_reports","legacy_viewer"]}']);
+    expect(writes(w.conduit)).toEqual(['/v1/admin/people/p-blake/roles {"roles":["analyst","role:night-desk","right:read_reports","loader"]}']);
     expect(w.conduit.calls.map((c) => c.body ?? "").join("")).not.toContain(w.csrf);
     const after = await getAs(w, BLAKE);
     expect(textOf(mainOf(after.text))).toContain("Saved.");

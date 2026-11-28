@@ -18,7 +18,7 @@
 </tr>
 </thead>
 <tbody>
-{% for person in view.rows %}<tr><th scope="row">{{ person.name }}</th><td><ul>{% for role in person.roles %}<li>{{ role }}</li>{% endfor %}</ul></td><td><ul>{% for state in person.state %}<li>{{ state }}</li>{% endfor %}</ul></td>
+{% for person in view.rows %}<tr><th scope="row">{% if person.id %}<a href="/admin?section=people&amp;person={{ person.id | urlencode }}">{{ person.name }}</a>{% else %}{{ person.name }}{% endif %}</th><td><ul>{% for role in person.roles %}<li>{{ role }}</li>{% endfor %}</ul></td><td><ul>{% for state in person.state %}<li>{{ state }}</li>{% endfor %}</ul></td>
 </tr>
 {% endfor %}</tbody>
 </table>

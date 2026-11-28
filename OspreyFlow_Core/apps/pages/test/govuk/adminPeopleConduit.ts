@@ -148,6 +148,13 @@ export const BUILT_IN_RIGHTS: Record<string, string[]> = {
   rule_author: ["author_rules"],
   super_user: ["create_case", "add_ingest_files", "author_rules"],
 };
+/** The older role names a person may still hold (`schemas.rights.LEGACY_ROLE_RIGHTS`), each with its rights: granted, never offered. */
+export const LEGACY_RIGHTS: Record<string, string[]> = {
+  source_author: ["edit_pipelines", "verify_pipelines", "add_ingest_files"],
+  source_approver: ["publish_pipelines", "schedule_pipelines"],
+  loader: ["run_pipelines"],
+  compliance: ["read_export_ledger"],
+};
 /** The rights only their holder may give (`schemas.rights.ADMINISTRATION_RIGHTS`). */
 export const ADMINISTRATION = ["administer_system", "manage_people", "manage_dashboards", "operate_schedules", "manage_ontology", "manage_geospatial", "read_audit", "read_export_ledger", "manage_models"];
 /** The synthetic scheme: its classifications, lowest first, and its handling codes. */
@@ -285,11 +292,11 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
     return send(500, { detail: "the fixture Conduit does not model a successful write" });
   };
   const rightsFor = (roles: readonly string[]): Set<string> =>
-    new Set(roles.flatMap((r) => BUILT_IN_RIGHTS[r] ?? (r.startsWith("right:") ? [r.slice(6)] : r.startsWith("role:") ? (options.custom ?? []).find((c) => `role:${c.id}` === r)?.rights ?? [] : [])));
+    new Set(roles.flatMap((r) => BUILT_IN_RIGHTS[r] ?? LEGACY_RIGHTS[r] ?? (r.startsWith("right:") ? [r.slice(6)] : r.startsWith("role:") ? (options.custom ?? []).find((c) => `role:${c.id}` === r)?.rights ?? [] : [])));
   const setRoles = (id: string, sent: Record<string, unknown>, reader: Reader, send: (status: number, body: unknown) => void): void => {
     const roles = sent["roles"];
     if (!Array.isArray(roles) || !roles.every((r) => typeof r === "string") || roles.length > 64) return send(422, { detail: [{ type: "list_type", loc: ["body", "roles"] }] });
-    const notRoles = (roles as string[]).filter((r) => !(r in BUILT_IN_RIGHTS) && !r.startsWith("right:") && !r.startsWith("role:"));
+    const notRoles = (roles as string[]).filter((r) => !(r in BUILT_IN_RIGHTS) && !(r in LEGACY_RIGHTS) && !r.startsWith("right:") && !r.startsWith("role:"));
     if (notRoles.length > 0) return send(422, { error: "not_allowed", detail: `not a role or right this deployment grants: ${notRoles.join(", ")}` });
     const missing = (roles as string[]).filter((r) => r.startsWith("role:") && !(options.custom ?? []).some((c) => `role:${c.id}` === r));
     if (missing.length > 0) return send(422, { detail: `no such custom role: ${missing.join(", ")}` });
@@ -360,7 +367,7 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
     if (order.indexOf(sent["clearance"]) > order.indexOf(own)) return send(403, { detail: { error: "above_your_clearance", clearance: sent["clearance"] } });
     const beyond = codes.filter((c) => !(reader.codes ?? ["OPEN"]).includes(c)).sort();
     if (beyond.length > 0) return send(403, { detail: { error: "handling_code_you_do_not_hold", codes: beyond } });
-    const notRoles = roles.filter((r) => !(r in BUILT_IN_RIGHTS) && !r.startsWith("right:") && !r.startsWith("role:"));
+    const notRoles = roles.filter((r) => !(r in BUILT_IN_RIGHTS) && !(r in LEGACY_RIGHTS) && !r.startsWith("right:") && !r.startsWith("role:"));
     if (notRoles.length > 0) return send(422, { error: "not_allowed", detail: `not a role or right this deployment grants: ${notRoles.join(", ")}` });
     const given = new Set(roles.flatMap((r) => BUILT_IN_RIGHTS[r] ?? (r.startsWith("right:") ? [r.slice(6)] : [])));
     const refusedRights = [...given].filter((r) => ADMINISTRATION.includes(r) && !reader.rights.includes(r)).sort();

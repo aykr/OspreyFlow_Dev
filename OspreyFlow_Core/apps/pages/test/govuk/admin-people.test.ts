@@ -246,7 +246,10 @@ function scriptsOffProblems(html: string): string[] {
 
 /** Identifiers the page must never show: a role's, a right's, a person's own id, and the Conduit's refusal. */
 const IDENTIFIERS = ["osprey-admin", "data_engineer", "analyst", "role:", "right:", "night-desk", "create_case", "source_author", "p-alex", "p-blake", "right_required", MANAGE_PEOPLE];
-const identifierProblems = (html: string): string[] => IDENTIFIERS.filter((id) => strip(html).includes(id)).map((id) => `the page shows ${JSON.stringify(id)}`);
+/** Since slice AD3e1 a person's id is in one place only, the address of their page's link (the 27 November convention: ids appear
+ * only where the reader cannot see them); everywhere else in the page, as before, no identifier at all. */
+const withoutAddresses = (html: string): string => strip(html).replace(/\shref="\/admin\?section=people&amp;person=[^"]*"/g, "");
+const identifierProblems = (html: string): string[] => IDENTIFIERS.filter((id) => withoutAddresses(html).includes(id)).map((id) => `the page shows ${JSON.stringify(id)}`);
 
 /** A number in the main landmark's text: a count of people (the fixture's names, roles and words have no digit). */
 const countProblems = (html: string): string[] => (/\d/.test(textOf(mainOf(html))) ? [`the main landmark's text holds a number: ${textOf(mainOf(html))}`] : []);
@@ -594,8 +597,9 @@ describe("the People list (the govuk tree)", () => {
     expect(res.headers["content-security-policy"]).not.toMatch(/unsafe-inline|unsafe-eval/);
     const stops = focusable(res.text);
     // The Admin side navigation's link comes after the sign-out (slice AD3c, scenario AX14).
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "Invite a person", "What each role and right lets a person do", "Back to Home"]);
-    expect(stops.map((s) => s.href)).toEqual(["#main", undefined, PATH, "/admin?section=people&amp;invite=1", "/help", "/"]);
+    // Each person's name is a link to their page since slice AD3e1, in the table's order.
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "Invite a person", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home"]);
+    expect(stops.map((s) => s.href)).toEqual(["#main", undefined, PATH, "/admin?section=people&amp;invite=1", ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/"]);
     // The same for an empty list and for a failure: no control, in the main landmark, in either.
     for (const options of [{ people: [] }, { people_answer: { status: 503, body: {} } }] as WorldOptions[]) {
       const other = await people(await world(options));

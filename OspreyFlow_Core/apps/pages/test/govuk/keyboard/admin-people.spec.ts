@@ -16,7 +16,7 @@ import { bearer } from "../../support/studioWorld.js";
 
 /** The stops of the People page, in the page's own order: the skip link, the layout's sign-out, the Admin side navigation's one link
  * (slice AD3c), the link to Help, the way back. */
-const PEOPLE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: People and roles", "a: Invite a person", "a: What each role and right lets a person do", "a: Back to Home"];
+const PEOPLE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: People and roles", "a: Invite a person", "a: Alex Example", "a: Blake Sample", "a: What each role and right lets a person do", "a: Back to Home"];
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -143,6 +143,30 @@ test.describe("the Admin People page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: A one-time code");
       await expect(page.getByRole("status")).toContainText("Give this one-time code to Casey Test in person.");
+    });
+  });
+
+  test("AP36: a person's page by keyboard: the name link, a role ticked by Space and saved by Enter, then the access saved, each said", async ({ page }) => {
+    await withPeople(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=people`);
+      await page.getByRole("link", { name: "Alex Example" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Alex Example");
+      await page.getByRole("checkbox", { name: "Reports Viewer for Alex Example" }).focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Save roles" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveCount(1);
+      await page.getByRole("textbox", { name: "Unit" }).focus();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("unit-south");
+      await page.getByRole("radio", { name: "OFFICIAL", exact: true }).focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Save access" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveCount(1);
+      await expect(page.getByText("Unit: unit-south")).toHaveCount(1);
     });
   });
 });
