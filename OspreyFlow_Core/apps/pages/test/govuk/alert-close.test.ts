@@ -126,7 +126,7 @@ describe("closing an alert on its page (the govuk tree)", () => {
   it("AL29: no closing reason, or no words of why, is the error summary, and nothing is sent", async () => {
     const w = await world();
     const p = await w.as("closer");
-    for (const form of [{ reason: "Why" }, { disposition: "true_positive" }, { disposition: "true_positive", reason: "   " }, { disposition: "a_reason_nobody_has", reason: "Why" }, { disposition: "duplicate", reason: "x".repeat(2001) }]) {
+    for (const form of [{ reason: "Why" } as Record<string, string>, { disposition: "true_positive" }, { disposition: "true_positive", reason: "   " }, { disposition: "a_reason_nobody_has", reason: "Why" }, { disposition: "duplicate", reason: "x".repeat(2001) }]) {
       const res = await p.post({ alert: "alert-words-2", action: "close", ...form });
       expect(res.headers["location"], JSON.stringify(form)).toBe("/alerts?alert=alert-words-2&problem=closeNeeds");
     }
