@@ -20,7 +20,7 @@ already, so no Default twin is owed.
   switch, help `details`, strip, reminder and places) and `index.njk`. The one enhancement is
   `modules/studio-frame.ts`: the select submits itself, and a Model link writes the workspace's opening request to
   `sessionStorage` (:31-54).
-- **Its scenario.** Scenario S, SF1 to SF11 (`OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md`, the table after :1094),
+- **Its scenario.** Scenario S, SF1 to SF11 (`OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md:1098-1108`),
   every row "Default". `tests/glass_trees/test_studio_frame_scenarios.py` holds them to that. It is red on a row whose tree
   is not "Default" (:167, planted at :376) and on a `studio-frame` row with a route (:224-228, :285-293).
 - **The GOV.UK tree.** `tree-govuk/layout.njk` (a skip link, a bare header, one `main`; no `govuk-frontend` dependency,
