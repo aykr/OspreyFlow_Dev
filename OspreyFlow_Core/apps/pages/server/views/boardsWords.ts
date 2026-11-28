@@ -22,7 +22,8 @@
  * position) is read only as being of its kind.
  * **The field census.** It is the census of the board's tables, drawn for a reader who may not draw. Drawing (slice GG4d) reads more of
  * `BoardOpened` for a reader who may (`boardView`'s `draw`), and compares `Board.created_by` with `DrawnAssertion.asserted_by` to offer
- * the reader's own items: none of these is written on the page, and BD32 onward prove what each offers.
+ * the reader's own items: none of these is written on the page, and BD32 onward prove what each offers. Scenario BD's "Read by drawing,
+ * by field name" sentence names them, and the scenario test holds the code to it: `ceiling` is read by nothing of drawing.
  * `CENSUS` names, for each model, the fields the page draws, the fields it reads only to know the body is the one it
  * asked for (`checked`: a change makes the body one the page cannot draw from), and the fields it leaves out; Scenario BD's "Left out, by
  * field name" and "Checked, not drawn" sentences name the same, and `tests/glass_trees/test_govuk_boards_scenario.py` holds them to the

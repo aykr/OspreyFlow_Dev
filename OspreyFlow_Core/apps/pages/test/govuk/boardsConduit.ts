@@ -422,6 +422,9 @@ export function openedOf(board: Board, reader: Reader, options: BoardsConduitOpt
   const missing = board.created_by === reader.id ? board.references.filter((id) => { const item = options.items.find((i) => i.id === id); return item?.drawn !== undefined && item.withdrawn === true; }).length : 0;
   const drawn = [...nodes.filter((n) => n.drawn).map((n) => n.id), ...edges.filter((e) => e.drawn).map((e) => e.id)];
   const items = Object.fromEntries([...nodes, ...edges].filter((e) => e.drawn).map((e) => [e.id, (e.drawn as Assertion).item_id]));
+  // `markings_up_to`: within the case's ceiling and the reader's clearance both. `ceiling_told`: the highest of those, so no reader is
+  // told a ceiling above their own clearance (GG4j); a write is still checked against the case's real one.
+  const within = MARKINGS.filter((m) => clears(reader, m) && MARKINGS.indexOf(m) <= MARKINGS.indexOf(options.caseCeiling ?? "SECRET"));
   return {
     board: boardOf(board, reader, options),
     nodes: nodes.map((n) => nodeOf(n, board.case_id, unit, reader.id)),
@@ -432,8 +435,8 @@ export function openedOf(board: Board, reader: Reader, options: BoardsConduitOpt
     missing,
     node_types: ["Person", "Vessel", "Organisation"],
     link_types: ["KNOWS", "OWNS"],
-    markings: MARKINGS.filter((m) => clears(reader, m)),
-    ceiling: options.caseCeiling ?? "SECRET",
+    markings: within,
+    ceiling: within.at(-1) ?? null,
     grading_scheme: (options.grading ?? GRADES_5X5X5).scheme,
     grading_grades: options.grading ?? GRADES_5X5X5,
     may_draw: board.created_by === reader.id && reader.rights.includes("draw_on_boards"),
