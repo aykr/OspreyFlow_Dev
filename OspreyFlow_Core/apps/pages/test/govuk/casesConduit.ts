@@ -1,5 +1,5 @@
 /**
- * A fixture Conduit for the cases page (slices GR1a, GR1e, GR1b, GR1d and GR1f1): a real HTTP server on a free port that RECORDS every call and REFUSES what the real
+ * A fixture Conduit for the cases page (slices GR1a, GR1e, GR1b, GR1d, GR1f1 and GR1f3): a real HTTP server on a free port that RECORDS every call and REFUSES what the real
  * routes refuse (rule 15: a fixture that only grants proves the page agrees with our hopes). Synthetic throughout (rule 9).
  *
  * What it refuses, in the real routes' order (`services/api/app.py`):
@@ -57,9 +57,16 @@
  * sent, unless its dataset has a live model (`live_packs`), whose packs it then shows. `201` with the `Investigation`.
  *
  * **The settings page's reads** (slice GR1f1; `services/api/app.py`'s `case_datasets_route` and `get_investigation_access`):
- *  - `/v1/investigations/{id}/datasets`: GET and PUT (a change: NOT modelled, 500); then the bearer; then the case's gate (Viewer, the
- *    same 404); it sends the case's datasets as `Dataset` rows, in the case's own order, and **none to a reader holding no right**
+ *  - `/v1/investigations/{id}/datasets`: GET and PUT; then the bearer; a PUT then needs **the right to share cases, before the case's
+ *    gate** (`require_right(SHARE_CASE)`); then the case's gate (Viewer for a GET, Author for a PUT: no level is the same 404, a lower
+ *    one a 403); a GET sends the case's datasets as `Dataset` rows, in the case's own order, and **none to a reader holding no right**
  *    (`reads_dataset_names`, ADR-099 Amendment 11: the store's own query answers them nothing);
+ *  - **a change of what a case reads** (slice GR1f3; `set_case_datasets_route`), after those gates, in the route's order: the body
+ *    against `CaseDatasetsRequest` (`dataset_ids`, a list of 1 to 100 strings: FastAPI's 422 otherwise); then **the home case before
+ *    anything else**: a dataset's home case choosing anything but its own dataset is 409 `{"detail": {"error": "home_case_kept", ...}}`;
+ *    then exactly one id (repeats folded, `_one`) of a dataset of the Author's unit that is a source or a composite, else the one 422
+ *    `{"error": "dataset_refused"}`; then the case reads it, and the answer is the datasets it now reads (`of_case`). The store is
+ *    changed, so the next read shows it;
  *  - `/v1/investigations/{id}/access`: GET and PUT (the unit-wide level: NOT modelled, 500); then the bearer; then **the right to share
  *    cases, before the case's gate** (`require_right_recording_refusal(SHARE_CASE)`: a 403 `right_required` whatever the case, one that
  *    does not exist included); then the case's gate (Viewer, the same 404); it sends `AccessView`: the reader's level, and only to an
@@ -159,6 +166,8 @@ export interface Case {
   /** What the case reads: a dataset's kind and members are the settings page's (slice GR1f1); left out, a source with none. */
   datasets: { id: string; name: string; kind?: "source" | "composite" | "drawn" | "analyst_layer"; members?: string[] }[];
   brief: { priority: string; requirements: Requirement[] };
+  /** The dataset this case is the home case of (ADR-145 Amendment 4 decision 2; slice GR1f3): it keeps reading it. */
+  home_of?: string;
   /** Who holds a level on the case (slice GR1f1), as the store keeps it: the grants by account id (a team's as `team:<id>`), the
    * unit-wide level, and the display names the Conduit has for some of the grantees. */
   access?: { unit_level: Level | null; grants: Record<string, Level>; names?: Record<string, string> };
@@ -220,6 +229,9 @@ export interface CasesConduitOptions {
   case_datasets_no_answer?: boolean;
   access_answer?: Canned;
   access_no_answer?: boolean;
+  /** A change of what a case reads (slice GR1f3), in place of the store's own once every gate and the body have passed. */
+  change_answer?: Canned;
+  change_no_answer?: boolean;
   /** The connection is cut after the create's call has arrived: no answer. */
   create_no_answer?: boolean;
 }
@@ -603,11 +615,36 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       if (method !== "GET" && method !== "PUT") return send(405, { detail: "Method Not Allowed" });
       const reader = bearerOf();
       if (reader === undefined) return;
-      if (route === "access" && !reader.rights.includes("share_case")) return send(403, rightRefusal("share_case"));
+      if ((route === "access" || method === "PUT") && !reader.rights.includes("share_case")) return send(403, rightRefusal("share_case"));
       const found = cases.find((c) => c.id === caseId);
       const level = found ? reader.levels[found.id] : undefined;
       if (!found || found.owning_unit !== reader.unit || level === undefined) return send(404, NOT_FOUND_CASE);
-      if (method === "PUT") return send(500, { detail: "the fixture Conduit does not model a successful write" });
+      if (method === "PUT" && level !== "author") return send(403, { detail: "this needs the author level on the case" });
+      if (method === "PUT" && route === "access") return send(500, { detail: "the fixture Conduit does not model a successful write" });
+      if (method === "PUT") {
+        let given: unknown;
+        try {
+          given = JSON.parse(sent);
+        } catch {
+          return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0], msg: "JSON decode error", input: {} }] });
+        }
+        const ids = typeof given === "object" && given !== null && !Array.isArray(given) ? (given as Record<string, unknown>)["dataset_ids"] : undefined;
+        if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 || !(ids as unknown[]).every((id) => typeof id === "string")) {
+          return send(422, { detail: [{ type: "list_type", loc: ["body", "dataset_ids"], msg: "Input should be a list of 1 to 100 strings", input: ids ?? null }] });
+        }
+        // The home case first, before anything is written.
+        if (found.home_of !== undefined && !(ids.length === 1 && ids[0] === found.home_of)) {
+          return send(409, { detail: { error: "home_case_kept", message: "this is its dataset's home case, which holds the dataset's reports, alerts and promotion reviews, so it keeps reading its dataset while the dataset exists" } });
+        }
+        const one = [...new Set(ids as string[])];
+        const chosen = one.length === 1 ? datasets.find((d) => d.id === one[0] && d.owning_unit === reader.unit && (d.kind ?? "source") !== "drawn" && d.kind !== "analyst_layer") : undefined;
+        if (chosen === undefined) return send(422, DATASET_REFUSED);
+        return canned(options.change_answer, options.change_no_answer, () => {
+          const changed: Case = { ...found, datasets: [{ id: chosen.id, name: chosen.name, kind: chosen.kind ?? "source", members: chosen.members ?? [] }] };
+          cases[cases.indexOf(found)] = changed;
+          send(200, changed.datasets.map((d) => datasetOf({ ...d, owning_unit: changed.owning_unit })));
+        });
+      }
       if (route === "datasets") {
         return canned(options.case_datasets_answer, options.case_datasets_no_answer, () =>
           send(200, reader.rights.length === 0 ? [] : found.datasets.map((d) => datasetOf({ ...d, owning_unit: found.owning_unit }))),

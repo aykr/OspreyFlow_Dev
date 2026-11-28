@@ -12,6 +12,9 @@ CS61, whose page test is `apps/pages/test/govuk/case-views.test.ts`.
 **Slice GR1f1, a case's settings and access, read-only** (the owner's standing (a) on GR1f1's draft, and his answer to its question 8):
 rows CS62 to CS73, whose page test is `apps/pages/test/govuk/case-settings.test.ts`.
 
+**Slice GR1f3, changing what a case reads** (the owner's standing (a) on GR1f3's draft): rows CS74 to CS85, whose page test is
+`apps/pages/test/govuk/case-datasets-change.test.ts`.
+
 **Slice GR1b, New case** (the owner's rulings of 26 November 2026 on GR1b's draft: every proposal (a)): rows CS27 to CS44, whose
 page test is `apps/pages/test/govuk/cases-new.test.ts`.
 
@@ -42,6 +45,8 @@ This file holds the document, the page test, the `cases-and-views` row, the rout
   census sentence not the words module's, or the domains' sentence written again in the workspace rather than imported
                                                                      -> `test_the_settings_census_is_the_models_fields`,
                                                                         `test_the_domains_sentence_is_written_once`
+* changing what a case reads (slice GR1f3, rows CS74 to CS85): a field of `CaseDatasetsRequest` the page does not send, or one it
+  sends that the model has not, or the scenario's sentence apart from both  -> `test_the_datasets_change_sends_the_models_fields`
 * the saved views (slice GR1d, rows CS45 to CS61): a field of `CaseView` or `ViewFilter` neither drawn, used nor named as left out, a
   field of `CaseViewInput` or `ViewFilter` neither sent nor named as never sent, or the census sentence not the words module's
                                                                      -> `test_the_saved_views_census_is_the_models_fields`
@@ -61,7 +66,7 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/workspace/src/investigation/CaseBrief.tsx`, `apps/workspace/src/history/HistoryPanel.tsx`,
 `packages/schemas/case_views.py`, `apps/pages/server/views/caseViewsWords.ts`, `apps/pages/test/govuk/case-views.test.ts` (slice GR1d),
 `apps/pages/server/views/caseSettingsWords.ts`, `apps/pages/test/govuk/case-settings.test.ts`,
-`apps/workspace/src/investigation/CaseDomains.tsx` (slice GR1f1).
+`apps/workspace/src/investigation/CaseDomains.tsx` (slice GR1f1), `apps/pages/test/govuk/case-datasets-change.test.ts` (slice GR1f3).
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,
 which finds nothing in them.
@@ -108,6 +113,7 @@ HISTORY_LABELS = CORE / "services" / "api" / "history_labels.py"
 FIXTURE = PAGES / "test" / "govuk" / "casesConduit.ts"
 DOMAIN = CORE / "packages" / "schemas" / "domain.py"
 SETTINGS_TEST = PAGES / "test" / "govuk" / "case-settings.test.ts"
+CHANGE_TEST = PAGES / "test" / "govuk" / "case-datasets-change.test.ts"
 SETTINGS_WORDS = PAGES / "server" / "views" / "caseSettingsWords.ts"
 CASE_DOMAINS = CORE / "apps" / "workspace" / "src" / "investigation" / "CaseDomains.tsx"
 
@@ -132,8 +138,10 @@ NEW_IDS = [f"CS{n}" for n in range(27, 45)]
 #: The saved views' rows (slice GR1d), proved by their own page test.
 VIEWS_IDS = [f"CS{n}" for n in range(45, 62)]
 SETTINGS_IDS = [f"CS{n}" for n in range(62, 74)]
-EXPECTED_IDS = READ_IDS + NEW_IDS + VIEWS_IDS + SETTINGS_IDS
+CHANGE_IDS = [f"CS{n}" for n in range(74, 86)]
+EXPECTED_IDS = READ_IDS + NEW_IDS + VIEWS_IDS + SETTINGS_IDS + CHANGE_IDS
 SETTINGS_TEST_NAME = "case-settings.test.ts"
+CHANGE_TEST_NAME = "case-datasets-change.test.ts"
 VIEWS_TEST_NAME = "case-views.test.ts"
 LEFT_OUT = "**Left out, by field name.**"
 NEW_LEFT_OUT = "**Left out of the new case form, by field name.**"
@@ -222,6 +230,18 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the settings census": ("CS71",),
     "the settings page by keyboard and with scripts off": ("CS72",),
     "each settings check red with one thing changed": ("CS73",),
+    "a change of what the case reads: one PUT of one id, a 303, the route's name in the banner": ("CS74",),
+    "the radios by datasetLabel, in the route's order, the current one checked": ("CS75",),
+    "no choice or two: said, nothing sent": ("CS76",),
+    "the home case's 409 in the page's words": ("CS77",),
+    "the dataset refusal and any other in the page's words": ("CS78",),
+    "the domain models never offered, never sent": ("CS79",),
+    "the form offered to the Author holding share_case alone": ("CS80",),
+    "the anti-forgery token on the change": ("CS81",),
+    "the fixture refusing as the datasets route does": ("CS82",),
+    "the settings page's reads with the change offered": ("CS83",),
+    "the change by keyboard and with scripts off": ("CS84",),
+    "each change check red with one thing changed": ("CS85",),
 }
 
 
@@ -339,6 +359,7 @@ def inputs() -> dict[str, Any]:
         "shared_cases": read(SHARED_CASES),
         "views_test": read(VIEWS_TEST) if VIEWS_TEST.is_file() else "",
         "settings_test": read(SETTINGS_TEST) if SETTINGS_TEST.is_file() else "",
+        "change_test": read(CHANGE_TEST) if CHANGE_TEST.is_file() else "",
         "settings_words": read(SETTINGS_WORDS) if SETTINGS_WORDS.is_file() else "",
         "case_domains": read(CASE_DOMAINS),
         "views_words": read(VIEWS_WORDS) if VIEWS_WORDS.is_file() else "",
@@ -382,6 +403,8 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             if row_id in VIEWS_IDS
             else SETTINGS_TEST_NAME
             if row_id in SETTINGS_IDS
+            else CHANGE_TEST_NAME
+            if row_id in CHANGE_IDS
             else PAGE_TEST_NAME
         )
         if wanted not in page_test:
@@ -397,6 +420,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         ("new_page_test", NEW_PAGE_TEST_NAME, NEW_IDS),
         ("views_test", VIEWS_TEST_NAME, VIEWS_IDS),
         ("settings_test", SETTINGS_TEST_NAME, SETTINGS_IDS),
+        ("change_test", CHANGE_TEST_NAME, CHANGE_IDS),
     ):
         named_in_test = set(TITLE.findall(data[key]))
         for row_id in sorted((set(rows) & set(ids)) - named_in_test):
@@ -410,6 +434,9 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         # The settings page's link, followed by keyboard with scripts on and off (slice GR1f1, rule 13).
         ("keyboard", "CS72", "keyboard/cases.spec.ts"),
         ("scripts_off", "CS72", "scripts-off/cases.spec.ts"),
+        # Changing what a case reads, by keyboard with scripts on and off (slice GR1f3, rule 13).
+        ("keyboard", "CS84", "keyboard/cases.spec.ts"),
+        ("scripts_off", "CS84", "scripts-off/cases.spec.ts"),
     ):
         if not re.search(rf'\btest\("[^"\n]*\b{row_id}\b', data[key]):
             found.append(f"{file} has no case naming {row_id}")
@@ -452,7 +479,12 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("who made a view", "who made a view is never shown"),
         ("that a converted or merged view's id is never drawn", "**the page never draws either id**"),
         ("the settings page", "**A case's settings and access (slice GR1f1).**"),
-        ("that the settings page is read-only", "**The settings page is read-only.**"),
+        ("that the settings page reads before it writes", "**The settings page reads before it writes.**"),
+        ("changing what a case reads", "**Changing what a case reads (slice GR1f3).**"),
+        ("who may change what a case reads", "**Who may change what a case reads.**"),
+        ("the change's one call", "**The form sends exactly one `PUT /v1/investigations/{id}/datasets`"),
+        ("who is offered the change", "**to the case's Author who holds the right to share cases**"),
+        ("the datasets change's census", "**The datasets change's census, by field name.**"),
         ("who may see the settings page", "**Who may see the settings page.**"),
         ("the settings census", "**The settings census, by field name.**"),
         ("that a 403 of the access read is no failure", "the refusal is never said as a failure"),
@@ -861,6 +893,26 @@ def shared_sentence_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+CHANGE_SENTENCE = "**The datasets change's census, by field name.**"
+
+
+def change_census_problems(data: dict[str, Any]) -> list[str]:
+    """What the datasets change sends (`DATASETS_CHANGE_FIELDS` in `caseSettingsWords.ts`) is exactly `CaseDatasetsRequest`'s fields,
+    and the scenario's sentence names the same (slice GR1f3)."""
+    found: list[str] = []
+    sent = re.search(r"export const DATASETS_CHANGE_FIELDS = \[([^\]]*)\]", data["settings_words"])
+    body = model_fields(data["datasets"], "CaseDatasetsRequest")
+    if sent is None or body is None:
+        return ["the page's DATASETS_CHANGE_FIELDS or the route's CaseDatasetsRequest is missing"]
+    if sorted(names(sent.group(1))) != sorted(body[0]):
+        found.append(f"the change sends {names(sent.group(1))}, but CaseDatasetsRequest holds {body[0]}")
+    para = next((p for p in section_of(data["spec_08"]).split("\n\n") if p.startswith(CHANGE_SENTENCE)), "")
+    said = re.search(r"Sent, of `CaseDatasetsRequest`: (.*?)(?:\.|$)", re.sub(r"\([^)]*\)", "", para))
+    if said is None or sorted(re.findall(r"`(\w+)`", said.group(1))) != sorted(body[0]):
+        found.append(f"the scenario's datasets change census does not name exactly {body[0]}")
+    return found
+
+
 CHECKS = (
     scenario_problems,
     prose_problems,
@@ -876,6 +928,7 @@ CHECKS = (
     views_census_problems,
     settings_census_problems,
     shared_sentence_problems,
+    change_census_problems,
 )
 
 
@@ -947,6 +1000,10 @@ def test_the_settings_census_is_the_models_fields() -> None:
 
 def test_the_domains_sentence_is_written_once() -> None:
     assert shared_sentence_problems(inputs()) == []
+
+
+def test_the_datasets_change_sends_the_models_fields() -> None:
+    assert change_census_problems(inputs()) == []
 
 
 # ---------------------------------------------------------------------------------------------------- planted faults (rule 15)
@@ -1300,7 +1357,7 @@ PLANTS += [
         scenario_problems,
         "scripts-off/cases.spec.ts has no case naming CS72",
     ),
-    ("the read-only sentence left out", _in_section("**The settings page is read-only.**", "It is read."), prose_problems, "read-only"),
+    ("the reads-first sentence left out", _in_section("**The settings page reads before it writes.**", "It is read."), prose_problems, "reads before it writes"),
     (
         "a field added to the access answer",
         _replace("app", "    names: dict[str, str] | None = None\n", "    names: dict[str, str] | None = None\n    teams: dict[str, str] | None = None\n"),
@@ -1337,6 +1394,49 @@ PLANTS += [
         shared_sentence_problems,
         "does not define FROM_THE_DATASET",
     ),
+]
+
+
+PLANTS += [
+    # Changing what a case reads (slice GR1f3): its rows, its walks and what it sends, each check shown red.
+    ("a change row removed", _without_row("CS77"), scenario_problems, "no scenario CS77"),
+    (
+        "a change case retitled so its page test names no CS74",
+        _replace("change_test", 'it("CS74: ', 'it("CS740: '),
+        scenario_problems,
+        "CS74 names case-datasets-change.test.ts but no case of it is titled CS74",
+    ),
+    (
+        "the change's keyboard walk naming no scenario",
+        lambda d: d.update(keyboard=d["keyboard"].replace("CS84", "CS12")),
+        scenario_problems,
+        "keyboard/cases.spec.ts has no case naming CS84",
+    ),
+    (
+        "the change's scripts-off walk naming no scenario",
+        lambda d: d.update(scripts_off=d["scripts_off"].replace("CS84", "CS13")),
+        scenario_problems,
+        "scripts-off/cases.spec.ts has no case naming CS84",
+    ),
+    (
+        "a field added to the change's body",
+        _replace("datasets", "    dataset_ids: list[str] = Field(min_length=1, max_length=100)\n", "    dataset_ids: list[str] = Field(min_length=1, max_length=100)\n    reason: str | None = None\n"),
+        change_census_problems,
+        "CaseDatasetsRequest holds",
+    ),
+    (
+        "the page sending a field the model has not",
+        _replace("settings_words", 'export const DATASETS_CHANGE_FIELDS = ["dataset_ids"]', 'export const DATASETS_CHANGE_FIELDS = ["dataset_ids", "domains"]'),
+        change_census_problems,
+        "the change sends",
+    ),
+    (
+        "the change's census sentence naming another field",
+        _in_section("Sent, of `CaseDatasetsRequest`: `dataset_ids`", "Sent, of `CaseDatasetsRequest`: `dataset_id`"),
+        change_census_problems,
+        "does not name exactly",
+    ),
+    ("the change's one-call rule left out", _in_section("**The form sends exactly one `PUT /v1/investigations/{id}/datasets`", "The form sends a `PUT"), prose_problems, "the change's one call"),
 ]
 
 

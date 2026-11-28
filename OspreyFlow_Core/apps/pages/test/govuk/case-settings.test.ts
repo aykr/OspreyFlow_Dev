@@ -152,7 +152,10 @@ async function world(answers: Partial<Omit<CasesConduitOptions, "readers">> = {}
 
 const getAs = (w: World, s: Session, path: string) => request(w.app).get(path).set("Cookie", s.cookie);
 const calls = (c: CasesConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`);
-const FOUR = (id: string): string[] => [`GET /v1/investigations/${id}`, "GET /v1/investigations", `GET /v1/investigations/${id}/datasets`, `GET /v1/investigations/${id}/access`];
+/** One render's reads: GR1f1's four, then the rights (slice GR1f3: whether a change of what the case reads is offered). The case's
+ * Author holding the right to share cases is offered the change, so `GET /v1/datasets` follows for them (`case-datasets-change.test.ts`). */
+const FOUR = (id: string): string[] => [`GET /v1/investigations/${id}`, "GET /v1/investigations", `GET /v1/investigations/${id}/datasets`, `GET /v1/investigations/${id}/access`, "GET /v1/me/rights"];
+const OFFERED = (id: string): string[] => [...FOUR(id), "GET /v1/datasets"];
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
@@ -466,12 +469,12 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
     expect(calls(w.conduit)).toEqual([]);
   });
 
-  it("CS69: one render asks the case, the list, its datasets and its access, once each and in order; the case's page asks no more and links here", async () => {
+  it("CS69: one render asks the case, the list, its datasets, its access and the rights, once each and in order; the case's page asks no more and links here", async () => {
     const w = await world();
     const s = await w.as("author");
     const res = await getAs(w, s, settingsOf("c-harbour"));
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual(FOUR("c-harbour"));
+    expect(calls(w.conduit)).toEqual(OFFERED("c-harbour"));
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${s.token}`);
       expect(call.headers["cookie"]).toBeUndefined();
@@ -710,7 +713,8 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
         expect((await ask(`/v1/investigations/c-unshared/${route}`, "token-author")).body, route).toEqual(NOT_FOUND_CASE);
         expect((await ask(`/v1/investigations/c-elsewhere/${route}`, "token-author")).body, route).toEqual(NOT_FOUND_CASE);
         expect((await ask(`/v1/investigations/c-nothing/${route}`, "token-author")).status, route).toBe(404);
-        expect((await ask(path, "token-author", "PUT")).status, `${route} PUT is not modelled`).toBe(500);
+        // A PUT of the unit-wide level is not modelled (GR1f2's); a PUT of what the case reads is (GR1f3), and an empty body is FastAPI's 422.
+        expect((await ask(path, "token-author", "PUT")).status, `${route} PUT`).toBe(route === "access" ? 500 : 422);
       }
       // The access read's right before the case's gate: refused for a case that does not exist as for one that does.
       expect(await ask("/v1/investigations/c-nothing/access", "token-viewer")).toEqual({ status: 403, body: rightRefusal("share_case") });
