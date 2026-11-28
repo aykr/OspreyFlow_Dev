@@ -436,11 +436,14 @@ describe("the dataset map (Scenario DM)", () => {
     expect(res.text).not.toContain("<table");
   });
 
-  it("DM10: the dataset's model is named in plain words, a link only if it is a page of this tree (on the GOV.UK tree, not yet)", async () => {
+  it("DM10: the dataset's model is named in plain words, a link only if it is a page of this tree (on the GOV.UK tree, since GS1, it is)", async () => {
     const w = await make(person({ pipelines: [recipe()] }));
     const place = placeOf((await w.get(PATH)).text);
-    expect(textOf(place)).toContain("Every pipeline that loads this dataset maps into its domain model, which is on 1 Model.");
-    expect(place).not.toMatch(/<a\b/);
+    expect(textOf(place)).toMatch(/Every pipeline that loads this dataset maps into its domain model, which is on 1 Model ?\./);
+    expect(place).toContain(`which is on <a class="govuk-link" href="/studio/model?case=${CASE_ID}">1 Model</a>.`);
+    // With no Model page in this tree, it is words alone, as on the Default tree.
+    const noModel = await make(person({ pipelines: [recipe()] }), [], { pages: PAGES.filter((p) => p.id !== "studio-model-text") });
+    expect(placeOf((await noModel.get(PATH)).text)).not.toMatch(/<a\b/);
     expect(textOf(place)).not.toMatch(/target model/i);
   });
 
