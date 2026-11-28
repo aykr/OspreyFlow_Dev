@@ -66,6 +66,14 @@ declare global {
     };
     __CANVAS__?: {
       rendererSettings: () => Record<string, unknown> | null;
+      /** The reducers' calls since the renderer was made, and the view's size (WS4b-speed Q2). */
+      reducerCalls: () => { nodes: number; edges: number; order: number; size: number } | null;
+      /** The reducers' dependency the live renderer holds (Sigma's private fields; WS4b-speed Q2). */
+      reducerDependencies: () => { nodes: unknown; edges: unknown } | null;
+      /** Which side of a node its label is drawn on now. */
+      labelSideOf: (nodeId: string) => "left" | "right" | null;
+      /** Chooses a link as the keyboard does (or none), as the Inspector's list and the link walk do. */
+      selectLink: (edgeId: string | null) => void;
       linksOnly: (on: boolean) => void;
       viewportPositionOf: (nodeId: string) => { x: number; y: number } | null;
       cameraState: () => { x: number; y: number; ratio: number } | null;
@@ -186,6 +194,10 @@ function edge(id: string, source: string, target: string, type = "ASSOCIATE_OF")
 const canvasHandle = createRef<GlassCanvasHandle>();
 window.__CANVAS__ = {
   rendererSettings: () => canvasHandle.current?.rendererSettings() ?? null,
+  reducerCalls: () => canvasHandle.current?.reducerCalls() ?? null,
+  reducerDependencies: () => canvasHandle.current?.reducerDependencies() ?? null,
+  labelSideOf: (id) => canvasHandle.current?.labelSideOf(id) ?? null,
+  selectLink: (id) => canvasHandle.current?.selectLink(id),
   linksOnly: (on) => canvasHandle.current?.linksOnly(on),
   viewportPositionOf: (id) => canvasHandle.current?.viewportPositionOf(id) ?? null,
   cameraState: () => canvasHandle.current?.cameraState() ?? null,
@@ -401,6 +413,22 @@ if (wantsLinkStyle) {
     nodes.push(node(`${kind}-a`), node(`${kind}-b`));
     const link = { ...edge(`${kind}-link`, `${kind}-a`, `${kind}-b`, type), ...extra };
     edges.push(basis ? { ...link, basis } : link);
+  }
+}
+// `?fixture=large` (WS4b-speed, D282 Q4) is a view past ADR-119's size, which the canvas draws zoomed out as links
+// between communities: 2,100 people in a ring, each linked to the next five (10,500 links, every degree 10), and a
+// `hub` linked to eleven leaves `leaf0`..`leaf10` (degree 11, so the one node labelled at the structure band, which
+// labels a large view's nodes of degree over 10 only). Link picking follows it (`canvas-link-picking.spec.ts`).
+if (new URLSearchParams(window.location.search).get("fixture") === "large") {
+  nodes.length = 0;
+  edges.length = 0;
+  const ring = 2100;
+  for (let i = 0; i < ring; i++) nodes.push(node(`r${i}`));
+  for (let i = 0; i < ring; i++) for (let k = 1; k <= 5; k++) edges.push(edge(`r${i}-${k}`, `r${i}`, `r${(i + k) % ring}`));
+  nodes.push(node("hub"));
+  for (let i = 0; i <= 10; i++) {
+    nodes.push(node(`leaf${i}`));
+    edges.push(edge(`hub-${i}`, "hub", `leaf${i}`));
   }
 }
 workingSet.store.getState().applyDelta({ seq: 1, op: "snapshot", nodes, edges });

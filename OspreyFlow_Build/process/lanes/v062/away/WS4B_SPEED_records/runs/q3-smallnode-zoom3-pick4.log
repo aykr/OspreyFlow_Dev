@@ -1,0 +1,31 @@
+== q3-smallnode-zoom3-pick4: repo /home/ospreyflow_build/away-ws4b-speed, 7aefb4416 on away/WS4b-speed, 2 changed tracked files
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/sigmaSettings.ts
+   sigma 4.0.6  config keyboard/playwright.config.ts  specs: keyboard/ws4bspeed-smallnode.spec.ts  workers 1  env: WS4B_ZOOM=3 WS4B_SPEED_EDITS=expose+pick4
+   start 07:04:59, load 6.24 7.70 7.88; test processes by folder:  1 away-ws4b-speed; 10 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 729%; ospreyflow_build 20%; ; claude sessions: 2
+time="2026-11-27T07:04:59Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T07:04:59Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+probe smallnode: zoom 3; pickingDownSizingRatio4, devicePixelRatio 1; nodes by drawn radius [["n0",1.73],["n1",1.73],["n2",1.73],["n3",1.73],["n4",1.73],["n5",1.73]]
+probe smallnode: the smallest drawn node n0, radius 1.73 px, at {"x":549.4554251432419,"y":373.3333367769784}
+probe smallnode:   0.00 px: hovered 8/8, Sigma picked the click 8/8, chosen 8/8 (by the canvas's reach 0)
+probe smallnode:   0.43 px: hovered 8/8, Sigma picked the click 8/8, chosen 8/8 (by the canvas's reach 0)
+probe smallnode:   0.87 px: hovered 8/8, Sigma picked the click 8/8, chosen 8/8 (by the canvas's reach 0)
+probe smallnode:   1.30 px: hovered 8/8, Sigma picked the click 8/8, chosen 8/8 (by the canvas's reach 0)
+probe smallnode:   0.73 px: hovered 8/8, Sigma picked the click 8/8, chosen 8/8 (by the canvas's reach 0)
+probe smallnode:   1.73 px: hovered 6/8, Sigma picked the click 6/8, chosen 7/8 (by the canvas's reach 1)
+probe smallnode:   2.73 px: hovered 1/8, Sigma picked the click 1/8, chosen 5/8 (by the canvas's reach 4)
+probe smallnode:   3.73 px: hovered 0/8, Sigma picked the click 0/8, chosen 5/8 (by the canvas's reach 5)
+probe smallnode:   5.73 px: hovered 0/8, Sigma picked the click 0/8, chosen 7/8 (by the canvas's reach 7)
+probe smallnode: the camera after each offset {"x":0.5,"y":0.5,"ratio":3} {"x":0.5,"y":0.5,"ratio":3} {"x":0.5,"y":0.5,"ratio":3} {"x":0.5,"y":0.5,"ratio":3} {"x":0.5,"y":0.5,"ratio":3} {"x":0.5,"y":0.5,"ratio":3} {"x":0.5,"y":0.5,"ratio":3} {"x":0.5,"y":0.5,"ratio":3} {"x":0.5,"y":0.5,"ratio":3}
+  ✓  1 keyboard/ws4bspeed-smallnode.spec.ts:15:1 › probe: hover and click on the smallest drawn node (1.7m)
+
+  1 passed (1.7m)
+time="2026-11-27T07:06:44Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+   [during 07:05:29] load 6.87 7.69 7.87; test processes by folder:  19 away-ws4b-speed; 10 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): 10001 95%; osprey-early 738%; ospreyflow_build 154%; ; claude sessions: 2
+   [during 07:05:59] load 7.61 7.77 7.89; test processes by folder:  19 away-ws4b-speed; 10 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 728%; ospreyflow_build 39%; ; claude sessions: 2
+   [during 07:06:29] load 7.80 7.81 7.90; test processes by folder:  19 away-ws4b-speed; 10 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 756%; ospreyflow_build 133%; ; claude sessions: 2
+exit 0 end 07:06:44, load 8.25 7.90 7.93; test processes by folder:  1 away-ws4b-speed; 9 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 737%; ospreyflow_build 105%; ; claude sessions: 2
+probe_run: edits ['expose', 'pick4']; probes ['ws4bspeed-smallnode.spec.ts']; removed and restored by md5: True

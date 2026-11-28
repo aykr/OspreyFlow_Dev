@@ -1,0 +1,13 @@
+no-initial-picking [keyboard]: RED; red cases: ["✘  2 keyboard/canvas-link-picking.spec.ts:35:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › picks no link zoomed out, and every link from the neighbourhood band in (26.3s)", "✘  3 keyboard/canvas-link-picking.spec.ts:50:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › a link chosen zoomed out is drawn by itself, and Sigma picks links while it is, and not once it is let go (26.2s)"]
+no-initial-picking: OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx restored by md5: True
+no-picking-sync [keyboard]: RED; red cases: ["✘  2 keyboard/canvas-link-picking.spec.ts:35:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › picks no link zoomed out, and every link from the neighbourhood band in (25.7s)", "✘  3 keyboard/canvas-link-picking.spec.ts:50:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › a link chosen zoomed out is drawn by itself, and Sigma picks links while it is, and not once it is let go (25.8s)"]
+no-picking-sync: OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx restored by md5: True
+alone-ignored [keyboard]: RED; red cases: ["✘  3 keyboard/canvas-link-picking.spec.ts:50:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › a link chosen zoomed out is drawn by itself, and Sigma picks links while it is, and not once it is let go (25.6s)"]
+alone-ignored: OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx restored by md5: True
+no-endpoint-wiring [keyboard]: green (not caught); red cases: none
+no-endpoint-wiring: OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx restored by md5: True
+stop-nodes-only [keyboard]: RED; red cases: ["✘  2 keyboard/canvas-reducer-passes.spec.ts:77:1 › a pan re-runs the reducers in Sigma's refresh on letting go and once when the camera stops, not at its start and end (8.3s)"]
+stop-nodes-only [unit]: RED; red cases: ['× refreshes every node and link once, without re-indexing, when the camera has been still 10ms']
+stop-nodes-only: OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts restored by md5: True
+endpoints-unbatched [unit]: RED; red cases: ["× refreshes many links' ends once each, in one refresh, leaving out a node gone meanwhile 11ms"]
+endpoints-unbatched: OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts restored by md5: True

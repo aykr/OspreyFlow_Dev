@@ -1,0 +1,79 @@
+== plant-review-stop-nodes-only-unit at 994c82d7b, 12 changed tracked files: OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/plant.py OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/probe_run.py OspreyFlow_Core/apps/workspace/keyboard/canvas-link-picking.spec.ts OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts OspreyFlow_Core/apps/workspace/keyboard/harness.tsx OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx OspreyFlow_Core/apps/workspace/src/canvas/cameraMoves.test.ts OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.test.ts OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.ts OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.test.ts OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts 
+   start 07:53:43, load 16.79 14.73 13.36; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1217%; ospreyflow_build 104%; ; claude sessions: 2
+   command: npx vitest run src/canvas/reducerDependency.test.ts src/canvas/cameraMoves.test.ts
+time="2026-11-27T07:53:43Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T07:53:43Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "./src/testing/slowestReporter" without a file extension (vitest.config.ts:4:29). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace
+
+ ✓ src/canvas/reducerDependency.test.ts (6 tests) 11ms
+ ❯ src/canvas/cameraMoves.test.ts (6 tests | 1 failed) 20ms
+   ✓ redrawWhenCameraStops (1)
+     ✓ draws the canvas again after the move has finished, and not before 4ms
+   ✓ redrawOnBandChange (1)
+     ✓ draws again when the zoom crosses into another band, and not while it stays in one 1ms
+   ❯ refreshNodesWhenCameraStops (4)
+     × refreshes every node and link once, without re-indexing, when the camera has been still 10ms
+     ✓ waits while an animation runs or Sigma's graph state is not idle (a pan held still, a drag) 1ms
+     ✓ falls back to Sigma's own full refresh if it refuses the nodes without re-indexing 1ms
+     ✓ stops listening when detached 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/canvas/cameraMoves.test.ts > refreshNodesWhenCameraStops > refreshes every node and link once, without re-indexing, when the camera has been still
+AssertionError: expected [ { partialGraph: { …(1) }, …(2) } ] to deeply equal [ { partialGraph: { …(2) }, …(2) } ]
+
+- Expected
++ Received
+
+@@ -1,12 +1,8 @@
+  [
+    {
+      "partialGraph": {
+-       "edges": [
+-         "ab",
+-         "bc",
+-       ],
+        "nodes": [
+          "a",
+          "b",
+          "c",
+        ],
+
+ ❯ src/canvas/cameraMoves.test.ts:90:21
+     88|     expect(f.asked).toEqual([]); // nothing while it moves
+     89|     f.elapse();
+     90|     expect(f.asked).toEqual([
+       |                     ^
+     91|       { partialGraph: { nodes: ["a", "b", "c"], edges: ["ab", "bc"] },…
+     92|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 11 passed (12)
+   Start at  07:53:44
+   Duration  539ms (transform 49%, import 37%, tests 7%, setup 3%, worker 3%)
+
+
+Slowest 12 tests:
+    10 ms  src/canvas/cameraMoves.test.ts > refreshNodesWhenCameraStops > refreshes every node and link once, without re-indexing, when the camera has been still
+     4 ms  src/canvas/cameraMoves.test.ts > redrawWhenCameraStops > draws the canvas again after the move has finished, and not before
+     3 ms  src/canvas/reducerDependency.test.ts > refreshEndpoints > refreshes many links' ends once each, in one refresh, leaving out a node gone meanwhile
+     3 ms  src/canvas/reducerDependency.test.ts > declareReducersItemState > declares both reducers as reading item state where Sigma forced graph state
+     1 ms  src/canvas/cameraMoves.test.ts > refreshNodesWhenCameraStops > waits while an animation runs or Sigma's graph state is not idle (a pan held still, a drag)
+     1 ms  src/canvas/cameraMoves.test.ts > redrawOnBandChange > draws again when the zoom crosses into another band, and not while it stays in one
+     1 ms  src/canvas/reducerDependency.test.ts > refreshEndpoints > does nothing while there is no renderer
+     1 ms  src/canvas/reducerDependency.test.ts > refreshEndpoints > refreshes an added or dropped link's two ends at the next frame, as Sigma's markNodesDirty does under graph state
+     1 ms  src/canvas/cameraMoves.test.ts > refreshNodesWhenCameraStops > falls back to Sigma's own full refresh if it refuses the nodes without re-indexing
+     1 ms  src/canvas/cameraMoves.test.ts > refreshNodesWhenCameraStops > stops listening when detached
+     1 ms  src/canvas/reducerDependency.test.ts > declareReducersItemState > leaves a Sigma whose fields have moved as it is, and says so
+     0 ms  src/canvas/reducerDependency.test.ts > declareReducersItemState > changes neither when only one is graph state (declares nothing less than Sigma found)
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.CRzlJp/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.CRzlJp/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.CRzlJp/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.CRzlJp/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.CRzlJp/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 sh -c cd apps/workspace && npx vitest run src/canvas/reducerDependency.test.ts src/canvas/cameraMoves.test.ts] exited: exit status 1
+time="2026-11-27T07:53:44Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 07:53:44, load 17.05 14.82 13.39; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1340%; ; claude sessions: 2

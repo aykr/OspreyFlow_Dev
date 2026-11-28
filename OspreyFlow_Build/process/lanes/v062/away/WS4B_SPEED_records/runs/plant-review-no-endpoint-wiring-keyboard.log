@@ -1,0 +1,28 @@
+== plant-review-no-endpoint-wiring-keyboard: repo /home/ospreyflow_build/away-ws4b-speed, 994c82d7b on away/WS4b-speed, 12 changed tracked files
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/plant.py
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/probe_run.py
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/canvas-link-picking.spec.ts
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/harness.tsx
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/cameraMoves.test.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.test.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.test.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts
+   changed:  M OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts
+   sigma 4.0.6  config keyboard/playwright.config.ts  specs: keyboard/canvas-link-picking.spec.ts  workers 1  env: none
+   start 07:52:50, load 15.78 14.27 13.14; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1225%; ; claude sessions: 2
+time="2026-11-27T07:52:50Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T07:52:50Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 4 tests using 1 worker
+
+  ✓  1 keyboard/canvas-link-picking.spec.ts:9:1 › on a small view the renderer picks links at every zoom band, as before (2.2s)
+  ✓  2 keyboard/canvas-link-picking.spec.ts:35:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › picks no link zoomed out, and every link from the neighbourhood band in (7.9s)
+  ✓  3 keyboard/canvas-link-picking.spec.ts:50:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › a link chosen zoomed out is drawn by itself, and Sigma picks links while it is, and not once it is let go (7.4s)
+  ✓  4 keyboard/canvas-link-picking.spec.ts:64:3 › a view past ADR-119's size (`?fixture=large`, 10,511 links) › a node's label follows its degree when a link goes, with the camera still (Sigma marks ends only under graph state) (7.6s)
+
+  4 passed (27.0s)
+time="2026-11-27T07:53:19Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 07:53:19, load 15.98 14.44 13.24; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1241%; ; claude sessions: 2
