@@ -248,4 +248,29 @@ test.describe("the boards page with scripts", () => {
       await expect(page.getByText("Nothing drawn here looks like a loaded item.")).toBeVisible();
     }, DRAWS);
   });
+
+  // Slice GG4f2 (scenario BD74; rule 13): a picture uploaded by keyboard alone. The file chooser is the platform's own window, so the
+  // test gives the focused file field its file as that window would; every other step is a key.
+  test("BK12: a picture is uploaded by keyboard: Picture, the marking by Space, the note typed, the file given, Enter, and the board shows it", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, QUAY_PATH);
+      await tabTo(page, page.getByRole("link", { name: "Picture Tall man" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("A picture of Tall man");
+      await tabTo(page, page.getByRole("radio", { name: "OFFICIAL" }).first());
+      await page.keyboard.press("Space");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("textbox", { name: "Source note" })).toBeFocused();
+      await page.keyboard.type("Taken at the quay");
+      await page.keyboard.press("Tab");
+      const file = page.locator("#picture-file");
+      await expect(file).toBeFocused();
+      await file.setInputFiles({ name: "harbour.png", mimeType: "image/png", buffer: Buffer.from("89504e470d0a1a0a", "hex") });
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Upload the picture" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Picture added to Tall man.");
+      await expect(page.getByRole("img", { name: "Picture of Tall man" })).toHaveCount(1);
+    }, DRAWS);
+  });
 });

@@ -114,4 +114,19 @@ test.describe("the boards page with scripts switched off", () => {
       await expect(page.getByRole("alert")).toContainText("Kept apart: Tall man and Tom Mann are not the same.");
     }, DRAWS);
   });
+
+  test("BO6: a picture is uploaded by its multipart form with no script (slice GG4f2, BD74)", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, `${QUAY_PATH}&picture=i-k-tall`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("A picture of Tall man");
+      await page.getByRole("radio", { name: "OFFICIAL" }).first().focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("textbox", { name: "Source note" }).focus();
+      await page.keyboard.type("Taken at the quay");
+      await page.locator("#picture-file").setInputFiles({ name: "harbour.png", mimeType: "image/png", buffer: Buffer.from("89504e470d0a1a0a", "hex") });
+      await page.getByRole("button", { name: "Upload the picture" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Picture added to Tall man.");
+    }, DRAWS);
+  });
 });
