@@ -367,7 +367,8 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     const me = (await ask("/v1/me")) as Record<string, unknown>;
     const page = async (m: unknown, ws: unknown, who: unknown): Promise<string> => {
       const f = await world({ matches_answer: { status: 200, body: m }, watches_answer: { status: 200, body: ws }, me_answer: { status: 200, body: who } });
-      return mainOf((await getAs(f, boardOf())).text);
+      // Each page is a session of its own: its forms' anti-forgery token is set aside, and nothing else.
+      return mainOf((await getAs(f, boardOf())).text).replace(/name="_csrf" value="[^"]*"/g, 'name="_csrf" value="T"');
     };
     const real = await page(matches, watches, me);
     const OTHER: Record<string, Record<string, unknown>> = {
@@ -377,7 +378,10 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
       MeResponse: { id: BLAKE, clearance: "SECRET", org_unit: "other-unit", roles: ["admin"], receivable_handling_codes: ["H9"] },
     };
     const found: string[] = [];
-    for (const [model, { drawn, checked, left }] of Object.entries(MATCH_CENSUS)) {
+    for (const [model, lists] of Object.entries(MATCH_CENSUS)) {
+      const drawn: readonly string[] = lists.drawn;
+      const checked: readonly string[] = lists.checked;
+      const left: readonly string[] = lists.left;
       for (const field of [...drawn, ...checked, ...left]) {
         const value = (OTHER[model] as Record<string, unknown>)[field];
         const m = structuredClone(matches);

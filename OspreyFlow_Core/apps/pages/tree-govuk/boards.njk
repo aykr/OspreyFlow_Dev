@@ -145,6 +145,7 @@
 {% for r in view.drawn %}<tr><th scope="row">{{ r.label }}<p>{{ words.drawnNote }}</p></th>{% for cell in r.cells %}<td>{{ cell }}</td>{% endfor %}</tr>
 {% endfor %}</tbody>
 </table>
+{% if view.watchesUnread %}<p>{{ words.watchesUnread }}</p>{% endif %}
 {% else %}
 <p>{{ words.nothingDrawn }}</p>
 {% endif %}
@@ -179,6 +180,16 @@
 <p>{{ words.noLinks }}</p>
 {% endif %}
 {% endif %}
+<h2>{{ words.matchesTitle }}</h2>
+{% if matchesUnread %}<p>{{ words.matchesUnread }}</p>
+{% elif matches.suggestions.length %}
+<ul class="govuk-list">
+{% for m in matches.suggestions %}<li class="board-match"><p>{{ m.says }} <strong class="govuk-tag govuk-tag--grey">{{ words.suggested }}</strong></p>{% if m.same %}<p><a href="{{ m.same }}">{{ m.sameWords }}</a></p><p><a href="{{ m.different }}">{{ m.differentWords }}</a></p>{% endif %}</li>
+{% endfor %}</ul>
+{% else %}<p>{{ words.noneAlike }}</p>
+{% endif %}
+{% if matches and matches.more %}<p>{{ words.moreAlike }}</p>{% endif %}
+<p>{{ words.doesNothing }}</p>
 {% if view.draw %}
 <h2>{{ words.drawTitle }}</h2>
 <ul class="govuk-list">
@@ -258,6 +269,20 @@
 <input type="hidden" name="action" value="withdraw">
 <input type="hidden" name="item" value="{{ view.item }}">
 <button type="submit" class="btn" id="withdraw-it">{{ words.withdrawButton }}</button>
+</form>
+<p><a href="{{ view.here }}">{{ words.toBoard }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "decide" %}
+{% if view.errors.length %}{{ errorSummary(view.errors, words) }}{% endif %}
+<h1>{{ view.title }}</h1>
+<p>{{ view.says }}</p>
+<form method="post" action="{{ view.here }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="decide-match">
+<input type="hidden" name="drawn" value="{{ view.drawn }}">
+<input type="hidden" name="loaded" value="{{ view.loaded }}">
+<input type="hidden" name="same" value="{{ view.same }}">
+<button type="submit" class="btn" id="decide-it">{{ view.button }}</button>
 </form>
 <p><a href="{{ view.here }}">{{ words.toBoard }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>

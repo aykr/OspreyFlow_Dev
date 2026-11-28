@@ -16,6 +16,8 @@
  *
  * Drawing on a board, its pages and its four writes (adding an item, drawing a link, changing and withdrawing an item), is `boardsDraw.ts`'s
  * (slice GG4d): the same page and the same address, with one value more (`&add=`, `&change=`, `&withdraw=`) or an `action` of its own.
+ * The board's drawn watches and its matches, decided by form, are `boardsMatches.ts`'s (slice GG4f1): a board itself then reads its
+ * matches, the case's drawn watches and `/v1/me` once each, after the board, and a part that cannot be read says so.
  *
  * One page with the case and the board in its query, under the cases page and in the query form it uses, not
  * `/cases/{case_id}/boards/{board_id}`: a page's path is a plain path and one page is one row in a tree (`pages.ts`, decision 6).
@@ -56,11 +58,12 @@ import type { Request, Response } from "express";
 import { SessionEnded } from "./accessToken.js";
 import { DRAW_ACTIONS, drawGet, drawPost, drawingAsked } from "./boardsDraw.js";
 import type { DrawContext } from "./boardsDraw.js";
+import { decideGet, decidePost, decidingAsked } from "./boardsMatches.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { BOARDS_WORDS, boardHref, boardView, boardsHref, limitView, listView, madeBoardId, mayMakeBoards, nameFits, refusesTheName } from "./views/boardsWords.js";
+import { BOARDS_WORDS, boardHref, boardView, boardsHref, limitView, listView, madeBoardId, matchesView, mayMakeBoards, meIdOf, nameFits, refusesTheName, watchesOf, withWatches } from "./views/boardsWords.js";
 import type { BoardView } from "./views/boardsWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
@@ -172,6 +175,9 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   // A drawing page (slice GG4d) is a board's, and one at a time.
   const drawing = oneBoard ? drawingAsked(req.query) : ["add", "type", "change", "withdraw"].some((key) => req.query[key] !== undefined) ? undefined : null;
   if (drawing === undefined) return notFound(res);
+  // A decision's page (slice GG4f1), one page value at a time.
+  const deciding = oneBoard ? decidingAsked(req.query) : ["decide", "drawn", "loaded"].some((key) => req.query[key] !== undefined) ? undefined : null;
+  if (deciding === undefined || (deciding !== null && (drawing !== null || asked !== undefined))) return notFound(res);
   const { back, unreadable, ended } = answers(res, oneBoard ? BOARDS_WORDS.about : BOARDS_WORDS.listTitle, caseId, oneBoard);
   const conduit = await conduitAs(req, unreadable);
   if (conduit === undefined) return;
@@ -198,6 +204,7 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   const view = await readBoard(conduit, res, caseId, boardId as string, unreadable, ended);
   if (view === undefined) return;
   if (drawing !== null) return drawGet(drawContext(req, res, conduit, caseId, boardId as string, unreadable, ended), view, drawing);
+  if (deciding !== null) return decideGet(drawContext(req, res, conduit, caseId, boardId as string, unreadable, ended), view, deciding);
   if (asked === "confirm") {
     // A delete is offered to whoever may draw on the board, and its page to no one else.
     if (view.own === undefined) return notFound(res);
@@ -208,7 +215,16 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   const said = req.session.boardSaid;
   const saying = said !== undefined && said.board === `${caseId}\n${boardId as string}` ? said.words : undefined;
   if (saying !== undefined) delete req.session.boardSaid;
-  res.render("boards", context(view.name, { ...view, ...back }, { said: saying }));
+  // Its matches, the case's drawn watches and the person's own id (slice GG4f1), once each, in that order. A part that cannot be read says
+  // so and the rest of the board is drawn (rule 2: never a part drawn as empty); an ended session ends the page.
+  const matchesRead = await ask(conduit, { path: v1("investigations", caseId, "boards", boardId as string, "matches") });
+  const watchesRead = await ask(conduit, { path: v1("investigations", caseId, "drawn-watches") });
+  const meRead = await ask(conduit, { path: v1("me") });
+  if ([matchesRead, watchesRead, meRead].some((r) => r?.status === 401)) return ended();
+  const matches = matchesRead?.status === 200 ? matchesView(caseId, boardId as string, matchesRead.json, view) : undefined;
+  const watches = watchesRead?.status === 200 ? watchesOf(watchesRead.json) : undefined;
+  const me = meRead?.status === 200 ? meIdOf(meRead.json) : undefined;
+  res.render("boards", context(view.name, { ...withWatches(view, watches, me), ...back }, { said: saying, matches, matchesUnread: matches === undefined }));
 }
 
 /** A field of the posted form, when it was sent once. */
@@ -230,6 +246,14 @@ async function boardsPost(req: Request, res: Response): Promise<void> {
     const conduit = await conduitAs(req, unreadable);
     if (conduit === undefined) return;
     return drawPost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended), action);
+  }
+  // A decision of *Looks like a loaded item* (slice GG4f1): the board's own address and no other.
+  if (action === "decide-match") {
+    if (!plain(boardId) || Object.keys(req.query).some((key) => key !== "case" && key !== "board")) return notFound(res);
+    const { unreadable, ended } = answers(res, BOARDS_WORDS.about, caseId, true);
+    const conduit = await conduitAs(req, unreadable);
+    if (conduit === undefined) return;
+    return decidePost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended));
   }
   // A new board is posted to the list's address; a share or a delete to the board's own. Anything else is no write of this page.
   const making = action === "make" && boardId === undefined;

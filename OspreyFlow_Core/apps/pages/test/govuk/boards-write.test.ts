@@ -456,7 +456,8 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     expect(form?.hidden).toEqual({ _csrf: w.csrf, action: "share" });
     expect(form?.inner).toMatch(new RegExp(`<button type="submit"[^>]*>\\s*${SHARE}\\s*</button>`));
     expect(mainText(before.text)).toContain(NOT_UNDONE);
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}/b-quay`]);
+    // The board, then (since GG4f1) its matches, the case's drawn watches and the person's own id.
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}/b-quay`, `GET ${base()}/b-quay/matches`, `GET /v1/investigations/${CASE}/drawn-watches`, "GET /v1/me"]);
     w.conduit.calls.splice(0);
     const res = await share(w, "b-quay");
     expect(redirectProblems(res, boardOfPath("b-quay"))).toEqual([]);

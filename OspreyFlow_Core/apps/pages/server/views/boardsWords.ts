@@ -56,7 +56,7 @@ export const BOARDS_WORDS = {
   sharedLabel: "Shared",
   made: "Made",
   drawnCaption: "Drawn items on this board",
-  drawnColumns: ["Item", "Type", "Marking", "Grading"],
+  drawnColumns: ["Item", "Type", "Marking", "Grading", "Watched"],
   drawnNote: "Drawn, not loaded",
   loadedCaption: "Loaded items on this board",
   loadedColumns: ["Item", "Type", "Marking"],
@@ -189,6 +189,34 @@ export const BOARDS_WORDS = {
     drawing_merged: "This drawing has been merged into a dataset: it is kept read-only",
   } as Readonly<Record<string, string>>,
   refusedOther: "The board could not take that. Nothing was changed.",
+  // The drawn watches and the matches (slice GG4f1; the owner's standing (a) on GG4f1's draft). The panel's words are the React editor's
+  // (`BoardEditor.tsx`: "looks like", "Same:", "Not the same:", "More looked alike…", "Nothing drawn here…", "A suggestion does nothing…").
+  watchedYours: "Yes: you are alerted when a load looks like it",
+  watchedYes: "Yes",
+  watchesUnread: "Whether items are watched could not be read just now.",
+  matchesTitle: "Looks like a loaded item",
+  looksLike: (drawn: string, loaded: string, why: string, score: number): string => `${drawn} looks like ${loaded} (${why}, ${Math.round(score * 100)}%)`,
+  suggested: "Suggested, not confirmed",
+  sameLink: (drawn: string, loaded: string): string => `Same: ${drawn} is ${loaded}`,
+  differentLink: (drawn: string, loaded: string): string => `Not the same: ${drawn} and ${loaded}`,
+  moreAlike: "More looked alike than are shown here.",
+  noneAlike: "Nothing drawn here looks like a loaded item.",
+  doesNothing: "A suggestion does nothing by itself. Same keeps a link in this case; nothing is merged.",
+  matchesUnread: "The suggestions could not be read just now.",
+  sameTitle: (drawn: string, loaded: string): string => `${drawn} is ${loaded}?`,
+  differentTitle: (drawn: string, loaded: string): string => `${drawn} and ${loaded} are not the same?`,
+  sameSays: (drawn: string, loaded: string): string => `${drawn} is ${loaded}: this keeps a link in this case. Nothing is merged and neither item is changed. It cannot be undone here; withdrawing the drawn item takes it with it.`,
+  differentSays: (drawn: string, loaded: string): string => `${drawn} and ${loaded} are not the same: this keeps that in this case. Nothing is merged and neither item is changed. It cannot be undone here; withdrawing the drawn item takes it with it.`,
+  sameButton: "Yes, they are the same",
+  differentButton: "Yes, keep them apart",
+  keptSame: (drawn: string, loaded: string): string => `Kept: ${drawn} is ${loaded}. Nothing is merged.`,
+  keptApart: (drawn: string, loaded: string): string => `Kept apart: ${drawn} and ${loaded} are not the same.`,
+  // A decision's marking refused (question 10 (a)): no marking named, the deployment's highest least of all (the GG4f3 Q8b ruling).
+  decisionRefusals: {
+    above_your_clearance: "These two together are marked higher than you may mark a link",
+    above_the_ceiling: "These two together are marked higher than this case may hold",
+    above_the_deployments_highest_marking: "These two together are marked above the highest marking this deployment holds",
+  } as Readonly<Record<string, string>>,
 } as const;
 
 
@@ -450,6 +478,8 @@ export function listView(caseId: string, body: unknown): ListView | undefined {
 /** A row of the drawn table or the links table: its row header, then its other cells in the order of the table's columns
  * (`BOARDS_WORDS.drawnColumns`, `linkColumns`). What a row holds is decided here alone; the template writes each cell it is given. */
 export interface DrawnRow {
+  /** The element's id, which the page never writes: the Watched column is matched on it (slice GG4f1). */
+  id: string;
   label: string;
   cells: string[];
 }
@@ -481,6 +511,10 @@ export interface BoardView {
   own: { here: string; confirm: string; share: boolean } | undefined;
   /** What may be drawn on it, when the route says the reader may draw on it (`may_draw`); otherwise `undefined` (slice GG4d). */
   draw: DrawView | undefined;
+  /** Each drawn item the board shows, by its id, with its label: what a suggestion's drawn end is called (slice GG4f1). */
+  labels: Record<string, string>;
+  /** Set when the Watched column could not be filled (slice GG4f1). */
+  watchesUnread?: boolean;
 }
 
 /** A grade's parts, each the values the deployment's scheme allows (`grading_grades`), or `undefined` when the route sent none it can read. */
@@ -620,11 +654,12 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
       .filter((node) => drawnIds.has(node.id))
       .map((node) => {
         const d = node.drawn as Assertion;
-        return { label: d.label, cells: [node.type, node.marking, gradeSaid(d.grading)] };
+        return { id: node.id, label: d.label, cells: [node.type, node.marking, gradeSaid(d.grading)] };
       }),
     loaded: nodesRead.filter((node) => !drawnIds.has(node.id)).map((node) => ({ label: itemLabel(node), type: node.type, marking: node.marking })),
     links,
     own: may_draw ? { here: boardHref(caseId, boardId), confirm: confirmHref(caseId, boardId), share: !read.shared } : undefined,
+    labels: Object.fromEntries(nodesRead.flatMap((node) => (node.drawn === undefined ? [] : [[node.id, node.drawn.label]]))),
     // The reader's own items by the React editor's rule (`BoardEditor.tsx`, `isMine`): drawn, named in `items`, asserted by the board's creator,
     // on a board the reader may draw on (its creator). Two ids the route sent are compared; neither is written on the page.
     draw: may_draw
@@ -694,4 +729,100 @@ export function limitView(body: unknown): LimitView | undefined {
     says: BOARDS_WORDS.tooLarge(would_be, BOARDS_WORDS.kinds[cap_kind as (typeof CAP_KINDS)[number]], cap),
     options: (options as Option[]).map((option) => BOARDS_WORDS.optionWords[option]),
   };
+}
+
+// ------------------------------------------------------------------------------------------------ the watches and the matches (slice GG4f1)
+
+/** The matches' census (slice GG4f1): `MatchSuggestions`, `MatchSuggestion` and `DrawnWatch` (`packages/schemas/boards.py`) and the
+ * person's own principal (`MeResponse`, `packages/schemas/rights.py`). Scenario BD's census sentences name the same, and
+ * `test/govuk/boards-matches.test.ts` BD59 changes each field in turn. */
+export const MATCH_CENSUS = {
+  MatchSuggestions: { drawn: ["suggestions", "more"], checked: [], left: [] },
+  MatchSuggestion: { drawn: ["drawn", "loaded", "score", "why"], checked: ["state"], left: [] },
+  DrawnWatch: { drawn: ["element_id", "owner"], checked: ["kind"], left: ["id", "item_id", "case_id", "dataset_id", "created_at", "ended_at"] },
+  MeResponse: { drawn: ["id"], checked: [], left: ["clearance", "org_unit", "roles", "receivable_handling_codes"] },
+} as const;
+
+/** One suggestion as the page says it, with its decisions' addresses when the reader may draw on the board. */
+export interface SuggestionView {
+  says: string;
+  drawnLabel: string;
+  loadedLabel: string;
+  same: string | undefined;
+  different: string | undefined;
+  sameWords: string;
+  differentWords: string;
+  drawnId: string;
+  loadedId: string;
+}
+
+export interface MatchesView {
+  suggestions: SuggestionView[];
+  more: boolean;
+}
+
+export const decideHref = (caseId: string, boardId: string, same: boolean, drawn: string, loaded: string): string =>
+  `${boardHref(caseId, boardId)}&decide=${same ? "same" : "different"}&drawn=${encodeURIComponent(drawn)}&loaded=${encodeURIComponent(loaded)}`;
+
+/** The route's `MatchSuggestions` as the page says them, or `undefined` when the body is not that answer, a suggestion's `state` is not
+ * `inferred`, or its drawn item is not one the board shows (said as the part's could-not-be-read sentence, never as an empty list). */
+export function matchesView(caseId: string, boardId: string, body: unknown, board: BoardView): MatchesView | undefined {
+  if (!isObject(body) || !Array.isArray(body["suggestions"]) || typeof body["more"] !== "boolean") return undefined;
+  const out: SuggestionView[] = [];
+  for (const row of body["suggestions"] as unknown[]) {
+    if (!isObject(row)) return undefined;
+    const { drawn, loaded, score, why, state } = row;
+    if (!isFilled(drawn) || !isNumber(score) || score < 0 || score > 1 || !isFilled(why) || state !== "inferred") return undefined;
+    const node = nodeOf(loaded);
+    const drawnLabel = board.labels[drawn];
+    if (node === undefined || node.drawn !== undefined || drawnLabel === undefined) return undefined;
+    const loadedLabel = itemLabel(node);
+    const mayDecide = board.draw !== undefined;
+    out.push({
+      says: BOARDS_WORDS.looksLike(drawnLabel, loadedLabel, why, score),
+      drawnLabel,
+      loadedLabel,
+      same: mayDecide ? decideHref(caseId, boardId, true, drawn, node.id) : undefined,
+      different: mayDecide ? decideHref(caseId, boardId, false, drawn, node.id) : undefined,
+      sameWords: BOARDS_WORDS.sameLink(drawnLabel, loadedLabel),
+      differentWords: BOARDS_WORDS.differentLink(drawnLabel, loadedLabel),
+      drawnId: drawn,
+      loadedId: node.id,
+    });
+  }
+  return { suggestions: out, more: body["more"] };
+}
+
+/** The case's live drawn watches (`DrawnWatch`), by element id, with each one's owner; `undefined` when the body is not that answer. */
+export function watchesOf(body: unknown): Map<string, string> | undefined {
+  if (!Array.isArray(body)) return undefined;
+  const out = new Map<string, string>();
+  for (const row of body as unknown[]) {
+    if (!isObject(row)) return undefined;
+    const { id, item_id, element_id, case_id, dataset_id, owner, created_at, ended_at, kind } = row;
+    if (!isText(id) || !isText(item_id) || !isFilled(element_id) || !isText(case_id) || !isTextOrNull(dataset_id) || !isFilled(owner)) return undefined;
+    if (!isTime(created_at) || !isTimeOrNull(ended_at) || kind !== "drawn_watch") return undefined;
+    out.set(element_id, owner);
+  }
+  return out;
+}
+
+/** The person's own id from `GET /v1/me` (`MeResponse`), or `undefined` when the body is not that answer. */
+export function meIdOf(body: unknown): string | undefined {
+  if (!isObject(body)) return undefined;
+  const { id, clearance, org_unit, roles, receivable_handling_codes } = body;
+  if (!isFilled(id) || !isText(clearance) || !isText(org_unit) || !isTexts(roles) || !isTexts(receivable_handling_codes)) return undefined;
+  return id;
+}
+
+/** The drawn items table's Watched cell for each drawn row (question 7 (a)): "Yes: you are alerted…" for the watch's own owner, "Yes" for
+ * anyone else, nothing for an item with none; the whole column empty when the watches or the person's id could not be read. */
+export function withWatches(view: BoardView, watches: Map<string, string> | undefined, me: string | undefined): BoardView {
+  const known = watches !== undefined && me !== undefined;
+  const cell = (id: string): string => {
+    if (!known) return "";
+    const owner = watches.get(id);
+    return owner === undefined ? "" : owner === me ? BOARDS_WORDS.watchedYours : BOARDS_WORDS.watchedYes;
+  };
+  return { ...view, watchesUnread: !known, drawn: view.drawn.map((row) => ({ ...row, cells: [...row.cells, cell(row.id)] })) };
 }
