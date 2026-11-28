@@ -3,6 +3,28 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 28 November 2026, about 22:00 UTC: the night, unattended (the owner, in chat; he is away until the morning)
+
+1. **Order:** GR1d's rerun alone, then GG2a alone, then trains of three, SE9k first. **AD1c stays held** for the owner's ruling.
+2. **Reds that are plainly load, not the part's** (as SE9k's stall and GR1d's heartbeat test were), get **one rerun, alone, as a rerun and not a round.** A second red on the same test stops that part only. The conductor carries on with the next verified part and brings it to the owner in the morning as a line problem.
+3. **Builders stay at four.**
+4. **The server:**
+   - The Cases stream starts by itself when GR1d is on origin/main, and the Sigma spine when GG2a is (waiting loops on the build account). The conductor need not say "server ready".
+   - **Two more build streams started at about 21:45 UTC:**
+     - **admin** (`away/F2`, AD3c, AD3l, AD3m, AD3n, AD3o, AD3d, AD3e1, AD3e2);
+     - **studio2** (`away/IS5b1`, IS5b2, CK1, IS5e1).
+   - **On the owner's word:** AD3c merges `away/F1`, and studio2 builds on `away/IS2d`. The conductor says so when it cuts their rows.
+5. **The owed live tests:** 70 is on main (`b9ccda3`). The conductor runs `owed.py pay` and `owed.py live` as `COMMANDS_70.md` says, when doing so does not delay a merge.
+6. **`gate_on_build` stays off.** The conductor does not turn it on. The first by-hand proof on the server did not match the Mac's; the demo-server session is working on the causes.
+7. **Hand-back 67 is not applied, and the conductor does not apply it.** It goes in the next gap, by the owner.
+8. **Pushes:** `push-pending` when CI allows.
+9. **Questions:** the conductor answers the non-owner kinds as recommended and carries on. **The owner's kinds stop only that part and wait for the morning batch:** security, keys or credentials, decision records, widening a permission, client-facing scope, and anything removing what the client page or an ADR requires.
+10. **One table for the morning:**
+    - what merged;
+    - what was refused, and why;
+    - what is waiting for the owner;
+    - what the conductor found about the `merge_slice.py` that 67 saw at 21:51.
+
 ## 28 November 2026, about 20:25 UTC: tonight's gap, four applies (the owner, in chat; replaces the gap rules of about 17:30)
 
 1. **The gap covers four applies, in this order, all by the owner in the Mac terminal:**
