@@ -19,7 +19,20 @@
  *    body missing a required field is 422 `{"detail": [{"type": "missing", "loc": ["body", <field>], "msg": "Field required", ...}]}`.
  *    A write that would succeed is NOT modelled (the page of this slice never writes): the fixture says so with a 500 and the call is
  *    recorded, so that a later write slice has to teach it the real 201 and its refusals, and cannot lean on a made-up answer.
- * What it sends, as the route's models do: `PersonAccount` for each person, and `RolesCatalogue` (`built_in`, `custom`) for the roles.
+ * What it sends, as the route's models do: `PersonAccount` for each person, and `RolesCatalogue` (`built_in`, `custom`) for the roles,
+ * each built-in role with its rights (`list_roles_route` always sends them: the invite form's offer reads them).
+ *
+ * Slice AD3d taught it the invite and the reads its form is drawn from:
+ *  - `GET /v1/me` (`MeResponse`: the reader's own clearance, unit, roles and codes) and `GET /v1/handling-scheme` take the principal
+ *    alone; `GET /v1/admin/sign-in` (`SignInKind`) is behind `manage_people`;
+ *  - `POST /v1/admin/people` (`InviteInput`, which does NOT forbid an unknown field: pydantic's default ignores it, so a test that a form
+ *    field is not passed on reads the call's body, not a refusal), checked in the route's order: the right; the body (`clearance`,
+ *    `org_unit`, `username` required, the sign-in name's and the email's patterns, at most 16 codes and 64 roles), 422 in FastAPI's
+ *    words; `_within_your_reach` (a clearance or code this scheme has not is 422 `not_allowed`; a clearance above the reader's own 403
+ *    `above_your_clearance`; a code the reader does not hold 403 `handling_code_you_do_not_hold`); `_may_give` (a role name not granted
+ *    422 `not_allowed`; an administration right the reader does not hold 409 `beyond_your_rights`); a sign-in name or email already held
+ *    409 `person_exists`; then 201 `SignInDelivery`: `email` when an address was given and the deployment has a mail server, else
+ *    `one_time_code` with a synthetic code, shown once. The person made joins the world, so a second invite of the same name is refused.
  * A test can make it fail (`people`, `roles`) to show what the page does with a Conduit that does.
  */
 import { createServer } from "node:http";
@@ -30,6 +43,11 @@ export interface Reader {
   /** The bearer this person's sessions carry. */
   token: string;
   rights: string[];
+  /** Their own clearance and handling codes (`GET /v1/me`); OFFICIAL-SENSITIVE and OPEN when not given. */
+  clearance?: string;
+  codes?: string[];
+  /** Their roles, as `GET /v1/me` names them. */
+  roles?: string[];
 }
 
 export interface Account {
@@ -77,6 +95,14 @@ export interface AdminConduitOptions {
   roles_answer?: Canned;
   /** The roles route gives no answer: the connection is cut after the person is known and the right is held (the people route answers). */
   roles_no_answer?: boolean;
+  /** How people sign in here (`GET /v1/admin/sign-in`): Keycloak by default. */
+  sign_in_kind?: "keycloak" | "entra";
+  /** The deployment has a mail server: an invite with an email address is delivered by email. */
+  mail?: boolean;
+  /** A failing or odd answer for `GET /v1/me`, `GET /v1/handling-scheme` or `GET /v1/admin/sign-in`. */
+  me_answer?: Canned;
+  scheme_answer?: Canned;
+  sign_in_answer?: Canned;
   /** A failing or odd answer for `GET /v1/me/rights`, given to a known reader (slice AD3c). */
   rights_answer?: Canned;
   /** `GET /v1/me/rights` gives no answer: the connection is cut after the person is known. */
@@ -98,6 +124,22 @@ export const BUILT_IN = [
   { id: "rule_author", label: "Rule author" },
   { id: "super_user", label: "Super user" },
 ] as const;
+
+/** Each built-in role's rights, as the catalogue sends them (synthetic, in the real rights' names). */
+export const BUILT_IN_RIGHTS: Record<string, string[]> = {
+  analyst: ["create_case", "read_reports", "record_assessment"],
+  data_engineer: ["add_ingest_files", "edit_pipelines", "run_pipelines"],
+  "osprey-admin": ["administer_system", "manage_people", "read_audit"],
+  reports_viewer: ["read_reports"],
+  rule_author: ["author_rules"],
+  super_user: ["create_case", "add_ingest_files", "author_rules"],
+};
+/** The rights only their holder may give (`schemas.rights.ADMINISTRATION_RIGHTS`). */
+export const ADMINISTRATION = ["administer_system", "manage_people", "manage_dashboards", "operate_schedules", "manage_ontology", "manage_geospatial", "read_audit", "read_export_ledger", "manage_models"];
+/** The synthetic scheme: its classifications, lowest first, and its handling codes. */
+export const SCHEME = { classification: ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"], handling_codes: ["OPEN", "RESTRICTED", "PARTNER"] };
+/** The one-time code the fixture's identity provider makes: synthetic, and shown once by the page. */
+export const ONE_TIME_CODE = "otc-0000-synthetic";
 
 /** The right the three routes ask for, and the refusal's body, as `require_right` words it. */
 export const MANAGE_PEOPLE = "manage_people";
@@ -144,6 +186,16 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
     };
     const path = url.split("?")[0] ?? "";
     const get: Record<string, (reader: Reader) => void> = {
+      "/v1/me": (reader) =>
+        options.me_answer
+          ? send(options.me_answer.status, options.me_answer.body)
+          : send(200, { id: `id-${reader.token.slice(0, 6)}`, clearance: reader.clearance ?? "OFFICIAL-SENSITIVE", org_unit: "unit-north", roles: reader.roles ?? [], receivable_handling_codes: reader.codes ?? ["OPEN"] }),
+      "/v1/handling-scheme": () =>
+        options.scheme_answer
+          ? send(options.scheme_answer.status, options.scheme_answer.body)
+          : send(200, { name: "synthetic-scheme", classification: SCHEME.classification, handling_codes: Object.fromEntries(SCHEME.handling_codes.map((c) => [c, {}])), action_codes: {}, sanitisation_codes: {} }),
+      "/v1/admin/sign-in": () =>
+        options.sign_in_answer ? send(options.sign_in_answer.status, options.sign_in_answer.body) : send(200, { kind: options.sign_in_kind ?? "keycloak", administrator_sets: [] }),
       "/v1/me/rights": (reader) =>
         options.rights_no_answer === true ? req.socket.destroy() : send(options.rights_answer?.status ?? 200, options.rights_answer?.body ?? { rights: [...reader.rights].sort() }),
       "/v1/admin/people": () => send(options.people_answer?.status ?? 200, options.people_answer?.body ?? options.people),
@@ -152,12 +204,20 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
         options.roles_no_answer === true
           ? req.socket.destroy()
           : send(options.roles_answer?.status ?? 200, options.roles_answer?.body ?? {
-          built_in: BUILT_IN.map((role) => ({ ...role, rights: [], gives: [] })),
+          built_in: BUILT_IN.map((role) => ({ ...role, rights: BUILT_IN_RIGHTS[role.id] ?? [], gives: [] })),
           custom: (options.custom ?? []).map((role) => ({ ...role, version: 1, rights: [], changed_by: "someone", changed_at: "2026-11-01T09:00:00Z", holders: 0, team: null })),
         }),
     };
     // The methods each path serves, and for a POST the fields its body model requires (`InviteInput`, `CustomRoleInput`).
-    const methods: Record<string, string[]> = { "/v1/admin/people": ["GET", "POST"], "/v1/admin/people/rows": ["GET"], "/v1/admin/roles": ["GET", "POST"], "/v1/me/rights": ["GET"] };
+    const methods: Record<string, string[]> = {
+      "/v1/admin/people": ["GET", "POST"],
+      "/v1/admin/people/rows": ["GET"],
+      "/v1/admin/roles": ["GET", "POST"],
+      "/v1/me/rights": ["GET"],
+      "/v1/me": ["GET"],
+      "/v1/handling-scheme": ["GET"],
+      "/v1/admin/sign-in": ["GET"],
+    };
     // In pydantic's order: the parent model's fields first (`AccessInput`: clearance, org_unit), then `InviteInput`'s own (username).
     const required: Record<string, string[]> = { "/v1/admin/people": ["clearance", "org_unit", "username"], "/v1/admin/roles": ["name", "rights"] };
     // The router answers first, as FastAPI's does: a route it has not is 404 and a method the route does not serve is 405, for anyone.
@@ -169,8 +229,8 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
     const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
     const reader = options.readers.find((r) => r.token === token);
     if (!reader) return send(401, { detail: "Not authenticated" });
-    // The rights read takes the principal alone; every admin route asks for the right to manage people first.
-    if (path !== "/v1/me/rights" && !reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
+    // The rights, the person and the scheme take the principal alone; every admin route asks for the right to manage people first.
+    if (!["/v1/me/rights", "/v1/me", "/v1/handling-scheme"].includes(path) && !reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
     if (req.method === "GET") return (get[path] as (reader: Reader) => void)(reader);
     if (req.method === "POST") {
       let parsed: unknown;
@@ -182,9 +242,48 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       const sent = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
       const missing = (required[path] ?? []).filter((field) => !(field in sent));
       if (missing.length > 0) return send(422, { detail: missing.map((field) => ({ type: "missing", loc: ["body", field], msg: "Field required", input: sent })) });
+      if (path === "/v1/admin/people") return invite(sent, reader, send);
     }
     // A write that would succeed: not modelled (see the head of this file).
     return send(500, { detail: "the fixture Conduit does not model a successful write" });
+  };
+  /** `invite_person_route`, after the right and the required fields: the rest of the body, the reach, the giver rule, the provider. */
+  const invite = (sent: Record<string, unknown>, reader: Reader, send: (status: number, body: unknown) => void): void => {
+    const bad = (field: string, type: string, msg: string): void => send(422, { detail: [{ type, loc: ["body", field], msg, input: sent[field] }] });
+    const str = (v: unknown): v is string => typeof v === "string";
+    if (!str(sent["clearance"]) || sent["clearance"].length < 1 || sent["clearance"].length > 40) return bad("clearance", "string_too_short", "String should have at least 1 character");
+    if (!str(sent["org_unit"]) || sent["org_unit"].length < 1 || sent["org_unit"].length > 60) return bad("org_unit", "string_too_short", "String should have at least 1 character");
+    if (!str(sent["username"]) || !/^[a-z0-9][a-z0-9._-]{1,62}$/.test(sent["username"])) return bad("username", "string_pattern_mismatch", "String should match pattern '^[a-z0-9][a-z0-9._-]{1,62}$'");
+    const email = sent["email"] ?? null;
+    if (email !== null && (!str(email) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254)) return bad("email", "string_pattern_mismatch", "String should match pattern");
+    const codes = (sent["receivable_handling_codes"] ?? []) as unknown;
+    const roles = (sent["roles"] ?? []) as unknown;
+    if (!Array.isArray(codes) || !codes.every(str) || codes.length > 16) return bad("receivable_handling_codes", "list_type", "Input should be a valid list");
+    if (!Array.isArray(roles) || !roles.every(str) || roles.length > 64) return bad("roles", "list_type", "Input should be a valid list");
+    const order = SCHEME.classification;
+    if (!order.includes(sent["clearance"])) return send(422, { error: "not_allowed", detail: `${sent["clearance"]} is not a classification of this deployment` });
+    const unknown = codes.filter((c) => !SCHEME.handling_codes.includes(c));
+    if (unknown.length > 0) return send(422, { error: "not_allowed", detail: `not a handling code of this deployment: ${unknown.join(", ")}` });
+    const own = reader.clearance ?? "OFFICIAL-SENSITIVE";
+    if (order.indexOf(sent["clearance"]) > order.indexOf(own)) return send(403, { detail: { error: "above_your_clearance", clearance: sent["clearance"] } });
+    const beyond = codes.filter((c) => !(reader.codes ?? ["OPEN"]).includes(c)).sort();
+    if (beyond.length > 0) return send(403, { detail: { error: "handling_code_you_do_not_hold", codes: beyond } });
+    const notRoles = roles.filter((r) => !(r in BUILT_IN_RIGHTS) && !r.startsWith("right:") && !r.startsWith("role:"));
+    if (notRoles.length > 0) return send(422, { error: "not_allowed", detail: `not a role or right this deployment grants: ${notRoles.join(", ")}` });
+    const given = new Set(roles.flatMap((r) => BUILT_IN_RIGHTS[r] ?? (r.startsWith("right:") ? [r.slice(6)] : [])));
+    const refusedRights = [...given].filter((r) => ADMINISTRATION.includes(r) && !reader.rights.includes(r)).sort();
+    if (refusedRights.length > 0) {
+      return send(409, { detail: { error: "beyond_your_rights", message: `you cannot give a right you do not hold: ${refusedRights.join(", ")}`, rights: refusedRights } });
+    }
+    if (options.people.some((p) => p.username === sent["username"] || (email !== null && p.email === email))) {
+      return send(409, { error: "person_exists", detail: "that sign-in name or email address is already held" });
+    }
+    const first = str(sent["first_name"]) ? sent["first_name"] : "";
+    const last = str(sent["last_name"]) ? sent["last_name"] : "";
+    const person = account({ id: `p-new-${sent["username"]}`, username: sent["username"], name: `${first} ${last}`.trim(), roles: roles as string[], clearance: sent["clearance"], org_unit: sent["org_unit"], email: email as string | null, receivable_handling_codes: codes as string[], must_set_password: true, signed_in: false });
+    options.people.push(person);
+    if (email !== null && options.mail === true) return send(201, { person, delivery: "email", one_time_code: null });
+    return send(201, { person, delivery: "one_time_code", one_time_code: ONE_TIME_CODE });
   };
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as AddressInfo).port;
