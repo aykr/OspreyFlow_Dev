@@ -1,16 +1,12 @@
 // @vitest-environment jsdom
-// CO3f: the edges of `lateRead.test.tsx`, each one a case no test there reaches (rule 12).
-//  - a read asked while a change saved at once is still going, and answered after it, is late too: the maps'
-//    prefetch schedule and *Admit guest accounts*;
-//  - what is on the screen is what is sent, even where a later read no longer offers what the administrator chose:
-//    a default engine another administrator removed, and a dashboard's level the scheme no longer has.
+// CO3f: the edges of `lateRead.test.tsx`, each one a case no test there reaches (rule 12): a read asked while a change
+// saved at once is still going, and answered after it, is late too: the maps' prefetch schedule and *Admit guest
+// accounts*. A later read that no longer offers what was chosen is `lateReadWithdrawn.test.tsx`.
 // All data is synthetic (rule 9). No read path changes here.
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { Dashboards } from "./sections/Dashboards";
 import { Maps } from "./sections/Maps";
-import { Models } from "./sections/Models";
 import { AdminPlace } from "./AdminPlace";
 
 afterEach(() => {
@@ -56,8 +52,7 @@ function fake(answer: (key: string, n: number) => unknown, held: string[] = []) 
       await new Promise((done) => setTimeout(done, 20));
     });
   };
-  const bodyOf = (key: string) => sent.filter((s) => s.key === key).at(-1)?.body;
-  return { asked, land, landed, bodyOf };
+  return { asked, land, landed };
 }
 
 const api = (bearerToken: string) => ({ apiBaseUrl: "http://api", bearerToken });
@@ -118,57 +113,5 @@ describe("a read asked while a change is still going", () => {
     await conduit.land("GET sign-in/guests#2");
     expect(conduit.landed).toContain("GET sign-in/guests#2");
     expect(box.checked).toBe(true);
-  });
-});
-
-describe("a later read that no longer offers what was chosen: the screen shows what is sent", () => {
-  it("drops a chosen default engine another administrator has removed", async () => {
-    const engine = (name: string, label: string) => ({
-      provider: { name, label, roles: { extraction: "model-1" }, api_base: null, privacy_contract: false, contract_reference: null },
-      key_state: "none", key_set_at: null, key_set_by: null, default_for: [],
-    });  // prettier-ignore
-    const models = (engines: object[]) => ({
-      engines, defaults: {}, local_only: false, sendable_handling_codes: ["O"], source: "models file", engine_kinds: ["provider"],
-      local_models: { extraction: "qwen2.5:7b-instruct", vision: null, transcription: null, embedding: "all-minilm" },
-    });  // prettier-ignore
-    const none = { calls: 0, succeeded: 0, failed: 0, prompt_tokens: 0, completion_tokens: 0, tokens: 0 };
-    const conduit = fake((key, n) => {
-      if (key === "GET models") return models(n === 1 ? [engine("gemini", "Gemini")] : []);
-      if (key === "GET models/history") return { entries: [] };
-      if (key === "GET models/usage") return { start: "2026-11-01", end: "2026-11-08", rows: [], by_engine: {}, by_job: {}, total: none };
-      if (key === "PUT models/defaults") return models([]);
-      return undefined;
-    });
-    const view = render(<Models api={api("t")} />);
-    const select = (await screen.findByLabelText("Extraction and Ask", { selector: "select" })) as HTMLSelectElement;
-    fireEvent.change(select, { target: { value: "gemini" } });
-    view.rerender(<Models api={api("t2")} />);
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove Gemini" })).toBeNull());
-    expect(select.value).toBe("local");
-    fireEvent.click(screen.getByRole("button", { name: "Save the defaults" }));
-    await waitFor(() => expect(conduit.bodyOf("PUT models/defaults")).toEqual({ defaults: {} }));
-  });
-
-  it("shows and registers the first level when the chosen one has left the scheme", async () => {
-    const conduit = fake((key, n) => {
-      if (key === "GET dashboards") return [];
-      if (key === "GET dashboards/sign-in") return { kind: "keycloak" };
-      if (key === "GET /v1/handling-scheme")
-        return { classification: n === 1 ? ["OFFICIAL", "SECRET"] : ["PUBLIC"], handling_codes: {} };
-      if (key === "POST dashboards")
-        return { dashboard: { client_id: "osprey-dashboard-board", account_id: "sa-1", clearance: "PUBLIC", org_unit: "verify" }, secret: "s3cret" };
-      return undefined;
-    });
-    const view = render(<Dashboards api={api("t")} />);
-    const select = (await screen.findByLabelText("Dashboard reads at clearance")) as HTMLSelectElement;
-    await waitFor(() => expect(select.value).toBe("OFFICIAL"));
-    fireEvent.change(select, { target: { value: "SECRET" } });
-    view.rerender(<Dashboards api={api("t2")} />);
-    await screen.findByRole("option", { name: "PUBLIC" });
-    expect(select.value).toBe("PUBLIC");
-    fireEvent.change(screen.getByLabelText("Dashboard name"), { target: { value: "board" } });
-    fireEvent.change(screen.getByLabelText("Dashboard unit"), { target: { value: "verify" } });
-    fireEvent.click(screen.getByRole("button", { name: "Register" }));
-    await waitFor(() => expect(conduit.bodyOf("POST dashboards")).toMatchObject({ clearance: "PUBLIC" }));
   });
 });
