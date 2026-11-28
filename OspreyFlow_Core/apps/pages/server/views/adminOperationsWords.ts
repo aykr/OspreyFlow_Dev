@@ -7,7 +7,9 @@
  * Plain words, British English.
  */
 import { OPERATIONS_WORDS, TRIGGER_WORDS, formatDay, formatNumber, runInWords, triggerInWords, utcStampOf } from "@ospreyflow/glass-shared";
-import type { ScheduleRunView } from "@ospreyflow/glass-shared";
+
+/** A run as the shared words read it (the generated `ScheduleRunView`; the stub declares the same fields). */
+type ScheduleRunView = Parameters<typeof runInWords>[0];
 
 /** The windows the page offers, as the React section offers them: `days` and its words. */
 export const WINDOWS = [

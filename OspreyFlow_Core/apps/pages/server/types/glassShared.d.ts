@@ -123,7 +123,9 @@ export interface ScheduleRunView {
     parquet_bytes?: number | null;
     object_store_bytes?: number | null;
     graph_writes: number;
+    [k: string]: unknown;
   } | null;
+  [k: string]: unknown;
 }
 export const OPERATIONS_WORDS: {
   readonly withheld: string;
