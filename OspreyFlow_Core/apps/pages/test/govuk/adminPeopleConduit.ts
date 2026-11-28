@@ -76,6 +76,8 @@ export interface Call {
   /** The path and the query, as received. */
   url: string;
   headers: IncomingHttpHeaders;
+  /** The body as received (slice AD3d: a test reads what a write sent). */
+  body?: string;
 }
 
 /** A canned answer in place of the route's own: `status` and `body` (JSON, or text when it is a string). */
@@ -168,10 +170,14 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
   const calls: Call[] = [];
   const server: Server = createServer((req, res) => {
     const url = req.url ?? "/";
-    calls.push({ method: req.method ?? "", url, headers: req.headers });
+    const call: Call = { method: req.method ?? "", url, headers: req.headers };
+    calls.push(call);
     const chunks: Buffer[] = [];
     req.on("data", (chunk: Buffer) => chunks.push(chunk));
-    req.on("end", () => answer(req, res, url, Buffer.concat(chunks).toString("utf8")));
+    req.on("end", () => {
+      call.body = Buffer.concat(chunks).toString("utf8");
+      answer(req, res, url, call.body);
+    });
   });
   const answer = (req: IncomingMessage, res: ServerResponse, url: string, text: string): void => {
     const send = (status: number, body: unknown): void => {

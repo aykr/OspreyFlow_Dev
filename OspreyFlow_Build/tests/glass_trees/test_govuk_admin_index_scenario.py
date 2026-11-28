@@ -58,7 +58,8 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AX\d+): """)
 PAGE_TEST_NAME = "admin-index.test.ts"
 PATH = "/admin"
 EXPECTED_IDS = [f"AX{n}" for n in range(1, 16)]
-AP_IDS = [f"AP{n}" for n in range(1, 12)]
+#: Scenario AP's ids: AP1 to AP11, and the invite's AP12 to AP24 (slice AD3d).
+AP_IDS = [f"AP{n}" for n in range(1, 25)]
 GROUPS = ["People", "Data", "Running", "Policies", "Audit", "Demo packs"]
 
 

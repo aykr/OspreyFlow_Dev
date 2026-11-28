@@ -23,7 +23,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
-import { ADMIN_INVITE_WORDS } from "../../server/views/adminPeopleWords.js";
+import { ADMIN_INVITE_WORDS } from "../../server/views/adminInviteWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
@@ -135,7 +135,7 @@ describe("inviting a person (the govuk tree)", () => {
     expect(roles.map((r) => r.value)).toEqual(ROLES.map((r) => r.id));
     const admin = roles.find((r) => r.value === "osprey-admin");
     expect(admin?.disabled).toBe(true);
-    expect(textOf(mainOf(res.text))).toContain("You cannot give Admin here: it would give Administer system, Manage people and Read audit, which you do not hold.");
+    expect(textOf(mainOf(res.text))).toContain("You cannot give Admin here: it would give Administer system and Read audit, which you do not hold.");
     expect(textOf(mainOf(res.text))).toContain(ADMIN_INVITE_WORDS.withheldRule);
     expect(roles.filter((r) => r.value !== "osprey-admin").every((r) => !r.disabled)).toBe(true);
   });
@@ -209,7 +209,7 @@ describe("inviting a person (the govuk tree)", () => {
     const w = await world();
     const sent = await post(w, { ...VALID, roles: ["analyst", "osprey-admin"] });
     expect(sent.status).toBe(409);
-    expect(textOf(mainOf(sent.text))).toContain("You cannot give Administer system, Manage people and Read audit: only someone who holds a right can give it.");
+    expect(textOf(mainOf(sent.text))).toContain("You cannot give Administer system and Read audit: only someone who holds a right can give it.");
     expect(mainOf(sent.text)).not.toContain("beyond_your_rights");
   });
 

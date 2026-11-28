@@ -66,7 +66,9 @@ ID = re.compile(r"^AP\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AP\d+): """)
 PAGE_TEST_NAME = "admin-people.test.ts"
 PATH = "/admin"
-EXPECTED_IDS = [f"AP{n}" for n in range(1, 12)]
+#: AP1 to AP11 (slice AD3a), then the invite's AP12 to AP24 (slice AD3d), proved by its own page test.
+EXPECTED_IDS = [f"AP{n}" for n in range(1, 25)]
+INVITE_TEST = PAGES / "test" / "govuk" / "admin-people-invite.test.ts"
 EXPECTED_FUNCTIONS = 50
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
@@ -92,6 +94,9 @@ BRIEF: dict[str, tuple[str, ...]] = {
         "AP10",
     ),
     "each check is red against the real page with one thing changed": ("AP11",),
+    "inviting a person on Keycloak: the form, the offer, the write, the one-time code, the refusals": (
+        "AP12", "AP13", "AP14", "AP15", "AP16", "AP17", "AP18", "AP19", "AP20", "AP21", "AP22", "AP23", "AP24",
+    ),
 }
 
 #: The `admin` row's own columns, as they stood before this slice, apart from `scenario`: nothing else of the row moves.
@@ -151,7 +156,7 @@ def inputs() -> dict[str, Any]:
         "spec_08": read(SPEC_08),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
-        "page_test": read(PAGE_TEST),
+        "page_test": read(PAGE_TEST) + "\n" + read(INVITE_TEST),
         "page_module": read(PAGE_MODULE),
         "section_module": read(SECTION_MODULE),
         "section_list": read(SECTION_LIST),
@@ -183,7 +188,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             )
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        if PAGE_TEST_NAME not in page_test:
+        if PAGE_TEST_NAME not in page_test and "admin-people-invite.test.ts" not in page_test:
             found.append(f"{row_id} names no page test")
     if list(rows) != EXPECTED_IDS:
         found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")
@@ -311,8 +316,9 @@ def module_problems(data: dict[str, Any]) -> list[str]:
         found.append("the Admin section list (sections.ts) does not hold People")
     if 'id: "people"' not in data["section_module"]:
         found.append("the People section does not name its id")
-    if re.search(r"^\s*post\b", data["section_module"], flags=re.MULTILINE):
-        found.append("the People section has a write: it is read-only, GET alone")
+    # Since slice AD3d the section's one write is the invite, its own handler.
+    if not re.search(r"^\s*post: peoplePost,$", data["section_module"], flags=re.MULTILINE):
+        found.append("the People section's write is not its own invite handler")
     if PATH not in " ".join(data["routes"]):
         found.append(f"the route list does not hold {PATH}")
     return found
@@ -556,10 +562,10 @@ PLANTS: list[
         "GOV.UK tree alone",
     ),
     (
-        "the People section given a write",
-        _replace("section_module", "  get: peopleGet,", "  get: peopleGet,\n  post: peopleGet,"),
+        "the People section's write left out",
+        _replace("section_module", "  post: peoplePost,\n", ""),
         module_problems,
-        "GET alone",
+        "invite handler",
     ),
     (
         "People left out of the section list",

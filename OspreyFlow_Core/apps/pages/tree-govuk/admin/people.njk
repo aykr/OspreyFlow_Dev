@@ -6,8 +6,11 @@
     (`admin/frame.njk`), which draws the heading and the side navigation. -#}
 {% extends "admin/frame.njk" %}
 {% block section %}
-{% if view.kind == "table" %}
+{% if said %}<div class="notification-banner" role="status"><p>{{ said }}</p></div>
+{% endif %}{% if view.kind == "table" %}
 <p>{{ words.lede }}</p>
+{% if invite %}<p><a href="{{ invite.href }}">{{ invite.words }}</a></p>
+{% endif %}
 <table class="table">
 <caption class="caption">{{ words.caption }}</caption>
 <thead>
@@ -21,6 +24,8 @@
 </table>
 {% elif view.kind == "empty" %}
 <p>{{ words.lede }}</p>
+{% if invite %}<p><a href="{{ invite.href }}">{{ invite.words }}</a></p>
+{% endif %}
 <p>{{ words.empty }}</p>
 {% elif view.kind == "ended" %}
 <p role="alert">{{ ended }}</p>

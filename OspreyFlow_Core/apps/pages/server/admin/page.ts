@@ -148,7 +148,10 @@ async function draw(res: Response, outcome: SectionOutcome, access: Access, curr
   if (outcome.kind === "not-found") return notFound(res);
   if (outcome.kind === "see-other") return void res.redirect(303, outcome.location);
   let nav: unknown;
-  if (outcome.frame && "conduit" in access) {
+  if (outcome.frame && outcome.rights !== undefined) {
+    // The section read the rights itself (the invite form, slice AD3d): they are not asked a second time.
+    nav = { kind: "sections", groups: navGroups(outcome.rights, current) };
+  } else if (outcome.frame && "conduit" in access) {
     const rights = await readRights(access.conduit);
     nav = "rights" in rights ? { kind: "sections", groups: navGroups(rights.rights, current) } : { kind: "unreadable" };
   }

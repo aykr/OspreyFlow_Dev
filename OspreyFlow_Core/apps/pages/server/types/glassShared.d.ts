@@ -92,3 +92,23 @@ export function utcStampOf(iso: string): string;
 // alone; a composite says how many it joins). `test/govuk/cases-new.test.ts` holds both to the package's own types.
 export const UNTITLED_CASE = "Untitled case";
 export function datasetChoiceLabel(dataset: { id: string; name: string; owning_unit: string; kind?: "source" | "composite"; members?: string[] }): string;
+
+/*
+ * The invite's offer (slice AD3d): `packages/glass-shared/src/admin/roleOffer.ts`, moved out of the React `admin/sections/People.tsx`,
+ * and `admin/inviter.ts`'s two functions. `test/govuk/admin-people-invite.test.ts` holds each to the package's own type.
+ */
+export const ROLES: { id: string; label: string }[];
+export const WITHHELD_RULE: string;
+export interface RoleOfferContext {
+  custom: readonly { id: string; rights: readonly string[] }[];
+  builtIn: Record<string, readonly string[]>;
+  giver?: ReadonlySet<string> | null;
+}
+export function withheldRights(roles: Iterable<string>, held: Iterable<string>, ctx: RoleOfferContext): string[];
+export function withheldWords(label: string, rights: string[]): string;
+export interface Inviter {
+  clearance: string;
+  codes: string[];
+}
+export function givableLevels(levels: string[], inviter: Inviter): string[];
+export function givableCodes(codes: string[], inviter: Inviter): string[];

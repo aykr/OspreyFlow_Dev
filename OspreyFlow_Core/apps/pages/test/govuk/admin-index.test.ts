@@ -314,7 +314,8 @@ describe("People inside the side navigation", () => {
   it("AX10: one render asks the people, then the roles, then the rights, once each and in that order", async () => {
     const w = await world();
     expect((await getAs(w, PEOPLE)).status).toBe(200);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/me/rights"]);
+    // Since slice AD3d the sign-in kind is read too, for whether the invite is offered (Keycloak only).
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/me/rights"]);
   });
 
   it("AX11: rights that cannot be read: the index says so with no list (502); a section draws its content with the sentence in place of the side navigation", async () => {
@@ -383,7 +384,7 @@ describe("People inside the side navigation", () => {
     const index = await getAs(w, INDEX);
     expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", undefined, PEOPLE, "/"]);
     const people = await getAs(w, PEOPLE);
-    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "What each role and right lets a person do", "Back to Home"]);
+    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "Invite a person", "What each role and right lets a person do", "Back to Home"]);
   });
 });
 
