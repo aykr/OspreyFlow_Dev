@@ -296,8 +296,10 @@ functions:
     name: "Reports: Reports and Figures views, trends, packs, published and data feeds"
     where: "apps/workspace/src/reports/ (includes reportsTestKit.ts 145)"
     slice: "GR3"
-    scenario: "AM1, AM2, AM3, AM4, AM5, AM6, AM7, AM8, AM9, AM10, AM11"
-    route: "/reports"
+    scenario: "AM1, AM2, AM3, AM4, AM5, AM6, AM7, AM8, AM9, AM10, AM11, AM12, AM13, AM14, AM15, AM16, AM17"
+    # Empty from GR3c until GR3d closes the row (the reports and alerts briefs' question O1, built to its recommendation (a)): the
+    # tree's state must not read the Reports place complete while the function is not. The page still serves /reports.
+    route: ""
     status: "planned"
   # The row of the new page of ADR-152 decision 10 (slice GR4a), "Trends shown together", at `/packs/trends` in the GOV.UK tree. It has a row of
   # its own because one id is one page in a tree (`server/pages.ts`), and `reports-figures` above is slice GR3a's page. The page is read-only;

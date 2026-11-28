@@ -1,0 +1,36 @@
+{
+  "answers": [
+    {
+      "body": "section,label,typology,week_start,value\ntotal,alerts,,,2\nraised,,structuring,2026-11-09,1\nraised,,rapid_movement,2026-11-16,1\nopen_by_age,under a day,,,0\nopen_by_age,1 to 7 days,,,0\nopen_by_age,7 to 30 days,,,1\nopen_by_age,over 30 days,,,0\noutcome,open,rapid_movement,,0\noutcome,claimed,rapid_movement,,0\noutcome,true_positive,rapid_movement,,0\noutcome,false_positive,rapid_movement,,1\noutcome,duplicate,rapid_movement,,0\noutcome,no_further_action,rapid_movement,,0\noutcome,referred,rapid_movement,,0\noutcome,closed,rapid_movement,,0\noutcome,open,structuring,,1\noutcome,claimed,structuring,,0\noutcome,true_positive,structuring,,0\noutcome,false_positive,structuring,,0\noutcome,duplicate,structuring,,0\noutcome,no_further_action,structuring,,0\noutcome,referred,structuring,,0\noutcome,closed,structuring,,0\nraised_by_rule,typology,structuring,2026-11-09,1\nraised_by_rule,typology,rapid_movement,2026-11-16,1\nclosed,false_positive,,2026-11-16,1\ntime_to_close,under a day,,,1\ntime_to_close,1 to 7 days,,,0\ntime_to_close,7 to 30 days,,,0\ntime_to_close,over 30 days,,,0\nopen_by_source,typology:7 to 30 days,structuring,,1\nteam_unassigned,typology,rapid_movement,,0\nteam_older_than_week,typology,rapid_movement,,0\nteam_closed,typology,rapid_movement,,1\nteam_not_of_interest,typology,rapid_movement,,1\nteam_unassigned,typology,structuring,,1\nteam_older_than_week,typology,structuring,,1\nteam_closed,typology,structuring,,0\nteam_not_of_interest,typology,structuring,,0\nheld_rows,held,,,2\nheld_rows,released,,,5\nheld_rows,rejected,,,1\npole,person,,,0\npole,object,,,0\npole,location,,,0\npole,event,,,0\npole,organisation,,,0\npole_links,links,,,0\n",
+      "media_type": "text/csv; charset=utf-8",
+      "method": "GET",
+      "path": "/v1/investigations/case-keys/reports/feed",
+      "query": {
+        "format": "csv",
+        "weeks": "12"
+      },
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-busy": "editor",
+    "case-cards": "editor",
+    "case-customers": "editor",
+    "case-keys": "editor",
+    "case-kyc": "editor",
+    "case-none-open": "editor",
+    "case-nothing-closed": "editor",
+    "case-old-closures": "editor",
+    "case-old-open": "editor",
+    "case-open-ages": "editor",
+    "case-other-kinds": "editor",
+    "case-quiet": "editor",
+    "case-team": "editor",
+    "case-wing": "editor"
+  },
+  "reader": "official-editor",
+  "route": "report-feed",
+  "world": "keyboard",
+  "written_by": "python -m scripts.page_goldens --write report-feed"
+}
