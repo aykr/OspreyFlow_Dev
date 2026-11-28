@@ -3,6 +3,23 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 28 November 2026, about 20:25 UTC: tonight's gap, four applies (the owner, in chat; replaces the gap rules of about 17:30)
+
+1. **The gap covers four applies, in this order, all by the owner in the Mac terminal:**
+   1. hand-back 70;
+   2. `apply-approved GG5b1_ADR152_AMENDMENT2_NOTO`;
+   3. the GG2e1 parity-line commit;
+   4. hand-back 67 (about 20 minutes on its own).
+2. **Merging does not resume 20 minutes after 70's "done" line**, as arranged at about 17:30. **No merge starts until the owner pastes "gap over".** Builders carry on throughout.
+3. **The conductor says "gap for 70"** when GR1d has landed, its records commit is made, and nothing holds the merge lock. **It says "server ready: Cases"** when GR1d is on origin/main.
+
+## 28 November 2026, about 20:00 UTC: four builders beside the Mac's gate; GG4e1; the Alerts stream on GR3b1 (the owner, in chat)
+
+1. **No new builder starts until GR1d lands.** **The dial's balanced builders are back to 4 from now**, until the server takes over the merge proofs: six beside the Mac's gate stalled SE9k's `make test` (1,200 s of no output, ended, not the part's fault). Running builders finish; no new one starts above 4.
+2. **A new line, `GG4e1 clear-stop 2026-11-28`, is in resume.tsv.** It is cleared after GR1d lands.
+3. **The Alerts stream on the server was blocked by GR3b1** (its goldens), which the Reports stream had already built. **On the owner's word, once, the Alerts session merges `away/GR3b1` into `away/RM1b` and builds on it.** The conductor says so when it cuts RM1b's row.
+4. "server ready: Cases" and "gap for 70" at about 20:55, as planned.
+
 ## 28 November 2026, about 18:45 UTC: the 28 questions of the three drafting indexes (the owner, in chat)
 
 26 questions are answered. S-O2 and T (AD4) follow separately.
