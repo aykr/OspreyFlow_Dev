@@ -94,7 +94,9 @@ async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Repl
   }
 }
 
-const isRefusal = (reply: Reply | undefined): reply is Reply => reply?.status === 401 || reply?.status === 403 || reply?.status === 404;
+/** The status of a refusal by the right, the gate, the role or the source (401, 403 or 404); null for any other answer. */
+const refusedStatus = (reply: Reply | undefined): number | null =>
+  reply?.status === 401 || reply?.status === 403 || reply?.status === 404 ? reply.status : null;
 
 // ------------------------------------------------------------------------------------------------------ the list (IS5b1)
 
@@ -109,8 +111,9 @@ async function showList(req: Request, res: Response, frame: Frame): Promise<void
     return;
   }
   const reply = await ask(frame.conduit, { path: v1("datasets", frame.datasetId, "sources") });
-  if (isRefusal(reply)) {
-    renderList(req, res, frame, { kind: "refused", problem: refusalWords(reply.status, undefined, SOURCES_WORDS.refusedWhat), rows: [] }, reply.status);
+  const refused = refusedStatus(reply);
+  if (refused !== null) {
+    renderList(req, res, frame, { kind: "refused", problem: refusalWords(refused, undefined, SOURCES_WORDS.refusedWhat), rows: [] }, refused);
     return;
   }
   const list = reply?.status === 200 ? readSources(reply.json) : undefined;
@@ -204,9 +207,9 @@ async function showSource(
     ask(frame.conduit, { path: `${base}/profile` }),
     ask(frame.conduit, { path: `${base}/lineage` }),
   ]);
-  const refusal = [sourceReply, profileReply, lineageReply].find(isRefusal);
-  if (refusal !== undefined) {
-    renderSource(req, res, frame, bareSource(frame, "refused", refusalWords(refusal.status, undefined, SOURCES_WORDS.refusedWhat)), refusal.status);
+  const refused = [sourceReply, profileReply, lineageReply].map(refusedStatus).find((status) => status !== null);
+  if (refused !== undefined && refused !== null) {
+    renderSource(req, res, frame, bareSource(frame, "refused", refusalWords(refused, undefined, SOURCES_WORDS.refusedWhat)), refused);
     return;
   }
   const s = sourceReply?.status === 200 ? readSource(sourceReply.json) : undefined;
