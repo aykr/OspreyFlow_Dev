@@ -35,7 +35,7 @@
 <h2 class="govuk-heading-m" id="model-heading">{{ modelWords.heading }}</h2>
 <p class="govuk-body">{{ modelWords.intro }}</p>
 {% if notice %}<div class="govuk-inset-text" role="status">{{ notice }}</div>{% endif %}
-{% if f.proposed > 0 and f.datasetId %}<p class="govuk-body">{{ modelWords.proposals(f.proposed) }} <a class="govuk-link" href="{{ modelWords.proposalsHref(f.caseId) }}" data-opens-model="{{ f.datasetId }}">{{ modelWords.proposalsLink }}</a></p>
+{% if f.proposed > 0 and f.datasetId %}{% set proposalsPage = pageHref("studio-model-proposals") %}<p class="govuk-body">{{ modelWords.proposals(f.proposed) }} {% if proposalsPage %}<a class="govuk-link" href="{{ proposalsPage }}">{{ modelWords.proposalsLink }}</a>{% else %}<a class="govuk-link" href="{{ modelWords.proposalsHref(f.caseId) }}" data-opens-model="{{ f.datasetId }}">{{ modelWords.proposalsLink }}</a>{% endif %}</p>
 {% endif %}
 <section aria-labelledby="draft-heading">
 <h3 class="govuk-heading-s" id="draft-heading">{{ modelWords.draftHeading }}</h3>

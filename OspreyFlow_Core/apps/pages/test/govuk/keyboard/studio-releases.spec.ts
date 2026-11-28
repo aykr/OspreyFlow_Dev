@@ -97,17 +97,17 @@ test.describe("Releases on the GOV.UK tree by keyboard", () => {
     });
   });
 
-  test("the Releases tab is the GOV.UK page, marked, and the reminder still goes to the workspace's Model", async ({ page }) => {
+  test("the Releases tab is the GOV.UK page, marked, and the reminder goes to the proposed link types' page (slice IS2d)", async ({ page }) => {
     await withStudio(assets, async (base) => {
       await openReleases(page, base);
       await expect(page.getByRole("link", { name: "5 Releases" })).toHaveAttribute("aria-current", "page");
       const reminder = page.getByRole("link", { name: "2 proposed link types wait for you on the Model tab." });
       await tabTo(page, reminder);
       await page.keyboard.press("Enter");
-      await page.waitForURL(/\/\?investigation=case-harbour/);
-      expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("osprey.needsYou.opening") ?? "null"))).toEqual([
-        { kind: "studio", tab: "model", datasetId: DATASET },
-      ]);
+      await page.waitForURL(`${base}/studio/model/proposals?case=case-harbour`);
+      // A page of this tree: the workspace is asked nothing.
+      expect(await page.evaluate(() => sessionStorage.getItem("osprey.needsYou.opening"))).toBeNull();
+      expect(DATASET).toBe("harbour-extract");
     });
   });
 });

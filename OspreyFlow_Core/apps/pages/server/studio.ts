@@ -62,6 +62,10 @@ const studioOf = (req: Request): Studio => req.app.locals["studio"] as Studio;
 const placesOfApp = (req: Request): ReadonlyMap<string, string> =>
   (req.app.locals["places"] as Places | undefined)?.studio ?? new Map<string, string>();
 
+/** The path of the page with this FUNCTIONS id in this app's tree, or `undefined` when the tree has no such page (slice IS2d). */
+export const pagePathOf = (req: Request, id: string): string | undefined =>
+  (req.app.locals["pagePaths"] as ReadonlyMap<string, string> | undefined)?.get(id);
+
 /** A query or form value that is one string, else undefined: an array or an object is not what a page's own form sends. */
 export function one(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
@@ -267,13 +271,14 @@ export async function loadFrame(
   }));
   const model = PLACES[0];
   if (frame.proposed > 0 && frame.place !== "model" && model) {
+    // The proposed link types are decided on their own page where this tree has it (the GOV.UK tree since slice IS2d); elsewhere in the
+    // workspace's Model tab, which the reminder asks to open on Model (owner's ruling, 20 November: the Needs-you jump is rebuilt).
+    const proposals = pagePathOf(req, "studio-model-proposals");
     frame.reminder = {
       text: NEEDS_YOU_WORDS.reminder(frame.proposed),
       tip: NEEDS_YOU_WORDS.reminderTip,
-      // The proposed link types are decided in the workspace's Model tab until the proposals are a page of this service (a later
-      // slice), so the reminder goes there and asks it to open on Model (owner's ruling, 20 November: the Needs-you jump is rebuilt).
-      href: workspaceStudioHref(caseId),
-      opensModel: frame.datasetId,
+      href: proposals === undefined ? workspaceStudioHref(caseId) : `${proposals}?case=${encodeURIComponent(caseId)}`,
+      opensModel: proposals === undefined ? frame.datasetId : null,
     };
   }
   return frame;
@@ -328,6 +333,11 @@ export function context(req: Request, frame: Frame, extra: Record<string, unknow
     stripRows,
     // Whether a Studio place is a page of this app's tree (slice F1's places): a GOV.UK page links to a place only when it is (GS2's DM10).
     placeOnPage: (id: string): boolean => placesOfApp(req).has(id),
+    // The address of another page of this tree on the same case, or null where the tree has no such page (slice IS2d's links in).
+    pageHref: (id: string): string | null => {
+      const found = pagePathOf(req, id);
+      return found === undefined || frame.caseId === null ? null : `${found}?case=${encodeURIComponent(frame.caseId)}`;
+    },
     f: frame,
     help: {
       rolesRead: frame.roles !== null,

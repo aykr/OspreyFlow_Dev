@@ -71,7 +71,7 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 #: The page's own path, the `studio-model-text` row's route since slice GS1.
 PATH = "/studio/model"
 #: Each row's GOV.UK route: the page's own since GS1; the proposals' empty until their own page (IS2d).
-ROUTE_OF = {"studio-model-text": PATH, "studio-model-proposals": ""}
+ROUTE_OF = {"studio-model-text": PATH}
 #: Between the Default and the GOV.UK page tests in the one text `problems` is given.
 GOVUK_MARK = "\n/* ---- govuk/model-step.test.ts ---- */\n"
 CONDUIT_TEST = BUILD / "tests" / "services" / "api" / "test_model_draft_expected_version.py"
@@ -88,7 +88,9 @@ CONDUIT_NAME = re.compile(r"^(?:async )?def test_(ms\d+)_", re.MULTILINE)
 PAGE_NAME = "model-step.test.ts"
 CONDUIT_NAME_OF_FILE = "test_model_draft_expected_version.py"
 ROWS_OF_FILE = {PAGE_NAME: "page", CONDUIT_NAME_OF_FILE: "conduit"}
-FUNCTION_ROWS = ("studio-model-text", "studio-model-proposals")
+#: The rows these scenarios name: the Model step's own. `studio-model-proposals` borrowed them until slice IS2d gave it its own
+#: page, route and Scenario MP (`test_govuk_model_proposals_scenario.py` holds that row now).
+FUNCTION_ROWS = ("studio-model-text",)
 
 #: What each of the owner's points is, by what it asks: a point with no scenario is one nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
@@ -530,11 +532,8 @@ def test_a_function_row_with_a_govuk_route_or_no_scenario_is_caught() -> None:
     for row in functions:
         if row["id"] == "studio-model-text":
             row["route"] = ""
-        if row["id"] == "studio-model-proposals":
-            row["route"] = "/studio/model"
     found = problems(spec_08, spec_09, page_test, conduit_test, sources, functions, words)
     assert any("studio-model-text has the GOV.UK route ''" in p for p in found), found
-    assert any("studio-model-proposals has the GOV.UK route '/studio/model'" in p for p in found), found
     for row in functions:
         if row["id"] in FUNCTION_ROWS:
             row["route"] = ""
