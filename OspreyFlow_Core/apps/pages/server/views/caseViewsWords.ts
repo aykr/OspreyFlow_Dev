@@ -37,6 +37,10 @@ export const VIEWS_WORDS = {
   oneSeen: "1 item you can see",
   seen: (n: number): string => `${n.toLocaleString("en-GB")} items you can see`,
   first: (label: string): string => `First: ${label}`,
+  // A view converted from a retired case, or made from a merged drawing (the owner's ruling of 28 November 2026): that it was, never
+  // from which case or by which load.
+  converted: "Made from the case this view replaced",
+  merged: "A drawing merged into the dataset",
   types: (names: readonly string[]): string => (names.length === 0 ? "No entity types" : `Entity types: ${names.join(", ")}`),
   fromTo: (from: string, to: string): string => `From ${from} to ${to}`,
   from: (from: string): string => `From ${from}`,
@@ -83,7 +87,7 @@ export const VIEWS_WORDS = {
 
 /** Each model the saved views read: the fields they draw, the fields they use without showing, and the fields they leave out. */
 export const VIEWS_CENSUS = {
-  CaseView: { drawn: ["id", "name", "created_at", "shared", "chosen", "first_item", "filter"], used: ["created_by"], left: ["case_id", "window", "threshold", "drawing", "converted_from_case", "merged_load"] },
+  CaseView: { drawn: ["id", "name", "created_at", "shared", "chosen", "first_item", "filter"], used: ["created_by", "converted_from_case", "merged_load"], left: ["case_id", "window", "threshold", "drawing"] },
   ViewFilter: { drawn: ["entity_types", "valid_from", "valid_to"], used: [], left: [] },
 } as const;
 
@@ -171,9 +175,11 @@ function rowOf(caseId: string, me: string, body: unknown): ViewRow | undefined {
     if (words === undefined) return undefined;
     shows.push(...words);
   }
-  // `converted_from_case` (a retired case's id) and `merged_load` (a load's id) are read for their shape and drawn not at all: the route
-  // sends both to every reader of a shared view, whatever they may see of that case or that load, so the row that said them in words
-  // is stopped until the owner rules (the slice's report, rule 3).
+  // `converted_from_case` (a retired case's id) and `merged_load` (a load's id): the route sends both to every reader of a shared view,
+  // since its creator chose to share it (the owner's ruling of 28 November 2026). The row says that each is there, and neither id goes
+  // into it, so no template can draw one.
+  if (converted_from_case !== null) shows.push(VIEWS_WORDS.converted);
+  if (merged_load !== null) shows.push(VIEWS_WORDS.merged);
   const mine = created_by === me;
   return {
     id,

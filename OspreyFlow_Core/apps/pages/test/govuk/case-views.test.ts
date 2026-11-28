@@ -340,7 +340,7 @@ const sample: Reader = { token: "t", unit: UNIT, rights: ["investigate"], levels
 
 /** What the "What it shows" cell must say of a view, for the sample reader (who sees every item but the hidden ones). */
 function showsOf(v: View): string {
-  const wired = caseViewOf(v, { ...sample, token: "the-reader" }) as { chosen: number | null; first_item: string | null };
+  const wired = caseViewOf(v, { ...sample, token: "the-reader" }) as { chosen: number | null; first_item: string | null; converted_from_case: string | null; merged_load: string | null };
   const out: string[] = [];
   if (wired.chosen !== null) {
     out.push(wired.chosen === 0 ? "No items you can see" : wired.chosen === 1 ? "1 item you can see" : `${wired.chosen} items you can see`);
@@ -693,6 +693,10 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       expect(calls(w.conduit), query).toEqual([]);
     }
     expect(refusalProblems(await getAs(w, `${PATH}?delete=v-night`), unknown)).toEqual([]);
+    // Nor with New case's address: a `delete` there is a `delete` with no case, and nothing is asked.
+    w.conduit.calls.splice(0);
+    expect(refusalProblems(await getAs(w, `${PATH}?new=1&delete=v-night`), unknown)).toEqual([]);
+    expect(calls(w.conduit)).toEqual([]);
   });
 
   it("CS55: refusals are the 404 page after the case's gate, a hand post's too, and another's shared view is said in the page's words", async () => {

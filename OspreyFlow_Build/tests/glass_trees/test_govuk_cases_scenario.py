@@ -186,7 +186,7 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "New case's checks red, and the fixture refusing as the route does": ("CS44",),
     "the saved views as a table in the Conduit's order, each name a link": ("CS45",),
     "a view of chosen nodes: what this reader may see, never its size": ("CS46", "CS47"),
-    "a filtered view in words; a converted or merged one stopped (rule 3)": ("CS48",),
+    "a filtered view in words; a converted or merged one said in words, neither id drawn": ("CS48",),
     "the boards sentence and link": ("CS49",),
     "saving a filtered view, and its errors": ("CS50", "CS51", "CS52"),
     "sharing and deleting one's own": ("CS53", "CS54"),
@@ -406,6 +406,7 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the view's page not built", "**not built yet**"),
         ("no entity types", "so the form offers the date window alone and says so"),
         ("who made a view", "who made a view is never shown"),
+        ("that a converted or merged view's id is never drawn", "**the page never draws either id**"),
     ):
         if text not in section:
             found.append(f"the scenario does not say {label}: {text!r}")
@@ -1069,7 +1070,7 @@ PLANTS += [
     ),
     (
         "a used field moved to left out in the module alone",
-        _replace("views_words", 'used: ["created_by"], left: ["case_id"', 'used: [], left: ["created_by", "case_id"'),
+        _replace("views_words", 'used: ["created_by", "converted_from_case", "merged_load"], left: ["case_id"', 'used: ["converted_from_case", "merged_load"], left: ["created_by", "case_id"'),
         views_census_problems,
         "the scenario's census of CaseView",
     ),
