@@ -110,8 +110,8 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
       expect(textOf(placeOf(page.text))).toBe(REFUSED);
       expect(page.text).not.toContain("<table");
       for (const word of ["Call records 2026", "calls_2026.csv", "Subscribers", "subscribers.csv", "Synthetic test basis", "2 sources"]) expect(page.text).not.toContain(word);
-      // Never the right or the role the Conduit named.
-      for (const word of ["add_ingest_files", "Add ingest files", "Missing right", ROLE_WORDS, "Data Engineer", "not_found"]) expect(page.text).not.toContain(word);
+      // Never the right or the role the Conduit named (the frame's help lists the person's own rights, by name, as on every Studio page).
+      for (const word of ["add_ingest_files", "Missing right", ROLE_WORDS, "Data Engineer", "not_found"]) expect(page.text).not.toContain(word);
     }
     // The role's refusal was the Conduit's, after the right and the dataset's gate: the page asked, and was told no.
     expect(reads(noRole).map((c) => c.headers["authorization"])).toContain(`Bearer ${noRole.me.token}`);

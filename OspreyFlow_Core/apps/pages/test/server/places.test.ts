@@ -111,7 +111,8 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     const onGovuk = tabsOf((await govuk.get(`/studio?case=${CASE_ID}`)).text);
     expect(onGovuk.map((t) => [t.label, t.href, t.opensModel])).toEqual([
       ["1 Model", `/_fixture/govuk-model?case=${CASE_ID}`, false],
-      ["2 Sources", WORKSPACE, false],
+      // Sources is a page of the GOV.UK tree since IS5b1.
+      ["2 Sources", `/studio/sources?case=${CASE_ID}`, false],
       ["3 Pipelines", WORKSPACE, false],
       ["4 Runs", WORKSPACE, false],
       // Releases serves both trees since GS3.
