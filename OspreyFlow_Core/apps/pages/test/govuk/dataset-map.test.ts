@@ -487,10 +487,11 @@ describe("the dataset map (Scenario DM)", () => {
     }
     const res = await w.get(PATH);
     // Beyond the frame's own controls (the dataset switch, a GET form with a button), the place's controls are the order form's
-    // alone: one POST form, tick boxes and a submit button; no link, no select, no text field.
+    // alone: one POST form, tick boxes and a submit button; no select, no text field, and no link but DM10's to this tree's Model page.
     const place = placeOf(res.text);
     expect(place.match(/<form\b/g)).toHaveLength(1);
-    expect(place).not.toMatch(/<(?:select|textarea|a)\b/i);
+    expect([...place.matchAll(/<a\b[^>]*>/g)].map((m) => m[0])).toEqual([`<a class="govuk-link" href="/studio/model?case=${CASE_ID}">`]);
+    expect(place).not.toMatch(/<(?:select|textarea)\b/i);
     expect([...place.matchAll(/<input type="([a-z]+)"/g)].every((m) => m[1] === "hidden" || m[1] === "checkbox")).toBe(true);
     expect(formProblems(res.text)).toEqual([]);
     // The frame's switch still works from this page: a GET form to this path, with a labelled select.
@@ -857,7 +858,7 @@ describe("the dataset map (Scenario DM)", () => {
 });
 
 describe("the dataset map on the GOV.UK tree: what that tree adds", () => {
-  it("DM10: once Model is a page of the GOV.UK tree (a throw-away one here, until GS1), the place's label is a link to it, on the same case", async () => {
+  it("DM10: the place's label is a link to whichever page is Model in this tree (a throw-away one here, in place of GS1's), on the same case", async () => {
     const govukModel: PageModule = {
       id: "studio-model-text",
       path: "/_fixture/govuk-model",
@@ -866,13 +867,14 @@ describe("the dataset map on the GOV.UK tree: what that tree adds", () => {
       place: { area: "studio", id: "model" },
       handler: (_req, res) => void res.type("text/plain").send("model"),
     };
-    const w = await make(person({ pipelines: [recipe()] }), [], { pages: [...PAGES, govukModel] });
+    const pages = [...PAGES.filter((p) => p.id !== "studio-model-text"), govukModel];
+    const w = await make(person({ pipelines: [recipe()] }), [], { pages });
     const place = placeOf((await w.get(PATH)).text);
     expect(place).toContain(
       `<p class="govuk-body">Every pipeline that loads this dataset maps into its domain model, which is on <a class="govuk-link" href="/_fixture/govuk-model?case=${CASE_ID}">1 Model</a>.</p>`,
     );
     // The empty dataset says the same.
-    const bare = await make(person({ pipelines: [] }), [], { pages: [...PAGES, govukModel] });
+    const bare = await make(person({ pipelines: [] }), [], { pages });
     expect(placeOf((await bare.get(PATH)).text)).toContain(`href="/_fixture/govuk-model?case=${CASE_ID}">1 Model</a>`);
   });
 
@@ -889,7 +891,7 @@ describe("the dataset map on the GOV.UK tree: what that tree adds", () => {
     expect(res.text).toContain('<button type="submit" class="govuk-button">');
     const main = /<main id="main"[^>]*>([\s\S]*)<\/main>/.exec(res.text)?.[1] ?? "";
     expect(main).not.toMatch(/class="(?:btn|caption|label|input|tabs|table|select)\b/);
-    expect(tabsHref(res.text, "1 Model")).toBe(`/?investigation=${CASE_ID}&amp;from=case&amp;view=ingest`);
+    expect(tabsHref(res.text, "1 Model")).toBe(`/studio/model?case=${CASE_ID}`);
   });
 });
 

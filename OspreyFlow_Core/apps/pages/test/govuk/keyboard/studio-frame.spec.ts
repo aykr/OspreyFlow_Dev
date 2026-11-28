@@ -56,12 +56,11 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
       await page.keyboard.press("Enter");
       await page.waitForURL(`${base}/?investigation=${CASE_ID}&from=case&view=ingest`);
       await openStudio(page, base);
-      // Model asks the workspace to open on it: the enhancement writes the request to the tab's own storage before it is followed.
+      // Model is a page of this tree since slice GS1: Enter on its tab opens it, on the same case, and asks the workspace nothing.
       await page.getByRole("link", { name: "1 Model · 2 proposed" }).focus();
       await page.keyboard.press("Enter");
-      await page.waitForURL(`${base}/?investigation=${CASE_ID}&from=case&view=ingest`);
-      const asked = await page.evaluate(() => sessionStorage.getItem("osprey.needsYou.opening"));
-      expect(JSON.parse(asked ?? "[]")).toEqual([{ kind: "studio", tab: "model", datasetId: "harbour-extract" }]);
+      await page.waitForURL(`${base}/studio/model?case=${CASE_ID}`);
+      expect(await page.evaluate(() => sessionStorage.getItem("osprey.needsYou.opening"))).toBeNull();
     });
   });
 });

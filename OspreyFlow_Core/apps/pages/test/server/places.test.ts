@@ -99,8 +99,10 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
 
   it("P3: a GOV.UK-only page naming Model leaves the Default Model tab alone, and on a GOV.UK app is the Model tab, which then asks the workspace for nothing", async () => {
     const govukModel = placePage({ id: "studio-model-text", path: "/_fixture/govuk-model", trees: ["govuk"], place: { area: "studio", id: "model" } });
-    // The frame is both trees' since slice GS0, so the GOV.UK app draws its own frame.
-    const pages = [...PAGES, govukModel];
+    // The frame is both trees' since slice GS0, so the GOV.UK app draws its own frame. Model serves both trees since slice GS1, so
+    // the fixture stands in for its GOV.UK half: the real page is the Default tree's alone here.
+    const realModel = PAGES.find((p) => p.id === "studio-model-text") as PageModule;
+    const pages = [...PAGES.filter((p) => p !== realModel), { ...realModel, trees: ["default"] as const }, govukModel];
 
     const onDefault = tabsOf((await (await make(person(), { pages })).get(`/studio?case=${CASE_ID}`)).text);
     expect(onDefault[0]).toMatchObject({ href: `/studio/model?case=${CASE_ID}`, opensModel: false });
@@ -117,7 +119,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     ]);
 
     // With no Model page in the GOV.UK tree, the tab goes to the workspace and asks it to open on Model: there only.
-    const bare = await make(person(), { pages: PAGES, tree: "govuk" });
+    const bare = await make(person(), { pages: PAGES.filter((p) => p !== realModel), tree: "govuk" });
     const noModel = tabsOf((await bare.get(`/studio?case=${CASE_ID}`)).text);
     expect(noModel[0]).toMatchObject({ href: WORKSPACE, opensModel: true });
     expect(noModel.slice(1).some((t) => t.opensModel)).toBe(false);

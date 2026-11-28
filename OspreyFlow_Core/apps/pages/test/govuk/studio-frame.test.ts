@@ -176,24 +176,21 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const res = await w.get(`/studio?case=${CASE_ID}&name=typed-text`);
     const tabs = tabsOf(res.text);
     expect(tabs.map((t) => t.label)).toEqual(["1 Model", "2 Sources", "3 Pipelines", "4 Runs", "5 Releases"]);
-    // Releases is a GOV.UK page (slice GS3); the other places are not yet, so no tab points at a `/studio/…` path this tree does
-    // not serve.
-    expect(tabs.map((t) => t.href)).toEqual([WORKSPACE, WORKSPACE, WORKSPACE, WORKSPACE, `/studio/releases?case=${CASE_ID}`]);
+    // Model and Releases are GOV.UK pages (slices GS1 and GS3); the other places are not yet, so no tab points at a `/studio/…` path
+    // this tree does not serve.
+    expect(tabs.map((t) => t.href)).toEqual([`/studio/model?case=${CASE_ID}`, WORKSPACE, WORKSPACE, WORKSPACE, `/studio/releases?case=${CASE_ID}`]);
     for (const tab of tabs) {
       expect(tab.attrs).toContain('class="govuk-link"');
       expect(tab.attrs).not.toContain("tabindex");
       expect(tab.attrs).not.toContain("typed-text");
     }
-    // Model goes to the workspace's Model while it is not a page of this tree, and asks it to open there.
-    expect(tabs[0]?.attrs).toContain(`data-opens-model="${DATASET}"`);
-    expect(tabs.slice(1).some((t) => t.attrs.includes("data-opens-model"))).toBe(false);
+    // Model is a page of this tree, so no tab asks the workspace to open on it.
+    expect(tabs.some((t) => t.attrs.includes("data-opens-model"))).toBe(false);
     // The frame alone has no place open.
     expect(tabs.some((t) => t.attrs.includes("aria-current"))).toBe(false);
     expect(textOf(res.text)).toContain("Choose a place to work in: Model, Sources, Pipelines, Runs or Releases.");
     // And the paths the Default tree serves are not this tree's: they answer as paths nothing serves.
-    for (const path of ["/studio/model"]) {
-      expect((await w.get(`${path}?case=${CASE_ID}`)).status, path).toBe(404);
-    }
+    // (Every Studio page serves both trees since slice GS1: none is left to answer as a path nothing serves.)
   });
 
   it("SF6: a place that is a GOV.UK page (a throw-away one here) is its tab, marked when open", async () => {

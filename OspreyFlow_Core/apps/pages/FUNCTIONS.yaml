@@ -30,7 +30,7 @@ functions:
     where: "apps/workspace/src/ingest/studio/ModelTab.tsx (20, a placeholder: \"thin until phase 5\", :1), packages/glass-shared/src/ingest/studio/packs.ts"
     slice: "IS2"
     scenario: "MS1, MS2, MS3, MS4, MS5, MS6, MS7, MS8, MS9, MS10, MS11, MS12, MS13, MS14, MS15, MS16, MS17, MS18, MS19"
-    route: ""
+    route: "/studio/model"
     status: "planned"
   - id: studio-model-proposals
     name: "Studio: Model step, proposed link types"

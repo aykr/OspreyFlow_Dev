@@ -19,3 +19,4 @@ routes:
   - /studio
   - /studio/releases
   - /studio/dataset-map
+  - /studio/model

@@ -478,9 +478,9 @@ describe("OSPREY_PAGES_TREE decides which tree serves every route, `/` included"
     expect(page).toBeDefined();
     const planted = PAGES.map((p) => (p === page ? { ...p, trees: ["default"] as const } : p));
     expect(treeTableProblems(planted, listed)).toEqual([`${page?.id} is listed for the GOV.UK tree and names ["default"]`]);
-    // And a page not listed that names the GOV.UK tree.
-    const loose = PAGES.map((p) => (!listed.includes(p.path) ? { ...p, trees: ["default", "govuk"] as const } : p));
-    expect(treeTableProblems(loose, listed).length).toBeGreaterThan(0);
+    // And a page not listed that names the GOV.UK tree (a throw-away one: since slice GS1 every real page is listed).
+    const loose = [...PAGES, { ...help, path: "/_fixture/not-listed", trees: ["default", "govuk"] as const }];
+    expect(treeTableProblems(loose, listed)).toEqual(['help is not listed for the GOV.UK tree and names ["default","govuk"]']);
   });
 
   it("HP7: what decides a route's tree is the module's own list: the same Help page, named for both, is served by both (rule 15)", async () => {
@@ -508,8 +508,11 @@ describe("OSPREY_PAGES_TREE decides which tree serves every route, `/` included"
   it("HP8: a route a tree has no page for answers as it does today: as a path nothing serves, signed in or not", async () => {
     const { server, who } = await govuk();
     const unknown = async (path: string, signed: boolean) => (signed ? getAs(server, who, path) : request(server).get(path));
-    // `/studio`, `/studio/releases` and `/studio/dataset-map` are both trees' since slices GS0, GS3 and GS2; Model is still the Default tree's.
-    for (const path of ["/studio/model"]) {
+    // The paths of the pages the GOV.UK tree does not serve, read from the list. Since slice GS1 every page names the GOV.UK tree, so
+    // the list is empty and HP7's last case (a page left to the Default tree is 404 on a GOV.UK app) carries this half; the next
+    // Default-only page is tested here with no edit.
+    const defaultOnly = PAGES.filter((p) => !(p.trees ?? ["default"]).includes("govuk")).map((p) => p.path);
+    for (const path of defaultOnly) {
       for (const signed of [true, false]) {
         const there = await unknown(path, signed);
         const nowhere = await unknown("/nothing-is-served-here", signed);

@@ -40,6 +40,8 @@ export const MAP_TAB_ORDER = [
   "a: 3 Pipelines",
   "a: 4 Runs",
   "a: 5 Releases",
+  // The dataset's model, a link to the Model page of this tree (DM10, since slice GS1).
+  "a: 1 Model",
   "input: Visits",
   "input: Calls (not deployed)",
   "button: Save the run order",
@@ -60,8 +62,10 @@ export async function mapTabOrder(page: Page): Promise<string[]> {
   const seen: string[] = [];
   for (let i = 0; i < 40; i += 1) {
     await page.keyboard.press("Tab");
+    // Two stops may share a name (the Model tab and the model's link): the walk ends when focus leaves the page or comes back
+    // round to its first stop.
     const name = await focusedName(page);
-    if (name === "(page)" || seen.includes(name)) break;
+    if (name === "(page)" || (seen.length > 0 && name === seen[0])) break;
     seen.push(name);
   }
   return seen;

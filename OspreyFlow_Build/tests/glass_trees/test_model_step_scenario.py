@@ -256,7 +256,7 @@ def problems(
     for sid, cells in rows.items():
         if sid not in on_page | on_conduit:
             found.append(f"{sid} has no test")
-        elif sid in on_page and cells[3].strip("` ") != PAGE_NAME:
+        elif sid in on_page and cells[3].split(",")[0].strip("` ") != PAGE_NAME:
             found.append(f"{sid} is titled in {PAGE_NAME} but its row names {cells[3]!r}")
         elif sid in on_conduit and cells[3].strip("` ") != CONDUIT_NAME_OF_FILE:
             found.append(f"{sid} is named in {CONDUIT_NAME_OF_FILE} but its row names {cells[3]!r}")
