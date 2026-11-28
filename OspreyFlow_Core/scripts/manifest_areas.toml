@@ -120,6 +120,7 @@ paths = [
   "apps/pages/Dockerfile",
   "apps/pages/FUNCTIONS.yaml",
   "apps/pages/PARITY_EXCEPTIONS.yaml",
+  "apps/pages/VERSION_WINDOW.yaml",
   "apps/pages/README.md",
   "apps/pages/package.json",
   "apps/pages/tsconfig.json",
@@ -214,6 +215,7 @@ paths = ["scripts", "harness", "cli"]
 folders = ["docs", "notices", "config", "providers", "recipes"]
 files = [
   "apps/lanePorts.ts",
+  "apps/provedActions.ts",
   "README.md",
   "DESIGN.md",
   "DEMO_GUIDE.md",

@@ -206,7 +206,7 @@ functions:
     name: "Cases, case brief, saved views, history (also access, settings, datasets, domains, new case)"
     where: "apps/workspace/src/investigation/, apps/workspace/src/views/, apps/workspace/src/history/"
     slice: "R4 (list), R5"
-    scenario: "A7, B14, B21"
+    scenario: "A7, B14, B21, CS1, CS2, CS3, CS4, CS5, CS6, CS7, CS8, CS9, CS10, CS11, CS12, CS13, CS14, CS15, CS16, CS17, CS18, CS19, CS20, CS21, CS22, CS23, CS24, CS25, CS26, CS27, CS28, CS29, CS30, CS31, CS32, CS33, CS34, CS35, CS36, CS37, CS38, CS39, CS40, CS41, CS42, CS43, CS44"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -246,7 +246,7 @@ functions:
     name: "Documents: reader, a node's Messages, adding files"
     where: "apps/workspace/src/reader/, apps/workspace/src/dossier/, apps/workspace/src/content/"
     slice: "R5"
-    scenario: "A6, B6"
+    scenario: "A6, B6, DR1, DR2, DR3, DR4, DR5, DR6, DR7, DR8, DR9, DR10, DR11, DR12, DR13, DR14, DR15, DR16, DR17, DR18, DR19, DR20"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -261,7 +261,7 @@ functions:
     name: "Drawing boards (and a watch or alert drawn from them)"
     where: "apps/workspace/src/boards/"
     slice: "GG4"
-    scenario: ""
+    scenario: "BD1, BD2, BD3, BD4, BD5, BD6, BD7, BD8, BD9, BD10, BD11, BD12, BD13, BD14, BD15, BD16, BD17, BD18, BD19, BD20, BD21, BD22, BD23, BD24, BD25, BD26, BD27, BD28, BD29, BD30, BD31"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row. C5 (spec/08) is proposed, not owner-ruled; the Matrix has none.
@@ -299,6 +299,16 @@ functions:
     scenario: "AM1, AM2, AM3, AM4, AM5, AM6, AM7, AM8, AM9, AM10, AM11"
     route: "/reports"
     status: "planned"
+  # The row of the new page of ADR-152 decision 10 (slice GR4a), "Trends shown together", at `/packs/trends` in the GOV.UK tree. It has a row of
+  # its own because one id is one page in a tree (`server/pages.ts`), and `reports-figures` above is slice GR3a's page. The page is read-only;
+  # arranging the trends is a later slice's (the owner, 25 November 2026), so the function is not complete and its route stays empty.
+  - id: reports-trends-shown-together
+    name: "Reports: trends shown together, a pack's saved trends on one page, read-only"
+    where: "apps/workspace/src/reports/PackItemView.tsx (a pack item's trend, shown in the Packs tab); GOV.UK page apps/pages/server/packTrends.ts"
+    slice: "GR4a"
+    scenario: "TS1, TS2, TS3, TS4, TS5, TS6, TS7, TS8, TS9, TS10, TS11, TS12, TS13, TS14, TS15"
+    route: ""
+    status: "planned"
   # The other half of the old `reports` row (the owner, 24 November 2026): the dashboards are later, and no slice has them yet.
   - id: reports-dashboards
     name: "Reports: embedded dashboards and the alert monitoring board"
@@ -307,12 +317,17 @@ functions:
     scenario: ""
     route: ""
     status: "planned"
-  # The plan has not yet named a build for this row; the inventory's own slice is kept.
+  # RM1 is alerts, rules and watches (the owner, 24 November 2026). Its first slice, RM1a, is the alert queue, read-only, at `/alert-queue`, which
+  # is in `tree-govuk/routes.yaml` as the first page of the function. The row's route stays empty and the row "planned": the function is not
+  # complete, because the rules, watches, closing and assigning, an alert's own page and connection strength are later slices, and a row with a
+  # route is read as a function whose GOV.UK page exists (`scripts/tree_parity.py`). None of B12, B13, B14 and B20 says what a person who only
+  # reads the queue is shown, so scenario AQ of spec/08 was written first and `apps/pages/test/govuk/alert-queue.test.ts` is the proof. No
+  # Default twin yet (the owner, 24 November 2026).
   - id: alerts-rules-watches
     name: "Alerts, rules, watches, connection strength"
-    where: "apps/workspace/src/alerts/, apps/workspace/src/watches/, apps/workspace/src/strength/"
-    slice: "R7"
-    scenario: "B12, B13, B14, B20"
+    where: "apps/workspace/src/alerts/, apps/workspace/src/watches/, apps/workspace/src/strength/; GOV.UK page apps/pages/server/alertQueue.ts (the queue)"
+    slice: "RM1"
+    scenario: "B12, B13, B14, B20, AQ1, AQ2, AQ3, AQ4, AQ5, AQ6, AQ7, AQ8, AQ9, AQ10, AQ11"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row. C9 and C11 (spec/08) are proposed, not owner-ruled.

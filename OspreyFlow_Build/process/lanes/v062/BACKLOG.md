@@ -578,3 +578,32 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 ### New row 44 (26 November 2026, GR4a's accepted gap in a test: on the standing line, tip `c33f6d1802`)
 
 **No plant shows the page refusing a withheld trend's title or figures** (`pack-trends.test.ts`, the plants about lines 721 to 726: the withheld sentence's count, an empty chart, an empty table, the order). A plant that draws the withheld trend's title and asserts it is caught is owed (rule 15; rule 7's withheld item at its real shape).
+
+### New row 45 (26 November 2026, the owner's ruling at about 13:40 UTC): C040 raised to a security row, **before RL2**
+
+**Security (rule 3 and rule 4): a drawn item re-marked by any path other than the edit route leaves its waiting promotion at the older marking.** The placed backlog's row C040 (`process/lanes/v062/backlog/OPEN_BACKLOG_PLACED_2026-11-19.tsv:13`, open, "in build", Security; DOC1A's report, line 40, lists it among the open rows that let a person see something). A promotion's `items_marking` (the highest marking of the drawn items it carries) decides who may review it: `promotion_ageing.py` about lines 170 to 184 lists a waiting promotion, and sends its alert, only to a reviewer `cleared_to` both its `dataset_marking` and its `items_marking`. That marking is raised only by `promotion_store.raise_marking` (`promotion_store.py` about lines 237 and 574), which is called on the author's own edit alone: `edit_drawn_item` (`services/api/app.py` about lines 5196 to 5219, when the edit's body carries a marking). `Promotions.item_marked` (`promotions.py` about lines 706 to 710) wraps the same call and has no caller on main. **"Re-marks outside the edit route"** means any other way a drawn item's marking rises (the case's marking tool, a migration, a re-marking script, an import or restore of a board): the promotion keeps the lower marking, so a reviewer cleared only to it is shown, and may review, items now marked above them. GG4b's away round (`away/GG4b`, its report, question C) met the same gap from the document's side and found no sweep in the code or the spec. **Owed before RL2:** every path that changes a drawn item's marking raises its waiting promotion's `items_marking` in the same change (or the review list reads the items' markings at read time), with an access-control test per path, each shown red at its real call site (rule 15). A security part: never accepted narrower.
+
+### New row 46 (26 November 2026, the owner's ruling at 12:15 UTC: GG3b question 8 (iii), a bug)
+
+**The PID demo pack's picture references do not match the media store's reference shape.** `packages/demo_fixtures/pid_plan.py` (about line 1878) writes `"object_ref": f"pid/pictures/{n:05d}.png"`, while the store makes and accepts only `media/<sha256>.<ext>` (`packages/adapters/media_objectstore/__init__.py`, `_REF` about line 38, `checked` about line 46). So every PID picture's file route answers 404, and a page draws a broken picture (GG3b's away report, question 8). Not a leak. Fix: the pack stores its pictures through the store and keeps the reference it is given.
+
+### New row 47 (26 November 2026, the owner's ruling at 12:15 UTC: GR1e question 1, a Conduit part after RL2)
+
+**"Branched" steps are sent as "Changed".** `history.py` relabels a stored "Branched from …" to `Branched` (about line 89) and keeps `Branched` among its fixed texts (about line 107), but `history_labels.py`'s `FIXED_LABELS` (about line 34) has no `Branched`, so `list_steps` (about line 241) sends every such step as `Changed`. A later Conduit part adds it to `FIXED_LABELS`; GR1e's scenario test (CS17) and the page's and fixture's lists then take it, as designed (GR1e's away report, question 1 (b)).
+
+### New row 48 (26 November 2026, the owner's ruling at 12:15 UTC: GR1e question 2, a Conduit part after RL2)
+
+**A case's history has no paging.** The history route sends every step, and GR1e's page shows them all (no page-side cut: rule 2). A real case's history can grow without bound. A later Conduit part adds paging to the route, and the page follows it with a link to the next page (GR1e's away report, question 2 (b)).
+
+### New row 49 (27 November 2026, the owner's ruling at about 13:45 UTC: SE9j question 4 (b), a Vault part after 0.7.0)
+
+**Lower incidents placed in a marked grid again.** With SE9j (question 4 (a)), an incident marked below its grid cell is not geocoded into it, and scenario A1 is narrowed to say so. After 0.7.0, a Vault security part gives `site_cell` its own marking in both analytics adapters (`analytics_duckdb` and `analytics_clickhouse`), so an incident below its cell can be placed again without telling its reader the cell is there. Its conformance case is written first (rule 1). A1's narrowing is then taken back.
+
+### New rows 50 and 51 (28 November 2026, WS4a's two accepted gaps in a test: round 3 on the standing line, tip `bf2fee695b`)
+
+- **50.** `apps/workspace/keyboard/canvas-compare.spec.ts`, case 3 (ADR-119's community links, the `communities` scene), has never been shown red in the comparison itself. The only red on record came from a wait that the spec later removed. The plant must be run again at the real call site (rule 15, second paragraph).
+- **51.** `apps/workspace/keyboard/canvasCompare.ts`: `CEILING`'s comment says the ceiling (share 0.0005) is below the smallest share any planted fault gave in its own scene. No test or record shows each plant's share against it. A test, or the run's record, must show each one.
+
+### New row 52 (28 November 2026, GG3a's accepted gap in a test: round 6 on the standing line, tip `bd669de089`)
+
+- **52.** `apps/pages/test/govuk/search.test.ts`, Scenario SP6: a refused search (422) shows "the same words beside the field". No test checks the inline message beside a field, or its `aria-invalid` and `aria-describedby` link. If the page stopped passing the refusal's lines to the form, or the template stopped writing the inline messages, every test would stay green.
