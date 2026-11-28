@@ -29,7 +29,7 @@ from typing import Any
 
 import pytest
 
-from . import report_route
+from . import alert_queue_route, case_list_route, report_route
 from .shapes import Ask, Golden
 
 BUILD = Path(__file__).resolve().parents[3]
@@ -43,7 +43,9 @@ WRITE_COMMAND = "python -m scripts.page_goldens --write"
 __all__ = ["FIXED_NOW", "GOLDENS", "ROUTES", "Ask", "Golden", "NoConnectionError", "compute", "documents", "drift",
            "names", "on_disk", "render", "unregistered", "write"]
 
-ROUTES: dict[str, ModuleType] = {report_route.ROUTE_ID: report_route}
+ROUTES: dict[str, ModuleType] = {
+    module.ROUTE_ID: module for module in (report_route, alert_queue_route, case_list_route)
+}
 
 
 class NoConnectionError(RuntimeError):
