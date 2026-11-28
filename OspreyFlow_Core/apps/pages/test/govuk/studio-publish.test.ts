@@ -195,6 +195,25 @@ describe("Publish on the GOV.UK tree (Scenario PB)", () => {
     const failed = await act(failing, "r1", "deploy");
     expect(failed.status).toBe(502);
     expect(summaryOf(failed.text)).toBe("Deploying could not be carried out just now. Nothing was changed. Try again in a few minutes.");
+    // A run the Conduit did not answer may still be running: never said to have changed nothing (IS5e1's question 1, (a)).
+    const UNCONFIRMED =
+      "The run could not be confirmed: it may still be running, or it may have stopped part of the way. The Runs place shows its outcome; do not run it again until it does.";
+    const runFails = await make();
+    runFails.conduit.failing.add("/run");
+    const unconfirmed = await act(runFails, "r2", "run");
+    expect(unconfirmed.status).toBe(502);
+    expect(summaryOf(unconfirmed.text)).toBe(UNCONFIRMED);
+    expect(textOf(unconfirmed.text)).not.toContain("Nothing was changed");
+    const down = await make();
+    await down.conduit.stop();
+    expect(textOf((await act(down, "r2", "run")).text)).not.toContain("Nothing was changed");
+    // In Deploy and run now, the deploy stands and the run is unconfirmed.
+    const halfway = await make();
+    halfway.conduit.failing.add("/run");
+    const half = await act(halfway, "r1", "deploy-run");
+    expect(half.status).toBe(502);
+    expect(summaryOf(half.text)).toBe(UNCONFIRMED);
+    expect(bannerOf(half.text)).toBe("Deployed as v3.");
   });
 
   it("PB8: the draft is read as the person; each action is posted whatever the page guesses; another unit's pipeline and none are one sentence", async () => {

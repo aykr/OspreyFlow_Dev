@@ -195,14 +195,18 @@ function fieldsOf(req: Request): Record<string, string> {
 
 const asAction = (value: string | undefined): Action | null => (value === "deploy" || value === "deploy-run" || value === "run" ? value : null);
 
-/** What a refused write says: one sentence for the right, the case or the recipe; else the screen's or the Conduit's words. */
-function refusedWrite(reply: Reply | undefined, what: string, failed: string): { gate: boolean; words: string; status: number } {
+/**
+ * What a refused write says: one sentence for the right, the case or the recipe; else the screen's or the Conduit's words. A run the
+ * Conduit did not answer (unreached, timed out, or failing) is not said to have changed nothing: it may still be running, so it is
+ * said as one that could not be confirmed, and the Runs place shows its outcome (IS5e1's question 1, (a)).
+ */
+function refusedWrite(reply: Reply | undefined, what: string, failed: string, isRun = false): { gate: boolean; words: string; status: number } {
   const gate = refusedStatus(reply);
   if (gate !== null) return { gate: true, words: refusalWords(gate, undefined, what), status: gate };
   if (reply !== undefined && reply.status >= 400 && reply.status < 500) {
     return { gate: false, words: refusalOf(reply.json) ?? refusalWords(reply.status, reply.json, failed), status: reply.status };
   }
-  return { gate: false, words: refusalWords(502, undefined, failed), status: 502 };
+  return { gate: false, words: isRun ? DEPLOY_WORDS.runUnconfirmed : refusalWords(502, undefined, failed), status: 502 };
 }
 
 async function deployPost(req: Request, res: Response): Promise<void> {
@@ -233,7 +237,7 @@ async function deployPost(req: Request, res: Response): Promise<void> {
       done(outcomeOf(reply.json) ?? [DEPLOY_WORDS.unreadableReport]);
       return;
     }
-    const said = refusedWrite(reply, DEPLOY_WORDS.runWhat, DEPLOY_WORDS.runFailed);
+    const said = refusedWrite(reply, DEPLOY_WORDS.runWhat, DEPLOY_WORDS.runFailed, true);
     if (said.gate) {
       render(req, res, frame, bare(frame, "refused", said.words), said.status);
       return;
@@ -274,9 +278,9 @@ async function deployPost(req: Request, res: Response): Promise<void> {
     done([DEPLOY_WORDS.deployedThenRun(version), ...(outcomeOf(ran.json) ?? [DEPLOY_WORDS.unreadableReport])]);
     return;
   }
-  const said = refusedWrite(ran, DEPLOY_WORDS.runWhat, DEPLOY_WORDS.runFailed);
-  // The deploy stands: the page says so beside the run's refusal, drawn from a fresh read of the pipeline.
-  await showPipeline(req, res, frame, pipeline, { problem: DEPLOY_WORDS.runStopped(said.words), banner: [DEPLOY_WORDS.deployed(version)], status: said.status });
+  const said = refusedWrite(ran, DEPLOY_WORDS.runWhat, DEPLOY_WORDS.runFailed, true);
+  // The deploy stands: its banner says so, and the run's refusal (or that it could not be confirmed) is the problem beside it.
+  await showPipeline(req, res, frame, pipeline, { problem: said.words, banner: [DEPLOY_WORDS.deployed(version)], status: said.status });
 }
 
 export const publishPage: PageModule = {

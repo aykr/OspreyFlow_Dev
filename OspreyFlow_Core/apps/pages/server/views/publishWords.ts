@@ -34,9 +34,10 @@ export const DEPLOY_WORDS = {
   deployed: (version: number) => `Deployed as v${version}.`,
   deployedThenRun: (version: number) => `Deployed as v${version}, then run.`,
   deployStopped: (why: string) => `Deploying stopped, so nothing was run. ${why}`,
-  runStopped: (why: string) => `Deployed, but the run was refused. ${why}`,
   unreadableDraft: "The pipeline could not be read. Try again in a few minutes.",
   unreadableReport: "The run finished, but its report could not be read: the Runs place shows its outcome.",
+  runUnconfirmed:
+    "The run could not be confirmed: it may still be running, or it may have stopped part of the way. The Runs place shows its outcome; do not run it again until it does.",
   readWhat: "Reading this pipeline",
   deployWhat: "Deploying this pipeline",
   runWhat: "Running this pipeline",
