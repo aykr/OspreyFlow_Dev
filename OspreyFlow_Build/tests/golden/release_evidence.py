@@ -12,9 +12,10 @@ choose (`EXTRACTION_MODELS`, each pinned to its Ollama manifest id). Before any 
 `--ollama-url` must serve that manifest under that name. After the run it must hold the model
 loaded, the same manifest, and **wholly on the GPU** (`size_vram` equal to `size`): that is what
 ties the run to that Ollama and to its GPU. Otherwise it is refused and nothing is written, and so
-it is when the file is already there. The calls themselves go through the gateway `LITELLM_HOST`,
-`LITELLM_PORT` and `LITELLM_API_KEY` name, as the golden set's own do; the gateway must route the
-model to that Ollama. No address and no key is written to the record.
+it is when the file is already there, or would be inside the checkout being measured: left there, it
+would be an uncommitted file to the next model's run. The calls themselves go through the gateway
+`LITELLM_HOST`, `LITELLM_PORT` and `LITELLM_API_KEY` name, as the golden set's own do; the gateway
+must route the model to that Ollama. No address and no key is written to the record.
 """
 
 from __future__ import annotations
@@ -113,8 +114,16 @@ async def record(
         )
     if out.exists():
         raise EvidenceRefused(f"{out} is already there: a record is never written over")
+    checkout = Path(_git("rev-parse", "--show-toplevel")).resolve()
+    if out.resolve().is_relative_to(checkout):
+        raise EvidenceRefused(
+            f"{out} is inside the checkout being measured ({checkout}), where the next model's "
+            "record would count it as uncommitted: write it outside, and commit the records once "
+            "every model is measured"
+        )
     commit = _git("rev-parse", "HEAD")
-    tree_clean = _git("status", "--porcelain") == ""
+    # Untracked files named, whatever the person's own git settings say.
+    tree_clean = _git("status", "--porcelain", "--untracked-files=normal") == ""
 
     async with httpx.AsyncClient(
         base_url=ollama_url, transport=ollama_transport, timeout=30.0
@@ -156,7 +165,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--model", required=True, choices=sorted(EXTRACTION_MODELS))
     parser.add_argument("--ollama-url", required=True, help="the Ollama that serves the run")
-    parser.add_argument("--out", required=True, type=Path, help="the record to write (new)")
+    parser.add_argument(
+        "--out", required=True, type=Path, help="the record to write (new, outside the checkout)"
+    )
     options = parser.parse_args(argv)
     try:
         document = asyncio.run(

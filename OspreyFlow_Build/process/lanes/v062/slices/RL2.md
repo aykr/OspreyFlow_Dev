@@ -30,11 +30,13 @@ CI's `conformance-model` job runs a small model of its own to check the pipeline
     uv run --frozen python -m tests.golden.release_evidence \
       --model <the model the deployment extracts with> \
       --ollama-url http://<that Ollama's host>:11434 \
-      --out ../OspreyFlow_Build/process/lanes/v062/release_evidence/golden-<model, ":" as "-">.json
+      --out ~/ospreyflow-release-evidence/golden-<model, ":" as "-">.json
+
+**The record is written outside the checkout.** A record inside it would be an uncommitted file to the next run, whose own record would then say `tree_clean` false, so the command refuses an `--out` inside the checkout it measures. **Measure every deployment model first; then** copy the records into `OspreyFlow_Build/process/lanes/v062/release_evidence/` and commit them. Each record's `commit` is the release commit it measured, not the later one that adds it.
 
 `--model` has no default, because "the deployment model" is not one name: the product ships `qwen2.5:7b-instruct`, and a deployment with `resources.gpu: nvidia` that names none extracts with `qwen2.5:14b-instruct` (ADR-135 Amendment 1). It takes only a model a deployment may choose. It asks the golden set's cases 48 times each, as the golden set does; each call is held to `OSPREY_MODEL_TIMEOUT_SECONDS` (900 by default).
 
-**It writes a record only when the record can say what was measured**, and otherwise prints why and writes nothing (exit 1): the Ollama named must serve the model's pinned manifest before the first call; after the last it must hold that model loaded, the same manifest, **wholly on the GPU**; and the file must not be there already. A run whose model does not answer in time, or does not answer to the schema, stops with that error and writes nothing.
+**It writes a record only when the record can say what was measured**, and otherwise prints why and writes nothing (exit 1): the Ollama named must serve the model's pinned manifest before the first call; after the last it must hold that model loaded, the same manifest, **wholly on the GPU**; and the file must not be there already, nor inside the checkout. A record is never written over: to measure a model again, move the earlier record aside or name another file. A run whose model does not answer in time, or does not answer to the schema, stops with that error and writes nothing.
 
 **The record's shape** (`schema` 1; the values here are placeholders, not a measurement):
 
