@@ -18,5 +18,9 @@ export const GLASS_SIGMA_SETTINGS = {
   labelRenderedSizeThreshold: 0,
   // Sigma 3 drew a label where its node fell, not snapped to a whole pixel (Sigma 4's default snaps).
   labelPixelSnapping: false,
+  // One picking pixel to every 4 screen pixels a side (Sigma's default 2): the owner's ruling D286, Q3, on WS4b-speed's
+  // measurement of the smallest drawn node (better pointing at its edge than 2, and faster). Held at that node's edge by
+  // `keyboard/smallest-node-picking.spec.ts`, which says what it does not hold.
+  pickingDownSizingRatio: 4,
   enableEdgeEvents: true, // needed for edge inspection (hover/click)
 } as const;
