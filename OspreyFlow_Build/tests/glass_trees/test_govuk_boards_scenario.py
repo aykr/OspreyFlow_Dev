@@ -1,7 +1,8 @@
 """Scenario BD: a case's drawing boards and one board's drawn items and links as tables on the GOV.UK tree (slice GG4a), and making,
-sharing and deleting a board as scripts-off forms (slice GG4c, BD18 onward); ADR-143 decisions 3 to 5; ADR-152 decisions 1, 4, 5, 6, 7
+sharing and deleting a board as scripts-off forms (slice GG4c, BD18 onward), and drawing on a board by form (slice GG4d, BD32 onward); ADR-143 decisions 3 to 5; ADR-152 decisions 1, 4, 5, 6, 7
 and 12; the owner's rulings of 25 November 2026 on GG4a's draft (every proposal (a), and, for question 2, his exception (b): GG4a starts
-before GG3, since a board draws without Sigma) and of 26 November 2026 on GG4c's (every proposal (a); no unshare route).
+before GG3, since a board draws without Sigma) and of 26 November 2026 on GG4c's (every proposal (a); no unshare route); GG4d's every proposal (a) (the away round's instructions on
+the owner's word D295, 28 November 2026).
 
 **There is no React-first proof** (decision 12 asks for one only "where one exists"): the React boards are a place of buttons and a
 drawing surface, and the `drawing-boards` row has no journey. The scenario is written first, from those screens, the Conduit's own routes
@@ -20,7 +21,9 @@ This file holds the document, the page test, the `drawing-boards` row, the route
 * the page module not the row's, at the path, for the GOV.UK tree
   alone, answering GET and POST alone, or not in the one table       -> `test_the_page_module_is_the_boards_rows_at_its_path`
 * a write route whose rights, case gate, creator check or body
-  refusal is no longer what the fixture Conduit copies, an unshare
+  refusal is no longer what the fixture Conduit copies (the drawing
+  routes too: the board routes ask the board's creator, the item routes
+  never do), an unshare
   route, a form passed through to the Conduit, the owner's words
   changed in the page or missing from the scenario                   -> `test_the_writes_are_the_routes_and_the_owners_words`
 * a field of the routes' models neither drawn by the page nor named
@@ -40,9 +43,9 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
 `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,03_CONDUIT_MIDDLEWARE,06_DECISIONS}.md`, and under `OspreyFlow_Core`:
 `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/boards.test.ts`,
-`apps/pages/test/govuk/boards-write.test.ts`, `apps/pages/test/govuk/keyboard/boards.spec.ts`,
+`apps/pages/test/govuk/boards-write.test.ts`, `apps/pages/test/govuk/boards-draw.test.ts`, `apps/pages/test/govuk/keyboard/boards.spec.ts`,
 `apps/pages/test/govuk/scripts-off/boards.spec.ts`,
-`apps/pages/server/{boards,pageList,pages,conduit}.ts`, `apps/pages/server/views/{boardsWords,notFoundWords}.ts`,
+`apps/pages/server/{boards,boardsDraw,pageList,pages,conduit}.ts`, `apps/pages/server/views/{boardsWords,notFoundWords}.ts`,
 `services/api/{app,boards}.py`, `services/api/working_set/models.py`, `packages/schemas/{boards,domain}.py`, `packages/ontology/handling.py`,
 `apps/workspace/src/workingset/ViewOverCapDialog.tsx`,
 `apps/workspace/src/boards/{BoardsPlace,BoardEditor}.tsx`.
@@ -73,10 +76,12 @@ FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "boards.test.ts"
 WRITE_TEST = PAGES / "test" / "govuk" / "boards-write.test.ts"
+DRAW_TEST = PAGES / "test" / "govuk" / "boards-draw.test.ts"
 APP = CORE / "services" / "api" / "app.py"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "boards.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "boards.spec.ts"
 PAGE_MODULE = PAGES / "server" / "boards.ts"
+DRAW_MODULE = PAGES / "server" / "boardsDraw.ts"
 WORDS = PAGES / "server" / "views" / "boardsWords.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 BOARDS = CORE / "packages" / "schemas" / "boards.py"
@@ -99,11 +104,16 @@ SECTION = "## Scenario BD"
 ID = re.compile(r"^BD\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(BD\d+): """)
 PATH = "/cases/boards"
-EXPECTED_IDS = [f"BD{n}" for n in range(1, 32)]
-#: Which page test proves each row: GG4a's rows in its file, GG4c's (the writes) in theirs.
-TEST_FILES: dict[str, str] = {
-    row_id: ("boards.test.ts" if int(row_id[2:]) <= 17 else "boards-write.test.ts") for row_id in EXPECTED_IDS
-}
+EXPECTED_IDS = [f"BD{n}" for n in range(1, 48)]
+
+
+def _test_file(row_id: str) -> str:
+    n = int(row_id[2:])
+    return "boards.test.ts" if n <= 17 else "boards-write.test.ts" if n <= 31 else "boards-draw.test.ts"
+
+
+#: Which page test proves each row: GG4a's rows in its file, GG4c's (the writes) in theirs, GG4d's (drawing) in theirs.
+TEST_FILES: dict[str, str] = {row_id: _test_file(row_id) for row_id in EXPECTED_IDS}
 ROW = "drawing-boards"
 ROW_NAME = "Drawing boards (and a watch or alert drawn from them)"
 ROW_WHERE = "apps/workspace/src/boards/"
@@ -153,6 +163,22 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the writes with scripts off": ("BD29",),
     "the fixture refuses a write as the route does": ("BD30",),
     "each write check red against the real page with one thing changed": ("BD31",),
+    "drawing offered on may_draw alone; the reader's own items by the React rule": ("BD32",),
+    "an item's type, then its form, from the board's own lists": ("BD33",),
+    "an item added: one post, then 303, the banner once": ("BD34",),
+    "a new item's place: the first free one": ("BD35",),
+    "the page's own checks before anything is sent": ("BD36",),
+    "each refusal in the page's own sentence": ("BD37",),
+    "a link drawn by form": ("BD38",),
+    "an item changed: only what changed, never a lower marking": ("BD39",),
+    "an item withdrawn after asking, the banner naming what went": ("BD40",),
+    "another's board or item: a missing board": ("BD41",),
+    "drawing's anti-forgery token": ("BD42",),
+    "a failed drawing write": ("BD43",),
+    "one call per drawing write": ("BD44",),
+    "drawing by keyboard and with scripts off": ("BD45",),
+    "the fixture refuses drawing as the routes do": ("BD46",),
+    "each drawing check red with one thing changed": ("BD47",),
 }
 
 #: The words the owner ruled for the writes (26 November 2026): each in the page's words module and in the scenario.
@@ -164,8 +190,23 @@ RULED_WORDS = (
     "What was drawn on it stays in the case.",
     "The board was deleted. What was drawn on it stays in the case.",
 )
+#: The words of drawing (slice GG4d, every proposal (a)): each in the page's words module and in the scenario.
+DRAWING_WORDS = (
+    "Draw on this board",
+    "Links and pictures drawn to it are withdrawn with it. Nothing is deleted.",
+    "The board could not take that. Nothing was changed.",
+    "above the highest marking this deployment holds",
+    "You cannot draw on this board",
+    "added to the board, with a watch for it.",
+    "That type is not in this case's model",
+    "You cannot mark it higher than your own clearance",
+)
 #: The write routes, each with whether it asks `own_board` (the board's creator): what the fixture's order of refusals copies.
 WRITE_ROUTES: dict[str, bool] = {"make_board": False, "share_board": True, "delete_board": True}
+#: The drawing routes (slice GG4d): the board routes ask the board's creator first; the item routes never do (`_own_item` asks the
+#: item's author), which is the order the fixture copies. Each body model forbids a field it has not, as the fixture refuses one.
+DRAW_ROUTES: dict[str, bool] = {"declare_drawn_item": True, "draw_link": True, "edit_drawn_item": False, "withdraw_drawn_item": False}
+DRAW_MODELS = ("_Asserted", "DrawnItemEdit")
 
 
 def read(path: Path) -> str:
@@ -314,6 +355,8 @@ def inputs() -> dict[str, Any]:
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
         "write_test": read(WRITE_TEST),
+        "draw_test": read(DRAW_TEST) if DRAW_TEST.is_file() else "",
+        "draw_module": read(DRAW_MODULE) if DRAW_MODULE.is_file() else "",
         "app": read(APP),
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
@@ -353,7 +396,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    for key, name in (("page_test", "boards.test.ts"), ("write_test", "boards-write.test.ts")):
+    for key, name in (("page_test", "boards.test.ts"), ("write_test", "boards-write.test.ts"), ("draw_test", "boards-draw.test.ts")):
         titled = set(TITLE.findall(data[key]))
         proved = {r for r in rows if TEST_FILES.get(r) == name}
         for row_id in sorted(proved - titled):
@@ -386,6 +429,11 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the filtering rule", "filters nothing after the answer comes"),
         ("the route's own count", "never one the page makes"),
         ("the owner's exception", "his exception (b): GG4a starts now, before GG3"),
+        ("drawing", "**Drawing on a board**"),
+        ("whose item it is", "two ids the route sent and the page compares, never shows"),
+        ("ids never in text", "an id travels only in a link's query, a hidden field or an option's value, never in text"),
+        ("no source document or note", "No source document is offered and no source note is shown"),
+        ("the deployment's highest marking", "the deployment's highest marking is never named"),
     ):
         if text not in section:
             found.append(f"the scenario does not say {label}: {text!r}")
@@ -618,6 +666,30 @@ def write_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{name} no longer asks for the board's creator")
     if "_DRAWS = [Depends(require_right(Right.DRAW_ON_BOARDS)), Depends(require_right(Right.INVESTIGATE))]" not in app:
         found.append("the drawing rights are not draw_on_boards then investigate, as the fixture asks them")
+    for name, owns in DRAW_ROUTES.items():
+        facts = route_facts(app, name)
+        if facts is None:
+            found.append(f"the drawing route {name} is not in app.py")
+            continue
+        decorators, params, called = facts
+        if "dependencies=_DRAWS" not in decorators:
+            found.append(f"{name} no longer asks the drawing rights before anything else (the fixture's first refusal)")
+        if params.get("investigation") != "InvestigationEditorDep":
+            found.append(f"{name} no longer stands behind the case's Editor gate (the fixture's second refusal)")
+        if owns and "own_board" not in called:
+            found.append(f"{name} no longer asks for the board's creator")
+        if not owns and "own_board" in called:
+            found.append(f"{name} now asks for the board's creator, which the fixture's item routes do not")
+    for model in DRAW_MODELS:
+        body = re.search(rf"class {model}\(BaseModel\):.*?(?=\nclass )", data["models"]["Board"], flags=re.DOTALL)
+        if body is None or 'ConfigDict(extra="forbid")' not in body.group(0):
+            found.append(f"{model} no longer forbids an extra field, which the fixture refuses")
+    draw = data["draw_module"]
+    if re.search(r"json:\s*(?:req\.body|fields|body)\b", draw):
+        found.append("the drawing module passes a form through to the Conduit")
+    for built in ("json: itemBody(", "json: linkBody(", "json: changed"):
+        if built not in draw:
+            found.append(f"the drawing module does not build its own body ({built!r})")
     if re.search(r"/boards/\{board_id\}/(?:unshare|private)|def unshare_board", app):
         found.append("the Conduit has an unshare route: the page and the scenario say there is none")
     body = re.search(r"class BoardInput\(BaseModel\):.*?(?=\nclass )", data["models"]["Board"], flags=re.DOTALL)
@@ -628,6 +700,11 @@ def write_problems(data: dict[str, Any]) -> list[str]:
     if re.search(r"json:\s*(?:req\.body|fields|body)\b", data["page_module"]):
         found.append("the page passes a form through to the Conduit")
     section = section_of(data["spec_08"])
+    for words in DRAWING_WORDS:
+        if words not in data["words"]:
+            found.append(f"boardsWords.ts does not hold the drawing words {words!r}")
+        if words not in section:
+            found.append(f"the scenario does not say the drawing words {words!r}")
     for words in RULED_WORDS:
         if f'"{words}"' not in data["words"]:
             found.append(f"boardsWords.ts does not hold the ruled words {words!r}")
@@ -863,6 +940,28 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         "delete_board no longer stands behind",
     ),
     (
+        "the edit route asking for the board's creator",
+        _app("made = await boards.edit(", "await boards.own_board(investigation.id, item_id, principal.id)\n    made = await boards.edit(", "async def edit_drawn_item("),
+        write_problems,
+        "edit_drawn_item now asks for the board's creator",
+    ),
+    (
+        "the add route not asking for the creator",
+        _app("board = await boards.own_board(", "board = await boards.board(", "async def declare_drawn_item("),
+        write_problems,
+        "declare_drawn_item no longer asks for the board's creator",
+    ),
+    (
+        "the drawing body without its forbid",
+        _model("Board", 'model_config = ConfigDict(extra="forbid")', "model_config = ConfigDict()"),
+        write_problems,
+        "_Asserted no longer forbids an extra field",
+    ),
+    ("a drawing test retitled", _replace("draw_test", 'it("BD40: ', 'it("BD49: '), scenario_problems, "titled BD40"),
+    ("the drawing module passing the form", _replace("draw_module", "json: itemBody(", "json: req.body, x: itemBody("), write_problems, "passes a form through"),
+    ("the withdrawal's words changed", _replace("words", "Nothing is deleted.", "Nothing is kept."), write_problems, "drawing words"),
+    ("the drawing paragraph left out", _in_section("**Drawing on a board**", "Drawing"), prose_problems, "drawing"),
+    (
         "the delete route not asking for the creator",
         _app("boards.own_board(", "boards.board(", "async def delete_board("),
         write_problems,
@@ -941,7 +1040,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "a left-out field dropped from the scenario's sentence",
-        _in_section("`ceiling`, ", ""),
+        _in_section("`node_types`, `link_types`", "`link_types`"),
         census_problems,
         "left-out sentence names",
     ),
