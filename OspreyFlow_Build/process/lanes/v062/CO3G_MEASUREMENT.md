@@ -1,5 +1,11 @@
 # CO3g: why `conformance-model` was red, and the measurements behind CI's model (28 November 2026)
 
+## For the owner: two diffs, to be applied together
+
+- **`CO3G_CI_MODEL.diff`** changes CI's job: its model and its setting.
+- **`CO3G_ADR020_AMENDMENT.diff`** (ADR-020, Amendment 1; its reservation row; four lines in `03_CONDUIT_MIDDLEWARE.md` §5.2) says so in the spec. **It waits for the owner's approval.** With the first applied and not the second, ADR-020 says CI's job runs a model it no longer pulls.
+- **What approving them gives up:** after both, no CI job fails a build on a drop in recall. `make golden-set`, run on a live stack, still holds the 0.5B pin to its baseline; the release records the deployment model's figure and has no floor.
+
 ## What the four runs' logs show
 
 Read with `gh run view --job <id> --log` (read-only). The brief's reason, "the runner's CPU cannot run the ADR-020-pinned model in time", is not what the logs show.
