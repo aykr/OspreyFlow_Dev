@@ -788,7 +788,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
       for (const written of SHARED_WRITING) expect(s.text.includes(written), `${s.name} writes again ${JSON.stringify(written)}`).toBe(false);
     }
     expect(choosingProblems(sources)).toEqual([]);
-    // The build bundles what this finder finds (`scripts/build.mjs`): the page's words are among them, whatever else is.
+    // The build bundles what this finder finds (`apps/pages/scripts/build.mjs`): the page's words are among them, whatever else is.
     expect(sharedPackageEntries(join(PAGES_DIR, "server"))).toContain(join(PAGES_DIR, "server", "views", "askWords.ts"));
   });
 
