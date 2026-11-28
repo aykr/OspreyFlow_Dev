@@ -13,6 +13,7 @@
  * Which test fails if the invariant is broken (rule 12):
  *  - drawing offered to a reader who may not draw, or a change offered for an item that is not theirs        -> BD32
  *  - a type's form drawn from another list than the board's own (markings from the ceiling, another scheme) -> BD33
+ *  - a drawing form that reads the board's ceiling and cuts the markings it offers by it                      -> BD33
  *  - an add that sends more or other than `DrawnItemInput`'s fields, renders on the post, or says nothing   -> BD34
  *  - items drawn by form put on one place                                                                    -> BD35
  *  - a form sent that the route would refuse for a field the page can check                                 -> BD36
@@ -39,7 +40,8 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { LEVEL_REFUSAL, NOT_CREATOR, NOT_FOUND_BOARD, NOT_FOUND_CASE, boardsConduit, rightRefusal } from "./boardsConduit.js";
+import { boardView } from "../../server/views/boardsWords.js";
+import { LEVEL_REFUSAL, NOT_CREATOR, NOT_FOUND_BOARD, NOT_FOUND_CASE, boardsConduit, openedOf, rightRefusal } from "./boardsConduit.js";
 import type { Assertion, Board, BoardsConduit, BoardsConduitOptions, Call, Item, Link, Reader } from "./boardsConduit.js";
 
 // ------------------------------------------------------------------------------------------------ the words
@@ -407,6 +409,7 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     expect(form?.action).toBe(boardOf());
     expect(labelled(form)).toEqual({ label: "What you call it", "property.family_name": "Family name", "grade.source": "Source", "grade.intelligence": "Intelligence", "grade.handling": "Handling", source_note: "Source note" });
     // The board's markings, cut to the reader, none chosen: never the ceiling's list (SECRET is the case's ceiling, above Alex).
+    // That no form reads the ceiling the answer names is the next case's.
     expect(radios(form, "marking")).toEqual([{ value: "OFFICIAL", checked: false }, { value: "OFFICIAL-SENSITIVE", checked: false }]);
     expect(optionsOf(form, "grade.source").map((o) => o.value)).toEqual(["", "A", "B", "C", "D", "E"]);
     expect(mainText(page.text)).toContain("Grading (5x5x5)");
@@ -423,6 +426,24 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     w.conduit.calls.splice(0);
     expect(notFoundProblems(await getAs(w, addTypeOf("Spaceship")), unknown)).toEqual([]);
     expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`]);
+  });
+
+  it("BD33: each drawing form offers the board's markings whatever ceiling its answer names: the ceiling is never read", async () => {
+    const real = await world();
+    const quay = real.options.boards.find((b) => b.id === "b-quay") as Board;
+    const opened = openedOf(quay, real.reader, real.options, UNIT);
+    const drawn = boardView(CASE, "b-quay", opened)?.draw;
+    expect(drawn?.markings).toEqual(["OFFICIAL", "OFFICIAL-SENSITIVE"]);
+    // A probe, not an answer the route would send (its markings are already cut by the ceiling): the ceiling alone is changed, below,
+    // above and absent, so a page that cut the markings by it, applying a level of its own (rule 3), would offer something else.
+    for (const ceiling of [null, "OFFICIAL", "SECRET", "TOP-SECRET"]) {
+      expect(boardView(CASE, "b-quay", { ...opened, ceiling })?.draw, String(ceiling)).toEqual(drawn);
+      const w = await world({ board_answer: { status: 200, body: { ...opened, ceiling } } });
+      for (const [path, action, chosen] of [[addTypeOf("Person"), "add-item", undefined], [linkOf(), "draw-link", undefined], [changeOf("i-tall"), "change", "OFFICIAL"]] as const) {
+        const offered = radios(formFor((await getAs(w, path)).text, action), "marking");
+        expect(offered, `${action} ${String(ceiling)}`).toEqual(["OFFICIAL", "OFFICIAL-SENSITIVE"].map((value) => ({ value, checked: value === chosen })));
+      }
+    }
   });
 
   it("BD34: adding J. Ashdown sends one POST of exactly DrawnItemInput's fields, then 303 to the board, the item listed and the banner said once", async () => {
@@ -743,6 +764,20 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     const pages = [board, item, await getAs(w, addOf()), await getAs(w, linkOf()), await getAs(w, changeOf("i-tall")), await getAs(w, withdrawOf("i-tall")), await addItem(w, "Person", { ...ASHDOWN, label: "" })];
     for (const page of pages) expect(formProblems(page.text, w.csrf)).toEqual([]);
     expect(stops((await getAs(w, withdrawOf("i-tall"))).text).slice(2)).toEqual(["button: Withdraw it", "a: Cancel and go back to the board", "a: Back to Home"]);
+  });
+
+  it("BD46: the fixture's opened board offers the markings within the case's ceiling and the reader's clearance alone, and tells the ceiling no higher", async () => {
+    // `markings=self.markings_up_to(ceiling, principal)`, `ceiling=self.ceiling_told(ceiling, principal)` (`boards.py`; GG4j).
+    const cases: [WorldOptions, string[]][] = [
+      [{}, ["OFFICIAL", "OFFICIAL-SENSITIVE"]],
+      [{ caseCeiling: "OFFICIAL" }, ["OFFICIAL"]],
+    ];
+    for (const [options, markings] of cases) {
+      const w = await world(options);
+      const quay = w.options.boards.find((b) => b.id === "b-quay") as Board;
+      const opened = openedOf(quay, w.reader, w.options, UNIT);
+      expect({ markings: opened["markings"], ceiling: opened["ceiling"] }, JSON.stringify(options)).toEqual({ markings, ceiling: markings.at(-1) });
+    }
   });
 
   it("BD46: the fixture refuses drawing as the routes do, in their order", async () => {

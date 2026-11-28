@@ -31,6 +31,9 @@ This file holds the document, the page test, the `drawing-boards` row, the route
   may-be-absent lists not the models' own                            -> `test_the_field_census_is_the_models_fields`
 * a closed field's values not the models' own                        -> `test_the_page_allows_exactly_the_models_values`
 * the checked fields not the scenario's "Checked, not drawn" sentence -> `test_the_field_census_is_the_models_fields`
+* what the drawing forms read of the board's answer not the
+  scenario's "Read by drawing, by field name" sentence, the reader's
+  own items no longer compared by the two ids, or the ceiling read    -> `test_drawing_reads_what_the_scenario_says_and_never_the_ceiling`
 * a drawn item's source said until GG4b: either source field not left
   out, a table with a column for it, the words for a missing note, or
   a scenario that does not say why                                    -> `test_no_source_is_drawn_until_gg4b`
@@ -46,6 +49,7 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/pages/test/govuk/boards-write.test.ts`, `apps/pages/test/govuk/boards-draw.test.ts`, `apps/pages/test/govuk/keyboard/boards.spec.ts`,
 `apps/pages/test/govuk/scripts-off/boards.spec.ts`,
 `apps/pages/server/{boards,boardsDraw,pageList,pages,conduit}.ts`, `apps/pages/server/views/{boardsWords,notFoundWords}.ts`,
+`apps/pages/tree-govuk/boards.njk`,
 `services/api/{app,boards}.py`, `services/api/working_set/models.py`, `packages/schemas/{boards,domain}.py`, `packages/ontology/handling.py`,
 `apps/workspace/src/workingset/ViewOverCapDialog.tsx`,
 `apps/workspace/src/boards/{BoardsPlace,BoardEditor}.tsx`.
@@ -83,6 +87,7 @@ SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "boards.spec.ts"
 PAGE_MODULE = PAGES / "server" / "boards.ts"
 DRAW_MODULE = PAGES / "server" / "boardsDraw.ts"
 WORDS = PAGES / "server" / "views" / "boardsWords.ts"
+TEMPLATE = PAGES / "tree-govuk" / "boards.njk"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 BOARDS = CORE / "packages" / "schemas" / "boards.py"
 DOMAIN = CORE / "packages" / "schemas" / "domain.py"
@@ -361,6 +366,7 @@ def inputs() -> dict[str, Any]:
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "words": read(WORDS),
+        "template": read(TEMPLATE),
         "models": {name: read(path) for name, path in MODELS.items()},
         "value_sources": {path: read(path) for _, path, _ in VALUES.values()},
     }
@@ -598,6 +604,119 @@ def values_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+READ_BY_DRAWING = "**Read by drawing, by field name.**"
+#: What ends the list of what drawing reads in that paragraph: what follows names what it does not.
+NEVER_READ = "Nothing of drawing reads"
+#: The strict reader's only uses of `ceiling`: it takes the field from the body and checks its kind. Any other use reads it.
+CEILING_TYPE_CHECK = "!isTextOrNull(ceiling)"
+DESTRUCTURE = re.compile(r"const \{ ([\w, ]+) \} = body;")
+
+
+def strip_comments(code: str) -> str:
+    """TypeScript or Nunjucks with its comments taken out: a comment may name what the code never reads."""
+    code = re.sub(r"/\*.*?\*/|\{#.*?#\}", "", code, flags=re.DOTALL)
+    return re.sub(r"(?<![:\\])//[^\n]*", "", code)
+
+
+def board_view_of(words: str) -> str:
+    """The code of `boardView`, the one function that takes the opened board's body."""
+    code = strip_comments(words)
+    start = code.find("export function boardView(")
+    end = code.find("\n}\n", start)
+    return code[start:end] if start != -1 and end != -1 else ""
+
+
+def draw_block_of(words: str) -> str:
+    """The `draw` view `boardView` makes, which is all the drawing forms are given of the board: its last property."""
+    view = board_view_of(words)
+    start = view.find("draw: may_draw")
+    return view[start + len("draw:") :] if start != -1 else ""
+
+
+def identifiers(expression: str) -> set[str]:
+    """The names an expression reads: not its strings, not an object's keys, not a member's name (`a.b` reads `a`)."""
+    expression = re.sub(r'"[^"\n]*"', '""', expression)
+    expression = re.sub(r"([{,]\s*)[A-Za-z_]\w*\s*:", r"\1", expression)
+    expression = re.sub(r"(?<!\.)\.(?!\.)\s*[A-Za-z_]\w*", "", expression)
+    return set(re.findall(r"\b[A-Za-z_]\w*\b", expression))
+
+
+def read_by_draw(words: str) -> set[str]:
+    """The fields of the opened board that reach the `draw` view: named in it, or through a `const` of `boardView` it names."""
+    view = board_view_of(words)
+    taken = DESTRUCTURE.search(view)
+    if taken is None:
+        return set()
+    fields = set(names_in(taken.group(1)))
+    aliases = {m.group(1): m.group(2) for m in re.finditer(r"^\s*const (\w+)(?::[^=\n]+)? = (.+);$", view, flags=re.MULTILINE)}
+    reached: set[str] = set()
+    seen: set[str] = set()
+    waiting = list(identifiers(draw_block_of(words)))
+    while waiting:
+        name = waiting.pop()
+        if name in fields:
+            reached.add(name)
+        elif name in aliases and name not in seen:
+            seen.add(name)
+            waiting += identifiers(aliases[name])
+    return reached
+
+
+def names_in(listed: str) -> list[str]:
+    return [name.strip() for name in listed.split(",") if name.strip()]
+
+
+def read_by_drawing_sentence(section: str) -> dict[str, list[str]]:
+    """`{model: [field, ...]}` from the scenario's "Read by drawing, by field name" paragraph, up to what it says is never read."""
+    para = next((p for p in section.split("\n\n") if p.startswith(READ_BY_DRAWING)), "").split(NEVER_READ)[0]
+    out: dict[str, list[str]] = {}
+    for part in re.split(r"(?=Of `)", para):
+        head = re.match(r"Of `(\w+)`: (.*)", part, flags=re.DOTALL)
+        if head:
+            out[head.group(1)] = re.findall(r"`(\w+)`", re.sub(r"\([^)]*\)", "", head.group(2)))
+    return out
+
+
+def drawing_read_problems(data: dict[str, Any]) -> list[str]:
+    """What drawing reads of the board's answer, read from the code (GG4d's brief): of the fields the tables leave out, exactly those
+    the scenario says; the reader's own items by the two ids compared; and the case's ceiling by nothing, so the page applies no level
+    of its own to the markings it offers (rule 3; ADR-152 decision 5)."""
+    found: list[str] = []
+    words = data["words"]
+    section = section_of(data["spec_08"])
+    said = read_by_drawing_sentence(section)
+    if not said:
+        found.append(f"the scenario has no paragraph {READ_BY_DRAWING!r}")
+    if set(said) - {"BoardOpened", "Board", "DrawnAssertion"}:
+        found.append(f"the read-by-drawing sentence names {sorted(said)}, of which drawing reads three models alone")
+    left = census_of(words).get("BoardOpened", ([], [], []))[2]
+    reads = read_by_draw(words) & set(left)
+    if sorted(reads) != sorted(said.get("BoardOpened", [])):
+        found.append(f"of what the tables leave out, drawing reads {sorted(reads)} of BoardOpened; the scenario says {sorted(said.get('BoardOpened', []))}")
+    if said.get("Board") != ["created_by"] or said.get("DrawnAssertion") != ["asserted_by"]:
+        found.append("the read-by-drawing sentence does not say the two ids compared: Board's created_by and DrawnAssertion's asserted_by")
+    if not (
+        re.search(r"\.assertedBy\s*[!=]==\s*read\.createdBy\b", draw_block_of(words))
+        and "assertedBy: asserted_by" in words
+        and "createdBy: created_by" in words
+    ):
+        found.append("drawing does not compare an item's asserted_by with the board's created_by to offer the reader their own")
+    if not re.search(re.escape(NEVER_READ) + r" `ceiling`", section):
+        found.append(f"the scenario does not say {NEVER_READ} `ceiling`")
+    for key, name in (("words", "boardsWords.ts"), ("draw_module", "boardsDraw.ts"), ("page_module", "boards.ts"), ("template", "boards.njk")):
+        code = strip_comments(data[key])
+        if key == "words":
+            # The census names every field; the strict reader takes the field from the body and checks its kind, once each.
+            code = re.sub(r"export const CENSUS = \{.*?\n\} as const;", "", code, flags=re.DOTALL)
+            taken = DESTRUCTURE.search(board_view_of(data["words"]))
+            if taken is not None:
+                code = code.replace(taken.group(0), "", 1)
+            code = code.replace(CEILING_TYPE_CHECK, "", 1)
+        if re.search(r"\bceiling\b", code):
+            found.append(f"{name} reads the ceiling: the forms offer the board's own markings and apply no ceiling of the page's")
+    return found
+
+
 #: The two tables that held a source on the away branch, each with the columns it has until GG4b (the owner's ruling of 26 November
 #: 2026): the page's list in `boardsWords.ts`, and the scenario row that names them.
 NO_SOURCE_COLUMNS: dict[str, tuple[str, list[str]]] = {
@@ -724,6 +843,7 @@ CHECKS = (
     module_problems,
     census_problems,
     values_problems,
+    drawing_read_problems,
 )
 
 
@@ -771,6 +891,10 @@ def test_the_field_census_is_the_models_fields() -> None:
 
 def test_the_page_allows_exactly_the_models_values() -> None:
     assert values_problems(inputs()) == []
+
+
+def test_drawing_reads_what_the_scenario_says_and_never_the_ceiling() -> None:
+    assert drawing_read_problems(inputs()) == []
 
 
 def test_no_source_is_drawn_until_gg4b() -> None:
@@ -1164,6 +1288,67 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         _in_section("(left out until GG4b", "(left out"),
         source_problems,
         "left out until GG4b",
+    ),
+    # What drawing reads, planted where the code reads it (the verifier's finding of round 1).
+    (
+        "the markings offered cut by the ceiling",
+        _replace("words", "markings: markings as string[],", "markings: (markings as string[]).filter((m) => m !== ceiling),"),
+        drawing_read_problems,
+        "boardsWords.ts reads the ceiling",
+    ),
+    (
+        "the ceiling carried to the forms under another name",
+        _replace("words", "  const itemIds = items as", "  const top = ceiling;\n  const itemIds = items as"),
+        drawing_read_problems,
+        "boardsWords.ts reads the ceiling",
+    ),
+    (
+        "the change form cut by a ceiling",
+        _replace("draw_module", "const from = draw.markings.indexOf(own.marking);", "const from = draw.markings.indexOf(own.marking ?? draw.ceiling);"),
+        drawing_read_problems,
+        "boardsDraw.ts reads the ceiling",
+    ),
+    (
+        "the ceiling read from the body by its name",
+        _replace("page_module", "async function boardsGet(", 'const topOf = (body: Record<string, unknown>) => body["ceiling"];\nasync function boardsGet('),
+        drawing_read_problems,
+        "boards.ts reads the ceiling",
+    ),
+    (
+        "the ceiling written by the template",
+        _replace("template", "{% block content %}", "{% block content %}{{ view.ceiling }}"),
+        drawing_read_problems,
+        "boards.njk reads the ceiling",
+    ),
+    (
+        "drawing no longer reading the board's markings",
+        _replace("words", "markings: markings as string[],", "markings: [],"),
+        drawing_read_problems,
+        "drawing reads",
+    ),
+    (
+        "drawing reading a field the scenario does not name",
+        _replace("words", "taken: placesOf(layout as Json),", "taken: placesOf(layout as Json), promote: may_promote,"),
+        drawing_read_problems,
+        "drawing reads",
+    ),
+    (
+        "every drawn item offered as the reader's own",
+        _replace("words", " || d.assertedBy !== read.createdBy", ""),
+        drawing_read_problems,
+        "does not compare",
+    ),
+    (
+        "a field dropped from what the scenario says drawing reads",
+        _in_section("Of `BoardOpened`: `items` (whose item ids", "Of `BoardOpened`: (whose item ids"),
+        drawing_read_problems,
+        "the scenario says",
+    ),
+    (
+        "the ceiling no longer said as never read",
+        _in_section("Nothing of drawing reads `ceiling`", "Nothing of drawing reads `may_promote`"),
+        drawing_read_problems,
+        "does not say Nothing of drawing reads",
     ),
 ]
 
