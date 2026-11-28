@@ -1040,7 +1040,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "a left-out field dropped from the scenario's sentence",
-        _in_section("`ceiling`, ", ""),
+        _in_section("`node_types`, `link_types`", "`link_types`"),
         census_problems,
         "left-out sentence names",
     ),
