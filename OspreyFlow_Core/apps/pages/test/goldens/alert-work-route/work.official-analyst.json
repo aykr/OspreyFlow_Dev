@@ -1,0 +1,25 @@
+{
+  "answers": [
+    {
+      "body": {
+        "detail": "editor access is needed on this case; this account has viewer"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-wing/alert-queue/alert-wing-1/claim",
+      "query": {},
+      "status": 403
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case with / and ?": "viewer",
+    "case-many": "viewer",
+    "case-quiet": "viewer",
+    "case-wing": "viewer",
+    "case-words": "viewer"
+  },
+  "reader": "official-analyst",
+  "route": "alert-work-route",
+  "world": "work",
+  "written_by": "python -m scripts.page_goldens --write alert-work-route"
+}

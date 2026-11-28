@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -13,6 +14,8 @@ class Ask:
     path: str
     query: dict[str, str] = field(default_factory=dict)
     method: str = "GET"
+    #: The JSON body of a write (RM1d1), recorded in the golden so its server answers only that body; `None` for a read or no body.
+    json: Any = None
 
 
 @dataclass(frozen=True)

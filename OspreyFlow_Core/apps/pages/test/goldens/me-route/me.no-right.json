@@ -1,0 +1,53 @@
+{
+  "answers": [
+    {
+      "body": {
+        "clearance": "SECRET",
+        "id": "administrator",
+        "org_unit": "unit-1",
+        "receivable_handling_codes": [],
+        "roles": [
+          "osprey-admin"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "rights": [
+          "administer_system",
+          "load_screening_lists",
+          "manage_dashboards",
+          "manage_geospatial",
+          "manage_models",
+          "manage_ontology",
+          "manage_people",
+          "manage_strength_influencers",
+          "operate_schedules",
+          "read_audit",
+          "read_export_ledger",
+          "read_rule_audit",
+          "remove_case",
+          "revert_loads",
+          "schedule_pipelines",
+          "share_case"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "SECRET",
+  "levels": {
+    "case-wing": "viewer"
+  },
+  "reader": "no-right",
+  "route": "me-route",
+  "world": "me",
+  "written_by": "python -m scripts.page_goldens --write me-route"
+}
