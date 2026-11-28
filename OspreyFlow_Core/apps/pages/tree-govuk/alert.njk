@@ -114,6 +114,21 @@
 {% endif %}
 </fieldset>
 {% endif %}
+{% if forms.suppress %}
+<form method="post" action="/alerts"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="alert" value="{{ alertId }}"><input type="hidden" name="action" value="suppress">
+<fieldset class="govuk-fieldset" role="group">
+<legend class="govuk-fieldset__legend">{{ work.suppressLegend }}</legend>
+<div class="govuk-date-input">
+<div class="govuk-date-input__item"><label class="govuk-label govuk-date-input__label" for="until-day">{{ work.day }}</label><input class="govuk-input govuk-date-input__input govuk-input--width-2" id="until-day" name="until-day" type="text" inputmode="numeric"></div>
+<div class="govuk-date-input__item"><label class="govuk-label govuk-date-input__label" for="until-month">{{ work.month }}</label><input class="govuk-input govuk-date-input__input govuk-input--width-2" id="until-month" name="until-month" type="text" inputmode="numeric"></div>
+<div class="govuk-date-input__item"><label class="govuk-label govuk-date-input__label" for="until-year">{{ work.year }}</label><input class="govuk-input govuk-date-input__input govuk-input--width-4" id="until-year" name="until-year" type="text" inputmode="numeric"></div>
+</div>
+<label class="govuk-label" for="suppress-why">{{ work.suppressWhy }}</label>
+<textarea class="govuk-textarea" id="suppress-why" name="reason" rows="2" maxlength="2000"></textarea>
+</fieldset>
+<button type="submit" class="btn">{{ work.suppressButton }}</button>
+</form>
+{% endif %}
 {% if a.seeTheTrend %}<p><a href="{{ a.seeTheTrend }}">{{ words.seeTheTrend }}</a></p>{% endif %}
 <p><a href="{{ a.backToQueue }}">{{ words.backToQueue }}</a></p>
 {% endif %}

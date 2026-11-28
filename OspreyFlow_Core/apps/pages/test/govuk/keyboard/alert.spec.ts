@@ -142,4 +142,23 @@ test.describe("an alert's own page with scripts", () => {
       await expect(page.getByText("Sent back to the member who proposed it.")).toBeVisible();
     }, "approver");
   });
+
+  test("AK8: Suppress until… by keyboard: the date's three parts and why typed, Enter on the button (RM1e)", async ({ page }) => {
+    await withService(async (s) => {
+      await page.goto(`${s.base}/session/sign-in`);
+      await page.goto(`${s.base}/alerts?alert=alert-desk-1`);
+      // The desk team's lead's flow first meets the route's two refusals: the keyboard walks the first, yesterday.
+      await page.getByLabel("Day").focus();
+      await page.keyboard.type("22");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("11");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("2026");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("Waiting for the bank");
+      await page.getByRole("button", { name: "Suppress until…" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("A suppression ends today or later.")).toBeVisible();
+    }, "suppressor");
+  });
 });

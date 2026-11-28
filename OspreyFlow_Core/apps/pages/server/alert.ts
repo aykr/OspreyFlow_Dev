@@ -28,7 +28,7 @@ import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import { ALERT_PATH, ALERT_WORDS, CLOSING_REASON_WORDS, alertView, caseOfAddress } from "./views/alertWords.js";
 import type { AlertView } from "./views/alertWords.js";
-import { WORK_WORDS, assigneesOf, assignmentProblem, closeProblem, isDone, isProblem, teamMembersOf, wordsOf } from "./views/alertWorkWords.js";
+import { WORK_WORDS, assigneesOf, assignmentProblem, closeProblem, dateOf, isDone, isProblem, suppressProblem, teamMembersOf, wordsOf } from "./views/alertWorkWords.js";
 import type { Done, Person, Problem } from "./views/alertWorkWords.js";
 
 interface Settings {
@@ -69,6 +69,8 @@ interface Forms {
   close: { button: string; reasons: { value: string; label: string; hint: string | undefined }[] } | undefined;
   /** RM1d2: a close waiting for a second person: the proposer's withdrawal, or another member's Approve and Send back. */
   decide: { proposer: boolean } | undefined;
+  /** RM1e: *Suppress until…*, for the team's lead (the route's `lead`, never worked out here) on an alert not closed. */
+  suppress: boolean;
 }
 
 const REASONS = Object.entries(CLOSING_REASON_WORDS).map(([value, label]) => ({
@@ -82,7 +84,7 @@ async function formsFor(conduit: Conduit, view: AlertView, caseId: string, right
   const triage = typeof rights === "object" && rights !== null && Array.isArray((rights as Record<string, unknown>)["rights"]) &&
     ((rights as Record<string, unknown>)["rights"] as unknown[]).includes("triage_alerts");
   const w = view.work;
-  const none: Forms = { claim: false, release: false, giveTo: undefined, close: undefined, decide: undefined };
+  const none: Forms = { claim: false, release: false, giveTo: undefined, close: undefined, decide: undefined, suppress: false };
   if (!triage) return none;
   const workable = w.status === "open" || w.status === "claimed";
   let giveTo: Forms["giveTo"];
@@ -104,6 +106,7 @@ async function formsFor(conduit: Conduit, view: AlertView, caseId: string, right
     giveTo,
     close: workable ? { button: second ? WORK_WORDS.proposeButton : WORK_WORDS.closeButton, reasons: REASONS } : undefined,
     decide: w.status === "closing" ? { proposer: w.proposedByMe } : undefined,
+    suppress: w.lead && w.routedTeam !== undefined && w.status !== "closed",
   };
 }
 
@@ -159,6 +162,8 @@ async function alertGet(req: Request, res: Response): Promise<void> {
   const forms = await formsFor(conduit, found.view, found.caseId, found.rights);
   const done: Done | undefined = isDone(req.query["done"]) ? req.query["done"] : undefined;
   const problem: Problem | undefined = isProblem(req.query["problem"]) ? req.query["problem"] : undefined;
+  const untilQuery = req.query["until"];
+  const suppressedDay = typeof untilQuery === "string" && /^\d{4}-\d{2}-\d{2}$/.test(untilQuery) ? dayWords(untilQuery) : undefined;
   const as = req.query["as"];
   const label = typeof as === "string" && Object.hasOwn(CLOSING_REASON_WORDS, as) ? CLOSING_REASON_WORDS[as] : undefined;
   const banner =
@@ -170,7 +175,9 @@ async function alertGet(req: Request, res: Response): Promise<void> {
           ? `Closed as ${label}; what it found stays a suggestion.`
           : done === "proposed" && label
             ? `Close proposed as ${label}; it waits for a second person to approve it.`
-            : WORK_WORDS.done[done];
+            : done === "suppressed" && suppressedDay
+              ? `${WORK_WORDS.suppressedUntil} ${suppressedDay}. ${WORK_WORDS.staysOpen}`
+              : WORK_WORDS.done[done];
   res.status(200).render("alert", {
     title: found.view.heading,
     page: "alert",
@@ -185,7 +192,7 @@ async function alertGet(req: Request, res: Response): Promise<void> {
   });
 }
 
-const ACTIONS = ["claim", "release", "assign", "close", "approve", "send-back", "withdraw"] as const;
+const ACTIONS = ["claim", "release", "assign", "close", "approve", "send-back", "withdraw", "suppress"] as const;
 /** Each action's route under `…/alert-queue/{id}/`. */
 const ROUTE_OF: Record<(typeof ACTIONS)[number], string> = {
   claim: "claim",
@@ -195,7 +202,11 @@ const ROUTE_OF: Record<(typeof ACTIONS)[number], string> = {
   approve: "approve-close",
   "send-back": "send-back",
   withdraw: "send-back",
+  suppress: "suppress",
 };
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const dayWords = (iso: string): string => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1] ?? ""} ${iso.slice(0, 4)}`;
 type Action = (typeof ACTIONS)[number];
 const field = (body: unknown, name: string): string | undefined => {
   const value = typeof body === "object" && body !== null ? (body as Record<string, unknown>)[name] : undefined;
@@ -223,6 +234,9 @@ async function alertPost(req: Request, res: Response): Promise<void> {
   const reason = wordsOf(field(req.body, "reason"), action === "close" ? 2000 : 1000);
   if (action === "close" && (disposition === undefined || !Object.hasOwn(CLOSING_REASON_WORDS, disposition) || reason === undefined)) return back("problem=closeNeeds");
   if ((action === "send-back" || action === "withdraw") && reason === undefined) return back("problem=sendBackNeeds");
+  const until = action === "suppress" ? dateOf(field(req.body, "until-day"), field(req.body, "until-month"), field(req.body, "until-year")) : undefined;
+  const suppressWhy = action === "suppress" ? wordsOf(field(req.body, "reason"), 2000) : undefined;
+  if (action === "suppress" && (until === undefined || suppressWhy === undefined)) return back("problem=suppressNeeds");
   const conduit = await conduitOf(req, res, settings);
   if (!conduit) return;
   // The case is the one the person's own read of the address names: an alert they may not see is refused here, and nothing is written.
@@ -231,7 +245,12 @@ async function alertPost(req: Request, res: Response): Promise<void> {
   const caseId = address.status === 200 ? caseOfAddress(address.json, identifier) : undefined;
   if (caseId === undefined) return unreadable(res, settings);
   const route = action as Action;
-  const json = route === "assign" ? { assignee } : route === "close" ? { disposition, reason } : route === "send-back" || route === "withdraw" ? { reason } : undefined;
+  const json =
+    route === "assign" ? { assignee }
+    : route === "close" ? { disposition, reason }
+    : route === "send-back" || route === "withdraw" ? { reason }
+    : route === "suppress" ? { until, reason: suppressWhy }
+    : undefined;
   const sent = await call(conduit, {
     method: "POST",
     path: v1("investigations", caseId, "alert-queue", alertId, ROUTE_OF[route]),
@@ -254,11 +273,12 @@ async function alertPost(req: Request, res: Response): Promise<void> {
     return res.redirect(303, `${ALERT_PATH}?alert=${encodeURIComponent(next)}&${tail}`);
   }
   if (sent.status === 200) {
+    if (route === "suppress") return back(`done=suppressed&until=${until ?? ""}`);
     const code = route === "assign" ? "given" : route === "send-back" ? "sentBack" : route === "withdraw" ? "withdrawn" : route;
     return back(`done=${code}`);
   }
   if (sent.status === 409) return back("problem=moved");
-  if (sent.status === 422) return back(`problem=${assignmentProblem(sent.json)}`);
+  if (sent.status === 422) return back(`problem=${route === "suppress" ? suppressProblem(sent.json) : assignmentProblem(sent.json)}`);
   // The level's refusal is a 403 with a string `detail` (`InsufficientAccessError`); every other 4xx is the page's one refusal.
   const detail = typeof sent.json === "object" && sent.json !== null ? (sent.json as Record<string, unknown>)["detail"] : undefined;
   if (sent.status === 403 && typeof detail === "string") return back("problem=level");

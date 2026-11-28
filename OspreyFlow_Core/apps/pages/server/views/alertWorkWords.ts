@@ -32,6 +32,7 @@ export const WORK_WORDS = {
     approved: "Approved: the alert is closed.",
     sentBack: "Sent back to the member who proposed it.",
     withdrawn: "Withdrawn: the alert is yours again.",
+    suppressed: "Suppressed.",
   },
   /** After the route said no, matched by the page (never the Conduit's own words passed through). */
   problems: {
@@ -46,6 +47,11 @@ export const WORK_WORDS = {
     notHomeAuthor: "Only an Author of the case this alert's dataset belongs to can close it.",
     closeNeeds: "To close it, choose a closing reason and say why, in words (at most 2,000 characters).",
     sendBackNeeds: "Say why, in words (at most 1,000 characters).",
+    suppressNeeds: "Enter a real date as a day, a month and a year, and say why, in words (at most 2,000 characters).",
+    notSuppressLead: "Only the team's lead, or its cover, suppresses one of its alerts.",
+    suppressPast: "A suppression ends today or later.",
+    suppressFar: "A suppression ends at most 90 days ahead.",
+    suppressRefused: "This alert cannot be suppressed until that day.",
     notKnown: "The change could not be confirmed. Open the alert again to see where it stands.",
   },
   /** RM1d2: closing, the second person, and the proposer's withdrawal, in React's words (`AlertQueue.tsx`, about :505-585). */
@@ -62,6 +68,15 @@ export const WORK_WORDS = {
   proposerSays: "You proposed this close; another member with the right approves it. You may withdraw it.",
   withdrawWhy: "Why withdraw it",
   withdraw: "Withdraw the close",
+  /** RM1e: *Suppress until…* (`AlertQueue.tsx`, about :676-691), the team's lead's alone. */
+  suppressLegend: "Suppress until (at most 90 days ahead)",
+  day: "Day",
+  month: "Month",
+  year: "Year",
+  suppressWhy: "Why, in words: the reason for suppressing it",
+  suppressButton: "Suppress until…",
+  suppressedUntil: "Suppressed until",
+  staysOpen: "It stays open.",
   bannerTitle: "Done",
   problemTitle: "There is a problem",
 } as const;
@@ -137,4 +152,27 @@ export function wordsOf(value: unknown, most: number): string | undefined {
   if (typeof value !== "string") return undefined;
   const words = value.trim();
   return words.length >= 1 && words.length <= most ? words : undefined;
+}
+
+/** The route's 422 for a suppression (`suppress_refused`), matched to the page's own words; an unknown one is `suppressRefused`. */
+export function suppressProblem(body: unknown): Problem {
+  const detail = typeof body === "object" && body !== null ? (body as Record<string, unknown>)["detail"] : undefined;
+  const sentences: [Problem, string][] = [
+    ["notSuppressLead", WORK_WORDS.problems.notSuppressLead],
+    ["suppressPast", WORK_WORDS.problems.suppressPast],
+    ["suppressFar", WORK_WORDS.problems.suppressFar],
+  ];
+  for (const [key, words] of sentences) if (detail === words) return key;
+  return "suppressRefused";
+}
+
+/** A GOV.UK date input's three parts as `YYYY-MM-DD`, when they make a real date (the brief's question 1 (a): the window is the route's). */
+export function dateOf(day: unknown, month: unknown, year: unknown): string | undefined {
+  const parts = [day, month, year];
+  if (!parts.every((p) => typeof p === "string" && /^\d+$/.test(p.trim()))) return undefined;
+  const [d, m, y] = parts.map((p) => Number((p as string).trim())) as [number, number, number];
+  if (String(y).length !== 4 || m < 1 || m > 12 || d < 1 || d > 31) return undefined;
+  const at = new Date(Date.UTC(y, m - 1, d));
+  if (at.getUTCFullYear() !== y || at.getUTCMonth() !== m - 1 || at.getUTCDate() !== d) return undefined;
+  return at.toISOString().slice(0, 10);
 }
