@@ -196,7 +196,7 @@ export const BOARDS_WORDS = {
   watchesUnread: "Whether items are watched could not be read just now.",
   matchesTitle: "Looks like a loaded item",
   looksLike: (drawn: string, loaded: string, why: string, score: number): string => `${drawn} looks like ${loaded} (${why}, ${Math.round(score * 100)}%)`,
-  suggested: "Suggested, not confirmed",
+  suggested: "Suggested, not yet decided",
   sameLink: (drawn: string, loaded: string): string => `Same: ${drawn} is ${loaded}`,
   differentLink: (drawn: string, loaded: string): string => `Not the same: ${drawn} and ${loaded}`,
   moreAlike: "More looked alike than are shown here.",

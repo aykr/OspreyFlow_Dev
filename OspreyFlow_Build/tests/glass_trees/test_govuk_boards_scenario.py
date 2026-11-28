@@ -225,7 +225,7 @@ DRAWING_WORDS = (
     "That type is not in this case's model",
     "You cannot mark it higher than your own clearance",
     # The watches and the matches (slice GG4f1).
-    "Suggested, not confirmed",
+    "Suggested, not yet decided",
     "More looked alike than are shown here.",
     "Nothing drawn here looks like a loaded item.",
     "Yes: you are alerted when a load looks like it",
@@ -995,7 +995,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a drawing test retitled", _replace("draw_test", 'it("BD40: ', 'it("BD99: '), scenario_problems, "titled BD40"),
     ("a match test retitled", _replace("matches_test", 'it("BD51: ', 'it("BD99: '), scenario_problems, "titled BD51"),
     ("the matches' census without a watch's owner", _replace("words", 'DrawnWatch: { drawn: ["element_id", "owner"]', 'DrawnWatch: { drawn: ["element_id"]'), census_problems, "DrawnWatch.owner is neither drawn"),
-    ("the tag's words changed", _replace("words", "Suggested, not confirmed", "Suggested"), write_problems, "Suggested, not confirmed"),
+    ("the tag's words changed", _replace("words", "Suggested, not yet decided", "Suggested"), write_problems, "Suggested, not yet decided"),
     ("the drawing module passing the form", _replace("draw_module", "json: itemBody(", "json: req.body, x: itemBody("), write_problems, "passes a form through"),
     ("the withdrawal's words changed", _replace("words", "Nothing is deleted.", "Nothing is kept."), write_problems, "drawing words"),
     ("the drawing paragraph left out", _in_section("**Drawing on a board**", "Drawing"), prose_problems, "drawing"),
@@ -1163,7 +1163,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "the drawn table's source column back",
-        _replace("words", 'drawnColumns: ["Item", "Type", "Marking", "Grading"],', 'drawnColumns: ["Item", "Type", "Marking", "Grading", "Source note"],'),
+        _replace("words", 'drawnColumns: ["Item", "Type", "Marking", "Grading", "Watched"],', 'drawnColumns: ["Item", "Type", "Marking", "Grading", "Watched", "Source note"],'),
         source_problems,
         "the page's drawnColumns",
     ),
@@ -1187,7 +1187,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "the scenario's drawn columns ending in a source",
-        _in_section("columns Item, Type, Marking, Grading;", "columns Item, Type, Marking, Grading, Source note;"),
+        _in_section("columns Item, Type, Marking, Grading, Watched;", "columns Item, Type, Marking, Grading, Watched, Source note;"),
         source_problems,
         "BD3 does not say",
     ),

@@ -36,7 +36,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { LEVEL_REFUSAL, NOT_CREATOR, NOT_FOUND_BOARD, boardsConduit, rightRefusal } from "./boardsConduit.js";
 import type { Assertion, Board, BoardsConduit, BoardsConduitOptions, Call, Item, Reader } from "./boardsConduit.js";
 
-const TAG = "Suggested, not confirmed";
+const TAG = "Suggested, not yet decided";
 const MORE = "More looked alike than are shown here.";
 const NONE = "Nothing drawn here looks like a loaded item.";
 const DOES_NOTHING = "A suggestion does nothing by itself. Same keeps a link in this case; nothing is merged.";
@@ -408,6 +408,21 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
       [matches, watches, { ...me, id: undefined }],
     ] as [unknown, unknown, unknown][]) {
       expect(await page(m, ws, who)).toMatch(/could not be read just now/);
+    }
+  });
+
+  it("BD60: the decisions and their page are native links, a form and a button in the page's order, with no script", async () => {
+    const w = await world();
+    const board = await getAs(w, boardOf());
+    const decisions = linksOf(board.text).filter((l) => l.href.includes("&decide=")).map((l) => l.text);
+    expect(decisions).toEqual(["Same: R. Halloran is Rory Halloran", "Not the same: R. Halloran and Rory Halloran", "Same: Tall man is Tallis", "Not the same: Tall man and Tallis"]);
+    const asked = await getAs(w, decideOf(true, "d-tall", "n-tallis"));
+    const main = mainOf(asked.text);
+    expect([...main.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => `${m[1] as string}: ${unescape(textOf(m[2] as string)).trim()}`)).toEqual(["button: Yes, they are the same", "a: Cancel and go back to the board", "a: Back to Home"]);
+    expect(main).toMatch(/<form method="post" action="[^"]+">/);
+    for (const page of [board.text, asked.text]) {
+      for (const s2 of strip(page).matchAll(/<script\b([^>]*)>/g)) expect(attr(s2[1] as string, "type")).toBe("application/json");
+      expect(strip(page)).not.toMatch(/\son[a-z]+\s*=|\sstyle\s*=|tabindex="[1-9]/i);
     }
   });
 
