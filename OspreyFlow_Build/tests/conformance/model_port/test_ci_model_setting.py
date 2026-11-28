@@ -1,0 +1,592 @@
+"""CO3g's acceptance: CI's `conformance-model` job checks the pipeline with a small pinned model, and
+the deployment model's golden-set recall is release evidence (the owner, 27 November 2026, option (a)).
+
+**The setting.** `OSPREY_CONFORMANCE_SETTING=ci` (`model_setting.py`) chooses CI's model for the
+pipeline tests and skips `test_golden_set_recall_has_not_regressed`, saying why. Unset (or empty) is
+every other run: ADR-020's pinned model, and the recall test runs. Any other value is refused, so a
+mistyped setting neither skips the recall test nor quietly runs another model. The runner's own
+variables (`CI`, `GITHUB_ACTIONS`, …) choose nothing.
+
+**Each claim is read at its real call site** (rule 15). The pipeline tests and the recall test are run
+as pytest runs them, in a process of their own, against a gateway stand-in over HTTP that records the
+model each request names. The stand-in refuses what the real gateway refuses here: a key that is not
+its own, and a model `deploy/compose/litellm_config.yaml` (the file CI's job mounts) has no route for.
+The end-to-end exit criterion needs ArcadeDB, so it is called with its stores stood in and stopped at
+its extraction call.
+
+**No live model, no store.** The release command's cases run it against stand-ins for the gateway and
+for Ollama, which answers with another manifest, a model held partly on the CPU, or no loaded model,
+and each is refused with nothing written.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from collections.abc import Iterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from typing import Any
+
+import pytest
+import yaml
+from tools import licence_register as reg
+from tools.layout import BUILD, CORE
+
+from adapters.model_litellm import CONFORMANCE_EMBED_MODEL, CONFORMANCE_MODEL
+from schemas.deployment import EXTRACTION_MODELS
+from tests.port_guard import outside_reserved
+
+SETTING = "OSPREY_CONFORMANCE_SETTING"
+REASON = (
+    "recall is measured on the deployment model as release evidence (the owner, 27 November)"
+)
+GOLDEN = "tests/golden/test_golden_set.py"
+RECALL_TEST = "test_golden_set_recall_has_not_regressed"
+PIPELINE = (
+    ("tests/scenarios/test_witness_statement_extraction.py", None),
+    (
+        "tests/conformance/model_port/test_suite.py",
+        "test_extract_returns_data_conforming_to_the_requested_schema",
+    ),
+)
+#: What a GitHub runner sets. None of them is the setting, so none of them may choose anything.
+RUNNER = {
+    "CI": "true",
+    "GITHUB_ACTIONS": "true",
+    "GITHUB_JOB": "conformance-model",
+    "GITHUB_WORKFLOW": "ci",
+    "RUNNER_NAME": "GitHub Actions 4",
+    "RUNNER_ENVIRONMENT": "github-hosted",
+}
+#: Values near `ci` that are not it.
+NOT_THE_SETTING = ("CI", "1", "true", " ci", "ci ", "ci-small", "off")
+KEY = "sk-ospreyflow-dev"
+PEOPLE = ["Dana MERCER", "Callum PRICE", "Susan OKAFOR"]
+DIFF = BUILD / "process" / "lanes" / "v062" / "CO3G_CI_MODEL.diff"
+CI_YML = CORE.parent / ".github" / "workflows" / "ci.yml"
+LITELLM_CONFIG = CORE / "deploy" / "compose" / "litellm_config.yaml"
+
+
+def _ci_model() -> tuple[str, str]:
+    from adapters.model_litellm import CI_PIPELINE_MODEL, CI_PIPELINE_MODEL_MANIFEST
+
+    return CI_PIPELINE_MODEL, CI_PIPELINE_MODEL_MANIFEST
+
+
+def _routes() -> dict[str, dict[str, Any]]:
+    document = yaml.safe_load(LITELLM_CONFIG.read_text(encoding="utf-8"))
+    return {entry["model_name"]: entry["litellm_params"] for entry in document["model_list"]}
+
+
+# --- the gateway stand-in ------------------------------------------------------------------------
+
+
+@dataclass
+class Gateway:
+    port: int = 0
+    asked: list[str] = field(default_factory=list)
+    refused: list[str] = field(default_factory=list)
+
+
+@pytest.fixture
+def gateway() -> Iterator[Gateway]:
+    seen = Gateway()
+    routed = set(_routes())
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args: Any) -> None:
+            pass
+
+        def _answer(self, status: int, body: dict[str, Any]) -> None:
+            data = json.dumps(body).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_POST(self) -> None:  # noqa: N802
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if self.headers.get("Authorization") != f"Bearer {KEY}":
+                self._answer(401, {"error": {"message": "invalid key"}})
+                return
+            if self.path != "/chat/completions" or body["model"] not in routed:
+                seen.refused.append(str(body.get("model")))
+                self._answer(400, {"error": {"message": "Invalid model name passed in"}})
+                return
+            seen.asked.append(body["model"])
+            properties = body["response_format"]["json_schema"]["schema"]["properties"]
+            content: dict[str, Any] = (
+                {"persons_mentioned": PEOPLE}
+                if "persons_mentioned" in properties
+                else {"name": "Owen Wilson"}
+            )
+            self._answer(200, {"choices": [{"message": {"content": json.dumps(content)}}]})
+
+    server = outside_reserved(lambda: ThreadingHTTPServer(("127.0.0.1", 0), Handler))
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    seen.port = server.server_address[1]
+    try:
+        yield seen
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+# --- running a test as pytest runs it ------------------------------------------------------------
+
+
+def _run(
+    tmp_path: Path,
+    gateway: Gateway,
+    target: str,
+    *,
+    extra: dict[str, str],
+    only: str | None = None,
+) -> tuple[subprocess.CompletedProcess[str], list[tuple[str, str, str]]]:
+    """`target` in a pytest of its own, with the setting and the runner's variables exactly as
+    `extra` gives them (CI's job sets the setting for this file too, so neither is inherited), and
+    each case's `(name, outcome, message)` from its JUnit report."""
+    left_out = {SETTING, "PYTEST_ADDOPTS", "PYTEST_CURRENT_TEST", *RUNNER}
+    environment = {k: v for k, v in os.environ.items() if k not in left_out}
+    environment.update(
+        LITELLM_HOST="127.0.0.1",
+        LITELLM_PORT=str(gateway.port),
+        LITELLM_API_KEY=KEY,
+        NO_PROXY="127.0.0.1",
+        ARCADEDB_HTTP_PORT="9",
+        POSTGRES_PORT="9",
+    )
+    environment.update(extra)
+    report = tmp_path / "report.xml"
+    report.unlink(missing_ok=True)
+    command = [
+        sys.executable,
+        "-m",
+        "pytest",
+        "-c",
+        str(BUILD / "pytest.ini"),
+        "-p",
+        "no:cacheprovider",
+        f"--junitxml={report}",
+        str(BUILD / target),
+    ]
+    if only:
+        command += ["-k", only]
+    done = subprocess.run(  # noqa: S603
+        command, cwd=CORE, env=environment, capture_output=True, text=True, timeout=300
+    )
+    cases: list[tuple[str, str, str]] = []
+    if report.exists():
+        for case in ET.parse(report).getroot().iter("testcase"):  # noqa: S314 - our own report
+            outcome, message = "passed", ""
+            for child in case:
+                if child.tag in ("skipped", "failure", "error"):
+                    outcome, message = child.tag, child.get("message", "")
+            cases.append((case.get("name", ""), outcome, message))
+    return done, cases
+
+
+# --- the setting chooses the model ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("environment", [{}, {SETTING: ""}, RUNNER], ids=["unset", "empty", "ci"])
+def test_without_the_setting_the_pipeline_model_is_adr_020s_pin(
+    environment: dict[str, str],
+) -> None:
+    from tests.conformance.model_port.model_setting import pipeline_model, under_ci_setting
+
+    assert under_ci_setting(environment) is False
+    assert pipeline_model(environment) == CONFORMANCE_MODEL
+
+
+def test_under_the_setting_the_pipeline_model_is_cis_small_one() -> None:
+    from tests.conformance.model_port.model_setting import pipeline_model, under_ci_setting
+
+    name, _ = _ci_model()
+    assert under_ci_setting({SETTING: "ci"}) is True
+    assert pipeline_model({SETTING: "ci"}) == name
+    assert name != CONFORMANCE_MODEL
+    assert name not in EXTRACTION_MODELS, "CI's model is never a model a deployment may choose"
+
+
+@pytest.mark.parametrize("value", NOT_THE_SETTING)
+def test_any_other_value_is_refused_by_name(value: str) -> None:
+    from tests.conformance.model_port.model_setting import pipeline_model, under_ci_setting
+
+    for read in (under_ci_setting, pipeline_model):
+        with pytest.raises(ValueError, match=SETTING):
+            read({SETTING: value})
+
+
+@pytest.mark.parametrize(("target", "only"), PIPELINE, ids=["witness-statement", "suite-extract"])
+@pytest.mark.parametrize("under_ci", [True, False], ids=["ci-setting", "no-setting"])
+def test_each_pipeline_test_asks_the_model_the_setting_chooses(
+    tmp_path: Path, gateway: Gateway, target: str, only: str | None, under_ci: bool
+) -> None:
+    expected = _ci_model()[0] if under_ci else CONFORMANCE_MODEL
+    done, cases = _run(
+        tmp_path, gateway, target, only=only, extra={SETTING: "ci"} if under_ci else RUNNER
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert any(outcome == "passed" for _, outcome, _ in cases), cases
+    assert set(gateway.asked) == {expected}, (gateway.asked, gateway.refused)
+    assert gateway.refused == []
+
+
+@pytest.mark.parametrize("under_ci", [True, False], ids=["ci-setting", "no-setting"])
+async def test_the_end_to_end_exit_criterion_extracts_with_the_model_the_setting_chooses(
+    monkeypatch: pytest.MonkeyPatch, under_ci: bool
+) -> None:
+    from tests.scenarios import test_phase6_extraction_and_resolution as exit_criterion
+
+    if under_ci:
+        monkeypatch.setenv(SETTING, "ci")
+    else:
+        monkeypatch.delenv(SETTING, raising=False)
+    asked: list[str] = []
+
+    class _Asked(Exception):
+        pass
+
+    @asynccontextmanager
+    async def stood_in(*args: Any, **kwargs: Any) -> Any:
+        yield object()
+
+    class _NoCache:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def aclose(self) -> None:
+            pass
+
+    async def recording(*args: Any, **kwargs: Any) -> Any:
+        asked.append(kwargs["extraction_model"])
+        raise _Asked
+
+    for name, value in (
+        ("arcadedb_adapter", stood_in),
+        ("model_litellm_adapter", stood_in),
+        ("Valkey", _NoCache),
+        ("ValkeyWorkingSetStore", lambda client: object()),
+        ("WorkingSetService", lambda *args: object()),
+        ("run_extraction", recording),
+    ):
+        monkeypatch.setattr(exit_criterion, name, value)
+
+    with pytest.raises(_Asked):
+        await exit_criterion.test_phase6_exit_criterion_end_to_end()
+    assert asked == [_ci_model()[0] if under_ci else CONFORMANCE_MODEL]
+
+
+# --- the recall test is skipped under CI's setting, and nowhere else ------------------------------
+
+
+def test_under_the_setting_the_recall_test_is_skipped_in_words_and_asks_no_model(
+    tmp_path: Path, gateway: Gateway
+) -> None:
+    done, cases = _run(tmp_path, gateway, GOLDEN, extra={SETTING: "ci", **RUNNER})
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert cases == [(RECALL_TEST, "skipped", REASON)]
+    assert gateway.asked == [] and gateway.refused == []
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{}, {SETTING: ""}, RUNNER, {SETTING: "", **RUNNER}],
+    ids=["unset", "empty", "on-a-runner", "empty-on-a-runner"],
+)
+def test_without_the_setting_the_recall_test_runs_on_adr_020s_pin(
+    tmp_path: Path, gateway: Gateway, extra: dict[str, str]
+) -> None:
+    from tests.golden.harness import N_RUNS
+
+    done, cases = _run(tmp_path, gateway, GOLDEN, extra=extra)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert cases == [(RECALL_TEST, "passed", "")]
+    assert gateway.asked == [CONFORMANCE_MODEL] * N_RUNS
+
+
+@pytest.mark.parametrize("value", NOT_THE_SETTING)
+def test_a_value_that_is_not_the_setting_never_skips_the_recall_test(
+    tmp_path: Path, gateway: Gateway, value: str
+) -> None:
+    """It stops the run, naming the setting: red, never a skip."""
+    done, cases = _run(tmp_path, gateway, GOLDEN, extra={SETTING: value})
+    assert done.returncode != 0, done.stdout
+    assert "skipped" not in [outcome for _, outcome, _ in cases], cases
+    assert SETTING in done.stdout + done.stderr
+    assert gateway.asked == []
+
+
+# --- the pin, its licence and its route ----------------------------------------------------------
+
+
+def _model_row() -> dict[str, Any]:
+    name, _ = _ci_model()
+    rows = [r for r in reg.load_register() if r["kind"] == "weight" and r["name"] == name]
+    assert len(rows) == 1, f"the register has {len(rows)} weight rows for {name!r}"
+    return rows[0]
+
+
+def test_the_ci_model_is_pinned_and_its_licence_passes_the_registers_weight_test() -> None:
+    name, manifest = _ci_model()
+    assert re.fullmatch(r"[0-9a-f]{12}", manifest)
+    row = _model_row()
+    assert (row["pin"], row["status"], row["test"]) == (manifest, "confirmed", "osi-weights")
+    assert reg.licence_passes(row["licence"], "osi-weights")
+    named = [n for n in reg.named_by_code(reg.read_sources()) if n.name == name]
+    assert [(n.kind, n.pin) for n in named] == [("weight", manifest)]
+
+
+def test_the_model_weights_leg_flags_a_moved_pin_and_a_missing_row_for_the_ci_model() -> None:
+    name, manifest = _ci_model()
+    sources = dict(reg.read_sources())
+    path = "packages/adapters/model_litellm/__init__.py"
+    moved = sources[path].replace(manifest, "f" * 12)
+    assert moved != sources[path]
+    found = reg.find_register_violations(
+        reg.load_register(), reg.named_by_code({**sources, path: moved})
+    )
+    assert any(name in v and "pin differs" in v and "f" * 12 in v for v in found), found
+    without = [r for r in reg.load_register() if r["name"] != name]
+    found = reg.find_register_violations(without, reg.named_by_code(sources))
+    assert any(name in v and "is not in the register" in v for v in found), found
+
+
+def test_the_gateway_routes_cis_model_and_bounds_its_answer() -> None:
+    """No cap was why the job timed out: an answer that does not end (measured; the slice's report).
+    The bound is on CI's route alone, and ADR-020's route is as it was."""
+    name, _ = _ci_model()
+    routes = _routes()
+    assert routes[name]["model"] == f"ollama_chat/{name}"
+    assert routes[name]["api_base"] == "http://ollama:11434"
+    assert 256 <= routes[name]["max_tokens"] <= 1024
+    assert routes[CONFORMANCE_MODEL] == {
+        "model": f"ollama_chat/{CONFORMANCE_MODEL}",
+        "api_base": "http://ollama:11434",
+    }
+
+
+# --- the owner's diff ----------------------------------------------------------------------------
+
+
+def _workflows(tmp_path: Path) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """The workflow with the diff, and without it while the owner has not applied it (`None` once he
+    has: then `ci.yml` itself is what is held)."""
+    text = CI_YML.read_text(encoding="utf-8")
+    if SETTING in text:
+        return yaml.safe_load(text), None
+    target = tmp_path / ".github" / "workflows" / "ci.yml"
+    target.parent.mkdir(parents=True)
+    shutil.copy(CI_YML, target)
+    environment = {**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)}
+    done = subprocess.run(  # noqa: S603
+        ["git", "apply", "--verbose", str(DIFF)],  # noqa: S607
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stderr
+    return yaml.safe_load(target.read_text(encoding="utf-8")), yaml.safe_load(text)
+
+
+def test_the_diff_gives_the_setting_and_the_small_model_to_conformance_model_alone(
+    tmp_path: Path,
+) -> None:
+    name, manifest = _ci_model()
+    changed, before = _workflows(tmp_path)
+    job = changed["jobs"]["conformance-model"]
+    assert job["env"][SETTING] == "ci"
+    elsewhere = {**changed, "jobs": {k: v for k, v in changed["jobs"].items() if v is not job}}
+    assert SETTING not in json.dumps(elsewhere, default=str)
+
+    pulls = [
+        line.split()[1:]
+        for step in job["steps"]
+        for line in str(step.get("run", "")).splitlines()
+        if line.strip().startswith("pull_and_verify ")
+    ]
+    row = next(r for r in reg.load_register() if r["name"] == CONFORMANCE_EMBED_MODEL)
+    assert pulls == [[name, manifest], [CONFORMANCE_EMBED_MODEL, row["pin"]]]
+
+    runs = " ".join(str(step.get("run", "")) for step in job["steps"])
+    for target in ("tests/conformance/model_port", "tests/golden", *(p for p, _ in PIPELINE[:1])):
+        assert target in runs
+    assert "test_phase6_extraction_and_resolution.py" in runs
+
+    if before is not None:
+        assert set(changed["jobs"]) == set(before["jobs"])
+        for other in set(before["jobs"]) - {"conformance-model"}:
+            assert changed["jobs"][other] == before["jobs"][other], other
+
+
+# --- the release evidence command ----------------------------------------------------------------
+
+
+@dataclass
+class OllamaSays:
+    digest: str
+    size: int = 9_000_000_000
+    size_vram: int = 9_000_000_000
+    loaded: bool = True
+
+
+def _ollama(says: OllamaSays, model: str) -> Any:
+    """Ollama's three read routes as it shapes them, answered from `says`."""
+    import httpx
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/version":
+            return httpx.Response(200, json={"version": "0.18.2"})
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": model, "digest": says.digest}]})
+        if request.url.path == "/api/ps":
+            held = {"name": model, "size": says.size, "size_vram": says.size_vram}
+            held["digest"] = says.digest
+            return httpx.Response(200, json={"models": [held] if says.loaded else []})
+        return httpx.Response(404)
+
+    return httpx.MockTransport(handle)
+
+
+RELEASE_MODEL = "qwen2.5:7b-instruct"
+
+
+def _full(manifest: str) -> str:
+    return manifest + "0" * (64 - len(manifest))
+
+
+async def _record(
+    monkeypatch: pytest.MonkeyPatch,
+    gateway: Gateway,
+    out: Path,
+    says: OllamaSays,
+    model: str = RELEASE_MODEL,
+) -> None:
+    from tests.golden import release_evidence
+
+    monkeypatch.setenv("LITELLM_HOST", "127.0.0.1")
+    monkeypatch.setenv("LITELLM_PORT", str(gateway.port))
+    monkeypatch.setenv("LITELLM_API_KEY", KEY)
+    await release_evidence.record(
+        model=model,
+        ollama_url="http://ollama.invalid:11434",
+        out=out,
+        n_runs=2,
+        ollama_transport=_ollama(says, model),
+    )
+
+
+@pytest.fixture
+def routed_release_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The deployment's gateway routes its own model; the developer file the stand-in reads does not,
+    so this adds the route to what the stand-in serves."""
+    routes = _routes()
+    routes[RELEASE_MODEL] = {}
+    monkeypatch.setattr(sys.modules[__name__], "_routes", lambda: routes)
+
+
+async def test_the_release_record_holds_the_deployment_models_figure_and_what_served_it(
+    monkeypatch: pytest.MonkeyPatch, routed_release_model: None, gateway: Gateway, tmp_path: Path
+) -> None:
+    out = tmp_path / "golden.json"
+    manifest = EXTRACTION_MODELS[RELEASE_MODEL]
+    await _record(monkeypatch, gateway, out, OllamaSays(digest=_full(manifest)))
+
+    record = json.loads(out.read_text(encoding="utf-8"))
+    assert set(record) == {
+        "record", "schema", "measured_at", "commit", "tree_clean", "model", "manifest",
+        "engine", "runs_per_case", "seconds", "cases",
+    }  # fmt: skip
+    assert (record["record"], record["schema"]) == ("golden-set-deployment-model", 1)
+    assert (record["model"], record["manifest"]) == (RELEASE_MODEL, manifest)
+    assert record["engine"] == {
+        "ollama_version": "0.18.2",
+        "size_bytes": 9_000_000_000,
+        "size_vram_bytes": 9_000_000_000,
+    }
+    assert record["runs_per_case"] == 2
+    assert re.fullmatch(r"[0-9a-f]{40}", record["commit"])
+    assert isinstance(record["tree_clean"], bool)
+    assert record["cases"] == {
+        "witness-statement-1": {"persons_mentioned": {"recall": 1.0, "precision": 1.0}}
+    }
+    assert gateway.asked == [RELEASE_MODEL] * 2
+
+
+@pytest.mark.parametrize(
+    ("says", "words", "asked"),
+    [
+        (OllamaSays(digest="e" * 64), "manifest", 0),
+        (OllamaSays(digest="", size_vram=0), "manifest", 0),
+        (OllamaSays(digest="right", size_vram=0), "GPU", 2),
+        (OllamaSays(digest="right", size_vram=4_000_000_000), "GPU", 2),
+        (OllamaSays(digest="right", loaded=False), "not loaded", 2),
+    ],
+    ids=["another-manifest", "no-manifest", "cpu-only", "part-on-cpu", "not-loaded"],
+)
+async def test_the_release_record_is_refused_and_nothing_is_written(
+    monkeypatch: pytest.MonkeyPatch,
+    routed_release_model: None,
+    gateway: Gateway,
+    tmp_path: Path,
+    says: OllamaSays,
+    words: str,
+    asked: int,
+) -> None:
+    from tests.golden import release_evidence
+
+    if says.digest == "right":
+        says.digest = _full(EXTRACTION_MODELS[RELEASE_MODEL])
+    out = tmp_path / "golden.json"
+    with pytest.raises(release_evidence.EvidenceRefused, match=words):
+        await _record(monkeypatch, gateway, out, says)
+    assert not out.exists()
+    assert len(gateway.asked) == asked
+
+
+async def test_the_release_record_is_refused_for_a_model_no_deployment_may_choose(
+    monkeypatch: pytest.MonkeyPatch, gateway: Gateway, tmp_path: Path
+) -> None:
+    from tests.golden import release_evidence
+
+    out = tmp_path / "golden.json"
+    with pytest.raises(release_evidence.EvidenceRefused, match="a deployment may choose"):
+        await _record(
+            monkeypatch, gateway, out, OllamaSays(digest="a" * 64), model=CONFORMANCE_MODEL
+        )
+    assert not out.exists() and gateway.asked == []
+
+
+async def test_a_release_record_already_there_is_never_written_over(
+    monkeypatch: pytest.MonkeyPatch, routed_release_model: None, gateway: Gateway, tmp_path: Path
+) -> None:
+    from tests.golden import release_evidence
+
+    out = tmp_path / "golden.json"
+    out.write_text("an earlier measurement\n", encoding="utf-8")
+    says = OllamaSays(digest=_full(EXTRACTION_MODELS[RELEASE_MODEL]))
+    with pytest.raises(release_evidence.EvidenceRefused, match="already"):
+        await _record(monkeypatch, gateway, out, says)
+    assert out.read_text(encoding="utf-8") == "an earlier measurement\n"
+    assert gateway.asked == []
+
+
+def test_rl2s_brief_notes_give_the_release_command() -> None:
+    text = (BUILD / "process" / "lanes" / "v062" / "slices" / "RL2.md").read_text(encoding="utf-8")
+    assert "python -m tests.golden.release_evidence" in text
+    assert "--model" in text and "--ollama-url" in text and "--out" in text
+    assert "golden-set-deployment-model" in text
