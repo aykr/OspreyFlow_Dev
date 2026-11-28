@@ -63,6 +63,14 @@ export type TrendFigures = {
   [k: string]: unknown;
 };
 export const WITHHELD_ITEMS_SENTENCE: string;
+
+/*
+ * The marking order (slice F2): `packages/glass-shared/src/marking/highestMarking.ts`, moved out of the React strip's file, for the
+ * GOV.UK tree's marking strip (`tree-govuk/macros/marking.njk`; SB2 places it). `test/govuk/macros.test.ts` holds each to the package's
+ * own type.
+ */
+export function highestMarking(classifications: readonly string[], order: readonly string[]): string;
+export function screenMarking(classifications: readonly string[], order: readonly string[], floor: string | null): string;
 export function formatDay(iso: string): string;
 export function formatNumber(n: number): string;
 export function periodKey(start: string): string;
