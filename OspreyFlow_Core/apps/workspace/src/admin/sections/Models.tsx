@@ -563,7 +563,10 @@ export function Models({ api }: { api: ModelsApi }) {
   const [view, setView] = useState<ModelsAdminView | null>(null);
   const [history, setHistory] = useState<ModelAdminEntry[]>([]);
   const [open, setOpen] = useState<{ kind: "add" } | { kind: "edit" | "key" | "limits"; name: string } | null>(null);
-  const [defaults, setDefaultsDraft] = useState<Record<string, string>>({});
+  // The jobs whose default the administrator has chosen here: no read replaces these (CO3f); every other job shows
+  // the default the Conduit holds.
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const defaults: Record<string, string> = { ...view?.defaults, ...picked };
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -578,9 +581,16 @@ export function Models({ api }: { api: ModelsApi }) {
       .then((h) => setHistory(h.entries))
       .catch(() => undefined);
   };
-  const shown = (next: ModelsAdminView, words: string) => {
+  /** Takes in a view, from a read or from a change's answer. A choice of an engine it no longer offers for the job
+   * goes, so each select shows what *Save the defaults* sends. */
+  const takeView = useCallback((next: ModelsAdminView) => {
     setView(next);
-    setDefaultsDraft({ ...next.defaults });
+    const offered = (job: string, name: string) =>
+      name === "local" || next.engines.some((e) => e.provider.name === name && job in e.provider.roles);
+    setPicked((before) => Object.fromEntries(Object.entries(before).filter(([job, name]) => offered(job, name))));
+  }, []);
+  const shown = (next: ModelsAdminView, words: string) => {
+    takeView(next);
     setOpen(null);
     setSaid(words);
     refreshHistory();
@@ -595,10 +605,7 @@ export function Models({ api }: { api: ModelsApi }) {
   };
   useEffect(() => {
     readModels(api)
-      .then((v) => {
-        setView(v);
-        setDefaultsDraft({ ...v.defaults });
-      })
+      .then(takeView)
       .catch((e: Error) => setProblem(e.message));
     refreshHistory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -861,7 +868,7 @@ export function Models({ api }: { api: ModelsApi }) {
                 <Select
                   id={`default-${job.role}`}
                   value={defaults[job.role] ?? "local"}
-                  onChange={(e) => setDefaultsDraft({ ...defaults, [job.role]: e.target.value })}
+                  onChange={(e) => setPicked({ ...picked, [job.role]: e.target.value })}
                 >
                   <option value="local">This deployment&apos;s own model</option>
                   {view.engines

@@ -105,16 +105,14 @@ const OWNERS_MAY_BE: { value: OwnersMayBeValue; label: string }[] = [
  * Datasets' *Change owner…*. Saved by its own button; the Conduit audits it. */
 function OwnersMayBe({ api }: { api: AdminApi }) {
   const [held, setHeld] = useState<OwnersMayBeValue | null>(null);
-  const [chosen, setChosen] = useState<OwnersMayBeValue>("people_and_teams");
+  // What the administrator chose, once they have: no read replaces it (CO3f). Until then it is the setting held.
+  const [picked, setPicked] = useState<OwnersMayBeValue | null>(null);
+  const chosen = picked ?? held ?? "people_and_teams";
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     datasetOwnerSetting(api)
-      .then((found) => {
-        const value = found.owners_may_be ?? "people_and_teams";
-        setHeld(value);
-        setChosen(value);
-      })
+      .then((found) => setHeld(found.owners_may_be ?? "people_and_teams"))
       .catch((e: Error) => setProblem(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api.apiBaseUrl, api.bearerToken]);
@@ -139,7 +137,7 @@ function OwnersMayBe({ api }: { api: AdminApi }) {
       </p>
       {held && (
         <div style={{ display: "flex", gap: "var(--sp-8)", alignItems: "center" }}>
-          <Select aria-label="Dataset owners may be" value={chosen} onChange={(e) => setChosen(e.target.value as OwnersMayBeValue)}>
+          <Select aria-label="Dataset owners may be" value={chosen} onChange={(e) => setPicked(e.target.value as OwnersMayBeValue)}>
             {OWNERS_MAY_BE.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}

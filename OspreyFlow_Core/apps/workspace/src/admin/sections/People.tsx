@@ -959,9 +959,15 @@ export const GUEST_WORDS = "Guest: homed outside this organisation's Entra ID; s
 function GuestsForm({ api, administratorSets }: { api: AdminApi; administratorSets: readonly AccessField[] }) {
   const [admitted, setAdmitted] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The changes answered so far. A read asked before a change was answered, and answered after it, is late and is
+  // dropped, so the box never goes back over what the administrator has saved (CO3f).
+  const changed = useRef(0);
   useEffect(() => {
+    const asked = changed.current;
     void guestSignIn(api)
-      .then((g) => setAdmitted(g.admitted))
+      .then((g) => {
+        if (asked === changed.current) setAdmitted(g.admitted);
+      })
       .catch((e: Error) => setProblem(e.message));
   }, [api]);
   return (
@@ -980,6 +986,7 @@ function GuestsForm({ api, administratorSets }: { api: AdminApi; administratorSe
             const next = e.target.checked;
             void setGuestSignIn(api, next)
               .then((g) => {
+                changed.current += 1;
                 setProblem(null);
                 setAdmitted(g.admitted);
               })

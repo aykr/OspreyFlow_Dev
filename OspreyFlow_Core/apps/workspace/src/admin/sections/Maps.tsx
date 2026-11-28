@@ -3,7 +3,7 @@
 // rule (typed into a write-only field, sent once and cleared; nothing the Conduit answers carries
 // one); the local basemap's state, built and verified by the Conduit; the glyph fonts; prefetch
 // areas run on a schedule. Behind `manage_geospatial`.
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type {
   AdminMapProvider,
@@ -359,13 +359,23 @@ export function Maps({ api }: { api: MapsApi }) {
       .then((h) => setHistory(h.entries))
       .catch(() => undefined);
   };
-  const refresh = () => readMaps(api).then(setView);
+  // The changes answered so far. A read asked before a change was answered, and answered after it, is late and is
+  // dropped, so it never puts back what the administrator has changed (the prefetch schedule is saved as it is chosen;
+  // CO3f). One that lands first is overtaken by the change's own answer.
+  const changed = useRef(0);
+  const refresh = () => {
+    const asked = changed.current;
+    return readMaps(api).then((next) => {
+      if (asked === changed.current) setView(next);
+    });
+  };
   const act = (work: Promise<MapsAdminView>, words: string) => {
     setProblem(null);
     setSaid(null);
     setLines([]);
     void work
       .then((next) => {
+        changed.current += 1;
         setView(next);
         setOpen(null);
         setSaid(words);

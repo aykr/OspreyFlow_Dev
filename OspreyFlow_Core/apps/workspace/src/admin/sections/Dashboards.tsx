@@ -40,7 +40,10 @@ export function Dashboards({ api }: { api: AdminApi }) {
   const [dashboards, setDashboards] = useState<DashboardIdentity[] | null>(null);
   const [levels, setLevels] = useState<string[]>([]);
   const [name, setName] = useState("");
-  const [clearance, setClearance] = useState("");
+  // What the administrator chose, once they have: no read replaces it (CO3f). Until then, or if the scheme no longer
+  // has that level, it is the first level, so the select shows what Register sends.
+  const [picked, setPicked] = useState("");
+  const clearance = levels.includes(picked) ? picked : (levels[0] ?? "");
   const [unit, setUnit] = useState("");
   const [secret, setSecret] = useState<{ clientId: string; value: string } | null>(null);
   const [entra, setEntra] = useState(false);
@@ -55,11 +58,9 @@ export function Dashboards({ api }: { api: AdminApi }) {
       .catch(() => setEntra(false));
     fetch(`${api.apiBaseUrl}/v1/handling-scheme`, { headers: { Authorization: `Bearer ${api.bearerToken}` } })
       .then((r) => (r.ok ? r.json() : { classification: [] }))
-      .then((scheme: { classification?: string[] }) => {
-        setLevels(scheme.classification ?? []);
-        setClearance((scheme.classification ?? [])[0] ?? "");
-      })
-      .catch(() => setLevels([]));
+      // A later read that fails, or names no level, keeps the levels already read (CO3f).
+      .then((scheme: { classification?: string[] }) => setLevels((before) => (scheme.classification?.length ? scheme.classification : before)))
+      .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api.apiBaseUrl, api.bearerToken]);
 
@@ -139,7 +140,7 @@ export function Dashboards({ api }: { api: AdminApi }) {
         </label>
         <label className="label" style={{ display: "grid", gap: "var(--sp-4)" }}>
           Reads at clearance
-          <Select aria-label="Dashboard reads at clearance" value={clearance} onChange={(e) => setClearance(e.target.value)}>
+          <Select aria-label="Dashboard reads at clearance" value={clearance} onChange={(e) => setPicked(e.target.value)}>
             {levels.map((l) => (
               <option key={l} value={l}>{l}</option>
             ))}
