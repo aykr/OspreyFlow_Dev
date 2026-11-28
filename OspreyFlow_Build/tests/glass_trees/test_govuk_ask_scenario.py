@@ -14,7 +14,7 @@ comment and the fixture Conduit's answers in step:
   the three kinds of answer, or what it leaves out                   -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
 * the row without its scenario ids, or given a route while the
   function is incomplete                                             -> `test_the_ask_row_carries_the_scenario_and_no_route`
-* a route list that is not the paths the tree has pages for          -> `test_the_route_list_has_the_trees_pages`
+* the page's path not in the route list, or listed twice             -> `test_the_route_list_has_the_trees_pages`
 * the page module not the row's, at the path, for the GOV.UK tree
   alone, answering GET alone, or not in the one table of pages       -> `test_the_page_module_is_the_ask_rows_at_its_path`
 * a field of the route's models neither drawn by the page nor named
@@ -131,7 +131,6 @@ EXPECTED_IDS = [f"AC{n}" for n in range(1, 19)]
 ROW = "ask-chat"
 ROW_NAME = "Ask & Chat"
 ROW_WHERE = "apps/workspace/src/questions/ (also uses apps/workspace/src/models/engines.tsx, counted under Admin)"
-TREE_ROUTES = ["/help", "/admin/people", "/reports", "/packs/trends", "/cases", "/cases/boards", "/alert-queue", PATH]
 
 #: Each model the page reads: the route's own, read as pydantic has them (an inherited field is a field).
 MODELS = {
@@ -585,8 +584,11 @@ def function_problems(data: dict[str, Any]) -> list[str]:
 
 
 def route_problems(data: dict[str, Any]) -> list[str]:
-    if data["routes"] != TREE_ROUTES:
-        return [f"the route list is {data['routes']!r}: the tree has eight pages, {TREE_ROUTES}"]
+    # The page's own path is in the tree's route list, once. Whether the list and the pages that name the GOV.UK tree agree is
+    # checked in one place, `apps/pages/test/govuk/help.test.ts` (HP9), from the files themselves, so a page added to the tree
+    # edits no other page's test (`test_route_pins.py`).
+    if data["routes"].count(PATH) != 1:
+        return [f"the route list {data['routes']!r} holds {PATH} {data['routes'].count(PATH)} times, not once"]
     return []
 
 
@@ -1019,7 +1021,8 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
     yield "the row without its scenario", _row(scenario=""), function_problems, "scenario"
     yield "the row routed while incomplete", _row(route=PATH), function_problems, "stays empty"
     yield "the row called built", _row(status="built"), function_problems, "not planned"
-    yield "the ask path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "eight pages"
+    yield "the ask path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"
+    yield "the ask path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"
     yield (
         "the page at the draft's other address",
         _replace("page_module", f'path: "{PATH}"', 'path: "/ask"'),
@@ -1147,6 +1150,7 @@ PLANT_NAMES = [
     "the row routed while incomplete",
     "the row called built",
     "the ask path left out of the list",
+    "the ask path listed twice",
     "the page at the draft's other address",
     "the page answering POST",
     "the page for both trees",

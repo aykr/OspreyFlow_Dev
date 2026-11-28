@@ -39,6 +39,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type * as Real from "@ospreyflow/glass-shared";
 import { candidateLabel, candidateSource, utcStampOf } from "@ospreyflow/glass-shared";
 
+import { sharedPackageEntries } from "../../scripts/sharedEntries.mjs";
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import type * as Stub from "../../server/types/glassShared.js";
@@ -787,7 +788,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
       for (const written of SHARED_WRITING) expect(s.text.includes(written), `${s.name} writes again ${JSON.stringify(written)}`).toBe(false);
     }
     expect(choosingProblems(sources)).toEqual([]);
-    expect(read(PAGES_DIR, "scripts", "build.mjs")).toContain('join(root, "server", "views", "askWords.ts")');
+    // The build bundles what this finder finds (`scripts/build.mjs`): the page's words are among them, whatever else is.
+    expect(sharedPackageEntries(join(PAGES_DIR, "server"))).toContain(join(PAGES_DIR, "server", "views", "askWords.ts"));
   });
 
   describe("AC18: each check is red against the real page with one thing changed", () => {
