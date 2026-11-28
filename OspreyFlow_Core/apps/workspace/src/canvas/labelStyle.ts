@@ -43,6 +43,56 @@ export function labelPlacement(at: { x: number; size: number; textWidth: number;
   return labelStartX(at) === at.x + at.size + GAP ? "right" : "left";
 }
 
+/** Decides a label's side (`labelPlacement`) for the canvas's node reducer, which asks it for every labelled node at
+ * every refresh. `measure` gives a text's width in a face (a 2D context's `measureText`). */
+export interface LabelSides {
+  sideOf(at: { x: number; size: number; text: string; font: string; canvasWidth: number }): "right" | "left";
+  /** Stops listening to `fonts` (the canvas is taken down). */
+  dispose(): void;
+}
+
+/** `fonts` is the page's `document.fonts` (undefined where there is none): a text measured before a face finished
+ * loading is measured again after its `loadingdone`. `limit` is how many widths are kept before starting again. */
+export function labelSides(
+  measure: (text: string, font: string) => number,
+  fonts: Pick<EventTarget, "addEventListener" | "removeEventListener"> | undefined,
+  limit = 200_000,
+): LabelSides {
+  // A text's width in each face, kept until a face finishes loading. Bounded, so a long session of changing working sets
+  // does not keep every label it ever drew: past the bound it starts again, which costs one more measuring of each.
+  const widths = new Map<string, Map<string, number>>();
+  let kept = 0;
+  const forget = () => {
+    widths.clear();
+    kept = 0;
+  };
+  fonts?.addEventListener("loadingdone", forget);
+  const widthOf = (text: string, font: string): number => {
+    let width = widths.get(font)?.get(text);
+    if (width === undefined) {
+      if (kept >= limit) forget();
+      let inFace = widths.get(font);
+      if (inFace === undefined) {
+        inFace = new Map();
+        widths.set(font, inFace);
+      }
+      width = measure(text, font);
+      inFace.set(text, width);
+      kept += 1;
+    }
+    return width;
+  };
+  return {
+    sideOf: ({ x, size, text, font, canvasWidth }) => {
+      // A label that would not fit on the right even with no width at all (it would start past the edge) does not
+      // fit with any width, since a width is never negative: on the left, without measuring it.
+      if (labelPlacement({ x, size, textWidth: 0, canvasWidth }) === "left") return "left";
+      return labelPlacement({ x, size, textWidth: widthOf(text, font), canvasWidth });
+    },
+    dispose: () => fonts?.removeEventListener("loadingdone", forget),
+  };
+}
+
 /** The hover box's padding round the node and its label, in pixels (Sigma 3's hover drawing's `PADDING`). */
 export const HOVER_PADDING = 2;
 /** The hover box's shadow, in pixels (Sigma 3's hover drawing's `shadowBlur`). */

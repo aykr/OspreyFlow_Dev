@@ -1,0 +1,33 @@
+time="2026-11-26T22:28:19Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T22:28:19Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "./src/testing/slowestReporter" without a file extension (vitest.config.ts:4:29). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 /home/ospreyflow_build/away-ws4b-perf/OspreyFlow_Core/apps/workspace
+
+ ✓ src/canvas/labelStyle.test.ts (15 tests) 49ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  22:28:19
+   Duration  348ms (transform 45%, import 33%, tests 19%, setup 2%, worker 1%)
+
+
+Slowest 15 tests:
+    41 ms  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > gives labelPlacement's answer for every text, face, place and canvas, the same text in two faces apart
+     2 ms  src/canvas/labelStyle.test.ts > label colours > are the theme's primary text colour, for node labels and link labels
+     1 ms  src/canvas/labelStyle.test.ts > a node's label (ADR-097 step 2) > is cut in the middle over 28 characters, in mono for a literal (DESIGN.md v0.3 §5a)
+     1 ms  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > measures a text in a face once, however many refreshes ask
+     0 ms  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > decides a label by the right-hand edge from its width, to the pixel, and past the edge without measuring
+     0 ms  src/canvas/labelStyle.test.ts > label colours > can be read against the canvas of each theme (WCAG AA, 4.5:1)
+     0 ms  src/canvas/labelStyle.test.ts > the box behind a hovered node's label > is a dark surface with the theme's text on it, readable
+     0 ms  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > keeps no more widths than its bound, and starts again past it
+     0 ms  src/canvas/labelStyle.test.ts > a node's label (ADR-097 step 2) > is in the UI face, and on the left of a node by the right-hand edge
+     0 ms  src/canvas/labelStyle.test.ts > the box behind a hovered node's label > keeps Sigma 3's hover drawing's padding and shadow
+     0 ms  src/canvas/labelStyle.test.ts > the box behind a hovered node's label > is a light surface with the theme's text on it, readable
+     0 ms  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > measures again once a face has finished loading
+     0 ms  src/canvas/labelStyle.test.ts > the box behind a hovered node's label > follows the theme in force each time the renderer reads it (a change of theme is a refresh)
+     0 ms  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > stops listening for faces when the canvas is taken down
+     0 ms  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > puts a label that starts past the right-hand edge on the left without measuring it
+time="2026-11-26T22:28:20Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"

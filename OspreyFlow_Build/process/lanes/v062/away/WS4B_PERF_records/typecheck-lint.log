@@ -1,0 +1,6 @@
+
+> ospreyflow@0.0.0 typecheck
+> tsc --noEmit
+
+typecheck exit 0
+eslint exit 0

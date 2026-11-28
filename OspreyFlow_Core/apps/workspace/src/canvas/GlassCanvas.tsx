@@ -101,7 +101,7 @@ import {
   type NodeProgramName,
 } from "./sigmaPrimitives";
 import { GLASS_SIGMA_SETTINGS } from "./sigmaSettings";
-import { drawnText, glassLabelStyles, labelFontFor, labelPlacement } from "./labelStyle";
+import { drawnText, glassLabelStyles, labelFontFor, labelSides } from "./labelStyle";
 import { markRenderer } from "./canvasMarks";
 import {
   useId,
@@ -1680,17 +1680,26 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
       // the canvas's width, where the node is drawn now. Sigma 3 decided it in its label-drawing function each frame;
       // Sigma 4 draws labels itself, so it is decided here, each time the reducers run.
       const measure = document.createElement("canvas").getContext("2d");
+      const sides = labelSides((text, font) => {
+        measure!.font = font;
+        return measure!.measureText(text).width;
+      }, document.fonts);
+      // A label's text is measured once in its face, not at every refresh (`labelSides`; WS4b-perf).
+      const labelFaces = {
+        plain: `normal ${NODE_LABEL_SIZE}px ${labelFontFor(false)}`,
+        literal: `normal ${NODE_LABEL_SIZE}px ${labelFontFor(true)}`,
+      };
       const labelSideOf = (nodeId: string, size: number, text: string, literal: boolean): "right" | "left" => {
         if (!currentSigma || !measure || text === "") return "right";
-        measure.font = `normal ${NODE_LABEL_SIZE}px ${labelFontFor(literal)}`;
         const at = currentSigma.graphToViewport({
           x: graph.getNodeAttribute(nodeId, "x") ?? 0,
           y: graph.getNodeAttribute(nodeId, "y") ?? 0,
         });
-        return labelPlacement({
+        return sides.sideOf({
           x: at.x,
           size,
-          textWidth: measure.measureText(text).width,
+          text,
+          font: literal ? labelFaces.literal : labelFaces.plain,
           canvasWidth: currentSigma.getDimensions().width,
         });
       };
@@ -2108,6 +2117,7 @@ export const GlassCanvas = forwardRef<GlassCanvasHandle, GlassCanvasProps>(
         resizeObserverRef.current = null;
         detachCommunityLinks();
         unmarkRenderer();
+        sides.dispose();
         sigma.kill();
         sigmaRef.current = null;
       };
