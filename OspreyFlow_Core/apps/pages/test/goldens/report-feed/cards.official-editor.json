@@ -1,0 +1,35 @@
+{
+  "answers": [
+    {
+      "body": "section,label,typology,week_start,value\ntotal,alerts,,,0\nopen_by_age,under a day,,,0\nopen_by_age,1 to 7 days,,,0\nopen_by_age,7 to 30 days,,,0\nopen_by_age,over 30 days,,,0\ntime_to_close,under a day,,,0\ntime_to_close,1 to 7 days,,,0\ntime_to_close,7 to 30 days,,,0\ntime_to_close,over 30 days,,,0\nheld_rows,held,,,0\nheld_rows,released,,,0\nheld_rows,rejected,,,0\nkyc,customers,,,4\nkyc,verified,,,2\nkyc,unverified,,,2\nkyc_band,low,,,1\nkyc_band,medium,,,3\nkyc_band,high,,,0\npole,person,,,12\npole_type,person:Person,,,12\npole,object,,,11\npole_type,object:Account,,,7\npole_type,object:Document,,,4\npole,location,,,5\npole_type,location:Location,,,5\npole,event,,,9\npole_type,event:Event,,,9\npole,organisation,,,4\npole_type,organisation:Organisation,,,3\npole_type,organisation:Establishment,,,1\npole_other,other:Informant,,,2\npole_links,links,,,27\n",
+      "media_type": "text/csv; charset=utf-8",
+      "method": "GET",
+      "path": "/v1/investigations/case-cards/reports/feed",
+      "query": {
+        "format": "csv",
+        "weeks": "12"
+      },
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-busy": "editor",
+    "case-cards": "editor",
+    "case-customers": "editor",
+    "case-keys": "editor",
+    "case-none-open": "editor",
+    "case-nothing-closed": "editor",
+    "case-old-closures": "editor",
+    "case-old-open": "editor",
+    "case-open-ages": "editor",
+    "case-other-kinds": "editor",
+    "case-quiet": "editor",
+    "case-team": "editor",
+    "case-wing": "editor"
+  },
+  "reader": "official-editor",
+  "route": "report-feed",
+  "world": "cards",
+  "written_by": "python -m scripts.page_goldens --write report-feed"
+}

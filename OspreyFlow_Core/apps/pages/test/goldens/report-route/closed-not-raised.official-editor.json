@@ -147,6 +147,7 @@
   "clearance": "OFFICIAL",
   "levels": {
     "case-busy": "editor",
+    "case-cards": "editor",
     "case-customers": "editor",
     "case-keys": "editor",
     "case-none-open": "editor",

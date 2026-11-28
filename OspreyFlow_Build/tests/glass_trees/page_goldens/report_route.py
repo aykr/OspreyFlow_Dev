@@ -61,9 +61,12 @@ CASES = {
     "other-kinds": "case-other-kinds",
     "customers-past-the-bound": "case-customers",
     "keyboard": "case-keys",
+    # GR3c: a case that reads `fibo` and another pack, so the route sends both its KYC card and its POLE card.
+    "cards": "case-cards",
 }
-#: The worlds whose case reads the `fibo` pack (ADR-126 decision 3): its KYC card is counted, so its customers' bound is met.
-FIBO = {CASES["customers-past-the-bound"]}
+#: The packs each case reads (ADR-126 decision 3): `kyc` is sent when `fibo` is among them, `pole` when they are anything but
+#: exactly `["fibo"]`. A case not named reads none, so it has a POLE card and no KYC card.
+DOMAINS = {CASES["customers-past-the-bound"]: ["fibo"], CASES["cards"]: ["fibo", "niem"]}
 SECRET_ONLY_TYPOLOGY = "circular_flow"
 #: What the OFFICIAL reader may see of `main`: 7 typology alerts (`alerts_total`), 8 raised of every kind, 5 open, and the
 #: held rows of their marking. The leak check reads the golden against these.
@@ -96,6 +99,8 @@ READERS: dict[str, Reader] = {
     "no-right": _reader("no-right", "SECRET", {CASES["main"]: "editor"}, roles=("viewer",)),
     # Holds the right and no level on any case.
     "outsider": _reader("outsider", "OFFICIAL", {}),
+    # GR3c: the analyst's role, which holds the four rights of the Reports places' tabs and not `read_report_feed`.
+    "analyst": _reader("analyst", "OFFICIAL", {CASES["main"]: "editor"}, roles=("analyst",)),
 }
 
 
@@ -110,6 +115,7 @@ def goldens() -> list[Golden]:
         Golden("main", "official-viewer", [_ask("main", 12)]),
         Golden("main", "no-right", [_ask("main", 12)]),
         Golden("main", "outsider", [_ask("main", 12)]),
+        Golden("main", "analyst", [_ask("main", 12)]),
         Golden("empty", "official-editor", [_ask("empty", 12)]),
         Golden("empty", "official-viewer", [_ask("empty", 12)]),
         Golden("empty", "secret-editor", [_ask("empty", 12)]),
@@ -129,6 +135,8 @@ def goldens() -> list[Golden]:
         Golden("other-kinds", "official-editor", [_ask("other-kinds", 12)]),
         Golden("customers-past-the-bound", "official-editor", [_ask("customers-past-the-bound", 12), _ask("customers-past-the-bound", 4)]),
         Golden("keyboard", "official-editor", [_ask("keyboard", 12), _ask("keyboard", 4)]),
+        Golden("cards", "official-editor", [_ask("cards", 12)]),
+        Golden("cards", "secret-editor", [_ask("cards", 12)]),
     ]
 
 
@@ -273,41 +281,110 @@ HELD = {
 }  # fmt: skip
 
 
-#: The graph's verifying documents: one per customer, each held by one person, more of them than the route's `CUSTOMER_BOUND`,
-#: every one at OFFICIAL. The graph is the deployment's, not a case's: the KYC card counts every document the reader can see
-#: (`reports._customers`, with no case and no date), so only a case that reads the `fibo` pack asks, and the bound is met for
-#: every period.
-def customer_count() -> int:
+def _node(id_: str, type_: str, **properties: Any) -> Any:
+    from types import SimpleNamespace
+
+    return SimpleNamespace(id=id_, type=type_, properties=properties)
+
+
+@dataclass(frozen=True)
+class Customer:
+    """A customer of a world's graph: a person, the clearance their record needs, their country, and their one verifying
+    document's expiry (`None`: it does not expire; a day before `FIXED_NOW`: expired, so the customer is unverified)."""
+
+    id: str
+    needs: str = "OFFICIAL"
+    country: str = "GB"
+    expires_on: str | None = None
+
+
+def customers_of(world: str) -> list[Customer]:
+    """The deployment's customers in each world. The graph is the deployment's, not a case's: the KYC card counts every
+    verifying document the reader can see (`reports._customers`, with no case and no date), so only a case reading `fibo`
+    asks, and only the worlds below hold any."""
     from services.api.reports import CUSTOMER_BOUND
 
-    return CUSTOMER_BOUND + 100
+    if world == "customers-past-the-bound":
+        # More than the bound, every one at OFFICIAL: met for every period.
+        return [Customer(f"person-{i}") for i in range(CUSTOMER_BOUND + 100)]
+    if world == "cards":
+        return [
+            Customer("person-verified-low"),
+            Customer("person-verified-medium", country="XA"),
+            Customer("person-unverified-medium", country="VG", expires_on="2026-10-01"),
+            Customer("person-unverified-xb", country="XB", expires_on="2026-10-01"),
+            # Only the SECRET reader may see this one: in no figure of the OFFICIAL reader's.
+            Customer("person-secret", needs="SECRET", country="XA"),
+        ]
+    return []
 
 
-def documents_seen_by(reader: Principal) -> list[str]:
-    """The documents the reader can see: all OFFICIAL here, so a reader below OFFICIAL would see none."""
-    return [f"doc-{i}" for i in range(customer_count())] if _RANK.get(reader.clearance, -1) >= _RANK["OFFICIAL"] else []
+def customers_seen_by(world: str, reader: Principal) -> list[Customer]:
+    return [c for c in customers_of(world) if _RANK[c.needs] <= _RANK[reader.clearance]]
 
 
-class CustomersGraph:
-    """The two graph reads the KYC card makes (`reports._customers`), each as the reader: the documents it can see, a page
-    at a time, and the people each is held by. Only `id`, `type`, `nodes` and `next_cursor` are read of what it answers."""
+class WorldGraph:
+    """The graph reads the KYC card makes (`reports._customers`, `kyc.assess`), each as the reader: the documents it can
+    see a page at a time, the person each is held by, a person, and their documents; no listing, no endpoint. Only `id`,
+    `type`, `properties`, `nodes`, `edges` and `next_cursor` are read of what it answers."""
+
+    def __init__(self, world: str) -> None:
+        self.world = world
+
+    def _seen(self, reader: Principal) -> dict[str, Customer]:
+        return {c.id: c for c in customers_seen_by(self.world, reader)}
 
     async def list_nodes(self, entity_type: str, principal: Principal, *, cursor: Any = None, limit: int = 500) -> Any:
         from types import SimpleNamespace
 
-        every = documents_seen_by(principal) if entity_type == "Document" else []
+        every = [f"doc-{c}" for c in self._seen(principal)] if entity_type == "Document" else []
         start = int(cursor or 0)
         page = every[start : start + limit]
         more = start + limit < len(every)
-        return SimpleNamespace(nodes=[SimpleNamespace(id=d, type="Document") for d in page],
-                               next_cursor=str(start + limit) if more else None)  # fmt: skip
+        return SimpleNamespace(nodes=[_node(d, "Document") for d in page], next_cursor=str(start + limit) if more else None)
+
+    async def get_node(self, node_id: str, principal: Principal) -> Any:
+        customer = self._seen(principal).get(node_id)
+        return None if customer is None else _node(customer.id, "Person", given_names="Synthetic", family_name=customer.id,
+                                                    country=customer.country)  # fmt: skip
 
     async def expand(self, req: Any, principal: Principal) -> Any:
         from types import SimpleNamespace
 
-        seen = set(documents_seen_by(principal))
-        holders = [SimpleNamespace(id=f"person-{d}", type="Person") for d in req.node_ids if d in seen]
-        return SimpleNamespace(nodes=holders, edges=[])
+        seen = self._seen(principal)
+        found: list[Any] = []
+        if req.edge_types == ["VERIFIED_BY"] and req.direction == "in":
+            found = [_node(d.removeprefix("doc-"), "Person") for d in req.node_ids if d.removeprefix("doc-") in seen]
+        elif req.edge_types == ["VERIFIED_BY"] and req.direction == "out":
+            found = [_node(f"doc-{c.id}", "Document", document_kind="passport", expires_on=c.expires_on)
+                     for n in req.node_ids if (c := seen.get(n)) is not None]  # fmt: skip
+        return SimpleNamespace(nodes=found, edges=[])
+
+
+#: The `cards` world's kept per-type counts, as each reader sees them (`GraphPort.type_counts`): an `Alert` (in no POLE
+#: figure), a type the ontology does not know (`Informant`, under *Other*), and a system link (`SAME_AS`, in no link count).
+POLE_COUNTS: dict[str, tuple[dict[str, int], dict[str, int]]] = {
+    "OFFICIAL": (
+        {"Person": 12, "Organisation": 3, "Establishment": 1, "Location": 5, "Event": 9, "Alert": 4, "Account": 7,
+         "Document": 4, "Informant": 2},
+        {"COMMUNICATED_WITH": 20, "HOLDS": 7, "SAME_AS": 3},
+    ),
+    "SECRET": (
+        {"Person": 16, "Organisation": 3, "Establishment": 1, "Location": 5, "Event": 9, "Alert": 4, "Account": 7,
+         "Document": 5, "Informant": 5},
+        {"COMMUNICATED_WITH": 26, "HOLDS": 8, "SAME_AS": 3},
+    ),
+}  # fmt: skip
+
+
+class PoleCounts:
+    """`GraphPort.type_counts` for the `cards` world, as the reader: what the explore service keeps and the POLE card reads."""
+
+    async def type_counts(self, principal: Principal) -> Any:
+        from schemas.explore import TypeCounts
+
+        nodes, edges = POLE_COUNTS[principal.clearance]
+        return TypeCounts(nodes=dict(nodes), edges=dict(edges), computed_at=None)
 
 
 def held_seen_by(rows: Sequence[tuple[str, str]], reader: Principal) -> list[tuple[str, str]]:
@@ -336,7 +413,7 @@ class Cases:
             raise InvestigationNotFoundError(investigation_id)
         if need.rank > AccessLevel(level).rank:
             raise InsufficientAccessError(investigation_id)
-        domains = ["fibo"] if investigation_id in FIBO else []
+        domains = DOMAINS.get(investigation_id, [])
         return Investigation(id=investigation_id, name="A synthetic case", created_at=datetime(2026, 1, 5, tzinfo=UTC),
                              created_by="someone", owning_unit="unit-1", domains=domains)  # fmt: skip
 
@@ -355,41 +432,58 @@ class Cases:
 # ------------------------------------------------------------------------------------------------ the run
 
 
-def _body(response: Any) -> Any:
-    """JSON where the route sent JSON; its text otherwise (a 500's, which the machinery refuses to write)."""
-    return response.json() if response.headers.get("content-type", "").startswith("application/json") else response.text
+def _answer(ask: Ask, response: Any) -> dict[str, Any]:
+    """The route's answer as a golden holds it: JSON where the route sent JSON; otherwise its text, with the media type it
+    was sent as (`media_type`, a CSV's), so the page tests' server sends it as the route did. (A 500's text is refused by
+    the machinery.)"""
+    answer = {"method": ask.method, "path": ask.path, "query": dict(ask.query), "status": response.status_code}
+    media = response.headers.get("content-type", "")
+    if media.startswith("application/json"):
+        return {**answer, "body": response.json()}
+    return {**answer, "body": response.text, "media_type": media}
 
 
-def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: str = ROUTE_ID) -> dict[str, Any]:
+    """Every golden of `chosen` asked of the app with this module's stand-ins in place. The feed and the rights routes'
+    modules (`report_feed.py`, `me_rights.py`) run their own asks through it, over the same worlds and readers."""
     from services.api import reports
-    from services.api.app import app, get_alerts_store, get_graph, get_held_rows, get_investigations, get_principal
+    from services.api.app import app, get_alerts_store, get_explore, get_graph, get_held_rows, get_investigations, get_principal
+    from services.api.explore import ExploreService
 
     from tests.services.api.report_store_fakes import UnlimitedReachAlerts
     from tests.services.api.test_reports_viewer_journey import _journey_client
 
     client = _journey_client(monkeypatch, READERS["official-editor"].principal)
+    from services.api.app import get_explore as _explore_dep
+
+    explore = app.dependency_overrides[_explore_dep]
     # Looked up at call time, so a plant on this module's `seen_by` or `held_seen_by` reaches the route.
     monkeypatch.setattr(reports, "monitoring_queue_and_left_out", queue_as_the_reader)
     app.dependency_overrides[get_investigations] = Cases
     app.dependency_overrides[get_held_rows] = HeldRows
     app.dependency_overrides[get_alerts_store] = UnlimitedReachAlerts
-    app.dependency_overrides[get_graph] = CustomersGraph
     out: dict[str, Any] = {}
     for golden in chosen:
         reader = READERS[golden.reader]
         app.dependency_overrides[get_principal] = lambda who=reader.principal: who
+        # Each world is a deployment of its own: its graph, and (the `cards` world's) its kept per-type counts.
+        app.dependency_overrides[get_graph] = lambda world=golden.world: WorldGraph(world)
+        if golden.world == "cards":
+            app.dependency_overrides[get_explore] = lambda: ExploreService(PoleCounts(), None)  # type: ignore[arg-type]
+        else:
+            app.dependency_overrides.pop(get_explore, None)
+            app.dependency_overrides[get_explore] = explore
         answers = []
         for ask in golden.asks:
             response = client.request(ask.method, ask.path, params=ask.query, headers={"Authorization": "Bearer golden"})
-            answers.append({"method": ask.method, "path": ask.path, "query": dict(ask.query),
-                            "status": response.status_code, "body": _body(response)})  # fmt: skip
+            answers.append(_answer(ask, response))
         out[golden.name] = {
-            "route": ROUTE_ID,
+            "route": route_id,
             "world": golden.world,
             "reader": golden.reader,
             "clearance": reader.principal.clearance,
             "levels": dict(reader.levels),
-            "written_by": f"python -m scripts.page_goldens --write {ROUTE_ID}",
+            "written_by": f"python -m scripts.page_goldens --write {route_id}",
             "answers": answers,
         }
     return out
