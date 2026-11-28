@@ -2,7 +2,7 @@
 // engines outside this deployment, each job's default engine and each engine's key. Behind
 // `manage_models`. A key is typed into a write-only field, sent once, and cleared: nothing here
 // ever holds or shows one, and nothing the Conduit answers carries one.
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import type {
   AdminEngine,
@@ -35,6 +35,7 @@ import {
 } from "@ospreyflow/glass-shared";
 import { LimitsForm, ModelsUsage, limitsInWords } from "../../models/ModelsUsage";
 import { engineOptionText } from "../../models/engines";
+import { KEPT_WORDS, KeptOpen, noLongerOffered, useSeenNames, WithdrawnWords } from "../withdrawn";
 
 /** The jobs an engine outside the deployment may take. Embeddings never leave it (ADR-135). */
 const JOBS = [
@@ -262,7 +263,12 @@ function AddEngineForm({
   onClose: (view: ModelsAdminView | null, words: string | null) => void;
 }) {
   const [chosen, setChosen] = useState(providers[0]?.id ?? "");
-  const entry = providers.find((p) => p.id === chosen) ?? providers[0];
+  // The provider the form is on, as last listed. A later read that no longer lists it never puts another in its place
+  // (CO3f): a key typed for it would go to a provider it was not typed for.
+  const listed = providers.find((p) => p.id === chosen);
+  const last = useRef(listed ?? providers[0]);
+  if (listed) last.current = listed;
+  const entry = listed ?? (last.current?.id === chosen ? last.current : providers[0]);
   const [label, setLabel] = useState(entry?.label ?? "");
   const [changing, setChanging] = useState(false);
   const [address, setAddress] = useState("");
@@ -392,7 +398,11 @@ function AddEngineForm({
               {p.label}
             </option>
           ))}
+          {!providers.some((p) => p.id === entry.id) && <option value={entry.id}>{noLongerOffered(entry.label)}</option>}
         </Select>
+        {!providers.some((p) => p.id === entry.id) && (
+          <WithdrawnWords>{`${entry.label} is no longer offered. ${KEPT_WORDS}`}</WithdrawnWords>
+        )}
         {entry.note && (
           <p className="label" style={{ margin: 0 }}>
             {entry.note}
@@ -567,6 +577,15 @@ export function Models({ api }: { api: ModelsApi }) {
   // the default the Conduit holds.
   const [picked, setPicked] = useState<Record<string, string>>({});
   const defaults: Record<string, string> = { ...view?.defaults, ...picked };
+  // A default shown may name an engine a later read no longer offers for the job: it stays, by name, and is said.
+  const engineName = useSeenNames(
+    (view?.engines ?? []).map((e) => ({ value: e.provider.name, label: e.provider.label ?? e.provider.name })),
+  );
+  const withdrawnFor = (job: string) => {
+    const name = defaults[job] ?? "local";
+    const offered = name === "local" || view?.engines.some((e) => e.provider.name === name && job in e.provider.roles);
+    return offered ? null : name;
+  };
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -581,16 +600,8 @@ export function Models({ api }: { api: ModelsApi }) {
       .then((h) => setHistory(h.entries))
       .catch(() => undefined);
   };
-  /** Takes in a view, from a read or from a change's answer. A choice of an engine it no longer offers for the job
-   * goes, so each select shows what *Save the defaults* sends. */
-  const takeView = useCallback((next: ModelsAdminView) => {
-    setView(next);
-    const offered = (job: string, name: string) =>
-      name === "local" || next.engines.some((e) => e.provider.name === name && job in e.provider.roles);
-    setPicked((before) => Object.fromEntries(Object.entries(before).filter(([job, name]) => offered(job, name))));
-  }, []);
   const shown = (next: ModelsAdminView, words: string) => {
-    takeView(next);
+    setView(next);
     setOpen(null);
     setSaid(words);
     refreshHistory();
@@ -605,11 +616,19 @@ export function Models({ api }: { api: ModelsApi }) {
   };
   useEffect(() => {
     readModels(api)
-      .then(takeView)
+      .then(setView)
       .catch((e: Error) => setProblem(e.message));
     refreshHistory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api.apiBaseUrl, api.bearerToken]);
+
+  /** The administrator's own removal takes their choice of that engine with it; one another administrator removed is
+   * kept and said (`withdrawnFor`). */
+  const removeAndForget = (name: string) =>
+    removeEngine(api, name).then((next) => {
+      setPicked((before) => Object.fromEntries(Object.entries(before).filter(([, engine]) => engine !== name)));
+      return next;
+    });
 
   const test = (name: string) => {
     setProblem(null);
@@ -740,7 +759,7 @@ export function Models({ api }: { api: ModelsApi }) {
                         </Button>
                         <Button
                           aria-label={`Remove ${label}`}
-                          onClick={() => act(removeEngine(api, name), `${label} is removed.`)}
+                          onClick={() => act(removeAndForget(name), `${label} is removed.`)}
                         >
                           Remove
                         </Button>
@@ -750,59 +769,53 @@ export function Models({ api }: { api: ModelsApi }) {
                 })}
               </tbody>
             </table>
-            {open?.kind === "edit" &&
-              (() => {
-                const engine = view.engines.find((e) => e.provider.name === open.name);
-                return engine ? (
-                  <EngineForm
-                    key={open.name}
-                    initial={draftOf(engine.provider)}
-                    keyless={engine.key_state === "iam_role"}
-                    onCancel={() => setOpen(null)}
-                    onSave={(draft, key, checked) =>
-                      act(
-                        editEngine(api, providerOf(draft), key ?? undefined),
-                        checked ? `${draft.label || draft.name} is checked and saved.` : `${draft.name} is saved.`,
-                      )
-                    }
-                  />
-                ) : null;
-              })()}
-            {open?.kind === "key" &&
-              (() => {
-                const engine = view.engines.find((e) => e.provider.name === open.name);
-                return engine ? (
-                  <KeyForm
-                    key={open.name}
-                    engine={engine}
-                    onCancel={() => setOpen(null)}
-                    onSend={(key) =>
-                      act(
-                        setKey(api, engine.provider.name, key),
-                        `${engine.provider.label ?? engine.provider.name}: checked, the key is set. It is kept by the model gateway and never shown again.`,
-                      )
-                    }
-                  />
-                ) : null;
-              })()}
-            {open?.kind === "limits" &&
-              (() => {
-                const engine = view.engines.find((e) => e.provider.name === open.name);
-                const label = engine?.provider.label ?? open.name;
-                return engine ? (
-                  <LimitsForm
-                    key={open.name}
-                    engine={engine}
-                    onCancel={() => setOpen(null)}
-                    onSave={(limits) =>
-                      act(
-                        setLimits(api, engine.provider.name, limits),
-                        `${label}: its limits are saved; the model gateway applies them from the next call.`,
-                      )
-                    }
-                  />
-                ) : null;
-              })()}
+            {/* An open form stays on its engine, with what was typed, even where a later read no longer lists it
+                (CO3f). The administrator's own changes close it (`shown`). */}
+            {open && open.kind !== "add" && (
+              <KeptOpen
+                key={`${open.kind}:${open.name}`}
+                found={view.engines.find((e) => e.provider.name === open.name)}
+                name={(engine) => engine.provider.label ?? engine.provider.name}
+              >
+                {(engine) =>
+                  open.kind === "edit" ? (
+                    <EngineForm
+                      initial={draftOf(engine.provider)}
+                      keyless={engine.key_state === "iam_role"}
+                      onCancel={() => setOpen(null)}
+                      onSave={(draft, key, checked) =>
+                        act(
+                          editEngine(api, providerOf(draft), key ?? undefined),
+                          checked ? `${draft.label || draft.name} is checked and saved.` : `${draft.name} is saved.`,
+                        )
+                      }
+                    />
+                  ) : open.kind === "key" ? (
+                    <KeyForm
+                      engine={engine}
+                      onCancel={() => setOpen(null)}
+                      onSend={(key) =>
+                        act(
+                          setKey(api, engine.provider.name, key),
+                          `${engine.provider.label ?? engine.provider.name}: checked, the key is set. It is kept by the model gateway and never shown again.`,
+                        )
+                      }
+                    />
+                  ) : (
+                    <LimitsForm
+                      engine={engine}
+                      onCancel={() => setOpen(null)}
+                      onSave={(limits) =>
+                        act(
+                          setLimits(api, engine.provider.name, limits),
+                          `${engine.provider.label ?? engine.provider.name}: its limits are saved; the model gateway applies them from the next call.`,
+                        )
+                      }
+                    />
+                  )
+                }
+              </KeptOpen>
+            )}
             {(view.checks ?? []).length > 0 && (
               <table className="table" aria-label="Being checked">
                 <thead>
@@ -878,7 +891,15 @@ export function Models({ api }: { api: ModelsApi }) {
                         {e.provider.label ?? e.provider.name}
                       </option>
                     ))}
+                  {withdrawnFor(job.role) && (
+                    <option value={withdrawnFor(job.role)!}>{noLongerOffered(engineName(withdrawnFor(job.role)!))}</option>
+                  )}
                 </Select>
+                {withdrawnFor(job.role) && (
+                  <WithdrawnWords>
+                    {`${engineName(withdrawnFor(job.role)!)} is no longer offered for ${job.label}. ${KEPT_WORDS}`}
+                  </WithdrawnWords>
+                )}
               </div>
             ))}
             <Button

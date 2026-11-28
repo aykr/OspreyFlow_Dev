@@ -5,6 +5,7 @@
 // areas run on a schedule. Behind `manage_geospatial`.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { KEPT_WORDS, KeptOpen, noLongerOffered, useSeenNames, WithdrawnWords } from "../withdrawn";
 import type {
   AdminMapProvider,
   MapAdminEntry,
@@ -297,6 +298,9 @@ function AreaForm({ providers, onSave, onCancel }: { providers: AdminMapProvider
     name: "", provider_id: providers[0]?.provider.id ?? "", west: "", south: "", east: "", north: "", zoom_min: "10", zoom_max: "14",
   });  // prettier-ignore
   const set = (patch: Partial<AreaDraft>) => setD({ ...d, ...patch });
+  // A later read that no longer offers the area's provider keeps it, by name, and says so (CO3f).
+  const providerName = useSeenNames(providers.map((p) => ({ value: p.provider.id, label: p.provider.label })));
+  const withdrawn = d.provider_id !== "" && !providers.some((p) => p.provider.id === d.provider_id);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSave({
@@ -321,8 +325,10 @@ function AreaForm({ providers, onSave, onCancel }: { providers: AdminMapProvider
               {p.provider.label}
             </option>
           ))}
+          {withdrawn && <option value={d.provider_id}>{noLongerOffered(providerName(d.provider_id))}</option>}
         </Select>
       </Field>
+      {withdrawn && <WithdrawnWords>{`${providerName(d.provider_id)} is no longer offered for a prefetch area. ${KEPT_WORDS}`}</WithdrawnWords>}
       {number("west", "West (degrees of longitude)")}
       {number("south", "South (degrees of latitude)")}
       {number("east", "East (degrees of longitude)")}
@@ -347,7 +353,8 @@ export function Maps({ api }: { api: MapsApi }) {
   const [view, setView] = useState<MapsAdminView | null>(null);
   const [history, setHistory] = useState<MapAdminEntry[]>([]);
   const [open, setOpen] = useState<Open>(null);
-  const [region, setRegion] = useState("rutland");
+  // The region the administrator chose, once they have (CO3f); until then Rutland where offered, else the first.
+  const [pickedRegion, setRegion] = useState<string | null>(null);
   const [gazetteerUnit, setGazetteerUnit] = useState("");
   const [said, setSaid] = useState<string | null>(null);
   const [lines, setLines] = useState<string[]>([]);
@@ -406,6 +413,9 @@ export function Maps({ api }: { api: MapsApi }) {
 
   const fetchable = view?.providers.filter((p) => p.provider.proxy !== "none" && p.provider.cache) ?? [];
   const scheduleHours = view?.schedule.every_hours ?? 0;
+  const regions = view?.basemap.regions ?? [];
+  const region = pickedRegion ?? (regions.includes("rutland") ? "rutland" : (regions[0] ?? "rutland"));
+  const regionWithdrawn = pickedRegion !== null && !regions.includes(pickedRegion);
 
   return (
     <>
@@ -508,40 +518,41 @@ export function Maps({ api }: { api: MapsApi }) {
                 })}
               </tbody>
             </table>
-            {open?.kind === "edit" &&
-              (() => {
-                const row = view.providers.find((r) => r.provider.id === open.id);
-                return row ? (
-                  <ProviderForm
-                    key={open.id}
-                    initial={draftOf(row.provider)}
-                    editing
-                    onCancel={() => setOpen(null)}
-                    onSave={(draft) => {
-                      const next = providerOf(draft, row.provider);
-                      const moved = next.source !== row.provider.source || next.endpoint !== row.provider.endpoint;
-                      act(
-                        editProvider(api, next),
-                        row.key_state === "set" && moved
-                          ? `${draft.label} is saved. Its address changed, so its key was removed: a key is never sent to an address it was not entered for. Enter the key again.`
-                          : `${draft.label} is saved.`,
-                      );
-                    }}
-                  />
-                ) : null;
-              })()}
-            {open?.kind === "key" &&
-              (() => {
-                const row = view.providers.find((r) => r.provider.id === open.id);
-                return row ? (
-                  <KeyForm
-                    key={open.id}
-                    row={row}
-                    onCancel={() => setOpen(null)}
-                    onSend={(key) => act(setMapKey(api, row.provider.id, key), `${row.provider.label}: the key is set. It is kept by the Conduit and never shown again.`)}
-                  />
-                ) : null;
-              })()}
+            {/* An open form stays on its provider, with what was typed, even where a later read no longer lists it
+                (CO3f). The administrator's own changes close it (`act`). */}
+            {(open?.kind === "edit" || open?.kind === "key") && (
+              <KeptOpen
+                key={`${open.kind}:${open.id}`}
+                found={view.providers.find((r) => r.provider.id === open.id)}
+                name={(row) => row.provider.label}
+              >
+                {(row) =>
+                  open.kind === "edit" ? (
+                    <ProviderForm
+                      initial={draftOf(row.provider)}
+                      editing
+                      onCancel={() => setOpen(null)}
+                      onSave={(draft) => {
+                        const next = providerOf(draft, row.provider);
+                        const moved = next.source !== row.provider.source || next.endpoint !== row.provider.endpoint;
+                        act(
+                          editProvider(api, next),
+                          row.key_state === "set" && moved
+                            ? `${draft.label} is saved. Its address changed, so its key was removed: a key is never sent to an address it was not entered for. Enter the key again.`
+                            : `${draft.label} is saved.`,
+                        );
+                      }}
+                    />
+                  ) : (
+                    <KeyForm
+                      row={row}
+                      onCancel={() => setOpen(null)}
+                      onSend={(key) => act(setMapKey(api, row.provider.id, key), `${row.provider.label}: the key is set. It is kept by the Conduit and never shown again.`)}
+                    />
+                  )
+                }
+              </KeptOpen>
+            )}
             {open?.kind === "add" ? (
               <ProviderForm
                 initial={EMPTY}
@@ -593,8 +604,10 @@ export function Maps({ api }: { api: MapsApi }) {
                       {r}
                     </option>
                   ))}
+                  {regionWithdrawn && <option value={region}>{noLongerOffered(region)}</option>}
                 </Select>
               </div>
+              {regionWithdrawn && <WithdrawnWords>{`${region} is no longer offered to build. ${KEPT_WORDS}`}</WithdrawnWords>}
               <div className="admin-maps-row">
                 <label htmlFor="maps-unit">Unit the place names are held by (empty: your own)</label>
                 <Input id="maps-unit" value={gazetteerUnit} onChange={(e) => setGazetteerUnit(e.target.value)} />

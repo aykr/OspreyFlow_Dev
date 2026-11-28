@@ -20,6 +20,7 @@ import {
   setTeamLead,
 } from "@ospreyflow/glass-shared";
 import { LEAD_TIP_ID, TEAM_TIP_ID, TIPS, Tip, roleName, roleTip, roleTipId } from "../tips";
+import { KEPT_WORDS, noLongerOffered, useSeenNames, WithdrawnWords } from "../withdrawn";
 
 /** The rights grouped as the places they work in (decision 7); a right named in no group is still
  * offered, under *Other*, so no right is ever left out of the form. */
@@ -150,6 +151,9 @@ function TeamEditor({ api, role, onSaved }: { api: AdminApi; role: CustomRole; o
   const [until, setUntil] = useState(team?.cover_until ?? "");
   const [said, setSaid] = useState<string | null>(null);
   const members = team?.members ?? [];
+  // A lead or cover chosen here who has since left the team stays on the screen and is said (CO3f).
+  const memberName = useSeenNames(members.map((m) => ({ value: m.id, label: m.name ?? m.id })));
+  const left = (id: string) => id !== "" && !members.some((m) => m.id === id);
   const done = (p: Promise<Team>, words: string) =>
     void p
       .then((saved) => {
@@ -197,6 +201,7 @@ function TeamEditor({ api, role, onSaved }: { api: AdminApi; role: CustomRole; o
                     {m.name ?? m.id}
                   </option>
                 ))}
+                {left(lead) && <option value={lead}>{noLongerOffered(memberName(lead))}</option>}
               </Select>
             </label>
             <Button
@@ -215,6 +220,7 @@ function TeamEditor({ api, role, onSaved }: { api: AdminApi; role: CustomRole; o
                     {m.name ?? m.id}
                   </option>
                 ))}
+                {left(cover) && <option value={cover}>{noLongerOffered(memberName(cover))}</option>}
               </Select>
             </label>
             <label className="label">
@@ -228,6 +234,9 @@ function TeamEditor({ api, role, onSaved }: { api: AdminApi; role: CustomRole; o
               {cover ? "Save cover" : "End cover"}
             </Button>
           </div>
+          {[...new Set([lead, cover].filter(left))].map((id) => (
+            <WithdrawnWords key={id}>{`${memberName(id)} is no longer a member of this team. ${KEPT_WORDS}`}</WithdrawnWords>
+          ))}
         </>
       )}
       {said && (
@@ -246,13 +255,19 @@ export function Roles({ api }: { api: AdminApi }) {
   const [teamOf, setTeamOf] = useState<string | null>(null);
   const [versions, setVersions] = useState<{ id: string; list: CustomRoleVersion[] } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  const read = () => listRoles(api).then(setCatalogue).catch((e: Error) => setProblem(e.message));
+  const read = () =>
+    listRoles(api)
+      .then((found) => {
+        setCatalogue(found);
+        setProblem(null);
+      })
+      .catch((e: Error) => setProblem(e.message));
   useEffect(() => {
     void read();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api.apiBaseUrl, api.bearerToken]);
-  if (problem) return <p role="alert">{problem}</p>;
-  if (!catalogue) return <p className="label">Reading the roles…</p>;
+  // A later read that fails is said above what was already read, which stays with what is typed in it (CO3f).
+  if (!catalogue) return problem ? <p role="alert">{problem}</p> : <p className="label">Reading the roles…</p>;
   const builtIn = catalogue.built_in ?? [];
   const custom = catalogue.custom ?? [];
   const all = [...new Set(builtIn.flatMap((r) => r.rights))].sort();
@@ -264,6 +279,7 @@ export function Roles({ api }: { api: AdminApi }) {
         A role is a set of rights: what a person may do, never what they may see. Built-in roles are copied, never edited. No role both proposes
         and approves the same kind of decision, and you cannot give an administration right you do not hold.
       </p>
+      {problem && <p role="alert">{problem}</p>}
       {said && (
         <p role="status" style={{ margin: 0 }}>
           {said}

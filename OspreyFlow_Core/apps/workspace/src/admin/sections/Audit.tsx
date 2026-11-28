@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import type { AuditSectionEntry, AuditSectionPage } from "../../../../../packages/schemas/generated";
 import { Button, Input, Select } from "../../design/primitives";
 import { readAudit, type AdminApi, type AuditQuery } from "@ospreyflow/glass-shared";
+import { KEPT_WORDS, noLongerOffered, WithdrawnWords } from "../withdrawn";
 
 const RECORDS: { value: AuditQuery["held_in"]; label: string }[] = [
   { value: "case_and_admin", label: "Cases, people, datasets and loads" },
@@ -131,6 +132,8 @@ export function Audit({ api }: { api: AdminApi }) {
   // The picker offers the people of the record last read, by name: the Conduit sends no account's
   // id (rule 7), and a name chosen here is sent back as the person filter.
   const people = page && pageRecord === form.held_in ? (page.people ?? []) : [];
+  // A chosen person the entries last read do not name is kept and said (CO3f): the filter never turns to Anyone.
+  const whoWithdrawn = form.who !== "" && !people.includes(form.who);
   const offset = page?.offset ?? 0;
   // Only the named fields are read; a page missing its entries is read as none.
   const entries = page?.entries ?? [];
@@ -176,6 +179,7 @@ export function Audit({ api }: { api: AdminApi }) {
                   {name}
                 </option>
               ))}
+              {whoWithdrawn && <option value={form.who}>{noLongerOffered(form.who)}</option>}
             </Select>
           </label>
           {form.held_in !== "models" && (
@@ -200,6 +204,9 @@ export function Audit({ api }: { api: AdminApi }) {
           </label>
           <Button onClick={show}>Show entries</Button>
         </div>
+        {whoWithdrawn && (
+          <WithdrawnWords>{`${form.who} is not among the people in the entries last read. ${KEPT_WORDS}`}</WithdrawnWords>
+        )}
       </fieldset>
       {problem && <p role="alert">{problem}</p>}
       {!page && !problem && <p className="label">Reading…</p>}

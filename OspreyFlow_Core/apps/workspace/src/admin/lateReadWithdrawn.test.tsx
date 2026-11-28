@@ -125,7 +125,7 @@ function modelsWorld(world: { engines: object[]; providers?: object[] }) {
     if (key === "GET models" || key === "PUT models/defaults") return view();
     if (key === "GET models/history") return { entries: [] };
     if (key === "GET models/usage") return { start: "2026-11-01", end: "2026-11-08", rows: [], by_engine: {}, by_job: {}, total: NO_FIGURES };
-    if (key === "POST models/engines/check") return { ok: false, check: null, words: "Refused.", models: [] };
+    if (key === "POST models/checks") return { ok: false, check: null, words: "Refused.", models: [] };
     return undefined;
   });
 }
@@ -167,7 +167,7 @@ describe("Models: the provider a new engine is being added from, no longer liste
     expect(shownIn(provider)).toBe("Anthropic (no longer offered)");
     expect(saidSomewhere(/Anthropic is no longer offered/)).toBe(true);
     fireEvent.click(within(form).getByRole("button", { name: "Check" }));
-    await waitFor(() => expect(conduit.bodyOf("POST models/engines/check")).toMatchObject({ provider: { name: "anthropic" } }));
+    await waitFor(() => expect(conduit.bodyOf("POST models/checks")).toMatchObject({ provider: { name: "anthropic" } }));
   });
 });
 
