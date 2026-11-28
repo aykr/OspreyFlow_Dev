@@ -326,6 +326,8 @@ export function context(req: Request, frame: Frame, extra: Record<string, unknow
     release: RELEASE_WORDS,
     // The GOV.UK tree draws the strip as a summary list (slice GS0); the Default tree's list reads `f.strip` as it is.
     stripRows,
+    // Whether a Studio place is a page of this app's tree (slice F1's places): a GOV.UK page links to a place only when it is (GS2's DM10).
+    placeOnPage: (id: string): boolean => placesOfApp(req).has(id),
     f: frame,
     help: {
       rolesRead: frame.roles !== null,
