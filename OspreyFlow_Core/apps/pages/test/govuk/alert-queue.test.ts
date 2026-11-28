@@ -130,12 +130,16 @@ async function world(): Promise<World> {
 
 const queueUrl = (caseId: string): string => `/alert-queue?case=${encodeURIComponent(caseId)}`;
 const queueCalls = (conduit: GoldenConduit): string[] => conduit.calls.filter((c) => /alert-queue$/.test(c.path)).map((c) => c.url);
-/** A golden row with one thing changed: what a Conduit that is not the route might send. */
-function changed(row: QueuedAlert, over: { alert?: Record<string, unknown>; row?: Record<string, unknown> }): QueuedAlert {
-  const copy = structuredClone(row);
-  Object.assign(copy.alert as unknown as Record<string, unknown>, over.alert ?? {});
-  Object.assign(copy as unknown as Record<string, unknown>, over.row ?? {});
-  return copy;
+/**
+ * A golden row with one field changed (`alert.status`, `kind`): what a Conduit that is not the route might send. Named by its path, so no
+ * row is written here as an object of its own (`test_the_queue_page_reads_no_hand_written_rows`).
+ */
+function changed(row: QueuedAlert, path: string, value: unknown): QueuedAlert {
+  const copy = structuredClone(row) as unknown as Record<string, unknown>;
+  const parts = path.split(".");
+  const holder = parts.length === 2 ? (copy[parts[0] as string] as Record<string, unknown>) : copy;
+  holder[parts[parts.length - 1] as string] = value;
+  return copy as unknown as QueuedAlert;
 }
 
 // ------------------------------------------------------------------------------------------------ reading a page
@@ -501,14 +505,14 @@ describe("the alert queue page (the govuk tree)", () => {
       await unreadable(`a row without ${path}`);
     }
     const wrong: [string, QueuedAlert][] = [
-      ["a state the route does not have", changed(good, { alert: { status: "archived" } })],
-      ["a kind the route does not have", changed(good, { row: { kind: "rumour" } })],
-      ["a time that is not one", changed(good, { alert: { created_at: "last Tuesday" } })],
-      ["a summary that is not text", changed(good, { row: { summary: 7 } })],
-      ["a suppressed mark that is not true or false", changed(good, { row: { suppressed: "no" } })],
-      ["a holder's name that is neither text nor null", changed(good, { row: { assignee_name: 3 } })],
-      ["a typology that is neither text nor null", changed(good, { alert: { typology: 3 } })],
-      ["an analyst alert whose rule is not text", changed(analyst, { alert: { rule_id: 3 } })],
+      ["a state the route does not have", changed(good, "alert.status", "archived")],
+      ["a kind the route does not have", changed(good, "kind", "rumour")],
+      ["a time that is not one", changed(good, "alert.created_at", "last Tuesday")],
+      ["a summary that is not text", changed(good, "summary", 7)],
+      ["a suppressed mark that is not true or false", changed(good, "suppressed", "no")],
+      ["a holder's name that is neither text nor null", changed(good, "assignee_name", 3)],
+      ["a typology that is neither text nor null", changed(good, "alert.typology", 3)],
+      ["an analyst alert whose rule is not text", changed(analyst, "alert.rule_id", 3)],
       // A typology alert without the typology the route always sends, and an analyst alert without its rule, are bodies that are not the route's.
       ["a typology alert without a typology", without(good, "alert.typology")],
       ["an analyst alert without a rule", without(analyst, "alert.rule_id")],
