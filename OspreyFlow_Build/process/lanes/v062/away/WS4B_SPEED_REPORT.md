@@ -201,7 +201,7 @@ picking. WS4b-perf's E5 measured 8 at about 0.6 s a frame off the sweep; 4 was n
 
 ## Q6: the perf suite again
 
-`tools/q6_chain.sh`, 08:43 to 09:25 UTC, the product as at `49664e3e5` (the commits after it touch only `process/`):
+`process/lanes/v062/away/WS4B_SPEED_records/tools/q6_chain.sh`, 08:43 to 09:25 UTC, the product as at `49664e3e5` (the commits after it touch only `process/`):
 the perf suite unchanged (`perf/perf.spec.ts`, `perf/community-links.spec.ts`), three runs of this branch interleaved with
 three of the tree before this round (WS4b-perf's tip `0a1c38a0d`: the four product files this round changed in the perf
 harness's path checked out for the run, HEAD's restored after, `git diff` clean each time: `q6-waits.log`), a warm-up of
