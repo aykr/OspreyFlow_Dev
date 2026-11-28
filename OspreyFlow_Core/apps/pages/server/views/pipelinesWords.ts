@@ -226,12 +226,13 @@ export interface DrawnPipeline {
  */
 export function readPipeline(body: unknown, datasetId: string, pipelineId: string): DrawnPipeline | "refused" | "unreadable" {
   if (!isObject(body) || body["recipe_id"] !== pipelineId) return "unreadable";
-  if (body["dataset_id"] !== datasetId || body["status"] === "superseded") return "refused";
+  // The list's own rule (`mapRows`: this dataset's, and not a previous version), made again on this answer, because the pipeline
+  // can change between the two reads. It comes before the steps are read, so a pipeline that fails it is refused whatever its graph
+  // holds. The row also gives the name, status and version in the list's words; the stages it would word are not wanted here.
+  const row = mapRows([{ ...(body as Pipeline), pipeline: null }], datasetId)[0];
+  if (row === undefined) return "refused";
   const graph = readGraph(body["pipeline"]);
   if (graph === undefined) return "unreadable";
-  // The name, status and version in the same words as the list's row.
-  const row = mapRows([{ ...(body as Pipeline), pipeline: graph }], datasetId)[0];
-  if (row === undefined) return "refused";
   return {
     name: row.name,
     facts: PIPELINES_WORDS.facts(row.status, row.version),

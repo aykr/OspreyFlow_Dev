@@ -89,6 +89,11 @@ export interface Person {
    * as for a pipeline that does not exist (slice IS4a).
    */
   recipesDenied?: string[];
+  /**
+   * Versions written after the list was read: one pipeline's own read answers the newest version it may see, these included, and
+   * the registry here does not hold them. The two reads are two requests, so they can disagree (slice IS4a).
+   */
+  writtenSinceList?: Record<string, unknown>[];
   /** `"none"`: the registry answers every recipe the person holds, whatever the case's datasets (a fault the page must survive). */
   registryScope?: "case" | "none";
   /**
@@ -374,7 +379,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
       const id = decodeURIComponent(found[2] as string);
       const reach = new Set(opened.dataset_ids ?? []);
-      const versions = (person.pipelines ?? [])
+      const versions = [...(person.pipelines ?? []), ...(person.writtenSinceList ?? [])]
         .filter((r) => r["recipe_id"] === id && inUnit(r))
         .filter((r) => r["dataset_id"] === undefined || r["dataset_id"] === null || reach.has(String(r["dataset_id"])))
         .sort((a, b) => Number(b["version"] ?? 0) - Number(a["version"] ?? 0));

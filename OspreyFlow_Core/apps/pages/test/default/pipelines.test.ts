@@ -18,6 +18,7 @@
  *  - a control that edits, tests or deploys                                                                           -> PP6
  *  - the Conduit asked as anyone but the person, or anything but a read, or more than the page needs                  -> PP7
  *  - "no such pipeline" told apart from "not allowed", or a hidden pipeline's name or step shown, or asked about      -> PP8
+ *  - a pipeline drawn that left the dataset, or became a previous version, between the list's read and its own         -> PP8
  *  - the list drawn, counted or hinted at for a person or a case that may not have it                                 -> PP9
  *  - a read that failed drawn as an empty list or an empty drawing                                                    -> PP10
  *  - an empty dataset or a pipeline with no steps not said in words                                                   -> PP11
@@ -470,6 +471,38 @@ describe("what a person may not see", () => {
       expect(textOf(placeOf(tree, refused.text))).toBe(textOf(placeOf(tree, gone.text)));
       expect(stepsOf(refused.text)).toEqual([]);
       expect(placeOf(tree, refused.text)).not.toContain("Gate log");
+
+      // Listed, and changed before its own read, which the Conduit grants: the newest version now stands in another dataset the
+      // case reads, or in none, or is a previous version. The page makes the list's rule again on that answer, before it reads the
+      // steps: the same page as for a pipeline that is not there, whatever the hidden version's graph holds.
+      const SECOND = "second-extract";
+      const changes: Record<string, unknown>[] = [
+        { dataset_id: SECOND },
+        { dataset_id: null },
+        { status: "superseded" },
+        { dataset_id: SECOND, pipeline: { nodes: "not a list", edges: [] } },
+      ];
+      for (const change of changes) {
+        const label = JSON.stringify(change);
+        const since = recipe({ version: 4, label: "HIDDEN-SINCE-NAME", pipeline: secretGraph("HIDDEN-SINCE"), ...change });
+        const both = caseRow({ datasets: [DATASET_NAME, "A second extract (synthetic)"], dataset_ids: [DATASET, SECOND] });
+        const since4 = await make(tree, person({ cases: [both], pipelines: [VISITS], writtenSinceList: [since] }));
+        // The two controls: the list still holds the pipeline, and its own read is granted and answers the newer version. So the
+        // refusal below is the page's own, never the Conduit's.
+        expect(listOf((await since4.get(LIST)).text)?.rows.map((r) => r.name)).toEqual(["Visits"]);
+        const own = `/v1/investigations/${CASE_ID}/ingest/recipes/r-visits`;
+        const granted = await fetch(`${since4.conduit.url}${own}`, { headers: { authorization: `Bearer ${since4.me.token}` } });
+        expect([label, granted.status, ((await granted.json()) as { version: number }).version]).toEqual([label, 200, 4]);
+        since4.conduit.calls.length = 0;
+        const changed = await since4.get(one("r-visits"));
+        expect(recipeReads(since4)).toEqual([own]);
+        const missing = await since4.get(one("r-nothing-here"));
+        expect([label, changed.status]).toEqual([label, 404]);
+        expect([label, withoutNonce(changed.text)]).toEqual([label, withoutNonce(missing.text)]);
+        expect(textOf(changed.text)).toContain(refusedWords);
+        expect(stepsOf(changed.text)).toEqual([]);
+        expect(changed.text).not.toContain("HIDDEN-");
+      }
 
       // Without the right: a pipeline that is there and one that is not are the same page, and neither is named.
       const bare = await make(tree, person({ rights: ["run_pipelines"], pipelines: [VISITS] }));
