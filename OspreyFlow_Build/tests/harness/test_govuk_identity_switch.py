@@ -577,6 +577,7 @@ def _pages_build(scratch: Path, script: str) -> tuple[subprocess.CompletedProces
     (core / "packages" / "design").mkdir(parents=True)
     for name in (
         "fonts.json",
+        "panelFrame.css",
         "panelType.css",
         "primitives.css",
         "scale.css",
