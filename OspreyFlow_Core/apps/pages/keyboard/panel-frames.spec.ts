@@ -598,6 +598,30 @@ for (const tree of TREES) {
       covered(tree, "on", "close-and-open-the-details-panel-by-keyboard");
     });
 
+    // Below 1200px a closed column on a page with *Details* has no strip, so *Show* cannot be shown: *Details* is what undoes
+    // the column's own *Hide* there, from the overlay and from the full width.
+    test("below 1200px the column's own Hide, on a page with Details, leaves focus on Details, which opens it again", async ({ page }) => {
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await open(page, tree);
+      const details = button(page, "Details");
+      await press(page, details);
+      await expect(side(page)).toHaveAttribute("data-panel-mode", "normal");
+      await press(page, button(page, "Hide the side panel"));
+      await expect(side(page)).toBeHidden();
+      await expect(details).toBeFocused();
+      await expect(details).toHaveAttribute("aria-pressed", "false");
+      // Focus is where the next key press does something: it opens the column again.
+      await page.keyboard.press("Enter");
+      await expect(side(page)).toHaveAttribute("data-panel-mode", "normal");
+      // From the full width, where *Details* was under the column and out of reach until this press.
+      await press(page, button(page, "Open the side panel to the full width"));
+      await expect(main(page)).toHaveAttribute("inert", "");
+      await press(page, button(page, "Hide the side panel"));
+      await expect(side(page)).toBeHidden();
+      await expect(details).toBeFocused();
+      await expect(main(page)).not.toHaveAttribute("inert");
+    });
+
     test("a page that passes no timeline and no Details gets neither, and its closed column keeps a strip that opens it", async ({ page }) => {
       await page.setViewportSize({ width: 1100, height: 800 });
       await open(page, tree, SIDE_ONLY_PATH);
