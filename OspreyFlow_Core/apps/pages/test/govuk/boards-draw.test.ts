@@ -686,22 +686,19 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     await getAs(w, withdrawOf("i-sensitive"));
     await postAs(w, boardOf(), { _csrf: w.csrf, action: "withdraw", item: "i-sensitive" });
     expect(bannerOf((await getAs(w, boardOf())).text)).toBe("Lark withdrawn. It is kept in the audit.");
-  });
-
-  it("BD40: a withdrawal the route refuses draws the confirmation again under the refusal, linked to its button; nothing is said as done", async () => {
+    // A withdrawal the route refuses: the confirmation again under the refusal, linked to its button, and nothing said as done.
     for (const [state, sentence] of [[{ promoted: true }, PROMOTED], [{ merged: true }, MERGED]] as [Partial<Item>, string][]) {
-      const w = await world(tallAs(state));
-      const asked = await getAs(w, withdrawOf("i-tall"));
-      const form = formFor(asked.text, "withdraw");
-      w.conduit.calls.splice(0);
-      const res = await postAs(w, form?.action ?? "", form?.hidden ?? {});
-      expect(refusedWithdrawalProblems(res, sentence, "i-tall", "Tall man", w.csrf), sentence).toEqual([]);
-      expect(formProblems(res.text, w.csrf), sentence).toEqual([]);
-      expect(lines(w.conduit.calls), sentence).toEqual([`POST ${base}/board-items/i-tall/withdraw`, `GET ${base}/boards/b-quay`]);
-      expect(w.conduit.audits, sentence).toEqual([]);
-      const board = await getAs(w, boardOf());
-      expect(bannerOf(board.text), sentence).toBeUndefined();
-      expect(ownListed(board.text), sentence).toEqual(["Tall man", "Lark"]);
+      const kept = await world(tallAs(state));
+      const again = formFor((await getAs(kept, withdrawOf("i-tall"))).text, "withdraw");
+      kept.conduit.calls.splice(0);
+      const refused = await postAs(kept, again?.action ?? "", again?.hidden ?? {});
+      expect(refusedWithdrawalProblems(refused, sentence, "i-tall", "Tall man", kept.csrf), sentence).toEqual([]);
+      expect(formProblems(refused.text, kept.csrf), sentence).toEqual([]);
+      expect(lines(kept.conduit.calls), sentence).toEqual([`POST ${base}/board-items/i-tall/withdraw`, `GET ${base}/boards/b-quay`]);
+      expect(kept.conduit.audits, sentence).toEqual([]);
+      const still = await getAs(kept, boardOf());
+      expect(bannerOf(still.text), sentence).toBeUndefined();
+      expect(ownListed(still.text), sentence).toEqual(["Tall man", "Lark"]);
     }
   });
 
