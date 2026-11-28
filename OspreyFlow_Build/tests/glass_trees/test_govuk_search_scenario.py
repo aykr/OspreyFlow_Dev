@@ -27,7 +27,9 @@ fixture Conduit in step:
 * PL8 gaining a `search` panel while the scenario says it has none,
   or SP12 not citing the list of PL8's panels                        -> `test_the_scenario_is_true_of_pl8s_panels`
 * the page naming a record by another list of properties than the
-  React canvas, or paging by another size than the React results    -> `test_the_page_names_and_pages_as_the_react_results_do`
+  React canvas, its `nameOf` not trying that list and the others in
+  the canvas's order, or paging by another size than the React
+  results                                                          -> `test_the_page_names_and_pages_as_the_react_results_do`
 * the fixture Conduit refusing other words, another depth, length or
   number of datasets than the real route, or the route changed in what
   it checks and audits                                                         -> `test_the_fixture_refuses_what_the_real_route_refuses`
@@ -452,6 +454,24 @@ def values_problems(data: dict[str, Any]) -> list[str]:
 IDENTIFYING = re.compile(r"const IDENTIFYING = \[([^\]]*)\]")
 
 
+def function_body(source: str, header: str) -> str:
+    """The text of the TypeScript function that begins `header`, to the brace that closes it at the margin; empty when there is none."""
+    found = re.search(rf"^{re.escape(header)}.*?^\}}", source, flags=re.MULTILINE | re.DOTALL)
+    return found.group(0) if found else ""
+
+
+def react_chain(labels: str) -> list[str]:
+    """The properties `defaultLabel` falls back through after the family name, in its order; the list of identifiers is one step."""
+    steps = re.findall(r'asText\(properties\["(\w+)"\]\) \?\?|(IDENTIFYING)\.map\(', function_body(labels, "export function defaultLabel("))
+    return [key or f"...{spread}" for key, spread in steps]
+
+
+def page_chain(words: str) -> list[str]:
+    """The properties the loop in the page's `nameOf` tries, as it is written there; empty when it has no such loop."""
+    loop = re.search(r"for \(const key of \[([^\]]*)\]\) \{", function_body(words, "function nameOf("))
+    return [step.strip().strip('"') for step in loop.group(1).split(",") if step.strip()] if loop else []
+
+
 def react_problems(data: dict[str, Any]) -> list[str]:
     """The page names a record by the React canvas's default (the React results use `nodeLabel`), but never by its id, and asks the
     React results' page size."""
@@ -459,6 +479,10 @@ def react_problems(data: dict[str, Any]) -> list[str]:
     theirs, ours = IDENTIFYING.search(data["labels"]), IDENTIFYING.search(data["words"])
     if theirs is None or ours is None or names(theirs.group(1)) != names(ours.group(1)):
         found.append("the identifiers a nameless record is known by are not labelChoices.ts's, in its order")
+    # The list being the same says nothing unless `nameOf` tries it, where the canvas does.
+    react, page = react_chain(data["labels"]), page_chain(data["words"])
+    if "...IDENTIFYING" not in react or page != react:
+        found.append(f"the page's nameOf tries {page}, not labelChoices.ts's defaultLabel's {react}")
     size = re.search(r"export const RESULTS_PAGE_SIZE = (\d+);", data["react_results"])
     mine = re.search(r"export const PAGE_SIZE = (\d+);", data["words"])
     if size is None or mine is None or size.group(1) != mine.group(1):
@@ -687,6 +711,14 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     ("a source dropped from the page", _replace("words", 'export const SOURCES = ["index", "fallback"] as const;', 'export const SOURCES = ["index"] as const;'), values_problems, "the page's SOURCES"),
     ("the canvas naming by another list", _replace("labels", '"account_number", "imei"', '"account_number", "iban", "imei"'), react_problems, "labelChoices.ts"),
+    ("nameOf no longer trying the identifiers", _replace("words", '"value_normalised", ...IDENTIFYING]', '"value_normalised"]'), react_problems, "nameOf tries"),
+    ("nameOf no longer trying the normalised value", _replace("words", '"title", "value_normalised", ', '"title", '), react_problems, "nameOf tries"),
+    (
+        "nameOf trying the identifiers before the normalised value",
+        _replace("words", '"value_normalised", ...IDENTIFYING]', '...IDENTIFYING, "value_normalised"]'),
+        react_problems,
+        "nameOf tries",
+    ),
     ("another page size", _replace("react_results", "export const RESULTS_PAGE_SIZE = 20;", "export const RESULTS_PAGE_SIZE = 25;"), react_problems, "page's size"),
     ("PL8 gaining a search panel", _replace("panel_order", '"connections"] as const;', '"connections", "search"] as const;'), panel_problems, "PL8 now has a search panel"),
     ("SP12 without the list of panels", _in_section("`packages/glass-shared/src/layout/panelOrder.ts`", "the list"), panel_problems, "does not cite"),

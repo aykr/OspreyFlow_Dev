@@ -767,6 +767,18 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     ]);
   });
 
+  it("SP1: a record with no family name, name or title is named by its normalised value, else by what identifies it, never as No name", async () => {
+    // The last steps of the React canvas's chain (`labelChoices.ts`, `defaultLabel`): each record holds the one property that names it.
+    const nameless: Hit[] = [
+      hit({ records: [{ id: "nd-3b70-address", type: "Address", properties: { value_normalised: "12 quay road" } }], type: "Address" }),
+      hit({ records: [{ id: "nd-6a2f-handset", type: "Device", properties: { imei: "356000000000001" } }], type: "Device" }),
+    ];
+    const w = await world({ cases: [caseOf("c-harbour", nameless)] });
+    const res = await getAs(w, pageOf("c-harbour", { q: "kestrel" }));
+    expect(res.status).toBe(200);
+    expect(labelsOf(res.text)).toEqual(["12 quay road", "356000000000001"]);
+  });
+
   it("SP1: the group, the datasets and the dates are sent to the route and kept in the form", async () => {
     const w = await world();
     const res = await getAs(w, pageOf("c-harbour", { q: "kestrel", group: "Person", dataset: ["ds-gate", "ds-quay"], from: "2026-01-01", to: "2026-12-31" }));
