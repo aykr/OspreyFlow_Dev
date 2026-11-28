@@ -951,7 +951,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
       expect(await ask("/v1/investigations/c-harbour/brief", { method: "POST", ...as })).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
       expect(await ask("/v1/investigations/c-harbour/brief", { method: "PUT" })).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
       // A route the real Conduit serves under a case and the fixture does not model: never a 404 the real router would not give.
-      expect((await ask("/v1/investigations/c-harbour/datasets", as)).status).toBe(500);
+      // (`/datasets` and `/access` are modelled since slice GR1f1: `case-settings.test.ts` CS73 holds them to the real routes.)
+      expect((await ask("/v1/investigations/c-harbour/tab", as)).status).toBe(500);
       expect(await ask("/v1/investigation", as)).toEqual({ status: 404, body: { detail: "Not Found" } });
       for (const id of ["c-unshared", "c-elsewhere", "c-no-such-case"]) expect(await ask(`/v1/investigations/${id}`, as), id).toEqual({ status: 404, body: NOT_FOUND_CASE });
       // The brief's right is checked before the case's gate, as the route-level dependency runs first.
