@@ -1,0 +1,63 @@
+// The GOV.UK tree's Packs page by keyboard alone, with scripts on (slice GR5a1; `CLAUDE.md` rule 13: a case per action; ADR-152
+// decision 6 and I4; scenario PK15). Over the pack routes' goldens: the stops in the page's order, each pack's link followed by Enter,
+// and Create pack used by keyboard alone. No `page.mouse`, no `.click()`.
+import { expect, test } from "@playwright/test";
+
+import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+import { withPackGoldens } from "../packTrendsServer.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+
+const LIST = "/packs?case=case-estuary";
+const LIST_STOPS = [
+  "a: Skip to main content",
+  "button: Sign out",
+  "a: Figures",
+  "a: Estuary movements",
+  "a: Quayside review",
+  // The title field: an input has no text of its own, and is named by its label for a screen reader.
+  "input: ",
+  "button: Create pack",
+  "a: Back to Home",
+];
+
+test.describe("packs with scripts", () => {
+  test("PKK1: Tab reaches the places, each pack, the title and Create pack, in the page's order", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}${LIST}`);
+      expect(await tabOrder(page)).toEqual(LIST_STOPS);
+    });
+  });
+
+  test("PKK2: Enter on a pack's link opens the pack, its items in the order sent", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}${LIST}`);
+      await page.getByRole("link", { name: "Quayside review" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quayside review");
+      await expect(page.locator("section.pack-item")).toHaveCount(5);
+    });
+  });
+
+  test("PKK3: typing a title and Enter on Create pack makes it and opens it", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}${LIST}`);
+      await page.getByLabel("Title").focus();
+      await page.keyboard.type("Harbour review");
+      await page.getByRole("button", { name: "Create pack" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/packs\?case=case-estuary&pack=pack-made-1$/);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour review");
+    });
+  });
+});

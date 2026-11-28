@@ -1,0 +1,105 @@
+{#- Packs (slice GR5a1; scenario PK): the case's packs as a table, Create pack, and a working pack's items in the order sent, each by its
+    kind, drawn on the server and whole without a script. The list's table has a caption, column headers (th, scope col) and each pack's
+    title as a row header (th, scope row) and a link to the pack. The make is a POST with this session's anti-forgery token and the title
+    alone; its error summary and field are marked up as the GOV.UK Design System marks them up. A pack names its own marking, says once
+    that some items are not shown (never how many or which), and draws each item in a section of its kind: a trend as trends shown
+    together draws one (a plain SVG chart with classes and the table of the same figures), an alert with "Suggested, not confirmed"
+    while no person has confirmed its match (rule 5). No id is drawn. The words are `server/views/packsWords.ts`'s and
+    `server/views/packItemWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if view.kind == "list" and view.make and view.make.wrong %}
+<div class="govuk-error-summary">
+<div role="alert">
+<h2 class="govuk-error-summary__title">{{ words.errorTitle }}</h2>
+<div class="govuk-error-summary__body">
+<ul class="govuk-list govuk-error-summary__list"><li><a href="#pack-title">{{ words.titleError }}</a></li></ul>
+</div>
+</div>
+</div>
+{% endif %}
+{% if view.kind == "list" %}
+<h1>{{ words.title }}</h1>
+{% include "reports-nav.njk" %}
+<p>{{ words.lede }}</p>
+{% if view.rows.length > 0 %}
+<table class="table">
+<caption class="caption">{{ words.caption }}</caption>
+<thead>
+<tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for row in view.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.title }}</a></th><td>{{ row.changed }}</td><td>{{ row.versions }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p>{{ words.noPacks }}</p>
+{% endif %}
+{% if view.make %}
+<h2>{{ words.makeHeading }}</h2>
+<form method="post" action="{{ view.make.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<div class="govuk-form-group{% if view.make.wrong %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="pack-title">{{ words.titleLabel }}</label>
+<p id="pack-title-hint" class="govuk-hint">{{ words.titleHint }}</p>
+{% if view.make.wrong %}<p id="pack-title-error" class="govuk-error-message">{{ words.errorPrefix }} {{ words.titleError }}</p>
+{% endif %}<input class="input govuk-input{% if view.make.wrong %} govuk-input--error{% endif %}" id="pack-title" name="title" type="text" value="{{ view.make.kept }}" aria-describedby="pack-title-hint{% if view.make.wrong %} pack-title-error{% endif %}">
+</div>
+<button type="submit" class="btn btn--primary">{{ words.create }}</button>
+</form>
+{% endif %}
+{% elif view.kind == "pack" %}
+<h1>{{ view.title }}</h1>
+{% include "reports-nav.njk" %}
+<p>{{ words.working }}</p>
+{% if view.marking %}<p class="pack__marking">{{ words.packMarking(view.marking) }}</p>
+{% endif %}
+{% if view.withheld %}<p class="pack__withheld">{{ words.withheld }}</p>
+{% endif %}
+{% for item in view.items %}
+<section class="pack-item pack-item--{{ item.kind }}" aria-labelledby="pack-item-{{ loop.index }}">
+<h2 id="pack-item-{{ loop.index }}">{{ item.heading }}{% if item.tag %} <strong class="govuk-tag">{{ item.tag }}</strong>{% endif %}</h2>
+<p>{{ item.marking }}</p>
+{% for line in item.lines %}<p>{{ line }}</p>
+{% endfor %}
+{% for list in item.lists %}<h3>{{ list.caption }}</h3>
+<ul>{% for entry in list.entries %}<li>{{ entry }}</li>{% endfor %}</ul>
+{% endfor %}
+{% if item.trend %}{% set trend = item.trend %}
+<p>{{ trend.period }}</p>
+<p>{{ trend.countedOn }}</p>
+<p>{{ trend.sentence }}</p>
+<svg class="pack-trend__chart" viewBox="0 0 {{ trend.chart.width }} {{ trend.chart.height }}" role="img" aria-labelledby="pack-item-{{ loop.index }}-chart" focusable="false"><title id="pack-item-{{ loop.index }}-chart">{{ trend.chart.label }}</title>{% for bar in trend.chart.bars %}<rect class="pack-trend__bar" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"></rect>{% endfor %}</svg>
+<table class="table">
+<caption class="caption">{{ trend.table.caption }}</caption>
+<thead>
+<tr>{% for column in trend.table.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for row in trend.table.rows %}<tr><th scope="row">{{ row.head }}</th>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+</section>
+{% else %}
+<p>{{ words.noItems }}</p>
+{% endfor %}
+<p><a href="{{ view.trends }}">{{ words.trends }}</a></p>
+<p><a href="{{ view.toPacks }}">{{ words.toPacks }}</a></p>
+{% elif view.kind == "editor-only" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.editorOnlyMake }}</p>
+<p><a href="{{ view.toPacks }}">{{ words.toPacks }}</a></p>
+{% elif view.kind == "make-failed" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.makeFailed }}</p>
+<p><a href="{{ view.toPacks }}">{{ words.toPacks }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ view.ended }}</p>
+{% else %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

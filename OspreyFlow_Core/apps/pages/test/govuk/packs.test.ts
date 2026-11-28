@@ -236,6 +236,12 @@ const DRAWN: Record<string, (b: Body) => void> = {
   "AlertTransactionSnapshot.target_name": (b) => void (at(itemOfKind(b, "alert"), "alert", "transactions", 0)["target_name"] = "Someone else"),
 };
 
+/** What a drawn field needs around it to show at all: an alert's outcome and reason are said only once it is closed. */
+const SETUP: Record<string, (b: Body) => void> = {
+  "AlertSnapshot.outcome": (b) => void (at(itemOfKind(b, "alert"), "alert")["status"] = "closed"),
+  "AlertSnapshot.reason": (b) => void (at(itemOfKind(b, "alert"), "alert")["status"] = "closed"),
+};
+
 function otherValue(value: unknown): unknown {
   if (typeof value === "string") return `${value}-changed`;
   if (typeof value === "number") return value + 1;
@@ -264,6 +270,7 @@ async function censusProblems(render: Render, named: Set<string> = new Set(LEFT_
       else if (!named.has(key) && !drawn) found.push(`${key} is neither drawn nor named as left out`);
       if (named.has(key) === Boolean(drawn)) continue;
       const before = kindsBody();
+      SETUP[key]?.(before);
       const after = clone(before);
       if (drawn) drawn(after);
       else type.locate(after)[field] = otherValue(type.locate(after)[field]);
@@ -468,7 +475,8 @@ describe("packs (the govuk tree)", () => {
     expect(real).not.toContain("n-ferry-company");
     const leaky: Render = async (body) => {
       const r = await throughThePage(body);
-      const nodeId = String(at(itemOfKind(body, "entity"), "entity")["node_id"]);
+      const entity = itemOfKind(body, "entity")?.["entity"] as Body | null | undefined;
+      const nodeId = entity ? String(entity["node_id"]) : "";
       return { ...r, text: r.text.replace("Estuary Ferries Ltd", `Estuary Ferries Ltd ${nodeId}`) };
     };
     const only = new Set(LEFT_OUT);
@@ -479,7 +487,7 @@ describe("packs (the govuk tree)", () => {
     expect(await censusProblems(throughThePage, fewer)).toContain("AlertSnapshot.alert_id is neither drawn nor named as left out");
     // PK12: a reader that lets a missing explanation through.
     const lenient: Render = async (body) => {
-      const alert = at(itemOfKind(body, "alert"), "alert");
+      const alert = Array.isArray(body["items"]) ? (itemOfKind(body, "alert")?.["alert"] as Body | null | undefined) : undefined;
       if (alert && !("explanation" in alert)) return { status: 200, text: "drawn" };
       return throughThePage(body);
     };

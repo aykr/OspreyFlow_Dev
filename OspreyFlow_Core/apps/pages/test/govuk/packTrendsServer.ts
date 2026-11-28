@@ -97,9 +97,15 @@ export const ORDER_TAB_ORDER = [
 /** The pages service for the GOV.UK tree over the golden Conduit, signed in as the official editor of the order world. A request no
  * golden answers fails the case. */
 export async function withOrderTrends(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
+  await withPackGoldens(assets, "official-editor", run);
+}
+
+/** The pages service for the GOV.UK tree over the pack routes' goldens, signed in as one golden reader (the Packs page's cases, slice
+ * GR5a1, share it). A request no golden answers fails the case. */
+export async function withPackGoldens(assets: Assets, reader: string, run: (base: string) => Promise<void>): Promise<void> {
   const readers = ["official-editor", "secret-editor", "official-viewer", "reports-reader", "outsider"] as const;
   const conduit = await goldenConduit("pack-routes", Object.fromEntries(readers.map((r) => [r, bearer()])));
-  const token = conduit.tokens["official-editor"] as string;
+  const token = conduit.tokens[reader] as string;
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
     {
