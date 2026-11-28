@@ -15,6 +15,7 @@
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 import { withheldRights } from "@ospreyflow/glass-shared";
+import type * as Real from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -26,6 +27,11 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { BUILT_IN_RIGHTS, MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
 import type { Account, AdminConduit, AdminConduitOptions, Reader } from "./adminPeopleConduit.js";
+
+import type * as Stub from "../../server/types/glassShared.js";
+
+type Conforms<R, S> = R extends S ? true : never;
+export const STUB_CONFORMS_TO_THE_PACKAGE: [Conforms<typeof Real.SUPER_USER, typeof Stub.SUPER_USER>] = [true];
 
 const BLAKE = "/admin?section=people&person=p-blake";
 const NOWHERE = "/nothing-is-served-here";

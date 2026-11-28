@@ -26,13 +26,14 @@ test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
 
-async function withPeople(run: (base: string) => Promise<void>): Promise<void> {
+async function withPeople(run: (base: string) => Promise<void>, more: ReturnType<typeof account>[] = []): Promise<void> {
   const token = bearer();
   const conduit = await adminConduit({
     readers: [{ token, rights: [MANAGE_PEOPLE] }],
     people: [
       account({ id: "k-alex", username: "alex.example", name: "Alex Example", roles: ["analyst"] }),
       account({ id: "k-blake", username: "blake.sample", name: "Blake Sample", roles: ["osprey-admin"], enabled: false }),
+      ...more,
     ],
   });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
@@ -167,6 +168,7 @@ test.describe("the Admin People page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveCount(1);
       await expect(page.getByText("Unit: unit-south")).toHaveCount(1);
-    });
+      // An enabled person who manages people, so the Conduit's lock-out rule is not what a role change meets here.
+    }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
   });
 });

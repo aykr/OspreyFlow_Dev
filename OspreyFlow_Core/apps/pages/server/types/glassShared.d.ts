@@ -98,6 +98,8 @@ export function datasetChoiceLabel(dataset: { id: string; name: string; owning_u
  * and `admin/inviter.ts`'s two functions. `test/govuk/admin-people-invite.test.ts` holds each to the package's own type.
  */
 export const ROLES: { id: string; label: string }[];
+/** The Super user preset (slice AD3e1): three roles given together, never one. */
+export const SUPER_USER: string[];
 export const WITHHELD_RULE: string;
 export interface RoleOfferContext {
   custom: readonly { id: string; rights: readonly string[] }[];
