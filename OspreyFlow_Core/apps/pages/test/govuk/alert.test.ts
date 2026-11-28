@@ -38,8 +38,9 @@ const read = (...parts: string[]): string => {
 
 // ------------------------------------------------------------------------------------------------ the world (the routes' goldens)
 
-const ROUTES = ["alert-address-route", "alert-explain-route", "alert-queue-route", "case-list-route"];
-const READERS = ["official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody"] as const;
+const ROUTES = ["alert-address-route", "alert-explain-route", "alert-queue-route", "case-list-route", "me-route"];
+// Every reader the loaded goldens name (RM1d1's workers among them: `me-route` answers each reader's own `/v1/me`).
+const READERS = ["official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody", "claimer", "assigner", "lead", "member"] as const;
 type Who = (typeof READERS)[number];
 
 const CLAIMED = "alert-wing-3";
@@ -186,9 +187,13 @@ describe("an alert's own page (the govuk tree)", () => {
     expect(text).toContain(body.summary);
     expect(text).toContain("Claimed by Sam Example");
     expect(text).toContain("Raised 19 November 2026, 14:30 UTC");
-    // Read as the person, the address first and then the explanation in its case: two GETs and nothing else.
-    expect(w.conduit.calls.map((c) => `${c.method} ${c.path}`)).toEqual([`GET ${addressPath(CLAIMED)}`, `GET /v1/investigations/case-wing/alert-queue/${CLAIMED}`]);
-    expect(w.conduit.misses).toEqual([]);
+    // Read as the person, the address first and then the explanation in its case, who they are and what they may do (RM1d1: the forms
+    // are drawn by them), and the case's members for the Give to form, which the route refuses a Viewer: GETs and nothing else.
+    const calls = w.conduit.calls.map((c) => `${c.method} ${c.path}`);
+    expect(calls[0]).toBe(`GET ${addressPath(CLAIMED)}`);
+    expect(calls.slice(1).sort()).toEqual([`GET /v1/investigations/case-wing/alert-assignees`, `GET /v1/investigations/case-wing/alert-queue/${CLAIMED}`, "GET /v1/me", "GET /v1/me/rights"]);
+    // The case's members are refused a Viewer (403, the route's own): that read is no golden, and the form is not drawn.
+    expect(w.conduit.misses.map((m) => m.path)).toEqual(["/v1/investigations/case-wing/alert-assignees"]);
     // A Conduit that is not the route: the same explanation with no name for its holder. The page says "a member", never the id.
     const unnamed = structuredClone(body);
     unnamed.assignee_name = null;
@@ -326,7 +331,8 @@ describe("an alert's own page (the govuk tree)", () => {
       ["Back to the queue", "/alert-queue?case=case-wing"],
       ["Back to Home", "/"],
     ]);
-    const hotlist = focusable(mainOf((await p.get(pageUrl(HOTLIST))).text)).map((s) => s.text);
+    // The links alone (the hotlist alert is open, so RM1d1's Claim is drawn for a holder of the right, as a button).
+    const hotlist = focusable(mainOf((await p.get(pageUrl(HOTLIST))).text)).filter((s) => s.tag === "a").map((s) => s.text);
     expect(hotlist).toEqual(["Back to the queue", "Back to Home"]);
     for (const page of [typology.map((t) => t[0]).join(" "), hotlist.join(" ")]) expect(page).not.toMatch(/Open the rule|Open the watch/);
   });
@@ -393,7 +399,7 @@ describe("an alert's own page (the govuk tree)", () => {
     }
   });
 
-  it("AL13: read-only: GET alone, no form but the sign-out, and two GETs of the Conduit", async () => {
+  it("AL13: a reader who may not work the alert is drawn no form but the sign-out, and a write is POST alone (RM1d1's forms)", async () => {
     const w = await world();
     const p = await w.as("official-analyst");
     const res = await p.get(pageUrl(CLAIMED));
@@ -401,6 +407,7 @@ describe("an alert's own page (the govuk tree)", () => {
     expect(formProblems(res.text.replace("</main>", '<form method="post" action="/alerts"></form></main>'))).not.toEqual([]);
     const before = w.conduit.calls.length;
     for (const method of ["post", "put", "patch", "delete"] as const) {
+      // A POST that is not one of the page's forms (no action) is the page's one refusal; the others are a path nothing serves.
       const sent = await request(p.app)[method](pageUrl(CLAIMED)).set("Cookie", p.signed.cookie).set("X-CSRF-Token", p.signed.csrf).type("form").send({ _csrf: p.signed.csrf });
       expect(sent.status, method).toBe(404);
     }
@@ -417,7 +424,7 @@ describe("an alert's own page (the govuk tree)", () => {
       expect(res.headers["content-security-policy"], id).not.toMatch(/unsafe-inline/);
     }
     const real = (await p.get(pageUrl(CITING))).text;
-    expect(focusable(real).map((s) => `${s.tag}: ${s.text}`)).toEqual(["a: Skip to main content", "button: Sign out", "a: See the trend", "a: Back to the queue", "a: Back to Home"]);
+    expect(focusable(real).map((s) => `${s.tag}: ${s.text}`)).toEqual(["a: Skip to main content", "button: Sign out", "button: Claim", "a: See the trend", "a: Back to the queue", "a: Back to Home"]);
     // Each check is red against the real page with one thing changed.
     for (const [label, planted, expected] of [
       ["a second first-level heading", real.replace("</main>", "<h1>Again</h1></main>"), "one heading of the first level"],
@@ -436,7 +443,7 @@ describe("an alert's own page (the govuk tree)", () => {
   it("AL15: the route is in the tree's list once, served by the govuk tree alone, and its words are the words file's, in British English", async () => {
     const listed = [...read("tree-govuk", "routes.yaml").matchAll(/^\s+-\s+(\S+)\s*$/gm)].map((m) => m[1]);
     expect(listed.filter((r) => r === "/alerts")).toEqual(["/alerts"]);
-    expect(PAGES.filter((page) => page.path === "/alerts").map((page) => [page.id, page.trees, [...page.methods]])).toEqual([["alert-detail", ["govuk"], ["GET"]]]);
+    expect(PAGES.filter((page) => page.path === "/alerts").map((page) => [page.id, page.trees, [...page.methods]])).toEqual([["alert-detail", ["govuk"], ["GET", "POST"]]]);
     const w = await world();
     const other = await w.as("official-analyst", "default");
     const here = await other.get(pageUrl(CLAIMED));
