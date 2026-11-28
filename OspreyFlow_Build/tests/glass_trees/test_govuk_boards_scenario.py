@@ -78,6 +78,7 @@ PAGE_TEST = PAGES / "test" / "govuk" / "boards.test.ts"
 WRITE_TEST = PAGES / "test" / "govuk" / "boards-write.test.ts"
 DRAW_TEST = PAGES / "test" / "govuk" / "boards-draw.test.ts"
 MATCHES_TEST = PAGES / "test" / "govuk" / "boards-matches.test.ts"
+PICTURES_TEST = PAGES / "test" / "govuk" / "boards-pictures.test.ts"
 RIGHTS = CORE / "packages" / "schemas" / "rights.py"
 APP = CORE / "services" / "api" / "app.py"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "boards.spec.ts"
@@ -106,14 +107,16 @@ SECTION = "## Scenario BD"
 ID = re.compile(r"^BD\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(BD\d+): """)
 PATH = "/cases/boards"
-EXPECTED_IDS = [f"BD{n}" for n in range(1, 63)]
+EXPECTED_IDS = [f"BD{n}" for n in range(1, 78)]
 
 
 def _test_file(row_id: str) -> str:
     n = int(row_id[2:])
     if n <= 31:
         return "boards.test.ts" if n <= 17 else "boards-write.test.ts"
-    return "boards-draw.test.ts" if n <= 47 else "boards-matches.test.ts"
+    if n <= 47:
+        return "boards-draw.test.ts"
+    return "boards-matches.test.ts" if n <= 62 else "boards-pictures.test.ts"
 
 
 #: Which page test proves each row: GG4a's rows in its file, GG4c's (the writes) in theirs, GG4d's (drawing) in theirs.
@@ -203,6 +206,21 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the decisions by keyboard and with scripts off": ("BD60",),
     "the fixture refuses the matches as the routes do": ("BD61",),
     "each match check red with one thing changed": ("BD62",),
+    "the pictures shown through the forwarder, by node": ("BD63",),
+    "no picture: no sign of one": ("BD64",),
+    "an upload: one PUT of the bytes raw": ("BD65",),
+    "the upload's anti-forgery token first": ("BD66",),
+    "the page's own checks before an upload or a choice": ("BD67",),
+    "the route's upload refusals in words": ("BD68",),
+    "a choice of the board's own image Documents": ("BD69",),
+    "another's board or item: a missing board": ("BD70",),
+    "no picture read on the server": ("BD71",),
+    "the pictures' strict reader": ("BD72",),
+    "the Conduit client's raw body": ("BD73",),
+    "the pictures by keyboard and with scripts off": ("BD74",),
+    "the fixture refuses the pictures as the routes do": ("BD75",),
+    "a failed picture write": ("BD76",),
+    "each picture check red with one thing changed": ("BD77",),
 }
 
 #: The words the owner ruled for the writes (26 November 2026): each in the page's words module and in the scenario.
@@ -230,6 +248,12 @@ DRAWING_WORDS = (
     "Nothing drawn here looks like a loaded item.",
     "Yes: you are alerted when a load looks like it",
     "Nothing is merged and neither item is changed.",
+    # The pictures (slice GG4f2).
+    "Picture added to",
+    "That file is larger than the upload limit.",
+    "No pictures on this board to choose from.",
+    "It is marked at least as the picture already is.",
+    "Pictures cannot be stored here.",
 )
 #: The write routes, each with whether it asks `own_board` (the board's creator): what the fixture's order of refusals copies.
 WRITE_ROUTES: dict[str, bool] = {"make_board": False, "share_board": True, "delete_board": True}
@@ -390,6 +414,7 @@ def inputs() -> dict[str, Any]:
         "write_test": read(WRITE_TEST),
         "draw_test": read(DRAW_TEST) if DRAW_TEST.is_file() else "",
         "matches_test": read(MATCHES_TEST) if MATCHES_TEST.is_file() else "",
+        "pictures_test": read(PICTURES_TEST) if PICTURES_TEST.is_file() else "",
         "draw_module": read(DRAW_MODULE) if DRAW_MODULE.is_file() else "",
         "app": read(APP),
         "page_module": read(PAGE_MODULE),
@@ -430,7 +455,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    for key, name in (("page_test", "boards.test.ts"), ("write_test", "boards-write.test.ts"), ("draw_test", "boards-draw.test.ts"), ("matches_test", "boards-matches.test.ts")):
+    for key, name in (("page_test", "boards.test.ts"), ("write_test", "boards-write.test.ts"), ("draw_test", "boards-draw.test.ts"), ("matches_test", "boards-matches.test.ts"), ("pictures_test", "boards-pictures.test.ts")):
         titled = set(TITLE.findall(data[key]))
         proved = {r for r in rows if TEST_FILES.get(r) == name}
         for row_id in sorted(proved - titled):
@@ -994,6 +1019,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     ("a drawing test retitled", _replace("draw_test", 'it("BD40: ', 'it("BD99: '), scenario_problems, "titled BD40"),
     ("a match test retitled", _replace("matches_test", 'it("BD51: ', 'it("BD99: '), scenario_problems, "titled BD51"),
+    ("a picture test retitled", _replace("pictures_test", 'it("BD65: ', 'it("BD99: '), scenario_problems, "titled BD65"),
+    ("the size's words changed", _replace("words", "That file is larger than the upload limit.", "Too big."), write_problems, "larger than the upload limit"),
     ("the matches' census without a watch's owner", _replace("words", 'DrawnWatch: { drawn: ["element_id", "owner"]', 'DrawnWatch: { drawn: ["element_id"]'), census_problems, "DrawnWatch.owner is neither drawn"),
     ("the tag's words changed", _replace("words", "Suggested, not yet decided", "Suggested"), write_problems, "Suggested, not yet decided"),
     ("the drawing module passing the form", _replace("draw_module", "json: itemBody(", "json: req.body, x: itemBody("), write_problems, "passes a form through"),
