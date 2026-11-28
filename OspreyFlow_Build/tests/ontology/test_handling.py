@@ -94,6 +94,23 @@ def test_clears_raises_for_an_unrecognised_classification() -> None:
         uk.clears("SECRET", "NOT-A-REAL-CLASSIFICATION")
 
 
+def test_at_or_above_is_the_asked_classification_and_every_one_above_it() -> None:
+    """ADR-010 Amendment 2 decision 6: the values an analytics adapter's own query asks."""
+    uk = load_uk_le_scheme()
+    lowest, highest = uk.classification[0], uk.classification[-1]
+    assert uk.at_or_above(lowest) == uk.classification
+    assert uk.at_or_above("OFFICIAL") == uk.classification[uk.classification.index("OFFICIAL") :]
+    assert uk.at_or_above(highest) == [highest]
+
+
+@pytest.mark.parametrize("word", ["NOT-A-REAL-CLASSIFICATION", "official", ""])
+def test_at_or_above_raises_for_an_unrecognised_classification(word: str) -> None:
+    """Never an answer: every classification would filter nothing. `HandlingSchemeError` by name,
+    as `clears` raises, and not whatever a lookup happens to raise."""
+    with pytest.raises(HandlingSchemeError):
+        load_uk_le_scheme().at_or_above(word)
+
+
 def test_principal_may_view_permitted_record_at_sufficient_clearance() -> None:
     uk = load_uk_le_scheme()
     principal = Principal(id="p1", clearance="OFFICIAL", org_unit="unit-1")

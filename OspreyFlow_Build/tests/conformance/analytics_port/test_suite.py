@@ -22,6 +22,7 @@ import duckdb
 import pytest
 from ulid import ULID
 
+from ontology.errors import HandlingSchemeError
 from ports.analytics import (
     FIELD_NAME_RULE,
     AnalyticsFieldRefused,
@@ -1682,6 +1683,30 @@ async def test_geocode_events_leaves_an_event_below_the_asked_marking_untouched(
         }
         assert await _count_in(adapter, "node-east", CLEARED) == 1
         assert await _count_in(adapter, "node-west", CLEARED) == 2  # `at_it`, and `held` as it was
+
+
+async def test_geocode_events_refuses_an_asked_marking_the_scheme_does_not_define(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    """ADR-010 Amendment 2 decision 6, `GeocodeRequest.at_least`: a word the scheme does not
+    define is refused, never read as asking nothing. Nothing is written or cleared: no event gains
+    a cell, and one holding a value this call owns, outside every cell, keeps it."""
+    unplaced = [
+        _event(occurred_at=_T0, lat=51.5, lon=-0.05, classification=marking)
+        for marking in ("PUBLIC", "OFFICIAL", "SECRET")
+    ]
+    held = _event(
+        occurred_at=_T0, lat=52.5, lon=-0.15, properties={"site_cell": "node-west"}
+    )
+    async with factory.context([*unplaced, held]) as adapter:
+        await adapter.load_geometries(_cells())
+        with pytest.raises(HandlingSchemeError, match="NOT-A-MARKING"):
+            await adapter.geocode_events(
+                GeocodeRequest(filter=_filter(), cells=_CELLS, at_least="NOT-A-MARKING"),
+                CLEARED,
+            )
+        assert await _count_in(adapter, "node-east", CLEARED) == 0
+        assert await _count_in(adapter, "node-west", CLEARED) == 1  # `held`, as it was
 
 
 async def test_geocode_uses_only_polygon_rows(factory: AnalyticsAdapterFactory) -> None:
