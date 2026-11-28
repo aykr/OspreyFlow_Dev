@@ -274,15 +274,15 @@ def test_the_real_section_list_passes_its_check() -> None:
 @pytest.mark.parametrize("order", [("a", "b"), ("b", "a")], ids=["a-first", "b-first"])
 def test_two_admin_sections_added_side_by_side_merge_clean_in_either_order_and_keep_both(tmp_path: Path, order) -> None:
     repo = _new_repo(tmp_path)
-    _branch(repo, "a", sections=add_section("operations", "operations"), new_files={
-        "OspreyFlow_Core/apps/pages/server/admin/operations.ts": "export const operations = {};\n"})
-    _branch(repo, "b", sections=add_section("roles", "roles"), new_files={
-        "OspreyFlow_Core/apps/pages/server/admin/roles.ts": "export const roles = {};\n"})
+    _branch(repo, "a", sections=add_section("sectionAlpha", "sectionAlpha"), new_files={
+        "OspreyFlow_Core/apps/pages/server/admin/sectionAlpha.ts": "export const sectionAlpha = {};\n"})
+    _branch(repo, "b", sections=add_section("sectionBeta", "sectionBeta"), new_files={
+        "OspreyFlow_Core/apps/pages/server/admin/sectionBeta.ts": "export const sectionBeta = {};\n"})
     for branch in order:
         clean, conflicted = _merge(repo, branch)
         assert clean, f"merging {branch} conflicted in {conflicted}"
     sections = _read(repo, SECTION_LIST)
-    assert "  operations,\n" in sections and "  roles,\n" in sections, sections
+    assert "  sectionAlpha,\n" in sections and "  sectionBeta,\n" in sections, sections
     assert section_list_problems(sections) == []
 
 
