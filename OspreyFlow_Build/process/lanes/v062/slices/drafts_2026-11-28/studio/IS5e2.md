@@ -7,7 +7,7 @@ only, and **a Default twin is owed**.
 - **Build id:** IS5.
 - **Dial setting:** balanced.
 - **Rounds limit:** 1.
-- **After:** IS5e1.
+- **After:** IS5e1, and GG4d (the `PATCH` in `apps/pages/server/conduit.ts`, as IS5b3).
 
 ## What exists today (re-read at `fa7861f67`)
 
@@ -22,7 +22,7 @@ only, and **a Default twin is owed**.
   - `POST /v1/ingest/schedule-preview` (:14363-14376, `SCHEDULE_PIPELINES`). The body is `SchedulePreviewInput`
     (`ingest.py:847-853`); it answers `SchedulePreview` (:856-860), the words and the next five runs in UTC.
   - `POST .../schedule/pause` (:14397-14409) and `.../schedule/resume` (:14412-14423) have the same gates and no body.
-  - A `PATCH`: this needs GG4d's `PATCH` in `apps/pages/server/conduit.ts`, which IS5b3 or GG4d brings first.
+  - The schedule is a `PATCH`, which `apps/pages/server/conduit.ts:28` does not send until GG4d.
 - **The React screen.**
   - `apps/workspace/src/ingest/publish/ScheduleEditor.tsx`: the choices "Not scheduled — run by hand", "Every hour",
     "Every day", "Every weekday", "Every week" and "Advanced (cron expression)" (:17-24); the zone, Europe/London by default
@@ -97,7 +97,7 @@ None. Rows are added to Scenario PB.
 | id | `IS5e2` |
 | build | `IS5` |
 | what | `A deployed pipeline's schedule on the GOV.UK tree, scripts off and by keyboard: the choice in words with its preview and next five runs, the file pattern, Update, Pause and Resume by form, refusals in words (GOVUK_GAP.md §3.2 IS5e2; D295, D297)` |
-| after | `IS5e1` |
+| after | `IS5e1,GG4d` |
 | track | `-` |
 | branch | `lane/slice-IS5e2` |
 | env | `full` |

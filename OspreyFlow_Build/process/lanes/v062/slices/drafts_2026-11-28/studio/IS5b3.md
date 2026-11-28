@@ -8,8 +8,7 @@ only, and **a Default twin is owed**.
 - **Dial setting:** balanced.
 - **Rounds limit:** 2.
 - **After:** IS5b2, and **GG4d**: `apps/pages/server/conduit.ts:28` allows only `GET | POST | PUT | DELETE`, and GG4d's
-  row adds `PATCH` (`GOVUK_GAP.md` §3.1, GG4d). If GG4d has not merged when this part starts, the part adds `PATCH` itself
-  in the same one-line shape, and the second to merge takes the other in.
+  row adds `PATCH` (`GOVUK_GAP.md` §3.1, GG4d).
 
 ## What exists today (re-read at `fa7861f67`)
 
