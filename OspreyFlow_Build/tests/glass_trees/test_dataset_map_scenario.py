@@ -496,7 +496,7 @@ def test_a_row_on_another_tree_is_caught() -> None:
     changed = re.sub(r"(\| DM1 \|[^\n]*\|) Default, GOV\.UK \|", r"\1 Default |", spec_08)
     assert changed != spec_08
     found = problems(changed, spec_09, page_test, sources, functions, words)
-    assert any("DM1 runs on 'GOV.UK'" in p for p in found)
+    assert any("DM1 runs on 'Default', not on 'Default, GOV.UK'" in p for p in found)
 
 
 def test_spec_09_without_the_stored_order_sentence_is_caught() -> None:

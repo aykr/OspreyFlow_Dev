@@ -8,6 +8,7 @@ import type { Page } from "@playwright/test";
 
 import type { FakeConduit, Person } from "../support/fakeConduit.js";
 import { CASE_ID, DATASET, DATASET_NAME, caseRow } from "../support/studioWorld.js";
+// (A control is named by its label here, so the dataset select is "Dataset".)
 import { openStudio } from "./studioServer.js";
 
 export const PATH = `/studio/dataset-map?case=${CASE_ID}`;
@@ -31,7 +32,7 @@ export const MAP_PERSON: Partial<Person> = {
 export const MAP_TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
-  `select: ${DATASET_NAME}`,
+  "select: Dataset",
   "button: Switch dataset",
   "summary: Roles, teams and Authors",
   "a: 1 Model",

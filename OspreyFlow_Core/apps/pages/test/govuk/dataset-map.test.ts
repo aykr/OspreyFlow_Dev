@@ -537,7 +537,7 @@ describe("the dataset map (Scenario DM)", () => {
     expect(tableProblems(emptyColumn).join("; ")).toMatch(/empty header|empty cell/);
     expect(tableProblems(real.replace(">Stages<", ">Depends on<")).join("; ")).toMatch(/Depends on/);
     // A header that is no longer a column header, a table with no caption, a row that does not start with a row header.
-    expect(tableProblems(real.replace(/<th scope="col">/, "<th>")).join("; ")).toMatch(/scope="col"/);
+    expect(tableProblems(real.replace(/<th scope="col"/, "<th")).join("; ")).toMatch(/scope="col"/);
     expect(tableProblems(real.replace(/<caption\b[^>]*>[\s\S]*?<\/caption>/, "")).join("; ")).toMatch(/no caption/);
     expect(tableProblems(real.replace(/<th scope="row"/, "<td")).join("; ")).toMatch(/scope="row"/);
     // A line drawn between the rows.
@@ -546,7 +546,7 @@ describe("the dataset map (Scenario DM)", () => {
     expect(tableProblems(real.replace(">Stages<", ">Suggested order<")).join("; ")).toMatch(/suggest/i);
 
     // The control checks.
-    expect(controlProblems(real.replace("<tr>", '<tr onclick="go()">')).join("; ")).toMatch(/onclick/);
+    expect(controlProblems(real.replace('<tr class="govuk-table__row">', '<tr class="govuk-table__row" onclick="go()">')).join("; ")).toMatch(/onclick/);
     expect(controlProblems(real.replace(/<a /, '<a tabindex="3" ')).join("; ")).toMatch(/tab stop above 0|tabindex="3"/);
     expect(controlProblems(real.replace("</main>", '<input name="x"></main>')).join("; ")).toMatch(/input with no label/);
     expect(controlProblems(real.replace("</main>", '<button type="button"></button></main>')).join("; ")).toMatch(/button with no words/);
@@ -556,7 +556,7 @@ describe("the dataset map (Scenario DM)", () => {
     // The form's checks: a tick box with no label of its own, a form with no token, no number, no button. Each is the real form
     // with one thing changed inside it (the frame has forms of its own, whose parts must not be the ones changed).
     const inForm = (change: (form: string) => string): string => real.replace(formOf(real) as string, change(formOf(real) as string));
-    expect(formProblems(inForm((f) => f.replace(/<label for="[^"]+">/, '<label for="elsewhere">'))).join("; ")).toMatch(/no label of its own/);
+    expect(formProblems(inForm((f) => f.replace(/<label class="govuk-label govuk-checkboxes__label" for="[^"]+">/, '<label class="govuk-label govuk-checkboxes__label" for="elsewhere">'))).join("; ")).toMatch(/no label of its own/);
     expect(formProblems(inForm((f) => f.replace(/<input type="hidden" name="_csrf"[^>]*>/, ""))).join("; ")).toMatch(/no _csrf/);
     expect(formProblems(inForm((f) => f.replace(/<input type="hidden" name="expected_version"[^>]*>/, ""))).join("; ")).toMatch(/no expected_version/);
     expect(formProblems(inForm((f) => f.replace(/(name="expected_version" value=")\d+"/, '$1one"'))).join("; ")).toMatch(/not a whole number/);
@@ -868,7 +868,6 @@ describe("the dataset map on the GOV.UK tree: what that tree adds", () => {
     expect(place).toContain(
       `<p class="govuk-body">Every pipeline that loads this dataset maps into its domain model, which is on <a class="govuk-link" href="/_fixture/govuk-model?case=${CASE_ID}">1 Model</a>.</p>`,
     );
-    expect(textOf(place)).toContain("Every pipeline that loads this dataset maps into its domain model, which is on 1 Model.");
     // The empty dataset says the same.
     const bare = await make(person({ pipelines: [] }), [], { pages: [...PAGES, govukModel] });
     expect(placeOf((await bare.get(PATH)).text)).toContain(`href="/_fixture/govuk-model?case=${CASE_ID}">1 Model</a>`);

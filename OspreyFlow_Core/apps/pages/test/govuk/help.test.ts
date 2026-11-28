@@ -508,8 +508,8 @@ describe("OSPREY_PAGES_TREE decides which tree serves every route, `/` included"
   it("HP8: a route a tree has no page for answers as it does today: as a path nothing serves, signed in or not", async () => {
     const { server, who } = await govuk();
     const unknown = async (path: string, signed: boolean) => (signed ? getAs(server, who, path) : request(server).get(path));
-    // `/studio` and `/studio/releases` are both trees' since slices GS0 and GS3; the dataset map and Model are still the Default tree's.
-    for (const path of ["/studio/dataset-map?case=c1", "/studio/model"]) {
+    // `/studio`, `/studio/releases` and `/studio/dataset-map` are both trees' since slices GS0, GS3 and GS2; Model is still the Default tree's.
+    for (const path of ["/studio/model"]) {
       for (const signed of [true, false]) {
         const there = await unknown(path, signed);
         const nowhere = await unknown("/nothing-is-served-here", signed);

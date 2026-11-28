@@ -18,3 +18,4 @@ routes:
   - /cases/document
   - /studio
   - /studio/releases
+  - /studio/dataset-map

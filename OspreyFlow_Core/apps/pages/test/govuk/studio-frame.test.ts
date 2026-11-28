@@ -191,7 +191,7 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(tabs.some((t) => t.attrs.includes("aria-current"))).toBe(false);
     expect(textOf(res.text)).toContain("Choose a place to work in: Model, Sources, Pipelines, Runs or Releases.");
     // And the paths the Default tree serves are not this tree's: they answer as paths nothing serves.
-    for (const path of ["/studio/model", "/studio/dataset-map"]) {
+    for (const path of ["/studio/model"]) {
       expect((await w.get(`${path}?case=${CASE_ID}`)).status, path).toBe(404);
     }
   });
