@@ -44,6 +44,9 @@ import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { answerProposals } from "./modelProposalsConduit.js";
+import type { FakeProposal } from "./modelProposalsConduit.js";
+
 export interface CaseRow {
   id: string;
   name: string;
@@ -223,6 +226,8 @@ export interface FakeConduit {
   orders: Map<string, FakeOrder>;
   /** The next save of a run order answers 500, once (a failing store). */
   failNextOrderSave: boolean;
+  /** Each dataset's proposed link types (slice IS2d), which the proposals routes list and decide: a test seeds them and reads them back. */
+  proposals: Map<string, FakeProposal[]>;
   people: Map<string, Person>;
   stop(): Promise<void>;
 }
@@ -264,6 +269,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     nextOtherConflict: undefined,
     orders: new Map(),
     failNextOrderSave: false,
+    proposals: new Map(),
     people: new Map(people.map((p) => [p.token, p])),
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
@@ -642,6 +648,20 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       fake.orders.set(dataset, saved);
       return json(res, 200, view(saved));
     }
+    // The proposed link types (slice IS2d), refused in the real routes' order: `modelProposalsConduit.ts`.
+    const asked = {
+      path,
+      method,
+      body,
+      personId: person.id,
+      has: (right: string) => has(right),
+      visibleDataset,
+      composite: person.datasetKind === "composite",
+      compositeWords: COMPOSITE_WORDS,
+      proposals: fake.proposals,
+      json,
+    };
+    if (answerProposals(res, asked)) return;
     return json(res, 404, { detail: "Not Found" });
   };
 

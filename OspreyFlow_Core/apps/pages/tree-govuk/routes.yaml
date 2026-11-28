@@ -16,3 +16,8 @@ routes:
   - /cases/boards
   - /alert-queue
   - /cases/document
+  - /studio
+  - /studio/releases
+  - /studio/dataset-map
+  - /studio/model
+  - /studio/model/proposals

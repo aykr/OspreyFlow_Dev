@@ -1,0 +1,64 @@
+{#- Studio › 1 Model › the proposed link types, on the GOV.UK tree (slice IS2d; scenario MP): the dataset's proposals as GOV.UK summary
+    cards, each with its status tag and, while it is still to decide, a link to its decision form; the form, in its card, is a reason
+    and (to add it) a basis with none chosen, posted with the anti-forgery token, the case and the proposal, with Cancel a link back to
+    the card. A decision carried out is a notification banner; a problem is an error summary. A proposal above the reader's clearance
+    is one line and its reason, with nothing of it in an attribute. Complete without a script. The words are
+    `server/views/modelProposalsWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% block place %}
+{% if pv.banner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="proposals-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="proposals-banner-title">{{ pw.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ pv.banner }}</p></div>
+</div>
+{% endif %}
+{% if pv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ pv.problem }}</p>
+{% elif pv.kind == "unreadable" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ pv.problem }}</p></div></div>
+{% elif pv.kind == "list" %}
+<section aria-labelledby="proposals-heading">
+<h2 class="govuk-heading-m" id="proposals-heading">{{ pv.heading }}</h2>
+<p class="govuk-body">{{ pv.intro }}</p>
+{% if pv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list"><li>{% if pv.problemHref %}<a href="{{ pv.problemHref }}">{{ pv.problem }}</a>{% else %}{{ pv.problem }}{% endif %}</li></ul></div></div>
+{% endif %}
+{% if pv.empty %}<p class="govuk-body">{{ pw.noProposals }}</p>
+{% endif %}
+{% for card in pv.cards %}<div class="govuk-summary-card"{% if card.anchor %} id="{{ card.anchor }}"{% endif %}>
+<div class="govuk-summary-card__title-wrapper">
+<h3 class="govuk-summary-card__title">{{ card.title }}{% if card.name %} <span class="govuk-caption-m">{{ card.name }}</span>{% endif %}</h3>
+{% if card.status %}<strong class="govuk-tag {{ card.status.tag }}">{{ card.status.words }}</strong>
+{% endif %}{% if card.actions | length %}<ul class="govuk-summary-card__actions">{% for a in card.actions %}<li class="govuk-summary-card__action"><a class="govuk-link" href="{{ a.href }}">{{ a.text }}</a></li>{% endfor %}</ul>
+{% endif %}</div>
+<div class="govuk-summary-card__content">
+{% for line in card.lines %}<p class="govuk-body">{{ line }}</p>
+{% endfor %}{% if card.form %}{% set fm = card.form %}<form method="post" action="/studio/model/proposals" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="proposal" value="{{ fm.id }}">
+<input type="hidden" name="decide" value="{{ fm.decision }}">
+<div class="govuk-form-group{% if fm.wrong == 'reason' %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="decision-reason">{{ pw.reasonLabel }}</label>
+{% if fm.wrong == "reason" %}<p id="decision-reason-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ pv.problem }}</p>
+{% endif %}<textarea class="govuk-textarea" id="decision-reason" name="reason" rows="3"{% if fm.wrong == "reason" %} aria-describedby="decision-reason-error"{% endif %}>{{ fm.reason }}</textarea>
+</div>
+{% if fm.decision == "accept" %}<div class="govuk-form-group{% if fm.wrong == 'basis' %} govuk-form-group--error{% endif %}">
+<fieldset class="govuk-fieldset"{% if fm.wrong == "basis" %} aria-describedby="decision-basis-error"{% endif %}>
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ pw.basisLegend }}</legend>
+{% if fm.wrong == "basis" %}<p id="decision-basis-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ pv.problem }}</p>
+{% endif %}<div class="govuk-radios govuk-radios--small">
+{% for b in pw.bases %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="decision-basis-{{ b.value }}" name="basis" type="radio" value="{{ b.value }}"{% if fm.basis == b.value %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="decision-basis-{{ b.value }}">{{ b.text }}</label></div>
+{% endfor %}</div>
+</fieldset>
+</div>
+{% endif %}<div class="govuk-button-group">
+<button type="submit" class="govuk-button">{{ fm.verb }}</button>
+<a class="govuk-link" href="{{ fm.cancel }}">{{ pw.cancel }}</a>
+</div>
+</form>
+{% endif %}</div>
+</div>
+<!-- /card -->
+{% endfor %}</section>
+{% endif %}
+{% if pv.kind != "none" %}<p class="govuk-body"><a class="govuk-link" href="{{ pv.back }}">{{ pw.back }}</a></p>{% endif %}
+{% endblock %}
