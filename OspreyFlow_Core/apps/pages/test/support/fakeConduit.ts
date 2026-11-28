@@ -44,6 +44,7 @@ import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { answerSources } from "../govuk/studioSourcesConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -349,11 +350,8 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       return json(res, 200, person.runs?.[decodeURIComponent(found[2] as string)] ?? []);
     }
     found = /^\/v1\/datasets\/([^/]+)\/sources$/.exec(path);
-    if (found && method === "GET") {
-      if (!has("add_ingest_files")) return json(res, 403, { detail: "Missing right: add_ingest_files" });
-      if (!visibleDataset(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
-      return json(res, 200, person.sources ?? []);
-    }
+    // The right, the dataset's gate, then the Source author role, as the real route runs them (slice IS5b1).
+    if (found && method === "GET") return void answerSources(res, { dataset: decodeURIComponent(found[1] as string), has, visibleDataset, sources: person.sources });
     found = /^\/v1\/datasets\/([^/]+)\/release$/.exec(path);
     if (found && method === "GET") {
       const dataset = decodeURIComponent(found[1] as string);

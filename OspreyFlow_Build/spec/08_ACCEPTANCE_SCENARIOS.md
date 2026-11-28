@@ -637,6 +637,26 @@ depends on ADR-025's trigger at all. B9/B10, now pointed at genuine `Person` res
 Not swept across every citation site here — recorded as a known, real consequence for whoever next
 touches those references.
 
+
+---
+
+## Scenario SN — The Studio's Sources as a page of the GOV.UK tree: the dataset's registered sources as a table (slice IS5b1, GOV.UK tree)
+
+**Status: written first, against today's React screen, as ADR-152 decision 12 asks** (28 November 2026, slice IS5b1; the owner's D295 and D297: every screen is a GOV.UK page for 0.7.0). Each row is one behaviour of the React Sources place (`apps/workspace/src/ingest/studio/SourcesTab.tsx`, mounted in `ingest/IngestStudio.tsx`, with its keyboard case in `apps/workspace/keyboard/ingest-studio.spec.ts`), or of the route it reads (`GET /v1/datasets/{id}/sources`, behind the right to add ingest files, the dataset's gate and the Source author role, in that order), with the words that must be in that source today and the page's test that proves it. **Every row runs on the GOV.UK tree**; the Default tree's twin is owed for 0.7.5. The page is `GET /studio/sources?case=…` (FUNCTIONS row `studio-sources`, which names these ids beside Scenario B's ingest rows; its route stays empty until registering a source is a page, slice IS5b4), in the Studio's frame with Sources as the open place. Later parts add rows here: a source's own page (IS5b2), its governance (IS5b3) and registering one (IS5b4). The page tests are `apps/pages/test/govuk/studio-sources.test.ts` (vitest, the real app, a fake Conduit that refuses as the route does, in its order) and the GOV.UK walks `apps/pages/test/govuk/keyboard/studio-sources.spec.ts` and `scripts-off/studio-sources.spec.ts`. `tests/glass_trees/test_govuk_studio_sources_scenario.py` holds this table, those tests, the cited words and the row in step. Each source's name is its row's header, as plain text until a source's page exists (IS5b2), and *Register a source* is not drawn until its form exists (IS5b4).
+
+| # | Behaviour | React source (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| SN1 | The dataset's registered sources are a table captioned "Source tables" with the screen's five columns (Source, File, Marking, Legal basis, Version), one row each in the route's order, the source's name the row's header, the file its location's last part, the marking its classification in the scheme's words or "not marked", the legal basis or "not given", and the version its number. | `apps/workspace/src/ingest/studio/SourcesTab.tsx` "Source tables"; "Legal basis"; "Version"; "not marked"; "not given" | `govuk/studio-sources.test.ts` | GOV.UK |
+| SN2 | A dataset with no source registered says so in the screen's words, with no table. | `apps/workspace/src/ingest/studio/SourcesTab.tsx` "No source is registered for this dataset yet." | `govuk/studio-sources.test.ts` | GOV.UK |
+| SN3 | A case that loads into no dataset says so in the screen's words, and the sources are not read. | `apps/workspace/src/ingest/studio/SourcesTab.tsx` "This case loads into no dataset, so it has no sources." | `govuk/studio-sources.test.ts` | GOV.UK |
+| SN4 | The list is read as the person: without the right to add ingest files, without the Source author role, for a dataset no case of theirs loads into, and for one that does not exist, the page gives one sentence and no row, count or name of a source, never the right or the role the Conduit named, the last two alike byte for byte but for the nonce. | `apps/workspace/src/ingest/studio/SourcesTab.tsx` "Listing a dataset's sources needs the same right as registering one"; `services/api/app.py` "async def list_dataset_sources(" | `govuk/studio-sources.test.ts` | GOV.UK |
+| SN5 | A read that fails (the Conduit failing or not reached) is an alert, never "No source is registered". | `apps/workspace/src/ingest/studio/SourcesTab.tsx` "setProblem(e.message)" | `govuk/studio-sources.test.ts` | GOV.UK |
+| SN6 | An answer that is not a list of sources with every field the table draws is said in words and never drawn in part or as none. | `packages/schemas/sources.py` "class SourceTable(BaseModel):" | `govuk/studio-sources.test.ts` | GOV.UK |
+| SN7 | One view is one read of the sources beyond the frame's own reads: no read per source. | `apps/workspace/src/ingest/studio/SourcesTab.tsx` "listSources(api, datasetId)" | `govuk/studio-sources.test.ts` | GOV.UK |
+| SN8 | On the GOV.UK tree the frame's Sources tab is this page on the same case, marked as the open place; on the Default tree it is still the workspace's. | `apps/workspace/src/ingest/IngestStudio.tsx` "1 Model, 2 Sources, 3 Pipelines, 4 Runs" | `govuk/studio-sources.test.ts` | GOV.UK |
+| SN9 | By keyboard: the Sources tab is reached from the frame and opened, and the table is read in order after the places. | `apps/workspace/keyboard/ingest-studio.spec.ts` "each of the four places opens by keyboard" | `govuk/keyboard/studio-sources.spec.ts` | GOV.UK |
+| SN10 | none: the React screen needs a script throughout, so it has no scripts-off behaviour to keep; the page is the same with scripts switched off, opened from the frame's Sources tab. | none | `govuk/scripts-off/studio-sources.spec.ts` | GOV.UK |
+
 ---
 
 ## Cross-cutting assertions
