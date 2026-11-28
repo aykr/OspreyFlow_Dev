@@ -18,12 +18,12 @@ test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
 
-const READERS = ["official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody"];
-const ROUTES = ["alert-address-route", "alert-explain-route", "alert-queue-route", "case-list-route"];
+const READERS = ["official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody", "claimer", "assigner", "lead", "member"];
+const ROUTES = ["alert-address-route", "alert-explain-route", "alert-queue-route", "case-list-route", "me-route", "alert-work-route"];
 
-async function withService(run: (service: Govuk, conduit: GoldenConduit) => Promise<void>): Promise<void> {
+async function withService(run: (service: Govuk, conduit: GoldenConduit) => Promise<void>, reader = "official-analyst"): Promise<void> {
   const conduit = await goldenConduit(ROUTES, Object.fromEntries(READERS.map((r, n) => [r, `tok-alert-keyboard-${n}-${r}`])));
-  const service = await startQueueService(assets, conduit.url, conduit.tokens["official-analyst"] as string);
+  const service = await startQueueService(assets, conduit.url, conduit.tokens[reader] as string);
   try {
     await run(service, conduit);
   } finally {
@@ -39,7 +39,7 @@ test.describe("an alert's own page with scripts", () => {
       await page.goto(`${s.base}/alerts/alert-wing-1`);
       await expect(page).toHaveURL(new RegExp("/alerts\\?alert=alert-wing-1$"));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Structuring");
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: See the trend", "a: Back to the queue", "a: Back to Home"]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "button: Claim", "a: See the trend", "a: Back to the queue", "a: Back to Home"]);
     });
   });
 
@@ -63,5 +63,35 @@ test.describe("an alert's own page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp("/alert-queue$"));
     });
+  });
+
+  test("AK4: Enter on Claim claims the alert, and Enter on Release releases it (RM1d1)", async ({ page }) => {
+    await withService(async (s) => {
+      await page.goto(`${s.base}/session/sign-in`);
+      await page.goto(`${s.base}/alerts?alert=alert-wing-1`);
+      await page.getByRole("button", { name: "Claim" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("You have claimed this alert.")).toBeVisible();
+      await expect(page.getByText("Claimed by you")).toBeVisible();
+      await page.getByRole("button", { name: "Release" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Released for someone else.")).toBeVisible();
+    }, "claimer");
+  });
+
+  test("AK5: Give to by keyboard: a person chosen with Space, and Enter on Give (RM1d1)", async ({ page }) => {
+    await withService(async (s) => {
+      await page.goto(`${s.base}/session/sign-in`);
+      await page.goto(`${s.base}/alerts?alert=alert-words-1`);
+      await page.getByRole("radio", { name: "Ash Assigner" }).focus();
+      await page.keyboard.press("Space");
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("radio", { name: "Sam Example" })).toBeChecked();
+      await page.getByRole("button", { name: "Give" }).focus();
+      await page.keyboard.press("Enter");
+      // The route said yes to Sam (the golden answers this body alone), and the page says it was given.
+      await expect(page).toHaveURL(/done=given/);
+      await expect(page.getByText(/^Given to /)).toBeVisible();
+    }, "assigner");
   });
 });
