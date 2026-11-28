@@ -42,7 +42,8 @@ and any other folder count, `node_modules` and `.venv` left out); `harness/**/*.
 list, every `*_IMAGE` constant); `harness/`, `cli/**` and `scripts/*.py` for each `docker run` list
 that names an image literal (the disk probe's `alpine`); `providers/*.yaml`; and the named files
 (`NAMED_FILES`). Also read: the Ollama pull script in `harness/render.py`, the closed model
-lists in `packages/schemas/deployment.py`, the recogniser adapters' default models, the Stanza
+lists in `packages/schemas/deployment.py`, CI's pipeline model in
+`packages/adapters/model_litellm/__init__.py`, the recogniser adapters' default models, the Stanza
 models' pin file, `packages/design/fonts.json`, the basemap build's regions and pinned planetiler,
 `osprey.yaml`'s map providers and `providers/*.yaml`. **Not read**, said here so it is not mistaken
 for covered: `deploy/compose/dev.yaml` (the developer stack), the Helm chart's values (it names no
@@ -235,6 +236,7 @@ def licence_passes(licence: str | None, test: str) -> bool:
 NAMED_FILES = (
     "osprey.yaml",
     "packages/schemas/deployment.py",
+    "packages/adapters/model_litellm/__init__.py",
     "packages/design/fonts.json",
     "apps/workspace/package.json",
     "scripts/build_local_basemap.py",
@@ -419,6 +421,13 @@ def _strings_of(tree: ast.AST, name: str) -> list[str]:
 def _weights(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     """`(name, pin, file)` for each model weight."""
     found: list[tuple[str, str, str]] = []
+    # CI's own pipeline model (slice CO3g): no deployment pulls it, and CI's job does.
+    adapter_package = "packages/adapters/model_litellm/__init__.py"
+    constants = _module_constants(ast.parse(sources[adapter_package]))
+    ci_model = _string(constants.get("CI_PIPELINE_MODEL"))
+    if ci_model is not None:
+        manifest = _string(constants.get("CI_PIPELINE_MODEL_MANIFEST"))
+        found.append((ci_model, manifest or "none", adapter_package))
     render = sources["harness/render.py"]
     for model, manifest in re.findall(
         r"pull_and_verify ([A-Za-z0-9_.:/-]+) ([0-9a-f]{12})\b", render

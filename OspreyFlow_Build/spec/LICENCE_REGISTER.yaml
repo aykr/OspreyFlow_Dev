@@ -226,6 +226,27 @@ rows:
     test: osi-weights
     status: confirmed
 
+  - id: W9
+    kind: weight
+    name: "smollm2:360m"
+    pin: "297281b699fc"
+    ships: >-
+      Never shipped and never pulled by a deployment: CI's `conformance-model` job alone pulls it, to
+      check the extraction pipeline (slice CO3g; the owner, 27 November 2026, option (a)), and checks
+      the pulled tag against this manifest id. Its weights are 725,553,792 bytes (F16, 362M
+      parameters). It says nothing of how well anything is extracted.
+    named_in: [packages/adapters/model_litellm/__init__.py, deploy/compose/litellm_config.yaml]
+    licence: Apache-2.0
+    where_read: >-
+      The model's own card, https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/raw/main/README.md,
+      front matter `license: apache-2.0` (the Hub's API: sha a10cc1512eabd3dde888204e902eca88bddb4951,
+      cardData.license apache-2.0). The Ollama manifest library/smollm2:360m, whose bytes hash to
+      297281b699fc (the pin), has the licence layer
+      sha256:58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd (11357 bytes, hash
+      checked): the Apache License, Version 2.0. Read 28 November 2026.
+    test: osi-weights
+    status: confirmed
+
   # ---- map data -----------------------------------------------------------------------------------
   - id: M1
     kind: map-data

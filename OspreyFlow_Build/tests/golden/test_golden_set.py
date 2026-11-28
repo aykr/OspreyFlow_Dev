@@ -28,6 +28,12 @@ assertion in code.
 
 Needs a live LiteLLM/Ollama (`make dev-up`) — same live-infra exclusion from plain `make test` as
 the `ModelPort` conformance suite.
+
+**Skipped under CI's setting alone** (slice CO3g; the owner, 27 November 2026). Under
+`OSPREY_CONFORMANCE_SETTING=ci` CI's job runs a smaller model that checks the pipeline, and its
+recall is not this baseline's: the test is skipped there, never held to that model's figure, and the
+deployment model's recall is release evidence (`release_evidence.py`). Everywhere else it runs, as
+above. `conformance/model_port/test_ci_model_setting.py` holds that nothing else skips it.
 """
 
 from __future__ import annotations
@@ -35,7 +41,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from adapters.model_litellm import CONFORMANCE_MODEL
+from tests.conformance.model_port.model_setting import RECALL_SKIP_REASON, under_ci_setting
 from tests.golden.cases import ALL_CASES
 from tests.golden.harness import run_golden_set, summarise
 
@@ -57,6 +66,7 @@ def _recall_floor(case_id: str, category: str, baseline_recall: float) -> float:
     return baseline_recall - RECALL_TOLERANCE
 
 
+@pytest.mark.skipif(under_ci_setting(), reason=RECALL_SKIP_REASON)
 async def test_golden_set_recall_has_not_regressed() -> None:
     results = await run_golden_set(ALL_CASES, model=CONFORMANCE_MODEL)
     current = summarise(results)

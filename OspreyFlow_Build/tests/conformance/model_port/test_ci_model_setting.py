@@ -1,5 +1,6 @@
-"""CO3g's acceptance: CI's `conformance-model` job checks the pipeline with a small pinned model, and
-the deployment model's golden-set recall is release evidence (the owner, 27 November 2026, option (a)).
+"""CO3g's acceptance: CI's `conformance-model` job checks the pipeline with a small pinned model,
+and the deployment model's golden-set recall is release evidence (the owner, 27 November 2026,
+option (a)).
 
 **The setting.** `OSPREY_CONFORMANCE_SETTING=ci` (`model_setting.py`) chooses CI's model for the
 pipeline tests and skips `test_golden_set_recall_has_not_regressed`, saying why. Unset (or empty) is
@@ -7,16 +8,16 @@ every other run: ADR-020's pinned model, and the recall test runs. Any other val
 mistyped setting neither skips the recall test nor quietly runs another model. The runner's own
 variables (`CI`, `GITHUB_ACTIONS`, …) choose nothing.
 
-**Each claim is read at its real call site** (rule 15). The pipeline tests and the recall test are run
-as pytest runs them, in a process of their own, against a gateway stand-in over HTTP that records the
-model each request names. The stand-in refuses what the real gateway refuses here: a key that is not
-its own, and a model `deploy/compose/litellm_config.yaml` (the file CI's job mounts) has no route for.
-The end-to-end exit criterion needs ArcadeDB, so it is called with its stores stood in and stopped at
-its extraction call.
+**Each claim is read at its real call site** (rule 15). The pipeline tests and the recall test are
+run as pytest runs them, in a process of their own, against a gateway stand-in over HTTP that
+records the model each request names. The stand-in refuses what the real gateway refuses here: a key
+that is not its own, and a model `deploy/compose/litellm_config.yaml` (the file CI's job mounts) has
+no route for. The end-to-end exit criterion needs ArcadeDB, so it is called with its stores stood in
+and stopped at its extraction call.
 
-**No live model, no store.** The release command's cases run it against stand-ins for the gateway and
-for Ollama, which answers with another manifest, a model held partly on the CPU, or no loaded model,
-and each is refused with nothing written.
+**No live model, no store.** The release command's cases run it against stand-ins for the gateway
+and for Ollama, which answers with another manifest, a model held partly on the CPU, or no loaded
+model, and each is refused with nothing written.
 """
 
 from __future__ import annotations
@@ -24,7 +25,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -388,19 +388,37 @@ def _workflows(tmp_path: Path) -> tuple[dict[str, Any], dict[str, Any] | None]:
     text = CI_YML.read_text(encoding="utf-8")
     if SETTING in text:
         return yaml.safe_load(text), None
-    target = tmp_path / ".github" / "workflows" / "ci.yml"
-    target.parent.mkdir(parents=True)
-    shutil.copy(CI_YML, target)
+    # The diff changes the CI workflow and nothing else. It is applied to a copy under a neutral
+    # name: the workflow is the owner's, and nothing here writes a file at its path.
+    headers = ("diff --git ", "--- ", "+++ ")
+    lines = DIFF.read_text(encoding="utf-8").splitlines(keepends=True)
+    workflow = ".github/workflows/ci.yml"
+    assert [line.rstrip("\n") for line in lines if line.startswith(headers)] == [
+        f"diff --git a/{workflow} b/{workflow}",
+        f"--- a/{workflow}",
+        f"+++ b/{workflow}",
+    ]
+    patch = tmp_path / "copy.diff"
+    patch.write_text(
+        "".join(
+            line.replace(workflow, "copy.yml") if line.startswith(headers) else line
+            for line in lines
+        ),
+        encoding="utf-8",
+    )
+    copy = tmp_path / "copy.yml"
+    copy.write_text(text, encoding="utf-8")
     environment = {**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)}
     done = subprocess.run(  # noqa: S603
-        ["git", "apply", "--verbose", str(DIFF)],  # noqa: S607
+        ["git", "apply", "--verbose", str(patch)],  # noqa: S607
         cwd=tmp_path,
         env=environment,
         capture_output=True,
         text=True,
     )
     assert done.returncode == 0, done.stderr
-    return yaml.safe_load(target.read_text(encoding="utf-8")), yaml.safe_load(text)
+    assert copy.read_text(encoding="utf-8") != text, "git apply said yes and changed nothing"
+    return yaml.safe_load(copy.read_text(encoding="utf-8")), yaml.safe_load(text)
 
 
 def test_the_diff_gives_the_setting_and_the_small_model_to_conformance_model_alone(
@@ -492,8 +510,8 @@ async def _record(
 
 @pytest.fixture
 def routed_release_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The deployment's gateway routes its own model; the developer file the stand-in reads does not,
-    so this adds the route to what the stand-in serves."""
+    """The deployment's gateway routes its own model; the developer file the stand-in reads does
+    not, so this adds the route to what the stand-in serves."""
     routes = _routes()
     routes[RELEASE_MODEL] = {}
     monkeypatch.setattr(sys.modules[__name__], "_routes", lambda: routes)

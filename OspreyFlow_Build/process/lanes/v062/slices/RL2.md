@@ -17,6 +17,43 @@
 8. **The guides** (user, administration, architecture, developer) say 0.7.0 where they name the version, their PDFs and manifest regenerated, the guides' tests green.
 9. **A one-page report to the owner:** each item above with its evidence (a path, a run id, a log); **nothing is published, tagged or pushed to a registry by this part**.
 
+## Release evidence: the golden set on the deployment model, on the server's GPU (CO3g; the owner, 27 November 2026)
+
+CI's `conformance-model` job runs a small model of its own to check the pipeline, and under its setting the golden set's recall test is skipped. **The deployment model's recall is measured here instead, once for each release.** The server is the owner's: the command is run on his word, and no run of it had been made when CO3g wrote it.
+
+**What it needs on the server:** a checkout of the release commit, nothing uncommitted; an Ollama that has the model pulled, with a GPU; and a model gateway that routes the model's name to that Ollama (a deployment's own gateway and Ollama do both). How their addresses are reached from where the command runs is the server's own matter: CO3g publishes no port and changes no deployment. The gateway's key is given in the environment only, never in a file, a log or the record.
+
+**The command**, from `OspreyFlow_Core`:
+
+    LITELLM_HOST=<gateway host> LITELLM_PORT=<gateway port> LITELLM_API_KEY=<gateway key> \
+    PYTHONPATH=.:packages:../OspreyFlow_Build \
+    uv run --frozen python -m tests.golden.release_evidence \
+      --model <the model the deployment extracts with> \
+      --ollama-url http://<that Ollama's host>:11434 \
+      --out ../OspreyFlow_Build/process/lanes/v062/release_evidence/golden-<model, ":" as "-">.json
+
+`--model` has no default, because "the deployment model" is not one name: the product ships `qwen2.5:7b-instruct`, and a deployment with `resources.gpu: nvidia` that names none extracts with `qwen2.5:14b-instruct` (ADR-135 Amendment 1). It takes only a model a deployment may choose. It asks the golden set's cases 48 times each, as the golden set does; each call is held to `OSPREY_MODEL_TIMEOUT_SECONDS` (900 by default).
+
+**It writes a record only when the record can say what was measured**, and otherwise prints why and writes nothing (exit 1): the Ollama named must serve the model's pinned manifest before the first call; after the last it must hold that model loaded, the same manifest, **wholly on the GPU**; and the file must not be there already. A run whose model does not answer in time, or does not answer to the schema, stops with that error and writes nothing.
+
+**The record's shape** (`schema` 1; the values here are placeholders, not a measurement):
+
+    {
+      "record": "golden-set-deployment-model",
+      "schema": 1,
+      "measured_at": "<UTC, ISO 8601>",
+      "commit": "<the 40-character commit measured>",
+      "tree_clean": true,
+      "model": "<--model>",
+      "manifest": "<its pinned 12-character Ollama manifest id>",
+      "engine": {"ollama_version": "<version>", "size_bytes": 0, "size_vram_bytes": 0},
+      "runs_per_case": 48,
+      "seconds": 0.0,
+      "cases": {"witness-statement-1": {"persons_mentioned": {"recall": 0.0, "precision": 0.0}}}
+    }
+
+**It judges nothing.** `tests/golden/baseline.json` was measured on ADR-020's 0.5B pin, so it is no floor for a deployment's model, and the command compares with nothing. The figure goes to the owner in item 9's report, with the record's path; a record whose `tree_clean` is false does not count. **No floor for the deployment model is set:** whether to set one, from the first figure, is the owner's. The golden set today is one synthetic witness statement naming three people, so the figure is a narrow one and is reported as such. Ask to search has its own measured run (`tests/golden/test_golden_ask_to_search.py`, `OSPREY_GOLDEN_ASK_MODEL`) and is not part of this record.
+
 ## Never merge another part's unmerged tip (the owner, 23 November 2026)
 
 **Never merge another part's unmerged tip, or any branch but main, into your branch.** Take main in when the line tells you to, and nothing else.
