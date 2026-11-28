@@ -1,26 +1,26 @@
 {
-  "made_at": "2026-11-26T11:25:23.910Z",
-  "made_by": "OspreyFlow away builder",
-  "reason": "WS4a: the map scene added; the references the port to Sigma 4 is judged by, drawn on Sigma 3.0.3 before it",
-  "commit": "cba671014a3b8b82a2c483ee0f77a9ce79e87eb3",
+  "made_at": "2026-11-28T16:41:10.565Z",
+  "made_by": "Ayan",
+  "reason": "Sigma 4's look, accepted by the owner on 27 November 2026",
+  "commit": "da50647ce071d9603539ce4c9bfcdf46cc24f88a",
   "machine": {
-    "platform": "linux 6.8.0-149-generic x64",
-    "cpu": "AMD Ryzen 7 3700X 8-Core Processor",
-    "node": "v22.23.5",
+    "platform": "darwin 25.6.0 arm64",
+    "cpu": "Apple M3 Pro",
+    "node": "v24.10.0",
     "chromium": "156.0.8078.4",
-    "webgl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "webgl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
     "scale": "device scale 1"
   },
   "scenes": {
-    "communities": "26b74b55bff0f8f05a80c62616d92e2e60b6d7640fe3a4cc0d61c100d6adba04",
-    "export": "f1eb0215f3f33a87bc02fded8e46b86e3f12cdfb373f0e38eee002e5976c8af4",
-    "hover": "ac77e752664ae8a5675ecb0a21085f2ae1a2c0027331908efe563de80550218a",
-    "labels": "5b96a87dab3ef81140ce3224f3274e5de46442a9275d1a244bdac94f021ba66d",
-    "links-zoomed-out": "568bbf58ca0a1366ca0471a8473759ee1e7e3d078102f2ce3c3a5e607e9bef37",
-    "links": "2b20440ff38f5d6b9e597b128a7eb98debf393236462e599c027fc11046eeb25",
-    "map": "d52376cab4c59c5b66067b5c07f304ca21ba7328a6ed73c9c287e47a9fc8b99a",
-    "nodes": "2154868dfc8d77586a720f7d12cfeb0a27c98a5420402bf721254ae641c34912",
-    "selected-link": "4c018e4cd09295401655051def52eb0b4d8338e5b408c0017231e728eda8ab83",
-    "selected-node": "f0b6e342650b8351f12fc308c785b1ca4568ce7b805b48f851b582e36b9e1e5d"
+    "communities": "73aa522e0b5ecbd2f31e2639e911a6a6dc1bb37e75aab6a9e1f171b4cbbc0d95",
+    "export": "2538cd04d35d700baa55319cac8ae300a87fba1b2d620931622b5f936ce0c6df",
+    "hover": "7ab0ea820bd381bd8b6e745301ced834f9cb04f60463497fb220e0343cac3aef",
+    "labels": "172cfeafbea47ba14360a65ad3579cf1adb1ab1faca31e76f841c8a21c0a2cde",
+    "links-zoomed-out": "52312e466973a244a334839c93375b160b2d66923e1ddcfe59ade1baf77d1757",
+    "links": "7e1a574d21d3908a1315896bad2e64afa4b081436f2af02782c375d7af9aee95",
+    "map": "1ccd574bff1ce00b54f8f937e79afabe14c10c15bef0e52952b498fc58603e8d",
+    "nodes": "87a93a56b2f6e12ceb53bb4221762d4675f99eb9e2ae7111d2489b82046fe1e6",
+    "selected-link": "4494e6e5a73462a00d05457f69391a795186b9cdf16314dd01fee7e601d561d0",
+    "selected-node": "17703ccd2f2d8e70914081b3561f18a7d6779f0cfc290323ab6d87361e3966a2"
   }
 }

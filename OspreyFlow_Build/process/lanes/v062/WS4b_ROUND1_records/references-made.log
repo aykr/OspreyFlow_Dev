@@ -1,0 +1,18 @@
+> @ospreyflow/workspace@0.0.0 canvas-compare:references
+> node keyboard/canvas-compare/make-references.mjs --reason Sigma 4's look, accepted by the owner on 27 November 2026
+Running 12 tests using 1 worker
+  ✓   1 keyboard/canvas-compare.spec.ts:201:1 › the comparison's tolerance is within its ceiling (3ms)
+  -   2 keyboard/canvas-compare.spec.ts:205:1 › every reference is the one the reference-making command recorded
+  ✓   3 keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links scene as its reference does (5.0s)
+  ✓   4 keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links-zoomed-out scene as its reference does (5.4s)
+  ✓   5 keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the nodes scene as its reference does (4.5s)
+  ✓   6 keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the labels scene as its reference does (4.5s)
+  ✓   7 keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the hover scene as its reference does (4.4s)
+  ✓   8 keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-node scene as its reference does (4.4s)
+  ✓   9 keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-link scene as its reference does (4.6s)
+  ✓  10 keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the export scene as its reference does (5.2s)
+  ✓  11 keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the communities scene as its reference does (6.4s)
+  ✓  12 keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the map scene as its reference does (2.3s)
+  1 skipped
+  11 passed (48.4s)
+made 10 references; commit them with REFERENCES.json and the reason: Sigma 4's look, accepted by the owner on 27 November 2026
