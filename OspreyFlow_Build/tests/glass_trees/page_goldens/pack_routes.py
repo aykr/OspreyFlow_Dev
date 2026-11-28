@@ -56,6 +56,14 @@ SECRET editor, who may see one more assessment and one more alert than the OFFIC
 read through the graph stand-in as the reader, and the alert not found when one of them is hidden, as the real all-or-nothing read
 answers). The queue's rows are `alert_queue.monitoring_queue` stood in the same way: an alert citing a node the reader may not see is
 in nothing.
+
+**A working pack's items moved, refreshed and removed** (slice GR5a3): `items` is a pack of five items of four kinds (a trend, a
+note, an entity, an alert, an assessment), whose note the official editor moves down past the entity, then reads; `items-withheld`
+has a note only a SECRET reader may see between the note and the entity, and the official editor's move sends only what they were
+sent; `items-changed` has someone else's note land between the read and the order (the route's 422); `refresh` refreshes the trend
+(a new snapshot takes its place; the old one is kept as an earlier snapshot) and reads; `remove` removes the note and reads; `gone`
+refreshes and removes an item of another pack (each the route's 404); `items-viewer` is a Viewer refused each of the three writes
+(403).
 """
 
 from __future__ import annotations
@@ -95,7 +103,16 @@ PACKS = {
     "add-refused": "pack-add-refused",
     "add-viewer": "pack-add-viewer",
     "quiet": "pack-quiet",
+    "items": "pack-items",
+    "items-withheld": "pack-items-withheld",
+    "items-changed": "pack-items-changed",
+    "refresh": "pack-refresh",
+    "remove": "pack-remove",
+    "gone": "pack-gone",
+    "items-viewer": "pack-items-viewer",
 }
+#: The worlds of GR5a3: each a pack of the five items of `_five`.
+ITEM_WORLDS = ("items", "items-withheld", "items-changed", "refresh", "remove", "gone", "items-viewer")
 #: The worlds of GR5a2, and the case each pack is in.
 ADD_WORLDS = ("add-trend", "add-assessment", "add-alert", "add-note", "add-refused", "add-viewer", "quiet")
 #: The id the store gives the pack the `create` world makes (the real store's `new_id`, fixed for the goldens).
@@ -224,8 +241,40 @@ def _add_goldens() -> list[Golden]:
     return out
 
 
+def _item_ids(world: str, *names: str) -> list[str]:
+    return [f"item-{world}-{n}" for n in names]
+
+
+def _item_goldens() -> list[Golden]:
+    """A working pack's items moved, refreshed and removed (GR5a3)."""
+    order = Ask(path=_pack_path("items"))
+    read = {w: Ask(path=_pack_path(w)) for w in ITEM_WORLDS}
+
+    def put(world: str, *names: str) -> Ask:
+        return Ask(path=_pack_path(world, "order"), method="PUT", json={"item_ids": _item_ids(world, *names)})
+
+    def refresh(world: str, item: str) -> Ask:
+        return Ask(path=_pack_path(world, "items", item, "refresh"), method="POST")
+
+    def remove(world: str, item: str) -> Ask:
+        return Ask(path=_pack_path(world, "items", item), method="DELETE")
+
+    return [
+        # The note moved down: it takes the entity's place, the entity the note's.
+        Golden("items", "official-editor", [order, put("items", "trend", "entity", "note", "alert", "assessment"), order]),
+        Golden("items-withheld", "official-editor", [read["items-withheld"], put("items-withheld", "trend", "entity", "note", "alert", "assessment"), read["items-withheld"]]),
+        Golden("items-withheld", "secret-editor", [read["items-withheld"]]),
+        Golden("items-changed", "official-editor", [read["items-changed"], Happen("note-added"), put("items-changed", "trend", "entity", "note", "alert", "assessment"), read["items-changed"]]),
+        Golden("refresh", "official-editor", [read["refresh"], refresh("refresh", "item-refresh-trend"), read["refresh"]]),
+        Golden("remove", "official-editor", [read["remove"], remove("remove", "item-remove-note"), read["remove"]]),
+        Golden("gone", "official-editor", [read["gone"], refresh("gone", "item-items-trend"), read["gone"], remove("gone", "item-items-note"), read["gone"]]),
+        Golden("items-viewer", "official-viewer", [read["items-viewer"], put("items-viewer", "trend", "entity", "note", "alert", "assessment"),
+                                                   refresh("items-viewer", "item-items-viewer-trend"), remove("items-viewer", "item-items-viewer-note")]),
+    ]  # fmt: skip
+
+
 def _page_goldens() -> list[Golden]:
-    """The Packs page's worlds (GR5a1), and adding an item (GR5a2)."""
+    """The Packs page's worlds (GR5a1), adding an item (GR5a2), and the items moved, refreshed and removed (GR5a3)."""
     kinds = Ask(path=_pack_path("kinds"))
     return [
         *(Golden("me", reader, [Ask(path="/v1/me/rights")]) for reader in READERS),
@@ -246,6 +295,7 @@ def _page_goldens() -> list[Golden]:
         Golden("kinds", "reports-reader", [kinds]),
         Golden("other-case", "official-editor", [Ask(path=f"/v1/investigations/{OTHER_CASE}/packs/{PACKS['kinds']}")]),
         *_add_goldens(),
+        *_item_goldens(),
     ]  # fmt: skip
 
 
@@ -359,6 +409,23 @@ def _alert_item(item_id: str, *, minute: int) -> Any:
                           added_at=_ADDED.replace(minute=minute), handlings=handlings, alert=snapshot)  # fmt: skip
 
 
+def _five(world: str) -> list[Any]:
+    """GR5a3's pack: a trend, a note, an entity, an alert and an assessment, in that order; `items-withheld` has a SECRET note between
+    the note and the entity."""
+    p = f"item-{world}-"
+    items = [
+        # The saved trend it was taken from is the case's own (`WorldTrends`), so a refresh counts it again.
+        _trend(f"{p}trend", "Ferry crossings", [("2026-09-14", 2)], minute=1).model_copy(update={"trend_id": "trend-ferry"}),
+        _note(f"{p}note", "Seen from the quay on the Tuesday.", minute=2),
+        _entity_item(f"{p}entity", "n-ferry-company", "The ferry company the payments came from.", minute=3),
+        _alert_item(f"{p}alert", minute=4),
+        _assessment_item(f"{p}assessment", minute=5),
+    ]
+    if world == "items-withheld":
+        items.insert(2, _note(f"{p}secret-note", "A note only a SECRET reader may see.", "SECRET", minute=6))
+    return items
+
+
 def _items_of(world: str) -> list[Any]:
     p = f"item-{world}-"
     harbour = _trend(f"{p}harbour", "Harbour meetings", [("2026-10-05", 3), ("2026-10-19", 5)], minute=1)
@@ -388,6 +455,8 @@ class Pack:
     updated_at: datetime = _CREATED
     versions: list[Any] = field(default_factory=list)
     created_at: datetime = _CREATED
+    #: The earlier snapshots a refresh replaced, oldest first (GR5a3, GR5b).
+    earlier: list[Any] = field(default_factory=list)
 
 
 @dataclass
@@ -445,6 +514,27 @@ class MemoryPacks:
     async def versions(self, pack_id: str) -> list[Any]:
         return [v.summary() for v in self.packs[pack_id].versions]
 
+    async def replace_item(self, pack_id: str, old_id: str, new: Any) -> bool:
+        """A refresh: `new` takes the old item's place, and the old one is kept, marked replaced (the real store's two writes)."""
+        pack = self.packs[pack_id]
+        at = next((n for n, i in enumerate(pack.items) if i.id == old_id), None)
+        if at is None:
+            return False
+        old = pack.items[at]
+        pack.earlier.append(old.model_copy(update={"replaced_by": new.id, "replaced_at": datetime.now(UTC)}))
+        pack.items[at] = new
+        pack.updated_at = datetime.now(UTC)
+        return True
+
+    async def remove_item(self, pack_id: str, item_id: str) -> bool:
+        pack = self.packs[pack_id]
+        kept = [i for i in pack.items if i.id != item_id]
+        if len(kept) == len(pack.items):
+            return False
+        pack.items = kept
+        pack.updated_at = datetime.now(UTC)
+        return True
+
     async def add_item(self, pack_id: str, item: Any) -> Any:
         pack = self.packs[pack_id]
         pack.items.append(item)
@@ -499,6 +589,11 @@ def _world(world: str) -> MemoryPacks:
     if world in ("kinds", "other-case"):
         packs[PACKS["kinds"]] = Pack(PACKS["kinds"], "Quayside review", _items_of("kinds"))
     cases: dict[str, str] = {}
+    if world in ITEM_WORLDS:
+        packs[PACKS[world]] = Pack(PACKS[world], "Quayside review", _five(world))
+    if world == "gone":
+        # The ids the official editor posts by hand are another pack's: that pack is in the case, and the ids are not in this one.
+        packs[PACKS["items"]] = Pack(PACKS["items"], "Estuary movements", _five("items"))
     if world in ADD_WORLDS:
         packs[PACKS[world]] = Pack(PACKS[world], "Harbour review", [_note(f"item-{world}-first", "The first note of the pack.", minute=1)])
         if world == "quiet":
@@ -726,7 +821,7 @@ AUDITS: dict[str, Audit] = {}
 
 def _answer(ask: Ask, response: Any) -> dict[str, Any]:
     answer: dict[str, Any] = {"method": ask.method, "path": ask.path, "query": dict(ask.query), "status": response.status_code,
-                              "body": response.json()}  # fmt: skip
+                              "body": response.json() if response.content else None}  # fmt: skip
     if ask.json is not None:
         answer["json"] = ask.json
     return answer
