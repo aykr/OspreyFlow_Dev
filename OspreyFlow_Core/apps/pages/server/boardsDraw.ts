@@ -33,9 +33,9 @@ declare module "express-session" {
   interface SessionData {
     /** What a drawing write did, for the board it was done on to say once at its next view (slice GG4d). */
     boardSaid?: { board: string; words: string };
-    /** The withdrawals asked about on one board and not yet made (a person may hold two confirmation pages open): each item's name by
-     * its id, and the names of the links their reads showed. What the banner after each names. */
-    withdrawing?: { board: string; items: Record<string, string>; links: Record<string, string> };
+    /** The withdrawals asked about and not yet made, board by board (a person may hold confirmation pages open on two items, or on two
+     * boards): each item's name by its id, and the names of the links their reads showed. What the banner after each names. */
+    withdrawing?: Record<string, { items: Record<string, string>; links: Record<string, string> }>;
   }
 }
 
@@ -295,9 +295,13 @@ export async function drawGet(ctx: DrawContext, view: BoardView, drawing: Drawin
     return ctx.render(form.title, form);
   }
   // What the banner after it names: this item, and the links this read shows, by name, added to any already asked about on this board.
+  // Another board's are left as they are.
   const board = `${ctx.caseId}\n${ctx.boardId}`;
-  const before = ctx.req.session.withdrawing?.board === board ? ctx.req.session.withdrawing : undefined;
-  ctx.req.session.withdrawing = { board, items: { ...before?.items, [own.itemId]: own.label }, links: { ...before?.links, ...draw.linkNames } };
+  const before = ctx.req.session.withdrawing?.[board];
+  ctx.req.session.withdrawing = {
+    ...ctx.req.session.withdrawing,
+    [board]: { items: { ...before?.items, [own.itemId]: own.label }, links: { ...before?.links, ...draw.linkNames } },
+  };
   return ctx.render(BOARDS_WORDS.withdrawTitle(own.label), withdrawView(ctx, own, []));
 }
 
@@ -416,6 +420,14 @@ function withdrawnOf(body: unknown): { links: string[]; pictures: string[] } | u
   return { links: body["links"], pictures: body["pictures"] };
 }
 
+/** A withdrawal that was made is asked about no longer; a board with none still asked about keeps no names. */
+function forgetAsked(req: Request, board: string, item: string): void {
+  const asked = req.session.withdrawing?.[board];
+  if (asked === undefined) return;
+  delete asked.items[item];
+  if (Object.keys(asked.items).length === 0) delete req.session.withdrawing?.[board];
+}
+
 /** A drawing write, from a form posted to the board's own address (`DRAW_ACTIONS`). */
 export async function drawPost(ctx: DrawContext, action: string): Promise<void> {
   const body = ctx.req.body as unknown;
@@ -501,7 +513,7 @@ export async function drawPost(ctx: DrawContext, action: string): Promise<void> 
     const item = field(body, "item");
     if (!plain(item)) return ctx.notFound();
     withdrawn = item;
-    const asked = ctx.req.session.withdrawing?.board === key ? ctx.req.session.withdrawing : undefined;
+    const asked = ctx.req.session.withdrawing?.[key];
     const label = asked?.items[item];
     // What was asked about this item, read now: a post with no confirmation of its own behind it names no link of another's.
     const known = asked !== undefined && label !== undefined ? { label, links: asked.links } : undefined;
@@ -539,6 +551,6 @@ export async function drawPost(ctx: DrawContext, action: string): Promise<void> 
   if (reply.status === 409 || reply.status === 422) return redraw([refusalOf(reply.json)], reply.status);
   if (reply.status !== wanted) return ctx.unreadable();
   ctx.req.session.boardSaid = { board: key, words: said(reply) };
-  if (withdrawn !== undefined && ctx.req.session.withdrawing?.board === key) delete ctx.req.session.withdrawing.items[withdrawn];
+  if (withdrawn !== undefined) forgetAsked(ctx.req, key, withdrawn);
   ctx.res.redirect(303, back);
 }
