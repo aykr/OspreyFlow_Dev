@@ -201,7 +201,7 @@ describe("working an alert on its page (the govuk tree)", () => {
   it("AL25: a form the page did not draw, or one without its anti-forgery token, is refused and nothing is sent", async () => {
     const w = await world();
     const p = await w.as("claimer");
-    for (const form of [{ alert: "alert-wing-1", action: "close" }, { alert: "../x", action: "claim" }, { alert: "alert-wing-1", action: "assign", assignee: "a/b" }, { alert: "alert-wing-1", action: "assign" }]) {
+    for (const form of [{ alert: "alert-wing-1", action: "close" } as Record<string, string>, { alert: "../x", action: "claim" }, { alert: "alert-wing-1", action: "assign", assignee: "a/b" }, { alert: "alert-wing-1", action: "assign" }]) {
       expect((await p.post(form)).status, JSON.stringify(form)).toBe(404);
     }
     const unsigned = await p.post({ alert: "alert-wing-1", action: "claim" }, false);

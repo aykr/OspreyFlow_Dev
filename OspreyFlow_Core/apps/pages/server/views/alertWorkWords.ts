@@ -36,7 +36,7 @@ export const WORK_WORDS = {
     notCaseMember: "That person is not a member of this case who can work on alerts.",
     audience: "An alert shared with a team, or its owner's alone, is claimed by someone who can see it; it cannot be given to another person.",
     refused: "This alert cannot be given to that person.",
-    unconfirmed: "The change could not be confirmed. Look at the alert again before you try again.",
+    notKnown: "The change could not be confirmed. Open the alert again to see where it stands.",
   },
   bannerTitle: "Done",
   problemTitle: "There is a problem",

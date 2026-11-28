@@ -199,7 +199,7 @@ async function alertPost(req: Request, res: Response): Promise<void> {
   if (sent.status === 403 && typeof detail === "string") return back("problem=level");
   if (sent.status >= 400 && sent.status < 500) return noAlert(res);
   settings.log("pages: alert: a change could not be confirmed (502)");
-  res.status(502).render("error", { title: ALERT_WORDS.unreadable.title, message: WORK_WORDS.problems.unconfirmed });
+  res.status(502).render("error", { title: ALERT_WORDS.unreadable.title, message: WORK_WORDS.problems.notKnown });
 }
 
 /**
