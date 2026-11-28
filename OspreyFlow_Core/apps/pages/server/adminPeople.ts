@@ -107,5 +107,6 @@ export const adminPeople: PageModule = {
   path: "/admin/people",
   methods: ["GET"],
   trees: ["govuk"],
+  place: { area: "admin", id: "people" },
   handler: adminPeopleGet,
 };
