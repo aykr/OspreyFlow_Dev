@@ -74,7 +74,8 @@ export async function withBoards(assets: Assets, run: (base: string) => Promise<
   });
   // Each request to whichever fixture models its route: the boards' routes to the boards fixture, every other to the cases fixture.
   const front = createServer((req, res) => {
-    const target = new URL(/^\/v1\/(?:investigations\/[^/]+\/boards(?:\/|$|\?)|me\/rights$)/.test(req.url ?? "") ? conduit.url : cases.url);
+    // Drawing's routes too (slice GG4d): a drawn item's own (`board-items`) and the model (`/v1/ontology`).
+    const target = new URL(/^\/v1\/(?:investigations\/[^/]+\/(?:boards|board-items)(?:\/|$|\?)|me\/rights$|ontology$)/.test(req.url ?? "") ? conduit.url : cases.url);
     const onward = forward({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
       res.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(res);
