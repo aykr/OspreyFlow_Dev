@@ -32,6 +32,18 @@ item would move: `test_page_goldens.py`'s pack cases run the order and read the 
 * `viewer`: a Viewer of the case who holds the right reads the pack, and the order route refuses them for the level (403);
 * `published`: a reader of reports alone is refused the working pack for the right and reads the newest published version;
 * `missing`: the official editor asks for a pack that is not in the case, and the outsider (no level) for the order pack.
+
+**The Packs page's worlds** (slice GR5a1), each reader's rights asked once in a world of its own (`me`, so the read is answered
+whatever the reader has written elsewhere):
+
+* `list`: the case's two packs, read by two readers of different clearance, by a reader of reports alone (refused for the right)
+  and by the outsider (no level); `empty`: a case (`case-quiet`) with no pack;
+* `create`: the official editor makes "Harbour review", reads it, and reads the list again; a Viewer is refused the make (403);
+* `kinds`: a pack of six items, one of each kind and a note only a SECRET reader may see in the middle, stored in an order that
+  is not by kind (a note, an alert whose match no person confirmed, the secret note, a trend, an entity, an assessment), read by
+  both editors and by a reader of reports alone; the alert, the entity and the assessment rest on nodes the graph stand-in holds,
+  each visible by its handling as the reader, and the alert is one the alert store stand-in holds, routed to no team;
+* `other-case`: the kinds pack asked under a case the official editor holds no level on.
 """
 
 from __future__ import annotations
@@ -52,6 +64,9 @@ ROUTE_ID = "pack-routes"
 CLOCK_MODULES: tuple[str, ...] = ("tests.glass_trees.page_goldens.pack_routes",)
 
 CASE = "case-estuary"
+#: The case with no pack (GR5a1), and the case the official editor holds no level on.
+QUIET_CASE = "case-quiet"
+OTHER_CASE = "case-moorland"
 PACKS = {
     "order": "pack-order",
     "withheld": "pack-withheld",
@@ -60,7 +75,13 @@ PACKS = {
     "viewer": "pack-viewer",
     "published": "pack-published",
     "missing": "pack-that-is-not-there",
+    "kinds": "pack-kinds",
+    "create": "pack-made-1",
 }
+#: The id the store gives the pack the `create` world makes (the real store's `new_id`, fixed for the goldens).
+MADE = PACKS["create"]
+#: The kinds pack's note only a SECRET reader may see: never in an OFFICIAL reader's golden.
+KINDS_SECRET_NOTE = "item-kinds-secret-note"
 #: The note only the SECRET reader may see, in the `withheld` world: never in the OFFICIAL reader's golden.
 SECRET_NOTE = "item-withheld-secret-note"
 
@@ -100,9 +121,13 @@ def _order(world: str, ids: Sequence[str]) -> Ask:
     return Ask(path=_pack_path(world, "order"), method="PUT", json={"item_ids": list(ids)})
 
 
+def _list(case: str = CASE) -> Ask:
+    return Ask(path=f"/v1/investigations/{case}/packs")
+
+
 def goldens() -> list[Golden]:
     o = "item-order-"
-    return [
+    return [*_page_goldens(),
         Golden("order", "official-editor", [
             _read("order"),
             # Harbour moved down: it takes ferry's place, and the note between them keeps its own.
@@ -134,6 +159,30 @@ def goldens() -> list[Golden]:
         Golden("viewer", "official-viewer", [_read("viewer"), _order("viewer", ["item-viewer-ferry", "item-viewer-harbour"])]),
         Golden("published", "reports-reader", [_read("published"), Ask(path=_pack_path("published", "published"))]),
         Golden("missing", "official-editor", [_read("missing"), _order("missing", ["item-order-harbour"])]),
+    ]  # fmt: skip
+
+
+def _page_goldens() -> list[Golden]:
+    """The Packs page's worlds (GR5a1)."""
+    kinds = Ask(path=_pack_path("kinds"))
+    return [
+        *(Golden("me", reader, [Ask(path="/v1/me/rights")]) for reader in READERS),
+        Golden("list", "official-editor", [_list()]),
+        Golden("list", "secret-editor", [_list()]),
+        Golden("list", "reports-reader", [_list()]),
+        Golden("list", "outsider", [_list()]),
+        Golden("empty", "official-editor", [_list(QUIET_CASE)]),
+        Golden("create", "official-editor", [
+            _list(),
+            Ask(path=f"/v1/investigations/{CASE}/packs", method="POST", json={"title": "Harbour review"}),
+            Ask(path=_pack_path("create")),
+            _list(),
+        ]),
+        Golden("create", "official-viewer", [_list(), Ask(path=f"/v1/investigations/{CASE}/packs", method="POST", json={"title": "Harbour review"})]),
+        Golden("kinds", "official-editor", [kinds]),
+        Golden("kinds", "secret-editor", [kinds]),
+        Golden("kinds", "reports-reader", [kinds]),
+        Golden("other-case", "official-editor", [Ask(path=f"/v1/investigations/{OTHER_CASE}/packs/{PACKS['kinds']}")]),
     ]  # fmt: skip
 
 
@@ -182,6 +231,59 @@ def _note(item_id: str, text: str, classification: str = "OFFICIAL", *, minute: 
                           added_at=_ADDED.replace(minute=minute), handlings=handlings, note=text)  # fmt: skip
 
 
+_NOW = datetime(2026, 11, 2, 10, 0, tzinfo=UTC)
+#: The graph's nodes in the kinds world, each with the clearance it needs.
+NODES: dict[str, tuple[str, str, str]] = {
+    "n-harbour-master": ("Person", "Robin Quay", "OFFICIAL"),
+    "n-ferry-company": ("Organisation", "Estuary Ferries Ltd", "OFFICIAL"),
+}
+KINDS_ALERT = "alert-kinds-1"
+
+
+def _entity_item(item_id: str, node_id: str, caption: str, *, minute: int) -> Any:
+    from schemas.packs import EntitySnapshot
+    from services.api.packs import StoredPackItem, marking_of
+
+    entity_type, name, needs = NODES[node_id]
+    handlings = [_handling(needs)]
+    return StoredPackItem(id=item_id, kind="entity", marking=marking_of(handlings, _scheme()), added_by="someone-synthetic",
+                          added_at=_ADDED.replace(minute=minute), handlings=handlings,
+                          entity=EntitySnapshot(node_id=node_id, entity_type=entity_type, name=name, caption=caption))  # fmt: skip
+
+
+def _assessment_item(item_id: str, *, minute: int) -> Any:
+    from schemas.packs import AssessmentSnapshot
+    from services.api.packs import StoredPackItem, marking_of
+
+    handlings = [_handling()]
+    snapshot = AssessmentSnapshot(judgement_id="judgement-harbour", statement="The harbour master meets the ferry company weekly.",
+                                  probability_band="likely", supporting=["n-harbour-master"], contradicting=["n-ferry-company"],
+                                  author="someone-synthetic", created_at=_NOW)  # fmt: skip
+    return StoredPackItem(id=item_id, kind="assessment", marking=marking_of(handlings, _scheme()), added_by="someone-synthetic",
+                          added_at=_ADDED.replace(minute=minute), handlings=handlings, assessment=snapshot)  # fmt: skip
+
+
+def _alert_item(item_id: str, *, minute: int) -> Any:
+    from schemas.domain import Interval
+    from schemas.packs import AlertEntitySnapshot, AlertLinkSnapshot, AlertSnapshot, AlertTransactionSnapshot
+    from services.api.packs import StoredPackItem, marking_of
+
+    handlings = [_handling()]
+    snapshot = AlertSnapshot(
+        alert_id=KINDS_ALERT, kind="typology", severity="high", typology="structuring",
+        explanation="Robin Quay received five payments just under the reporting threshold in one week.",
+        window=Interval(valid_from=datetime(2026, 10, 5, tzinfo=UTC), valid_to=datetime(2026, 10, 12, tzinfo=UTC)),
+        raised_at=datetime(2026, 10, 12, 9, 0, tzinfo=UTC),
+        entities=[AlertEntitySnapshot(node_id="n-harbour-master", entity_type="Person", name="Robin Quay")],
+        links=[AlertLinkSnapshot(edge_id="e-paid-1", type="PAID", source_name="Estuary Ferries Ltd", target_name="Robin Quay")],
+        transactions=[AlertTransactionSnapshot(occurred_at=datetime(2026, 10, 6, 14, 0, tzinfo=UTC), amount=9800.0,
+                                               source_name="Estuary Ferries Ltd", target_name="Robin Quay")],
+        status="open", match="inferred", node_ids=["n-harbour-master"],
+    )  # fmt: skip
+    return StoredPackItem(id=item_id, kind="alert", marking=marking_of(handlings, _scheme()), added_by="someone-synthetic",
+                          added_at=_ADDED.replace(minute=minute), handlings=handlings, alert=snapshot)  # fmt: skip
+
+
 def _items_of(world: str) -> list[Any]:
     p = f"item-{world}-"
     harbour = _trend(f"{p}harbour", "Harbour meetings", [("2026-10-05", 3), ("2026-10-19", 5)], minute=1)
@@ -191,6 +293,15 @@ def _items_of(world: str) -> list[Any]:
                 _trend(f"{p}toll", "Toll payments", [("2026-10-12", 4)], minute=4), _note(f"{p}note-b", "Checked twice.", minute=5)]  # fmt: skip
     if world == "withheld":
         return [harbour, _note(SECRET_NOTE, "A note only a SECRET reader may see.", "SECRET", minute=3), ferry]
+    if world == "kinds":
+        return [
+            _note(f"{p}note", "Seen from the quay on the Tuesday.", minute=1),
+            _alert_item(f"{p}alert", minute=2),
+            _note(KINDS_SECRET_NOTE, "A note only a SECRET reader may see.", "SECRET", minute=3),
+            _trend(f"{p}harbour", "Harbour meetings", [("2026-10-05", 3), ("2026-10-19", 5)], minute=4),
+            _entity_item(f"{p}entity", "n-ferry-company", "The ferry company the payments came from.", minute=5),
+            _assessment_item(f"{p}assessment", minute=6),
+        ]
     return [harbour, ferry]
 
 
@@ -201,6 +312,15 @@ class Pack:
     items: list[Any]
     updated_at: datetime = _CREATED
     versions: list[Any] = field(default_factory=list)
+    created_at: datetime = _CREATED
+
+
+@dataclass
+class Made:
+    """Where each pack lives: its case, and when it was made (the list's order)."""
+
+    case: str
+    created_at: datetime
 
 
 class MemoryPacks:
@@ -208,9 +328,12 @@ class MemoryPacks:
     and the order is the real `packs.reorder_visible` over the reader's own items (the real store's `FOR UPDATE` read and
     its pure order). `race` is a world event that lands at the store's own read, once."""
 
-    def __init__(self, packs: dict[str, Pack]) -> None:
+    def __init__(self, packs: dict[str, Pack], cases: dict[str, str] | None = None) -> None:
         self.packs = packs
         self.race: Any = None
+        #: Each pack's case (all `CASE`'s unless named).
+        self.cases = cases or {}
+        self.made = 0
 
     def _visible(self, items: Sequence[Any], reader: Principal) -> list[Any]:
         from services.api.packs import item_visible
@@ -220,11 +343,33 @@ class MemoryPacks:
     async def get(self, case_id: str, pack_id: str) -> Any:
         from schemas.packs import ReportPack
 
-        pack = self.packs.get(pack_id) if case_id == CASE else None
-        if pack is None:
+        pack = self.packs.get(pack_id)
+        if pack is None or self.cases.get(pack_id, CASE) != case_id:
             return None
-        return ReportPack(id=pack.id, investigation_id=CASE, title=pack.title, created_by="someone-synthetic",
-                          created_at=_CREATED, updated_at=pack.updated_at, versions=[v.summary() for v in pack.versions])  # fmt: skip
+        return self._report(pack)
+
+    def _report(self, pack: Pack) -> Any:
+        from schemas.packs import ReportPack
+
+        return ReportPack(id=pack.id, investigation_id=self.cases.get(pack.id, CASE), title=pack.title, created_by="someone-synthetic",
+                          created_at=pack.created_at, updated_at=pack.updated_at, versions=[v.summary() for v in pack.versions])  # fmt: skip
+
+    async def list_for_case(self, case_id: str) -> list[Any]:
+        """The case's packs in the order they were made, as the real store's `ORDER BY created_at`."""
+        mine = [p for p in self.packs.values() if self.cases.get(p.id, CASE) == case_id]
+        return [self._report(p) for p in sorted(mine, key=lambda p: p.created_at)]
+
+    async def create(self, case_id: str, title: str, by: Principal) -> Any:
+        from services.api import packs
+
+        now = datetime.now(UTC)
+        pack = Pack(packs.new_id(), title, [], updated_at=now, created_at=now)
+        self.packs[pack.id] = pack
+        self.cases[pack.id] = case_id
+        return self._report(pack)
+
+    async def versions(self, pack_id: str) -> list[Any]:
+        return [v.summary() for v in self.packs[pack_id].versions]
 
     async def readable_items(self, pack_id: str, reader: Principal, scheme: Any) -> tuple[list[Any], bool]:
         items = self.packs[pack_id].items
@@ -258,7 +403,7 @@ def _world(world: str) -> MemoryPacks:
     from services.api.packs import PackVersion
 
     packs: dict[str, Pack] = {}
-    if world in PACKS and world != "missing":
+    if world in ("order", "withheld", "changed", "race", "viewer", "published"):
         pack = Pack(PACKS[world], f"Estuary movements ({world})", _items_of(world))
         if world == "published":
             pack.versions.append(PackVersion(pack_id=pack.id, version=1, published_at=datetime(2026, 11, 3, 15, 0, tzinfo=UTC),
@@ -267,6 +412,12 @@ def _world(world: str) -> MemoryPacks:
     if world == "missing":
         # The outsider's and the missing pack's world: the order pack is there, and the missing one is not.
         packs[PACKS["order"]] = Pack(PACKS["order"], "Estuary movements (order)", _items_of("order"))
+    if world in ("list", "create"):
+        packs[PACKS["order"]] = Pack(PACKS["order"], "Estuary movements", _items_of("order"), created_at=datetime(2026, 11, 1, 9, 0, tzinfo=UTC))
+        packs[PACKS["kinds"]] = Pack(PACKS["kinds"], "Quayside review", _items_of("kinds"), created_at=datetime(2026, 11, 2, 9, 0, tzinfo=UTC),
+                                     updated_at=datetime(2026, 11, 4, 16, 30, tzinfo=UTC))  # fmt: skip
+    if world in ("kinds", "other-case"):
+        packs[PACKS["kinds"]] = Pack(PACKS["kinds"], "Quayside review", _items_of("kinds"))
     return MemoryPacks(packs)
 
 
@@ -290,7 +441,7 @@ class Cases:
     async def get_authorized(self, investigation_id: str, principal: Principal, *, need: Any) -> Any:
         from services.api.investigations import AccessLevel, InsufficientAccessError, Investigation, InvestigationNotFoundError
 
-        level = self.reader.level if investigation_id == CASE and principal.id == self.reader.principal.id else None
+        level = self.reader.level if investigation_id in (CASE, QUIET_CASE) and principal.id == self.reader.principal.id else None
         if level is None:
             raise InvestigationNotFoundError(investigation_id)
         if need.rank > AccessLevel(level).rank:
@@ -301,7 +452,7 @@ class Cases:
     async def effective_level(self, investigation_id: str, principal: Principal) -> Any:
         from services.api.investigations import AccessLevel
 
-        return AccessLevel(self.reader.level) if self.reader.level and investigation_id == CASE else None
+        return AccessLevel(self.reader.level) if self.reader.level and investigation_id in (CASE, QUIET_CASE) else None
 
 
 class Names:
@@ -320,19 +471,60 @@ class Audit:
 
 
 class NothingCited:
-    """The graph and the analytics: no item of these worlds cites a node, a link or an event, so every batch is empty."""
+    """The graph and the analytics. The graph holds `NODES`, each answered only to a reader whose clearance covers it (the scheme's own
+    rule, as the real adapter hides a node); no item cites a link the graph is asked for or an event, so those batches are empty."""
+
+    def _node(self, node_id: str, principal: Any) -> Any:
+        from schemas.domain import AuditStub, Node, Provenance, SourceRef
+        from services.api.packs import item_visible
+
+        if node_id not in NODES:
+            return None
+        entity_type, name, needs = NODES[node_id]
+        handling = _handling(needs)
+        if not item_visible([handling], principal, _scheme()):
+            return None
+        return Node(id=node_id, type=entity_type, properties={"name": name}, handling=handling,
+                    provenance=Provenance(state="asserted", first_seen=_NOW, sources=[SourceRef(document_id="d1", locator="p1", excerpt_hash="h")]),
+                    audit=AuditStub(created_at=_NOW, created_by="someone-synthetic", revision=1))  # fmt: skip
 
     async def get_nodes(self, ids: Any, principal: Any, **kwargs: Any) -> list[Any]:
-        return []
+        return [n for n in (self._node(i, principal) for i in ids) if n is not None]
 
     async def get_edges(self, ids: Any, principal: Any, **kwargs: Any) -> list[Any]:
         return []
 
     async def get_node(self, node_id: str, principal: Any, **kwargs: Any) -> Any:
+        return self._node(node_id, principal)
+
+    async def list_events(self, *args: Any, **kwargs: Any) -> Any:
+        from types import SimpleNamespace
+
+        return SimpleNamespace(events=[])
+
+
+class WorldAlerts:
+    """The alert store's journal and the two reads a pack's alert item asks (`cited_by_ids`, `routed_readable`): the kinds world's one
+    alert, citing the harbour master alone, with no link or event the evidence check reads, and routed to no team."""
+
+    def __init__(self) -> None:
+        from tests.services.api.repoint_journal_fakes import Journal
+
+        self.journal = Journal()
+
+    async def settle_pending(self, graph: Any, *, now: Any = None) -> None:
         return None
 
-    async def list_events(self, *args: Any, **kwargs: Any) -> list[Any]:
-        return []
+    async def cited_by_ids(self, alert_ids: Any) -> dict[str, Any]:
+        from schemas.domain import Alert, AlertMode
+
+        alert = Alert(id=KINDS_ALERT, rule_id="typology:structuring", owner_id="raiser", mode=AlertMode.FULL,
+                      created_at=datetime(2026, 10, 12, 9, 0, tzinfo=UTC), typology="structuring",
+                      referent_node_ids=["n-harbour-master"])  # fmt: skip
+        return {KINDS_ALERT: alert} if KINDS_ALERT in alert_ids else {}
+
+    async def routed_readable(self, alert_ids: Any, principal: Any) -> set[str]:
+        return set(alert_ids)
 
 
 # ------------------------------------------------------------------------------------------------ the run
@@ -375,13 +567,16 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         get_principal_names,
     )
 
-    from tests.services.api.repoint_journal_fakes import Journal
+    from services.api import packs
 
     scheme = _scheme()
     out: dict[str, Any] = {}
     for golden in chosen:
         reader = READERS[golden.reader]
         store, audit, nothing = _world(golden.world), Audit(), NothingCited()
+        # The real store's ids are random: each world's makes are numbered from one, so a golden is the same bytes alone or in a run.
+        made = iter(f"pack-made-{n}" for n in range(1, 100))
+        monkeypatch.setattr(packs, "new_id", lambda made=made: next(made))
         # Each stand-in is handed over by a function of no parameter: FastAPI reads a parameter's default as a query
         # parameter's and copies it for each request, which would give every request a fresh copy of the world.
         app.dependency_overrides.update({
@@ -393,7 +588,7 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
             get_handling_scheme: _giving(scheme),
             get_audit: _giving(audit),
             get_principal_names: Names,
-            get_alerts_store: Journal,
+            get_alerts_store: WorldAlerts,
         })  # fmt: skip
         client = TestClient(app)
         answers = []
