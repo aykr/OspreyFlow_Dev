@@ -67,7 +67,7 @@ WALK = PAGES / "test" / "govuk" / "pipelineDrawerWalk.ts"
 
 ID = re.compile(r"^PD\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|'|`)(PD\d+): """)
-PY_TITLE = re.compile(r"^def test_(pd\d+)_", re.M)
+PY_TITLE = re.compile(r"^def test_(pd\d+)_", re.MULTILINE)
 
 #: Each behaviour, by id, with the test that proves it.
 BRIEF: dict[str, tuple[str, str]] = {
@@ -249,8 +249,8 @@ def cited(cell: str) -> list[tuple[str, list[str]]]:
 
 def without_comments(name: str, body: str) -> str:
     if name.endswith(".njk"):
-        return re.sub(r"\{#.*?#\}", "", body, flags=re.S)
-    body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+        return re.sub(r"\{#.*?#\}", "", body, flags=re.DOTALL)
+    body = re.sub(r"/\*.*?\*/", "", body, flags=re.DOTALL)
     return "\n".join(line for line in body.splitlines() if not line.lstrip().startswith("//"))
 
 
@@ -336,7 +336,7 @@ def spec_09_problems(data: dict[str, Any]) -> list[str]:
     section = section_of(data["spec_09"], SPEC_09_HEADING, ("\n## ", "\n### "))
     if not section:
         return ["spec/09 has no section 1.5 on the pipeline editor"]
-    items = [norm(m) for m in re.findall(r"^\d+\. .*?(?=^\d+\. |^\*\*|\Z)", section, re.M | re.S)]
+    items = [norm(m) for m in re.findall(r"^\d+\. .*?(?=^\d+\. |^\*\*|\Z)", section, re.MULTILINE | re.DOTALL)]
     found: list[str] = []
     if len(items) != len(EDITOR_ITEMS):
         found.append(f"section 1.5 has {len(items)} items of the editor, not {len(EDITOR_ITEMS)}")
@@ -346,7 +346,7 @@ def spec_09_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"section 1.5 leaves out the owner's item {words!r}")
             continue
         for part in parts:
-            if not re.search(rf"\b(?:as built|to be built by)\b[^.]*?\b{part}\b|\({part}\)", item, re.I):
+            if not re.search(rf"\b(?:as built|to be built by)\b[^.]*?\b{part}\b|\({part}\)", item, re.IGNORECASE):
                 found.append(f"section 1.5's item {words!r} does not name the part {part} as building it")
     if "the owner's word of 29 November 2026" not in norm(section):
         found.append("section 1.5 does not say whose description it is")
@@ -391,7 +391,7 @@ def word_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"the note on {word!r} does not say why")
     # A literal with no space is a code's name (a route's segment, a key), never words a person reads.
     for literal in (x for x in said if " " in x):
-        if re.search(r"\brecipe", literal, re.I):
+        if re.search(r"\brecipe", literal, re.IGNORECASE):
             found.append(f"the drawer's words say 'recipe': {literal!r}")
         if re.search(r"\bYAML\b", literal):
             found.append(f"the drawer's words say 'YAML': {literal!r}")

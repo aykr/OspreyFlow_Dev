@@ -153,12 +153,14 @@ def case_titles(body: str) -> set[str]:
 
 
 def without_comments(body: str) -> str:
-    body = re.sub(r"/\*.*?\*/|\{#.*?#\}", "", body, flags=re.S)
+    body = re.sub(r"/\*.*?\*/|\{#.*?#\}", "", body, flags=re.DOTALL)
     return "\n".join(line for line in body.splitlines() if not line.lstrip().startswith("//"))
 
 
 def registry_adapters() -> list[str]:
-    from packages.knowledge_adapters.derive import text_adapters  # the registry the Conduit's gate reads
+    from packages.knowledge_adapters.derive import (
+        text_adapters,  # the registry the Conduit's gate reads
+    )
 
     return sorted(text_adapters())
 

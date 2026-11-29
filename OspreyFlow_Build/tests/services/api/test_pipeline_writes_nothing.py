@@ -20,9 +20,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from schemas.ingest import RowTemplate
 from services.api.app import app, get_principal, get_recipes_repo_root
 
-from schemas.ingest import RowTemplate
 from tests.services.api.test_studio_recipe_routes import SOURCE_APPROVER, _ready_draft
 from tests.services.api.test_studio_verify_routes import (  # noqa: F401  (fixtures)
     _create_only_row_template,
