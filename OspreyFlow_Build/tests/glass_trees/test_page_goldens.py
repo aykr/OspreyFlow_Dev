@@ -870,7 +870,8 @@ def test_the_strength_goldens_are_what_the_routes_answer_now() -> None:
 def strength_problems(answers: dict[str, str]) -> list[str]:
     found: list[str] = []
     viewer = json.loads(answers["strength.strength-viewer.json"])["answers"]
-    if viewer[0]["body"]["can_override"] is not False or viewer[1]["status"] != 403:
+    put = next(a for a in viewer if a["method"] == "PUT")
+    if viewer[0]["body"]["can_override"] is not False or put["status"] != 403:
         found.append("a Viewer may override the case's strength")
     refused = [a for a in json.loads(answers["refused.strength-author-2.json"])["answers"] if a["method"] == "PUT"]
     if not refused or refused[0]["status"] != 422 or refused[0]["body"].get("error") != "influencer_refused":
@@ -890,3 +891,39 @@ def test_the_strength_check_fails_for_an_ontology_check_taken_away(monkeypatch: 
     monkeypatch.setattr(app_module, "check_influencers", lambda influencers, ontology: None)
     planted = page_goldens.compute(STRENGTH, only={"strength.strength-viewer.json", "refused.strength-author-2.json"})
     assert any("undeclared link type is let in" in p for p in strength_problems(planted))
+
+
+
+# ------------------------------------------------------------------------------------------------ the installation set (slice RM4b1)
+#
+# * the proposer's own approval taken, or a version no longer waiting decided (ADR-139 decision 3) -> `test_the_set_decisions_refuse_as_they_must`
+#   (red at its real call site: the store's own-version check, `strength_routes` `MemoryInfluencers.approve`)
+
+
+def set_problems(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+    own = [a for a in json.loads(answers["set.set-manager.json"])["answers"] if a["method"] == "POST"]
+    if not own or own[0]["status"] != 403 or "own_change" not in json.dumps(own[0]["body"]):
+        found.append("the proposer approves their own version")
+    stale = [a for a in json.loads(answers["set.set-checker-3.json"])["answers"] if a["method"] == "POST"]
+    if not stale or stale[0]["status"] != 409:
+        found.append("a version no longer waiting is decided")
+    return found
+
+
+def test_the_set_decisions_refuse_as_they_must() -> None:
+    assert set_problems(page_goldens.on_disk(STRENGTH)) == []
+
+
+def test_the_set_check_fails_for_a_store_that_lets_the_proposer_approve(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the store's own-version check removed, where the route reaches it: the proposer named someone else."""
+    real = strength_routes._store
+
+    def forgetful(with_installation: bool) -> Any:
+        store = real(with_installation)
+        store.versions = [v.model_copy(update={"proposed_by": "someone-else"}) for v in store.versions]
+        return store
+
+    monkeypatch.setattr(strength_routes, "_store", forgetful)
+    planted = {**page_goldens.on_disk(STRENGTH), **page_goldens.compute(STRENGTH, only={"set.set-manager.json"})}
+    assert any("approves their own version" in p for p in set_problems(planted))

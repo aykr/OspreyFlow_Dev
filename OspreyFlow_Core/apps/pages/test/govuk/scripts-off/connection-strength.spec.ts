@@ -26,10 +26,27 @@ test.describe("connection strength with scripts switched off", () => {
       await page.goto(`${service.base}/connection-strength?case=case-strength`);
       await expect(page.locator("table.strength__table tbody tr")).toHaveCount(3);
       await page.getByLabel("Paid in cash", { exact: true }).check();
-      await page.getByLabel("Why, in words").fill("Cash payments mislead in this case");
+      await page.getByLabel("Why, in words", { exact: true }).fill("Cash payments mislead in this case");
       await page.getByRole("button", { name: "Change" }).press("Enter");
       await expect(page.getByText("This case's influencers are saved.")).toBeVisible();
       await expect(page.locator("table.strength__table tbody tr")).toHaveCount(2);
+      expect(conduit.misses).toEqual([]);
+    } finally {
+      await service.stop();
+      await conduit.stop();
+    }
+  });
+
+  test("CNO2: a waiting version sent back with words as a plain form (RM4b1)", async ({ page }) => {
+    const routes = ["strength-routes"];
+    const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r, n) => [r, `tok-set-off-${n}-${r}`])));
+    const service = await startQueueService(assets, conduit.url, conduit.tokens["set-checker-2"] as string);
+    try {
+      await page.goto(`${service.base}/session/sign-in`);
+      await page.goto(`${service.base}/connection-strength?case=case-strength`);
+      await page.locator("#send-back-3").fill("Too strong a boost for cash in every case");
+      await page.getByRole("button", { name: /^Send it back version 3/ }).press("Enter");
+      await expect(page.getByText("Sent back, with your words. The set in force is unchanged.")).toBeVisible();
       expect(conduit.misses).toEqual([]);
     } finally {
       await service.stop();

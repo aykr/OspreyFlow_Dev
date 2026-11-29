@@ -47,7 +47,7 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "connection-strength.test.ts"
-PART_TESTS: list[tuple[int, Path]] = []
+PART_TESTS: list[tuple[int, Path]] = [(11, PAGES / "test" / "govuk" / "connection-strength-set.test.ts")]
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "connection-strength.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "connection-strength.spec.ts"
 PAGE_MODULE = PAGES / "server" / "strength.ts"
@@ -61,7 +61,7 @@ PAGE_TEST_NAME = "connection-strength.test.ts"
 PATH = "/connection-strength"
 ROW = "connection-strength"
 #: The rows of each part, in order: RM2a1's, then each later part's after them.
-EXPECTED_IDS = [f"CN{n}" for n in range(1, 11)]
+EXPECTED_IDS = [f"CN{n}" for n in range(1, 22)]
 ROW_NAME = "Connection strength: the influencers in force, a case's override and the installation's set"
 ROW_SLICE = "RM1"
 #: The types the census walks.
