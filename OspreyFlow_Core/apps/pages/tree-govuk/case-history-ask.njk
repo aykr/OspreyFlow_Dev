@@ -15,6 +15,16 @@
 <p role="alert">{{ view.text }}</p>
 <p><a href="{{ view.toHistory }}">{{ words.backToHistory }}</a></p>
 <p><a href="{{ view.toGraph }}">{{ words.backToGraph }}</a></p>
+{% elif view.kind == "too-large" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ view.says }}</p>
+<h2>{{ view.whatYouCanDo }}</h2>
+<ul>
+{% for option in view.options %}<li>{{ option }}</li>
+{% endfor %}</ul>
+<p>{{ view.noPageYet }}</p>
+<p><a href="{{ view.toGraph }}">{{ words.backToGraph }}</a></p>
+<p><a href="{{ view.toHistory }}">{{ words.backToHistory }}</a></p>
 {% else %}
 <h1>{{ title }}</h1>
 <p role="alert">{{ words.failed }}</p>

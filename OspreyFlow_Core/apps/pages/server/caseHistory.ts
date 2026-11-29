@@ -23,7 +23,9 @@
  *  - a 401 from any call: the Studio's words, to sign in again (a 401);
  *  - the Conduit failing, not answering, or answering what the page cannot read (the strict readers, `views/caseHistoryWords.ts`), or a
  *    list that does not hold the case: could not be read (a 502), never an empty history (rule 2); a restore that fails or is not
- *    answered: the graph could not be restored (a 502), with the way to the graph.
+ *    answered: the graph could not be restored (a 502), with the way to the graph;
+ *  - a restore past the working-set cap: the route's typed `409 limit_exceeded` (it writes nothing), said with its figures and its three
+ *    options in words (a 409), never the 404 page (rule 2); a body the strict reader refuses: could not be restored (a 502).
  * The case page's History part (GR1e, `cases.ts`) holds no control and is unchanged (CS25); this page is reached from the live graph's
  * *History and restore* link (`liveGraph.ts`). GET and POST only; the GOV.UK tree's alone. Its id is the `case-history` row's, whose
  * route stays empty until I8.
@@ -36,7 +38,7 @@ import { conduitFor, v1 } from "./conduit.js";
 import type { Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { HISTORY_WORDS, REFUSAL_WORDS, graphHref, historyHref, refusalOf, restoresIn, rowsOf, stepsOf } from "./views/caseHistoryWords.js";
+import { HISTORY_WORDS, REFUSAL_WORDS, graphHref, historyHref, refusalOf, restoreLimitOf, restoresIn, rowsOf, stepsOf } from "./views/caseHistoryWords.js";
 import type { RestoreRefusal } from "./views/caseHistoryWords.js";
 import { caseHref, investigationOf } from "./views/casesWords.js";
 import { refusalWords } from "./views/studioWords.js";
@@ -158,6 +160,14 @@ async function historyPost(req: Request, res: Response): Promise<void> {
   if (reply.status === 401) return ended(res);
   if (reply.status >= 200 && reply.status < 300) {
     res.redirect(303, graphHref(caseId));
+    return;
+  }
+  // Past the working-set cap the route refuses with its typed `limit_exceeded` and writes nothing (rule 2): said with its figures and its
+  // three options, never a 404 and never a restore done.
+  if (reply.status === 409 && typeof reply.json === "object" && reply.json !== null && (reply.json as Record<string, unknown>)["error"] === "limit_exceeded") {
+    const limit = restoreLimitOf(reply.json);
+    if (limit === undefined) return failed();
+    res.status(409).render(ASK, { title: HISTORY_WORDS.tooLargeTitle, words: HISTORY_WORDS, view: { kind: "too-large", ...limit, toGraph: graphHref(caseId), toHistory: historyHref(caseId) } });
     return;
   }
   if (!refused(reply)) return failed();

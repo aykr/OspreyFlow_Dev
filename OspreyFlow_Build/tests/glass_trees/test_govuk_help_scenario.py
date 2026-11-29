@@ -87,7 +87,7 @@ SPLIT_ROWS = {
     "reports-figures": "Reports: Reports and Figures views, trends, packs, published and data feeds",
     "reports-dashboards": "Reports: embedded dashboards and the alert monitoring board",
 }
-EXPECTED_FUNCTIONS = 53  # GG2f2: working-set-batch and working-set-add
+EXPECTED_FUNCTIONS = 54  # GG2f2: working-set-batch and working-set-add; GR1e2: case-history
 
 
 def read(path: Path) -> str:
@@ -411,7 +411,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("reports not split", _row("functions", "reports-figures", id="reports"), function_problems, "owner ruled it split"),
     ("the dashboards row given a slice", _row("functions", "reports-dashboards", slice="GR3"), function_problems, "must be later"),
     ("the page's path listed twice", lambda d: d["routes"].append("/help"), route_problems, "not once"),
-    ("a row routed with the list left short", _row("functions", "top-bar-home", route="/"), route_problems, "not just /help"),
+    ("a row routed with the list left short", _row("functions", "top-bar-home", route="/"), route_problems, "not just /cases, /help"),
     ("no register row", _drop("register", "govuk-frontend"), register_problems, "not one"),
     ("a licence that is not MIT", _register_row(licence="GPL-3.0-only"), register_problems, "not MIT"),
     ("the identity condition left out of the row", _register_row(note="A package.", ships="Not shipped."), register_problems, "does not say"),

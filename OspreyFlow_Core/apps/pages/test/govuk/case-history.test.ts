@@ -352,6 +352,24 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
       expect(mainText(res.text)).toContain(HISTORY_WORDS.failed);
       expect(mainOf(res.text)).toContain(`href="/cases/graph?case=${EDITED}"`);
     }
+    // A restore past the working-set cap: the route's typed refusal (rule 2), with its figures and its three options, never the 404 page.
+    const limit = { error: "limit_exceeded", cap_kind: "nodes", cap: 500, would_be: 1240, options: ["save_as_view", "filter", "promote_to_batch"] };
+    const over = await world({ restore_answer: { status: 409, body: limit } });
+    const capped = await postAs(over, restoring(EDITED, "h-seed"));
+    expect(capped.status).toBe(409);
+    expect(mainText(capped.text)).toContain(HISTORY_WORDS.tooLarge(1240, "nodes", 500));
+    expect(mainText(capped.text)).toContain("Run it on the server as a batch job");
+    expect(mainText(capped.text)).not.toContain("limit_exceeded");
+    const unknownPage = await getAs(over, NOWHERE);
+    expect(refusalProblems(capped, unknownPage)).not.toEqual([]);
+    // A cap refusal the strict reader cannot read (an option missing) is could not be restored, never drawn in part.
+    const odd = await world({ restore_answer: { status: 409, body: { ...limit, options: ["filter"] } } });
+    const oddRes = await postAs(odd, restoring(EDITED, "h-seed"));
+    expect(oddRes.status).toBe(502);
+    expect(mainText(oddRes.text)).toContain(HISTORY_WORDS.failed);
+    // Planted: the cap's refusal read as any other 409 (the 404 page), which says nothing of it.
+    expect(refusalProblems({ status: 404, text: unknownPage.text }, unknownPage)).toEqual([]);
+    expect(mainText(unknownPage.text)).not.toContain(HISTORY_WORDS.tooLarge(1240, "nodes", 500));
     // The Conduit not there at all.
     const gone = await world({ conduitUrl: "http://127.0.0.1:9" });
     expect((await getAs(gone, listOf(EDITED))).status).toBe(502);

@@ -11,6 +11,7 @@
  * only: the route refuses all the same. A step's id is only an address's or a form's value, never words (rule 7).
  */
 import { HISTORY_LABELS, LEVELS, utcStampOf } from "./casesWords.js";
+import { SAVED_VIEW_WORDS, limitView } from "./savedViewWords.js";
 
 export const HISTORY_WORDS = {
   title: (name: string): string => `History of ${name}`,
@@ -33,6 +34,10 @@ export const HISTORY_WORDS = {
   refusedTitle: "This step cannot be restored",
   unreadable: "The case's history could not be read.",
   failed: "The graph could not be restored.",
+  tooLargeTitle: "This step is too large to restore",
+  // The route's typed refusal past the working-set cap (rule 2), read by the saved view page's strict reader: the restorer's own count.
+  tooLarge: (wouldBe: number, kind: string, cap: number): string =>
+    `Too many for the canvas: ${wouldBe.toLocaleString("en-GB")} ${kind} against a limit of ${cap.toLocaleString("en-GB")}. Nothing was restored, and the graph has not changed.`,
   toGraph: "Go to the case's graph",
   backToGraph: "Back to the case's graph",
   backToHistory: "Back to the history",
@@ -137,3 +142,15 @@ export const REFUSAL_WORDS: Record<Exclude<RestoreRefusal, "not-found">, { statu
   "not-restorable": { status: 409, text: HISTORY_WORDS.notRestorable },
   "not-in-history": { status: 404, text: HISTORY_WORDS.notInHistory },
 };
+
+/**
+ * The restore's `409 limit_exceeded` (the working-set cap, checked before anything is written: `WorkingSetService.restore`), read by the
+ * saved view page's strict reader (`limitView`), so a body that is not the route's is not drawn from; said with its figures and its three
+ * options in words. `undefined` when the body is not one.
+ */
+export function restoreLimitOf(body: unknown): { says: string; whatYouCanDo: string; options: string[]; noPageYet: string } | undefined {
+  const limit = limitView(body);
+  if (limit === undefined || !isObject(body)) return undefined;
+  const kind = SAVED_VIEW_WORDS.kinds[body["cap_kind"] as keyof typeof SAVED_VIEW_WORDS.kinds];
+  return { says: HISTORY_WORDS.tooLarge(body["would_be"] as number, kind, body["cap"] as number), whatYouCanDo: SAVED_VIEW_WORDS.whatYouCanDo, options: limit.options, noPageYet: SAVED_VIEW_WORDS.noPageYet };
+}
