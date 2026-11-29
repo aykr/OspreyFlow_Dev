@@ -172,10 +172,14 @@ describe("published packs (the govuk tree)", () => {
       ["official-editor", one("pack-pub-read", "case-moorland")],
       ["official-editor", one("pack-never-published")],
     ] as [GoldenReader, string][]) {
-      const res = await (await visit(reader)).get(path);
+      const v = await visit(reader);
+      const res = await v.get(path);
       expect(res.status, `${reader} ${path}`).toBe(404);
       for (const leak of ["right_required", "read_reports", "no publication", "investigation_not_found"]) expect(res.text).not.toContain(leak);
       pages.push(words(res.text));
+      // Catch-up, 29 November 2026: the unknown path's page byte for byte (but for the session's token and the nonce), not only words.
+      const sameFor = (html: string): string => html.split(v.csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
+      expect(sameFor(res.text), `${reader} ${path}`).toBe(sameFor((await v.get("/nothing-is-served-here")).text));
     }
     expect(new Set(pages).size).toBe(1);
     expect(pages[0]).toContain(NOT_FOUND.message);
@@ -183,9 +187,13 @@ describe("published packs (the govuk tree)", () => {
 
   it("PB6: access control, the list: a reader without the right, or no level, gets the unknown path's page", async () => {
     for (const reader of ["no-right", "outsider"] as GoldenReader[]) {
-      const res = await (await visit(reader)).get(list());
+      const v = await visit(reader);
+      const res = await v.get(list());
       expect(res.status).toBe(404);
       expect(words(res.text)).toContain(NOT_FOUND.message);
+      // Catch-up, 29 November 2026: the unknown path's page byte for byte (but for the session's token and the nonce), not only words.
+      const sameFor = (html: string): string => html.split(v.csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
+      expect(sameFor(res.text), reader).toBe(sameFor((await v.get("/nothing-is-served-here")).text));
     }
   });
 
