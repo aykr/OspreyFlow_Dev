@@ -21620,12 +21620,15 @@ def approver_ids(
 async def admin_dataset_authors_route(
     dataset_id: str,
     request: Request,
+    principal: PrincipalDep,
     datasets: DatasetsDep,
     investigations: InvestigationsDep,
 ) -> AdminDatasetAuthors:
     """ADR-145 Amendment 4 decision 3: a dataset's Authors, its home case's Authors, by account and
-    name, each marked when they may approve a promotion. Nothing of the home case's contents."""
-    await _admin_dataset_of(datasets, dataset_id)
+    name, each marked when they may approve a promotion. Nothing of the home case's contents. Only
+    for an administrator of the dataset's own unit; another unit's dataset is "no such dataset"
+    (SE4c round 2, rule 3), and nothing is read before that."""
+    await _admin_dataset_of_own_unit(datasets, dataset_id, principal)
     home = await datasets.home_case_of(dataset_id)
     if home is None:
         return AdminDatasetAuthors(dataset_id=dataset_id, has_home_case=False)
@@ -21688,7 +21691,9 @@ async def change_dataset_owners_route(
 
     # One transaction: the grants, their history and the audit entry commit or fail together.
     await investigations.replace_authors(home.investigation_id, owners, by=principal, audit=audited)
-    return await admin_dataset_authors_route(dataset_id, request, datasets, investigations)
+    return await admin_dataset_authors_route(
+        dataset_id, request, principal, datasets, investigations
+    )
 
 
 async def _linked_cases(
