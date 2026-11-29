@@ -63,6 +63,8 @@ export const VIEWS_TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
   ...CONTENTS_STOPS,
+  // The brief's page, for the case's Author (slice GR1g1): the keyboard's reader is k-harbour's.
+  "a: Change the brief",
   "a: Night berths",
   "button: Share with the case: Night berths",
   "a: Delete Night berths",

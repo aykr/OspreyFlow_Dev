@@ -195,6 +195,7 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "a: Drawing boards in this case");
         await tabTo(page, "a: Settings and access");
         await tabTo(page, "a: The case's assessment");
+        await tabTo(page, "a: Change the brief");
         await tabTo(page, "a: See this case's drawing boards");
         for (const stop of ["input: Name", "input: Day", "input: Month", "input: Year", "input: Day", "input: Month", "input: Year", "button: Save the view"]) await tabTo(page, stop);
         await tabTo(page, "a: Back to your cases");

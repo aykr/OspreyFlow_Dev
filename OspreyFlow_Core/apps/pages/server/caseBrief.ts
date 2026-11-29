@@ -126,7 +126,8 @@ async function drawBrief(req: Request, res: Response, conduit: Conduit, caseId: 
   let target: RequirementRow | undefined;
   let problem = over;
   if (mode.kind !== "page") {
-    target = requirements.find((r) => r.id === mode.requirement);
+    const wanted = mode.requirement;
+    target = requirements.find((r) => r.id === wanted);
     if (target === undefined) {
       problem ??= { status: 404, problem: BRIEF_WORDS.notInBrief, field: "brief-requirements", typed: "" };
       mode = { kind: "page" };
