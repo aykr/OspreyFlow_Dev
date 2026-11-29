@@ -18,8 +18,10 @@ builder stops and reports a security finding, and builds nothing around it."* It
    - `spec/08_ACCEPTANCE_SCENARIOS.md`: scenario TL (GG3c) and scenarios GV and GW (GG2b and the spine) were inserted at
      the same place. Both are kept, TL first.
 
-   I have not run the pages or Python suites over the merged tree. The next part (GR1e2) is branched from here and runs
-   its own files over it. See GR1e2's report.
+   I did not run the pages or Python suites over the merged tree at the time. GR1e2, branched from here, did: the type check
+   failed, because the keep-both resolution of `glassShared.d.ts` lost a `/*` comment opener. The fix is cherry-picked here as
+   `37e7a506f`. GR1e2's report lists the 28 glass_trees cases and the citation check that fail on this merged tree before any of
+   its own work: they come with the two merged branches.
 3. This report and `GG3j_records/` (the probe and its output).
 
 ## The security finding
