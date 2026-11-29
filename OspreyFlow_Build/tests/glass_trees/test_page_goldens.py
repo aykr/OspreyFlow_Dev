@@ -738,3 +738,113 @@ def test_the_hotlist_check_fails_for_a_store_that_does_not_ask_the_owner(monkeyp
     planted = page_goldens.compute(alert_explain_route.ROUTE_ID, only={"alerts.secret-analyst.json"})
     path = f"/v1/investigations/case-wing/alert-queue/{alert_address_route.HOTLIST}"
     assert _answer(planted, "alerts.secret-analyst.json", path)[1]["hotlist"] is not None
+
+
+# ------------------------------------------------------------------------------------------------ the rules page's reads (slice RM2a1)
+#
+# * a rules golden that is not what its routes answer now                                       -> `test_the_rules_goldens_are_what_the_routes_answer_now`
+# * the OFFICIAL reader counted the alert, or sent the list, only the SECRET reader may see;
+#   the SECRET reader sent the OFFICIAL reader's own watches (rule 4)                            -> `test_each_rules_reader_is_sent_only_what_they_may_see`
+#   (each red at its real call site: the evidence read as one identity, `alert_queue_route.readable`; the list store ignoring the
+#   clearance, `rules_routes.Lists.subscriptions`; the watch stores answering every owner's, `rules_routes.Watches.list_authorized`)
+# * a refusal golden that is not the route's own                                                 -> `test_the_rules_refusals_are_the_routes_own`
+
+from tests.glass_trees.page_goldens import rules_routes  # noqa: E402
+
+RULES = rules_routes.ROUTE_ID
+
+
+def test_the_rules_goldens_are_what_the_routes_answer_now() -> None:
+    now, disk = page_goldens.compute(RULES), page_goldens.on_disk(RULES)
+    assert page_goldens.drift(RULES, now, disk) == [], f"the goldens have drifted: run `python -m scripts.page_goldens --write {RULES}`"
+    assert set(now) == set(disk) and len(disk) >= 6
+
+
+def rules_leaks(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+    official = json.loads(answers["rules.rules-official.json"])["answers"]
+    secret = json.loads(answers["rules.rules-secret.json"])["answers"]
+    by_id = {s["id"]: s for s in official[0]["body"]["sources"]}
+    if by_id[rules_routes.STRUCTURING]["alerts_30_days"] != 2 or rules_routes.HIDDEN in json.dumps(official):
+        found.append("the official reader is counted the alert only the secret reader may see")
+    if rules_routes.SECRET_LIST in json.dumps(official[1]["body"]):
+        found.append("the official reader is sent the list only the secret reader is cleared for")
+    if any(s["source"] == "watch" for s in secret[0]["body"]["sources"]):
+        found.append("the secret reader is sent the official reader's own watches")
+    if {s["id"]: s for s in secret[0]["body"]["sources"]}[rules_routes.STRUCTURING]["alerts_30_days"] != 3:
+        found.append("the secret reader is not counted the alert they may see")
+    if rules_routes.SECRET_LIST not in json.dumps(secret[1]["body"]):
+        found.append("the secret reader is not sent the list they are cleared for")
+    return found
+
+
+def test_each_rules_reader_is_sent_only_what_they_may_see() -> None:
+    assert rules_leaks(page_goldens.on_disk(RULES)) == []
+    assert rules_leaks(page_goldens.compute(RULES, only={"rules.rules-official.json", "rules.rules-secret.json"})) == []
+
+
+@pytest.mark.parametrize("plant", ["evidence read as one identity", "lists read without the clearance", "every owner's watches"])
+def test_the_rules_leak_check_fails_for_each_store_that_forgets_the_reader(plant: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: each stand-in's own access step removed, at the call site the route reaches."""
+    from tests.glass_trees.page_goldens import alert_queue_route
+
+    if plant == "evidence read as one identity":
+        monkeypatch.setattr(alert_queue_route, "readable", lambda element_id, reader: True)
+        expected = "counted the alert"
+    elif plant == "lists read without the clearance":
+
+        async def every_list(self: Any, *, cleared: Any) -> list[Any]:
+            return [status for _, status in rules_routes._lists()]
+
+        monkeypatch.setattr(rules_routes.Lists, "subscriptions", every_list)
+        expected = "sent the list"
+    else:
+        real = rules_routes.Watches.list_authorized
+
+        async def everyones(self: Any, principal: Any) -> list[Any]:
+            from schemas.domain import Principal
+
+            return await real(self, Principal(id="analyst-rules-official", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"]))
+
+        monkeypatch.setattr(rules_routes.Watches, "list_authorized", everyones)
+        expected = "own watches"
+    planted = page_goldens.compute(RULES, only={"rules.rules-official.json", "rules.rules-secret.json"})
+    assert any(expected in m for m in rules_leaks(planted)), rules_leaks(planted)
+
+
+def rules_refusal_problems(answers: dict[str, str]) -> list[str]:
+    sources = f"/v1/investigations/{rules_routes.CASE}/alert-sources"
+    expected = {
+        ("refused.rules-no-place.json", sources): 403,
+        ("refused.rules-no-place.json", "/v1/screening-lists"): 403,
+        ("refused.rules-no-right.json", sources): 403,
+        ("refused.rules-outsider.json", sources): 404,
+        ("refused.rules-outsider.json", f"/v1/investigations/{rules_routes.MISSING_CASE}/alert-sources"): 404,
+    }
+    found: list[str] = []
+    for (name, path), status in expected.items():
+        got = _answer(answers, name, path)
+        if got[0] != status:
+            found.append(f"{name} {path}: {got[0]} is not the route's own {status}")
+    hidden = _answer(answers, "refused.rules-outsider.json", sources)
+    missing = _answer(answers, "refused.rules-outsider.json", f"/v1/investigations/{rules_routes.MISSING_CASE}/alert-sources")
+    if hidden != missing:
+        found.append(f"a case the reader holds no level on is {hidden!r}, a case not there {missing!r}")
+    if _answer(answers, "refused.rules-no-place.json", sources)[1]["detail"]["error"] != "place_required":
+        found.append("the place's refusal is not `place_required`")
+    return found
+
+
+def test_the_rules_refusals_are_the_routes_own() -> None:
+    assert rules_refusal_problems(page_goldens.on_disk(RULES)) == []
+
+
+def test_a_rules_refusal_hand_written_is_found() -> None:
+    """Rule 15: the place's refusal hand-written as the right's (the shape a fixture that knew one 403 would leave)."""
+    disk = page_goldens.on_disk(RULES)
+    name = "refused.rules-no-place.json"
+    edited = json.loads(disk[name])
+    edited["answers"][0]["body"] = {"detail": {"error": "right_required", "right": "read_alert_queue"}}
+    planted = {**disk, name: page_goldens.render(edited)}
+    assert any("place_required" in p for p in rules_refusal_problems(planted))
+    assert any(name in p for p in page_goldens.drift(RULES, page_goldens.compute(RULES, only={name}), {name: planted[name]}))
