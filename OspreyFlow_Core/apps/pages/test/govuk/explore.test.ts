@@ -29,12 +29,15 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type * as Real from "@ospreyflow/glass-shared";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PAGES } from "../../server/pageList.js";
 import { caseView } from "../../server/views/casesWords.js";
 import { CENSUS, REQUIRED } from "../../server/views/exploreWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
+import type * as Stub from "../../server/types/glassShared.js";
+import { sharedPackageEntries } from "../../scripts/sharedEntries.mjs";
 import { request } from "../support/http.js";
 import { wireNode } from "./exploreConduit.js";
 import type { Canned, ExploreConduitOptions } from "./exploreConduit.js";
@@ -58,6 +61,20 @@ import {
 } from "./pageChecks.js";
 
 afterEach(stopAll);
+
+// The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration the Explore pages added to the
+// package's own type, both ways, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
+type Conforms<R, S> = R extends S ? true : never;
+export const EXPLORE_STUB_CONFORMS_TO_THE_PACKAGE: [
+  Conforms<typeof Real.linkTypeName, typeof Stub.linkTypeName>,
+  Conforms<typeof Stub.linkTypeName, typeof Real.linkTypeName>,
+  Conforms<typeof Real.linkCaption, typeof Stub.linkCaption>,
+  Conforms<typeof Stub.linkCaption, typeof Real.linkCaption>,
+  Conforms<Real.EventsNoun, Stub.EventsNoun>,
+  Conforms<Stub.EventsNoun, Real.EventsNoun>,
+  Conforms<Parameters<typeof Stub.eventsNoun>[0], Parameters<typeof Real.eventsNoun>[0]>,
+  Conforms<ReturnType<typeof Real.eventsNoun>, ReturnType<typeof Stub.eventsNoun>>,
+] = [true, true, true, true, true, true, true, true];
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
@@ -452,6 +469,8 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     expect(page?.trees).toEqual(["govuk"]);
     expect(page?.methods).toEqual(["GET"]);
     expect(read(PAGES_DIR, "tree-govuk", "routes.yaml")).toMatch(/^ {2}- \/cases\/explore$/m);
+    // The page's words import the shared package's label functions, so the build bundles them with the package's own source.
+    expect(sharedPackageEntries(join(PAGES_DIR, "server"))).toContain(join(PAGES_DIR, "server", "views", "exploreWords.ts"));
     const view = caseView(
       CASE,
       { id: CASE, name: "Depot deliveries", created_at: "2026-10-02T09:05:00Z", created_by: "acct", owning_unit: UNIT, domains: [], datasets: [] },
