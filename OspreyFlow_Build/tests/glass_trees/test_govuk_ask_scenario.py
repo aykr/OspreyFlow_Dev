@@ -842,6 +842,14 @@ WORKSPACE_WORDS: tuple[tuple[str, str, str], ...] = (
     ("panel", 'counted(read.items, "other record", "other records")', 'counted(read.items, "other record", "other records")'),
     ("panel", '`${counted(read.found, "match", "matches")} found in the case: ${listed(parts.length ? parts : ["nothing to read"])}', '`${counted(read.found, "match", "matches")} found in the case: ${listed(parts.length ? parts : ["nothing to read"])}'),
     ("panel", '`; ${counted(read.documents_without_text, "document has", "documents have")} no text to read`', '`; ${counted(read.documents_without_text, "document has", "documents have")} no text to read`'),
+    # GA1b: the question's form and what a check says, in the workspace's words.
+    ("panel", '"About: the whole case, searched with your question\'s words"', 'about: "About: the whole case, searched with your question\'s words",'),
+    ("panel", "Your question", 'label: "Your question",'),
+    ("panel", ">Will read: {readWords(will.read)}</p>", "`Will read: ${what}`"),
+    ("panel", '"No document will be read whole: the answer will come from what the search found."', 'noDocumentWhole: "No document will be read whole: the answer will come from what the search found.",'),
+    ("panel", "Will be answered by {will.engine_label}", "`Will be answered by ${label}${model ? ` (${model})` : \"\"}`"),
+    ("panel", '{will.refused ?? "No engine may answer this question."}', 'noEngine: "No engine may answer this question.",'),
+    ("panel", "{`${engine.label}: ${engine.reason}`}", "`${label}: ${reason}`"),
 )
 
 

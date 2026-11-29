@@ -529,7 +529,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     expect(sent.map((a) => a.id)).toEqual(["q-old", "q-documents", "q-graph-in", "q-secret", "q-case"]);
     expect(conversationProblems(res.text, sent)).toEqual([]);
     expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "Ask & Chat" });
-    expect(headings(mainOf(res.text)).filter((h) => h.level === 2).map((h) => h.text)).toEqual(sent.map((a) => a["question"]));
+    // Each question a heading of the second level, then the question's form's own (slice GA1b: the senior may ask).
+    expect(headings(mainOf(res.text)).filter((h) => h.level === 2).map((h) => h.text)).toEqual([...sent.map((a) => a["question"]), "Ask a question"]);
     // An answer's own lines are kept as lines.
     expect(entriesOf(res.text)[1]).toMatch(/berth four \[1\]\.\s*<br>\s*It does not say/);
   });
@@ -552,7 +553,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     expect(hiddenProblems(junior.text)).toEqual([]);
     // The page is a function of what was sent and of nothing else: the same bytes as a page sent the senior's answers with that one
     // taken out, so there is no gap, number or sentence where it was.
-    const without = await pageAs("senior", WORLD.sent.senior.filter((a) => a.id !== "q-secret"));
+    // The same reader for both (slice GA1b: whether the form is drawn is the reader's level, not what was sent).
+    const without = await pageAs("junior", WORLD.sent.senior.filter((a) => a.id !== "q-secret"));
     expect(steady(junior.text)).toBe(steady(without.text));
     // And the page never filters: were the route to send the lower reader that answer, it would be drawn. Hiding is the route's.
     const all = await pageAs("junior", WORLD.sent.senior);
@@ -583,7 +585,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
   });
 
   it("AC6: a case with no question the route sends says nobody has asked one, and draws no list", async () => {
-    const res = await pageAs("senior", []);
+    // A Viewer's page, to whom it is read-only (slice GA1b: an Editor's carries the question's form, AC30).
+    const res = await pageAs("junior", []);
     expect(res.status).toBe(200);
     expect(emptyProblems(res.text)).toEqual([]);
     expect(headings(mainOf(res.text))).toEqual([{ level: 1, text: "Ask & Chat" }]);

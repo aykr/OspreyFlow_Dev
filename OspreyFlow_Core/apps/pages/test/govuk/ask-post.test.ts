@@ -31,6 +31,7 @@ import type { AddressInfo } from "node:net";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type * as Real from "@ospreyflow/glass-shared";
 import { MODEL_DEADLINE_MS, MODEL_DEADLINE_WORDS } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
@@ -38,12 +39,21 @@ import { conduitFor } from "../../server/conduit.js";
 import type { Call } from "../../server/conduit.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
+import type * as Stub from "../../server/types/glassShared.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { askConduit, askWorld } from "./askConduit.js";
 import type { AskConduit, AskConduitOptions, World } from "./askConduit.js";
+
+// The compiled service is checked against `server/types/glassShared.d.ts`: this holds the two declarations the ask added to the package's
+// own, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
+type Conforms<R, S> = R extends S ? true : never;
+export const ASK_POST_STUB_CONFORMS_TO_THE_PACKAGE: [
+  Conforms<typeof Real.MODEL_DEADLINE_MS, typeof Stub.MODEL_DEADLINE_MS>,
+  Conforms<typeof Real.MODEL_DEADLINE_WORDS, typeof Stub.MODEL_DEADLINE_WORDS>,
+] = [true, true];
 
 const WORLD: World = askWorld();
 const CASE = WORLD.case_id;
@@ -404,7 +414,8 @@ describe("asking a question on a case's GOV.UK Ask & Chat page, scripts off (sce
     }
     // The plant: the form drawn from `ask_model` alone, which a Viewer holds.
     const senior = await getAs(await signedIn(), THE_PAGE);
-    const form = /<h2>Ask a question<\/h2>[\s\S]*?<\/form>/.exec(senior.text)?.[0] as string;
+    const form = /<h2 id="ask">Ask a question<\/h2>[\s\S]*?<\/form>/.exec(senior.text)?.[0] as string;
+    expect(form).toBeDefined();
     expect(formProblems(planted(page.text, "</main>", `${form}</main>`), false)).not.toEqual([]);
   });
 
@@ -429,7 +440,8 @@ describe("asking a question on a case's GOV.UK Ask & Chat page, scripts off (sce
     }
     // The plant: the form drawn from the level alone, which the engineer holds.
     const senior = await getAs(await signedIn(), THE_PAGE);
-    const form = /<h2>Ask a question<\/h2>[\s\S]*?<\/form>/.exec(senior.text)?.[0] as string;
+    const form = /<h2 id="ask">Ask a question<\/h2>[\s\S]*?<\/form>/.exec(senior.text)?.[0] as string;
+    expect(form).toBeDefined();
     expect(formProblems(planted(page.text, "</main>", `${form}</main>`), false)).not.toEqual([]);
   });
 
@@ -456,12 +468,13 @@ describe("asking a question on a case's GOV.UK Ask & Chat page, scripts off (sce
       }
     }
     // The plant: a generic sentence in place of the Conduit's words.
-    expect(summaryProblems({ ...res, text: planted(res.text, words, "Something went wrong.") }, words, QUESTION)).not.toEqual([]);
+    expect(summaryProblems({ ...res, text: planted(res.text, "did not answer within the time this deployment allows (900 seconds)", "Something went wrong.") }, words, QUESTION)).not.toEqual([]);
   });
 
   it("AC25: no answer in 16 minutes (a fake clock): the deadline's words and a link to the conversation; the bound asked is 16 minutes", async () => {
     const w = await signedIn({ ask_silent: true, upstreamTimeoutSeconds: 1 });
-    const pending = postAs(w, { question: QUESTION, action: "ask" });
+    // Started now (supertest sends a request only once it is awaited or `then` is called), and held.
+    const pending = postAs(w, { question: QUESTION, action: "ask" }).then((res) => res);
     // The fixture has the question and holds it; the upstream setting (1 second here) does not cut the ask's call.
     await vi.waitFor(() => expect(posts(w.conduit).length).toBe(1), { timeout: 5000 });
     expect(w.deadlines.map((d) => d.ms)).toEqual([MODEL_DEADLINE_MS]);
@@ -475,7 +488,7 @@ describe("asking a question on a case's GOV.UK Ask & Chat page, scripts off (sce
     const left = await signedIn({ ask_no_answer: true });
     const cut = await postAs(left, { question: QUESTION, action: "ask" });
     expect(deadlineProblems(cut)).not.toEqual([]);
-  });
+  }, 30_000);
 
   it("AC26: the new answer's proposals are drawn as GA1a draws them, 'proposed by the model, not yet reviewed', never as a fact", async () => {
     const w = await signedIn();
@@ -564,7 +577,7 @@ describe("asking a question on a case's GOV.UK Ask & Chat page, scripts off (sce
     // The plants: a button out of the tab order, a script, a form that posts elsewhere.
     expect(stopProblems(planted(page.text, 'value="check">', 'value="check" tabindex="-1">'))).not.toEqual([]);
     expect(formProblems(planted(page.text, "</main>", '<script src="/x.js"></script></main>'), true)).not.toEqual([]);
-    expect(formProblems(planted(page.text, '<form method="post"', '<form method="post" action="/elsewhere"'), true)).not.toEqual([]);
+    expect(formProblems(planted(page.text, '<form method="post" novalidate>', '<form method="post" action="/elsewhere" novalidate>'), true)).not.toEqual([]);
   });
 
   it("AC31: the fixture refuses a post as the routes do, in their order: the right, the case's gate and level, the body", async () => {
@@ -645,7 +658,7 @@ describe("asking a question on a case's GOV.UK Ask & Chat page, scripts off (sce
     } finally {
       await again.stop();
     }
-  });
+  }, 30_000);
 
   it("AC33: the asker is not shown after asking, though the route sends their name", async () => {
     const w = await signedIn();

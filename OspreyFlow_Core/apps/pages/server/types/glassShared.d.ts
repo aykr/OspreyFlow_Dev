@@ -104,3 +104,9 @@ export interface EmailCandidate {
 }
 export function candidateLabel(candidate: EmailCandidate): string;
 export function candidateSource(candidate: EmailCandidate): string;
+
+/** The Ask page's question (slice GA1b; `server/views/askWords.ts`): the Glass's own bound on a call that waits for a model, and its
+ * words when no answer came in it (`packages/glass-shared/src/models/modelDeadline.ts`). `test/govuk/ask-post.test.ts` holds each to
+ * the package's own type. */
+export const MODEL_DEADLINE_MS: number;
+export const MODEL_DEADLINE_WORDS: string;

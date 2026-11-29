@@ -398,8 +398,10 @@ export function createApp(deps: AppDeps): Express {
     };
     app.locals["streamTokenFor"] = forStream;
   }
-  // A /v1 body is the forwarder's to read, whole or streamed: this parser would take it, and refuse past 16 kB.
-  const forms = express.urlencoded({ extended: false, limit: "16kb" });
+  // A /v1 body is the forwarder's to read, whole or streamed: this parser would take it, and refuse past 32 kB. 32, not 16: the Ask
+  // page's question may be 2,000 characters (slice GA1b), and 2,000 of four bytes each are 24,000 bytes once a form encodes them
+  // (`%F0%9F%93%A6` for one): a question the Conduit takes must not be refused here (`test/govuk/ask-post.test.ts`, AC21).
+  const forms = express.urlencoded({ extended: false, limit: "32kb" });
   app.use((req, res, next) => {
     if (isV1Path(rawPathOf(req))) next();
     else forms(req, res, next);

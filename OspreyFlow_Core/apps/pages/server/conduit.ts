@@ -10,7 +10,19 @@
  *
  * Nothing is logged here but a fixed phrase and a status: not a body (a release folder can hold recipes and mappings), not a
  * token, not an address.
+ *
+ * **A call that waits for a model** (slice GA1b: the Ask page's question) carries its own signal (`Call.deadline`: the page gives it
+ * the shared package's 16-minute bound), in place of the upstream setting's whole-call bound, which every other call keeps unchanged.
+ * Such a call is sent with `node:http` (or `node:https`), as the forwarder sends (`forward.ts`), with no agent and no timeout of its
+ * own, because Node's own `fetch` stops waiting for an answer's headers after 300 seconds whatever signal it is given (undici's
+ * `headersTimeout`; measured on this Node: `UND_ERR_HEADERS_TIMEOUT` after 302 seconds under a 3,600-second signal, GA1b's report): a
+ * question to the deployment's own model, which the Conduit lets run for 900 seconds, would be cut at five minutes. The signal firing is
+ * `ConduitDeadline`, told apart from a Conduit that could not be reached, since the Conduit may still finish.
  */
+import { request as httpRequest } from "node:http";
+import type { IncomingMessage } from "node:http";
+import { request as httpsRequest } from "node:https";
+
 import { accessTokenFor } from "./accessToken.js";
 import type { ForwardSettings } from "./config.js";
 import type { SessionRecord } from "./sessionPolicy.js";
@@ -31,11 +43,19 @@ export interface Call {
   path: string;
   query?: Record<string, string | number | boolean>;
   json?: unknown;
+  /** A call that waits for a model (slice GA1b): its own bound, in place of the upstream setting's. When it fires the call is abandoned
+   * and `ConduitDeadline` is thrown; the Conduit may still finish. */
+  deadline?: AbortSignal;
 }
 
 /** The Conduit could not be reached, or gave no answer in time. The reason is never kept: it could name an address. */
 export class ConduitUnreachable extends Error {
   override name = "ConduitUnreachable";
+}
+
+/** A call's own deadline (`Call.deadline`) fired before the Conduit answered: it may still be working. */
+export class ConduitDeadline extends ConduitUnreachable {
+  override name = "ConduitDeadline";
 }
 
 /** `/v1/` and each segment encoded as one piece. */
@@ -61,6 +81,7 @@ export async function conduitFor(
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(call.json);
     }
+    if (call.deadline !== undefined) return waiting(url, call.method ?? "GET", headers, body, call.deadline, log);
     let response: Response;
     try {
       response = await fetch(url, {
@@ -90,4 +111,65 @@ export async function conduitFor(
     if (response.status >= 500) log(`pages: studio: the Conduit answered ${response.status}`);
     return { status: response.status, json, text };
   };
+}
+
+const parsed = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
+/** A call that waits for a model: no agent, no socket timeout, no headers timeout; only `deadline` ends it before the answer. */
+function waiting(url: URL, method: string, headers: Record<string, string>, body: string | undefined, deadline: AbortSignal, log: (message: string) => void): Promise<Reply> {
+  return new Promise<Reply>((resolve, reject) => {
+    const deadlineReached = (): void => log("pages: studio: the Conduit gave no answer within the call's own deadline");
+    if (deadline.aborted) {
+      deadlineReached();
+      reject(new ConduitDeadline());
+      return;
+    }
+    let settled = false;
+    const settle = (): boolean => {
+      if (settled) return false;
+      settled = true;
+      deadline.removeEventListener("abort", onAbort);
+      return true;
+    };
+    const fail = (error: ConduitUnreachable): void => {
+      if (settle()) reject(error);
+    };
+    const send = url.protocol === "https:" ? httpsRequest : httpRequest;
+    const sized = body === undefined ? headers : { ...headers, "Content-Length": String(Buffer.byteLength(body)) };
+    // A redirect is never followed: `http.request` does not.
+    const sent = send(url, { method, headers: sized, agent: false }, (answer: IncomingMessage) => {
+      const chunks: Buffer[] = [];
+      answer.on("data", (chunk: Buffer) => chunks.push(chunk));
+      answer.on("error", () => {
+        if (deadline.aborted) return fail(new ConduitDeadline());
+        log("pages: studio: the Conduit's answer could not be read (502)");
+        fail(new ConduitUnreachable());
+      });
+      answer.on("end", () => {
+        if (!settle()) return;
+        const status = answer.statusCode ?? 502;
+        const text = Buffer.concat(chunks).toString("utf8");
+        if (status >= 500) log(`pages: studio: the Conduit answered ${status}`);
+        resolve({ status, json: parsed(text), text });
+      });
+    });
+    function onAbort(): void {
+      deadlineReached();
+      fail(new ConduitDeadline());
+      sent.destroy();
+    }
+    deadline.addEventListener("abort", onAbort, { once: true });
+    sent.on("error", () => {
+      if (deadline.aborted) return fail(new ConduitDeadline());
+      log("pages: studio: the Conduit could not be reached (502)");
+      fail(new ConduitUnreachable());
+    });
+    sent.end(body);
+  });
 }
