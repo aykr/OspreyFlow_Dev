@@ -113,10 +113,16 @@ export async function focused(page: Page): Promise<string> {
   });
 }
 
-export async function withCases(assets: Assets, run: (base: string) => Promise<void>, who: "reader" | "creator" = "reader"): Promise<void> {
+/** The rights each keyboard reader holds: the creator may make a case (GR1b), the sharer may change what a case reads (GR1f3). */
+const KEYBOARD_RIGHTS = { reader: ["investigate"], creator: ["create_case", "investigate"], sharer: ["investigate", "share_case"] } as const;
+/** The stops of the settings page for the case's Author holding the right to share cases (slice GR1f3): the change's checked radio
+ * (a radio group is one stop), its button, and the ways back. */
+export const SHARER_SETTINGS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "input#dataset-2: Quay ledger · ds-k", "button: Change the dataset", "a: Back to the case", "a: Back to your cases", "a: Back to Home"];
+
+export async function withCases(assets: Assets, run: (base: string) => Promise<void>, who: "reader" | "creator" | "sharer" = "reader"): Promise<void> {
   const token = bearer();
   const conduit = await casesConduit({
-    readers: [{ token, unit: UNIT, rights: who === "creator" ? ["create_case", "investigate"] : ["investigate"], levels: { "k-harbour": "author", "k-ferry": "viewer" }, hidden: ["k-ferry"], account: "acct-reader" }],
+    readers: [{ token, unit: UNIT, rights: [...KEYBOARD_RIGHTS[who]], levels: { "k-harbour": "author", "k-ferry": "viewer" }, hidden: ["k-ferry"], account: "acct-reader" }],
     cases: KEYBOARD_CASES,
     datasets: KEYBOARD_DATASETS,
     views: KEYBOARD_VIEWS,

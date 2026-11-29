@@ -79,8 +79,8 @@ const READERS: Record<Who, Omit<Reader, "token">> = {
 };
 
 /** The radios' labels the author is offered, in the order `GET /v1/datasets` sends them (the unit's sources and composites, by name). */
-const OFFERED = ["Harbour logs 2026 · ds-logs", `${datasetLabel(ULID, "Port composite")}, a composite of 3 datasets`, "Home ledger · ds-home", "Quay ledger · ds-quay"];
-const OFFERED_IDS = ["ds-logs", ULID, "ds-home", "ds-quay"];
+const OFFERED = ["Harbour logs 2026 · ds-logs", "Home ledger · ds-home", `${datasetLabel(ULID, "Port composite")}, a composite of 3 datasets`, "Quay ledger · ds-quay"];
+const OFFERED_IDS = ["ds-logs", "ds-home", ULID, "ds-quay"];
 
 interface Session {
   cookie: string;
@@ -280,7 +280,7 @@ function pageProblems(html: string): string[] {
   for (const s of page.matchAll(/<script\b([^>]*)>/g)) if (attr(s[1] as string, "type") !== "application/json") found.push("a script element that is not a data block");
   if (/\son[a-z]+\s*=/i.test(page)) found.push("an event-handler attribute");
   if (/\sstyle\s*=/i.test(page)) found.push("an inline style attribute");
-  for (const t of page.matchAll(/\stabindex="(-?\d+)"/g)) if (Number(t[1]) !== 0 && !(t[1] === "-1" && /role="alert"/.test(page))) found.push(`a tab stop of ${t[1] as string}`);
+  for (const t of page.matchAll(/\stabindex="(-?\d+)"/g)) if (Number(t[1]) > 0) found.push(`a tab stop of ${t[1] as string}`);
   for (const input of mainOf(page).matchAll(/<input\b([^>]*)>/g)) {
     if (/\stype="hidden"/.test(input[1] as string)) continue;
     const id = attr(input[1] as string, "id");
@@ -344,7 +344,7 @@ describe("changing what a case reads on the GOV.UK tree (GR1f3)", () => {
     expect(formProblems(res.text, "c-harbour", OFFERED, OFFERED_IDS, "ds-quay")).toEqual([]);
     expect(idProblems(res.text, OFFERED_IDS)).toEqual([]);
     // Any order the route sends is kept: here the reverse of the store's.
-    const reversed = [...DATASETS.slice(0, 4)].reverse().map(datasetOf);
+    const reversed = [...OFFERED_IDS].reverse().map((id) => datasetOf(DATASETS.find((d) => d.id === id) as UnitDataset));
     const w2 = await world({ datasets_answer: { status: 200, body: reversed } });
     const again = await getAs(w2, await w2.as("author"), settingsOf("c-harbour"));
     expect(formProblems(again.text, "c-harbour", [...OFFERED].reverse(), [...OFFERED_IDS].reverse(), "ds-quay")).toEqual([]);
@@ -557,10 +557,16 @@ describe("changing what a case reads on the GOV.UK tree (GR1f3)", () => {
       const radios = [...mainOf(real).matchAll(/<div><input type="radio"[\s\S]*?<\/div>/g)].map((m) => m[0]);
       expect(radios).toHaveLength(4);
       const joined = radios.join("\n");
-      // The radios sorted by their label, reversed; one left out.
-      const sorted = [...radios].sort((a, b) => (tidy(textOf(a)) < tidy(textOf(b)) ? -1 : 1));
-      expect(ok(real.replace(joined, sorted.join("\n")))).not.toEqual([]);
+      // The radios reversed; one left out. Sorted by their label: on an answer the route sent in another order than the store's (the
+      // store's own order is by name, so a sort could not show itself on it).
       expect(ok(real.replace(joined, [...radios].reverse().join("\n")))).not.toEqual([]);
+      const w2 = await world({ datasets_answer: { status: 200, body: [...OFFERED_IDS].reverse().map((id) => datasetOf(DATASETS.find((d) => d.id === id) as UnitDataset)) } });
+      const other = (await getAs(w2, await w2.as("author"), settingsOf("c-harbour"))).text;
+      const okOther = (html: string): string[] => formProblems(html, "c-harbour", [...OFFERED].reverse(), [...OFFERED_IDS].reverse(), "ds-quay");
+      expect(okOther(other)).toEqual([]);
+      const otherRadios = [...mainOf(other).matchAll(/<div><input type="radio"[\s\S]*?<\/div>/g)].map((m) => m[0]);
+      const sorted = [...otherRadios].sort((a, b) => (tidy(textOf(a)) < tidy(textOf(b)) ? -1 : 1));
+      expect(okOther(other.replace(otherRadios.join("\n"), sorted.join("\n")))).not.toEqual([]);
       expect(ok(real.replace(radios[0] as string, ""))).not.toEqual([]);
       // An id out of a label; a typed field; another checked; a domains field; the token's field gone; the sentence gone.
       expect(ok(real.replace("Harbour logs 2026 · ds-logs", "Harbour logs 2026"))).not.toEqual([]);

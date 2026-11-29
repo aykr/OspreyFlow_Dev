@@ -2,7 +2,8 @@
 // rule 13; scenario CS13, CS25 and CS60): the same pages, the same stops in the same order, and each link and form still does what it
 // says, because the page needs no script. `../keyboard/cases.spec.ts` is the same walk with scripts on. New case (slice GR1b; scenario
 // CS41): every field is shown and the form posts with no script. The saved views (slice GR1d): a view is saved, shared and deleted by
-// plain forms. The settings page (slice GR1f1; scenario CS72): CO6 follows its link and walks it with no script.
+// plain forms. The settings page (slice GR1f1; scenario CS72): CO6 follows its link and walks it with no script. Changing what a case
+// reads (slice GR1f3; scenario CS84): CO7 chooses a dataset and sends the change with no script.
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -140,5 +141,20 @@ test.describe("the cases page with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
     });
+  });
+  test("CO7 (CS84): with no script the change of what a case reads is chosen by Space and sent by Enter, and the page says what was done", async ({ page }) => {
+    await withCases(
+      assets,
+      async (base) => {
+        await openCases(page, base, "/cases?case=k-harbour&settings=1");
+        await page.getByRole("radio", { name: "Gate camera log · ds-k-gate" }).focus();
+        await page.keyboard.press("Space");
+        await page.getByRole("button", { name: "Change the dataset" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("status")).toHaveText("This case now reads Gate camera log.");
+        await expect(page.getByRole("list").filter({ hasText: "Gate camera log · ds-k-gate" })).toBeVisible();
+      },
+      "sharer",
+    );
   });
 });
