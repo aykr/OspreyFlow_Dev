@@ -153,6 +153,13 @@ test.describe("the suppression mark and drawn items", () => {
     for (const editing of ["Mark for suppression (hides nothing yet)", "Remove from view", "Expand"]) expect(items).not.toContain(editing);
   }));
 
+  test("GW95: a drawn item that arrives in a later frame is drawn as drawn too (GRAPH1 review)", run(async (page, server) => {
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-as-drawn", "2");
+    server.push({ op: "add", nodes: [drawnNodeOf("g", "Person", { name: "Second sketch" })], edges: [] });
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "4");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-as-drawn", "3");
+  }));
+
   test("GW96: Edit on board, for the drawn item's author, links to the board on the case's boards page", run(async (page) => {
     await walkTo(page, "Sketched contact");
     await expect(page.locator("#live-graph-panel-drawn")).toContainText("Drawn on a board");
