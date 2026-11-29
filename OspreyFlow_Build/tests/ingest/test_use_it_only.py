@@ -37,7 +37,6 @@ Synthetic suppliers and their contacts only."""
 from __future__ import annotations
 
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -49,7 +48,7 @@ from services.ingest.recipe_rules import RecipeRuleError, recipe_rule_violations
 from adapters.media_objectstore.testing import InMemoryMediaStore
 from ontology.handling import load_uk_le_scheme, principal_may_view
 from ontology.loader import load_default_ontology
-from schemas.domain import HeldRow, Principal
+from schemas.domain import AuditStub, HeldRow, Node, Principal, ResolutionState
 from schemas.ingest import LoadReport, Recipe, StudioRecipeDraft, StudioRecipeStatus
 from tests.ingest.recipe_test_support import (  # noqa: F401 (the autouse fixture)
     MergingGraph,
@@ -73,7 +72,8 @@ OFFICIAL = {
 
 class HiddenGraph(MergingGraph):
     """`MergingGraph` with the store's own access filter on `find_node` (rule 3): a node above the
-    principal's clearance is not found, exactly as a node that is not there."""
+    principal's clearance is not found, exactly as a node that is not there. A node found is a
+    whole `Node`, as the port returns it."""
 
     async def find_node(self, entity_type: str, field: str, value: str, principal: Any) -> Any:
         for node in [*self.committed_nodes, *self.open_nodes]:
@@ -82,7 +82,16 @@ class HiddenGraph(MergingGraph):
                 and str(node.properties.get(field)) == value
                 and principal_may_view(node.handling, principal, SCHEME)
             ):
-                return SimpleNamespace(id=node.id, type=node.type)
+                return Node(
+                    id=node.id,
+                    type=node.type,
+                    properties=node.properties,
+                    provenance=node.provenance,
+                    handling=node.handling,
+                    resolution=ResolutionState(),
+                    audit=AuditStub(created_at=node.created_at, created_by=node.created_by,
+                                    revision=1),  # fmt: skip
+                )
         return None
 
 
@@ -371,3 +380,41 @@ async def test_the_run_report_counts_the_held_rows_by_item_and_withholds_them() 
 def test_the_generated_typescript_carries_the_third_value() -> None:
     text = (GENERATED / "RecipeEntity.ts").read_text()
     assert 'export type OnMatch = "reference" | "reference_only" | "create";' in text
+
+
+async def test_a_caller_that_cannot_hold_is_refused_and_drops_no_row() -> None:
+    """A seed, the CLI or the site grid runs the engine without a held-rows store: a row that
+    must be held refuses the run in words rather than being left out silently (rule 2)."""
+    from services.ingest.engine import run_recipe
+
+    graph = HiddenGraph(ONTOLOGY)
+    tx = await graph.begin_transaction()
+    with pytest.raises(RecipeRuleError, match="this run cannot hold rows"):
+        await run_recipe(
+            _recipe(),
+            [_row("SUP-0042")],
+            graph=graph,  # type: ignore[arg-type]
+            ontology=ONTOLOGY,
+            tx=tx,
+            principal=LOADER,
+            load_id="load-cli",
+            investigation_scope=CASE,
+            source="supplier_contacts.csv",
+            scheme=SCHEME,
+        )
+
+
+async def test_test_reports_what_a_load_would_hold(tmp_path: Path) -> None:
+    """Verify (Test) carries the dry run's would-hold counts to its answer."""
+    from services.api.studio_verify import run_verify
+
+    source = tmp_path / "supplier_contacts.csv"
+    source.write_text("supplier_ref,contact\nSUP-0001,Ashdown\nSUP-0042,Brierley\n")
+    graph = HiddenGraph(ONTOLOGY)
+    await _seed(graph, "SUP-0001")
+    draft = _draft(_recipe()).model_copy(update={"source_location": str(source)})
+
+    report = await run_verify(draft, LOADER, SCHEME, graph, ONTOLOGY)  # type: ignore[arg-type]
+
+    assert report.would_hold == {"supplier": 1}
+    assert report.entities_by_type["Person"].created == 1

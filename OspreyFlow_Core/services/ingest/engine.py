@@ -2619,6 +2619,7 @@ async def run_recipe(
     row_refs: Mapping[int, Sequence[SourceRef]] | None = None,
     stage_raw: bool | Callable[[], object] = True,
     ceiling: DeploymentCeiling | None = None,
+    holds_unmatched: bool = False,
 ) -> tuple[LoadReport, list[EventRecord]]:
     """`row_keys` (ADR-127 decision 5): the store of loaded rows. A recipe with `deduplicate` skips
     a row whose key the case (`investigation_scope`) already kept, whatever the recipe's version,
@@ -2629,7 +2630,11 @@ async def run_recipe(
     `row_numbers` as `resolve_rows` takes it. `written`, when given, receives every node this load
     created and every link it wrote (ADR-109 phase F). `ceiling` (ADR-148 decision 10): the
     deployment's highest marking, read from the rendered setting when not given, so no caller can
-    leave it out; a load with a row above it is refused whole before anything is staged."""
+    leave it out; a load with a row above it is refused whole before anything is staged.
+    `holds_unmatched` (IS4f): the caller holds the rows `LoadReport.unmatched` names (a "use it
+    only" item not found) for a person, as `studio_publish.load_with_rules` does; a caller that
+    does not (a seed, the CLI, the site grid) is refused in words if any row needs holding, before
+    the report is made, so no row is dropped silently (rule 2) and the caller rolls back."""
     if recipe.ontology_version != ontology.version:
         raise StaleRecipeError(
             f"pipeline {recipe.id!r} targets ontology version {recipe.ontology_version}, but the "
@@ -2814,6 +2819,14 @@ async def run_recipe(
 
     # ADR-127 Amendment 19: the links the rows wrote, combined to one each, are written now, before
     # the hidden merges are counted and the report is built, so both see stored ids only.
+    if state.unmatched and not holds_unmatched:
+        raise RecipeRuleError(
+            [
+                f"{len(state.unmatched)} row(s) name an item this pipeline uses only if it is "
+                "found, and it was not found, so they must be held for a person; this run cannot "
+                "hold rows, so nothing was loaded."
+            ]
+        )
     await _flush_held_links(state)
     await _count_hidden_merges(state)
     # A held row, by a rule or by a "use it only" miss, wrote nothing, so it keeps no key.

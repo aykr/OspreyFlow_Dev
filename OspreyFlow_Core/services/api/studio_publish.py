@@ -1012,6 +1012,8 @@ async def load_with_rules(
                     row_keys=own_links,
                     row_refs=staged.refs if staged is not None else None,
                     stage_raw=staged.stage_raw if staged is not None else True,
+                    # IS4f: the rows a "use it only" miss holds are held below.
+                    holds_unmatched=True,
                 )
                 verdict = (
                     await rules.pre_commit(
