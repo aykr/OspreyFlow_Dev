@@ -145,7 +145,7 @@
     {
       "body": {
         "added_at": "2026-11-23T09:00:00Z",
-        "added_by": "trend-reader-official",
+        "added_by": "trend-reader-adder",
         "alert": null,
         "assessment": null,
         "entity": null,
@@ -223,7 +223,7 @@
   ],
   "clearance": "OFFICIAL",
   "level": "editor",
-  "reader": "trend-official",
+  "reader": "trend-adder",
   "route": "trend-routes",
   "world": "trends-add",
   "written_by": "python -m scripts.page_goldens --write trend-routes"

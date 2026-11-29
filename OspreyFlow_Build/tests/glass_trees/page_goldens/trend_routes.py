@@ -51,6 +51,10 @@ MISSING = "trend-that-is-not-there"
 READERS: dict[str, packs_world.Reader] = {
     "trend-official": packs_world._reader("trend-reader-official", "OFFICIAL", "editor"),
     "trend-secret": packs_world._reader("trend-reader-secret", "SECRET", "editor"),
+    # One editor for each world that writes or holds other packs, so no two files of one reader answer the same request differently.
+    "trend-adder": packs_world._reader("trend-reader-adder", "OFFICIAL", "editor"),
+    "trend-nopack": packs_world._reader("trend-reader-nopack", "OFFICIAL", "editor"),
+    "trend-deleter": packs_world._reader("trend-reader-deleter", "OFFICIAL", "editor"),
     "trend-viewer": packs_world._reader("trend-reader-viewer", "OFFICIAL", "viewer"),
     "trend-reports-reader": packs_world._reader("trend-reports-reader", "OFFICIAL", "viewer", roles=("reports_viewer",)),
     "trend-outsider": packs_world._reader("trend-outsider", "OFFICIAL", None),
@@ -91,9 +95,9 @@ def goldens() -> list[Golden]:
         *(Golden("me", reader, [RIGHTS]) for reader in READERS),
         Golden("trends", "trend-official", [_trends(), *one, PACKS, _figures(MISSING), _trends(OTHER_CASE), _figures("trend-ferry", OTHER_CASE)]),
         Golden("trends", "trend-secret", [_trends(), _figures("trend-ferry"), PACKS]),
-        Golden("trends-add", "trend-official", [_trends(), _figures("trend-ferry"), PACKS, _add("trend-ferry")]),
-        Golden("trends-nopack", "trend-official", [_trends(), _figures("trend-ferry"), PACKS]),
-        Golden("trends-delete", "trend-official", [_trends(), _figures("trend-ferry"), PACKS, _delete("trend-ferry"), _trends()]),
+        Golden("trends-add", "trend-adder", [_trends(), _figures("trend-ferry"), PACKS, _add("trend-ferry")]),
+        Golden("trends-nopack", "trend-nopack", [_trends(), _figures("trend-ferry"), PACKS]),
+        Golden("trends-delete", "trend-deleter", [_trends(), _figures("trend-ferry"), PACKS, _delete("trend-ferry"), _trends()]),
         Golden("trends-viewer", "trend-viewer", [_trends(), _figures("trend-ferry"), PACKS, _delete("trend-ferry"), _add("trend-ferry")]),
         Golden("trends", "trend-reports-reader", [_trends(), _figures("trend-ferry")]),
         Golden("trends", "trend-outsider", [_trends(), _figures("trend-ferry")]),
