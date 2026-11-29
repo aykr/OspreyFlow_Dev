@@ -819,7 +819,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} names no page test")
     if list(rows) != EXPECTED_IDS:
         found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")
-    if rows and "B19" not in rows.get(EXPECTED_IDS[-1], [""])[0]:
+    if rows and not rows.get(EXPECTED_IDS[-1], [""])[0].startswith("B19 on the GOV.UK tree"):
         found.append(f"{EXPECTED_IDS[-1]}, the last row, is not B19's")
     for behaviour, ids in BRIEF.items():
         for row_id in ids:
@@ -1198,7 +1198,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a function written again in the panel", _replace("panel", "export function QueryBuilderPanel(", "function removeElement(s: unknown) { return s; }\nexport function QueryBuilderPanel("), move_problems, "the React panel defines removeElement"),
     ("a function left out of the package", _replace("shared_store", "export function removeElement(", "function removeElement("), move_problems, "does not define removeElement"),
     ("the index without the store", _replace("shared_index", 'export * from "./patterns/store";', ""), move_problems, "does not export patterns/store"),
-    ("the panel importing the old path", _replace("panel", 'from "@ospreyflow/glass-shared";\nimport { RaiseAlert', 'from "@ospreyflow/glass-shared";\nimport { isPatternRunnable } from "./store";\nimport { RaiseAlert'), move_problems, "still imports ./store"),
+    ("the panel importing the old path", _replace("panel", '} from "@ospreyflow/glass-shared";\n\nexport interface QueryBuilderPanelProps', '} from "@ospreyflow/glass-shared";\nimport { isPatternRunnable } from "./store";\n\nexport interface QueryBuilderPanelProps'), move_problems, "still imports ./store"),
     ("an offered id with no keyboard case", _replace("keyboard", 'registerCovered("QUERY_BUILDER_ACTIONS", "run-preview")', 'void ("run-preview")'), keyboard_problems, "proves run-preview 0 times"),
     ("an ask id offered", _replace("words", '"ask-to-search-propose-pattern": "GA1f",', ""), keyboard_problems, "not QUERY_BUILDER_ACTIONS"),
     ("an ask id given to this part", _replace("words", '"ask-to-search-propose-pattern": "GA1f"', '"ask-to-search-propose-pattern": "GG4i1"'), keyboard_problems, "the ask's as GA1f's"),

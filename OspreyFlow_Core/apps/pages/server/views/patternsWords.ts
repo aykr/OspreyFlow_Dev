@@ -29,7 +29,13 @@ import {
   toPatternQuery,
   unpinnedSecondaryRoots,
 } from "@ospreyflow/glass-shared";
-import type { OntologyShape, PatternBuilderState, PatternNodeState, WirePatternQuery } from "@ospreyflow/glass-shared";
+import type { PatternBuilderState, PatternNodeState } from "@ospreyflow/glass-shared";
+
+/** The ontology the shared `conditionableProperties` reads, and the pattern `toPatternQuery` writes and `fromPatternQuery` reads, by the
+ * functions' own types: the package's when type-checked whole, `server/types/glassShared.d.ts`'s in the service's build. */
+type OntologyShape = Parameters<typeof conditionableProperties>[0];
+type WirePatternQuery = ReturnType<typeof toPatternQuery>;
+type ReadPatternQuery = Parameters<typeof fromPatternQuery>[0];
 
 const COUNT = new Intl.NumberFormat("en-GB");
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -396,19 +402,19 @@ export function savedRowsOf(body: unknown, caseId: string): SavedRow[] | undefin
 }
 
 /** A saved pattern's definition (`PatternQuery`) read strictly, in the shape the shared `fromPatternQuery` takes. */
-function wireDefinition(definition: unknown): WirePatternQuery | undefined {
+function wireDefinition(definition: unknown): ReadPatternQuery | undefined {
   if (!isObject(definition) || !Array.isArray(definition["nodes"]) || !Array.isArray(definition["edges"])) return undefined;
   const nodesOk = (definition["nodes"] as unknown[]).every(
     (n) => isObject(n) && typeof n["var"] === "string" && /^[a-z]$/.test(n["var"]) && isText(n["entity_type"]) && (n["node_id"] === null || n["node_id"] === undefined || plain(n["node_id"])) && (n["where"] === undefined || (isObject(n["where"]) && Object.values(n["where"]).every((v) => typeof v === "string"))),
   );
   const edgesOk = (definition["edges"] as unknown[]).every((e) => isObject(e) && isText(e["edge_type"]) && isText(e["from_var"]) && isText(e["to_var"]));
-  return nodesOk && edgesOk && (definition["nodes"] as unknown[]).length <= MAX_PARTS ? (definition as unknown as WirePatternQuery) : undefined;
+  return nodesOk && edgesOk && (definition["nodes"] as unknown[]).length <= MAX_PARTS ? (definition as unknown as ReadPatternQuery) : undefined;
 }
 
 /** One `SavedPattern` read strictly: the pattern asked for, drawn as the builder's state (its pinned parts not yet named). */
 export function savedOf(body: unknown, patternId: string | undefined): { patternId: string; version: number; state: PatternBuilderState } | undefined {
   if (!savedPatternOk(body) || (patternId !== undefined && body["pattern_id"] !== patternId)) return undefined;
-  const state = fromPatternQuery(wireDefinition(body["definition"]) as WirePatternQuery);
+  const state = fromPatternQuery(wireDefinition(body["definition"]) as unknown as ReadPatternQuery);
   // `fromPatternQuery` names a pinned part by its type and id (the panel's own shape); the page names it by a read, never by its id.
   return { patternId: body["pattern_id"] as string, version: body["version"] as number, state: { ...state, nodes: state.nodes.map((n) => ({ ...n, pinnedLabel: null })) } };
 }

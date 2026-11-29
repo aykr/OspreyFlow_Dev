@@ -106,7 +106,6 @@ interface Settings {
   log: (message: string) => void;
 }
 
-const PATH = "/cases/patterns";
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
 const refusedHere = (reply: Reply): boolean => reply.status === 403 || reply.status === 404;
 
@@ -204,7 +203,8 @@ function draw(res: Response, frame: Frame, d: Drawn): void {
   let tooLargeToAdd = false;
   if (frame.writes && result !== undefined && result.length > 0) {
     const ids = result.map((i) => i.id);
-    const size = new URLSearchParams([["_csrf", "x".repeat(64)], ["step", "add"], ["pattern", pattern], ...(d.savedId ? [["saved", d.savedId]] : []), ...ids.map((id) => ["id", id])]).toString().length;
+    const fields: [string, string][] = [["_csrf", "x".repeat(64)], ["step", "add"], ["pattern", pattern], ...(d.savedId ? ([["saved", d.savedId]] as [string, string][]) : []), ...ids.map((id): [string, string] => ["id", id])];
+    const size = new URLSearchParams(fields).toString().length;
     if (size <= ADD_FORM_BUDGET) add = { ids };
     else tooLargeToAdd = true;
   }
@@ -505,7 +505,7 @@ async function savePost(req: Request, res: Response, conduit: Conduit, caseId: s
 
 export const patternsPage: PageModule = {
   id: "query-builder",
-  path: PATH,
+  path: "/cases/patterns",
   methods: ["GET", "POST"],
   trees: ["govuk"],
   handler: async (req, res) => {
