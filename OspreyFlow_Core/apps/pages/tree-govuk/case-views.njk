@@ -1,0 +1,46 @@
+{#- A case's saved views (slice GR1d; scenario CS's rows CS45 to CS61), a part of the case's page, after its history, drawn on the server and complete
+    without a script. The views are a table in the order the Conduit sent them, with a caption, column headers (th, scope col) and a row
+    header holding each view's name as a link to its own page (GG2b's, not built yet); share and delete are offered on the reader's own
+    views alone, share as a form with a button and delete as a link to a page that asks first; the save form posts a name and a date
+    window as GOV.UK date inputs. Every form posts to `/cases` with the anti-forgery token. The words are `server/views/caseViewsWords.ts`'s. -#}
+<h2 id="saved-views">{{ viewsWords.heading }}</h2>
+<p>{{ viewsWords.lede }}</p>
+{% if viewsPart.rows.length %}
+<p>{{ viewsWords.shareOnce }}</p>
+<table class="table">
+<caption class="caption">{{ viewsWords.caption }}</caption>
+<thead>
+<tr>{% for column in viewsWords.columns %}<th scope="col">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody>
+{% for row in viewsPart.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th><td>{{ row.who }}</td><td>{% for said in row.shows %}<p>{{ said }}</p>{% endfor %}</td><td>{{ row.saved }}</td><td>{% if row.share %}<form method="post" action="/cases"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="share"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="view" value="{{ row.id }}"><button type="submit" class="btn">{{ viewsWords.share }}<span class="visually-hidden">: {{ row.name }}</span></button></form>{% endif %}{% if row.remove %}<p><a href="{{ row.askHref }}">{{ viewsWords.remove }}<span class="visually-hidden"> {{ row.name }}</span></a></p>{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p>{{ viewsWords.noViews }}</p>
+{% endif %}
+<p>{{ viewsWords.boards }} <a href="{{ viewsPart.boardsHref }}">{{ viewsWords.boardsLink }}</a></p>
+<h3>{{ viewsWords.saveHeading }}</h3>
+<p>{{ viewsWords.saveLede }}</p>
+<form method="post" action="/cases" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="save">
+<input type="hidden" name="case" value="{{ caseId }}">
+<div>
+<label class="label" for="view-name">{{ viewsWords.name }}</label>
+{% if form.beside["view-name"] %}<p id="view-name-error"><span class="visually-hidden">{{ viewsWords.errorPrefix }}</span> {{ form.beside["view-name"] }}</p>{% endif %}
+<input class="input" id="view-name" name="name" type="text" value="{{ form.typed.name }}"{% if form.beside["view-name"] %} aria-invalid="true" aria-describedby="view-name-error"{% endif %}>
+</div>
+{% for end in [{ group: "from", legend: viewsWords.start, hint: viewsWords.dateHint }, { group: "to", legend: viewsWords.end, hint: viewsWords.endHint }] %}
+<fieldset role="group" aria-describedby="{{ end.group }}-hint{% if form.beside[end.group] %} {{ end.group }}-error{% endif %}">
+<legend>{{ end.legend }}</legend>
+<p id="{{ end.group }}-hint">{{ end.hint }}</p>
+{% if form.beside[end.group] %}<p id="{{ end.group }}-error"><span class="visually-hidden">{{ viewsWords.errorPrefix }}</span> {{ form.beside[end.group] }}</p>{% endif %}
+<div><label class="label" for="{{ end.group }}-day">{{ viewsWords.day }}</label><input class="input" id="{{ end.group }}-day" name="{{ end.group }}-day" type="text" inputmode="numeric" value="{{ form.typed[end.group + '-day'] }}"></div>
+<div><label class="label" for="{{ end.group }}-month">{{ viewsWords.month }}</label><input class="input" id="{{ end.group }}-month" name="{{ end.group }}-month" type="text" inputmode="numeric" value="{{ form.typed[end.group + '-month'] }}"></div>
+<div><label class="label" for="{{ end.group }}-year">{{ viewsWords.year }}</label><input class="input" id="{{ end.group }}-year" name="{{ end.group }}-year" type="text" inputmode="numeric" value="{{ form.typed[end.group + '-year'] }}"></div>
+</fieldset>
+{% endfor %}
+<button type="submit" class="btn btn--primary">{{ viewsWords.saveButton }}</button>
+</form>
