@@ -98,6 +98,33 @@ test.describe("Admin › Operations with scripts", () => {
     });
   });
 
+  // Resume and Run now (catch-up, 29 November 2026: rule 13 asks a case for each action, and these two had none).
+  test("OP23: Resume by Enter posts the form after a pause, and the section says so once", async ({ page }) => {
+    await withOperations(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=operations`);
+      await page.getByRole("button", { name: "Pause Harbour nightly" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Harbour nightly is paused." })).toHaveCount(1);
+      await page.getByRole("button", { name: "Resume Harbour nightly" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=operations$`));
+      await expect(page.getByRole("status").filter({ hasText: "Harbour nightly runs on its schedule again." })).toHaveCount(1);
+      await expect(page.getByRole("button", { name: "Pause Harbour nightly" })).toHaveCount(1);
+    });
+  });
+
+  test("OP23: Run now by Enter posts the form and the section says so once", async ({ page }) => {
+    await withOperations(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=operations`);
+      await page.getByRole("button", { name: "Run now: Harbour nightly" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=operations$`));
+      await expect(page.getByRole("status").filter({ hasText: "Harbour nightly was run now." })).toHaveCount(1);
+    });
+  });
+
   test("OP23: the change form by keyboard: the link, the fields, Save", async ({ page }) => {
     await withOperations(async (base) => {
       await page.goto(`${base}/session/sign-in`);

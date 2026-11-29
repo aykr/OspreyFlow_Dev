@@ -138,6 +138,16 @@ def test_the_real_tree_passes() -> None:
     assert output.startswith("PASS (")
 
 
+def test_the_real_tree_passes_with_the_budget_pages_graph_module_and_sigma_4_in_it() -> None:
+    """GG2a case 7: the drawing module and Sigma 4's installed closure are in what the check reads, and it passes."""
+    assert (CORE / "apps/pages/modules/graph/index.ts").is_file()
+    lock = json.loads((CORE / "package-lock.json").read_text(encoding="utf-8"))
+    assert lock["packages"]["apps/pages/node_modules/sigma"]["version"] == "4.0.6"
+    code, output = run_check(CORE)
+    assert code == 0, output
+    assert output.startswith("PASS (")
+
+
 # ---------------------------------------------------------------------------------------------------- source
 
 
@@ -165,6 +175,8 @@ def test_the_planted_createelement_import_fails_whether_or_not_react_is_installe
         # A page's client module (ADR-152 decision 6; slice IS5a0): the folder the bundle step reads its entry files from.
         ("apps/pages", "modules/graph.ts", "import { createElement } from 'react';\ndocument.body.append(String(createElement('div')));\n", "imports react"),
         ("apps/pages", "modules/graph.ts", "import { createRoot } from 'react-dom/client';\nexport { createRoot };\n", "imports react-dom/client"),
+        # A drawing module (slice GG2a): a folder of `modules/` with an `index.ts`, which the budget page's build reads.
+        ("apps/pages", "modules/graph/index.ts", "import Sigma from 'sigma';\nimport { createElement } from 'react';\nexport const drawn = [Sigma, createElement];\n", "imports react"),
         ("packages/glass-shared", "src/lazy.ts", "export const later = () => import('react-dom');\n", "imports react-dom"),
         ("packages/glass-shared", "src/reexport.ts", "export * from 'react';\n", "imports react"),
         ("packages/glass-shared", "src/typed.ts", "export type E = import('react').ReactElement;\n", "imports react"),

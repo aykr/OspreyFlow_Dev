@@ -100,6 +100,8 @@ export async function systemConduit(options: SystemConduitOptions): Promise<Syst
         const canned = options.answers?.setting;
         return canned ? send(canned.status, canned.body) : send(200, { owners_may_be: setting });
       }
+      // FastAPI reads a model body only when it is sent as JSON: any other content type is a 422 (catch-up, 29 November 2026).
+      if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return send(422, { detail: [{ type: "model_attributes_type", loc: ["body"] }] });
       let parsed: unknown;
       try {
         parsed = JSON.parse(body);

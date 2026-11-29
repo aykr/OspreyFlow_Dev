@@ -59,3 +59,28 @@ Green (`F2-green.log`): `Tests  12 passed (12)`.
 ## Questions
 
 None of the owner's kind. The build id (GR2 proposed) is the conductor's to confirm.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (worktree `~/away-cu-admin`), on the owner's word of 29
+November. Nothing pushed, merged into main or rebased.
+
+**Level with main at `ac0fb1d5e`** (`git merge --no-edit origin/main`, merge commit `69920c16b`). No conflicts.
+
+**Tests and checks**, all through `d246_ns.sh` (nice 19) in this worktree; logs in `~/osprey-d246/cu-admin/F2-*.log`:
+- acceptance, `vitest run test/govuk/macros.test.ts`: 12 passed;
+- `make citation-check`, `ui-words-check` (8 passed), `design-check`, `route-coverage-check`, `test-file-coverage-check`:
+  all exit 0;
+- the brief's row: `npm test --workspace apps/pages` 1248 passed, 2 failed: the two known traversal probes
+  (`foundation.test.ts`, `assetsTraversal.test.ts`), the namespace's dot-named `TMPDIR`, as in the first report. On the
+  first of two runs a third case also failed; the output was cut before its name and it did not recur. lint, typecheck,
+  `no_react_check`: pass. Workspace unit run: 413 files passed. pytest of the row's 15 files: 899 passed. ruff: pass.
+
+**Review against the brief and INDEX conventions 1 to 8.** Each of the brief's eleven rows has its case (M1 to M11), and
+each plant is the real macro or template with one thing changed. M4 holds `/packs/trends` byte for byte to main's
+template at the real call site. M11 is the fixture's own access-control case, as the brief asks; F2 adds no read. No secret,
+no "who made it", no folder walk (no scan-map row needed), no fixed port, no scenario (the brief: none).
+
+**Findings:** none.
+
+**Still open:** the build id (GR2 proposed) and the `slices.tsv` row are the conductor's.
