@@ -522,6 +522,17 @@ def _in_section(old: str, new: str) -> Callable[[dict[str, Any]], None]:
     return plant
 
 
+def _in_section_everywhere(old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    """Every use of a phrase in Scenario TL's own section changed: the section says some things twice (its prose and a row)."""
+
+    def plant(data: dict[str, Any]) -> None:
+        section = section_of(data["spec_08"])
+        assert old in section, f"the plant's anchor {old!r} is not in Scenario TL"
+        data["spec_08"] = data["spec_08"].replace(section, section.replace(old, new), 1)
+
+    return plant
+
+
 def _model(model: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
     def plant(data: dict[str, Any]) -> None:
         assert old in data["models"][model], f"the plant's anchor {old!r} is not in {model}'s source"
@@ -568,7 +579,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         "the refusal",
     ),
     ("scripts off left out", _in_section("**Works with scripts off.**", "**Works.**"), prose_problems, "scripts off"),
-    ("Monday first left out", _in_section("Monday first (the route's weekday 0)", "Sunday first"), prose_problems, "Monday first"),
+    ("Monday first left out", _in_section_everywhere("Monday first (the route's weekday 0)", "Sunday first"), prose_problems, "Monday first"),
     (
         "words a source does not hold",
         _in_section('`services/api/app.py` "It counts the case\'s own events alone"', '`services/api/app.py` "It counts every event"'),

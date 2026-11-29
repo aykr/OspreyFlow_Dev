@@ -55,11 +55,11 @@ test.describe("the cases page with scripts", () => {
       await page.goBack();
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
       // The case's timeline (slice GG3c): Enter on the link opens the timeline page of this case; the timeline's own walk is
-      // `timeline.spec.ts`. Back by the browser's history.
+      // `timeline.spec.ts` (this server's fixture does not serve the timeline's routes, so the page itself is that walk's). Back by the
+      // browser's history.
       await page.getByRole("link", { name: "The case's timeline" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=k-harbour$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("The case's timeline");
       await page.goBack();
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
       await page.getByRole("link", { name: "Back to your cases" }).focus();
