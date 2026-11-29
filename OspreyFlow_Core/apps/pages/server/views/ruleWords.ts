@@ -13,7 +13,7 @@ import { isDay, isList, isNumber, isObject, isText, oneOf, optional } from "./pa
 
 type Fields = Record<string, unknown>;
 
-/** `glass-shared`'s `money` (`alerts/names.ts`), carried: the page service's build reads the package's published entry, which does not
+/** `glass-shared`'s `money` (`packages/glass-shared/src/alerts/names.ts`), carried: the page service's build reads the package's published entry, which does not
  * export it. */
 const MONEY = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
 const money = (amount: number): string => MONEY.format(amount);
