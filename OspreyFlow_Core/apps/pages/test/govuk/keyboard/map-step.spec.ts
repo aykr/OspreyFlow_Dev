@@ -17,7 +17,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 test.describe("the Map step, by keyboard", () => {
-  test("MF17: by keyboard alone, the Map step binds a column through an adapter, pages the sample and ignores a column with a note", async ({ page }) => {
+  test("MF17: by keyboard alone, the Map step binds a column through an adapter, pages the sample, ignores a column with a note and uses a suggestion", async ({ page }) => {
     const s = await startEditorService(assets, mapper());
     try {
       await mapStepWalk(page, s.base);

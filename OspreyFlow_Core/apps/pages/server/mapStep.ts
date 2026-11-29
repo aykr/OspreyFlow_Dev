@@ -259,7 +259,7 @@ export function mapActionOf(
     return Number.isInteger(index) && index >= 0 && index < at.template.edges.length ? keep(null, { target: { kind: "link", index }, row: 0, field: null, adapter: null }) : keep(MAP_WORDS.notInTemplate, null);
   }
   const state = at.state;
-  const isMapAction = /^(maprow:|mapfield:|mapadapter:|bind:|unbind:|ignore:|unignore:)/.test(action) || action === "time" || action === "mapclose" || action === "maphandling";
+  const isMapAction = /^(maprow:|mapfield:|mapadapter:|bind:|use:|unbind:|ignore:|unignore:)/.test(action) || action === "time" || action === "mapclose" || action === "maphandling";
   if (!isMapAction) return null;
   if (state === null) return keep(MAP_WORDS.notInTemplate, null);
   if (action === "mapclose") return keep(null, null);
@@ -315,7 +315,7 @@ export function mapActionOf(
   const adapter = adapterName === "" ? null : catalogue.find((t) => t.name === adapterName);
   if (adapter === undefined) return keep(MAP_WORDS.notAnAdapter, { ...state, field, adapter: null });
   if (action.startsWith("mapadapter:")) return keep(null, { ...state, field, adapter: adapterName });
-  // bind:<field>
+  // bind:<field>, or use:<field>, a suggestion used: the same checks, the suggestion's adapter and column as its form carries them.
   const arity = adapter?.arity ?? 1;
   const chosen = Array.from({ length: arity }, (_, i) => str(form[`m_col${i + 1}`]));
   const held = { ...state, field, adapter: adapterName };
@@ -488,7 +488,7 @@ export async function mapViewOf(
         bindLabel: MAP_WORDS.bindField(f.name),
         unbindAction: columns.length === 0 ? null : `unbind:${f.name}`,
         unbindLabel: MAP_WORDS.unbindField(f.name),
-        suggestion: ((s) => (s === undefined ? null : { words: MAP_WORDS.suggested(s.column, s.adapter, s.rate), adapter: s.adapter, column: s.column, action: `bind:${f.name}`, label: MAP_WORDS.useSuggestion }))(suggestions.find((s) => s.field === f.name)),
+        suggestion: ((s) => (s === undefined ? null : { words: MAP_WORDS.suggested(s.column, s.adapter, s.rate), adapter: s.adapter, column: s.column, action: `use:${f.name}`, label: MAP_WORDS.useSuggestion }))(suggestions.find((s) => s.field === f.name)),
       };
     });
     if (state.field !== null) {

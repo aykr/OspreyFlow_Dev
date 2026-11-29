@@ -18,7 +18,7 @@ test.beforeEach(async ({ context }) => {
 test.use({ javaScriptEnabled: false });
 
 test.describe("the Map step, with scripts switched off", () => {
-  test("MF18: with scripts off, the Map step binds a column, pages the sample and ignores a column, by keyboard", async ({ page }) => {
+  test("MF18: with scripts off, the Map step binds a column, pages the sample, ignores a column and uses a suggestion, by keyboard", async ({ page }) => {
     const s = await startEditorService(assets, mapper());
     try {
       await mapStepWalk(page, s.base);

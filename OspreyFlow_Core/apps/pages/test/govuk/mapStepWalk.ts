@@ -1,6 +1,7 @@
 // The keyboard walk of the Map step on the GOV.UK tree (slice IS4m1a; scenarios MF17 and MF18), which `keyboard/map-step.spec.ts`
 // makes with scripts on and `scripts-off/map-step.spec.ts` with scripts off: the Map step opened from an item's drawer, a column
-// bound through an adapter, the sample paged, a column ignored with a note; every control reached by focus and pressed by a key.
+// bound through an adapter, the sample paged, a column ignored with a note, a suggestion used (IS4m1b), and the handling previewed;
+// every control reached by focus and pressed by a key.
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -39,4 +40,12 @@ export async function mapStepWalk(page: Page, base: string): Promise<void> {
   await pressOn(page, page.getByRole("button", { name: "Ignore notes", exact: true }));
   await expect(page.getByRole("region", { name: "Map: delivery (Delivery)" })).toContainText("7 columns not mapped:");
   await expect(page.getByRole("region", { name: "Map: delivery (Delivery)" })).toContainText("Ignored: Free text; not needed.");
+  // A suggestion, used: that one field bound, by its own button (IS4m1b).
+  await expect(page.getByRole("region", { name: "Map: delivery (Delivery)" })).toContainText("Suggested: contact_number (msisdn, 98%)");
+  await pressOn(page, page.getByRole("button", { name: "Use this suggestion for msisdn", exact: true }));
+  await expect(page.getByRole("region", { name: "Map: delivery (Delivery)" })).toContainText("6 columns not mapped:");
+  await expect(page.getByRole("region", { name: "Map: delivery (Delivery)" })).not.toContainText("Suggested: contact_number");
+  // The handling, previewed.
+  await pressOn(page, page.getByRole("button", { name: "Preview handling", exact: true }));
+  await expect(page.getByRole("region", { name: "Map: delivery (Delivery)" }).getByRole("status")).toContainText("this item is marked OFFICIAL");
 }

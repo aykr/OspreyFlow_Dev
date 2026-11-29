@@ -426,7 +426,7 @@ owed for 0.7.5.
     match's editor: *as built (IS4h)*, below.
 12. **The suggested mapping**, worked out by the page from the profile's recognised patterns, shown as suggestions, each
     confirmed one at a time, never stored, with no "accept all" (point 7). With the Map step's bindings by form: *the bindings as built (IS4m1a)*, below; the
-    suggestions *to be built by IS4m1b*; the row template drawn with Sigma and a column dragged onto an element, or bound by keyboard: *to be built by IS4m2a
+    suggestions *as built (IS4m1b)*, below; the row template drawn with Sigma and a column dragged onto an element, or bound by keyboard: *to be built by IS4m2a
     and IS4m2b*.
 13. **Test, Load now and Deploy** from the editor (Load now is the pipeline's "Deploy and run now"), *as built (IS4e)*; and
     the same three from the dataset map, *to be built by DM2*. The dataset map drawn with lines from the sources through the
@@ -643,7 +643,23 @@ and said to be masked. Its reads are the person's (the profile, the row, the cat
 step, with no column's name, value or count and no binding of the stored template drawn; a read that failed is an alert, never an
 empty list. Every change goes into the editor's working copy (the template, and the ignored columns, carried in every form as
 `unmapped`); *Save the pipeline* sends them, and its refusals are the Conduit's (a Document's `object_ref`, which the engine alone
-sets; a viewer; a composite case). A handling override and its preview are IS4m1b's; the drawn template is IS4m2a's.
+sets; a viewer; a composite case). The drawn template is IS4m2a's.
+
+**The suggested mapping, by form** (*as built, IS4m1b*; Amendment 23 point 7; the owner's O10 (a); Scenario MF, rows MF10 to MF12).
+Each time the Map step is drawn, the page works out suggestions from the profile's recognised patterns
+(`packages/glass-shared/src/ingest/suggestMapping.ts`, with golden cases) and draws each beside the field it fits: "Suggested:
+contact_number (msisdn, 98%)", with *Use this suggestion*. **The rule**, since the domain model names no adapter for a field: a
+column is suggested for a field when the profile recognised it as an adapter at 0.6 or more (`PATTERN_MATCH_THRESHOLD`) and either
+that adapter is the field's name (`msisdn` from `contact_number`, recognised as msisdn) or the column is the field's name
+(`delivered_at`, through what it was recognised as); only an adapter of the catalogue that takes one column and no part; never a
+column already read or ignored, nor one column for two fields (the earlier field has it), nor a field already bound; the best rate
+wins, the profile's order breaking a tie. **Nothing is bound until the person uses that one suggestion**, which binds that one
+field as their own binding would, through the same checks; a suggestion is **never stored**, never saved as a binding, and there
+is **no accept all**. **Preview handling** asks the Conduit what the open item's or link's handling and provenance resolve to for
+the current sample row (`POST …/map/handling-preview`, with the element's own override) and says them in words ("For row 1 of the
+sample, this item is marked OFFICIAL-SENSITIVE, handling code H1, owned by unit-1; its provenance is asserted."); a preview refused
+is one sentence. An override looser than the source's marking is the Conduit's refusal at the save, in its words
+(`handling_loosened`). Setting a per-element override by form is not built: it needs the handling scheme's own reads.
 
 ## 2. Stage 1 — Connect
 

@@ -336,10 +336,14 @@ describe("the Map step's bindings by form (Scenario MF)", () => {
     expect(JSON.parse(putsOf(w).at(-1)?.body ?? "{\"row_template\":{\"entities\":[{}]}}").row_template?.entities?.[0]?.properties?.["msisdn"]).toBeUndefined();
     // Used, it is bound as a binding the person chose.
     const v = await make(mapper());
-    const used = await press(v, (await v.get(MAP_ITEM("delivery"))).text, "bind:msisdn", {});
+    const used = await press(v, (await v.get(MAP_ITEM("delivery"))).text, "use:msisdn", {});
     expect(used.status).toBe(200);
     expect(templateOf(used.text).entities[0]?.properties["msisdn"]).toEqual({ field: "contact_number", transform: "msisdn" });
     expect(textOf(mapOf(used.text))).not.toContain("Suggested: contact_number");
+    // A field the person bound to another column is not suggested one, though a column that fits is still free.
+    const other = await bind(v, (await v.get(MAP_ITEM("delivery"))).text, "msisdn", "", { m_col1: "driver" });
+    expect(templateOf(other.text).entities[0]?.properties["msisdn"]).toEqual({ field: "driver" });
+    expect(textOf(mapOf(other.text))).not.toContain("Suggested: contact_number");
     // A column recognised at 59% is no suggestion.
     const low = { ...PROFILE, columns: PROFILE.columns.map((c) => (c.name === "contact_number" ? { ...c, pattern_matches: [{ adapter: "msisdn", match_rate: 0.59 }] } : c)) };
     const x = await make(mapper({ profile: low }));
@@ -356,7 +360,7 @@ describe("the Map step's bindings by form (Scenario MF)", () => {
     // Each suggestion's form binds one field.
     for (const form of map.match(/<form\b[\s\S]*?<\/form>/g) ?? []) {
       if (!form.includes(">Use this suggestion<")) continue;
-      expect([...form.matchAll(/name="action" value="bind:/g)]).toHaveLength(1);
+      expect([...form.matchAll(/name="action" value="use:/g)]).toHaveLength(1);
     }
   });
 });

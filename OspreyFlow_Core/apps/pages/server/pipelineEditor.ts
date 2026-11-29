@@ -381,7 +381,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   } else if (MAP_ACTION.test(action)) {
     // The Map step (slice IS4m1a): its reads are the person's, made for the action that needs them.
     const columns = await mapColumnsOf(at.conduit, where);
-    const catalogue = /^(mapadapter|bind):/.test(action) ? await catalogueOf(at.conduit) : null;
+    const catalogue = /^(mapadapter|bind|use):/.test(action) ? await catalogueOf(at.conduit) : null;
     const done = mapActionOf(action, form, { template: template as MapTemplate, unmapped, state: mapState, model, columns: Array.isArray(columns) ? columns : null, catalogue });
     if (done !== null) {
       targeted = { template: done.template as unknown as typeof template, changed: done.changed, notice: done.notice, open: null };
@@ -596,7 +596,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
 }
 
 /** The Map step's own actions (slice IS4m1a): `mapStep.ts`'s `mapActionOf` takes each. */
-const MAP_ACTION = /^(map:item:|map:link:|maprow:|mapfield:|mapadapter:|bind:|unbind:|ignore:|unignore:|time$|mapclose$|maphandling$)/;
+const MAP_ACTION = /^(map:item:|map:link:|maprow:|mapfield:|mapadapter:|bind:|use:|unbind:|ignore:|unignore:|time$|mapclose$|maphandling$)/;
 
 /** The link types the domain model allows from each item to each other (slice IS4g2c), as the link form would offer them. */
 function linkTypesOf(template: Parameters<typeof chooseLink>[0], model: Parameters<typeof chooseLink>[3]): Record<string, string[]> {
