@@ -232,11 +232,12 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row's `where` does not name the page, apps/pages/server/alertQueue.ts")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}: the row still has its rules and watches to build")
-    routed = {r["id"]: r["route"] for r in data["functions"] if r.get("route")}
+    # `reports-figures`' route is scenario AM's to pin, stage by stage (R-O1 (a): empty from GR3c until GR3d writes it back).
+    routed = {r["id"]: r["route"] for r in data["functions"] if r.get("route") and r["id"] != "reports-figures"}
     # Help's row (GR2a) and the alert monitoring row (GR3a, `/reports`) carry the routes on the line; the Admin People list's, trends shown
     # together's and this queue's do not, because each is one section of a function that is not complete.
-    if routed != {"help": "/help", "reports-figures": "/reports"}:
-        found.append(f"the rows that have a route are {routed!r}, not Help's and the alert monitoring page's")
+    if routed != {"help": "/help"}:
+        found.append(f"the rows other than reports-figures that have a route are {routed!r}, not Help's and the alert monitoring page's")
     if len(data["functions"]) != 50:
         found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 50: this slice adds none")
     return found
