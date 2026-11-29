@@ -71,7 +71,7 @@ def section_of(spec_08: str) -> str:
 def rows_of(section: str) -> dict[str, list[str]]:
     rows: dict[str, list[str]] = {}
     for line in section.splitlines():
-        if line.startswith("| MG"):
+        if line.startswith("| GD"):
             cells = [cell.strip() for cell in line.strip().strip("|").split(" | ")]
             if len(cells) == 5:
                 rows[cells[0]] = cells[1:]
@@ -224,7 +224,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a row on the other tree", _replace("spec_08", "| `admin-grading.test.ts` | GOV.UK |", "| `admin-grading.test.ts` | Default |"), scenario_problems, "runs on"),
     ("the order not said", _replace("spec_08", "**in the order the scheme gives them**", "in order"), prose_problems, "the order"),
     ("no rule not said", _replace("spec_08", "**adds no rule of its own**", "adds a rule"), prose_problems, "adds no rule"),
-    ("words a source does not hold", _replace("spec_08", '"the deployment\'s own reference settings"', '"the deployment\'s secret settings"'), citation_problems, "does not hold"),
+    ("words a source does not hold", _replace("spec_08", '"own reference settings, not a disclosure of any record\'s content"', '"secret settings"'), citation_problems, "does not hold"),
     ("the admin row without GD", _admin(scenario=", ".join(BEFORE)), function_problems, "then GD's ids"),
     ("the admin row routed", _admin(route="/admin"), function_problems, "stays empty"),
     ("the section left out of the list", _replace("sections", "  gradingScheme,\n", ""), section_problems, "does not hold the Grading scheme"),

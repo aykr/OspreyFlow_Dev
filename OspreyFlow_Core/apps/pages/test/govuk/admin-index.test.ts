@@ -225,15 +225,17 @@ describe("the Admin index (the govuk tree)", () => {
     const nav = navOf(res.text);
     expect(nav?.groups).toEqual(expectedNav([ADMINISTER_SYSTEM], BUILT));
     const policies = nav?.groups.find((g) => g.heading === "Policies");
-    expect(policies?.items.map((i) => i.href)).toEqual([undefined, undefined]);
+    // The Grading scheme is built (slice AD3u), first in the group, as React orders it; the two coming sections follow as words.
+    expect(policies?.items.map((i) => i.href)).toEqual(["/admin?section=grading-scheme", undefined, undefined]);
     expect(policies?.items.map((i) => i.label)).toEqual([
+      "Grading scheme",
       "Approval rights Coming Who may approve each kind of decision, how many people can, and a warning where fewer than two can.",
       "Uploads Coming The largest picture an analyst may add, and the formats accepted.",
     ]);
     expect(focusable(res.text).some((s) => s.href === PEOPLE)).toBe(false);
     // Planted: a coming entry drawn as a link is found by the same reading.
     const planted = res.text.replace(/<li>Approval rights/, '<li><a href="/admin?section=approval-rights">Approval rights</a>');
-    expect(navOf(planted)?.groups.find((g) => g.heading === "Policies")?.items[0]?.href).toBe("/admin?section=approval-rights");
+    expect(navOf(planted)?.groups.find((g) => g.heading === "Policies")?.items[1]?.href).toBe("/admin?section=approval-rights");
   });
 
   it("AX3: a person who holds none of the listed sections' rights gets the page of a path nothing serves", async () => {

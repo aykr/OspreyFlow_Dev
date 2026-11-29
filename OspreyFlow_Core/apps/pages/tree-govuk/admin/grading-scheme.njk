@@ -1,0 +1,25 @@
+{#- Admin › Grading scheme, read-only (slice AD3u; scenario GD): the deployment's scheme, each part's grades in the order the scheme gives
+    them, and the change command as selectable text. No form, no control and no script: React's Copy needs one. The words are
+    `server/views/adminGradingWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% block section %}
+{% if view.kind == "scheme" %}
+<p>{{ words.lede(view.scheme) }}</p>
+<table class="table">
+<caption class="caption">{{ words.caption(view.scheme) }}</caption>
+<thead><tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in view.rows %}<tr><th scope="row">{{ row[0] }}</th><td>{{ row[1] }}</td></tr>
+{% endfor %}</tbody>
+</table>
+<h2>{{ words.changing }}</h2>
+<p>{{ words.changeNote }}</p>
+<p><code>{{ words.command }}</code></p>
+<p class="hint">{{ words.selectNote }}</p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ adminWords.back }}</a></p>
+{% endblock %}

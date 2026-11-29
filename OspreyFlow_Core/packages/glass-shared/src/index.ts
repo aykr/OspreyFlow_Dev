@@ -29,6 +29,7 @@
 //   admin/systemWords        Admin › System's words: dataset owners, an engine's contract, cases converted to views (slice AD3n)
 //   admin/modelsWords        Admin › Models' words: a key's state, each job's name, an engine's limits (slice AD3o)
 //   admin/mapsWords          Admin › Maps' words: a provider's tier, where its key is, the prefetch schedule (slice AD3r)
+//   admin/gradingWords       Admin › Grading scheme's words: the change command and the scheme's parts (slice AD3u)
 //   admin/sections/MapsApi, ModelsApi, admin/updateNotice
 //                             the Conduit clients of Admin's maps and models, and the update notice's words
 //                             (PL4 slice D2: each calls `fetch` and takes the bearer token as an argument; `admin/api`
@@ -123,6 +124,7 @@ export * from "./admin/operationsWords";
 export * from "./admin/systemWords";
 export * from "./admin/modelsWords";
 export * from "./admin/mapsWords";
+export * from "./admin/gradingWords";
 export * from "./export/withheldSentence";
 export * from "./marking/highestMarking";
 export * from "./export/api";

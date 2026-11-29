@@ -224,3 +224,10 @@ export function limitsInWords(
 export const MAP_KEY_WORDS: Record<"set" | "env" | "none", string>;
 export const MAP_TIER_WORDS: Record<number, string>;
 export const MAP_SCHEDULES: { hours: 0 | 6 | 24 | 168; label: string }[];
+
+/*
+ * Admin › Grading scheme's words (slice AD3u): `packages/glass-shared/src/admin/gradingWords.ts`, moved out of the React
+ * `admin/sections/GradingScheme.tsx`. `test/govuk/admin-grading.test.ts` holds each to the package's own type.
+ */
+export const GRADING_COMMAND: string;
+export const GRADING_PARTS: { key: "source" | "intelligence" | "handling"; label: string }[];
