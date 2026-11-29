@@ -352,8 +352,10 @@ describe("the Reports places (the govuk tree)", () => {
   const feeds = LATER.find((later) => later.path === "/reports/data-feeds") as PageModule;
 
   it("AM17: with no other place's page in the service, the places are Figures alone, the current one", async () => {
+    // The Reports Viewer holds read_reports: once the published page is in the page list (GR6a1), its place is drawn too.
+    const served = (path: string): boolean => PAGES.some((page) => page.path === path);
     const v = await visit("official-editor");
-    expect(placesOf((await v.get(`/reports?case=${MAIN}`)).text)).toEqual(["current Figures"]);
+    expect(placesOf((await v.get(`/reports?case=${MAIN}`)).text)).toEqual(["current Figures", ...(served("/reports/published") ? [`/reports/published?case=${MAIN} Published`] : [])]);
   });
 
   it("AM17: a place is drawn once its page is in the service's page list and the person holds its right, in React's order, with the case", async () => {
@@ -373,6 +375,7 @@ describe("the Reports places (the govuk tree)", () => {
     expect(placesOf((await some.get(`/reports?case=${MAIN}`)).text)).toEqual([
       "current Figures",
       ...(PAGES.some((page) => page.path === "/packs") ? [`/packs?case=${MAIN} Packs`] : []),
+      ...(PAGES.some((page) => page.path === "/reports/published") ? [`/reports/published?case=${MAIN} Published`] : []),
       `/reports/data-feeds?case=${MAIN} Data feeds`,
     ]);
   });

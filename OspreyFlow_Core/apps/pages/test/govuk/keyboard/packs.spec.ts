@@ -20,6 +20,7 @@ const LIST_STOPS = [
   "a: Skip to main content",
   "button: Sign out",
   "a: Figures",
+  "a: Published",
   "a: Estuary movements",
   "a: Quayside review",
   // The title field: an input has no text of its own, and is named by its label for a screen reader.

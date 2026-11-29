@@ -93,7 +93,7 @@ const unescaped = (text: string): string => text.replace(/&#39;/g, "'").replace(
 const mainOf = (html: string): string => (/<main\b[^>]*>([\s\S]*?)<\/main>/.exec(strip(html))?.[1] as string | undefined) ?? "";
 const words = (html: string): string => unescaped(textOf(mainOf(html))).replace(/\s+/g, " ").trim();
 const linksOf = (html: string): { text: string; href: string }[] =>
-  [...mainOf(html).matchAll(/<li><a href="([^"]*)">([\s\S]*?)<\/a><\/li>/g)].map((m) => ({ href: unescaped(m[1] as string), text: unescaped(textOf(m[2] as string)).trim() }));
+  [...(/<ul\b[^>]*published__list[^>]*>([\s\S]*?)<\/ul>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<li><a href="([^"]*)">([\s\S]*?)<\/a><\/li>/g)].map((m) => ({ href: unescaped(m[1] as string), text: unescaped(textOf(m[2] as string)).trim() }));
 const kindsOf = (html: string): string[] => [...mainOf(html).matchAll(/class="pack-item pack-item--([a-z]+)"/g)].map((m) => m[1] as string);
 
 type Body = Record<string, unknown>;
