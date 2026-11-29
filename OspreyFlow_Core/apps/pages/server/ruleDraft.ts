@@ -216,6 +216,9 @@ export async function framePost(req: Request, res: Response, caseId: string): Pr
   const offersReply = await ask(conduit, { path: v1("investigations", caseId, "rules", "datasets") });
   const offers = offersReply?.status === 200 ? readOffers(offersReply.json) : undefined;
   const offer = offers?.find((o) => o.id === datasetId);
+  // Catch-up, 29 November 2026: a dataset the offer read does not hold (typed by hand) is never sent. When the offer itself is refused
+  // (a reader below an Author: RU47), the route's refusal is the one said, as the brief asks.
+  if (offers !== undefined && offer === undefined) return notFound(res);
   const errors = frameErrors(frame, offer?.subjects ?? [frame.subject]);
   if (errors === undefined) return notFound(res);
   if (Object.keys(errors).length > 0 && offer !== undefined) {

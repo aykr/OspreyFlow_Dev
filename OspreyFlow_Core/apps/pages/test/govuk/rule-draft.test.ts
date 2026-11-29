@@ -194,6 +194,13 @@ describe("a rule's frame and its draft on the GOV.UK rules page", () => {
     // No dataset chosen: the unknown path's page, and nothing is sent.
     const bare = await v.post(NEW_PAGE, { ...FRAME, dataset: "" });
     expect(bare.status).toBe(404);
+    // Catch-up, 29 November 2026: a dataset the route's offer did not hold (a drawn one, typed by hand) is the unknown path's page, and
+    // the page sends nothing: never an id the person was not shown.
+    const before = writesOf(v).length;
+    const typed = await v.post(NEW_PAGE, { ...FRAME, dataset: "ds-drawn" });
+    expect(typed.status).toBe(404);
+    expect(sameFor(v.csrf, typed.text)).toBe(sameFor(v.csrf, (await v.get("/nothing-is-served-here")).text));
+    expect(writesOf(v).slice(before)).toEqual([]);
   });
 
   it("RU44: access control, the datasets read: only the case's own sources and composites the route offers, never a drawn one or another case's", async () => {
