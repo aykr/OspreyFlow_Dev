@@ -26,7 +26,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { MANAGE_PEOPLE, rolesConduit } from "./adminRolesConduit.js";
+import { CHANGED_BY, MANAGE_PEOPLE, rolesConduit } from "./adminRolesConduit.js";
 import type { CustomRoleWorld, PersonWorld, RolesConduit, RolesConduitOptions } from "./adminRolesConduit.js";
 
 const ROLES = "/admin?section=roles";
@@ -102,6 +102,8 @@ describe("Admin › Roles' teams (the govuk tree)", () => {
     expect(res.status).toBe(200);
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Northern desk");
     expect(textOf(mainOf(res.text))).toContain("Lead: Ash Example; covering until 31 December 2026: Bo Sample. Acting today: Bo Sample.");
+    // Who changed the role is sent and never drawn (the drafts' convention 3).
+    expect(res.text).not.toContain(CHANGED_BY);
     // The catalogue links each custom role's page.
     expect(mainOf((await getAs(holder, ROLES)).text)).toContain('<a href="/admin?section=roles&amp;role=role-desk">Team for Northern desk</a>');
   });
