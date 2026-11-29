@@ -89,7 +89,6 @@ KNOWN_WITHOUT_SCENARIO = {
     "needs-you",
     "top-bar-home",
     "govuk-frame",
-    "panel-frames",
     "sign-in-session",
     "signin-govuk-assets",
 }
@@ -230,8 +229,9 @@ def test_the_owners_rulings_of_20_november_are_in_the_files() -> None:
     rows = {row["id"]: row for row in functions_doc["functions"]}
     lines = exceptions_doc["exceptions"]
 
-    # Panel frames (517) and the Studio dataset map (482) are functions with an empty route, not exceptions.
-    assert rows["panel-frames"]["route"] == "" and rows["panel-frames"]["slice"] == "PL8"
+    # Panel frames (517) and the Studio dataset map (482) are functions, not exceptions. Panel frames' route is the live graph's since
+    # PL8c (the owner's F2 (a) of 29 November 2026: the row closes on the first product page with panels); the map's stays empty.
+    assert rows["panel-frames"]["route"] == "/cases/graph" and rows["panel-frames"]["slice"] == "PL8"
     assert rows["studio-dataset-map"]["route"] == "" and rows["studio-dataset-map"]["slice"] == "IS3"
     excepted = {line["id"] for line in lines}
     assert "panel-frames" not in excepted and "studio-dataset-map" not in excepted

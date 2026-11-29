@@ -1,0 +1,175 @@
+/**
+ * The panel frame on the live graph (slice PL8c; the owner's F1 (a) and F2 (a); ADR-152 decisions 3 and 8; PL8b's frame; scenario GW's
+ * rows GW137 to GW145, written first). `tests/glass_trees/test_govuk_live_graph_scenario.py` holds the scenario and this file in step;
+ * the keys and the scroll are `keyboard/live-frame.spec.ts`'s.
+ *
+ * Which test fails if the invariant is broken (rule 12):
+ *  - a slot missing, out of order or unnamed                                                       -> GW137
+ *  - a control written by the server; the scripts-off sentence or saved views gone                 -> GW138
+ *  - a filler that needs the template edited, or that fills another slot                           -> GW139
+ *  - a second filler for one slot silently winning                                                 -> GW140
+ *  - the side column not its own scroll box                                                        -> GW141
+ *  - the panel module not on the page                                                              -> GW142
+ *  - a stored order trusted whole                                                                  -> GW143
+ *  - the frame given anything of the case's to ask with                                            -> GW144
+ *  - a style attribute in the markup; each check red with one thing changed                        -> GW145
+ */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { SIDE_PANEL_IDS, normaliseSidePanelOrder } from "@ospreyflow/glass-shared";
+import type { Express } from "express";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { createApp } from "../../server/app.js";
+import { PAGES } from "../../server/pageList.js";
+import { MemorySessionStore } from "../../server/sessionStore.js";
+import { LIVE_PANEL_WORDS, PANEL_FILLERS, slotsOf } from "../../server/views/livePanels.js";
+import type { PanelFiller } from "../../server/views/livePanels.js";
+import { testClock } from "../support/clock.js";
+import { cookieFrom, request } from "../support/http.js";
+import { noSessionEvents } from "../support/noSessionEvents.js";
+import { generateSecret } from "../support/secret.js";
+import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { casesConduit } from "./casesConduit.js";
+import type { Case, CasesConduit, Reader } from "./casesConduit.js";
+
+const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
+const CASE = "c-harbour";
+const UNIT = "harbour-unit";
+const PATH = `/cases/graph?case=${CASE}`;
+const MODULES = { "modules/graph/live-graph.page.ts": "live-graph.page-ABCD1234.js", "modules/panel-frame.ts": "panel-frame-ABCD1234.js" };
+
+const CASES: Case[] = [{ id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } }] as Case[];
+const conduits: CasesConduit[] = [];
+afterEach(async () => {
+  while (conduits.length > 0) await conduits.pop()?.stop();
+});
+async function world(): Promise<{ app: Express; conduit: CasesConduit; cookie: string }> {
+  const token = bearer();
+  const reader: Reader = { token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "viewer" } };
+  const conduit = await casesConduit({ readers: [reader], cases: CASES, views: [{ id: "v-quay", case_id: CASE, name: "Quay sketch", created_by: "acct-reader", created_at: "2026-11-10T09:30:00Z", shared: true, items: [] }] });
+  conduits.push(conduit);
+  const app = createApp({
+    store: new MemorySessionStore({ clock: testClock() }),
+    identityProvider: providerFor(token),
+    sessionSecret: generateSecret(48),
+    pages: PAGES,
+    tree: "govuk",
+    sessionEvents: noSessionEvents,
+    forward: { conduitUrl: conduit.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+    assets: { dir: PAGES_DIR, manifest: MODULES },
+  });
+  const res = await request(app).get("/session/sign-in");
+  const cookie = cookieFrom(res);
+  conduit.calls.splice(0);
+  return { app, conduit, cookie };
+}
+const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(strip(html))?.[1] ?? "";
+
+/** The side column's slots, in the markup's order: each id, its heading and its body's words (GW137). */
+function slotsIn(html: string): { id: string; title: string; body: string }[] {
+  return [...mainOf(html).matchAll(/<section class="panel-frames__slot" data-panel-slot="([^"]+)"[\s\S]*?<h2[^>]*>([^<]*)<\/h2>[\s\S]*?data-panel-body="[^"]+">([\s\S]*?)<\/div>\s*<\/section>/g)].map((m) => ({
+    id: m[1] as string,
+    title: m[2] as string,
+    body: textOf(m[3] as string),
+  }));
+}
+const NAMES = ["Inspector", "Metrics", "Query builder", "Find connections"];
+
+/** What the frame on this page must be: the four slots in order, each named and, unless filled, empty in words (GW137, GW139). */
+function frameProblems(html: string, filled: Record<string, string> = {}): string[] {
+  const found: string[] = [];
+  const slots = slotsIn(html);
+  if (JSON.stringify(slots.map((s) => s.id)) !== JSON.stringify(SIDE_PANEL_IDS)) found.push(`the slots are ${JSON.stringify(slots.map((s) => s.id))}`);
+  slots.forEach((slot, i) => {
+    if (slot.title !== NAMES[i]) found.push(`slot ${slot.id} is named ${slot.title}`);
+    const want = filled[slot.id] ?? LIVE_PANEL_WORDS.empty;
+    if (slot.body !== want) found.push(`slot ${slot.id} says ${JSON.stringify(slot.body)}, not ${JSON.stringify(want)}`);
+  });
+  if (!/<div class="panel-frames__canvas">[\s\S]*id="live-graph"/.test(mainOf(html))) found.push("the live graph is not in the frame's main area");
+  return found;
+}
+/** Scripts off: no control in the frame, and no style anywhere (GW138, GW145). */
+function markupProblems(html: string): string[] {
+  const found: string[] = [];
+  const frame = /<div class="panel-frames[^"]*" data-panel-frames[\s\S]*<\/section>\s*<\/div>/.exec(mainOf(html))?.[0] ?? "";
+  if (frame === "") found.push("no frame");
+  const side = /data-panel-frame="side"[\s\S]*$/.exec(frame)?.[0] ?? "";
+  if (/<(button|input|select|textarea)\b|\stabindex=/.test(side)) found.push("a control in the side column's markup");
+  if (/<[^>]*\sstyle\s*=/i.test(strip(html))) found.push("a style attribute");
+  return found;
+}
+
+describe("the panel frame on the live graph (scenario GW)", () => {
+  it("GW137: the side column holds the four panels in their order, each named and each empty in words; the live graph in the main area", async () => {
+    const w = await world();
+    const res = await request(w.app).get(PATH).set("Cookie", w.cookie);
+    expect(res.status).toBe(200);
+    expect(frameProblems(res.text)).toEqual([]);
+    expect(LIVE_PANEL_WORDS.empty).toBe("Nothing to show here yet.");
+  });
+
+  it("GW138: with scripts off the four panels are open with no control, and the sentence and the saved views are unchanged", async () => {
+    const w = await world();
+    const res = await request(w.app).get(PATH).set("Cookie", w.cookie);
+    expect(markupProblems(res.text)).toEqual([]);
+    expect(mainOf(res.text)).toContain('<p id="live-graph-scripts-off">');
+    expect(mainOf(res.text)).toMatch(/<a href="[^"]*v-quay[^"]*">Quay sketch<\/a>/);
+  });
+
+  it("GW139: a slot is filled through the one list, with no edit to the template", () => {
+    const fillers: PanelFiller[] = [{ panel: "metrics", by: "a-test-part", scriptsOff: "The metrics of this case." }];
+    expect(slotsOf(fillers)).toEqual({ inspector: null, metrics: "The metrics of this case.", "query-builder": null, connections: null });
+    expect(slotsOf(PANEL_FILLERS)).toEqual({ inspector: null, metrics: null, "query-builder": null, connections: null });
+    const template = read(PAGES_DIR, "tree-govuk", "live-graph.njk");
+    expect(template).toContain("{{ slots[part] or panelWords.empty }}");
+  });
+
+  it("GW140: two fillers for one slot, or a filler for a panel not one of the four, are refused in words", () => {
+    expect(() => slotsOf([{ panel: "metrics", by: "a", scriptsOff: "x" }, { panel: "metrics", by: "b", scriptsOff: "y" }])).toThrow("two parts fill the metrics panel: a and b");
+    expect(() => slotsOf([{ panel: "notes" as never, by: "a", scriptsOff: "x" }])).toThrow("notes is not one of the side column's four panels");
+  });
+
+  it("GW141: the side column is its own scroll box on this page, and each panel's body is too", async () => {
+    const w = await world();
+    const html = (await request(w.app).get(PATH).set("Cookie", w.cookie)).text;
+    expect([...mainOf(html).matchAll(/class="panel-frames__body panel-frames__scroll"/g)]).toHaveLength(4);
+    expect(mainOf(html)).toMatch(/class="panel-frames__side" data-panel-frame="side" role="region" aria-label="Side panel"/);
+  });
+
+  it("GW142: the panel frame's module is on the page, with the graph's", async () => {
+    const w = await world();
+    const html = (await request(w.app).get(PATH).set("Cookie", w.cookie)).text;
+    expect(html).toContain('src="/assets/pages/panel-frame-ABCD1234.js"');
+    expect(html).toContain('src="/assets/pages/live-graph.page-ABCD1234.js"');
+  });
+
+  it("GW143: a stored order from another build is read as the store reads it: the unknown dropped, the missing appended", () => {
+    // The frame's store reads the order through the shared package's own reader (`panelOrder.ts`), which the live page's frame uses.
+    expect(normaliseSidePanelOrder(["notes", "metrics", "inspector"])).toEqual(["metrics", "inspector", "query-builder", "connections"]);
+    expect(normaliseSidePanelOrder("not a list")).toEqual([...SIDE_PANEL_IDS]);
+    expect(read(PAGES_DIR, "modules", "panel-frame.ts")).toContain("createPanelFrameStore");
+  });
+
+  it("GW144: the frame is given nothing of the case's: the page asks the Conduit what GG2e1's page asks, and the data block holds no panel", async () => {
+    const w = await world();
+    const html = (await request(w.app).get(PATH).set("Cookie", w.cookie)).text;
+    expect(w.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`]);
+    expect(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1]).not.toMatch(/panel|inspector|metrics/);
+  });
+
+  it("GW145: no style attribute; each check is red against the real page with one thing changed", async () => {
+    const w = await world();
+    const html = (await request(w.app).get(PATH).set("Cookie", w.cookie)).text;
+    expect(frameProblems(html)).toEqual([]);
+    expect(markupProblems(html)).toEqual([]);
+    expect(frameProblems(html.replace(/<section class="panel-frames__slot" data-panel-slot="metrics"[\s\S]*?<\/section>/, ""))).not.toEqual([]);
+    expect(frameProblems(html.replace("Nothing to show here yet.", "Metrics will be here."))).not.toEqual([]);
+    expect(markupProblems(html.replace('data-panel-body="inspector">', 'data-panel-body="inspector"><button>Hide</button>'))).not.toEqual([]);
+    expect(markupProblems(html.replace('<div class="panel-frames__canvas">', '<div class="panel-frames__canvas" style="height: 400px">'))).not.toEqual([]);
+  });
+});
