@@ -14,6 +14,8 @@
 4. **The report gives the Linux answer plainly:** can a cancelled wait freeze the loop on Linux, yes or no, with the evidence. A deployment runs Linux.
 5. **Stop only for four kinds of question:** a key, a secret, who can see or change something, or a decision record. For any other question, build to the brief's proposal, list it in your report, and carry on.
 6. **When verified, CO3m merges first and alone,** ahead of any waiting train. AD1c follows it.
+7. **The acceptance test is deterministic,** never one that needs hundreds of runs to show the hang. Drive the race on purpose, as your reproduction did with a controlled delay in the thread that waits in `flock`: cancel the wait at a known point while a holder on the same loop keeps the lock. Show it red on main every time, and green after the fix every time. The 20 repeated runs of the four files are extra evidence, not the acceptance.
+8. **Write and commit as you go.** Your first commit is the acceptance file, red. The line's checks fail while that file does not exist (`file or directory not found`), and that is what stopped this slice six times.
 
 ## What was seen
 
