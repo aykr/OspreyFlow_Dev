@@ -1,0 +1,91 @@
+/* The panel frame of the server-rendered pages (slice PL8b; ADR-152 decisions 3 and 8; spec/02, "The ten panel actions" and
+   "Resizing panels"; DESIGN.md v0.3 §5a). The pages' stylesheet alone takes this file (`apps/pages/scripts/assets.mjs`):
+   the React workspace draws its own frame.
+
+   A size is a custom property that one helper writes (`setFrameSize`, the pattern note
+   `packages/glass-shared/src/PATTERNS.md`); each default is here, for a page with scripts off, which has none written.
+   A rule that holds only with scripts reads an attribute the module or the attach writes, so a page with scripts off is
+   every panel open, at its default size, docked, at any width. Every colour is a token.
+
+   No rule names a tree's classes: both trees draw the same frame from the same hooks. */
+
+.panel-frames {
+  display: flex; flex-direction: column;
+  height: calc(100vh - var(--h-top-bar-page)); min-height: 480px;
+  border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);
+}
+.panel-frames__work { position: relative; display: flex; flex: 1 1 0; min-height: 0; }
+/* The canvas's side: the row *Details* stands in, which does not scroll, and under it what the page draws, which does. */
+.panel-frames__main { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
+.panel-frames__canvas { flex: 1 1 0; min-height: 0; overflow: auto; padding: 0 var(--sp-8); }
+.panel-frames__toolbar {
+  box-sizing: border-box; display: flex; flex: none; align-items: center; justify-content: flex-end;
+  height: var(--h-canvas-toolbar); padding: 0 var(--sp-8);
+}
+.panel-frames__toolbar:empty, .panel-frames__controls:empty { display: none; }
+
+/* The frame's boxes that scroll. That none of them moves the page is the module's rule (`containInnerScroll`), not
+   `overscroll-behavior: contain`, which in Chromium also stops the wheel over a box with nothing to scroll. */
+.panel-frames__scroll { overflow: auto; }
+
+/* The targets, 24px at least (WCAG 2.2, 2.5.8). */
+.panel-frames button, .panel-frames__arrange > summary { min-width: var(--h-control-24); min-height: var(--h-control-24); }
+.panel-frames__title { margin: 0; font-size: var(--fs-12); line-height: var(--lh-12); }
+
+/* The column: 340px, or the width asked for. */
+.panel-frames__side {
+  box-sizing: border-box; position: relative; flex: none;
+  display: flex; flex-direction: column;
+  width: var(--panel-frame-side-width, var(--w-right-panel)); max-width: 100%; min-height: 0; overflow: hidden;
+  border-left: 1px solid var(--border-subtle); background: var(--surface-panel);
+}
+.panel-frames__side[data-panel-mode="normal"] { padding-left: var(--sp-6); }
+.panel-frames__controls { display: flex; flex: none; justify-content: flex-end; gap: var(--sp-8); padding: var(--sp-4) var(--sp-8); }
+
+/* The panels share the column; a folded one is its header alone, and one with a height of its own keeps it. */
+.panel-frames__slot { box-sizing: border-box; display: flex; flex-direction: column; flex: 1 1 0; min-height: 48px; overflow: hidden; }
+.panel-frames__slot[data-folded="true"] { flex: none; min-height: 0; }
+.panel-frames__slot[data-panel-height] { flex: none; height: var(--panel-frame-panel-height); }
+.panel-frames__body { flex: 1 1 0; min-height: 0; padding: 0 var(--sp-8); }
+
+/* *Arrange*, a native disclosure: open, its two moves take a line of their own under the panel's name. */
+.panel-frames__arrange > summary { display: inline-flex; align-items: center; justify-content: center; list-style: none; cursor: pointer; }
+.panel-frames__arrange > summary::-webkit-details-marker { display: none; }
+.panel-frames__arrange[open] { flex-basis: 100%; text-align: right; }
+.panel-frames__moves { display: flex; justify-content: flex-end; gap: var(--sp-2); padding-bottom: var(--sp-4); }
+.panel-frames button[aria-disabled="true"] { color: var(--text-disabled); cursor: not-allowed; }
+
+/* The sashes: moved by their arrow keys, so no resize cursor promises a drag. The column's lies on its left edge. */
+.panel-frames__sash { box-sizing: border-box; flex: none; height: var(--sp-6); border-bottom: 1px solid var(--border-subtle); }
+.panel-frames__sash:hover, .panel-frames__sash:focus-visible { background: var(--surface-hover); }
+.panel-frames__sash[data-sash="side-width"] {
+  position: absolute; top: 0; bottom: 0; left: 0; z-index: 1; width: var(--sp-6); height: auto; border-bottom: 0;
+}
+.panel-frames__sash[hidden] { display: none; }
+
+/* Hidden: a strip with the one button that brings the column back. */
+.panel-frames__side[data-panel-mode="collapsed"] { width: 36px; } /* the workspace's rail */
+.panel-frames__side[data-panel-mode="collapsed"] > .panel-frames__slot { display: none; }
+.panel-frames__side[data-panel-mode="collapsed"] > .panel-frames__controls { justify-content: center; padding: var(--sp-8) 0; }
+.panel-frames__side[data-panel-mode="collapsed"] > .panel-frames__controls > button { writing-mode: vertical-rl; padding: var(--sp-8) var(--sp-4); }
+
+/* The full width: the whole work area. */
+.panel-frames__side[data-panel-mode="full"] { position: absolute; inset: 0; z-index: 20; width: auto; max-width: none; border-left: 0; overflow: auto; }
+
+/* The timeline: its row, and a plot 130px tall, or the height asked for. Folded, the row alone. */
+.panel-frames__timeline { display: flex; flex: none; flex-direction: column; border-top: 1px solid var(--border-subtle); }
+.panel-frames__timeline-body { box-sizing: border-box; height: var(--panel-frame-timeline-height, 130px); padding: 0 var(--sp-8); }
+.panel-frames__timeline[data-panel-open="false"] > .panel-frames__timeline-body { display: none; }
+
+/* Below 1200px the column lies over the canvas, with a shadow and no hairline (DESIGN.md §6), and has no sash. On a page
+   with Details it starts under the Details row, so it never covers the button that closes it, which may have focus
+   (WCAG 2.4.11). Closed, that page shows no strip, since Details brings it back; a page without keeps the strip. */
+@media (max-width: 1199.98px) {
+  .panel-frames__side[data-panel-mode="normal"] {
+    position: absolute; top: 0; right: 0; bottom: 0; z-index: 20; padding-left: 0;
+    border-left: 0; box-shadow: var(--overlay-shadow);
+  }
+  .panel-frames__side[data-panel-mode="normal"] > .panel-frames__sash { display: none; }
+  .panel-frames--details .panel-frames__side[data-panel-mode="normal"] { top: var(--h-canvas-toolbar); }
+  .panel-frames--details .panel-frames__side[data-panel-mode="collapsed"] { display: none; }
+}
