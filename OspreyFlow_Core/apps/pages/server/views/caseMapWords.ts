@@ -66,6 +66,13 @@ export const CASE_MAP_WORDS = {
   back: "Back to Home",
 } as const;
 
+/**
+ * The graph's actions on the case map this page offers by keyboard (slice GG5f; rule 13), each proved end to end by a case of
+ * `test/govuk/case-map-graph.spec.ts` that registers it under `CASE_MAP_GRAPH_ACTIONS`, and a last case that checks every id was proved.
+ * The page's own: the React Map view has no step between places, so these are not `MAP_VIEW_ACTIONS`' ids, which its walk holds.
+ */
+export const OFFERED_MAP_GRAPH_ACTIONS = ["step-between-places-by-keyboard", "zoom-the-graph-map-by-keyboard"] as const;
+
 /** The words the map module reads from the page's data block (decision 1: a module's words come from the page). */
 export const MODULE_WORDS = {
   mapLabel: CASE_MAP_WORDS.mapLabel,

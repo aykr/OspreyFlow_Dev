@@ -5,6 +5,8 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { assertAllCovered, registerCovered } from "../../../provedActions.js";
+import { OFFERED_MAP_GRAPH_ACTIONS } from "../../server/views/caseMapWords.js";
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
 import { READY, TWELVE_PATH, openMap, withCaseMap } from "./caseMapServer.js";
@@ -51,6 +53,7 @@ test("MP78: a node's size on the screen is the same at the fitted view and after
     await expect.poll(async () => Number(await attr(page, "data-zoom"))).toBeGreaterThan(fitted + 1.1);
     await expect.poll(async () => Number(await attr(page, "data-node-size"))).toBeCloseTo(before, 1);
     expect(Number(await attr(page, "data-graph-offset"))).toBeLessThanOrEqual(1);
+    registerCovered("CASE_MAP_GRAPH_ACTIONS", "zoom-the-graph-map-by-keyboard");
   }, over);
 });
 
@@ -158,5 +161,18 @@ test("MP91: on the focused map, ] and [ move from one place to the next, centre 
     await expect(page.locator("#case-map-place")).toHaveText("Depot B");
     await page.keyboard.press("[");
     await expect(page.locator("#case-map-place")).toHaveText("Depot A");
+    // Centred on it: the map's own centre comes to Depot A's place (caseMapServer's ring: the first depot at the centre's east).
+    const depotA = { lng: -1.14905 + 0.012, lat: 51.43025 };
+    await expect
+      .poll(async () => {
+        const [lng, lat] = (await attr(page, "data-centre")).split(",").map(Number) as [number, number];
+        return Math.max(Math.abs(lng - depotA.lng), Math.abs(lat - depotA.lat));
+      })
+      .toBeLessThan(0.0002);
+    registerCovered("CASE_MAP_GRAPH_ACTIONS", "step-between-places-by-keyboard");
   }, over);
+});
+
+test("MP91: every graph action the page offers by keyboard was proved by a case above", () => {
+  assertAllCovered("CASE_MAP_GRAPH_ACTIONS", OFFERED_MAP_GRAPH_ACTIONS);
 });
