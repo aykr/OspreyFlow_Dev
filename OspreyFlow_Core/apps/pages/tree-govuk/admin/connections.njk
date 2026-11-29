@@ -1,0 +1,27 @@
+{#- Admin › Connections (slice AD3k1; scenario CX): every connection as a table with a caption: its name, its kind in words, where it reads,
+    its secret's name (a name only, never a value), its datasets by name, and for each but Files a *Test connection: {name}* form, the
+    result of a test said on its row as "Connected" or "Not connected" and the Conduit's words. Who named a connection is not drawn.
+    Plain forms only: no script. The words are `server/views/adminConnectionsWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% block section %}
+{% if view.kind == "table" %}
+{% if view.said %}<div class="notification-banner" role="status"><p>{{ view.said }}</p></div>
+{% endif %}<p>{{ words.intro }}</p>
+{% if view.rows | length %}<table class="table">
+<caption class="caption">{{ words.caption }}</caption>
+<thead><tr>{% for c in words.columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for c in view.rows %}<tr><th scope="row">{{ c.name }}</th><td>{{ c.kind }}</td><td>{{ c.reads }}</td><td>{{ c.secret }}</td><td>{{ c.datasets }}</td><td>{% if c.test %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="test">
+<input type="hidden" name="connection" value="{{ c.id }}">
+<button type="submit" class="btn">{{ c.test.words }}</button>
+</form>{% if c.result %}<p role="status"><strong class="tag">{{ c.result.tag }}</strong> {{ c.result.words }}</p>{% endif %}{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}<p>{{ words.noConnections }}</p>
+{% endif %}
+{% else %}
+<p role="alert">{{ view.words }}</p>
+{% endif %}
+{% endblock %}

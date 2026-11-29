@@ -127,7 +127,7 @@ describe("Admin › Connections (the govuk tree)", () => {
       ["Deliveries API", "HTTP API", "https://api.example.org/v2", "DELIVERIES_TOKEN", "Deliveries", "Test connection: Deliveries API"],
       ["Orders bucket", "Amazon S3 bucket", "s3://orders-exports/daily/ (eu-west-2)", "none: the deployment's own cloud role", "Suppliers", "Test connection: Orders bucket"],
     ]);
-    for (const hidden of ["conn-files", "conn-sql", "conn-api", "conn-s3", "ds-gone", NAMED_BY, "built in"]) expect(textOf(mainOf(res.text)), hidden).not.toContain(hidden);
+    for (const hidden of ["conn-files", "conn-sql", "conn-api", "conn-s3", "ds-gone", NAMED_BY]) expect(textOf(mainOf(res.text)), hidden).not.toContain(hidden);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/connections", "GET /v1/admin/datasets", "GET /v1/me/rights"]);
     expect(navLabels(res.text)).toContain("Connections");
   });

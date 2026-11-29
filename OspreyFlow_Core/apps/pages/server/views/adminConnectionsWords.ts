@@ -7,7 +7,10 @@
  * (`created_by`) is read and never drawn (the drafts' convention 3).
  */
 import { CONNECTION_KINDS } from "@ospreyflow/glass-shared";
-import type { ConnectionKind, ConnectionShape } from "@ospreyflow/glass-shared";
+import type { ConnectionKind, connectionWhere } from "@ospreyflow/glass-shared";
+
+/** What glass-shared's two words take: the Conduit's `Connection` (the package's generated type; the service's declarations name its shape). */
+export type ConnectionValue = Parameters<typeof connectionWhere>[0];
 
 export const ADMIN_CONNECTIONS_WORDS = {
   title: "Admin: Connections",
@@ -35,7 +38,7 @@ export interface ReadConnection {
   kind: ConnectionKind;
   datasets: string[];
   /** The Conduit's own object, for glass-shared's `connectionWhere` and `connectionSecretOf`. */
-  raw: ConnectionShape;
+  raw: ConnectionValue;
 }
 
 const KINDS = new Set<string>(CONNECTION_KINDS.map((k) => k.id));
@@ -50,7 +53,8 @@ export function connectionOf(raw: unknown): ReadConnection | undefined {
   if (!Array.isArray(datasets) || !datasets.every(isString)) return undefined;
   if (settings !== null && (typeof settings !== "object" || Array.isArray(settings) || (settings as { kind?: unknown }).kind !== r["kind"])) return undefined;
   const kind = r["kind"] as ConnectionKind;
-  return { id: r["id"], name: r["name"], kind, datasets, raw: { kind, settings: settings as ConnectionShape["settings"] } };
+  // The Conduit's own object, checked above for what the table reads; glass-shared's words read it as React's do.
+  return { id: r["id"], name: r["name"], kind, datasets, raw: r as unknown as ConnectionValue };
 }
 
 /** `list[Connection]`, whole or not at all (rule 2). */
