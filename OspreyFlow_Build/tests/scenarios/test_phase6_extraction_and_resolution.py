@@ -22,6 +22,7 @@ Each section is labelled with which exit-criterion clause it proves.
 
 from __future__ import annotations
 
+import os
 from datetime import UTC, datetime
 
 import pytest
@@ -124,7 +125,9 @@ async def test_phase6_exit_criterion_end_to_end() -> None:
         arcadedb_adapter(ontology, scheme) as graph,
         model_litellm_adapter() as model,
     ):
-        valkey = Valkey(host="localhost", port=6379, db=0)
+        # At `VALKEY_PORT` (6379 when unset), as its neighbours read it: a fixed 6379 is stack a's
+        # port, which the port guard refuses from any other stack (b to g hold 6380 to 6385).
+        valkey = Valkey(host="localhost", port=int(os.environ.get("VALKEY_PORT", "6379")), db=0)
         try:
             working_set = WorkingSetService(graph, ValkeyWorkingSetStore(valkey), scheme)
 

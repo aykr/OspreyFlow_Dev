@@ -73,7 +73,11 @@ def _config(*, client_id: str, secret: str, with_precheck: bool) -> ApiConfig:
     shape of the thing rather than a patched-out method: it is exactly a deployment that has not
     set `OIDC_ADMIN_USERS_URL`."""
     return ApiConfig(
-        valkey=ValkeyConfig(host="localhost", port=6379, db=0),
+        # At `VALKEY_PORT` (6379 when unset), as its neighbours read it: a fixed 6379 is stack a's
+        # port, which the port guard refuses from any other stack (b to g hold 6380 to 6385).
+        valkey=ValkeyConfig(
+            host="localhost", port=int(os.environ.get("VALKEY_PORT", "6379")), db=0
+        ),
         postgres=PostgresConfig(host="localhost", port=5432, user="x", password="x", database="x"),
         oidc_jwks_url=f"{KC}/realms/{REALM}/protocol/openid-connect/certs",
         oidc_audience=None,

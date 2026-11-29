@@ -99,7 +99,7 @@ from services.ingest.watermark import RefreshRead
 
 from conduit_common.identity import new_node_id
 from knowledge_adapters import REGISTRY
-from ontology.handling import HandlingScheme, sources_in_full
+from ontology.handling import HandlingScheme, sources_in_full, without_legal_basis
 from ports.analytics import AnalyticsPort
 from ports.graph import GraphPort
 from ports.media import MediaStore
@@ -319,10 +319,13 @@ async def _run_extract_stage(
         if document.properties.get("media_kind") != "text":
             continue
         text = (await media.get(document.properties["object_ref"])).decode("utf-8")
-        handling = override if override is not None else document.handling
+        # The marking alone: nothing read out of a Document takes its legal basis (ADR-094
+        # Amendment 2).
+        marked = without_legal_basis(document.handling)
+        handling = override if override is not None else marked
         # Rule 3, ADR-127 Amendment 26: what the stage read is at the document's marking and what
         # it wrote at `handling` (the override where there is one): the counts include both.
-        report.markings = distinct_markings(report.markings, [document.handling, handling])
+        report.markings = distinct_markings(report.markings, [marked, handling])
         try:
             if output == "inferred_graph":
                 found: list[ExtractionCandidate] = []

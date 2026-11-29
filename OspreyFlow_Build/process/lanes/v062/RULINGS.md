@@ -3,6 +3,50 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 07:35 UTC: a change of approach (the owner, in chat; standing until 0.7.0 is cut)
+
+**The rule:** every line or server failure is judged first by whether it shows a defect in what the client will run, or weakens security or the release's integrity. If it does not, the smallest workaround that keeps merging moving is used, noted for after the release, and the line carries on. **Unchanged:** the owner's standing rules; security findings are never accepted narrower; the release checks.
+
+Five changes, all inside the line as it is. Where the line cannot do one without a fix, the conductor names the smallest workaround and does not ask for a line fix.
+
+1. **Server-built work merges by stream, not by part.**
+   - A stacked chain (for example `away/F2` through `away/AD3o`, or `away/F1` through `away/IS2d`) is taken in as one unit: one row for the chain, its acceptance the union of its parts', one review, one proof. Its parts are counted singly in the plan and on the dashboard.
+   - Each of the six streams being caught up (cu-reports, cu-studio, cu-admin) is taken in when its last part has a "Catch-up, 29 November 2026" section.
+   - **The conductor's order** (by what each builds on): Reports (GR3), Studio (IS2), Alerts (RM1), Reports2 (GR4), Studio2 (IS5), Admin (AD3). Cases (GR1f1 to GR1f3) goes as a unit when its branch is level with main. The spine waits for WS4b, and Boards (GG4f1 to GG4f3) for GG4d.
+2. **Larger trains for everything else:** up to six parts a proof. A red train is split and retried, the parts not at fault first.
+   - **Workaround:** the line refuses more than three ("a train is 2 to 3 different parts"). So trains run back to back in threes, a chain unit counting as one part; a red train already splits and retries each part alone.
+3. **A server session's review counts for server-built work when that session did not build it.** The catch-up sessions did not build these parts, so their catch-up sections are that review.
+   - **Workaround:** the line has no record type for "reviewed elsewhere"; a tip merges only with a Mac verifier's pass, or the owner's accept line. So the lightest step is one Mac verifier seat per unit, with no builder round, unless the catch-up section lists an open finding of behaviour or security.
+4. **Before the owner decides whether the full gate before every merge stays,** the conductor counts the real defects the gate caught that the verifier missed, and the gate failures that were the machine's or the line's own. The best count from the records is in the owner's report, 07:40.
+5. **Parked until after the release:** hand-back 67, hand-back 71, the server's step 3, and the other line work. There is no gap for 67. The owner re-applies the GG2e1 parity line when GG2e1 is near merging; the conductor tells him when.
+
+Also, for the record: three catch-up and self-review sessions run on the server from about 06:30 UTC, on the 35 server-built parts with no rows. Each brings its parts level with origin/main, reruns their tests, reviews them against their briefs and adds a "Catch-up, 29 November 2026" section to each away report. A row is cut from a branch's tip after that section exists, and the conductor reads it first.
+
+## 29 November 2026, about 05:50 UTC: the morning batch (the owner, in chat)
+
+1. **AD1c's secret: option (1).**
+   - `cp-policy-check` allows `OSPREY_LITELLM_TOKENS_READ_PASSWORD` for litellm, as `keycloak-db`'s is, because ADR-135 Amendment 15 d.4 already has the init step hold it to compute the SCRAM verifier.
+   - **AD1c's round also proves, red first, that only the `litellm-db` init step receives that password and the running gateway container does not.** The check judges by pod and cannot tell them apart.
+   - The per-container allow-list goes on line-fix's after-release list.
+   - AD1c merges after that round. The owner's line, `AD1c send-back 2026-11-29`, is in resume.tsv.
+2. **SE4c's finding** (`GET /v1/admin/datasets/{id}/authors` checks no unit) is fixed before SE4c merges, in one round, red first.
+   - It is the same fault as the dataset-unit part approved on 28 November, **which is SE4c itself**, so it is folded into SE4c and not done twice.
+   - The owner's line, `SE4c send-back 2026-11-29`, is in resume.tsv.
+3. **WS4b:** the owner starts the three server perf runs this morning. It stays held until he says. Its two diffs go in after it merges, never before.
+4. **Parity lines:** the owner re-applies GG2e1's (`a89bb71e`) in the next gap, once CO3k is on main. The conductor first runs `test_functions_yaml.py` and `test_tree_parity.py` on a scratch tree with it applied, and gives the result with "gap for 67". IS5d5's waits until its part is near merging.
+5. **Hand-back 67:** the same gap. The conductor says "gap for 67" when CO3k is on main, the scratch-tree check is green, and nothing holds the merge lock. No merge starts until the owner pastes "gap over".
+6. **Owed live tests:**
+   - The three unread failures are read today and each reported. A failed live test is a real red until shown otherwise.
+   - Group C: the one-file trial as COMMANDS_70 plans. The owner decides after it.
+7. **GG4d, GA1a and SE9j** (verified, stopped overnight on conflicts with main) take main in for one round under rule 5, on the conductor's word. Done at about 06:00.
+8. **Server streams built overnight**, for their rows when cut:
+   - admin (`away/F2`, AD3c, AD3l, AD3m, AD3n, AD3o, AD3d, AD3e1, AD3e2);
+   - studio2 (`away/IS5b1`, IS5b2, CK1, IS5e1);
+   - reports2 (`away/GR4b`, GR5a1, GR5a2, GR5a3, GR5b, GR6a1);
+   - cases (`away/GR1f1`, GR1f2, GR1f3);
+   - the spine (`away/GG2b`, GG2d, GG2e1, GG2e2, GG2f1).
+   - **On the owner's word:** AD3c merged `away/F1`, studio2 built on `away/IS2d`, and reports2 on `away/GR3c`.
+
 ## 28 November 2026, about 22:10 UTC: the parity line reverted; CO3j; a lesson (the owner, in chat)
 
 1. **The owner reverted the GG2e1 parity line on main** (`df53237`, a revert of `e60d5f9`). Main is back to the state that passed: `test_functions_yaml.py` is green, 18 of 18 (checked by the conductor at 22:12).

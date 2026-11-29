@@ -629,3 +629,8 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 ### New row 58 (28 November 2026, WS4b's accepted gap in a test: round 3 on the standing line, tip `aa02a46e58`)
 
 - **58.** `apps/workspace/src/canvas/GlassCanvas.tsx`, Q5 (D282): a finished icon texture refreshes the nodes a share per frame. That is held only by tests against stand-ins, never against the real `@sigma/node-image` 4 layer or the canvas's own call site. Planting `primitives: GLASS_PRIMITIVES` in place of `glassPrimitivesFor(() => currentSigma)`, or the real layer no longer reaching Sigma through `lifecycle(context).requestRefresh`, fails no committed test. The code would then fall back to Sigma's full refresh in one task: the 5.9 s long frame Q5 removed. A test at the real call site is owed before RL2.
+
+### New rows 59 and 60 (29 November 2026, GG4d's accepted gaps in a test: round 4 on the standing line, tip `021f2c993e`)
+
+- **59.** `apps/pages/server/boardsDraw.ts`, about :418-423: no test covers the withdraw route answering 200 with a body that is not a `Withdrawn`. `withdrawnOf` reads the answer strictly; when it cannot read it, the page still redirects 303 and shows the banner. A case with an unreadable 200 is owed, saying what the page then says.
+- **60.** `apps/pages/test/govuk/boards-draw.test.ts`, BD47: one of its planted faults can never fail, so it proves nothing (rule 15). It must be planted at the real call site, or removed and its claim restated.
