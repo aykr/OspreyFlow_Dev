@@ -228,6 +228,7 @@ export * from "./explore/exploreApi";
 export * from "./map/providers";
 export * from "./metrics/api";
 export * from "./ownership/api";
+export * from "./ownership/words";
 export * from "./search/addFromListApi";
 export * from "./site/api";
 export * from "./site/bilinear";

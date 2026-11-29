@@ -659,6 +659,7 @@ def inputs() -> dict[str, Any]:
         "workspace": {path: read(path) for path in set(WORKSPACE_WORDS.values())},
         "models": {name: read(path) for name, path in MODELS.items()},
         "value_sources": {path: read(path) for _, _, path in VALUES.values()},
+        "world": world(),
     }
 
 
@@ -783,7 +784,7 @@ def module_problems(data: dict[str, Any]) -> list[str]:
     ):
         if needle not in text:
             found.append(f"the page module does not name {label}: {needle!r}")
-    if "/canvas" in text:
+    if "canvas" in re.sub(r"/\*[\s\S]*?\*/|//.*", "", text):
         found.append("the page module asks the canvas route: *Show the structure on the canvas* is GG2f's")
     if not re.search(r"\bownershipPage\b", data["page_list"]):
         found.append("the one table of pages (pageList.ts) does not hold the Ownership page")
@@ -874,7 +875,22 @@ def workspace_words_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+#: The React client's suggestion body, as `findEntities` writes it (`packages/glass-shared/src/ownership/api.ts`).
+REACT_BODY = re.compile(r"JSON\.stringify\(\{ query, limit: (\d+), mode: \"(\w+)\", types: \[([^\]]*)\], ignore_case: (true|false) \}\)")
+
+
+def suggest_body_problems(data: dict[str, Any]) -> list[str]:
+    """The find sends the React place's body: the world's `suggest_body` (which the fixture accepts alone, and the page test holds the
+    page's `suggestBody` to) is `findEntities`' own."""
+    found = REACT_BODY.search(data["workspace"][SHARED_API])
+    if found is None:
+        return ["findEntities no longer writes its body as the page's check reads it"]
+    react = {"limit": int(found.group(1)), "mode": found.group(2), "types": names(found.group(3)), "ignore_case": found.group(4) == "true"}
+    return [] if data["world"]["suggest_body"] == react else [f"the world's suggestion body is {data['world']['suggest_body']}, the React client's {react}"]
+
+
 CHECKS = (
+    suggest_body_problems,
     scenario_problems,
     prose_problems,
     citation_problems,
@@ -940,6 +956,10 @@ def test_the_moved_words_are_the_package_s_alone() -> None:
 
 def test_the_page_s_workspace_words_are_the_workspace_s() -> None:
     assert workspace_words_problems(inputs()) == []
+
+
+def test_the_find_sends_the_react_place_s_body() -> None:
+    assert suggest_body_problems(inputs()) == []
 
 
 @pytest.fixture(scope="module")
@@ -1066,7 +1086,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the page under the matrix row", _replace("page_module", f'id: "{ROW}"', f'id: "{MATRIX_ROW}"'), module_problems, "its id"),
     ("the page left out of the table of pages", lambda d: d.update(page_list=d["page_list"].replace("ownershipPage", "somethingElse")), module_problems, "does not hold the Ownership page"),
     ("a field added to an owner's trace", _model("OwnerTrace", "    controls: bool = False\n", "    controls: bool = False\n    nominee: bool = False\n"), census_problems, "OwnerTrace.nominee is neither"),
-    ("a field added to a document", _model("KycDocument", "    state: Literal", "    issuer: str | None = None\n    state: Literal"), census_problems, "KycDocument.issuer is neither"),
+    ("a field added to a document", _model("KycDocument", '    expires_on: date | None = None\n    state: Literal["valid", "expired", "fraudulent"]', '    expires_on: date | None = None\n    issuer: str | None = None\n    state: Literal["valid", "expired", "fraudulent"]'), census_problems, "KycDocument.issuer is neither"),
     ("a census name for no field", _replace("words", 'RiskFactor: { drawn: ["weight", "words"], checked: [], left: ["factor"] }', 'RiskFactor: { drawn: ["weight", "words"], checked: [], left: ["factor", "source"] }'), census_problems, "RiskFactor.source, which the model does not have"),
     ("a left-out field dropped from the scenario's sentence", _in_section("Of `RiskFactor`: `factor`", "Of `RiskFactor`: "), census_problems, "left-out sentence names"),
     ("a checked field dropped from the scenario's sentence", _in_section("Of `OwnershipTrace`: `target`", "Of `OwnershipTrace`: "), census_problems, "checked sentence names"),
@@ -1077,6 +1097,9 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("describeChain written again in the place", _replace("place", "import { useState }", "export function describeChain(a: string[]) { return a.join(); }\nimport { useState }"), move_problems, "still defines describeChain"),
     ("ownerNotes left out of the package", _replace("shared_words", "export function ownerNotes(", "function ownerNotes("), move_problems, "does not define ownerNotes"),
     ("the index without the words", _replace("shared_index", 'export * from "./ownership/words";', ""), move_problems, "does not export ownership/words"),
+    ("the page asking the canvas's write", _replace("page_module", 'path: v1("investigations", caseId, "ownership", node)', 'path: v1("investigations", caseId, "ownership", node, "canvas")'), module_problems, "asks the canvas route"),
+    ("the React client's body changed", _workspace(SHARED_API, 'limit: 10, mode: "contains"', 'limit: 25, mode: "contains"'), suggest_body_problems, "the React client's"),
+    ("the world's body not the React client's", lambda d: d["world"]["suggest_body"].update(ignore_case=False), suggest_body_problems, "the world's suggestion body"),
     ("a workspace sentence changed", _workspace(PLACE, "Nothing by that name in this case.", "No match in this case."), workspace_words_problems, "no longer holds"),
     ("the page's own words for a workspace sentence", _replace("words", "traced once, not round and round.", "traced only once."), workspace_words_problems, "do not hold the workspace's"),
 ]

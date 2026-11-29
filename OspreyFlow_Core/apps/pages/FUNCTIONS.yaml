@@ -264,12 +264,22 @@ functions:
     scenario: "BD1, BD2, BD3, BD4, BD5, BD6, BD7, BD8, BD9, BD10, BD11, BD12, BD13, BD14, BD15, BD16, BD17, BD18, BD19, BD20, BD21, BD22, BD23, BD24, BD25, BD26, BD27, BD28, BD29, BD30, BD31, BD32, BD33, BD34, BD35, BD36, BD37, BD38, BD39, BD40, BD41, BD42, BD43, BD44, BD45, BD46, BD47"
     route: ""
     status: "planned"
-  # The plan has not yet named a build for this row. C5 (spec/08) is proposed, not owner-ruled; the Matrix has none.
+  # The plan has not yet named a build for this row; the Matrix has no scenario. Narrowed to the Matrix by slice GG4h (its question 2
+  # (a)): the Ownership view is the `ownership` row below. GG2d builds the Matrix; whichever of GG2d and GG4h merges second takes both.
   - id: matrix-ownership
-    name: "Matrix and Ownership views"
-    where: "apps/workspace/src/matrix/, apps/workspace/src/ownership/"
+    name: "Matrix view"
+    where: "apps/workspace/src/matrix/"
     slice: "R6"
     scenario: ""
+    route: ""
+    status: "planned"
+  # Slice GG4h: the Ownership view as a GOV.UK page, read-only (scenario OW; C5 is the React place's). Its route stays empty until the
+  # function is whole: *Show the structure on the canvas* writes the working set, and comes with GG2f.
+  - id: ownership
+    name: "Ownership view: who owns or controls an entity, and its due diligence"
+    where: "apps/workspace/src/ownership/"
+    slice: "R6"
+    scenario: "C5, OW1, OW2, OW3, OW4, OW5, OW6, OW7, OW8, OW9, OW10, OW11, OW12, OW13, OW14, OW15, OW16, OW17, OW18, OW19, OW20, OW21"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.

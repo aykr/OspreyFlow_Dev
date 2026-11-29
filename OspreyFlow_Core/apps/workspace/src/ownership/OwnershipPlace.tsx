@@ -6,9 +6,9 @@
 // control is control, not a share; a circle of cross-holdings is traced once and said. Everything
 // is as the reader reads it, and nothing here is written to the graph.
 import { useState } from "react";
-import type { Edge, KycStatus, Node, OwnershipView, OwnerTrace } from "../../../../packages/schemas/generated";
+import type { KycStatus, Node, OwnershipView } from "../../../../packages/schemas/generated";
 import { Button, Input } from "../design/primitives";
-import { nodeName, type CanvasOutcome } from "@ospreyflow/glass-shared";
+import { describeChain, nodeName, ownerNotes, percent, type CanvasOutcome } from "@ospreyflow/glass-shared";
 import { findEntities, kycStatus, ownershipToCanvas, traceOwnership, type OwnershipApi } from "@ospreyflow/glass-shared";
 
 export interface OwnershipPlaceProps {
@@ -16,36 +16,6 @@ export interface OwnershipPlaceProps {
   bearerToken: string;
   investigationId: string | null;
   onCanvas: (outcome: CanvasOutcome, nodeIds: string[]) => void;
-}
-
-const PERCENT = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
-
-export function percent(value: number): string {
-  return `${PERCENT.format(value)}%`;
-}
-
-/** One chain in words, owner first: "Petrov → Aegean Fiduciary Trust (60%) → … ". */
-export function describeChain(linkIds: string[], edges: Map<string, Edge>, names: Map<string, string>): string {
-  const parts: string[] = [];
-  linkIds.forEach((id, i) => {
-    const edge = edges.get(id);
-    if (!edge) return;
-    if (i === 0) parts.push(names.get(edge.source) ?? "?");
-    const raw = (edge.properties as Record<string, unknown>).percent;
-    const how =
-      edge.type === "CONTROLS" ? "controls" : typeof raw === "number" ? percent(raw) : "share not stated";
-    parts.push(`${names.get(edge.target) ?? "?"} (${how})`);
-  });
-  return parts.join(" → ");
-}
-
-export function ownerNotes(owner: OwnerTrace): string[] {
-  const notes: string[] = [];
-  if (owner.beneficial_owner) notes.push("Beneficial owner");
-  if (owner.possible_beneficial_owner) notes.push("Possible beneficial owner — share partly unknown");
-  if (owner.controls) notes.push("Controls");
-  if (owner.share_unknown && !owner.possible_beneficial_owner) notes.push("Share partly unknown");
-  return notes;
 }
 
 export function OwnershipPlace(props: OwnershipPlaceProps) {

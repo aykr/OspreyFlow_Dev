@@ -110,3 +110,32 @@ export function candidateSource(candidate: EmailCandidate): string;
  * the package's own type. */
 export const MODEL_DEADLINE_MS: number;
 export const MODEL_DEADLINE_WORDS: string;
+
+/*
+ * For the Ownership page's words (`server/views/ownershipWords.ts`; slice GG4h): a share, a chain in words and an owner's notes are
+ * `packages/glass-shared/src/ownership/words.ts`'s (moved there from the React place), a party's name is
+ * `packages/glass-shared/src/alerts/names.ts`'s and a day is `formatDay` above. Each shape is only what the function reads: the page passes
+ * the route's own bodies, read strictly. `test/govuk/ownership.test.ts` holds each to the package's own type: the package's type is
+ * assignable to the shape declared here, so a field the package's function would read that the shape leaves out fails the typecheck.
+ */
+export interface ChainEdge {
+  type: string;
+  source: string;
+  target: string;
+  properties?: { [k: string]: unknown };
+}
+export interface NotedOwner {
+  share_unknown?: boolean;
+  controls?: boolean;
+  beneficial_owner?: boolean;
+  possible_beneficial_owner?: boolean;
+}
+export interface NamedNode {
+  id: string;
+  type: string;
+  properties?: { [k: string]: unknown };
+}
+export function percent(value: number): string;
+export function describeChain(linkIds: string[], edges: Map<string, ChainEdge>, names: Map<string, string>): string;
+export function ownerNotes(owner: NotedOwner): string[];
+export function nodeName(node: NamedNode): string;
