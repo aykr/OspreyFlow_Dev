@@ -686,3 +686,10 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 - **74.** Every question and open finding in `away/GRAPH1_UNIT_REPORT.md`: Q-GRAPH1-1, -2 and -5 to -12, and each part's open findings.
   - **Security, known issues for 0.7.0's release notes:** Q-GRAPH1-1 (GG2f2's add half, the 16 kB form limit) and Q-GRAPH1-12 (GG2g4's access question).
   - Q-GRAPH1-4 was ruled (a) by the owner at 21:12, and Q-GRAPH1-3 (the parity line) is his to apply after GRAPH1 lands.
+
+### New row 75 (29 November 2026, FRM1's unit report on `catchup/frame`, for 0.7.1 under the owner's rule of 19:20 UTC)
+
+- **75.** Every open finding and question in `away/FRM1_UNIT_REPORT.md`.
+  - SI2: a 401 is drawn as the 502 page in the alert figures and the queue.
+  - GF1: the accessibility and cookies statements are placeholders.
+  - Every access finding in its "Access" section is also a known issue for 0.7.0's release notes.
