@@ -11,7 +11,8 @@
 // deterministic.
 import { expect, test, type Page } from "@playwright/test";
 
-import { ASSESSMENT_PANEL_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { ASSESSMENT_PANEL_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 declare global {
   interface Window {
@@ -77,6 +78,7 @@ test("submitting the judgement form saves it and it appears in the list, reachab
   });
 
   await page.goto("/keyboard/assessment-panel-harness.html");
+  await expect(page.getByRole("button", { name: "Add judgement, gap or assumption" })).toBeVisible();
   await tabToButtonNamed(page, "Add judgement, gap or assumption");
   await page.keyboard.press("Enter");
 
@@ -173,6 +175,7 @@ test("submitting the gap form saves it and it appears in the list, reachable by 
   });
 
   await page.goto("/keyboard/assessment-panel-harness.html");
+  await expect(page.getByRole("button", { name: "Add judgement, gap or assumption" })).toBeVisible();
   await tabToButtonNamed(page, "Add judgement, gap or assumption");
   await page.keyboard.press("Enter");
 
@@ -223,6 +226,7 @@ test("submitting the assumption form saves it and it appears in the list, reacha
   });
 
   await page.goto("/keyboard/assessment-panel-harness.html");
+  await expect(page.getByRole("button", { name: "Add judgement, gap or assumption" })).toBeVisible();
   await tabToButtonNamed(page, "Add judgement, gap or assumption");
   await page.keyboard.press("Enter");
 

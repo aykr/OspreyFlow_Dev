@@ -1,4 +1,5 @@
 export const ALLOWED_DRAWING: string[];
+export const DRAWING_MODULES: Record<string, string[]>;
 
 export interface FontEntry {
   family: string;
@@ -16,5 +17,11 @@ export function buildAssets(options: {
   outDir: string;
   modulesDir?: string;
   extraStylesheets?: string[];
+}): Promise<{ manifest: Record<string, string>; outDir: string }>;
+export function buildDrawingModule(options: {
+  name: string;
+  outDir: string;
+  modulesDir?: string;
+  minify?: boolean;
 }): Promise<{ manifest: Record<string, string>; outDir: string }>;
 export function identityPattern(list: { fonts: (FontEntry & { self_hosted_under?: string })[] }): RegExp;

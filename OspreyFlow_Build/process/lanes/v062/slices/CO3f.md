@@ -49,3 +49,10 @@ Binding: process/CLAUDE.md rules 4, 12, 13 and 15; British English.
 - Lint, typecheck and `no_react_check`.
 
 **Before your final report, run by hand the cheap checks the conductor will run again before the merge.**
+
+## Correction to this brief (the conductor, 28 November 2026 about 16:40; the owner's (B), on his standing word)
+
+**This brief's "CO3e's waits stay" was wrong for the second-read wait.** CO3e's case at `admin.spec.ts:982` waits for a second ageing read (`:988–992` and `:998`), which your fix removes by design, so the wait can never be met.
+- **(a), as you proposed:** commit the removal of the second-read wait, and keep the focus wait. Change nothing else in the case.
+- **Prove it:** with `OSPREY_PLANT_LATE_AGEING=1`, the case on main's `AdminPlace` and `Operations` is red, and it is green 10 of 10 on your fix. Give the counts, and the whole `admin.spec.ts` run (your trial: 480 of 480).
+- The action-coverage list then proves the action again, as before.

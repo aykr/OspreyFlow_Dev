@@ -2,7 +2,8 @@
 // (rule 13): each button is focused and pressed with Enter. No `page.mouse`, no `.click()`.
 import { expect, test, type Page } from "@playwright/test";
 
-import { PANEL_FRAME_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { PANEL_FRAME_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 const REGISTRY = "PANEL_FRAME_ACTIONS";
 const URL = "/keyboard/panel-frames-harness.html";
@@ -102,6 +103,7 @@ test("Move up and Move down reorder the panels with Enter alone, and the order s
 test("Alt+Up and Alt+Down on a panel's header move it, with no menu opened", async ({ page }) => {
   await page.goto(URL);
   const header = page.getByRole("button", { name: "Arrange the query builder" });
+  await expect(header).toBeVisible();
   await header.focus();
   await page.keyboard.press("Alt+ArrowUp");
   expect(await slotOrder(page)).toEqual(["inspector", "query-builder", "metrics"]);

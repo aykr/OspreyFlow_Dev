@@ -3,13 +3,15 @@
 // proves its call reached the server with the right body.
 import { expect, test, type Page } from "@playwright/test";
 
-import { TRENDS_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { TRENDS_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 import { PACK, SAVED_TREND, serveWorld, world } from "./reportsFixtures";
 
 const REGISTRY = "TRENDS_ACTIONS";
 
 /** Reaches a tab the way a keyboard user does: from the first tab, with Tab, then Enter. */
 async function openTab(page: Page, stepsFromFigures: number) {
+  await expect(page.getByRole("tab", { name: "Figures" })).toBeVisible();
   await page.getByRole("tab", { name: "Figures" }).focus();
   for (let i = 0; i < stepsFromFigures; i++) await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");

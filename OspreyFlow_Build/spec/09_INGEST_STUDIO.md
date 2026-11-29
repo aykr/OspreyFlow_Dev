@@ -355,6 +355,37 @@ decision records, the prototype's Model step and the owner's rulings of 21 and 2
   "target model".
 - **The GOV.UK tree's page** is its own later build. This section is the Default tree's.
 
+### 1.4 The Pipelines page (slice IS4a, 28 November 2026; ADR-140 Amendment 22 items 1 and 2; ADR-152 decisions 6, 7 and 12)
+
+The Pipelines page is the first part of the Studio's Pipelines place as a server-rendered page of the `pages` service
+(`/studio/pipelines`), **read-only**, in **both trees**. Its scenario is `08_ACCEPTANCE_SCENARIOS.md`, Scenario PP. On the
+Default tree it stands in the Studio's frame, whose **3 Pipelines** place now links to it. The GOV.UK tree has no Studio frame
+yet, so its page stands on its own, as that tree's other pages do: with no case asked it lists the person's cases as links, and
+a case's pipelines are those of the dataset the case loads into.
+
+- **The list.** The pipelines that load the dataset, as a table with a caption and the columns Pipeline, Status and Version,
+  sorted by name, each name the row's header and a link to that pipeline's page. A previous version is not listed, and nothing
+  is counted.
+- **One pipeline's page.** Its name, status and version, and its steps in order from **left to right**, in the order the
+  pipeline canvas lays them out (by the longest path from a step nothing feeds). Each step shows its number, its kind in the
+  Studio's words and its name, and nothing it is set up with. The steps are an ordered list in one row, which scrolls and does
+  not wrap. Each join the pipeline has is one line, drawn above the row in plain SVG from the step to the step it feeds, with
+  **no graph library** (and no script and no inline style); the same is said in words under each step ("Fed by: step 1, …"),
+  which is what a screen reader reads, the drawing being hidden from it. A pipeline kept without a graph is drawn as the chain
+  of stages the Conduit reads it as. A pipeline with no step says so.
+- **Keyboard (rule 13) and scripts off.** Each step is a link to its own place on the page, so each is a native tab stop in the
+  order drawn; the step an address names is shown with a heavier edge. Every action is a link. The page needs no script.
+- **Access.** Both reads are the Conduit's, made as the person: the case's list of pipelines and one pipeline's own read, each of
+  which needs **Edit pipelines** and gives only the person's unit's pipelines in the case's datasets. A pipeline is asked for
+  only when the list holds it as one of this dataset's, and an identifier that is not a plain name is never sent on. A pipeline
+  that is not there and one the person may not see get **the same words** and status (on the Default tree one sentence in the
+  frame; on the GOV.UK tree the page of a path nothing serves), with no name, step or count of what is hidden (rules 3 and 7).
+- **Failures.** A read that fails, or an answer that is not a pipeline, is said, and is never drawn as an empty list or a
+  pipeline with no steps (rule 2).
+- **What is not in this slice.** The page changes nothing: it links to the Studio in the workspace, which stays where a pipeline
+  is made and edited. There is **no drawer** and no preview of a step yet; the editing steps, "use it only" with its hold, Test,
+  Deploy and Show YAML are later slices of IS4, and the Map editor is IS4m.
+
 ## 2. Stage 1 — Connect
 
 Connectors are **profiles**, following the same pattern as map providers (ADR-016): a validated
@@ -890,7 +921,9 @@ and text files straight to that case, each a Document in the media store, read a
 by its kind; the same dialog is reached from the canvas, standing alone (*Add files* under the strip
 over the canvas) or held by a node (*Add files held by this…* in the menu of a node `HOLDS` allows).
 Each upload needs a handling marking, offered from the deployment's own scheme and one the uploader
-could read, and a legal basis, kept in the audit (§2: neither can be answered later). A file of
+could read, and a legal basis, kept on the Document and in the audit (§2: neither can be answered
+later; ADR-094 Amendment 2, `01_DOMAIN_MODEL.md` §2.2, says who may read it and that it never
+changes; nothing read out of the Document takes it). A file of
 another kind, a holder `HOLDS` does not allow and a holder not in the view are refused before
 anything is kept. `POST /v1/investigations/{id}/documents`. **Not built from §7's description:** the
 extraction profile (which POLE classes, confidence floors, audio options) — extraction runs the fast

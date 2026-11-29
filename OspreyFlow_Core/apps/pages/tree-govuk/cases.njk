@@ -1,11 +1,13 @@
-{#- The reader's cases and one case's page with its brief and its history (slices GR1a and GR1e), and New case (slice GR1b; scenario CS),
-    drawn on the server and complete without a script. The list is a table with a caption, column headers (th, scope col) and a row header
-    for each case holding its name as a link; a case's page is its contents (links to its parts), its facts as a description list with the
-    link to its drawing boards after them (slice GG4a; the History part holds no link: CS25), its brief as headings and an ordered list,
-    and its history as a table whose row header is each step's label. Neither the list nor a case's page holds a form, a button or a
-    control: *New case* is a link drawn as a button, offered where the handler says so, and its form is `new-case.njk`. A case just made
-    says so in a notification banner, marked up as the GOV.UK Design System marks it up. Nothing counts: the page draws what it is given,
-    in the order given. The words are `server/views/casesWords.ts`'s. -#}
+{#- The reader's cases and one case's page with its brief, its history and its saved views (slices GR1a, GR1e and GR1d), and New case
+    (slice GR1b; scenario CS), drawn on the server and complete without a script. The list is a table with a caption, column headers (th,
+    scope col) and a row header for each case holding its name as a link; a case's page is its contents (links to its parts), its facts as
+    a description list with the link to its drawing boards after them (slice GG4a; the History part holds no link: CS25), its brief as
+    headings and an ordered list, its history as a table whose row header is each step's label, then its saved views (`case-views.njk`),
+    whose forms are the case's page's only ones but the layout's sign-out. A view's delete asks first, on a page of its own (`ask`).
+    The list holds no form, button or control: *New case* is a link drawn as a button, offered where the handler says so, and its form is
+    `new-case.njk`. A case just made says so in a notification banner, marked up as the GOV.UK Design System marks it up. Nothing counts:
+    the page draws what it is given, in the order given. The words are `server/views/casesWords.ts`'s and
+    `server/views/caseViewsWords.ts`'s. -#}
 {% extends "layout.njk" %}
 {#- *New case* on the list, or why it is not offered when that could not be read. -#}
 {% macro newCaseOffer(offered, unread, href, words) %}
@@ -44,7 +46,9 @@
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "case" %}
 <h1>{{ view.name }}</h1>
-<nav aria-labelledby="contents-title">
+{% if notice %}<p role="status">{{ notice }}</p>
+{% endif %}{% if form.problems.length or pageProblem %}<div role="alert" tabindex="-1" aria-labelledby="problem-title"><h2 id="problem-title">{{ viewsWords.problem }}</h2><ul>{% for p in form.problems %}<li><a href="{{ p.href }}">{{ p.text }}</a></li>{% endfor %}{% if pageProblem %}<li>{{ pageProblem }}</li>{% endif %}</ul></div>
+{% endif %}<nav aria-labelledby="contents-title">
 <h2 id="contents-title">{{ words.contentsTitle }}</h2>
 <ul>{% for part in words.contents %}<li><a href="{{ part.href }}">{{ part.text }}</a></li>{% endfor %}</ul>
 </nav>
@@ -87,6 +91,7 @@
 {% endfor %}</tbody>
 </table>
 {% endif %}
+{% include "case-views.njk" %}
 <p><a href="/cases">{{ words.toCases }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "new" %}
@@ -104,6 +109,17 @@
 <h1>{{ title }}</h1>
 <p role="alert">{{ words.formUnreadable }}</p>
 <p><a href="/cases">{{ words.toCases }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ask" %}
+<h1>{{ viewsWords.ask(view.name) }}</h1>
+<p>{{ viewsWords.askSays }}</p>
+<p>{{ viewsWords.askOnce }}</p>
+<form method="post" action="/cases"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="view" value="{{ viewId }}"><button type="submit" class="btn">{{ viewsWords.askButton }}</button></form>
+<p><a href="{{ caseHref }}">{{ viewsWords.askBack }}</a></p>
+{% elif view.kind == "write-failed" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ viewsWords.writeFailed }}</p>
+<p><a href="{{ caseHref }}">{{ viewsWords.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "ended" %}
 <h1>{{ title }}</h1>

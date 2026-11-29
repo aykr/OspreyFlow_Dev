@@ -2,7 +2,8 @@
 // and takes one away. No `page.mouse`, no `.click()`.
 import { expect, test, type Page } from "@playwright/test";
 
-import { CASE_ACCESS_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { CASE_ACCESS_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 async function serve(page: Page) {
   const sent: { method: string; url: string; body: unknown }[] = [];
@@ -34,6 +35,7 @@ async function serve(page: Page) {
 test("the Author gives an account a level by keyboard", async ({ page }) => {
   const sent = await serve(page);
   const panel = page.getByRole("region", { name: "Who can open this case" });
+  await expect(panel.getByLabel("Account id")).toBeVisible();
   await panel.getByLabel("Account id").focus();
   await page.keyboard.type("13942885-a6b1");
   await page.keyboard.press("Tab");
@@ -53,6 +55,7 @@ test("the Author gives an account a level by keyboard", async ({ page }) => {
 test("the Author removes an account's access by keyboard", async ({ page }) => {
   const sent = await serve(page);
   const panel = page.getByRole("region", { name: "Who can open this case" });
+  await expect(panel.getByRole("button", { name: "Remove dash-1's access" })).toBeVisible();
   await panel.getByRole("button", { name: "Remove dash-1's access" }).focus();
   await page.keyboard.press("Enter");
   await expect(panel.getByRole("list", { name: "Accounts with access" })).not.toContainText("dash-1");

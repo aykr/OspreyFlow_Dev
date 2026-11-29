@@ -4,7 +4,8 @@
 // the second door (decision 8); choosing a board is `alert-figures.spec.ts`'s.
 import { expect, test } from "@playwright/test";
 
-import { REPORTS_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { REPORTS_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 const REGISTRY = "REPORTS_ACTIONS";
 
@@ -68,6 +69,7 @@ test("the figures are downloaded by keyboard", async ({ page }) => {
 test("the Data feeds tab is opened by keyboard", async ({ page }) => {
   const asked = await serve(page);
   await page.goto("/keyboard/reports-harness.html");
+  await expect(page.getByRole("tab", { name: "Data feeds" })).toBeVisible();
   await page.getByRole("tab", { name: "Data feeds" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("table", { name: "Data feeds" })).toContainText("every day at 06:00 (Europe/London)");

@@ -75,6 +75,26 @@ Rule 15: shown red against a fault planted in the page's own template, then gree
 
 Green run, 24 November 2026: 6 passed (Chromium).
 
+## The Pipelines page (slice IS4a, 28 November 2026)
+
+`studio-pipelines.spec.ts`: PPK1 with scripts and PPO1 with scripts switched off, in the same runner (no new job). Each walks the
+list by Tab alone in its own order, opens a pipeline with Enter, reaches all six of its steps by Tab in the order drawn, in a window
+640 px wide (narrower than the row), presses Enter on a step and goes back by Enter. Each also reads from the browser where the lines
+and the steps are: each line starts over the step it comes from and ends over the step it feeds.
+
+Two things the first runs showed, which the cases now say. A step brought into view by Tab may be partly cut (Chromium showed 32% of
+one): it is never wholly hidden, which is what WCAG 2.2's 2.4.11 asks, and Enter on it brings the whole of it into view. And after
+Enter on a step, the next Tab is that step's own link again: the browser starts from the element the address names.
+
+Rule 15: each fault was planted, run, and the files restored byte for byte.
+
+| Planted fault (restored after) | Red | Green after |
+| --- | --- | --- |
+| each step drawn as a `span` instead of a link, in both trees' templates | PPK1, PPO1, and the GOV.UK tree's PPK2 and PPO2 | all four |
+| the stylesheet's step column made `9rem` while the drawing's stays 12rem | PPK1 and PPO1 (the lines end over other steps) | both |
+
+Green run, 28 November 2026: 2 passed (Chromium).
+
 ## The panel frame (slice PL8b, 28 November 2026)
 
 `panel-frames.spec.ts`, in the same runner (no new job: the `pages-keyboard` job in `ci-wiring.patch` runs every spec here; the

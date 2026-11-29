@@ -556,6 +556,24 @@ none), the earlier review date, a legal basis once given; its owning unit and or
 first write's. Lowering it is an analyst's explicit change to that element, never a merge
 (`tests/ontology/test_merge_handling.py`; the conformance suite's ADR-102 section).
 
+**A Document keeps the legal basis it was uploaded under (ADR-094 Amendment 2).** A file added to a
+case, and an entity's own picture, write the upload's legal basis to the Document's
+`handling.legal_basis`, exactly as sent.
+
+- **Never changed after upload.** No route sets, edits or removes it, and a later revision of the
+  Document carries it. The same file uploaded again is the same Document: it keeps the basis it
+  holds (ADR-102's merge), and the later upload's own basis is on its audit entry alone.
+- **Who may read it.** It is sent only as part of the Document, so only to a reader the adapter
+  returns the Document to (rule 3). As with sources (ADR-130 Amendment 2), it is said only where
+  every dataset of the element is one the reader's case reads. Otherwise `handling.legal_basis` is
+  null and `provenance.sources_withheld` is set.
+- **The Document alone.** Nothing else takes it from the Document: no link, no finding, nothing
+  accepted or marked from the Document, and no marking combined from several elements.
+- **A Document without one** reads as null: it holds none. That does not say that none was given
+  (an upload made before this has it on its audit entry). Nothing is backfilled. Such a Document
+  takes one only from a later write of the same Document that carries one, such as its file
+  uploaded again.
+
 ### 2.2a Datasets (ADR-099)
 
 Every node and link carries `datasets`, the bodies of data that wrote it (the Enron corpus, Fixture
@@ -845,7 +863,12 @@ a source. It carries `provenance.drawn` (`DrawnAssertion`, `schemas/domain.py`),
   link or edit graded in any other is refused (422 `grading_scheme`) before anything is written;
 - `original_grading`, absent until the scheme is first changed, then the grade and scheme the item
   had before that change, kept for good through every later one;
-- `source_note`, `source_document`, or both, never neither;
+- `source_note` (free text), to which `source_document`, a Document the case holds, may be added,
+  never in its place (ADR-143 Amendment 8 item 7): declaring and linking refuse a body with no note
+  (422, the body's own validation) and an edit that would leave none is refused (422 `no_source`), so
+  an item drawn before that gains its note at its next edit. As read, both may be empty: an item drawn
+  before may hold a document and no note, and a reader who may not read a cited document is sent the
+  item without it (the first invariant below);
 - `icon`, a display choice only (C17 c).
 
 Its provenance is `asserted` (decision 4: rule 5's `inferred` is for the matches it raises), its
@@ -860,6 +883,30 @@ live drawn nodes and links, as an operator outside the Conduit, answered to no r
 decision 7).
 
 The invariants, each with the test that fails if it is broken (rule 12):
+- **A cited document is told only to a reader who may read it when it is sent** (rules 3 and 4;
+  ADR-143 Amendment 8). The id is stored twice: `drawn.source_document` and the `document_id` of the
+  source the board writes (its locator "a drawing board of the case"); an edit leaves that source as it
+  was, so a stored source may name a document cited before. Every send goes through
+  `ontology.handling.withhold_sources` with the result of **one batched read for the answer**,
+  `readable_cited_documents`: of the cited ids, those the reader's own principal reads now through the
+  adapter's access step that are a `Document`. A cited id not in it is sent as no document:
+  `source_document` empty, and the withheld sources as one `drawn:<item_id>`, never repeated. Given no
+  result, `withhold_sources` withholds every one; a read that fails keeps nothing. Nothing about the
+  document is recorded on the item and nothing is swept, so a later re-marking is caught by the next
+  send. It withholds fields of an element the reader already sees, and changes no traversal, degree,
+  path or count. What the working set holds, and what is written back, keeps the stored ids
+  (`cited_documents_kept`, or `sources_in_full`): the rule is applied at each send. A single stored
+  element read for a check (`visible_node`, `visible_edge`) is read with no document read, so without
+  any document.
+  - `test_a_drawn_items_source_document_is_not_sent_to_a_reader_who_may_not_read_it`;
+    `test_the_working_set_never_sends_a_drawn_items_source_document_its_reader_may_not_read`;
+    `test_search_never_returns_a_drawn_items_source_document_its_reader_may_not_read`;
+    `test_what_the_working_set_holds_and_publishes_keeps_the_document_whoever_added_it`;
+    `test_changing_an_items_document_leaves_the_old_id_stored_and_each_is_judged_by_itself`;
+    `test_every_answer_to_b_is_the_same_whether_or_not_the_document_exists`;
+    `test_document_reads_do_not_grow_with_the_number_of_drawn_items`; against ArcadeDB,
+    `tests/conformance/graph_port/test_drawn_documents.py` and `test_drawn_documents_read_paths.py`
+    (its expansion within `02_GLASS_FRONTEND.md` §5's 800 ms), each shown red first (rule 15).
 - **Never readable outside its case** (rule 3; ADR-143 decision 3). Another case reading the same
   source reads none of it, nor its link from a loaded node.
   - `test_a_drawn_item_is_never_readable_outside_its_case`, red with case K's layer in case B's read
@@ -2163,6 +2210,22 @@ whose point a cell's polygon covers carries `site_cell` = the cell `Location`'s 
 that cell, carrying the incident's own handling. No ontology change: `PRESENT_AT` already runs
 `Person|Device|Vehicle → Location`, and event `properties` are undeclared by design.
 `08_ACCEPTANCE_SCENARIOS.md`'s A1 note has the full contract.
+
+**A site plan's marking, and what its grid writes (ADR-010 Amendment 2).** A site record
+(`services/api/sites.py`) carries `marking`, one classification of the handling scheme, given at
+upload and never changed; the store holds it in its own `WHERE` (`03_CONDUIT_MIDDLEWARE.md` §3.9).
+The grid is the plan again (its cells give the grid's shape, their polygons its footprint, their
+`site_ref` and sources the site's id), so:
+- each cell `Location` and its polygon's `GeometryRecord` are marked at the higher of the site's
+  marking and the site-grid recipe's own (where the scheme does not define the recipe's word, at
+  the site's), from their first write; their handling code and units are the recipe's, as before;
+- a cell's polygon of a site marked above the recipe's own has a `geometry_ref` that no other
+  site's polygon can have, so it never shares a row of the partition with another site's;
+- `GeocodeRequest.at_least` names a classification: only an event marked at or above it is
+  geocoded. The condition is in `geocode_events`' own query, in every adapter. The grid route
+  asks for its cells' marking. An event below it is not returned, written or cleared, and gains no
+  `PRESENT_AT` edge: `site_cell` is read at the event's marking, so on a lower event it would give
+  a hidden cell's id, and a bucket for it, to a reader who cannot see the cell (rule 3).
 
 **`GeometryRecord`** — the analytics store's geometry reference partition, §7.1's
 `geometry_ref`/`grid_ref` Knowledge Adapters produce the reference a `Location` node points at:

@@ -3,7 +3,8 @@
 // No `page.mouse`, no `.click()`.
 import { expect, test, type Page } from "@playwright/test";
 
-import { SELECTION_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { SELECTION_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 declare global {
   interface Window {
@@ -28,6 +29,7 @@ async function tabTo(page: Page, name: RegExp, max = 30) {
 /** n0 is selected on focus; ArrowRight moves to a neighbour and Space adds it. */
 async function selectTwo(page: Page) {
   await page.goto("/keyboard/harness.html");
+  await expect(page.getByRole("application", { name: "Network canvas" })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await expect.poll(() => selection(page)).toEqual(["n0"]);
   await page.keyboard.press("ArrowRight");
@@ -233,6 +235,7 @@ test("the selection's menu Ask the model about these… saves the view named for
     });
   });
   await page.goto("/keyboard/harness.html?fixture=emails");
+  await expect(page.getByRole("application", { name: "Network canvas" })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await expect.poll(() => selection(page)).not.toEqual([]);
   for (let i = 0; i < 8; i++) {

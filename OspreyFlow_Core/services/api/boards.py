@@ -41,7 +41,13 @@ from services.ingest.ceiling import AboveTheDeploymentCeiling, DeploymentCeiling
 
 from adapters.media_objectstore import content_type_of, reference_for
 from conduit_common.identity import new_edge_id, new_id
-from ontology.handling import HandlingScheme, merge_handling
+from ontology.handling import (
+    BOARD_SOURCE_LOCATOR,
+    HandlingScheme,
+    cited_documents_kept,
+    merge_handling,
+    without_legal_basis,
+)
 from ontology.validation import validate_properties
 from ports.graph import GraphPort, SuggestOptions
 from ports.media import MediaStore
@@ -491,9 +497,10 @@ class Boards:
                 SourceRef(
                     document_id=given.source_document or f"drawn:{item_id}",
                     # No board id: a private board's is not told to the case (finding 7); the
-                    # board is `drawn.board_id`, kept on every read for its author alone
-                    # (`ontology.handling.withhold_sources`).
-                    locator="a drawing board of the case",
+                    # board is `drawn.board_id`, kept on every read for its author alone. The
+                    # locator marks a source the board wrote, whose document is sent only to a
+                    # reader who may read it (`ontology.handling.withhold_sources`).
+                    locator=BOARD_SOURCE_LOCATOR,
                     excerpt_hash="",
                 )
             ],
@@ -665,10 +672,14 @@ class Boards:
         if item is None or item.withdrawn_at is not None:
             raise ItemNotFound(item_id)
         found: Sequence[Node | Edge]
-        if item.kind == "node":
-            found = await self.graph.get_nodes([item.element_id], principal)
-        else:
-            found = await self.graph.get_edges([item.element_id], principal)
+        # The item is changed and written back from this read, so its cited documents are left in
+        # (ADR-143 Amendment 8 item 5): an author who may no longer read one would otherwise erase
+        # it by changing a label. The element goes to no one; the answer is ids alone.
+        with cited_documents_kept():
+            if item.kind == "node":
+                found = await self.graph.get_nodes([item.element_id], principal)
+            else:
+                found = await self.graph.get_edges([item.element_id], principal)
         element = found[0] if found else None
         if element is None:
             raise ItemNotFound(item_id)
@@ -736,14 +747,15 @@ class Boards:
                 if v is not None
             }
         )
-        try:
-            DrawnAssertion.model_validate(new_drawn.model_dump())  # a source is still given
-        except ValueError as invalid:
+        # A source note is still given (Amendment 8 item 7), so an item drawn with a document and
+        # no note gains its note at its next edit.
+        if not (new_drawn.source_note and new_drawn.source_note.strip()):
             raise DrawingRefused(
                 "no_source",
-                "a drawn item needs a source note, a document of the case, or both",
+                "a drawn item needs a source note; a document of the case may be added to it",
                 status=422,
-            ) from invalid
+            )
+        DrawnAssertion.model_validate(new_drawn.model_dump())
         provenance = element.provenance.model_copy(update={"drawn": new_drawn})
         handling = element.handling.model_copy(update={"classification": marking})
         now = datetime.now(UTC)
@@ -1153,13 +1165,15 @@ class Boards:
         """C17 (b): an image the case already holds, linked by a `DEPICTS` written into the layer;
         the image stays in its dataset. The link is marked at least as the image is.
         `before_write` is given that marking, after every refusal and before the link is written
-        (ADR-127 Amendment 27: a picture is never left unaudited)."""
+        (ADR-127 Amendment 27: a picture is never left unaudited). A Document whose stored file
+        is not of a picture type is refused, whatever its `media_kind` says (SE9g)."""
         subject = await self._picture_subject(board, node_id, principal)
         found = await self.graph.get_nodes([given.document_id], principal)
         if (
             not found
             or found[0].type != DOCUMENT_TYPE
             or found[0].properties.get("media_kind") != "image"
+            or not _stored_as_picture(found[0])
         ):
             raise DrawingRefused(
                 "not_a_picture", "that is not a picture this case holds", status=422
@@ -1210,6 +1224,9 @@ class Boards:
         if document_id is None:
             raise ItemNotFound(node_id)
         (document,) = await self.graph.get_nodes([document_id], principal)
+        # SE9g: a Document chosen before `choose_picture` checked its file answers as none.
+        if not _stored_as_picture(document):
+            raise ItemNotFound(node_id)
         ref = str(document.properties["object_ref"])
         return await self.media.get(ref), content_type_of(ref)
 
@@ -1264,12 +1281,21 @@ def match_writes(
                 ],
                 first_seen=now,
             ),  # fmt: skip
-            handling=stricter,
+            # Combined from the two ends, so neither's legal basis (ADR-094 Amendment 2).
+            handling=without_legal_basis(stricter),
             created_by=principal.id,
             created_at=now,
             datasets=[into],
         )
     ]
+
+
+def _stored_as_picture(document: Node) -> bool:
+    """Whether the Document's stored reference is of a picture type (`PICTURE_TYPES`), by the
+    content type its file would be served as. Never by a file's name, and not by `media_kind`,
+    which does not say what the file is (SE9g)."""
+    ref = document.properties.get("object_ref")
+    return isinstance(ref, str) and content_type_of(ref) in PICTURE_TYPES.values()
 
 
 def _accepts(types: Sequence[str], node_type: str) -> bool:

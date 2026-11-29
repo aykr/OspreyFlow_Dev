@@ -1,7 +1,8 @@
 """Scenario BD: a case's drawing boards and one board's drawn items and links as tables on the GOV.UK tree (slice GG4a), and making,
-sharing and deleting a board as scripts-off forms (slice GG4c, BD18 onward); ADR-143 decisions 3 to 5; ADR-152 decisions 1, 4, 5, 6, 7
+sharing and deleting a board as scripts-off forms (slice GG4c, BD18 onward), and drawing on a board by form (slice GG4d, BD32 onward); ADR-143 decisions 3 to 5; ADR-152 decisions 1, 4, 5, 6, 7
 and 12; the owner's rulings of 25 November 2026 on GG4a's draft (every proposal (a), and, for question 2, his exception (b): GG4a starts
-before GG3, since a board draws without Sigma) and of 26 November 2026 on GG4c's (every proposal (a); no unshare route).
+before GG3, since a board draws without Sigma) and of 26 November 2026 on GG4c's (every proposal (a); no unshare route); GG4d's every proposal (a) (the away round's instructions on
+the owner's word D295, 28 November 2026).
 
 **There is no React-first proof** (decision 12 asks for one only "where one exists"): the React boards are a place of buttons and a
 drawing surface, and the `drawing-boards` row has no journey. The scenario is written first, from those screens, the Conduit's own routes
@@ -20,7 +21,9 @@ This file holds the document, the page test, the `drawing-boards` row, the route
 * the page module not the row's, at the path, for the GOV.UK tree
   alone, answering GET and POST alone, or not in the one table       -> `test_the_page_module_is_the_boards_rows_at_its_path`
 * a write route whose rights, case gate, creator check or body
-  refusal is no longer what the fixture Conduit copies, an unshare
+  refusal is no longer what the fixture Conduit copies (the drawing
+  routes too: the board routes ask the board's creator, the item routes
+  never do), an unshare
   route, a form passed through to the Conduit, the owner's words
   changed in the page or missing from the scenario                   -> `test_the_writes_are_the_routes_and_the_owners_words`
 * a field of the routes' models neither drawn by the page nor named
@@ -28,6 +31,9 @@ This file holds the document, the page test, the `drawing-boards` row, the route
   may-be-absent lists not the models' own                            -> `test_the_field_census_is_the_models_fields`
 * a closed field's values not the models' own                        -> `test_the_page_allows_exactly_the_models_values`
 * the checked fields not the scenario's "Checked, not drawn" sentence -> `test_the_field_census_is_the_models_fields`
+* what the drawing forms read of the board's answer not the
+  scenario's "Read by drawing, by field name" sentence, the reader's
+  own items no longer compared by the two ids, or the ceiling read    -> `test_drawing_reads_what_the_scenario_says_and_never_the_ceiling`
 * a drawn item's source said until GG4b: either source field not left
   out, a table with a column for it, the words for a missing note, or
   a scenario that does not say why                                    -> `test_no_source_is_drawn_until_gg4b`
@@ -40,9 +46,10 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
 `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,03_CONDUIT_MIDDLEWARE,06_DECISIONS}.md`, and under `OspreyFlow_Core`:
 `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/boards.test.ts`,
-`apps/pages/test/govuk/boards-write.test.ts`, `apps/pages/test/govuk/keyboard/boards.spec.ts`,
+`apps/pages/test/govuk/boards-write.test.ts`, `apps/pages/test/govuk/boards-draw.test.ts`, `apps/pages/test/govuk/keyboard/boards.spec.ts`,
 `apps/pages/test/govuk/scripts-off/boards.spec.ts`,
-`apps/pages/server/{boards,pageList,pages,conduit}.ts`, `apps/pages/server/views/{boardsWords,notFoundWords}.ts`,
+`apps/pages/server/{boards,boardsDraw,pageList,pages,conduit}.ts`, `apps/pages/server/views/{boardsWords,notFoundWords}.ts`,
+`apps/pages/tree-govuk/boards.njk`,
 `services/api/{app,boards}.py`, `services/api/working_set/models.py`, `packages/schemas/{boards,domain}.py`, `packages/ontology/handling.py`,
 `apps/workspace/src/workingset/ViewOverCapDialog.tsx`,
 `apps/workspace/src/boards/{BoardsPlace,BoardEditor}.tsx`.
@@ -73,11 +80,14 @@ FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "boards.test.ts"
 WRITE_TEST = PAGES / "test" / "govuk" / "boards-write.test.ts"
+DRAW_TEST = PAGES / "test" / "govuk" / "boards-draw.test.ts"
 APP = CORE / "services" / "api" / "app.py"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "boards.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "boards.spec.ts"
 PAGE_MODULE = PAGES / "server" / "boards.ts"
+DRAW_MODULE = PAGES / "server" / "boardsDraw.ts"
 WORDS = PAGES / "server" / "views" / "boardsWords.ts"
+TEMPLATE = PAGES / "tree-govuk" / "boards.njk"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 BOARDS = CORE / "packages" / "schemas" / "boards.py"
 DOMAIN = CORE / "packages" / "schemas" / "domain.py"
@@ -99,11 +109,16 @@ SECTION = "## Scenario BD"
 ID = re.compile(r"^BD\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(BD\d+): """)
 PATH = "/cases/boards"
-EXPECTED_IDS = [f"BD{n}" for n in range(1, 32)]
-#: Which page test proves each row: GG4a's rows in its file, GG4c's (the writes) in theirs.
-TEST_FILES: dict[str, str] = {
-    row_id: ("boards.test.ts" if int(row_id[2:]) <= 17 else "boards-write.test.ts") for row_id in EXPECTED_IDS
-}
+EXPECTED_IDS = [f"BD{n}" for n in range(1, 48)]
+
+
+def _test_file(row_id: str) -> str:
+    n = int(row_id[2:])
+    return "boards.test.ts" if n <= 17 else "boards-write.test.ts" if n <= 31 else "boards-draw.test.ts"
+
+
+#: Which page test proves each row: GG4a's rows in its file, GG4c's (the writes) in theirs, GG4d's (drawing) in theirs.
+TEST_FILES: dict[str, str] = {row_id: _test_file(row_id) for row_id in EXPECTED_IDS}
 ROW = "drawing-boards"
 ROW_NAME = "Drawing boards (and a watch or alert drawn from them)"
 ROW_WHERE = "apps/workspace/src/boards/"
@@ -153,6 +168,22 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the writes with scripts off": ("BD29",),
     "the fixture refuses a write as the route does": ("BD30",),
     "each write check red against the real page with one thing changed": ("BD31",),
+    "drawing offered on may_draw alone; the reader's own items by the React rule": ("BD32",),
+    "an item's type, then its form, from the board's own lists": ("BD33",),
+    "an item added: one post, then 303, the banner once": ("BD34",),
+    "a new item's place: the first free one": ("BD35",),
+    "the page's own checks before anything is sent": ("BD36",),
+    "each refusal in the page's own sentence": ("BD37",),
+    "a link drawn by form": ("BD38",),
+    "an item changed: only what changed, never a lower marking": ("BD39",),
+    "an item withdrawn after asking, the banner naming what went": ("BD40",),
+    "another's board or item: a missing board": ("BD41",),
+    "drawing's anti-forgery token": ("BD42",),
+    "a failed drawing write": ("BD43",),
+    "one call per drawing write": ("BD44",),
+    "drawing by keyboard and with scripts off": ("BD45",),
+    "the fixture refuses drawing as the routes do": ("BD46",),
+    "each drawing check red with one thing changed": ("BD47",),
 }
 
 #: The words the owner ruled for the writes (26 November 2026): each in the page's words module and in the scenario.
@@ -164,8 +195,23 @@ RULED_WORDS = (
     "What was drawn on it stays in the case.",
     "The board was deleted. What was drawn on it stays in the case.",
 )
+#: The words of drawing (slice GG4d, every proposal (a)): each in the page's words module and in the scenario.
+DRAWING_WORDS = (
+    "Draw on this board",
+    "Links and pictures drawn to it are withdrawn with it. Nothing is deleted.",
+    "The board could not take that. Nothing was changed.",
+    "above the highest marking this deployment holds",
+    "You cannot draw on this board",
+    "added to the board, with a watch for it.",
+    "That type is not in this case's model",
+    "You cannot mark it higher than your own clearance",
+)
 #: The write routes, each with whether it asks `own_board` (the board's creator): what the fixture's order of refusals copies.
 WRITE_ROUTES: dict[str, bool] = {"make_board": False, "share_board": True, "delete_board": True}
+#: The drawing routes (slice GG4d): the board routes ask the board's creator first; the item routes never do (`_own_item` asks the
+#: item's author), which is the order the fixture copies. Each body model forbids a field it has not, as the fixture refuses one.
+DRAW_ROUTES: dict[str, bool] = {"declare_drawn_item": True, "draw_link": True, "edit_drawn_item": False, "withdraw_drawn_item": False}
+DRAW_MODELS = ("_Asserted", "DrawnItemEdit")
 
 
 def read(path: Path) -> str:
@@ -314,10 +360,13 @@ def inputs() -> dict[str, Any]:
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
         "write_test": read(WRITE_TEST),
+        "draw_test": read(DRAW_TEST) if DRAW_TEST.is_file() else "",
+        "draw_module": read(DRAW_MODULE) if DRAW_MODULE.is_file() else "",
         "app": read(APP),
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "words": read(WORDS),
+        "template": read(TEMPLATE),
         "models": {name: read(path) for name, path in MODELS.items()},
         "value_sources": {path: read(path) for _, path, _ in VALUES.values()},
     }
@@ -353,7 +402,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    for key, name in (("page_test", "boards.test.ts"), ("write_test", "boards-write.test.ts")):
+    for key, name in (("page_test", "boards.test.ts"), ("write_test", "boards-write.test.ts"), ("draw_test", "boards-draw.test.ts")):
         titled = set(TITLE.findall(data[key]))
         proved = {r for r in rows if TEST_FILES.get(r) == name}
         for row_id in sorted(proved - titled):
@@ -386,6 +435,11 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the filtering rule", "filters nothing after the answer comes"),
         ("the route's own count", "never one the page makes"),
         ("the owner's exception", "his exception (b): GG4a starts now, before GG3"),
+        ("drawing", "**Drawing on a board**"),
+        ("whose item it is", "two ids the route sent and the page compares, never shows"),
+        ("ids never in text", "an id travels only in a link's query, a hidden field or an option's value, never in text"),
+        ("no source document or note", "No source document is offered and no source note is shown"),
+        ("the deployment's highest marking", "the deployment's highest marking is never named"),
     ):
         if text not in section:
             found.append(f"the scenario does not say {label}: {text!r}")
@@ -550,6 +604,119 @@ def values_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+READ_BY_DRAWING = "**Read by drawing, by field name.**"
+#: What ends the list of what drawing reads in that paragraph: what follows names what it does not.
+NEVER_READ = "Nothing of drawing reads"
+#: The strict reader's only uses of `ceiling`: it takes the field from the body and checks its kind. Any other use reads it.
+CEILING_TYPE_CHECK = "!isTextOrNull(ceiling)"
+DESTRUCTURE = re.compile(r"const \{ ([\w, ]+) \} = body;")
+
+
+def strip_comments(code: str) -> str:
+    """TypeScript or Nunjucks with its comments taken out: a comment may name what the code never reads."""
+    code = re.sub(r"/\*.*?\*/|\{#.*?#\}", "", code, flags=re.DOTALL)
+    return re.sub(r"(?<![:\\])//[^\n]*", "", code)
+
+
+def board_view_of(words: str) -> str:
+    """The code of `boardView`, the one function that takes the opened board's body."""
+    code = strip_comments(words)
+    start = code.find("export function boardView(")
+    end = code.find("\n}\n", start)
+    return code[start:end] if start != -1 and end != -1 else ""
+
+
+def draw_block_of(words: str) -> str:
+    """The `draw` view `boardView` makes, which is all the drawing forms are given of the board: its last property."""
+    view = board_view_of(words)
+    start = view.find("draw: may_draw")
+    return view[start + len("draw:") :] if start != -1 else ""
+
+
+def identifiers(expression: str) -> set[str]:
+    """The names an expression reads: not its strings, not an object's keys, not a member's name (`a.b` reads `a`)."""
+    expression = re.sub(r'"[^"\n]*"', '""', expression)
+    expression = re.sub(r"([{,]\s*)[A-Za-z_]\w*\s*:", r"\1", expression)
+    expression = re.sub(r"(?<!\.)\.(?!\.)\s*[A-Za-z_]\w*", "", expression)
+    return set(re.findall(r"\b[A-Za-z_]\w*\b", expression))
+
+
+def read_by_draw(words: str) -> set[str]:
+    """The fields of the opened board that reach the `draw` view: named in it, or through a `const` of `boardView` it names."""
+    view = board_view_of(words)
+    taken = DESTRUCTURE.search(view)
+    if taken is None:
+        return set()
+    fields = set(names_in(taken.group(1)))
+    aliases = {m.group(1): m.group(2) for m in re.finditer(r"^\s*const (\w+)(?::[^=\n]+)? = (.+);$", view, flags=re.MULTILINE)}
+    reached: set[str] = set()
+    seen: set[str] = set()
+    waiting = list(identifiers(draw_block_of(words)))
+    while waiting:
+        name = waiting.pop()
+        if name in fields:
+            reached.add(name)
+        elif name in aliases and name not in seen:
+            seen.add(name)
+            waiting += identifiers(aliases[name])
+    return reached
+
+
+def names_in(listed: str) -> list[str]:
+    return [name.strip() for name in listed.split(",") if name.strip()]
+
+
+def read_by_drawing_sentence(section: str) -> dict[str, list[str]]:
+    """`{model: [field, ...]}` from the scenario's "Read by drawing, by field name" paragraph, up to what it says is never read."""
+    para = next((p for p in section.split("\n\n") if p.startswith(READ_BY_DRAWING)), "").split(NEVER_READ)[0]
+    out: dict[str, list[str]] = {}
+    for part in re.split(r"(?=Of `)", para):
+        head = re.match(r"Of `(\w+)`: (.*)", part, flags=re.DOTALL)
+        if head:
+            out[head.group(1)] = re.findall(r"`(\w+)`", re.sub(r"\([^)]*\)", "", head.group(2)))
+    return out
+
+
+def drawing_read_problems(data: dict[str, Any]) -> list[str]:
+    """What drawing reads of the board's answer, read from the code (GG4d's brief): of the fields the tables leave out, exactly those
+    the scenario says; the reader's own items by the two ids compared; and the case's ceiling by nothing, so the page applies no level
+    of its own to the markings it offers (rule 3; ADR-152 decision 5)."""
+    found: list[str] = []
+    words = data["words"]
+    section = section_of(data["spec_08"])
+    said = read_by_drawing_sentence(section)
+    if not said:
+        found.append(f"the scenario has no paragraph {READ_BY_DRAWING!r}")
+    if set(said) - {"BoardOpened", "Board", "DrawnAssertion"}:
+        found.append(f"the read-by-drawing sentence names {sorted(said)}, of which drawing reads three models alone")
+    left = census_of(words).get("BoardOpened", ([], [], []))[2]
+    reads = read_by_draw(words) & set(left)
+    if sorted(reads) != sorted(said.get("BoardOpened", [])):
+        found.append(f"of what the tables leave out, drawing reads {sorted(reads)} of BoardOpened; the scenario says {sorted(said.get('BoardOpened', []))}")
+    if said.get("Board") != ["created_by"] or said.get("DrawnAssertion") != ["asserted_by"]:
+        found.append("the read-by-drawing sentence does not say the two ids compared: Board's created_by and DrawnAssertion's asserted_by")
+    if not (
+        re.search(r"\.assertedBy\s*[!=]==\s*read\.createdBy\b", draw_block_of(words))
+        and "assertedBy: asserted_by" in words
+        and "createdBy: created_by" in words
+    ):
+        found.append("drawing does not compare an item's asserted_by with the board's created_by to offer the reader their own")
+    if not re.search(re.escape(NEVER_READ) + r" `ceiling`", section):
+        found.append(f"the scenario does not say {NEVER_READ} `ceiling`")
+    for key, name in (("words", "boardsWords.ts"), ("draw_module", "boardsDraw.ts"), ("page_module", "boards.ts"), ("template", "boards.njk")):
+        code = strip_comments(data[key])
+        if key == "words":
+            # The census names every field; the strict reader takes the field from the body and checks its kind, once each.
+            code = re.sub(r"export const CENSUS = \{.*?\n\} as const;", "", code, flags=re.DOTALL)
+            taken = DESTRUCTURE.search(board_view_of(data["words"]))
+            if taken is not None:
+                code = code.replace(taken.group(0), "", 1)
+            code = code.replace(CEILING_TYPE_CHECK, "", 1)
+        if re.search(r"\bceiling\b", code):
+            found.append(f"{name} reads the ceiling: the forms offer the board's own markings and apply no ceiling of the page's")
+    return found
+
+
 #: The two tables that held a source on the away branch, each with the columns it has until GG4b (the owner's ruling of 26 November
 #: 2026): the page's list in `boardsWords.ts`, and the scenario row that names them.
 NO_SOURCE_COLUMNS: dict[str, tuple[str, list[str]]] = {
@@ -618,6 +785,30 @@ def write_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{name} no longer asks for the board's creator")
     if "_DRAWS = [Depends(require_right(Right.DRAW_ON_BOARDS)), Depends(require_right(Right.INVESTIGATE))]" not in app:
         found.append("the drawing rights are not draw_on_boards then investigate, as the fixture asks them")
+    for name, owns in DRAW_ROUTES.items():
+        facts = route_facts(app, name)
+        if facts is None:
+            found.append(f"the drawing route {name} is not in app.py")
+            continue
+        decorators, params, called = facts
+        if "dependencies=_DRAWS" not in decorators:
+            found.append(f"{name} no longer asks the drawing rights before anything else (the fixture's first refusal)")
+        if params.get("investigation") != "InvestigationEditorDep":
+            found.append(f"{name} no longer stands behind the case's Editor gate (the fixture's second refusal)")
+        if owns and "own_board" not in called:
+            found.append(f"{name} no longer asks for the board's creator")
+        if not owns and "own_board" in called:
+            found.append(f"{name} now asks for the board's creator, which the fixture's item routes do not")
+    for model in DRAW_MODELS:
+        body = re.search(rf"class {model}\(BaseModel\):.*?(?=\nclass )", data["models"]["Board"], flags=re.DOTALL)
+        if body is None or 'ConfigDict(extra="forbid")' not in body.group(0):
+            found.append(f"{model} no longer forbids an extra field, which the fixture refuses")
+    draw = data["draw_module"]
+    if re.search(r"json:\s*(?:req\.body|fields|body)\b", draw):
+        found.append("the drawing module passes a form through to the Conduit")
+    for built in ("json: itemBody(", "json: linkBody(", "json: changed"):
+        if built not in draw:
+            found.append(f"the drawing module does not build its own body ({built!r})")
     if re.search(r"/boards/\{board_id\}/(?:unshare|private)|def unshare_board", app):
         found.append("the Conduit has an unshare route: the page and the scenario say there is none")
     body = re.search(r"class BoardInput\(BaseModel\):.*?(?=\nclass )", data["models"]["Board"], flags=re.DOTALL)
@@ -628,6 +819,11 @@ def write_problems(data: dict[str, Any]) -> list[str]:
     if re.search(r"json:\s*(?:req\.body|fields|body)\b", data["page_module"]):
         found.append("the page passes a form through to the Conduit")
     section = section_of(data["spec_08"])
+    for words in DRAWING_WORDS:
+        if words not in data["words"]:
+            found.append(f"boardsWords.ts does not hold the drawing words {words!r}")
+        if words not in section:
+            found.append(f"the scenario does not say the drawing words {words!r}")
     for words in RULED_WORDS:
         if f'"{words}"' not in data["words"]:
             found.append(f"boardsWords.ts does not hold the ruled words {words!r}")
@@ -647,6 +843,7 @@ CHECKS = (
     module_problems,
     census_problems,
     values_problems,
+    drawing_read_problems,
 )
 
 
@@ -694,6 +891,10 @@ def test_the_field_census_is_the_models_fields() -> None:
 
 def test_the_page_allows_exactly_the_models_values() -> None:
     assert values_problems(inputs()) == []
+
+
+def test_drawing_reads_what_the_scenario_says_and_never_the_ceiling() -> None:
+    assert drawing_read_problems(inputs()) == []
 
 
 def test_no_source_is_drawn_until_gg4b() -> None:
@@ -863,6 +1064,28 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         "delete_board no longer stands behind",
     ),
     (
+        "the edit route asking for the board's creator",
+        _app("made = await boards.edit(", "await boards.own_board(investigation.id, item_id, principal.id)\n    made = await boards.edit(", "async def edit_drawn_item("),
+        write_problems,
+        "edit_drawn_item now asks for the board's creator",
+    ),
+    (
+        "the add route not asking for the creator",
+        _app("board = await boards.own_board(", "board = await boards.board(", "async def declare_drawn_item("),
+        write_problems,
+        "declare_drawn_item no longer asks for the board's creator",
+    ),
+    (
+        "the drawing body without its forbid",
+        _model("Board", 'model_config = ConfigDict(extra="forbid")', "model_config = ConfigDict()"),
+        write_problems,
+        "_Asserted no longer forbids an extra field",
+    ),
+    ("a drawing test retitled", _replace("draw_test", 'it("BD40: ', 'it("BD49: '), scenario_problems, "titled BD40"),
+    ("the drawing module passing the form", _replace("draw_module", "json: itemBody(", "json: req.body, x: itemBody("), write_problems, "passes a form through"),
+    ("the withdrawal's words changed", _replace("words", "Nothing is deleted.", "Nothing is kept."), write_problems, "drawing words"),
+    ("the drawing paragraph left out", _in_section("**Drawing on a board**", "Drawing"), prose_problems, "drawing"),
+    (
         "the delete route not asking for the creator",
         _app("boards.own_board(", "boards.board(", "async def delete_board("),
         write_problems,
@@ -941,7 +1164,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "a left-out field dropped from the scenario's sentence",
-        _in_section("`ceiling`, ", ""),
+        _in_section("`node_types`, `link_types`", "`link_types`"),
         census_problems,
         "left-out sentence names",
     ),
@@ -1065,6 +1288,67 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         _in_section("(left out until GG4b", "(left out"),
         source_problems,
         "left out until GG4b",
+    ),
+    # What drawing reads, planted where the code reads it (the verifier's finding of round 1).
+    (
+        "the markings offered cut by the ceiling",
+        _replace("words", "markings: markings as string[],", "markings: (markings as string[]).filter((m) => m !== ceiling),"),
+        drawing_read_problems,
+        "boardsWords.ts reads the ceiling",
+    ),
+    (
+        "the ceiling carried to the forms under another name",
+        _replace("words", "  const itemIds = items as", "  const top = ceiling;\n  const itemIds = items as"),
+        drawing_read_problems,
+        "boardsWords.ts reads the ceiling",
+    ),
+    (
+        "the change form cut by a ceiling",
+        _replace("draw_module", "const from = draw.markings.indexOf(own.marking);", "const from = draw.markings.indexOf(own.marking ?? draw.ceiling);"),
+        drawing_read_problems,
+        "boardsDraw.ts reads the ceiling",
+    ),
+    (
+        "the ceiling read from the body by its name",
+        _replace("page_module", "async function boardsGet(", 'const topOf = (body: Record<string, unknown>) => body["ceiling"];\nasync function boardsGet('),
+        drawing_read_problems,
+        "boards.ts reads the ceiling",
+    ),
+    (
+        "the ceiling written by the template",
+        _replace("template", "{% block content %}", "{% block content %}{{ view.ceiling }}"),
+        drawing_read_problems,
+        "boards.njk reads the ceiling",
+    ),
+    (
+        "drawing no longer reading the board's markings",
+        _replace("words", "markings: markings as string[],", "markings: [],"),
+        drawing_read_problems,
+        "drawing reads",
+    ),
+    (
+        "drawing reading a field the scenario does not name",
+        _replace("words", "taken: placesOf(layout as Json),", "taken: placesOf(layout as Json), promote: may_promote,"),
+        drawing_read_problems,
+        "drawing reads",
+    ),
+    (
+        "every drawn item offered as the reader's own",
+        _replace("words", " || d.assertedBy !== read.createdBy", ""),
+        drawing_read_problems,
+        "does not compare",
+    ),
+    (
+        "a field dropped from what the scenario says drawing reads",
+        _in_section("Of `BoardOpened`: `items` (whose item ids", "Of `BoardOpened`: (whose item ids"),
+        drawing_read_problems,
+        "the scenario says",
+    ),
+    (
+        "the ceiling no longer said as never read",
+        _in_section("Nothing of drawing reads `ceiling`", "Nothing of drawing reads `may_promote`"),
+        drawing_read_problems,
+        "does not say Nothing of drawing reads",
     ),
 ]
 

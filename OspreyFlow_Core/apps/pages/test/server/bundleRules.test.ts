@@ -8,7 +8,7 @@
  * browser module does), and built through `buildAssets`, the call the build step really makes. The allowance case shows the
  * refusal is by name: with the library's name on the list the same module is no longer refused for being a drawing library.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,8 +17,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 type Built = { manifest: Record<string, string>; outDir: string };
 interface Builder {
   buildAssets: (options: { outDir: string; modulesDir?: string }) => Promise<Built>;
+  buildDrawingModule: (options: { name: string; outDir: string; modulesDir?: string }) => Promise<Built>;
   ALLOWED_DRAWING: string[];
+  DRAWING_MODULES: Record<string, string[]>;
 }
+
+const PAGES = join(import.meta.dirname, "..", "..");
+const GRAPH_MODULE = join(PAGES, "modules", "graph", "index.ts");
 
 const WORDS = /a drawing library is not bundled until a slice that draws allows it by name.*ADR-152 decision 9/s;
 
@@ -77,5 +82,65 @@ describe("the bundle refuses a drawing library", () => {
     }
     // And with the list empty again the same module is refused, so the allowance, not the module, made the difference.
     await expect(assets.buildAssets({ outDir: join(root, "out-allowed-again"), modulesDir })).rejects.toThrow(WORDS);
+  }, 60_000);
+});
+
+/**
+ * Slice GG2a, case 6: `sigma` is allowed in the budget page's own bundle (`modules/graph/`, built by `buildDrawingModule`) and
+ * nowhere else. Each refusal is planted at the shape the build meets it: a page module importing the drawing module's real
+ * source (so Sigma would arrive in a page's bundle through it), a drawing module importing past its allowance, and a folder
+ * the allowance list does not name.
+ */
+describe("the budget page's bundle alone may carry Sigma", () => {
+  it("names exactly one drawing module, and for it only what it imports", () => {
+    expect(assets.DRAWING_MODULES).toEqual({ graph: ["sigma"] });
+    const source = readFileSync(GRAPH_MODULE, "utf8");
+    const imported = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gms)].map((match) => match[1]);
+    expect(imported.sort()).toEqual(["graphology", "sigma"]);
+  });
+
+  it("builds the real graph module with Sigma in its bundle", async () => {
+    const { manifest, outDir } = await assets.buildDrawingModule({ name: "graph", outDir: join(root, "out-graph") });
+    const file = manifest["modules/graph/index.ts"];
+    expect(file).toMatch(/^graph-[A-Z0-9]+\.js$/);
+    // Sigma's own mouse layer's class name: the library is in the bundle, not left as an import.
+    const bundle = readFileSync(join(outDir, file!), "utf8");
+    expect(bundle).toContain("sigma-mouse");
+    expect(bundle).not.toMatch(/from\s*["']sigma["']/);
+  }, 60_000);
+
+  it("refuses Sigma in a page's bundle that imports the graph module's source", async () => {
+    const modulesDir = plant("pageImportingGraph", `import { mountGraph } from ${JSON.stringify(GRAPH_MODULE)};\ndocument.title = String(mountGraph);\n`);
+    const attempt = assets.buildAssets({ outDir: join(root, "out-page-graph"), modulesDir });
+    await expect(attempt).rejects.toThrow(WORDS);
+    await expect(attempt).rejects.toThrow(/sigma is imported by apps\/pages\/modules\/graph\/index\.ts/);
+  }, 60_000);
+
+  it.each([
+    ["maplibre-gl", 'import maplibregl from "maplibre-gl";\ndocument.title = String(maplibregl);\n'],
+    ["@sigma/node-border", 'import { NodeBorderProgram } from "@sigma/node-border";\ndocument.title = String(NodeBorderProgram);\n'],
+  ])("refuses %s in the graph module's bundle: only what the module imports is allowed", async (specifier, body) => {
+    const tag = specifier.replace(/\W/g, "");
+    const modulesDir = join(root, `drawing-${tag}`);
+    mkdirSync(join(modulesDir, "graph"), { recursive: true });
+    writeFileSync(join(modulesDir, "graph", "index.ts"), `import Sigma from "sigma";\n${body}document.body.dataset["s"] = String(Sigma);\n`);
+    const attempt = assets.buildDrawingModule({ name: "graph", outDir: join(root, `out-drawing-${tag}`), modulesDir });
+    await expect(attempt).rejects.toThrow(WORDS);
+    await expect(attempt).rejects.toThrow(new RegExp(specifier.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")));
+  }, 60_000);
+
+  it("refuses to build a drawing module the allowance list does not name", async () => {
+    const modulesDir = join(root, "drawing-unnamed");
+    mkdirSync(join(modulesDir, "map"), { recursive: true });
+    writeFileSync(join(modulesDir, "map", "index.ts"), 'import Sigma from "sigma";\ndocument.title = String(Sigma);\n');
+    await expect(assets.buildDrawingModule({ name: "map", outDir: join(root, "out-unnamed"), modulesDir })).rejects.toThrow(/map is not a drawing module/);
+  });
+
+  it("leaves the drawing module out of the pages' own build: no entry for it and no Sigma in any file written", async () => {
+    const { manifest, outDir } = await assets.buildAssets({ outDir: join(root, "out-production") });
+    expect(Object.keys(manifest).filter((key) => /graph/.test(key))).toEqual([]);
+    const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
+    expect(written.length).toBeGreaterThan(0);
+    for (const name of written) expect(readFileSync(join(outDir, name), "utf8")).not.toContain("sigma-mouse");
   }, 60_000);
 });

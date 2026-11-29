@@ -51,7 +51,12 @@ from typing import Any, Literal, Protocol
 import asyncpg
 
 from conduit_common.identity import new_id, new_node_id
-from ontology.handling import HandlingScheme, load_uk_le_scheme, principal_may_view
+from ontology.handling import (
+    HandlingScheme,
+    load_uk_le_scheme,
+    principal_may_view,
+    without_legal_basis,
+)
 from ports.analytics import AnalyticsPort
 from ports.graph import GraphPort, StoredLink
 from schemas.analytics import (
@@ -507,8 +512,9 @@ def _row_to_facts(row: asyncpg.Record) -> list[AlertFact]:
 
 
 def distinct_handlings(handlings: Sequence[Handling]) -> list[Handling]:
-    """Each handling once, in a stable order: what an alert rests on, not how often."""
-    seen = {h.model_dump_json(): h for h in handlings}
+    """Each handling once, in a stable order: what an alert rests on, not how often. Copies kept
+    to judge readers by, so with no element's legal basis (ADR-094 Amendment 2)."""
+    seen = {h.model_dump_json(): h for h in map(without_legal_basis, handlings)}
     return [seen[k] for k in sorted(seen)]
 
 
@@ -2259,6 +2265,8 @@ async def remark_alerts(
         if required is None:
             report.unsafe.append(alert.id)
             continue
+        # A re-mark rewrites the same node, which keeps its own legal basis (ADR-102).
+        required = required.model_copy(update={"legal_basis": node.handling.legal_basis})
         if required == node.handling:
             continue
         report.remarked.append(alert.id)

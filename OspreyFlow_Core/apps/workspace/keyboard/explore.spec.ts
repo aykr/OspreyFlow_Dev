@@ -4,13 +4,15 @@
 // requests that went out can be read back.
 import { expect, test, type Page } from "@playwright/test";
 
-import { EXPLORE_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { EXPLORE_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 const REGISTRY = "EXPLORE_ACTIONS";
 
 /** ADR-100 Amendment 9: the blocks fold, so each walkthrough opens its fold by keyboard first. */
 async function openFold(page: Page, name: string) {
   const header = page.getByRole("button", { name, exact: true });
+  await expect(header).toBeVisible();
   await header.focus();
   await page.keyboard.press("Enter");
 }

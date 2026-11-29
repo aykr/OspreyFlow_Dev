@@ -3,7 +3,9 @@
 // `.click()`; each proves its call reached the server.
 import { expect, test, type Page } from "@playwright/test";
 
-import { ADMIN_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { ADMIN_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
+import { plantLateAgeing } from "./lateAgeingPlant";
 
 const REGISTRY = "ADMIN_ACTIONS";
 const PERSON = { id: "u1", username: "osprey-demo-analyst", name: "Demo Analyst", enabled: true, roles: ["analyst"],
@@ -204,10 +206,13 @@ async function serve(page: Page, opts: { owns?: boolean; entra?: boolean; refuse
       return json(200, [{ ...SCHEDULE.last_run, run_id: "r0", outcome: "missed", rows_read: null, failure: "the deployment was not running then" }]);
     return json(404, {});
   });
+  // CO3e's proof plant, off unless the switch is set (./lateAgeingPlant.ts).
+  if (process.env.OSPREY_PLANT_LATE_AGEING === "1") await plantLateAgeing(page);
   return asked;
 }
 
 async function press(page: Page, name: string) {
+  await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   await page.getByRole("button", { name, exact: true }).focus();
   await page.keyboard.press("Enter");
 }
@@ -218,6 +223,7 @@ const section = (page: Page, name: string) =>
 
 /** Opens a section from the side list by keyboard: focused, then Enter. */
 async function open(page: Page, name: string) {
+  await expect(section(page, name)).toBeVisible();
   await section(page, name).focus();
   await page.keyboard.press("Enter");
 }
@@ -225,6 +231,7 @@ async function open(page: Page, name: string) {
 test("a person's roles are saved by keyboard", async ({ page }) => {
   const asked = await serve(page);
   await page.goto("/keyboard/admin-harness.html");
+  await expect(page.getByLabel("Data Engineer for osprey-demo-analyst")).toBeVisible();
   await page.getByLabel("Data Engineer for osprey-demo-analyst").focus();
   await page.keyboard.press("Space");
   await press(page, "Save roles for osprey-demo-analyst");
@@ -396,8 +403,10 @@ test("the system is asked again by keyboard", async ({ page }) => {
 test("a person is invited by keyboard and their one-time code is shown", async ({ page }) => {
   const asked = await serve(page);
   await page.goto("/keyboard/admin-harness.html?rights=manage_people");
+  await expect(page.getByLabel("Invite with handling code P")).toBeVisible();
   await page.getByLabel("Sign-in name").fill("new.person");
   await page.getByLabel("Invite unit").fill("verify");
+  await expect(page.getByLabel("Invite with handling code P")).toBeVisible();
   await page.getByLabel("Invite with handling code P").focus();
   await page.keyboard.press("Space");
   await page.getByLabel("Invite as Analyst").focus();
@@ -778,6 +787,7 @@ test("a person is given a custom role by keyboard", async ({ page }) => {
   const sent: unknown[] = [];
   page.on("request", (r) => r.url().endsWith("/people/u1/roles") && sent.push(r.postDataJSON()));
   await page.goto("/keyboard/admin-harness.html?rights=manage_people");
+  await expect(page.getByLabel("Intel desk for osprey-demo-analyst")).toBeVisible();
   await page.getByLabel("Intel desk for osprey-demo-analyst").focus();
   await page.keyboard.press("Space");
   await press(page, "Save roles for osprey-demo-analyst");
@@ -789,6 +799,7 @@ test("a person is given a custom role by keyboard", async ({ page }) => {
 test("an Author is named for a case with none by keyboard", async ({ page }) => {
   const asked = await serve(page);
   await page.goto("/keyboard/admin-harness.html?rights=manage_people");
+  await expect(page.getByLabel("Author for Op Wren")).toBeVisible();
   await page.getByLabel("Author for Op Wren").focus();
   // A closed select takes an arrow key differently by platform; typing an option's start chooses it.
   await page.keyboard.type("Bea");
@@ -981,10 +992,17 @@ test("the audit is paged by keyboard", async ({ page }) => {
 
 test("when promotions are overdue is set in Operations by keyboard", async ({ page }) => {
   const asked = await serve(page);
+  // The page reads ageing twice: on mount, and again once `/v1/me` has answered. Each answer sets the field to
+  // the server's number, so the second must land before the edit (GitHub run 46012575717). Listened for from
+  // before the page opens, so it cannot be missed.
+  let ageingAnswers = 0;
+  const secondAgeing = page.waitForResponse((r) => r.url().endsWith("/operations/ageing") && ++ageingAnswers === 2);
   await page.goto("/keyboard/admin-harness.html?rights=operate_schedules");
   await expect(page.getByText("After 3 days it is flagged overdue.")).toBeVisible();
   const days = page.getByLabel("Alert the reviewers and administrators after N days");
   await days.focus();
+  await expect(days).toBeFocused();
+  await (await secondAgeing).finished();
   await page.keyboard.press("ArrowUp");
   await expect(days).toHaveValue("4");
   const sent = page.waitForRequest((r) => r.url().endsWith("/settings/promotion-alert-days") && r.method() === "PUT");

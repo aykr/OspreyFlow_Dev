@@ -8,14 +8,64 @@
 
 1. **Every release blocker in `BACKLOG.md` cleared** ("RELEASE BLOCKERS", read the section on the day): BLOCKER 1 (PL7f merged; `pages.enabled` still off for the demo and every deployment of the owner's unless he has said otherwise; no guide or release note describes the setting as available), BLOCKER 2 (AD1c landed: the fourth route closed and the already-orphaned engine tokens shown none left), and **every blocker added after this draft** (the section is the list; the part reads it, never a copy).
 2. **The owed live tests run: `owed.py check` exits 0.** (325 distinct files were owed on 24 November 2026. They are paid by the merge script's live step when it is on, which writes `live-paid.json`; the line-fix session is building it. Until then the count falls only by that step. The count is reported every morning and must reach zero before this part starts.)
+2b. **Every owed live test paid, on main's tip after the last merge** (the conductor's, from 29 November 2026, when the line-fix and demo-server sessions retired). Each merge marks all of them owed again (`owed.py:259-261`), so the pay run is on the release commit's main. On 29 November: 328 owed, 0 counting as paid, 32 files never paid. What stands between today and all paid:
+   - **Group C, 15 files:** the runner never sends them ("until the owner decides", `build_server/runner.py:903-910`), and the line has no route for a one-file trial of `tests/harness/test_harness_image.py`. The owner decides.
+   - **G19, `test_phone_extraction_load`:** needs ffmpeg on the build account.
+   - **6 files** need lease-only variables the runner does not set (`PLAN_LIVE_PAY.md:85`): deployment_ceiling_staged_live, phase7_exit_live, grading_change_live, schedule_notices_needs_you, subscribed_lookup_live, worker_isolation_live.
+   - **5 files** need Laurium's environment, the gateway's variables, or `OSPREY_GOLDEN_ASK_MODEL`: laurium_findings_pending, laurium_service, laurium_key_live, laurium_reads_a_real_model_live, golden_ask_to_search.
+   - **5 failed on 28 November:** test_pid_r5_cost (an event-loop stall under load), test_pid_seed_live (CO3l), resolve/test_trigger (CO3h), test_alert_address_live (the timing quantum, security: the owner's if red again), and test_phase6_extraction_and_resolution (a fixed 6379; an unmarked test reached a store).
+   - **Group B's model downloads** worked on 28 November (run ab01b9ce). A fresh cache is still a risk.
+   - **The server runs gate-03's runner (`81d38625`), not main's.** It is never reinstalled from main. The runner takes one job at a time, so a pay run is scheduled where it delays no proof.
 3. **GitHub green on the release commit,** by name: the run on the exact commit, every job, with no failure waved through as "known"; the keyboard flake, rows 22 and 23 and any other excepted failure are each **either fixed or listed to the owner by run id**; the owner decides whether a listed one blocks.
+3b. **`make ci-release` green on the release commit, on the Mac** (`OspreyFlow_Build/Makefile`; the owner's ruling of 29 November 2026): `ci`, then the build line's own tests, `slice-line-check` and `lanes-check`, which left the per-merge proof that day and run once here. Give the log and its exit code. A red in either is fixed or ruled on by the owner before he is asked to publish; it is not waved through as "the line is frozen".
 4. **An upgrade test from 0.6.1:** a deployment installed at v0.6.1 (the last release) is updated to the release commit with `ospreyflow start --build` and with `apply`, on the Mac under the stack lease, and **its data, its settings file and its secrets are intact** (no setting changed or lost, the plain lines PL14a adds are present, no secret changed), the demo opens and signs in, and the report shows each step's output. **The deployment it upgrades is a throwaway copy, never the owner's.** If the upgrade breaks, STOP and report with the step.
 4b. **The cut sets `OspreyFlow_Core/VERSION` to the bare tag `v0.7.0` in the candidate commit and main moves to `v0.7.1-dev` (or the next planned `-dev`) afterwards** (ADR-114 Amendment 47, decision 4); until then `VERSION` is `v0.7.0-dev` (RL1b, round 2: the conductor's first brief wrongly said `v0.7.0`).
 5. **Release notes** in the owner's wording rules (the rules he gave for the notes: read `RULINGS.md` and `BACKLOG.md` for every rule he stated about words, including "the release note's three cases are four", the plain statement of what the page service setting is and is not, and the rule that nothing says "coming" for what is built); **the CHANGELOG's *Unreleased* heading becomes `## v0.7.0 — <date>`** with those notes; a test that the section exists for `VERSION` and that `ospreyflow update --check` shows it.
+   - **Known items for the next release** (the owner, 29 November 2026, BACKLOG row 61): PL7e (sign-in for the pages on the cloud-platform shape), AD1e (no database password sent in plain text) and row 55 (map keys kept as model keys are), each named without naming the client.
+5b. **The release notes name one known security issue, in plain words** (the owner, 29 November 2026): a reader could see the id of a node they may not see, with a count, on the workspace map's hotspot histogram, and through the analytics routes `histogram`, `cross-filter` and `first-seen`, where a link they may see joins it. No deployment holds real data. It is fixed in 0.7.1, the first patch (SE9m), which merges straight after the release. The notes say what was visible, on which view and routes, and that the fix is in 0.7.1.
 6. **Images built, scanned, signed and listed** as the release path already does (`OspreyFlow_Build/tools/release_local.py`; the release list is a protected file: any change is a diff for the owner); **the signing key is the owner's** (the part never reads, prints or holds it).
 7. **The maintainer's manifest generated for the release** (RL1's generator) and attached.
 8. **The guides** (user, administration, architecture, developer) say 0.7.0 where they name the version, their PDFs and manifest regenerated, the guides' tests green.
 9. **A one-page report to the owner:** each item above with its evidence (a path, a run id, a log); **nothing is published, tagged or pushed to a registry by this part**.
+
+## Release evidence: the golden set on the deployment model, on the server's GPU (CO3g; the owner, 27 November 2026)
+
+CI's `conformance-model` job runs a small model of its own to check the pipeline, and under its setting the golden set's recall test is skipped. **The deployment model's recall is measured here instead, once for each release.** The server is the owner's: the command is run on his word, and no run of it had been made when CO3g wrote it.
+
+**What it needs on the server:** a checkout of the release commit, nothing uncommitted; an Ollama that has the model pulled, with a GPU; and a model gateway that routes the model's name to that Ollama (a deployment's own gateway and Ollama do both). How their addresses are reached from where the command runs is the server's own matter: CO3g publishes no port and changes no deployment. The gateway's key is given in the environment only, never in a file, a log or the record.
+
+**The command**, from `OspreyFlow_Core`:
+
+    LITELLM_HOST=<gateway host> LITELLM_PORT=<gateway port> LITELLM_API_KEY=<gateway key> \
+    PYTHONPATH=.:packages:../OspreyFlow_Build \
+    uv run --frozen python -m tests.golden.release_evidence \
+      --model <the model the deployment extracts with> \
+      --ollama-url http://<that Ollama's host>:11434 \
+      --out ~/ospreyflow-release-evidence/golden-<model, ":" as "-">.json
+
+**The record is written outside the checkout.** A record inside it would be an uncommitted file to the next run, whose own record would then say `tree_clean` false, so the command refuses an `--out` inside the checkout it measures. **Measure every deployment model first; then** copy the records into `OspreyFlow_Build/process/lanes/v062/release_evidence/` and commit them. Each record's `commit` is the release commit it measured, not the later one that adds it.
+
+`--model` has no default, because "the deployment model" is not one name: the product ships `qwen2.5:7b-instruct`, and a deployment with `resources.gpu: nvidia` that names none extracts with `qwen2.5:14b-instruct` (ADR-135 Amendment 1). It takes only a model a deployment may choose. It asks the golden set's cases 48 times each, as the golden set does; each call is held to `OSPREY_MODEL_TIMEOUT_SECONDS` (900 by default).
+
+**It writes a record only when the record can say what was measured**, and otherwise prints why and writes nothing (exit 1): the Ollama named must serve the model's pinned manifest before the first call; after the last it must hold that model loaded, the same manifest, **wholly on the GPU**; and the file must not be there already, nor inside the checkout. A record is never written over: to measure a model again, move the earlier record aside or name another file. A run whose model does not answer in time, or does not answer to the schema, stops with that error and writes nothing.
+
+**The record's shape** (`schema` 1; the values here are placeholders, not a measurement):
+
+    {
+      "record": "golden-set-deployment-model",
+      "schema": 1,
+      "measured_at": "<UTC, ISO 8601>",
+      "commit": "<the 40-character commit measured>",
+      "tree_clean": true,
+      "model": "<--model>",
+      "manifest": "<its pinned 12-character Ollama manifest id>",
+      "engine": {"ollama_version": "<version>", "size_bytes": 0, "size_vram_bytes": 0},
+      "runs_per_case": 48,
+      "seconds": 0.0,
+      "cases": {"witness-statement-1": {"persons_mentioned": {"recall": 0.0, "precision": 0.0}}}
+    }
+
+**It judges nothing.** `tests/golden/baseline.json` was measured on ADR-020's 0.5B pin, so it is no floor for a deployment's model, and the command compares with nothing. The figure goes to the owner in item 9's report, with the record's path; a record whose `tree_clean` is false does not count. **No floor for the deployment model is set:** whether to set one, from the first figure, is the owner's. The golden set today is one synthetic witness statement naming three people, so the figure is a narrow one and is reported as such. Ask to search has its own measured run (`tests/golden/test_golden_ask_to_search.py`, `OSPREY_GOLDEN_ASK_MODEL`) and is not part of this record.
 
 ## Never merge another part's unmerged tip (the owner, 23 November 2026)
 

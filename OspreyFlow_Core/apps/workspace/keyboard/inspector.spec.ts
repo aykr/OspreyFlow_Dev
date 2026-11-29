@@ -4,7 +4,8 @@
 // transport, empty, as the server answers a link with none.
 import { expect, test, type Page } from "@playwright/test";
 
-import { INSPECTOR_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { INSPECTOR_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 const REGISTRY = "INSPECTOR_ACTIONS";
 
@@ -72,6 +73,7 @@ test("under rarity plus adds a link's raw sum on the raw-sum scale is read by ke
     r.fulfill(json({ scope: "dataset", node_values: {}, measure: "share", composition: "client_parity", pairs: [] })),
   );
   await page.goto("/keyboard/inspector-harness.html");
+  await expect(header(page, "Connection strength")).toBeVisible();
   await header(page, "Connection strength").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Composition", { exact: true })).toHaveText("Composition: Rarity plus adds");
@@ -99,6 +101,7 @@ test("a part opens and folds by Enter on its header", async ({ page }) => {
 test("opening Change this link by keyboard lands in the form, at the link type", async ({ page }) => {
   await serve(page);
   await page.goto("/keyboard/inspector-harness.html");
+  await expect(header(page, "Change this link")).toBeVisible();
   await header(page, "Change this link").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Link type")).toBeFocused();
@@ -128,6 +131,7 @@ test("who shares contacts with a node is asked, and a pair put on the canvas, by
   });
   await page.goto("/keyboard/inspector-harness.html?view=node");
   const header = page.getByRole("button", { name: "Shares contacts" });
+  await expect(header).toBeVisible();
   await header.focus();
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Who shares two contacts by “Associate of”?" }).focus();
@@ -154,6 +158,7 @@ test("a node's neighbourhood risk is scored by keyboard, each contribution named
     });
   });  // prettier-ignore
   await page.goto("/keyboard/inspector-harness.html?view=node");
+  await expect(page.getByRole("button", { name: "Neighbourhood risk" })).toBeVisible();
   await page.getByRole("button", { name: "Neighbourhood risk" }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Score this neighbourhood" }).focus();
@@ -172,6 +177,7 @@ test("a link's handling is lowered by keyboard, and only once confirmed", async 
     await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "lowering_needs_author" }) });
   });
   await page.goto("/keyboard/inspector-harness.html");
+  await expect(header(page, "Change this link")).toBeVisible();
   await header(page, "Change this link").focus();
   await page.keyboard.press("Enter");
   await page.getByLabel("Classification").focus();
@@ -228,6 +234,7 @@ async function servePictures(page: Page) {
 }
 
 async function setPictureByKeyboard(page: Page) {
+  await expect(page.getByRole("button", { name: "Picture", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Picture", exact: true }).focus();
   await page.keyboard.press("Enter");
   await page.getByLabel("Picture file").setInputFiles({ name: "car.png", mimeType: "image/png", buffer: PNG });
@@ -265,6 +272,7 @@ test("an entity's own picture is removed by keyboard, back to its type's", async
 // ADR-115 E4: the Inspector's Expand reaches the canvas's own expansion, by keyboard.
 test("a node is expanded from the Inspector by keyboard", async ({ page }) => {
   await page.goto("/keyboard/inspector-harness.html?view=node");
+  await expect(page.getByRole("button", { name: "Relationships" })).toBeVisible();
   await page.getByRole("button", { name: "Relationships" }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: /^Expand / }).focus();

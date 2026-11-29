@@ -9,11 +9,8 @@
 // `export-panel.spec.ts` already establishes for its own artefact-kind `Select`.
 import { expect, test, type Page } from "@playwright/test";
 
-import {
-  assertAllCovered,
-  registerCovered,
-  TIMELINE_PLAYBACK_ACTIONS,
-} from "@ospreyflow/glass-shared";
+import { TIMELINE_PLAYBACK_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 // A strip with one dated event: a case with none has no brush and no playback at all (ADR-087), so
 // the playback and exact-date cases below need a case that has them.
@@ -53,6 +50,7 @@ test("pressing Play actually advances the playback clock forward, reachable by k
 
   await page.goto("/keyboard/timeline-playback-harness.html");
 
+  await expect(page.getByRole("button", { name: "Play playback" })).toBeVisible();
   await tabToElementNamed(page, (active) => active.tag === "BUTTON" && active.text.includes("Play"));
   await page.keyboard.press("Enter");
 
@@ -72,6 +70,7 @@ test("pressing Play actually advances the playback clock forward, reachable by k
 /** Opens the timeline header's overflow menu by keyboard (ADR-097 step 3), where setting exact dates
  * and overlaying another case now are. */
 async function openMore(page: Page): Promise<void> {
+  await expect(page.getByRole("button", { name: "More timeline options" })).toBeVisible();
   await tabToElementNamed(page, (active) => active.tag === "BUTTON" && active.ariaLabel === "More timeline options");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "More timeline options" })).toHaveAttribute("aria-expanded", "true");
@@ -239,6 +238,7 @@ test("choosing the weekend by keyboard puts the cells in the map's request and d
   });
   await page.goto("/keyboard/timeline-playback-harness.html?cells");
 
+  await expect(page.getByRole("button", { name: "Cyclical", exact: true })).toBeVisible();
   await tabToElementNamed(page, (active) => active.tag === "BUTTON" && active.text === "Cyclical");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Cyclical" })).toHaveAttribute("aria-pressed", "true");
@@ -294,6 +294,7 @@ async function routeWeekly(page: Page): Promise<Array<{ filter: { weekday_hours?
 }
 
 async function openChooseCells(page: Page): Promise<void> {
+  await expect(page.getByRole("button", { name: "Cyclical", exact: true })).toBeVisible();
   await tabToElementNamed(page, (active) => active.tag === "BUTTON" && active.text === "Cyclical");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Cyclical" })).toHaveAttribute("aria-pressed", "true");

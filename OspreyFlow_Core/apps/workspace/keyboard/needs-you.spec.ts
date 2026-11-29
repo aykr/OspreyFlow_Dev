@@ -4,13 +4,15 @@
 // reminder above the other tabs opening *1 Model · n proposed*. No `page.mouse`, no `.click()`.
 import { expect, test, type Page } from "@playwright/test";
 
-import { NEEDS_YOU_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { NEEDS_YOU_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 const REGISTRY = "NEEDS_YOU_ACTIONS";
 const HARNESS = "/keyboard/needs-you-harness.html";
 
 async function openPanel(page: Page) {
   const button = page.getByRole("button", { name: /^Needs you · 3/ });
+  await expect(button).toBeVisible();
   await button.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("group", { name: "Needs you" })).toBeVisible();
@@ -40,6 +42,7 @@ test("Needs you opens, each entry's tip is read with it, and Escape gives focus 
 test("the reader's scheduled loads' notices are reached by Tab, each read with its tip, and how many more is said (ADR-110 Amendment 19)", async ({ page }) => {
   await page.goto(`${HARNESS}?notices=1`);
   const button = page.getByRole("button", { name: /^Needs you · 26/ });
+  await expect(button).toBeVisible();
   await button.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("group", { name: "Needs you" })).toBeVisible();

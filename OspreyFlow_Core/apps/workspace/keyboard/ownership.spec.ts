@@ -4,7 +4,8 @@
 // server or the canvas callback.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { OWNERSHIP_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { OWNERSHIP_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 const REGISTRY = "OWNERSHIP_ACTIONS";
 
@@ -66,6 +67,7 @@ async function press(page: Page, target: Locator) {
 }
 
 async function traceCrescent(page: Page) {
+  await expect(page.getByLabel("Organisation, account or person")).toBeVisible();
   await page.getByLabel("Organisation, account or person").fill("Cresc");
   await page.keyboard.press("Enter");
   await press(page, page.getByRole("button", { name: "Trace Crescent Imports Ltd" }));

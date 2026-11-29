@@ -9,7 +9,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { checkUndecidedContrast } from "../a11y/undecidedContrast";
 
-import { VIEW_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { VIEW_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 async function open(page: Page, query = ""): Promise<void> {
   await page.goto(`/keyboard/views-harness.html${query}`);
@@ -171,6 +172,7 @@ for (const look of ["dark", "light", "govuk"] as const) {
 test("a merged drawing's notes are opened and closed from its view's Details on the case line by keyboard", async ({ page }) => {
   await page.goto("/keyboard/views-harness.html?show=merged");
   const details = page.getByRole("button", { name: "Details", exact: true });
+  await expect(details).toBeVisible();
   await details.focus();
   await page.keyboard.press("Enter");
   const toggle = page.getByRole("button", { name: "Notes from the drawing (2)" });

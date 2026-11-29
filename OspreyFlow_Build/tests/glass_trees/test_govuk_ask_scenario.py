@@ -1,0 +1,1188 @@
+"""Scenario AC: a case's Ask & Chat as a GOV.UK page, read-only (slice GA1a; ADR-152 decisions 1, 4, 5, 6, 7 and 12; the owner's
+rulings of 26 November 2026 on GA1a's draft: every proposal (a) but question 2 (b), and question 6: Editor).
+
+**There is no React-first proof** (decision 12 asks for one only "where one exists"): `spec/08` had no scenario about asking a
+question, and the `ask-chat` row named none. The scenario is written first, from the rulings, the workspace's panel, the Conduit's
+own route and the ADR's text, and the page test (`apps/pages/test/govuk/ask.test.ts`) is the proof.
+
+This file holds the document, the page test, the `ask-chat` row, the route list, the page module, the field census, the rights
+comment and the fixture Conduit's answers in step:
+
+* a scenario with no page test, or a page test with no scenario     -> `test_every_scenario_has_a_page_test_and_back`
+* a row whose cited words are not in the file it cites               -> `test_every_row_cites_words_that_are_in_the_source`
+* a scenario that does not say what the page shows, who may see it,
+  the three kinds of answer, or what it leaves out                   -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
+* the row without its scenario ids, or given a route while the
+  function is incomplete                                             -> `test_the_ask_row_carries_the_scenario_and_no_route`
+* the page's path not in the route list, or listed twice             -> `test_the_route_list_has_the_trees_pages`
+* the page module not the row's, at the path, for the GOV.UK tree
+  alone, answering GET alone, or not in the one table of pages       -> `test_the_page_module_is_the_ask_rows_at_its_path`
+* a field of the route's models neither drawn by the page nor named
+  as left out, or a name for no field                                -> `test_the_field_census_is_the_models_fields`
+* a value a closed field may take that the page does not allow       -> `test_the_page_allows_exactly_the_models_values`
+* a field the models let be null that the page test does not hold
+  the reader to take as null, or the other way round                 -> `test_the_page_test_takes_null_where_the_models_do`
+* a sentence the page says in the workspace's words (who answered,
+  what was read, the headings) that is not the workspace's, on
+  either side                                                       -> `test_the_page_says_the_workspaces_words`
+* routes that do not ask what the rights comment says they ask       -> `test_the_rights_comment_says_what_the_routes_enforce`
+* **the fixture Conduit answering anything the real list route does
+  not** (which answers each reader gets, every field of each, and
+  each refusal)                                                      -> `test_the_fixtures_answers_are_the_real_routes`
+* an answer drawn from graph facts outside the reader's view sent
+  all the same (rules 3 and 4, the page's one read)                  -> `test_the_real_route_leaves_out_what_the_reader_may_not_see`
+
+**The last two run the real route** (`GET /v1/investigations/{id}/questions`, the real app, the real `QuestionsService.history`
+and the real `WorkingSetService`) in this process over the synthetic world of `apps/pages/test/govuk/askWorld.json` (rule 9), with
+the stores replaced by the fakes the questions tests use, which refuse what the real ones refuse. The page test's fixture Conduit
+serves that file's `sent` and `refusals` and nothing of its own, so it hides as the route hides (rule 15's second worked example:
+a fixture that only grants proves the page agrees with our hopes). Nothing here writes the file: it is changed on purpose, by hand,
+when the route's answer is meant to change. No store, network or model is used.
+
+THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none of its own. It reads named files only, by path, and plants every
+fault in an in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
+`OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,02_GLASS_FRONTEND,03_CONDUIT_MIDDLEWARE,06_DECISIONS}.md`, and under
+`OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/{ask.test.ts,
+askWorld.json,keyboard/ask.spec.ts,scripts-off/ask.spec.ts}`, `apps/pages/server/{ask,pageList,pages,conduit}.ts`,
+`apps/pages/server/views/{askWords,notFoundWords}.ts`, `apps/workspace/src/questions/QuestionsPanel.tsx`,
+`apps/workspace/src/models/engines.tsx`, `packages/glass-shared/src/inspector/linkEventsApi.ts`,
+`packages/schemas/rights.py` and `services/api/{app,questions}.py`. It imports the real app and the test fakes
+`tests/services/api/{test_email_extraction.py,working_set/fakes.py}`.
+
+Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,
+which finds nothing in them.
+"""
+
+from __future__ import annotations
+
+import ast
+import copy
+import json
+import re
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any, get_args
+
+import pytest
+import yaml
+from fastapi.testclient import TestClient
+from services.api import app as conduit
+from services.api.investigations import (
+    AccessLevel,
+    InsufficientAccessError,
+    Investigation,
+    InvestigationNotFoundError,
+)
+from services.api.questions import (
+    Citation,
+    GraphCitation,
+    InMemoryQuestionStore,
+    QuestionAnswer,
+    QuestionEntry,
+    QuestionsService,
+    SearchCitation,
+)
+from services.api.review import CandidateStatus, ExtractionCandidateRecord
+from services.api.working_set.service import WorkingSetService
+
+from ontology.handling import load_uk_le_scheme
+from schemas.domain import (
+    AuditStub,
+    Edge,
+    Handling,
+    Node,
+    Principal,
+    Provenance,
+    ProvenanceState,
+    SourceRef,
+    Subgraph,
+)
+from schemas.questions import ReadSummary
+from tests.services.api.test_email_extraction import InMemoryCandidates
+from tests.services.api.working_set.fakes import FakeGraphPort, FakeWorkingSetStore
+
+BUILD = Path(__file__).resolve().parents[2]
+ROOT = BUILD.parent
+CORE = ROOT / "OspreyFlow_Core"
+PAGES = CORE / "apps" / "pages"
+SPEC = BUILD / "spec"
+
+SPEC_08 = SPEC / "08_ACCEPTANCE_SCENARIOS.md"
+FUNCTIONS = PAGES / "FUNCTIONS.yaml"
+ROUTES = PAGES / "tree-govuk" / "routes.yaml"
+PAGE_TEST = PAGES / "test" / "govuk" / "ask.test.ts"
+WORLD = PAGES / "test" / "govuk" / "askWorld.json"
+KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "ask.spec.ts"
+SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "ask.spec.ts"
+PAGE_MODULE = PAGES / "server" / "ask.ts"
+WORDS = PAGES / "server" / "views" / "askWords.ts"
+PAGE_LIST = PAGES / "server" / "pageList.ts"
+APP = CORE / "services" / "api" / "app.py"
+RIGHTS = CORE / "packages" / "schemas" / "rights.py"
+PANEL = CORE / "apps" / "workspace" / "src" / "questions" / "QuestionsPanel.tsx"
+ENGINES = CORE / "apps" / "workspace" / "src" / "models" / "engines.tsx"
+
+SECTION = "## Scenario AC "
+ID = re.compile(r"^AC\d+$")
+TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AC\d+): """)
+PAGE_TEST_NAME = "ask.test.ts"
+PATH = "/cases/ask"
+EXPECTED_IDS = [f"AC{n}" for n in range(1, 19)]
+ROW = "ask-chat"
+ROW_NAME = "Ask & Chat"
+ROW_WHERE = "apps/workspace/src/questions/ (also uses apps/workspace/src/models/engines.tsx, counted under Admin)"
+
+#: Each model the page reads: the route's own, read as pydantic has them (an inherited field is a field).
+MODELS = {
+    "QuestionAnswer": QuestionAnswer,
+    "Citation": Citation,
+    "ExtractionCandidateRecord": ExtractionCandidateRecord,
+    "GraphCitation": GraphCitation,
+    "SearchCitation": SearchCitation,
+    "ReadSummary": ReadSummary,
+}
+
+#: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
+BRIEF: dict[str, tuple[str, ...]] = {
+    "the conversation, oldest first, each answer whole": ("AC1",),
+    "a proposal in words with its state, never a fact": ("AC2",),
+    "a hidden answer leaves no gap, count or sentence": ("AC3",),
+    "unplaced claims in words": ("AC4",),
+    "a citation with no title": ("AC5",),
+    "no question": ("AC6",),
+    "an engine not recorded": ("AC7",),
+    "every refusal: one 404": ("AC8",),
+    "a failed read, an ended session": ("AC9",),
+    "the strict reader": ("AC10",),
+    "one read per render, as the person": ("AC11",),
+    "no internal id": ("AC12",),
+    "structure and keyboard": ("AC13",),
+    "scripts off": ("AC14",),
+    "the field census": ("AC15",),
+    "the three kinds of answer": ("AC16",),
+    "the trees, the lists and the words": ("AC17",),
+    "each check red against the real page with one thing changed": ("AC18",),
+}
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def read_if_there(path: Path) -> str:
+    """A file the page adds: absent, it is empty, so each check says what is missing in its own words."""
+    return read(path) if path.is_file() else ""
+
+
+def _find_file(name: str) -> Path | None:
+    for base in (BUILD, CORE, ROOT):
+        candidate = base / name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+# ---------------------------------------------------------------------------------------------------- the real route
+
+
+def world() -> dict[str, Any]:
+    return json.loads(read(WORLD))
+
+
+def _handling(unit: str, classification: str) -> Handling:
+    return Handling(
+        classification=classification, handling_code="P", originator=unit, owning_unit=unit
+    )
+
+
+def _provenance() -> Provenance:
+    return Provenance(
+        state=ProvenanceState.ASSERTED,
+        sources=[SourceRef(document_id="doc-ledger", locator="p.1", excerpt_hash="a" * 64)],
+        first_seen="2026-01-01T00:00:00Z",
+    )
+
+
+_AUDIT = AuditStub(created_at="2026-01-01T00:00:00Z", created_by="fixture")
+
+
+def _node(unit: str, spec: dict[str, Any]) -> Node:
+    return Node(
+        id=spec["id"],
+        type=spec["type"],
+        properties=spec["properties"],
+        provenance=_provenance(),
+        handling=_handling(unit, spec["classification"]),
+        audit=_AUDIT,
+    )
+
+
+def _link(unit: str, spec: dict[str, Any]) -> Edge:
+    return Edge(
+        id=spec["id"],
+        type="ASSOCIATED_WITH",
+        source=spec["source"],
+        target=spec["target"],
+        provenance=_provenance(),
+        handling=_handling(unit, spec["classification"]),
+        audit=_AUDIT,
+    )
+
+
+async def _service(data: dict[str, Any]) -> QuestionsService:
+    """The real `QuestionsService` over the world: its history is the code under test."""
+    unit = data["unit"]
+    case = data["case_id"]
+    in_view = [_node(unit, spec) for spec in data["view"]["nodes"]]
+    outside = [_node(unit, spec) for spec in data["outside_the_view"]]
+    links = [_link(unit, spec) for spec in data["view"]["links"]]
+    working = FakeWorkingSetStore()
+    await working.add_nodes(case, in_view)
+    await working.add_edges(case, links)
+    # The graph holds what the view holds and what it does not: "outside the view" is not "absent from the graph".
+    graph = FakeGraphPort(Subgraph(nodes=[], edges=[]), graph_nodes=[*in_view, *outside])
+    candidates = InMemoryCandidates()
+    for spec in data["candidates"]:
+        record = ExtractionCandidateRecord.model_validate(spec)
+        candidates.records[record.id] = record
+    store = InMemoryQuestionStore()
+    for spec in data["entries"]:
+        await store.add(QuestionEntry.model_validate(spec))
+    return QuestionsService(
+        WorkingSetService(graph, working, load_uk_le_scheme()),
+        None,  # type: ignore[arg-type]  # reading the conversation opens no document
+        graph,
+        None,  # type: ignore[arg-type]  # and asks no model
+        None,  # type: ignore[arg-type]
+        candidates,  # type: ignore[arg-type]
+        store,
+        default_model="never-asked",
+        analytics=None,  # type: ignore[arg-type]
+        datasets=None,  # type: ignore[arg-type]
+        investigations=None,
+    )
+
+
+class _Investigations:
+    """The case's gate as the real store applies it: another unit, no level and no such case are one `NotFound`, a level too
+    low is `Insufficient` (`PostgresInvestigationStore.get_authorized`)."""
+
+    def __init__(self, data: dict[str, Any], held: str | None, unit: str) -> None:
+        self.data, self.held, self.unit = data, held, unit
+
+    async def get_authorized(
+        self, investigation_id: str, principal: Principal, *, need: AccessLevel
+    ) -> Investigation:
+        if (
+            investigation_id != self.data["case_id"]
+            or principal.org_unit != self.unit
+            or self.held is None
+        ):
+            raise InvestigationNotFoundError(investigation_id)
+        if AccessLevel(self.held).rank < need.rank:
+            raise InsufficientAccessError(f"{need.value} needed")
+        return Investigation(
+            id=investigation_id,
+            name="Harbour watch",
+            created_at="2026-08-01T09:00:00Z",
+            created_by="acct-senior",
+            owning_unit=self.unit,
+        )
+
+
+class _Audit:
+    async def record(self, **kwargs: object) -> None:
+        return None
+
+
+class _Names:
+    def __init__(self, names: dict[str, str]) -> None:
+        self.names = names
+
+    async def display_names(self, ids: Any) -> dict[str, str]:
+        return {i: self.names[i] for i in ids if i in self.names}
+
+
+def route_answer(
+    data: dict[str, Any], service: QuestionsService, key: str, case: str | None = None
+) -> tuple[int, Any]:
+    """What the real app answers the reader `key` for the case's conversation: the route's right, its case gate, its filter
+    and its serialisation."""
+    who = data["readers"][key]
+    principal = Principal(
+        id=who["id"], clearance=who["clearance"], org_unit=who["unit"], roles=who["roles"]
+    )
+    overrides: dict[Callable[..., Any], Callable[[], Any]] = {
+        conduit.get_principal: lambda: principal,
+        conduit.get_investigations: lambda: _Investigations(data, who["level"], data["unit"]),
+        conduit.get_audit: lambda: _Audit(),
+        conduit.get_questions: lambda: service,
+        conduit.get_principal_names: lambda: _Names(data["names"]),
+        conduit.get_case_views: lambda: None,
+    }
+    before = dict(conduit.app.dependency_overrides)
+    conduit.app.dependency_overrides.update(overrides)
+    try:
+        response = TestClient(conduit.app, raise_server_exceptions=False).get(
+            f"/v1/investigations/{case or data['case_id']}/questions"
+        )
+    finally:
+        conduit.app.dependency_overrides.clear()
+        conduit.app.dependency_overrides.update(before)
+    return response.status_code, response.json()
+
+
+#: The readers the route sends the conversation to, and those it refuses.
+READERS = ("senior", "junior")
+REFUSED = {
+    "unshared": ("unshared", None),
+    "elsewhere": ("elsewhere", None),
+    "no_case": ("senior", "c-no-such-case"),
+    "no_right": ("no-right", None),
+}
+
+
+async def real_answers(data: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """`(sent, refusals)`: what the real route answers each reader of `data`."""
+    service = await _service(data)
+    sent: dict[str, Any] = {}
+    for key in READERS:
+        status, body = route_answer(data, service, key)
+        assert status == 200, (key, status, body)
+        sent[key] = body
+    refusals: dict[str, Any] = {}
+    for name, (key, case) in REFUSED.items():
+        status, body = route_answer(data, service, key, case)
+        refusals[name] = {"status": status, "body": body}
+    return sent, refusals
+
+
+async def fixture_problems(data: dict[str, Any]) -> list[str]:
+    """Where the world file's `sent` and `refusals`, which the fixture Conduit serves, differ from the real route's answers."""
+    sent, refusals = await real_answers(data)
+    found: list[str] = []
+    for key in READERS:
+        if data.get("sent", {}).get(key) != sent[key]:
+            found.append(f"the fixture's answer to {key} is not the route's")
+    for name in REFUSED:
+        if data.get("refusals", {}).get(name) != refusals[name]:
+            found.append(f"the fixture's refusal {name} is not the route's: {refusals[name]}")
+    return found
+
+
+def asked(body: list[dict[str, Any]]) -> list[str]:
+    return [item["id"] for item in body]
+
+
+# ---------------------------------------------------------------------------------------------------- reading the inputs
+
+
+def section_of(spec_08: str) -> str:
+    start = spec_08.find(SECTION)
+    if start == -1:
+        return ""
+    end = spec_08.find("\n## ", start + 1)
+    return spec_08[start : end if end != -1 else len(spec_08)]
+
+
+def rows_of(section: str) -> dict[str, list[str]]:
+    """`{id: [behaviour, read-from, page test, tree]}` for each table row of the section."""
+    rows: dict[str, list[str]] = {}
+    for line in section.splitlines():
+        if not line.startswith("| AC"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split(" | ")]
+        if len(cells) == 5:
+            rows[cells[0]] = cells[1:]
+    return rows
+
+
+def cited(cell: str) -> list[tuple[str, list[str]]]:
+    """Each `path` of a read-from cell with the quoted words that go with it (the parts are split at `;`)."""
+    out: list[tuple[str, list[str]]] = []
+    for part in cell.split(";"):
+        paths = re.findall(r"`([^`]+)`", part)
+        words = re.findall(r'"([^"]+)"', part)
+        if paths and words:
+            out.append((paths[0], words))
+    return out
+
+
+CENSUS_LINE = re.compile(
+    r"^\s*(\w+): \{ drawn: \[([^\]]*)\], left: \[([^\]]*)\] \},?$", re.MULTILINE
+)
+
+
+def names(listed: str) -> list[str]:
+    return re.findall(r'"([^"]+)"', listed)
+
+
+def census_of(words: str) -> dict[str, tuple[list[str], list[str]]]:
+    """`{model: (drawn, left out)}` as the page's words module declares them (`CENSUS` in `askWords.ts`)."""
+    block = re.search(r"export const CENSUS = \{(.*?)\n\} as const;", words, flags=re.DOTALL)
+    if block is None:
+        return {}
+    return {
+        m.group(1): (names(m.group(2)), names(m.group(3)))
+        for m in CENSUS_LINE.finditer(block.group(1))
+    }
+
+
+def left_out_sentence(section: str) -> dict[str, list[str]]:
+    """`{model: [field, ...]}` from the scenario's "Left out, by field name" paragraph: each `Of `Model`:` part, its backticked fields."""
+    para = next(
+        (p for p in section.split("\n\n") if p.startswith("**Left out, by field name.**")), ""
+    )
+    # The clause after the last model ("Every other field ...") names what is drawn, not what is left out.
+    para = para.split("Every other field")[0]
+    out: dict[str, list[str]] = {}
+    for part in re.split(r"(?=Of `)", para):
+        head = re.match(r"Of `(\w+)`: (.*)", part, flags=re.DOTALL)
+        if head:
+            # The backticked names at the head of each clause (`a` (why), `b` (why)).
+            body = re.sub(r"\([^)]*\)", "", head.group(2))
+            out[head.group(1)] = re.findall(r"`(\w+)`", body)
+    return out
+
+
+def inputs() -> dict[str, Any]:
+    """Everything `problems` reads, as text or parsed data: a plant changes one entry."""
+    return {
+        "spec_08": read(SPEC_08),
+        "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
+        "routes": yaml.safe_load(read(ROUTES))["routes"],
+        "page_test": read_if_there(PAGE_TEST),
+        "page_module": read_if_there(PAGE_MODULE),
+        "page_list": read_if_there(PAGE_LIST),
+        "words": read_if_there(WORDS),
+        "models": {name: list(model.model_fields) for name, model in MODELS.items()},
+        "excluded": sorted(
+            f"{name}.{field}"
+            for name, model in MODELS.items()
+            for field, info in model.model_fields.items()
+            if info.exclude
+        ),
+        "values": {
+            "STATUSES": [status.value for status in CandidateStatus],
+            "READ_FROM": list(get_args(ReadSummary.model_fields["read_from"].annotation)),
+        },
+        "nullable": {
+            name: sorted(
+                field
+                for field, info in model.model_fields.items()
+                if type(None) in get_args(info.annotation)
+            )
+            for name, model in MODELS.items()
+        },
+        "app": read(APP),
+        "rights": read(RIGHTS),
+        "panel": read(PANEL),
+        "engines": read(ENGINES),
+    }
+
+
+# ---------------------------------------------------------------------------------------------------- the checks
+
+
+def scenario_problems(data: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+    section = section_of(data["spec_08"])
+    if not section:
+        return [f"spec/08 has no section headed {SECTION!r}"]
+    rows = rows_of(section)
+    if not rows:
+        return ["the scenario AC section has no table row"]
+    for row_id, cells in rows.items():
+        if not ID.match(row_id):
+            found.append(f"{row_id} is not an id of the form AC<number>")
+        behaviour, read_from, page_test, tree = cells
+        if not behaviour:
+            found.append(f"{row_id} says no behaviour")
+        if tree != "GOV.UK":
+            found.append(f"{row_id} runs on {tree!r}: the Ask & Chat page is the GOV.UK tree's")
+        if not read_from:
+            found.append(f"{row_id} says nothing of what it was read from")
+        if PAGE_TEST_NAME not in page_test:
+            found.append(f"{row_id} names no page test")
+    if list(rows) != EXPECTED_IDS:
+        found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")
+    for behaviour, ids in BRIEF.items():
+        for row_id in ids:
+            if row_id not in rows:
+                found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
+    named_in_tests = set(TITLE.findall(data["page_test"]))
+    for row_id in sorted(set(rows) - named_in_tests):
+        found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
+    for row_id in sorted(named_in_tests - set(rows)):
+        found.append(f"{PAGE_TEST_NAME} has a case titled {row_id}, which is no scenario")
+    return found
+
+
+#: What the scenario must say in its own words.
+PROSE = (
+    ("what the page is", "**What the page is.**"),
+    ("who may see it", "**Who may see it.**"),
+    ("scripts off", "**Works with scripts off.**"),
+    ("what it leaves out", "**Left out, by field name.**"),
+    ("the three kinds of answer", "**Three kinds of answer.**"),
+    ("an answer from documents only", "an answer drawn from documents only"),
+    ("graph facts in the view", "an answer drawn from graph facts in the reader's view"),
+    ("graph facts outside the view", "an answer drawn from graph facts outside the reader's view"),
+    ("left out as in the workspace", "left out by the route, as in the workspace"),
+    ("the refusal", "**the same 404 page, words and status, as a path nothing serves**"),
+    ("nothing about left-out answers", "no count, no gap and no sentence"),
+    ("a proposal is not a fact", "never drawn as a fact"),
+    ("the case's own conversation", "the case's own conversation only"),
+    ("read-only", "read-only"),
+    ("the Default tree", "answers `/cases/ask` as a path nothing serves"),
+    ("the filtering rule", "filters nothing after the answer comes"),
+    ("the address", "`/cases/ask?case=<id>`"),
+    ("the asker", "who asked is left out for 0.7.0"),
+)
+
+
+def prose_problems(data: dict[str, Any]) -> list[str]:
+    section = section_of(data["spec_08"])
+    return [
+        f"the scenario does not say {label}: {text!r}"
+        for label, text in PROSE
+        if text not in section
+    ]
+
+
+def citation_problems(data: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+    for row_id, cells in rows_of(section_of(data["spec_08"])).items():
+        for path, words in cited(cells[1]):
+            source = _find_file(path)
+            if source is None:
+                found.append(f"{row_id} cites {path}, which is not a file")
+                continue
+            text = read(source)
+            found += [f"{row_id}: {path} does not hold {word!r}" for word in words if word not in text]
+    return found
+
+
+def function_problems(data: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+    rows = {row["id"]: row for row in data["functions"]}
+    row = rows.get(ROW)
+    if row is None:
+        return [f"the {ROW} row is missing"]
+    ids = [item.strip() for item in row["scenario"].split(",") if item.strip()]
+    if ids != EXPECTED_IDS or ids != list(rows_of(section_of(data["spec_08"]))):
+        found.append(f"the {ROW} row's scenario is {row['scenario']!r}, not the section's ids")
+    if row["route"] != "":
+        found.append(
+            f"the {ROW} row has the route {row['route']!r}: the function is not complete, so its route stays empty"
+        )
+    if row["status"] != "planned":
+        found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
+    if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
+        found.append(f"the {ROW} row's name or where has moved: only its scenario is this slice's to fill")
+    return found
+
+
+def route_problems(data: dict[str, Any]) -> list[str]:
+    # The page's own path is in the tree's route list, once. Whether the list and the pages that name the GOV.UK tree agree is
+    # checked in one place, `apps/pages/test/govuk/help.test.ts` (HP9), from the files themselves, so a page added to the tree
+    # edits no other page's test (`test_route_pins.py`).
+    if data["routes"].count(PATH) != 1:
+        return [f"the route list {data['routes']!r} holds {PATH} {data['routes'].count(PATH)} times, not once"]
+    return []
+
+
+def module_problems(data: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+    text = data["page_module"]
+    for label, needle in (
+        ("its id", f'id: "{ROW}"'),
+        ("its path", f'path: "{PATH}"'),
+        ("the GOV.UK tree alone", 'trees: ["govuk"]'),
+        ("GET alone", 'methods: ["GET"]'),
+    ):
+        if needle not in text:
+            found.append(f"the page module does not name {label}: {needle!r}")
+    if not re.search(r"\baskPage\b", data["page_list"]):
+        found.append("the one table of pages (pageList.ts) does not hold the Ask & Chat page")
+    return found
+
+
+def census_problems(data: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+    census = census_of(data["words"])
+    sentence = left_out_sentence(section_of(data["spec_08"]))
+    for model, fields in data["models"].items():
+        if model not in census:
+            found.append(f"the page's census has no line for {model}")
+            continue
+        drawn, left = census[model]
+        for field in sorted(set(fields) - set(drawn) - set(left)):
+            found.append(f"{model}.{field} is neither drawn by the page nor named as left out")
+        for field in sorted((set(drawn) | set(left)) - set(fields)):
+            found.append(f"the census names {model}.{field}, which the model does not have")
+        for field in sorted(set(drawn) & set(left)):
+            found.append(f"the census has {model}.{field} both drawn and left out")
+        if sorted(sentence.get(model, [])) != sorted(left):
+            found.append(
+                f"the scenario's left-out sentence names {sentence.get(model, [])} of {model}, the page leaves out {left}"
+            )
+    for model in sorted((set(sentence) | set(census)) - set(data["models"])):
+        found.append(f"the scenario or the census names {model}, which the page does not read")
+    for field in ("author", "author_name"):
+        if field not in census.get("QuestionAnswer", ([], []))[1]:
+            found.append(f"who asked is not named as left out: QuestionAnswer.{field}")
+    # A field never on the wire would make the page's strict reader ask for what is never sent.
+    if data["excluded"]:
+        found.append(f"fields never on the wire, which the page's reader does not allow for: {data['excluded']}")
+    return found
+
+
+def values_problems(data: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+    for listed, model_values in data["values"].items():
+        page = re.search(rf"export const {listed}(?::[^=]*)? = \[([^\]]*)\]", data["words"])
+        if page is None:
+            found.append(f"askWords.ts declares no {listed} list")
+        elif sorted(names(page.group(1))) != sorted(model_values):
+            found.append(f"the page's {listed} are {names(page.group(1))}, but the model holds {model_values}")
+    return found
+
+
+#: Each route of a case's questions: its function, the level its case dependency needs and the right it asks.
+QUESTION_ROUTES = {
+    "ask_question_route": ("InvestigationEditorDep", "ASK_MODEL"),
+    "will_read_route": ("InvestigationEditorDep", "ASK_MODEL"),
+    "list_questions_route": ("InvestigationViewerDep", "INVESTIGATE"),
+    "ask_to_search_route": ("InvestigationViewerDep", "ASK_MODEL"),
+}
+
+
+def _rights_comment(source: str) -> str:
+    """The comment on `ASK_MODEL`: the `#` lines directly above it and the rest of its own line."""
+    lines = source.splitlines()
+    at = next((i for i, line in enumerate(lines) if line.strip().startswith("ASK_MODEL = ")), None)
+    if at is None:
+        return ""
+    said = [lines[at].partition("#")[2].strip()]
+    above = at - 1
+    while above >= 0 and lines[above].strip().startswith("#"):
+        said.insert(0, lines[above].strip().lstrip("#").strip())
+        above -= 1
+    return " ".join(said)
+
+
+def rights_problems(data: dict[str, Any]) -> list[str]:
+    """The comment on `ASK_MODEL` says what the routes enforce (the owner's question 6), and they enforce it."""
+    found: list[str] = []
+    comment = _rights_comment(data["rights"])
+    for needle in (
+        "I7",
+        "Editor on the case to ask a question and for will read",
+        "Viewer to read a case's conversation, which needs INVESTIGATE, not this right",
+        "patterns/ask is at Viewer",
+    ):
+        if needle not in comment:
+            found.append(f"the comment on ASK_MODEL does not say {needle!r}: it says {comment!r}")
+    functions = {
+        node.name: node
+        for node in ast.walk(ast.parse(data["app"]))
+        if isinstance(node, ast.AsyncFunctionDef) and node.name in QUESTION_ROUTES
+    }
+    for name, (level, right) in QUESTION_ROUTES.items():
+        node = functions.get(name)
+        if node is None:
+            found.append(f"app.py has no {name}")
+            continue
+        gate = next(
+            (ast.unparse(a.annotation) for a in node.args.args if a.arg == "investigation" and a.annotation),
+            "",
+        )
+        if gate != level:
+            found.append(f"{name} asks the case at {gate}, not {level}")
+        decorators = " ".join(ast.unparse(d) for d in node.decorator_list)
+        if f"require_right(Right.{right})" not in decorators:
+            found.append(f"{name} does not ask the right {right}")
+    return found
+
+
+NULLABLE_LINE = re.compile(r"^\s*(\w+): \[([^\]]*)\],?$", re.MULTILINE)
+
+
+def nullable_problems(data: dict[str, Any]) -> list[str]:
+    """The page test's `NULLABLE`, which holds the strict reader to take a null there and nowhere else, is the models'."""
+    block = re.search(r"const NULLABLE[^=]*= \{(.*?)\n\};", data["page_test"], flags=re.DOTALL)
+    if block is None:
+        return ["the page test declares no NULLABLE list"]
+    held = {m.group(1): sorted(names(m.group(2))) for m in NULLABLE_LINE.finditer(block.group(1))}
+    return [
+        f"the models let {fields} of {model} be null, the page test holds {held.get(model)}"
+        for model, fields in data["nullable"].items()
+        if held.get(model) != fields
+    ]
+
+
+#: Each sentence the page says in the workspace's words: which workspace file says it, the words as that file writes them, and the
+#: words as the page's words module writes them. The workspace's are React files the shared package does not hold, so the page writes
+#: them again; a change on either side fails here. Who answered is `answeredBy`'s (the local engine's label in lower case inside the
+#: sentence: the owner, 15 November 2026); a hosted engine is named as the answer gives it, as `answeredBy` names an engine its list
+#: does not hold, since this page reads no list of engines.
+WORKSPACE_WORDS: tuple[tuple[str, str, str], ...] = (
+    ("engines", """const LOCAL_LABEL = "This deployment's own model";""", """localEngine: "this deployment's own model","""),
+    ("engines", "const label = offered === LOCAL_LABEL ? `t${LOCAL_LABEL.slice(1)}` : offered;", """answeredBy(engine === "local" ? ASK_WORDS.localEngine : engine"""),
+    ("engines", "(engine === LOCAL_ENGINE ? LOCAL_LABEL : engine)", """engine === "local" ? ASK_WORDS.localEngine : engine"""),
+    ("engines", "return model ? `Answered by ${label} (${model})` : `Answered by ${label}`;", """(model === "" ? `Answered by ${engine}` : `Answered by ${engine} (${model})`)"""),
+    ("panel", '{entry.answer === "" && "The model gave no answer."}', 'noAnswer: "The model gave no answer."'),
+    ("panel", ">Graph facts</span>", 'graphFacts: "Graph facts"'),
+    ("panel", 'aria-label="Sources found in the case"', 'sources: "Sources found in the case"'),
+    ("panel", ">Draws on</span>", 'drawsOn: "Draws on"'),
+    ("panel", 'aria-label="Proposed by the model"', 'proposed: "Proposed by the model"'),
+    ("panel", ": `Read: ${readWords(read)}.`}", "`Read: ${what}.`"),
+    ("panel", "`No documents were read: the answer comes from the links and events (read: ${readWords(read)}).`", "`No documents were read: the answer comes from the links and events (read: ${what}).`"),
+    ("panel", "`Read from the whole case: ${readWords(read)}. ${WHOLE_CASE_LINE}`", "`Read from the whole case: ${what}. ${ASK_WORDS.wholeCaseLine}`"),
+    ("panel", '"Whole case finds things by their names and words, not by what they mean.";', 'wholeCaseLine: "Whole case finds things by their names and words, not by what they mean.",'),
+    ("panel", '"The search\'s counts may be incomplete."', 'countsIncomplete: "The search\'s counts may be incomplete."'),
+    ("panel", "`Only the first ${read.found} matches are read; there are more.`", "`Only the first ${found} matches are read; there are more.`"),
+    ("panel", '    counted(read.documents, "document", "documents"),', 'const parts = [counted(read.documents, "document", "documents"),'),
+    ("panel", '    counted(read.items, "item", "items"),', 'counted(read.items, "item", "items"),'),
+    ("panel", '    counted(read.links, "link", "links"),', 'counted(read.links, "link", "links")]'),
+    ("panel", 'counted(read.events, "event", "events")', 'counted(read.events, "event", "events")'),
+    ("panel", '`${counted(read.documents, "document", "documents")} whole`', '`${counted(read.documents, "document", "documents")} whole`'),
+    ("panel", '`${counted(read.passages, "document", "documents")} by the passage found`', '`${counted(read.passages, "document", "documents")} by the passage found`'),
+    ("panel", 'counted(read.items, "other record", "other records")', 'counted(read.items, "other record", "other records")'),
+    ("panel", '`${counted(read.found, "match", "matches")} found in the case: ${listed(parts.length ? parts : ["nothing to read"])}', '`${counted(read.found, "match", "matches")} found in the case: ${listed(parts.length ? parts : ["nothing to read"])}'),
+    ("panel", '`; ${counted(read.documents_without_text, "document has", "documents have")} no text to read`', '`; ${counted(read.documents_without_text, "document has", "documents have")} no text to read`'),
+)
+
+
+def workspace_words_problems(data: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+    for source, theirs, ours in WORKSPACE_WORDS:
+        if theirs not in data[source]:
+            found.append(f"the workspace ({source}) no longer says {theirs!r}")
+        if ours not in data["words"]:
+            found.append(f"the page does not say the workspace's words: askWords.ts does not hold {ours!r}")
+    return found
+
+
+CHECKS = (
+    scenario_problems,
+    prose_problems,
+    citation_problems,
+    function_problems,
+    route_problems,
+    module_problems,
+    census_problems,
+    values_problems,
+    nullable_problems,
+    workspace_words_problems,
+    rights_problems,
+)
+
+
+# ---------------------------------------------------------------------------------------------------- the real inputs
+
+
+def test_the_real_inputs_have_no_problem() -> None:
+    data = inputs()
+    for check in CHECKS:
+        assert check(data) == [], check.__name__
+
+
+def test_every_scenario_has_a_page_test_and_back() -> None:
+    assert scenario_problems(inputs()) == []
+    assert KEYBOARD_TEST.is_file(), "AC13 names keyboard/ask.spec.ts, which is not a file"
+    assert SCRIPTS_OFF_TEST.is_file(), "AC14 names scripts-off/ask.spec.ts, which is not a file"
+    section = section_of(read(SPEC_08))
+    for name in ("keyboard/ask.spec.ts", "scripts-off/ask.spec.ts", "test_govuk_ask_scenario.py"):
+        assert name in section, name
+
+
+def test_every_row_cites_words_that_are_in_the_source() -> None:
+    assert citation_problems(inputs()) == []
+
+
+def test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off() -> None:
+    assert prose_problems(inputs()) == []
+
+
+def test_the_ask_row_carries_the_scenario_and_no_route() -> None:
+    assert function_problems(inputs()) == []
+
+
+def test_the_route_list_has_the_trees_pages() -> None:
+    assert route_problems(inputs()) == []
+
+
+def test_the_page_module_is_the_ask_rows_at_its_path() -> None:
+    assert module_problems(inputs()) == []
+
+
+def test_the_field_census_is_the_models_fields() -> None:
+    assert census_problems(inputs()) == []
+
+
+def test_the_page_allows_exactly_the_models_values() -> None:
+    assert values_problems(inputs()) == []
+
+
+def test_the_page_test_takes_null_where_the_models_do() -> None:
+    assert nullable_problems(inputs()) == []
+
+
+def test_the_page_says_the_workspaces_words() -> None:
+    assert workspace_words_problems(inputs()) == []
+
+
+def test_the_rights_comment_says_what_the_routes_enforce() -> None:
+    assert rights_problems(inputs()) == []
+
+
+# ---------------------------------------------------------------------------------------------------- the real route
+
+
+async def test_the_fixtures_answers_are_the_real_routes() -> None:
+    data = world()
+    assert await fixture_problems(data) == []
+    # Every field of the model is in what the route sends, so the page's strict reader may require each one.
+    for answer in data["sent"]["senior"]:
+        assert set(answer) == set(QuestionAnswer.model_fields), answer["id"]
+        for key, model in (
+            ("citations", Citation),
+            ("candidates", ExtractionCandidateRecord),
+            ("graph_citations", GraphCitation),
+            ("search_citations", SearchCitation),
+        ):
+            for item in answer[key]:
+                assert set(item) == set(model.model_fields), (answer["id"], key)
+        if answer["read"] is not None:
+            assert set(answer["read"]) == set(ReadSummary.model_fields), answer["id"]
+
+
+async def test_the_real_route_leaves_out_what_the_reader_may_not_see() -> None:
+    """Rules 3 and 4, for the page's one read: the owner's three kinds of answer (question 2 (b)), a document above the
+    lower reader, and a proposal of another unit."""
+    data = world()
+    sent, refusals = await real_answers(data)
+    # Documents only, and graph facts in the view: sent. Graph facts outside the view: sent to nobody, its asker included,
+    # since the page has no working set of its own and the route reads the case's view as the reader may see it.
+    assert asked(sent["senior"]) == ["q-old", "q-documents", "q-graph-in", "q-secret", "q-case"]
+    assert asked(sent["junior"]) == ["q-old", "q-documents", "q-graph-in", "q-case"]
+    out = next(entry for entry in data["entries"] if entry["id"] == "q-graph-out")
+    assert out["author"] == data["readers"]["senior"]["id"]
+    for key in READERS:
+        text = json.dumps(sent[key])
+        assert "q-graph-out" not in text and "QUILL" not in text, key
+        assert "FOREIGNER" not in text and "cand-foreign" not in text, key
+    assert "debrief" not in json.dumps(sent["junior"]).lower()
+    assert {name: r["status"] for name, r in refusals.items()} == {
+        "unshared": 404,
+        "elsewhere": 404,
+        "no_case": 404,
+        "no_right": 403,
+    }
+    assert refusals["unshared"] == refusals["elsewhere"] == refusals["no_case"]
+
+
+async def test_the_route_check_fails_for_each_planted_fault() -> None:
+    """Rule 15: the world changed one way at a time, as a hand-edited fixture would be."""
+    real = world()
+    assert await fixture_problems(real) == []
+
+    def hidden_answer_sent(data: dict[str, Any]) -> None:
+        secret = next(a for a in data["sent"]["senior"] if a["id"] == "q-secret")
+        data["sent"]["junior"].append(secret)
+
+    def field_dropped(data: dict[str, Any]) -> None:
+        del data["sent"]["junior"][0]["engine"]
+
+    def foreign_proposal_sent(data: dict[str, Any]) -> None:
+        foreign = next(c for c in data["candidates"] if c["id"] == "cand-foreign")
+        data["sent"]["junior"][1]["candidates"].append(foreign)
+
+    def refusal_softened(data: dict[str, Any]) -> None:
+        data["refusals"]["unshared"] = {"status": 403, "body": {"detail": "viewer needed"}}
+
+    for plant, expected in (
+        (hidden_answer_sent, "answer to junior"),
+        (field_dropped, "answer to junior"),
+        (foreign_proposal_sent, "answer to junior"),
+        (refusal_softened, "refusal unshared"),
+    ):
+        data = copy.deepcopy(real)
+        plant(data)
+        found = await fixture_problems(data)
+        assert any(expected in message for message in found), (plant.__name__, found)
+
+    # The route's filter is what hides: put the outside node in the view, and the answer about it is sent.
+    data = copy.deepcopy(real)
+    data["view"]["nodes"] += data["outside_the_view"]
+    data["outside_the_view"] = []
+    sent, _ = await real_answers(data)
+    assert "q-graph-out" in asked(sent["senior"])
+    # And the lower reader's missing answer is the clearance's doing, not the file's.
+    data = copy.deepcopy(real)
+    data["readers"]["junior"]["clearance"] = "SECRET"
+    sent, _ = await real_answers(data)
+    assert "q-secret" in asked(sent["junior"])
+
+
+# ---------------------------------------------------------------------------------------------------- planted faults (rule 15)
+
+
+def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        data["spec_08"] = "\n".join(
+            line for line in data["spec_08"].splitlines() if not line.startswith(f"| {row_id} |")
+        )
+
+    return plant
+
+
+def _replace(key: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        assert old in data[key], f"the plant's anchor {old!r} is not in {key}"
+        data[key] = data[key].replace(old, new, 1)
+
+    return plant
+
+
+def _in_section(old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    """A change inside Scenario AC's own section: other scenarios carry some of the same sentences."""
+
+    def plant(data: dict[str, Any]) -> None:
+        section = section_of(data["spec_08"])
+        assert old in section, f"the plant's anchor {old!r} is not in Scenario AC"
+        data["spec_08"] = data["spec_08"].replace(section, section.replace(old, new), 1)
+
+    return plant
+
+
+def _tree_of_row(row_id: str, tree: str) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        lines = data["spec_08"].splitlines()
+        index = next(i for i, line in enumerate(lines) if line.startswith(f"| {row_id} |"))
+        assert lines[index].endswith("| GOV.UK |")
+        lines[index] = lines[index][: -len("| GOV.UK |")] + f"| {tree} |"
+        data["spec_08"] = "\n".join(lines)
+
+    return plant
+
+
+def _row(**changes: Any) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        next(r for r in data["functions"] if r.get("id") == ROW).update(changes)
+
+    return plant
+
+
+def _field(model: str, field: str) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        data["models"][model] = [*data["models"][model], field]
+
+    return plant
+
+
+def _value(listed: str, value: str) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        data["values"][listed] = [*data["values"][listed], value]
+
+    return plant
+
+
+def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[..., list[str]], str]]:
+    yield "a scenario row removed", _without_row("AC3"), scenario_problems, "no scenario AC3"
+    yield "a page test case with no scenario row", _without_row("AC18"), scenario_problems, "titled AC18"
+    yield "a row run on the other tree", _tree_of_row("AC4", "Default"), scenario_problems, "AC4 runs on"
+    yield (
+        "a case retitled so the page test names no AC5",
+        _replace("page_test", 'it("AC5: ', 'it("AC55: '),
+        scenario_problems,
+        "titled AC5",
+    )
+    yield (
+        "the three kinds left out",
+        _in_section("**Three kinds of answer.**", "**Answers.**"),
+        prose_problems,
+        "three kinds",
+    )
+    yield (
+        "the outside-the-view answer not said",
+        _in_section("left out by the route, as in the workspace", "left out"),
+        prose_problems,
+        "as in the workspace",
+    )
+    yield (
+        "words a source does not hold",
+        _in_section('"No questions asked in this"', '"Some questions asked in this"'),
+        citation_problems,
+        "does not hold",
+    )
+    yield "the row without its scenario", _row(scenario=""), function_problems, "scenario"
+    yield "the row routed while incomplete", _row(route=PATH), function_problems, "stays empty"
+    yield "the row called built", _row(status="built"), function_problems, "not planned"
+    yield "the ask path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"
+    yield "the ask path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"
+    yield (
+        "the page at the draft's other address",
+        _replace("page_module", f'path: "{PATH}"', 'path: "/ask"'),
+        module_problems,
+        "its path",
+    )
+    yield (
+        "the page answering POST",
+        _replace("page_module", 'methods: ["GET"]', 'methods: ["GET", "POST"]'),
+        module_problems,
+        "GET alone",
+    )
+    yield (
+        "the page for both trees",
+        _replace("page_module", 'trees: ["govuk"]', 'trees: ["default", "govuk"]'),
+        module_problems,
+        "GOV.UK tree alone",
+    )
+    yield (
+        "the page left out of the table of pages",
+        lambda d: d.update(page_list=d["page_list"].replace("askPage", "somethingElse")),
+        module_problems,
+        "does not hold",
+    )
+    yield "a field added to an answer", _field("QuestionAnswer", "rating"), census_problems, "rating is neither"
+    yield (
+        "a field added to a proposal",
+        _field("ExtractionCandidateRecord", "score"),
+        census_problems,
+        "score is neither",
+    )
+    yield (
+        "a census name for no field",
+        _replace("words", 'left: ["document_id"]', 'left: ["document_id", "page"]'),
+        census_problems,
+        "Citation.page, which the model does not have",
+    )
+    yield (
+        "a left-out field dropped from the scenario's sentence",
+        _in_section("`first_selected`", "the first item's name"),
+        census_problems,
+        "left-out sentence names",
+    )
+    yield (
+        "a field never on the wire",
+        lambda d: d["excluded"].append("QuestionAnswer.engine"),
+        census_problems,
+        "never on the wire",
+    )
+    yield "a state added to a proposal", _value("STATUSES", "withdrawn"), values_problems, "STATUSES"
+    yield "a way of reading added", _value("READ_FROM", "board"), values_problems, "READ_FROM"
+    yield (
+        "a field the model comes to let be null",
+        lambda d: d["nullable"]["SearchCitation"].append("why"),
+        nullable_problems,
+        "of SearchCitation be null",
+    )
+    yield (
+        "the asker's name no longer held as nullable",
+        _replace("page_test", '["author_name", "engine",', '["engine",'),
+        nullable_problems,
+        "of QuestionAnswer be null",
+    )
+    yield (
+        "the workspace's name for the local engine changed",
+        _replace("engines", """const LOCAL_LABEL = "This deployment's own model";""", 'const LOCAL_LABEL = "The local model";'),
+        workspace_words_problems,
+        "no longer says",
+    )
+    yield (
+        "the page's own name for the local engine",
+        _replace("words", """localEngine: "this deployment's own model",""", 'localEngine: "the local model",'),
+        workspace_words_problems,
+        "does not say the workspace's words",
+    )
+    yield (
+        "the workspace's words for what was read changed",
+        _replace("panel", ": `Read: ${readWords(read)}.`}", ": `It read ${readWords(read)}.`}"),
+        workspace_words_problems,
+        "no longer says",
+    )
+    yield (
+        "the comment as it was",
+        lambda d: d.update(
+            rights='class Right:\n    ASK_MODEL = "ask_model"  # I7, Viewer\n'
+        ),
+        rights_problems,
+        "Editor on the case to ask",
+    )
+    yield (
+        "the conversation's route asking Editor",
+        lambda d: d.update(
+            app=re.sub(
+                r"(async def list_questions_route\(\s*investigation: )InvestigationViewerDep",
+                r"\1InvestigationEditorDep",
+                d["app"],
+            )
+        ),
+        rights_problems,
+        "list_questions_route asks the case at InvestigationEditorDep",
+    )
+    yield (
+        "asking at Viewer",
+        lambda d: d.update(
+            app=re.sub(
+                r"(async def ask_question_route\(\s*investigation: )InvestigationEditorDep",
+                r"\1InvestigationViewerDep",
+                d["app"],
+            )
+        ),
+        rights_problems,
+        "ask_question_route asks the case at InvestigationViewerDep",
+    )
+
+
+PLANT_NAMES = [
+    "a scenario row removed",
+    "a page test case with no scenario row",
+    "a row run on the other tree",
+    "a case retitled so the page test names no AC5",
+    "the three kinds left out",
+    "the outside-the-view answer not said",
+    "words a source does not hold",
+    "the row without its scenario",
+    "the row routed while incomplete",
+    "the row called built",
+    "the ask path left out of the list",
+    "the ask path listed twice",
+    "the page at the draft's other address",
+    "the page answering POST",
+    "the page for both trees",
+    "the page left out of the table of pages",
+    "a field added to an answer",
+    "a field added to a proposal",
+    "a census name for no field",
+    "a left-out field dropped from the scenario's sentence",
+    "a field never on the wire",
+    "a state added to a proposal",
+    "a way of reading added",
+    "a field the model comes to let be null",
+    "the asker's name no longer held as nullable",
+    "the workspace's name for the local engine changed",
+    "the page's own name for the local engine",
+    "the workspace's words for what was read changed",
+    "the comment as it was",
+    "the conversation's route asking Editor",
+    "asking at Viewer",
+]
+
+
+def test_every_plant_is_run() -> None:
+    assert [plant[0] for plant in _plants()] == PLANT_NAMES
+
+
+@pytest.mark.parametrize("label", PLANT_NAMES)
+def test_the_check_fails_for_each_planted_fault(label: str) -> None:
+    _, plant, check, expected = next(p for p in _plants() if p[0] == label)
+    data = inputs()
+    assert check(data) == []
+    plant(data)
+    found = check(data)
+    assert found, f"{label}: the check found nothing"
+    assert any(expected in message for message in found), (label, found)

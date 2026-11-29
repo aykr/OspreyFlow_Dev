@@ -5,7 +5,8 @@
 // link `ln0`. Writes are intercepted at the transport so the request that went out can be read back.
 import { expect, test, type Page } from "@playwright/test";
 
-import { LINK_MENU_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { LINK_MENU_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 declare global {
   interface Window {
@@ -41,6 +42,7 @@ async function tabToEntry(page: Page, name: string | RegExp) {
 /** Focus the canvas (s0), then select the link `L` reaches and open its menu with `\`. */
 async function openMenuOnFirstLink(page: Page, walk: string[] = []) {
   await page.goto(FIXTURE);
+  await expect(page.getByRole("application", { name: "Network canvas" })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   for (const key of walk) await page.keyboard.press(key);
   await page.keyboard.press("l");
@@ -349,6 +351,7 @@ test("Put the emails on the canvas, from the link menu, writes the window's emai
     });
   });
   await page.goto("/keyboard/harness.html?fixture=emails");
+  await expect(page.getByRole("application", { name: "Network canvas" })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await page.keyboard.press("l");
   await expect.poll(() => selectedEdge(page)).toBe("em0");

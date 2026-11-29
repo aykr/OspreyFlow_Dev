@@ -2979,3 +2979,64 @@ def test_a_pages_client_origin_normalised_with_the_setting_off_is_red(key: str, 
         planted = json.loads(json.dumps(pages_off_capture.capture(), sort_keys=True, default=str))
     found = _pages_client_differences(planted, key)
     assert found, f"{plant}: nothing named the page service's client for {key}"
+
+
+# ---- the budget page (slice GG2a, case 8): no render of any profile has a path to it ------------
+#
+# The budget page (`OspreyFlow_Core/apps/pages/modules/graph/`, Sigma 4) is served only by the perf harness (the owner's
+# ruling 1(a) of 25 November 2026). The page service's own build writes none of it (`apps/pages/test/server/
+# budgetPageNotServed.test.ts`); these hold the renders: off and on, in every shape and brand, no route the front door sends to
+# `pages` and no rendered file names it. Red with a route to it planted where the renderer writes routes.
+
+BUDGET_PAGE = re.compile(r"modules/graph|test/perf|/perf\b|/budget\b", re.IGNORECASE)  # path-shaped: a chart's PodDisruptionBudget is not it
+
+
+def _budget_page_findings(shape: str, files: dict[str, bytes]) -> list[str]:
+    found = [f"route {path}" for path in sorted(pages_paths(shape, files)) if BUDGET_PAGE.search(path)]
+    for name, body in sorted(files.items()):
+        hit = BUDGET_PAGE.search(name) or BUDGET_PAGE.search(body.decode("utf-8", "replace"))
+        if hit:
+            found.append(f"{name}: {hit[0]}")
+    return found
+
+
+@pytest.mark.parametrize(("shape", "brand"), SHAPE_BRANDS, ids=IDS)
+def test_no_render_has_a_path_to_the_budget_page_with_the_service_off(shape: str, brand: str) -> None:
+    assert _budget_page_findings(shape, _render(shape, brand)) == []
+
+
+@pytest.mark.parametrize(("shape", "brand"), ON_SHAPE_BRANDS, ids=ON_IDS)
+def test_no_render_has_a_path_to_the_budget_page_with_the_service_on(shape: str, brand: str) -> None:
+    files = _render(shape, brand, **_on(shape))
+    assert pages_paths(shape, files), "the service is routed, so a real route table was read"
+    assert _budget_page_findings(shape, files) == []
+
+
+BUDGET_HANDLE = "\t@budget path /perf/budget /perf/budget/*\n\thandle @budget {\n\t\treverse_proxy pages:8090\n\t}\n"
+
+
+def _a_budget_handle(real: Callable[..., Any]) -> Callable[..., Any]:
+    def planted(config: Any, **kwargs: Any) -> str:
+        text: str = real(config, **kwargs)
+        upstream = "\treverse_proxy workspace:8080\n"
+        assert upstream in text, "the real Caddyfile has no workspace route to plant beside"
+        return text.replace(upstream, BUDGET_HANDLE + "\thandle {\n\t" + upstream + "\t}\n", 1)
+
+    return planted
+
+
+def _a_budget_path(real: Callable[..., Any]) -> Callable[..., Any]:
+    def planted(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        ingress: dict[str, Any] = real(*args, **kwargs)
+        ingress["rules"][0]["paths"].insert(0, {"path": "/perf/budget", "service": "pages", "port": 8090})
+        return ingress
+
+    return planted
+
+
+@pytest.mark.parametrize(("shape", "brand"), ON_SHAPE_BRANDS, ids=ON_IDS)
+def test_a_route_to_the_budget_page_planted_where_the_renderer_writes_routes_is_red(shape: str, brand: str) -> None:
+    assert _budget_page_findings(shape, _render(shape, brand, **_on(shape))) == [], "not clean first"
+    with _route_patch(_a_budget_handle, _a_budget_path)(shape):
+        found = _budget_page_findings(shape, _render(shape, brand, **_on(shape)))
+    assert "route /perf/budget" in found, found

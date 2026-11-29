@@ -14,7 +14,8 @@
 import { expect, test } from "@playwright/test";
 
 import { layoutSettled } from "./layoutSettled";
-import { assertAllCovered, METRICS_PANEL_ACTIONS, registerCovered } from "@ospreyflow/glass-shared";
+import { METRICS_PANEL_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 declare global {
   interface Window {
@@ -66,6 +67,7 @@ test("a keyboard-activated ranked row centres the canvas on the right node", asy
   // ADR-096: the panel opens on its preview, the ranking, loaded at once; its header folds it and
   // opens it again by keyboard, like every part of the side panels.
   await page.getByRole("button", { name: /Person · n1/ }).waitFor();
+  await expect(page.getByRole("button", { name: /Person · n1/ })).toBeVisible();
   await tabToButtonNamed(page, "Ranking");
   expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-expanded"))).toBe("true");
   await page.keyboard.press("Enter");
@@ -104,6 +106,7 @@ const filterState = (page: import("@playwright/test").Page) =>
 
 test("the Filter section's strength slider sets a floor with the arrow keys alone (ADR-088)", async ({ page }) => {
   await page.goto("/keyboard/metrics-panel-harness.html");
+  await expect(page.getByRole("button", { name: "Filter", exact: true })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await tabToButtonNamed(page, "Filter");
   await page.keyboard.press("Enter");
@@ -128,6 +131,7 @@ test("choosing a metric fetches its values and the threshold slider dims below a
     });
   });
   await page.goto("/keyboard/metrics-panel-harness.html");
+  await expect(page.getByRole("button", { name: "Filter", exact: true })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await tabToButtonNamed(page, "Filter");
   await page.keyboard.press("Enter");
@@ -164,6 +168,7 @@ test("choosing connection strength reads each link's strength and the threshold 
     });
   });
   await page.goto("/keyboard/metrics-panel-harness.html");
+  await expect(page.getByRole("button", { name: "Filter", exact: true })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await tabToButtonNamed(page, "Filter");
   await page.keyboard.press("Enter");
@@ -192,6 +197,7 @@ test("choosing shared-attribute rarity reads it in the scope chosen, by keyboard
     });
   });
   await page.goto("/keyboard/metrics-panel-harness.html");
+  await expect(page.getByRole("button", { name: "Filter", exact: true })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await tabToButtonNamed(page, "Filter");
   await page.keyboard.press("Enter");
@@ -216,6 +222,7 @@ test("the legend lists the strength influencers in force, folded and opened by k
   page,
 }) => {
   await page.goto("/keyboard/metrics-panel-harness.html");
+  await expect(page.getByRole("button", { name: "Legend", exact: true })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await tabToButtonNamed(page, "Legend");
   const influencers = page.getByRole("list", { name: "Strength influencers" });
@@ -234,6 +241,7 @@ test("the legend's composition indicator says the case is under rarity plus adds
   page,
 }) => {
   await page.goto("/keyboard/metrics-panel-harness.html?composition=client_parity");
+  await expect(page.getByRole("button", { name: "Legend", exact: true })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await tabToButtonNamed(page, "Legend");
   const indicator = page.getByLabel("Composition", { exact: true });

@@ -132,3 +132,17 @@ Each case is shown red against a planted fault in the module or the partial (rul
 - Lint, typecheck and `no_react_check`.
 
 Binding: process/CLAUDE.md rules 4, 12, 13 and 15; ADR-152 decision 3; British English. **Before your final report, run by hand the cheap checks the conductor will run again before the merge.**
+
+## Round 3: the identity-switch test (the owner's send-back line, 28 November 2026; the conductor's finding)
+
+Your tip `f65f7ad1fb` was verified, but **`OspreyFlow_Build/tests/harness/test_govuk_identity_switch.py`'s two cases are red**, on the Mac and on the server. They are not in your frozen checks, but the merge gate's `make test` runs them.
+- `test_the_pages_build_drops_the_govuk_brand_and_the_plant_that_stops_it_is_red`
+- `test_the_plant_that_stops_the_drop_and_the_check_ships_the_face_in_the_stylesheet`
+
+**The cause:** the test copies a fixed set of files into a temporary tree and builds the pages' assets there. Your new `packages/design/panelFrame.css` is not among them, so the build fails with `Could not resolve "…/core/packages/design/panelFrame.css"`.
+
+**This round only:**
+- Make both cases green. Prefer adding the file to the test's copied tree, in the way the test already lists its other design files. If the test's design means the file belongs elsewhere (for example, imported where the tree already copies), say why.
+- Show red first: both cases red on your tip, then green.
+- Run the whole `tests/harness/test_govuk_identity_switch.py` and the pages' tests, and give the counts.
+- Change nothing else.

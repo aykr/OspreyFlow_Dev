@@ -4,7 +4,7 @@
 # with this folder on `PYTHONPATH` — so every command and every relative path in it is unchanged.
 # The reasoning each target used to carry in Core's Makefile is in git history (`git log -p
 # OspreyFlow_Core/Makefile`) and in each tool's own docstring.
-.PHONY: publish-user-repo ci client-name-check cp-policy-check lanes-check core-check lint-tools licence-check design-check chart-check schemas-check authorized-query-check demo-guide-check demo-manifest domain-model-coverage-check route-coverage-check product-tree-link-check provenance-annotation-check decision-log-publication-check citation-check test-file-coverage-check conformance-guard conformance conformance-recognise conformance-model conformance-model-vision golden-set test test-all idp-test exit-over-the-wire ci-status ci-local bundle live-collect
+.PHONY: publish-user-repo ci ci-release client-name-check cp-policy-check lanes-check core-check lint-tools licence-check design-check chart-check schemas-check authorized-query-check demo-guide-check demo-manifest domain-model-coverage-check route-coverage-check product-tree-link-check provenance-annotation-check decision-log-publication-check citation-check test-file-coverage-check conformance-guard conformance conformance-recognise conformance-model conformance-model-vision golden-set test test-all idp-test exit-over-the-wire ci-status ci-local bundle live-collect
 
 # The day's stamp each image's upgrade layer is keyed on (`harness/upgrade_stamp.py`, v0.6.0): an
 # upgrade layer is made again each day, never kept from a builder's cache.
@@ -22,7 +22,12 @@ TOOLS := PYTHONPATH=$(BUILD)
 
 # Phase 0's exit criterion: CI green; a GPL dependency fails; a schema drift fails. Core's own
 # gates first (lint, type check, image scans, the harness's accessibility suite), then these.
-ci: core-check slice-line-check lint-tools licence-check design-check ui-words-check opentofu-check chart-check cp-policy-check schemas-check authorized-query-check demo-guide-check domain-model-coverage-check route-coverage-check product-tree-link-check decision-log-publication-check provenance-annotation-check test-file-coverage-check citation-check conformance-guard lanes-check confinement-check no-branches-check no-langchain-check client-name-check bundle
+ci: core-check lint-tools licence-check design-check ui-words-check opentofu-check chart-check cp-policy-check schemas-check authorized-query-check demo-guide-check domain-model-coverage-check route-coverage-check product-tree-link-check decision-log-publication-check provenance-annotation-check test-file-coverage-check citation-check conformance-guard confinement-check no-branches-check no-langchain-check client-name-check bundle
+
+# The owner's ruling of 29 November 2026: the build line's own tests (slice-line-check, lanes-check) test the line's
+# scripts, not the product, and the line is frozen; they leave the per-merge proof (`ci`) and run once, on the
+# release commit, here.
+ci-release: ci slice-line-check lanes-check
 
 # ADR-142: the lease, the heartbeat, the launcher, the friction assembler, the reservation check and the
 # widened spec scan, each shown red first (rule 15); the reservation check also runs over the real log.
@@ -254,17 +259,19 @@ opentofu-check:
 # images it names are ones the release builds; the proxy's own health check passes against the
 # real Caddy on HTTPS and HTTP. Helm, kubeconform and Caddy as pinned images.
 HELM := docker run --rm -v "$(CURDIR)/$(CORE)/deploy/helm/ospreyflow:/chart:ro" alpine/helm:3.16.3
+# Its pytest half (test_helm_chart, test_cluster_render, test_release_matrix, test_proxy_health) runs in `make test`,
+# which collects those files; it is not run twice (the owner's ruling of 29 November 2026).
 chart-check:
 	$(HELM) lint /chart
-	$(IN_CORE) $(PYTEST) ../OspreyFlow_Build/tests/harness/test_helm_chart.py ../OspreyFlow_Build/tests/harness/test_cluster_render.py ../OspreyFlow_Build/tests/harness/test_release_matrix.py ../OspreyFlow_Build/tests/harness/test_proxy_health.py
 
 # ADR-148 decision 14: the `cloud-platform` profile rendered, templated by Helm and held to the shared
 # platform's rules (root, a named or other UID or GID, privilege, a low port, RWX, hostPath, a foreign
 # registry, no deny-egress, open egress, ingress from other tenants, no resources, a Dockerfile not 10001);
 # each rule red on a planted fault by its own test (rule 15); the Terraform formatted and valid. Docker.
+# Its rules' planted-fault tests (tests/cp_policy_check, test_cloud_platform_render) run in `make test`, which
+# collects them; here, the real tree's run alone (the owner's ruling of 29 November 2026).
 cp-policy-check:
 	$(IN_CORE) PYTHONPATH=.:packages:$(BUILD) $(PY) -m tools.cp_policy_check
-	$(IN_CORE) $(PYTEST) ../OspreyFlow_Build/tests/cp_policy_check ../OspreyFlow_Build/tests/harness/test_cloud_platform_render.py
 
 # ADR-114 decision 9: two Conduit processes on one ClickHouse, against the `dev-up` stores and a
 # throwaway ClickHouse on 18123 (run by `test-all` once `dev-up` is up).

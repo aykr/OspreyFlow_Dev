@@ -3,11 +3,8 @@
 // with the keyboard. No `page.mouse`, no `.click()`.
 import { expect, test, type Page } from "@playwright/test";
 
-import {
-  ACCOUNT_UNREAD_ACTIONS,
-  assertAllCovered,
-  registerCovered,
-} from "@ospreyflow/glass-shared";
+import { ACCOUNT_UNREAD_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 const REGISTRY = "ACCOUNT_UNREAD_ACTIONS";
 const HARNESS = "/keyboard/account-unread-harness.html";
@@ -36,6 +33,7 @@ test("Sign out is reached by keyboard with no account read", async ({
   page,
 }) => {
   await page.goto(HARNESS);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Sign out" })).toBeFocused();

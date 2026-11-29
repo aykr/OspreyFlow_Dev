@@ -5,7 +5,8 @@
 // Conduit's do (`?rights=none` clears every right they grant), so a press that reached one would show.
 import { expect, test, type Page } from "@playwright/test";
 
-import { STUDIO_TIPS_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { STUDIO_TIPS_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 const REGISTRY = "STUDIO_TIPS_ACTIONS";
 const HARNESS = "/keyboard/ingest-studio-harness.html";
@@ -26,6 +27,7 @@ async function tabTo(page: Page, name: string) {
 
 test("a refused Studio action is reached by keyboard, says why and who can, and does nothing", async ({ page }) => {
   await page.goto(`${HARNESS}?rights=none`);
+  await expect(page.getByRole("tab", { name: "2 Sources" })).toBeVisible();
   await page.getByRole("tab", { name: "2 Sources" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("tab", { name: "2 Sources" })).toHaveAttribute("aria-selected", "true");
@@ -47,6 +49,7 @@ test("a refused Studio action is reached by keyboard, says why and who can, and 
 test("Roles, teams and Authors opens from the Studio by keyboard, and goes back", async ({ page }) => {
   await page.goto(HARNESS);
   const door = page.getByRole("button", { name: "Roles, teams and Authors" });
+  await expect(door).toBeVisible();
   await door.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Roles, teams and Authors" })).toBeVisible();

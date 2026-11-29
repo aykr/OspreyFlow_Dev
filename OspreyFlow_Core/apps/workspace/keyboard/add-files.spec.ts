@@ -3,7 +3,8 @@
 // request that went out can be read back. No `page.mouse`, no `.click()`.
 import { expect, test, type Page } from "@playwright/test";
 
-import { ADD_FILES_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { ADD_FILES_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 declare global {
   interface Window {
@@ -71,6 +72,7 @@ async function fillAndAdd(page: Page) {
 test("Add files on the strip adds a file to the case, standing alone", async ({ page }) => {
   await serve(page);
   await page.goto("/keyboard/harness.html?fixture=emails");
+  await expect(page.getByRole("button", { name: "Add files", exact: true })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await tabTo(page, /^Add files$/);
   await page.keyboard.press("Enter");
@@ -85,6 +87,7 @@ test("Add files on the strip adds a file to the case, standing alone", async ({ 
 test("A node's menu adds a file it holds", async ({ page }) => {
   await serve(page);
   await page.goto("/keyboard/harness.html?fixture=emails");
+  await expect(page.getByRole("application", { name: "Network canvas" })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await expect.poll(() => page.evaluate(() => window.__KEYBOARD__?.focused)).toBe("ea");
   await page.keyboard.press("\\"); // the node's menu, as a list

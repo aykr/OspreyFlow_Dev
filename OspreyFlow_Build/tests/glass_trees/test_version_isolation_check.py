@@ -203,6 +203,54 @@ def test_the_pin_is_read_from_the_manifest(tmp_path: Path, sigma_version: str, r
         assert f"bundles sigma@{sigma_version}, package.json asks for {range_text}" in output
 
 
+# ---------------------------------------------------------------------------------------------------- the budget page (GG2a)
+#
+# Slice GG2a puts Sigma 4 in `apps/pages/modules/graph/` (pinned exactly, `4.0.6`, in `apps/pages/package.json`), beside the
+# workspace's Sigma 3: npm installs it nested, at `apps/pages/node_modules/sigma`. Case 5 of its table: with that in the tree,
+# a planted `import "sigma"` in the shared package is still red, and the tree without it green (I13).
+
+
+def add_budget_page(root: Path, *, nested: bool = True) -> None:
+    """The budget page's shape: a drawing module of `pages` with an `index.ts`, Sigma 4 pinned exactly and installed nested."""
+    write(root / "apps/pages/package.json", json.dumps({"name": "@scratch/pages", "private": True, "devDependencies": {"graphology": "0.26.0", "sigma": "4.0.6"}}))
+    write(root / "apps/pages/modules/graph/index.ts", "import Graph from 'graphology';\nimport Sigma from 'sigma';\nexport const drawn = [Graph, Sigma];\n")
+    if nested:
+        package(root, "sigma", "4.0.6", "export default function Sigma4() {}\n", under="apps/pages/node_modules")
+
+
+def test_the_real_tree_bundles_the_budget_pages_sigma_at_its_exact_pin() -> None:
+    code, output = run_check(CORE)
+    assert code == 0, output
+    assert "apps/pages sigma@4.0.6" in output.splitlines()
+    pins = json.loads((CORE / "apps/pages/package.json").read_text(encoding="utf-8"))["devDependencies"]
+    assert pins["sigma"] == "4.0.6"
+
+
+def test_a_tree_with_the_budget_page_passes(tree: Path) -> None:
+    add_budget_page(tree)
+    code, output = run_check(tree)
+    assert code == 0, output
+    assert "apps/pages sigma@4.0.6" in output
+    assert "apps/workspace @sigma/node-border@3.0.0 maplibre-gl@6.19.0 sigma@3.0.3" in output
+    assert "packages/glass-shared (no drawing library)" in output
+
+
+def test_with_the_budget_page_in_a_planted_sigma_import_in_the_shared_package_fails(tree: Path) -> None:
+    add_budget_page(tree)
+    write(tree / "packages/glass-shared/src/draw.ts", 'import Sigma from "sigma";\nexport const drawn = Sigma;\n')
+    code, output = run_check(tree)
+    assert code == 1, output
+    assert "glass-shared reaches node_modules/sigma/index.js" in output
+
+
+def test_the_budget_page_bundling_the_workspaces_sigma_fails(tree: Path) -> None:
+    """Without its nested copy the module resolves the workspace's Sigma 3, which the pages' exact pin refuses."""
+    add_budget_page(tree, nested=False)
+    code, output = run_check(tree)
+    assert code == 1, output
+    assert "apps/pages: bundles sigma@3.0.3, package.json asks for 4.0.6" in output
+
+
 def test_a_range_the_check_cannot_read_fails_and_does_not_pass(tmp_path: Path) -> None:
     make_tree(tmp_path, sigma_range="github:jacomyal/sigma.js")
     code, output = run_check(tmp_path)

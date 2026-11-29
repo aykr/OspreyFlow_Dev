@@ -2,7 +2,8 @@
 // opens it (never while typing), a history step restores by Enter, and its own button closes it.
 import { expect, test } from "@playwright/test";
 
-import { WELCOME_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { WELCOME_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 test("? opens the panel, never while typing; a step restores by keyboard; Close shuts it", async ({ page }) => {
   await page.route("**/*/v1/investigations/c1/history", (route) =>
@@ -13,6 +14,7 @@ test("? opens the panel, never while typing; a step restores by keyboard; Close 
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ seq: 41, nodes: [], edges: [] }) }),
   );
   await page.goto("/keyboard/welcome-harness.html");
+  await expect(page.getByRole("textbox", { name: "A text field" })).toBeVisible();
   await page.getByRole("textbox", { name: "A text field" }).focus();
   await page.keyboard.type("?");
   await expect(page.getByRole("dialog", { name: "Welcome back" })).toHaveCount(0);

@@ -11,7 +11,8 @@
 // directory already uses.
 import { expect, test, type Page } from "@playwright/test";
 
-import { assertAllCovered, registerCovered, WATCH_PANEL_ACTIONS } from "@ospreyflow/glass-shared";
+import { WATCH_PANEL_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 import { chooseByTyping } from "./chooseByTyping";
 
 declare global {
@@ -96,6 +97,7 @@ test("submitting the hotlist form creates a hotlist and it appears in the list, 
 
   await page.goto("/keyboard/watch-panels-harness.html");
   const identifier = page.getByRole("textbox", { name: "Identifier" });
+  await expect(identifier).toBeVisible();
   await identifier.focus();
   await page.keyboard.type("+447700900000");
   // `.fill()`, not `page.keyboard.type` — a native `<input type="date">`'s segmented keyboard
@@ -235,6 +237,7 @@ test("submitting the monitor form turns a saved pattern into a monitor, reachabl
 
   await page.goto("/keyboard/watch-panels-harness.html");
   const patternSelect = page.getByRole("combobox", { name: "Saved pattern" });
+  await expect(patternSelect).toBeVisible();
   await patternSelect.focus();
   await patternSelect.selectOption("pattern-1");
   await tabToButtonNamed(page, "Turn into monitor");
@@ -285,6 +288,7 @@ test("a watched pattern's own schedule is set by keyboard (ADR-146 decision 4, G
 test("an entity is watched for, from the Glass, by keyboard (ADR-146 decision 4)", async ({ page }) => {
   const state = await serveWatches(page);
   await page.goto("/keyboard/watch-panels-harness.html");
+  await expect(page.getByRole("button", { name: "Watch for this" })).toBeVisible();
   await tabToButtonNamed(page, "Watch for this");
   await page.keyboard.press("Enter");
   await expect.poll(() => state.sent.find((s) => s.path === "hotlists")?.body).toMatchObject({ identifier: "+447700900918" });
@@ -295,6 +299,7 @@ test("an entity is watched for, from the Glass, by keyboard (ADR-146 decision 4)
 test("a saved pattern is saved as a watch, from the Glass, by keyboard (ADR-146 decision 4)", async ({ page }) => {
   const state = await serveWatches(page);
   await page.goto("/keyboard/watch-panels-harness.html");
+  await expect(page.getByRole("button", { name: "Save as a watch" })).toBeVisible();
   await tabToButtonNamed(page, "Save as a watch");
   await page.keyboard.press("Enter");
   await expect.poll(() => state.sent.find((s) => s.path === "monitors")?.body).toEqual({ pattern_id: "pat-1" });
@@ -304,6 +309,7 @@ test("a saved pattern is saved as a watch, from the Glass, by keyboard (ADR-146 
 test("an alert is raised to the dataset, by keyboard (ADR-146 decision 7)", async ({ page }) => {
   const state = await serveWatches(page);
   await page.goto("/keyboard/watch-panels-harness.html");
+  await expect(page.getByRole("button", { name: "Raise an alert…" })).toBeVisible();
   await tabToButtonNamed(page, "Raise an alert…");
   await page.keyboard.press("Enter");
   // The title takes focus as the form opens.

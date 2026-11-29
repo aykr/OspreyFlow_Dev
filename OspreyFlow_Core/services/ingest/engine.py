@@ -48,7 +48,12 @@ from knowledge_adapters import ARITY
 from knowledge_adapters.datetime_adapter import DatetimeResult
 from knowledge_adapters.errors import NormalisationError
 from ontology.errors import HandlingSchemeError, OntologyError
-from ontology.handling import HandlingScheme, audience_of, merge_handling
+from ontology.handling import (
+    HandlingScheme,
+    audience_of,
+    merge_handling,
+    without_legal_basis,
+)
 from ontology.validation import validate_edge_endpoints, validate_properties
 from ports.graph import GraphPort
 from ports.media import MediaStore
@@ -2204,6 +2209,8 @@ def _fuzzy_same_as(
     handling = handlings[left]
     if scheme is not None:
         handling = merge_handling(handlings[left], handlings[right], scheme)
+    # A resolution link's marking takes neither element's legal basis (ADR-094 Amendment 2).
+    handling = without_legal_basis(handling)
     return _ResolvedEdge(
         plan.same_as_edge(),
         plan.same_as_properties(score),

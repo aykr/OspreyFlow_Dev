@@ -5,7 +5,8 @@
 // handler (`window.__DID__`, written by the harness).
 import { expect, test, type Page } from "@playwright/test";
 
-import { ALERT_FIGURES_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { ALERT_FIGURES_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 const REGISTRY = "ALERT_FIGURES_ACTIONS";
 const did = (page: Page) => page.evaluate(() => window.__DID__ ?? []);
@@ -13,6 +14,7 @@ const did = (page: Page) => page.evaluate(() => window.__DID__ ?? []);
 test("the newest alert on the Figures' Alerts panel opens at its address by keyboard", async ({ page }) => {
   await page.goto("/keyboard/alert-figures-harness.html");
   const newest = page.getByRole("list", { name: "Newest alerts" }).getByRole("button", { name: /Synthetic Person A/ });
+  await expect(newest).toBeVisible();
   await newest.focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => did(page)).toContain("open alert a14");
@@ -79,6 +81,7 @@ test("Back to your alerts, from the board opened from an alert, by keyboard", as
 test("a Reports Viewer opens an alert's case on its Figures, and its dashboard, from Home by keyboard", async ({ page }) => {
   await page.goto("/keyboard/alert-figures-harness.html?home=1");
   const row = page.getByRole("group", { name: /Hotlist alert in Operation Kestrel/ });
+  await expect(row.getByRole("button", { name: "Open in its case" })).toBeVisible();
   await row.getByRole("button", { name: "Open in its case" }).focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => did(page)).toContain("journey figures inv-1 a14 hotlists");

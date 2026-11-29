@@ -132,6 +132,7 @@ from geo.image_dimensions import (
 )
 from geo.wkb import polygon_wkb
 from knowledge_adapters import ARITY, REGISTRY
+from knowledge_adapters.coordinates import site_polygon_ref
 from ontology.errors import OntologyError
 from ontology.handling import HandlingScheme, principal_may_view
 from ontology.influencers import StrengthDefaults, as_the_reader_sees, load_strength_defaults
@@ -1068,7 +1069,14 @@ from .site_images import (
     site_image_storage_config,
     write_site_image,
 )
-from .sites import ControlPointQuad, Site, SiteNotFoundError, SiteStore
+from .sites import (
+    ControlPointQuad,
+    Site,
+    SiteMarkingRefused,
+    SiteNotFoundError,
+    SiteStore,
+    cell_marking,
+)
 from .source_refresh import StoredSourceWatches
 from .sources import (
     InMemorySourceStore,
@@ -1289,7 +1297,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # ADR-141 decision 6: the run quotas every run's start judges (`run_quotas.judge`).
     run_quotas = resources.run_quotas
     history = await InvestigationHistoryStore.connect(config.postgres.dsn)
-    sites = await SiteStore.connect(config.postgres.dsn)
+    sites = await SiteStore.connect(config.postgres.dsn, handling_scheme)
     judgements_store = await JudgementStore.connect(config.postgres.dsn)
     link_notes_store = await LinkNoteStore.connect(config.postgres.dsn)
     # ADR-128 decision 3: each case's brief (its information requirements).
@@ -2777,6 +2785,38 @@ def require_right(right: Right) -> Any:
     return _dependency
 
 
+def refuse_override_without_the_right(
+    principal: Principal, body: ExportRequest | PackExportRequest
+) -> None:
+    """SE4b (the owner's ruling of 28 November 2026, R-O4 (a)): every export route that takes an
+    override asks for `export_override` for it, beside `export` for the export itself. A request
+    that sends a justification or an originator reference is an override attempt, whether or not
+    the item needs one; the person without the right is refused in words and nothing is exported.
+    Called first in the route's own body, so it runs before the gate, the ledger and the audit, and
+    after the case's own level (a person who may not open the case still gets the case's answer).
+
+    The attempt is exactly what the gate reads as given (`bool(...)`, not a stripped value): a
+    field the gate counts as an override is a field this asks the right for. A request with neither
+    is no attempt, and is unchanged for a holder of `export` alone. The refusal keeps
+    `require_right`'s shape (`right_required` naming the right) so the Glass reads it as it reads
+    every other missing right, and adds `message`, which says what happened and what to do."""
+    if not (body.justification or body.originator_reference):
+        return
+    if Right.EXPORT_OVERRIDE in rights_for(principal.roles):
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={
+            "error": "right_required",
+            "right": Right.EXPORT_OVERRIDE.value,
+            "message": "Exporting an item that asks its originator first, with a reason, needs "
+            "the Export override right, which this account does not hold. Nothing was exported. "
+            "Ask an administrator for the right, or export without a justification and an "
+            "originator reference.",
+        },
+    )
+
+
 async def require_rules_place(principal: PrincipalDep) -> Principal:
     """ADR-146 decision 2: Rules and Monitoring's gate, asked by every route of the place beside the
     right its own action takes (`rules_place.py`), checked after that right (whose refusal names
@@ -2961,6 +3001,27 @@ async def _audit_denied(
     )
 
 
+def require_right_recording_refusal(right: Right) -> Any:
+    """`require_right` for a case read whose refusal is recorded too (SE9h): the same check and the
+    same 403, with `_audit_denied`'s row, saying what was needed, written first. It runs before the
+    case is looked for, so the row holds the path's id and says nothing of whether there is such a
+    case."""
+    check = require_right(right)
+
+    async def _dependency(
+        investigation_id: str, principal: PrincipalDep, audit: AuditDep
+    ) -> Principal:
+        try:
+            await check(principal)
+        except HTTPException:
+            await _audit_denied(audit, principal, investigation_id, {"needed": right.value})
+            raise
+        return principal
+
+    _dependency.required_right = right  # type: ignore[attr-defined]
+    return _dependency
+
+
 InvestigationViewerDep = Annotated[Investigation, Depends(_authorized_at(AccessLevel.VIEWER))]
 
 
@@ -3040,7 +3101,8 @@ InvestigationAccessManagerDep = Annotated[
 def _authorized_site_at(level: AccessLevel) -> Callable[..., Awaitable[Site]]:
     """Mirrors `_authorized_at` for the site routes. The case is checked first, at `level`, so a
     Viewer cannot change a site and an account with no level cannot tell a site exists;
-    `SiteStore.get_authorized` then collapses "no such site" and "wrong owning_unit" into the same
+    `SiteStore.get_authorized` then collapses "no such site", "wrong owning_unit" and "marked above
+    the reader's clearance" (ADR-010 Amendment 2) into the same
     `SiteNotFoundError`, and the site must belong to the investigation named in the URL, not just
     to the same org unit — a real site id under a *different* investigation is "not found" here
     too."""
@@ -3362,6 +3424,12 @@ async def _history_step_not_found_handler(
 @app.exception_handler(SiteNotFoundError)
 async def _site_not_found_handler(request: Request, exc: SiteNotFoundError) -> JSONResponse:
     return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"error": "site_not_found"})
+
+
+@app.exception_handler(SiteMarkingRefused)
+async def _site_marking_refused_handler(request: Request, exc: SiteMarkingRefused) -> JSONResponse:
+    """A site plan's marking refused in words, before anything was stored (ADR-010 Amendment 2)."""
+    return JSONResponse(status_code=exc.status, content={"error": exc.code, "detail": exc.message})
 
 
 @app.exception_handler(PatternNotFoundError)
@@ -4333,10 +4401,22 @@ async def create_composite_route(
 
 @app.get("/v1/investigations/{investigation_id}/datasets")
 async def case_datasets_route(
-    investigation: InvestigationViewerDep, principal: PrincipalDep, datasets: DatasetsDep
+    investigation: InvestigationViewerDep,
+    principal: PrincipalDep,
+    datasets: DatasetsDep,
+    audit: AuditDep,
 ) -> list[Dataset]:
-    """The datasets this case reads (ADR-099); none to a caller holding no right (Amendment 11)."""
-    return await datasets.of_case(investigation.id, principal)
+    """The datasets this case reads (ADR-099); none to a caller holding no right (Amendment 11).
+    Audited as `get_investigation` is, naming no dataset and counting none (SE9h)."""
+    reads = await datasets.of_case(investigation.id, principal)
+    await audit.record(
+        principal=principal,
+        action="get_investigation_datasets",
+        investigation_id=investigation.id,
+        resolved_query={},
+        result_cardinality=1,
+    )
+    return reads
 
 
 @app.put(
@@ -4582,24 +4662,35 @@ class AccessView(BaseModel):
 
 @app.get(
     "/v1/investigations/{investigation_id}/access",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right_recording_refusal(Right.SHARE_CASE))],
 )
 async def get_investigation_access(
     investigation: InvestigationViewerDep,
     principal: PrincipalDep,
     investigations: InvestigationsDep,
     principal_names: PrincipalNamesDep,
+    audit: AuditDep,
 ) -> AccessView:
+    """The caller's level, and to an Author who else holds one. Audited as `get_investigation` is,
+    naming no grantee and no level (SE9h); the right's refusal is recorded by its dependency."""
     level = await investigations.effective_level(investigation.id, principal)
-    if level is not AccessLevel.AUTHOR:
-        return AccessView(your_level=level, unit_level=None, grants=None)
-    grants = await investigations.list_grants(investigation.id)
-    return AccessView(
-        your_level=level,
-        unit_level=await investigations.unit_level(investigation.id),
-        grants=grants,
-        names=await principal_names.display_names(grants),
+    view = AccessView(your_level=level, unit_level=None, grants=None)
+    if level is AccessLevel.AUTHOR:
+        grants = await investigations.list_grants(investigation.id)
+        view = AccessView(
+            your_level=level,
+            unit_level=await investigations.unit_level(investigation.id),
+            grants=grants,
+            names=await principal_names.display_names(grants),
+        )
+    await audit.record(
+        principal=principal,
+        action="get_investigation_access",
+        investigation_id=investigation.id,
+        resolved_query={},
+        result_cardinality=1,
     )
+    return view
 
 
 class UnitLevelInput(BaseModel):
@@ -7891,10 +7982,9 @@ async def upload_document_route(
     holder: str | None = Query(default=None),
 ) -> DocumentUploadResult:
     """A file added straight to the case (ADR-094 step 3, spec 09 §7): an image, a video or a text
-    file, kept in the media store as a Document, held by `holder` if one is named. Like every
-    source, it needs a handling marking and a legal basis (spec 09 §2); the marking must be one the
-    uploader could read. Audited with the name, size, marking and legal basis, never the
-    contents."""
+    file, kept as a Document in the media store, held by `holder` if one is named. It needs a
+    marking the uploader could read and a legal basis (spec 09 §2), which the Document keeps
+    (ADR-094 Amendment 2). Audited with the name, size, marking and legal basis, not contents."""
     limit = max_upload_bytes()
     declared = request.headers.get("content-length")
     if declared is not None and declared.isdigit() and int(declared) > limit:
@@ -7919,6 +8009,7 @@ async def upload_document_route(
         handling_code=handling_code,
         originator=principal.org_unit,
         owning_unit=principal.org_unit,
+        legal_basis=legal_basis,
     )
     result = await document_content.upload(
         investigation.id,
@@ -7945,6 +8036,12 @@ async def upload_document_route(
     return result
 
 
+#: A PDF is sent as a download, never shown in a page (the owner, 26 November 2026; GG3b): a browser
+#: would otherwise open it in its own viewer at this origin. The file name is the route's own, never
+#: a title or a name a loader gave.
+PDF_DISPOSITION = 'attachment; filename="document.pdf"'
+
+
 @app.get(
     "/v1/investigations/{investigation_id}/documents/{document_id}/file",
     dependencies=[Depends(require_right(Right.INVESTIGATE))],
@@ -7966,7 +8063,9 @@ async def document_file_route(
         resolved_query={"document_id": document_id},
         result_cardinality=1,
     )
-    return Response(content=data, media_type=content_type)
+    download = content_type == "application/pdf"
+    headers = {"Content-Disposition": PDF_DISPOSITION} if download else None
+    return Response(content=data, media_type=content_type, headers=headers)
 
 
 #: The extensions a picture's name may carry (ADR-105), for the shared name check.
@@ -8958,7 +9057,10 @@ async def submit_export_route(
     propagate to their own handlers above; a raised exception here means nothing was written to
     the ledger and no `ExportResult` — with its required `mark` — was ever constructed
     (`services/api/export.py::submit_export`'s own docstring). `body` carries no `withheld`
-    field at all — `submit_export` obtains it from `working_set` itself, never from the client."""
+    field at all — `submit_export` obtains it from `working_set` itself, never from the client.
+    SE4b: a justification or an originator reference is an override,
+    which asks `export_override`."""
+    refuse_override_without_the_right(principal, body)
     result = await submit_export(
         investigation_id=investigation.id,
         request=body,
@@ -10205,25 +10307,77 @@ class GridRequest(BaseModel):
     cols: int = 10
 
 
+async def _site_upload_marking(
+    marking: str | None,
+    *,
+    request: Request,
+    case_id: str,
+    principal: Principal,
+    scheme: HandlingScheme,
+    boards: Boards,
+) -> str:
+    """The marking a site plan is uploaded with, or the refusal in words (ADR-010 Amendment 2
+    decision 2), asked in this order: a classification of the scheme; within the uploader's
+    clearance; under the deployment's highest; under the case's ceiling, since the grid's cells
+    are written into what the case reads. The clearance is asked first, so each ceiling a refusal
+    names is below a marking the uploader is cleared for."""
+    if marking is None or marking not in scheme.classification:
+        raise SiteMarkingRefused(
+            "not_a_marking",
+            "a site plan needs a marking: choose one of this deployment's classifications",
+            status=422,
+        )
+    if not scheme.clears(principal.clearance, marking):
+        raise SiteMarkingRefused(
+            "above_your_clearance",
+            f"{marking} is above your own clearance, {principal.clearance}",
+        )
+    refuse_above_the_deployment_ceiling(request, marking)
+    ceiling = await boards.ceiling(case_id)
+    if not scheme.clears(ceiling, marking):
+        raise SiteMarkingRefused(
+            "above_the_ceiling",
+            f"{marking} is above this case's ceiling, {ceiling}: no site plan in this case may "
+            f"be marked above {ceiling}",
+        )
+    return marking
+
+
 @app.post(
     "/v1/investigations/{investigation_id}/sites",
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
 )
 async def create_site(
+    request: Request,
     investigation: InvestigationEditorDep,
     principal: PrincipalDep,
     sites: SitesDep,
     audit: AuditDep,
     storage: SiteImageStorageDep,
+    scheme: HandlingSchemeDep,
+    boards: BoardsDep,
     label: Annotated[str, Form()],
     image: Annotated[UploadFile, File()],
+    #: Required. Optional here only so that leaving it out is refused in words (`not_a_marking`).
+    marking: Annotated[str | None, Form()] = None,
 ) -> Site:
     """First `UploadFile` route in the Conduit
     (`services/api/site_images.py`'s own docstring). `image_dimensions`
     raising `UnsupportedImageFormatError` (-> 422, the handler above) is
     what actually validates the upload; nothing here inspects the
-    browser-supplied content-type header, which is never trustworthy."""
+    browser-supplied content-type header, which is never trustworthy.
+
+    The site takes `marking` (ADR-010 Amendment 2), judged before the image or the record is
+    stored."""
+    marked = await _site_upload_marking(
+        marking,
+        request=request,
+        case_id=investigation.id,
+        principal=principal,
+        scheme=scheme,
+        boards=boards,
+    )
     data = await image.read()
     width, height = image_dimensions(data)
     site_id = new_id()
@@ -10235,13 +10389,14 @@ async def create_site(
         image_object_key=object_key_for(site_id),
         image_width_px=width,
         image_height_px=height,
+        marking=marked,
         site_id=site_id,
     )
     await audit.record(
         principal=principal,
         action="create_site",
         investigation_id=investigation.id,
-        resolved_query={"site_id": site.id},
+        resolved_query={"site_id": site.id, "marking": marked},
         result_cardinality=1,
     )
     return site
@@ -10309,6 +10464,7 @@ async def set_site_grid(
     ontology: OntologyDep,
     analytics: AnalyticsDep,
     audit: AuditDep,
+    scheme: HandlingSchemeDep,
     body: GridRequest,
 ) -> Site:
     """Runs the site-grid connector + the existing recipe engine
@@ -10334,6 +10490,7 @@ async def set_site_grid(
       phase keeps finding, and it would fail silently: the `Location` would carry one ref and the
       geometry partition another, with nothing to notice.
     - **Handling is read off the recipe's own `defaults`**, not restated, for the same reason.
+      The owning unit and originator in them are the site's, set for this draw (SE9k).
     - **Version 1, deliberately.** The partition is versioned as a whole for gazetteer refreshes
       (`GeometryRecord`'s docstring), and nothing in this product has ever written to it — this
       route is its first writer, so there is no other version to be consistent with. What a
@@ -10348,7 +10505,13 @@ async def set_site_grid(
     **Round 13cf, owner rulings R9 and R10:** a cell is now a `POLYGON` whose ref its `Location`
     carries, and the route geocodes the investigation's incidents into the cells it draws. The
     comments below have the detail, and `08_ACCEPTANCE_SCENARIOS.md`'s A1 note has the contract.
-    The paragraphs above describe the point-shaped cells of 13cde and are kept as history."""
+    The paragraphs above describe the point-shaped cells of 13cde and are kept as history.
+
+    **The plan's marking (ADR-010 Amendment 2).** The grid is the plan again, so each cell and its
+    polygon are marked at the higher of the site's marking and the recipe's own: the run's own
+    defaults carry it, so no cell is written lower and raised. A cell above the recipe's own has a
+    polygon ref of its site's alone, and only an incident marked at or above the cells is
+    geocoded."""
     if site.control_points is None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -10374,6 +10537,21 @@ async def set_site_grid(
         )
     )
     recipe = load_recipe(_SITE_GRID_RECIPE_PATH)
+    # SE9k: this draw's own defaults name the site's unit, as owning unit and originator, in place
+    # of the file's. The engine marks the cells from them and `cell_handling` below the polygons,
+    # so neither is written under another unit. A cell or polygon already stored is not rewritten
+    # (`03_CONDUIT_MIDDLEWARE.md`, the sites routes).
+    unit_of_site = {"originator": updated.owning_unit, "owning_unit": updated.owning_unit}
+    defaults = recipe.defaults.model_copy(
+        update={"handling": {**recipe.defaults.handling, **unit_of_site}}
+    )
+    recipe = recipe.model_copy(update={"defaults": defaults})
+    recipe_marking = str(recipe.defaults.handling["classification"])
+    cells_marked = cell_marking(updated, recipe_marking, scheme)
+    marked_handling = {**recipe.defaults.handling, "classification": cells_marked}
+    recipe = recipe.model_copy(
+        update={"defaults": recipe.defaults.model_copy(update={"handling": marked_handling})}
+    )
     tx = await graph.begin_transaction()
     try:
         report, _events = await run_recipe(
@@ -10417,8 +10595,15 @@ async def set_site_grid(
             )
             for i in range(0, 8, 2)
         ]
+        # A marked site's ref is its own (decision 5). The recipe wrote the shared one on its
+        # new `Location`s, at this same marking, and the move below gives each this one.
+        geometry_ref = (
+            to_polygon_ref(raw, source_crs=source_crs)
+            if cells_marked == recipe_marking
+            else site_polygon_ref(raw, source_crs=source_crs, site_id=updated.id)
+        )
         polygon_by_site_ref[row["site_ref"]] = GeometryRecord(
-            geometry_ref=to_polygon_ref(raw, source_crs=source_crs),
+            geometry_ref=geometry_ref,
             version=_SITE_GRID_GEOMETRY_VERSION,
             kind=GeometryKind.POLYGON,
             source_crs=source_crs,
@@ -10486,10 +10671,14 @@ async def set_site_grid(
     # cell `Location` (the graph half). "Changed" is what keeps a redraw from adding a second
     # occurrence to every edge, since `upsert_edges` sums occurrences on a same-pair write.
     # Incidents arriving after the draw are geocoded by the next redraw, not on ingest (R10).
+    # An incident marked below the cells is not placed (ADR-010 Amendment 2 decision 6):
+    # `site_cell` is read at the incident's marking, so on a lower one it would give a hidden
+    # cell's id. The answer says nothing of how many that was.
     geocoded = await analytics.geocode_events(
         GeocodeRequest(
             filter=EventFilter(investigation_scope=updated.investigation_id),
             cells={ref: node_id for ref, node_id in cell_node_by_ref.items()},
+            at_least=cells_marked,
         ),
         principal,
     )
@@ -11887,9 +12076,7 @@ async def admin_delete_removed_case_layer(
     unit alone (the owner's ruling of 9 November 2026; ADR-143 Amendment 5): a destructive write
     with no undo. Another unit's administrator, or one with no unit, is answered as for a dataset
     that does not exist, before anything is read (fails closed)."""
-    dataset = await _admin_dataset_of(datasets, dataset_id)
-    if principal.org_unit is None or dataset.owning_unit != principal.org_unit:
-        raise UnknownDatasetEgressError(dataset_id)
+    await _admin_dataset_of_own_unit(datasets, dataset_id, principal)
     return await _delete_layer(dataset_id, investigation_id, principal, datasets, investigations,
                                graph, promotions, audit)  # fmt: skip
 
@@ -20416,7 +20603,9 @@ async def export_pack_route(
 ) -> PackExport:
     """The newest live publication through the export gate (ADR-113 decision 6, ADR-045/047): the
     approved manifest, from which the Glass renders the PDF. Editor and `export`, as every
-    export."""
+    export. SE4b: an override (a justification or an originator reference) asks `export_override`
+    as well."""
+    refuse_override_without_the_right(principal, body)
     pack = await _pack_or_404(packs, investigation.id, pack_id)
     found = await packs.readable_version(pack.id, principal, scheme)
     if found is None:
@@ -21425,6 +21614,7 @@ async def set_dataset_egress_route(
     """ADR-136 decision 2: an administrator sets where a dataset's material may go — `none`,
     `contracted` or `any` — and each change is audited: who (the principal), when (the audit row's
     own time), and from what to what."""
+    await _admin_dataset_of_own_unit(datasets, dataset_id, principal)  # SE4c: before anything
     before, changed = await datasets.set_egress(dataset_id, body.egress)
     await audit.record(
         principal=principal,
@@ -21449,7 +21639,8 @@ async def set_dataset_promotion_policy_route(
     """ADR-145 decision 8: *Author promotes* or *Second person reviews*, set by an administrator
     and audited (who, when, from what to what). The promotion enforces it (L3.4). A composite
     holds no drawn items of its own, so it has none: 409 `composite_read_only`."""
-    if (await _admin_dataset_of(datasets, dataset_id)).kind == "composite":
+    # The unit is asked before the composite's 409, which would tell that the dataset exists.
+    if (await _admin_dataset_of_own_unit(datasets, dataset_id, principal)).kind == "composite":
         raise LayerActionRefused(
             409, "composite_read_only",
             "A composite holds none of its members' data, so nothing is promoted into it: set "
@@ -21473,6 +21664,19 @@ async def _admin_dataset_of(datasets: DatasetStore, dataset_id: str) -> Dataset:
     if found is None or found.kind == "analyst_layer":
         raise UnknownDatasetEgressError(dataset_id)
     return found
+
+
+async def _admin_dataset_of_own_unit(
+    datasets: DatasetStore, dataset_id: str, principal: Principal
+) -> Dataset:
+    """`_admin_dataset_of`, for an administrator of the dataset's own unit alone (the owner's ruling
+    (a) of 9 November 2026, ADR-143 Amendment 5, and SE4c). A dataset of another unit, or any
+    dataset for an administrator with no unit, is answered exactly as for no dataset (the same 404),
+    so its existence is not told (rule 3); the caller reads and changes nothing before this."""
+    dataset = await _admin_dataset_of(datasets, dataset_id)
+    if principal.org_unit is None or dataset.owning_unit != principal.org_unit:
+        raise UnknownDatasetEgressError(dataset_id)
+    return dataset
 
 
 async def _promotion_recipients(
@@ -21555,12 +21759,15 @@ def approver_ids(
 async def admin_dataset_authors_route(
     dataset_id: str,
     request: Request,
+    principal: PrincipalDep,
     datasets: DatasetsDep,
     investigations: InvestigationsDep,
 ) -> AdminDatasetAuthors:
     """ADR-145 Amendment 4 decision 3: a dataset's Authors, its home case's Authors, by account and
-    name, each marked when they may approve a promotion. Nothing of the home case's contents."""
-    await _admin_dataset_of(datasets, dataset_id)
+    name, each marked when they may approve a promotion. Nothing of the home case's contents. Only
+    for an administrator of the dataset's own unit; another unit's dataset is "no such dataset"
+    (SE4c round 2, rule 3), and nothing is read before that."""
+    await _admin_dataset_of_own_unit(datasets, dataset_id, principal)
     home = await datasets.home_case_of(dataset_id)
     if home is None:
         return AdminDatasetAuthors(dataset_id=dataset_id, has_home_case=False)
@@ -21602,7 +21809,8 @@ async def change_dataset_owners_route(
     service account), audited. The named people become the home case's Authors and
     every other Author's grant ends. A dataset not yet live has no home case, so its owners are
     named at its first *Make live*, not here."""
-    await _admin_dataset_of(datasets, dataset_id)
+    # The unit is asked before the not-yet-live 409, which would tell that the dataset exists.
+    await _admin_dataset_of_own_unit(datasets, dataset_id, principal)
     home = await datasets.home_case_of(dataset_id)
     if home is None:
         raise OwnerNeeded(
@@ -21622,7 +21830,9 @@ async def change_dataset_owners_route(
 
     # One transaction: the grants, their history and the audit entry commit or fail together.
     await investigations.replace_authors(home.investigation_id, owners, by=principal, audit=audited)
-    return await admin_dataset_authors_route(dataset_id, request, datasets, investigations)
+    return await admin_dataset_authors_route(
+        dataset_id, request, principal, datasets, investigations
+    )
 
 
 async def _linked_cases(
@@ -21687,7 +21897,7 @@ async def admin_dataset_cases_route(
     every case, member or not, its name, state and layer's counts, and never the layer's contents:
     no item, label or property (`test_admin_dataset_cases.py`). Audited, since it reads across
     cases."""
-    dataset = await _admin_dataset_of(datasets, dataset_id)
+    dataset = await _admin_dataset_of_own_unit(datasets, dataset_id, principal)
     cases = await _linked_cases(dataset, datasets, investigations, graph, principal)
     await audit.record(
         principal=principal,
@@ -21754,12 +21964,10 @@ async def layer_action_dry_run_route(
     if action not in get_args(LayerAction):
         raise HTTPException(status_code=404, detail={"error": "no_such_action"})
     action = cast(LayerAction, action)
-    dataset = await _admin_dataset_of(datasets, dataset_id)
     # The owner's ruling (a) of 9 November 2026 (ADR-143 Amendment 5), as Admin's Delete: another
     # unit's administrator, or one with none, is answered as for no dataset before anything is
     # read.
-    if principal.org_unit is None or dataset.owning_unit != principal.org_unit:
-        raise UnknownDatasetEgressError(dataset_id)
+    dataset = await _admin_dataset_of_own_unit(datasets, dataset_id, principal)
     row = next(
         (c for c in await _linked_cases(dataset, datasets, investigations, graph, principal,
                                         only=investigation_id)

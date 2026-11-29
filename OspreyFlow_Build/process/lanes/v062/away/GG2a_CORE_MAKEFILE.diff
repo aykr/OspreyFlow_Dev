@@ -1,0 +1,18 @@
+# GG2a (away round, 25 November 2026): the budget page's perf spec gets its own target, as the brief's checks say
+# ("the new perf spec (run by its own target)"). OspreyFlow_Core/Makefile is not this round's to edit; the owner or the
+# conductor applies this with `git apply` from the repository root. Also add `pages-perf` to the file's .PHONY line.
+--- a/OspreyFlow_Core/Makefile
++++ b/OspreyFlow_Core/Makefile
+@@ -139,6 +139,12 @@
+ glass-perf:
+ 	npm run test:perf --workspace apps/workspace
+ 
++# ADR-152 I12 (slice GG2a): the budget page, Sigma 4 in the page service, against the same CI gate as
++# `glass-perf` (`apps/pages/test/perf/graph.spec.ts`; the owner's ruling 2(a) of 25 November 2026). Its own
++# target; shown red on a never-matching readiness selector, a planted first-frame wait and a planted stall.
++pages-perf:
++	npm run test:perf --workspace apps/pages
++
+ # `spec/02_GLASS_FRONTEND.md` §6's contrast floor, as a CI gate, both
+ # themes (`apps/workspace/a11y/a11y.spec.ts`).
+ glass-a11y:

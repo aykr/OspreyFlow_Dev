@@ -6,7 +6,8 @@
 // shown afterwards, which is read back from the server this spec plays.
 import { expect, test, type Page } from "@playwright/test";
 
-import { CASE_BRIEF_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { CASE_BRIEF_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 type Attachment = { kind: string; id: string; title: string };
 type Requirement = { id: string; text: string; status: "open" | "answered"; answered_at: string | null; attachments: Attachment[] };
@@ -86,6 +87,7 @@ const requirement = (id: string, text: string, over: Partial<Requirement> = {}):
 test("the Author sets the priority requirement with Ctrl+Enter and focus returns to its button", async ({ page }) => {
   const { sent } = await serve(page);
   const section = page.getByRole("region", { name: "Brief" });
+  await expect(section.getByRole("button", { name: "Edit the priority requirement" })).toBeVisible();
   await section.getByRole("button", { name: "Edit the priority requirement" }).focus();
   await page.keyboard.press("Enter");
   await expect(section.getByRole("textbox", { name: "Priority information requirement" })).toBeFocused();
@@ -100,6 +102,7 @@ test("the Author sets the priority requirement with Ctrl+Enter and focus returns
 test("the Author adds a requirement by keyboard, with Ctrl+Enter and with the Add button", async ({ page }) => {
   const { sent } = await serve(page);
   const section = page.getByRole("region", { name: "Brief" });
+  await expect(section.getByRole("button", { name: "Add a requirement" })).toBeVisible();
   await section.getByRole("button", { name: "Add a requirement" }).focus();
   await page.keyboard.press("Enter");
   await expect(section.getByRole("textbox", { name: "New information requirement" })).toBeFocused();
@@ -124,6 +127,7 @@ test("the Author adds a requirement by keyboard, with Ctrl+Enter and with the Ad
 test("the Author edits a requirement by keyboard, and Escape cancels and returns focus to Edit", async ({ page }) => {
   const { sent } = await serve(page, { requirements: [requirement("r1", "Draft requirement")] });
   const section = page.getByRole("region", { name: "Brief" });
+  await expect(section.getByRole("button", { name: "Edit requirement 1" })).toBeVisible();
   await section.getByRole("button", { name: "Edit requirement 1" }).focus();
   await page.keyboard.press("Enter");
   const box = section.getByRole("textbox", { name: "Requirement 1" });
@@ -149,6 +153,7 @@ test("the Author edits a requirement by keyboard, and Escape cancels and returns
 test("the Author marks a requirement answered and reopens it by keyboard", async ({ page }) => {
   const { sent } = await serve(page, { requirements: [requirement("r1", "Who?")] });
   const section = page.getByRole("region", { name: "Brief" });
+  await expect(section.getByRole("button", { name: "Mark requirement 1 answered" })).toBeVisible();
   await section.getByRole("button", { name: "Mark requirement 1 answered" }).focus();
   await page.keyboard.press("Enter");
   await expect(section.getByText("Answered", { exact: true })).toBeVisible();
@@ -164,6 +169,7 @@ test("the Author marks a requirement answered and reopens it by keyboard", async
 test("the Author attaches a saved trend by keyboard, and then opens and detaches it", async ({ page }) => {
   const { sent } = await serve(page, { requirements: [requirement("r1", "Where and when?")] });
   const section = page.getByRole("region", { name: "Brief" });
+  await expect(section.getByRole("button", { name: "Attach to requirement 1" })).toBeVisible();
   await section.getByRole("button", { name: "Attach to requirement 1" }).focus();
   await page.keyboard.press("Enter");
   const kind = section.getByRole("combobox", { name: "Kind of attachment" });
@@ -199,6 +205,7 @@ test("the Author attaches a saved trend by keyboard, and then opens and detaches
 test("the Author removes a requirement only after confirming, by keyboard", async ({ page }) => {
   const { sent } = await serve(page, { requirements: [requirement("r1", "To keep"), requirement("r2", "To remove")] });
   const section = page.getByRole("region", { name: "Brief" });
+  await expect(section.getByRole("button", { name: "Remove requirement 2" })).toBeVisible();
   await section.getByRole("button", { name: "Remove requirement 2" }).focus();
   await page.keyboard.press("Enter");
   // Keep leaves it, and focus returns to Remove.

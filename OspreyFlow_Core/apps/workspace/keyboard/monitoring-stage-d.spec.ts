@@ -6,7 +6,8 @@
 // action proves its effect reached the server. The data is synthetic (rule 9).
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { MONITORING_STAGE_D_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { MONITORING_STAGE_D_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 const REGISTRY = "MONITORING_STAGE_D_ACTIONS";
 
@@ -110,6 +111,7 @@ async function serve(page: Page, alerts: Record<string, unknown>[] = []): Promis
 }
 
 async function press(page: Page, target: Locator) {
+  await expect(target).toBeVisible();
   await target.focus();
   await page.keyboard.press("Enter");
 }

@@ -1,0 +1,120 @@
+diff --git a/OspreyFlow_Build/spec/01_DOMAIN_MODEL.md b/OspreyFlow_Build/spec/01_DOMAIN_MODEL.md
+index a999875..00414b5 100644
+--- a/OspreyFlow_Build/spec/01_DOMAIN_MODEL.md
++++ b/OspreyFlow_Build/spec/01_DOMAIN_MODEL.md
+@@ -556,6 +556,24 @@ none), the earlier review date, a legal basis once given; its owning unit and or
+ first write's. Lowering it is an analyst's explicit change to that element, never a merge
+ (`tests/ontology/test_merge_handling.py`; the conformance suite's ADR-102 section).
+ 
++**A Document keeps the legal basis it was uploaded under (ADR-094 Amendment 2).** A file added to a
++case, and an entity's own picture, write the upload's legal basis to the Document's
++`handling.legal_basis`, exactly as sent.
++
++- **Never changed after upload.** No route sets, edits or removes it, and a later revision of the
++  Document carries it. The same file uploaded again is the same Document: it keeps the basis it
++  holds (ADR-102's merge), and the later upload's own basis is on its audit entry alone.
++- **Who may read it.** It is sent only as part of the Document, so only to a reader the adapter
++  returns the Document to (rule 3). As with sources (ADR-130 Amendment 2), it is said only where
++  every dataset of the element is one the reader's case reads. Otherwise `handling.legal_basis` is
++  null and `provenance.sources_withheld` is set.
++- **The Document alone.** Nothing else takes it from the Document: no link, no finding, nothing
++  accepted or marked from the Document, and no marking combined from several elements.
++- **A Document without one** reads as null: it holds none. That does not say that none was given
++  (an upload made before this has it on its audit entry). Nothing is backfilled. Such a Document
++  takes one only from a later write of the same Document that carries one, such as its file
++  uploaded again.
++
+ ### 2.2a Datasets (ADR-099)
+ 
+ Every node and link carries `datasets`, the bodies of data that wrote it (the Enron corpus, Fixture
+diff --git a/OspreyFlow_Build/spec/03_CONDUIT_MIDDLEWARE.md b/OspreyFlow_Build/spec/03_CONDUIT_MIDDLEWARE.md
+index 4a092c5..9149d90 100644
+--- a/OspreyFlow_Build/spec/03_CONDUIT_MIDDLEWARE.md
++++ b/OspreyFlow_Build/spec/03_CONDUIT_MIDDLEWARE.md
+@@ -535,9 +535,9 @@ POST   /v1/analytics/first-seen         when each node and link first appears in
+ GET    /v1/investigations/{investigation_id}/links/{edge_id}/events   the events behind one link (the emails between two addresses), newest first, paged, Viewer (ADR-089)
+ POST   /v1/investigations/{investigation_id}/links/{edge_id}/events/documents   the emails on the link inside a window written as Documents and put on the canvas, or limit_exceeded, or not_documents (422) when no event carries text, Editor (ADR-092)
+ GET    /v1/investigations/{investigation_id}/documents/{document_id}/reader   a Document's full text with its accepted entities marked, for the full-screen reader, Viewer (ADR-092)
+-POST   /v1/investigations/{investigation_id}/documents   a file (image, video, text) added to the case as a Document, held by a node if one is named, with a marking and a legal basis; a marking above the deployment's highest is refused before the body is read, 422 `above_the_deployments_highest_marking` (ADR-148 decision 10), Editor (ADR-094)
++POST   /v1/investigations/{investigation_id}/documents   a file (image, video, text) added to the case as a Document, held by a node if one is named, with a marking and a legal basis, which the Document stores and keeps; the answer gives the stored one only as the uploader's own read of the Document would, else none (ADR-094 Amendment 2); a marking above the deployment's highest is refused before the body is read, 422 `above_the_deployments_highest_marking` (ADR-148 decision 10), Editor (ADR-094)
+ GET    /v1/investigations/{investigation_id}/documents/{document_id}/file   a held Document's file (image, video, kept text) from the media store, Viewer (ADR-094)
+-PUT    /v1/investigations/{investigation_id}/nodes/{node_id}/picture        one entity's own picture, an image Document that DEPICTS it, replacing the one seen before (kept); marking and legal basis required; a marking above the deployment's highest refused before the body is read, 422 `above_the_deployments_highest_marking` (ADR-148 decision 10); 409 `composite_read_only` in a case reading a composite ("do this in a case that reads that dataset"), nothing written (ADR-099 Amendment 15), before any file is stored, Editor (ADR-105)
++PUT    /v1/investigations/{investigation_id}/nodes/{node_id}/picture        one entity's own picture, an image Document that DEPICTS it, replacing the one seen before (kept); marking and legal basis required, the basis stored and kept on the image Document, not on the `DEPICTS` link, and answered as the documents route answers it (ADR-094 Amendment 2); a marking above the deployment's highest refused before the body is read, 422 `above_the_deployments_highest_marking` (ADR-148 decision 10); 409 `composite_read_only` in a case reading a composite ("do this in a case that reads that dataset"), nothing written (ADR-099 Amendment 15), before any file is stored, Editor (ADR-105)
+ DELETE /v1/investigations/{investigation_id}/nodes/{node_id}/picture        back to its type's picture; its own is kept, no longer shown; 409 `composite_read_only` in a case reading a composite ("do this in a case that reads that dataset"), nothing written (ADR-099 Amendment 15), Editor (ADR-105)
+ GET    /v1/investigations/{investigation_id}/nodes/{node_id}/picture        the entity's picture's file, to someone who may see it; one they may not answers as none, Viewer (ADR-105)
+ POST   /v1/investigations/{investigation_id}/pictures                       which of these entities have a picture of their own the caller may see, Viewer (ADR-105)
+diff --git a/OspreyFlow_Build/spec/06_DECISIONS.md b/OspreyFlow_Build/spec/06_DECISIONS.md
+index 42fddd9..f8871e1 100644
+--- a/OspreyFlow_Build/spec/06_DECISIONS.md
++++ b/OspreyFlow_Build/spec/06_DECISIONS.md
+@@ -42120,3 +42120,55 @@ Tests that would fail (rule 12; each shown red against a planted fault in the sh
+ allowlist); the fonts test applied to the theme folder's list (a face not in either list); the default build's output holds no GDS Transport
+ file and no GOV.UK token or font once the move has landed, and holds them when the identity is on; the re-recorded baseline differs from the old only
+ in GOV.UK files; and a deployment with the GOV.UK brand and the switch off refuses to start.
++
++### ADR-094, Amendment 2 (27 November 2026) — a Document keeps the legal basis it was uploaded under
++
++Status: ordered by the owner (27 November 2026, GG3e question 5b: a Conduit part that stores it, its amendment first as a diff);
++accepted when the owner approves this text. Built by SE9i's second round.
++
++Context. `POST /v1/investigations/{id}/documents` and `PUT /v1/investigations/{id}/nodes/{node_id}/picture` require `legal_basis` and
++record it on their audit entries (`upload_document`, `set_entity_picture`) and nowhere else. `Handling.legal_basis`, "the processing
++basis recorded at ingestion" (`01_DOMAIN_MODEL.md` §2.2), is written by neither. A Document is content-addressed, so the same bytes
++uploaded in two cases are one Document, in the datasets of both writes.
++
++Decision.
++
++1. **What is stored.** Both uploads, and the seed's picture, which takes the same core (ADR-127 Amendment 23), write the legal basis to
++   the Document's `handling.legal_basis`, exactly as sent, in the write that makes the Document. It is not a Document property: a
++   property takes the latest write's value, a recipe could bind it and search would read it. No new field, no ontology change.
++2. **It is never changed after upload.** No route sets, edits or removes it, and a later revision of the Document carries it. The same
++   file uploaded again keeps the basis the Document holds (ADR-102's "a legal basis once given"). The later upload's basis is on its
++   own audit entry alone, and the upload is not refused: a refusal would tell the uploader the file was already held. The upload's own
++   answer, its live delta and the case's working set carry what the uploader's own read of the stored Document would carry, never a
++   basis the store does not hold. Where the uploader cannot read the stored Document, they carry none.
++3. **Who may read it (rule 3).** It is sent only in the Document's own `handling`, by the routes that already send the Document: no new
++   route, and no new field in any other answer. The adapter's access filter therefore decides who receives it. In addition, as with
++   sources (ADR-130 Amendment 2), it is said only where every dataset of the element is one the reader's case reads; otherwise
++   `handling.legal_basis` is null and `provenance.sources_withheld` is set. The rule is applied where sources are withheld
++   (`ontology.handling.withhold_sources`: the adapter's element mapping and the working set's projection), to any element's
++   `handling.legal_basis`, and a read that is written back (`sources_in_full`) keeps it. The reason: the basis is free text that may
++   name an authority, and one file uploaded in cases that read different datasets is one Document in both. A case that reads only one
++   of them is then told neither the sources nor the basis. It stays stored. It is not indexed, searched or counted.
++4. **The Document alone.** Nothing else takes it from the Document: not the upload's `HOLDS` or `DEPICTS` link; not a stored finding, an
++   entity accepted from one or its `MENTIONED_IN` link; not an entity marked by hand or its link; not a question's proposal. A marking
++   combined from the markings of several elements (an alert's, a drawn match's, a resolution link's) takes none, while a rewrite of the
++   same element keeps its own (ADR-102). A copy would be read under the copy's audience, which can be wider than the Document's, and one
++   basis picked from several would misstate the others. What is read out of a Document names it in its sources, where the basis is
++   read under the Document's own rules. The Extract stage's sentence in `09_INGEST_STUDIO.md` is about a pipeline's marking and is not
++   changed.
++5. **A Document without one** reads as `handling.legal_basis: null`. Where its sources are not withheld, that means the Document holds
++   none. It does not mean none was given: a file or picture uploaded before this has its basis on its audit entry. A Document made
++   by a recipe load or from an email holds what it held before. There is no migration, no backfill from the audit log and no default.
++   Such a Document takes a basis only from a later write of that same Document that carries one (ADR-102's merge), in practice the
++   same file uploaded again. It then takes that upload's, which may differ from an earlier upload's; the earlier audit entry is
++   unchanged.
++6. **What this replaces.** In ADR-127 Amendment 27, "Where the legal basis lives. Only in the audit entry, as on the route, not on the
++   picture's `Handling`" no longer holds: the picture's Document holds it too, and its `DEPICTS` link does not. The audit entries are
++   unchanged. No page is changed.
++
++Tests that would fail (rule 12; `tests/services/api/test_document_legal_basis_stored.py`, shown red first): each upload and the seed's
++picture store the basis as sent on the Document, and none on the `HOLDS` or `DEPICTS` link; a reader whose case reads every dataset
++of the Document is given it, and one whose case does not is given null with `sources_withheld` (rule 4); a reader the Document is
++hidden from gets the same answer as for a missing one; a second upload of the same file leaves the first basis in the store and in the
++answer; a finding, an accepted entity, a hand-marked entity, their links and a combined marking hold none; a later revision of the
++Document keeps it; a Document stored without one reads null; the two audit entries are as before.
+diff --git a/OspreyFlow_Build/spec/09_INGEST_STUDIO.md b/OspreyFlow_Build/spec/09_INGEST_STUDIO.md
+index 624f6ce..4688940 100644
+--- a/OspreyFlow_Build/spec/09_INGEST_STUDIO.md
++++ b/OspreyFlow_Build/spec/09_INGEST_STUDIO.md
+@@ -890,7 +890,9 @@ and text files straight to that case, each a Document in the media store, read a
+ by its kind; the same dialog is reached from the canvas, standing alone (*Add files* under the strip
+ over the canvas) or held by a node (*Add files held by this…* in the menu of a node `HOLDS` allows).
+ Each upload needs a handling marking, offered from the deployment's own scheme and one the uploader
+-could read, and a legal basis, kept in the audit (§2: neither can be answered later). A file of
++could read, and a legal basis, kept on the Document and in the audit (§2: neither can be answered
++later; ADR-094 Amendment 2, `01_DOMAIN_MODEL.md` §2.2, says who may read it and that it never
++changes; nothing read out of the Document takes it). A file of
+ another kind, a holder `HOLDS` does not allow and a holder not in the view are refused before
+ anything is kept. `POST /v1/investigations/{id}/documents`. **Not built from §7's description:** the
+ extraction profile (which POLE classes, confidence floors, audio options) — extraction runs the fast

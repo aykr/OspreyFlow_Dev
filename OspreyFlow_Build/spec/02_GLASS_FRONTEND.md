@@ -6,8 +6,8 @@
 | --- | --- | --- | --- |
 | Framework | React 19 + TypeScript, Vite (React 18 until the owner's dependency upgrade of 19 October 2026), for the React workspace: the default theme's analysis, service and Admin (ADR-152 decision 1) | MIT | Largest pool of maintainers; the requirement is a long-lived platform, not a clever one |
 | Server-rendered pages | The `pages` service (`apps/pages`): Node, Express, Nunjucks, esbuild bundles of plain TypeScript modules, no React; GOV.UK Frontend in the GOV.UK tree only (ADR-152 decisions 1, 2, 6) | MIT, BSD-2-Clause (licences verified at install, `00_ARCHITECTURE.md` §7) | The Ingest Studio in both themes, and every function in the GOV.UK theme; the form a department's developers already work in |
-| Graph data model | graphology | MIT | Typed graph structure, and its algorithm packages give the browser compute tier for free |
-| Graph rendering | **Sigma.js v3** (WebGL) today; **one version in both front ends** under ADR-152: Sigma 4 in the `pages` modules and the React workspace once R4's first step meets the budget, Sigma 3 in both if it does not; no release ships two (ADR-002 Amendment 1, ADR-152 decision 9) | MIT | See ADR-002. Scale ceiling is the binding constraint |
+| Graph data model | graphology (0.26.0 in the budget page, `apps/pages`, pinned exactly: slice GG2a) | MIT | Typed graph structure, and its algorithm packages give the browser compute tier for free |
+| Graph rendering | **Sigma.js v3** (WebGL) today; **one version in both front ends** under ADR-152: Sigma 4 in the `pages` modules and the React workspace once R4's first step meets the budget, Sigma 3 in both if it does not; no release ships two (ADR-002 Amendment 1, ADR-152 decision 9). R4's first step, the budget page (slice GG2a), measures **Sigma 4.0.6**, pinned exactly in `apps/pages` as a development dependency and bundled only into the perf harness's `modules/graph/` (never a production build) | MIT (Sigma 3 and Sigma 4.0.6 alike; both pass `make licence-check`'s code gate, with what Sigma 4 brings: `events`, `graphology-utils`, MIT) | See ADR-002. Scale ceiling is the binding constraint |
 | Map | **MapLibre GL JS** | BSD-3 | Vector tiles, offline tile support, and `@sigma/layer-maplibre` projects the graph onto it |
 | Charts | Apache ECharts | Apache-2.0 | Histograms and timeline density; canvas-rendered, handles the row counts |
 | Tables | TanStack Table (headless) | MIT | Virtualised; styling stays ours |
@@ -2068,6 +2068,13 @@ site with a superimposed grid, and half the finding is "these four yards, adjace
 wing." A platform that only does street-map geocoding cannot do prison, campus, port, airport or
 stadium analysis. Support an uploaded image with two or more control points and a drawn grid,
 and let a `Location` entity be a grid cell.
+
+**A site plan is marked at upload (ADR-010 Amendment 2).** The upload step has a *Marking* choice
+of the deployment's classifications (`GET /v1/handling-scheme`), with none chosen beforehand; the
+image is not sent until one is chosen. The Conduit decides what the uploader may give, and the
+step shows its refusal in words. The choice is reachable and works by keyboard (a case in the
+keyboard suite). Every front end that uploads a site plan does the same. A site the reader is not
+cleared for is shown as a site that does not exist.
 
 **Which tier serves a tier-1/2 local PMTiles source over HTTP — proposed, not settled spec.**
 Neither this section's "Offline tiles"

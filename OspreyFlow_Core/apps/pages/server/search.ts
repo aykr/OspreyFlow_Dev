@@ -1,0 +1,121 @@
+/**
+ * The case's search panel, read-only, a page of the GOV.UK tree (slice GG3a; ADR-152 decisions 1, 3, 4, 5, 6, 7 and 12; ADR-149;
+ * FUNCTIONS row `search`, its first part; scenario SP; the owner's rulings of 26 November 2026):
+ *
+ *   GET  /cases/search?case=<id>                                            the search form, nothing searched yet
+ *   GET  /cases/search?case=<id>&q=<words>[&group=][&dataset=…][&from=][&to=][&page=]   the form and one page of results
+ *
+ * The case is in the query, the form of the cases page's address (`/cases?case=<id>`): a page's path is a plain path (`pages.ts`).
+ * The form is a `GET`, since a search changes nothing: the result can be linked and the back button works. This server half turns one
+ * such request into **exactly one** `POST /v1/investigations/{id}/search` (the Conduit audits every search, so one search is one audit
+ * row), through the same door a script's call takes (`conduit.ts`), as the person, with their bearer and nothing of the browser's. A
+ * `GET` needs no anti-forgery token (I17 covers requests that change state). A first visit, with no `q`, asks the Conduit nothing and
+ * draws the same empty form whatever case is named, so it says nothing of whether the case is there.
+ *
+ * The Conduit authorises the search (rules 3 and 4): this page checks no level or right of its own, filters nothing after the answer
+ * and counts nothing (decision 5). What the page answers:
+ *  - the search refused for the person (a 403 or a 404: no level, another unit, no such case, no right to investigate; any other 4xx
+ *    but a 401 and a 422): a 404 with the page of a path nothing serves, drawn from the same words and template;
+ *  - a `case` that is empty, repeated, a dot segment or holding a slash, or any other field given twice: the same 404, nothing asked;
+ *  - the search refused for what was asked (a 422): the form again, with what was typed kept, and the refusal in an error summary
+ *    (a 422), never as no results;
+ *  - a 401: the Studio's words, to sign in again (a 401);
+ *  - the Conduit failing, not answering, or answering what the strict reader cannot read (`views/searchWords.ts`): the results could
+ *    not be read (a 502), with no table and no part of one (rule 2).
+ *
+ * The panel is marked up as PL8's frame with scripts off: open, in its normal state, with no control, and the hooks PL8's attach
+ * function reads (`packages/glass-shared/src/layout/panelFrameAttach.ts`). No frame is mounted: there is no script here. PL8 has no
+ * `search` panel yet, so what a mounted frame would do with this one is open (scenario SP). The page is the
+ * GOV.UK tree's alone, and GET is the only method it answers. Its id is the `search` row's, whose route stays empty until the function
+ * is whole (suggestions and adding a result to the working set are later slices').
+ */
+import type { Request, Response } from "express";
+
+import { SessionEnded } from "./accessToken.js";
+import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
+import type { Reply } from "./conduit.js";
+import type { ForwardSettings } from "./config.js";
+import type { PageModule } from "./pages.js";
+import { caseHref } from "./views/casesWords.js";
+import { NOT_FOUND } from "./views/notFoundWords.js";
+import { NOTHING_CHOSEN, SEARCH_WORDS, formOf, readResponse, refusalErrors, requestBody, resultsView } from "./views/searchWords.js";
+import type { Chosen, Form, SearchView } from "./views/searchWords.js";
+import { refusalWords } from "./views/studioWords.js";
+
+interface Settings {
+  forward: ForwardSettings | undefined;
+  log: (message: string) => void;
+}
+
+const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
+
+function draw(res: Response, status: number, view: SearchView, form: Form, extra: Record<string, unknown> = {}): void {
+  const title = view.kind === "refused" ? SEARCH_WORDS.errorTitle : SEARCH_WORDS.title;
+  res.status(status).render("search", { title, page: "search", words: SEARCH_WORDS, view, form, caseHref: caseHref(form.caseId), ...extra });
+}
+
+/** One value of the query, given at most once: absent is empty; given twice (or not as text) is `undefined`. */
+function once(value: unknown): string | undefined {
+  if (value === undefined) return "";
+  return typeof value === "string" ? value : undefined;
+}
+
+/** What the address asks for, or `undefined` when it is not an address of this page. */
+function chosenOf(query: Request["query"]): Chosen | undefined {
+  const q = once(query["q"]);
+  const group = once(query["group"]);
+  const from = once(query["from"]);
+  const to = once(query["to"]);
+  const page = once(query["page"]);
+  const dataset: unknown = query["dataset"] ?? [];
+  const datasets: unknown[] = Array.isArray(dataset) ? (dataset as unknown[]) : [dataset];
+  if (q === undefined || group === undefined || from === undefined || to === undefined || page === undefined) return undefined;
+  if (!datasets.every((each): each is string => typeof each === "string")) return undefined;
+  return { q, group, datasets, from, to, page };
+}
+
+async function searchGet(req: Request, res: Response): Promise<void> {
+  const caseId = req.query["case"];
+  // A case named once, as a plain value, as the cases page reads it (`cases.ts`): `.`, `..` and a value holding a slash are refused,
+  // since the Conduit's server decodes `%2F` before its router sees the path, so either could ask another route than this case's.
+  if (typeof caseId !== "string" || caseId === "" || caseId === "." || caseId === ".." || caseId.includes("/")) return notFound(res);
+  const chosen = chosenOf(req.query);
+  if (chosen === undefined) return notFound(res);
+  // No words yet: nothing is searched and nothing is asked.
+  if (req.query["q"] === undefined) return draw(res, 200, { kind: "form" }, formOf(caseId, NOTHING_CHOSEN));
+
+  const kept = (): Form => formOf(caseId, chosen);
+  const unreadable = (status = 502): void => draw(res, status, { kind: "unreadable" }, kept());
+  const settings = req.app.locals["studio"] as Settings;
+  const auth = req.session.auth;
+  if (!auth || !settings.forward) return unreadable(503);
+  let reply: Reply;
+  try {
+    const conduit = await conduitFor(settings.forward, auth, settings.log);
+    // The one search of this request.
+    reply = await conduit({ method: "POST", path: v1("investigations", caseId, "search"), json: requestBody(chosen) });
+  } catch (error) {
+    // The provider would not renew the token and the session is ended: the app answers with the sign-in redirect (`app.ts`).
+    if (error instanceof SessionEnded) throw error;
+    if (!(error instanceof ConduitUnreachable)) settings.log("pages: search: the person's access could not be prepared (502)");
+    return unreadable();
+  }
+
+  if (reply.status === 401) return draw(res, 401, { kind: "ended" }, kept(), { ended: refusalWords(401, undefined, "") });
+  if (reply.status === 422) {
+    const errors = refusalErrors(reply.json);
+    return draw(res, 422, { kind: "refused", errors }, formOf(caseId, chosen, undefined, errors));
+  }
+  if (reply.status >= 400 && reply.status < 500) return notFound(res);
+  const response = reply.status === 200 ? readResponse(reply.json) : undefined;
+  if (response === undefined) return unreadable();
+  draw(res, 200, resultsView(caseId, chosen, response), formOf(caseId, chosen, response));
+}
+
+export const caseSearchPage: PageModule = {
+  id: "search",
+  path: "/cases/search",
+  methods: ["GET"],
+  trees: ["govuk"],
+  handler: searchGet,
+};

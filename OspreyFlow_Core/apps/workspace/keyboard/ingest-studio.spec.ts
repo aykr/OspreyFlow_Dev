@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { INGEST_STUDIO_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { INGEST_STUDIO_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 import { REPORTS_HANDLING_COLUMNS, REPORTS_MAP, buildEntity, buildLink, choose, declareTheMarkingColumns, mapTheReports, meaning, type MapEdge, type MapEntity } from "./reportsMap";
 
 const REGISTRY = "INGEST_STUDIO_ACTIONS";
@@ -34,6 +35,7 @@ async function press(page: Page, name: string, exact = true) {
 }
 
 async function tab(page: Page, name: string) {
+  await expect(page.getByRole("tab", { name })).toBeVisible();
   await page.getByRole("tab", { name }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
@@ -445,6 +447,7 @@ test("a column is bound in the Map editor by choosing it and the binding, then E
  * element and link, the ignored columns. Asserts the saved map is the committed one. */
 async function buildTheReportsMap(page: Page) {
   await page.goto(HARNESS);
+  await expect(page.getByRole("textbox", { name: "Pipeline name" })).toBeVisible();
   await page.getByRole("textbox", { name: "Pipeline name" }).focus();
   await page.keyboard.type("Intelligence reports");
   await press(page, "New pipeline");
@@ -560,6 +563,7 @@ test("the reports pipeline is edited in expert mode by keyboard, and the save ca
 // none of the six bound is refused in words naming the part and its column.
 test("a reports map leaving a declared part of the marking unbound is refused at save, by keyboard", async ({ page }) => {
   await page.goto(HARNESS);
+  await expect(page.getByRole("textbox", { name: "Pipeline name" })).toBeVisible();
   await page.getByRole("textbox", { name: "Pipeline name" }).focus();
   await page.keyboard.type("Intelligence reports");
   await press(page, "New pipeline");

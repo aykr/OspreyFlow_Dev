@@ -347,12 +347,18 @@ class GeocodeRequest(BaseModel):
     Access, as for every read here: an event the principal cannot see is neither geocoded nor
     returned, and a polygon they cannot see covers nothing. An event above the drawing analyst's
     clearance therefore stays ungeocoded until a cleared analyst redraws. That is stated in 08's
-    A1 note rather than hidden."""
+    A1 note rather than hidden.
+
+    `at_least` (ADR-010 Amendment 2) names a classification: only an event marked at or above it
+    is geocoded, asked in the adapter's own query. An event below it is not returned, written or
+    cleared. A site grid asks for its cells' marking, since the value written on an event is read
+    at the event's marking. One the scheme does not define is refused; `None` asks nothing."""
 
     filter: EventFilter
     cells: dict[str, str] = Field(min_length=1)
     property: str = "site_cell"
     version: int | None = Field(default=None, ge=1)
+    at_least: str | None = None
 
 
 class GeocodedEvent(BaseModel):

@@ -2,7 +2,8 @@
 // selection, the search, widening by one degree, a route put on the canvas and its marks cleared.
 import { expect, test, type Page } from "@playwright/test";
 
-import { CONNECTIONS_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { CONNECTIONS_ACTIONS } from "@ospreyflow/glass-shared";
+import { assertAllCovered, registerCovered } from "../../provedActions";
 
 const REGISTRY = "CONNECTIONS_ACTIONS";
 
@@ -81,6 +82,7 @@ async function chooseBySearch(page: Page, end: "From" | "To", typed: string) {
 test("From and To are chosen by search, and Find connections gives the fewest degrees", async ({ page }) => {
   const asked = await serve(page);
   await page.goto("/keyboard/connections-harness.html");
+  await expect(page.getByLabel("Search for From")).toBeVisible();
   await chooseBySearch(page, "From", "Ad");
   await expect(page.getByText("From: Ada")).toBeVisible();
   await chooseBySearch(page, "To", "De");
@@ -106,6 +108,7 @@ test("an end is taken from the node selected on the canvas", async ({ page }) =>
   await serve(page);
   await page.goto("/keyboard/connections-harness.html");
   await page.evaluate((n) => window.__CONNECTIONS__?.select(n as never), node("a", "Ada"));
+  await expect(page.getByRole("button", { name: "Use the selected node as From" })).toBeVisible();
   await tabTo(page, /^Use the selected node as From$/);
   await page.keyboard.press("Enter");
   await expect(page.getByText("From: Ada")).toBeVisible();
@@ -119,6 +122,7 @@ test("an end is taken from the node selected on the canvas", async ({ page }) =>
 test("a route is put on the canvas, its nodes marked by degree, and the marks cleared", async ({ page }) => {
   const asked = await serve(page);
   await page.goto("/keyboard/connections-harness.html");
+  await expect(page.getByLabel("Search for From")).toBeVisible();
   await chooseBySearch(page, "From", "Ad");
   await chooseBySearch(page, "To", "De");
   await tabTo(page, /^Find connections$/);
