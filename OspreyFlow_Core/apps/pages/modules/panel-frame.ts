@@ -1,0 +1,251 @@
+// The panel frame on a page (slice PL8b; ADR-152 decision 3, the one panel pattern; spec/02, "The ten panel actions"; the
+// pattern note `packages/glass-shared/src/PATTERNS.md`). The state, the ten actions and what is kept are the shared store's
+// (`panelFrameStore.ts`); the clicks, the keys and the data attributes are `attachPanelFrame`'s. What is left, and is here:
+//
+//   the controls      the server writes none (with scripts off a page has no control), so they are made here, from the
+//                     markup's words and the tree's classes, before the attach draws on them. *Arrange* is a native
+//                     `details`, which opens and closes with no listener of ours.
+//   what is shown     which of Hide, Show, Full width and Normal width, which of the timeline's two, and which sashes.
+//                     When the control that was just pressed goes, focus goes to the one that undoes it: after the column's
+//                     *Hide* that is *Show*, or *Details* where the closed column is not drawn.
+//   the sizes         put on the frame's elements by `setFrameSize`, the one CSSOM write; the stylesheet does the rest.
+//   a measured height a stacked panel that shares the column has no height of its own, so its sash is told the height it
+//                     has now (`data-from`), which is where a key steps from.
+//   the wheel         a box of the frame that scrolls never moves the page: the workspace's own rule, shared
+//                     (`containInnerScroll.ts`, which says why it is a script and not `overscroll-behavior`).
+//
+// A page with no `[data-panel-frame]` gets nothing: no store is made, so this browser's storage is not even read, and the
+// module may be loaded on every page of a family. It reads and writes this browser's storage only and makes no request.
+import {
+  attachPanelFrame,
+  containInnerScroll,
+  createPanelFrameStore,
+  setFrameSize,
+  shownSize,
+  type PanelFrameRoot,
+  type PanelFrameState,
+  type SidePanelId,
+} from "@ospreyflow/glass-shared";
+
+const ROOT = "[data-panel-frames]";
+const SIDE = '[data-panel-frame="side"]';
+const TIMELINE = '[data-panel-frame="timeline"]';
+const STACKED_SASH = ':scope > [data-sash="panel-height"]';
+
+/** A control that goes when it is pressed, and the one that takes its place. */
+const COUNTERPART: Record<string, string> = {
+  "hide-side-panel": "show-side-panel",
+  "show-side-panel": "hide-side-panel",
+  "open-side-panel-full-width": "return-side-panel-to-normal-width",
+  "return-side-panel-to-normal-width": "open-side-panel-full-width",
+  "hide-timeline": "show-timeline",
+  "show-timeline": "hide-timeline",
+};
+
+const find = (within: Element, selector: string): HTMLElement | null => within.querySelector<HTMLElement>(selector);
+/** Whether the page draws a control now. One in a box the stylesheet does not draw takes no focus. */
+const drawn = (control: HTMLElement | null): boolean => (control?.getClientRects().length ?? 0) > 0;
+const slotsOf = (side: Element): HTMLElement[] => Array.from(side.querySelectorAll<HTMLElement>(":scope > [data-panel-slot]"));
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, attributes: Record<string, string>, text = ""): HTMLElementTagNameMap[K] {
+  const made = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) made.setAttribute(name, value);
+  made.textContent = text;
+  return made;
+}
+
+/** A button: it shows `words`' `data-label-<key>` and is called by its `data-name-<key>`. */
+function button(root: Element, words: Element, key: string, attributes: Record<string, string>): HTMLButtonElement {
+  const label = words.getAttribute(`data-label-${key}`) ?? "";
+  const name = words.getAttribute(`data-name-${key}`) ?? label;
+  const classes = root.getAttribute("data-button-class") ?? "";
+  return element("button", { type: "button", class: classes, ...(name === label ? {} : { "aria-label": name }), ...attributes }, label);
+}
+
+/** A sash: a separator the keyboard reaches. `attachPanelFrame` draws its value and its limits, and takes its keys. */
+function sash(words: Element, axis: string, orientation: "vertical" | "horizontal", attributes: Record<string, string> = {}): HTMLElement {
+  return element("div", {
+    role: "separator",
+    tabindex: "0",
+    class: "panel-frames__sash",
+    "aria-orientation": orientation,
+    "aria-label": words.getAttribute("data-name-resize") ?? "",
+    "data-action": "resize",
+    "data-sash": axis,
+    ...attributes,
+  });
+}
+
+function chevron(): SVGElement {
+  const SVG = "http://www.w3.org/2000/svg";
+  const mark = document.createElementNS(SVG, "svg");
+  for (const [name, value] of Object.entries({ class: "side-panel-header__chevron", width: "10", height: "10", viewBox: "0 0 10 10", "aria-hidden": "true" })) {
+    mark.setAttribute(name, value);
+  }
+  const path = document.createElementNS(SVG, "path");
+  for (const [name, value] of Object.entries({ d: "M3 2l4 3-4 3", fill: "none", stroke: "currentColor", "stroke-width": "1.5" })) {
+    path.setAttribute(name, value);
+  }
+  mark.append(path);
+  return mark;
+}
+
+/** One panel's header: its name folds it, *Arrange* holds *Move up* and *Move down*, and its sash stands below it. */
+function addPanelControls(root: Element, slot: HTMLElement): void {
+  const id = slot.getAttribute("data-panel-slot") ?? "";
+  const header = find(slot, ":scope > [data-panel-header]");
+  if (!header) return;
+  const title = find(header, "h2");
+  const body = find(slot, ":scope > [data-panel-body]");
+  if (title) {
+    const fold = element(
+      "button",
+      { type: "button", class: root.getAttribute("data-fold-class") ?? "", "data-action": "toggle-fold", "data-panel": id, "aria-controls": body?.id ?? "" },
+      title.textContent?.trim() ?? "",
+    );
+    fold.prepend(chevron());
+    title.replaceChildren(fold);
+  }
+  const label = header.getAttribute("data-label-arrange") ?? "";
+  const menu = element("details", { class: "panel-frames__arrange" });
+  const summary = element(
+    "summary",
+    { class: root.getAttribute("data-button-class") ?? "", "aria-label": header.getAttribute("data-name-arrange") ?? label },
+    label,
+  );
+  const moves = element("div", { class: "panel-frames__moves" });
+  moves.append(
+    button(root, header, "up", { "data-action": "move-side-panel-up", "data-panel": id }),
+    button(root, header, "down", { "data-action": "move-side-panel-down", "data-panel": id }),
+  );
+  menu.append(summary, moves);
+  header.append(menu);
+  slot.append(sash(header, "panel-height", "horizontal", { "data-panel": id }));
+}
+
+function addControls(root: Element): void {
+  const side = find(root, SIDE);
+  if (side) {
+    const controls = find(side, '[data-panel-controls="side"]');
+    controls?.append(
+      button(root, side, "full", { "data-action": "open-side-panel-full-width" }),
+      button(root, side, "normal", { "data-action": "return-side-panel-to-normal-width" }),
+      button(root, side, "hide", { "data-action": "hide-side-panel", "aria-expanded": "true" }),
+      button(root, side, "show", { "data-action": "show-side-panel", "aria-expanded": "false" }),
+    );
+    for (const slot of slotsOf(side)) addPanelControls(root, slot);
+    // On the column's left edge, and before its buttons in the tab order.
+    side.prepend(sash(side, "side-width", "vertical"));
+  }
+  const timeline = find(root, TIMELINE);
+  if (timeline) {
+    const body = find(timeline, "[data-panel-timeline-body]");
+    const named = { "aria-controls": body?.id ?? "" };
+    find(timeline, '[data-panel-controls="timeline"]')?.prepend(
+      button(root, timeline, "hide", { "data-action": "hide-timeline", "aria-expanded": "true", ...named }),
+      button(root, timeline, "show", { "data-action": "show-timeline", "aria-expanded": "false", ...named }),
+    );
+    timeline.prepend(sash(timeline, "timeline-height", "horizontal"));
+  }
+  const details = find(root, '[data-panel-controls="details"]');
+  details?.append(button(root, details, "details", { "data-action": "toggle-details" }));
+}
+
+function shows(within: Element, action: string, shown: boolean): void {
+  const control = find(within, `[data-action="${action}"]`);
+  if (control) control.hidden = !shown;
+}
+
+/** Tells a stacked panel's sash the height its panel has now: what a key steps from while the panel has none of its own. */
+function measure(slot: HTMLElement, state: PanelFrameState): void {
+  const handle = find(slot, STACKED_SASH);
+  const height = Math.round(slot.getBoundingClientRect().height);
+  if (!handle || handle.hidden || height <= 0) return;
+  handle.setAttribute("data-from", String(height));
+  const panel = handle.getAttribute("data-panel") as SidePanelId;
+  const now = shownSize(state, "panel-height", { panel, from: height });
+  if (now !== undefined) handle.setAttribute("aria-valuenow", String(Math.round(now)));
+}
+
+function drawSide(root: Element, side: HTMLElement, state: PanelFrameState): void {
+  const mode = state.sideMode;
+  shows(side, "open-side-panel-full-width", mode === "normal");
+  shows(side, "return-side-panel-to-normal-width", mode === "full");
+  shows(side, "hide-side-panel", mode !== "collapsed");
+  shows(side, "show-side-panel", mode === "collapsed");
+  const edge = find(side, ':scope > [data-sash="side-width"]');
+  if (edge) edge.hidden = mode !== "normal";
+  // At the full width the column lies over the whole work area: what is under it takes no focus (WCAG 2.4.11).
+  find(root, ".panel-frames__main")?.toggleAttribute("inert", mode === "full");
+  // The attach has just written the width to draw, held to the window's limit.
+  setFrameSize(side, "side-width", Number(side.getAttribute("data-side-width")));
+
+  // The attach has just put the slots in the analyst's order.
+  const slots = slotsOf(side);
+  const folded = (slot: HTMLElement) => state.folded.includes(slot.getAttribute("data-panel-slot") as SidePanelId);
+  const open = slots.filter((slot) => !folded(slot));
+  for (const slot of slots) {
+    const handle = find(slot, STACKED_SASH);
+    // The sash goes with the place: every panel but the last has one while it is open.
+    if (handle) handle.hidden = folded(slot) || slot === slots[slots.length - 1];
+    // A height of its own is drawn unless the panel is folded, or is the last one open, which takes what is left.
+    const id = slot.getAttribute("data-panel-slot") as SidePanelId;
+    const sized = !folded(slot) && slot !== open[open.length - 1] && state.panelHeights[id] !== undefined;
+    const height = sized ? (shownSize(state, "panel-height", { panel: id }) ?? null) : null;
+    setFrameSize(slot, "panel-height", height);
+    if (height === null) slot.removeAttribute("data-panel-height");
+    else slot.setAttribute("data-panel-height", String(height));
+  }
+  // Measured once every size is in place.
+  for (const slot of slots) measure(slot, state);
+}
+
+function draw(root: HTMLElement, state: PanelFrameState): void {
+  const focused = document.activeElement as HTMLElement | null;
+  const timeline = find(root, TIMELINE);
+  if (timeline) {
+    shows(timeline, "hide-timeline", state.timelineOpen);
+    shows(timeline, "show-timeline", !state.timelineOpen);
+    const edge = find(timeline, ':scope > [data-sash="timeline-height"]');
+    if (edge) edge.hidden = !state.timelineOpen;
+    setFrameSize(timeline, "timeline-height", Number(timeline.getAttribute("data-timeline-height")));
+  }
+  // The timeline first: its height decides the column's, which the panels are measured in.
+  const side = find(root, SIDE);
+  if (side) drawSide(root, side, state);
+  if (focused && focused.hidden && root.contains(focused)) {
+    const other = COUNTERPART[focused.getAttribute("data-action") ?? ""];
+    if (other) {
+      const next = find(root, `[data-action="${other}"]`);
+      // Below 1200px a closed column on a page with *Details* is not drawn, nor its *Show*: *Details* undoes *Hide* there.
+      (drawn(next) ? next : find(root, '[data-action="toggle-details"]'))?.focus();
+    }
+  }
+}
+
+function mount(): void {
+  // `attachPanelFrame` draws on what is inside the element it is given, so it is given the wrapper round the frames.
+  const roots = new Set<HTMLElement>();
+  for (const frame of Array.from(document.querySelectorAll("[data-panel-frame]"))) {
+    const root = frame.closest<HTMLElement>(ROOT);
+    if (root) roots.add(root);
+  }
+  if (roots.size === 0) return;
+  const store = createPanelFrameStore();
+  for (const root of Array.from(roots)) {
+    addControls(root);
+    attachPanelFrame(root as unknown as PanelFrameRoot, store);
+    // After the attach's own listener, so each draw here is on the attributes and the order it has just written.
+    store.subscribe((state) => draw(root, state));
+    draw(root, store.getState());
+    containInnerScroll(root);
+    // A panel's height may have changed with no change of the store's (a window made narrower): measured again as a sash
+    // takes focus, before any key reaches it.
+    root.addEventListener("focusin", (event) => {
+      const slot = (event.target as Element).closest<HTMLElement>("[data-panel-slot]");
+      if (slot && (event.target as Element).matches('[data-sash="panel-height"]')) measure(slot, store.getState());
+    });
+  }
+}
+
+mount();

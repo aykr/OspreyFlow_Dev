@@ -94,3 +94,73 @@ Rule 15: each fault was planted, run, and the files restored byte for byte.
 | the stylesheet's step column made `9rem` while the drawing's stays 12rem | PPK1 and PPO1 (the lines end over other steps) | both |
 
 Green run, 28 November 2026: 2 passed (Chromium).
+
+## The panel frame (slice PL8b, 28 November 2026)
+
+`panel-frames.spec.ts`, in the same runner (no new job: the `pages-keyboard` job in `ci-wiring.patch` runs every spec here; the
+diff that names this one is the developer repository's `process/lanes/v062/PL8B_CI_WIRING.diff`, for the owner to apply). The
+page is a fixture that only this spec serves. For each tree (Default and GOV.UK): one case for each of the ten ids of
+`PANEL_FRAME_ACTIONS` with scripts and one with scripts switched off, a page that passes no timeline and no Details, panels
+the Glass does not know in the shared storage, a page with no frame, the frame-scroll case, and the coverage lists
+(`assertAllCovered`). Then the refusal of a fifth panel id, the check that no served page is the fixture, and the coverage
+list over the whole file. With scripts, every control is reached by Tab.
+
+Red first, on main's code: every case that opens the page was red with the server's `template not found: panel-frame.njk`.
+
+Found by the frame-scroll case while building: with `overscroll-behavior: contain` on the frame's boxes (the first
+stylesheet), a wheel over a panel with nothing to scroll no longer scrolled the page. Chromium holds a wheel at such a box,
+as the workspace had measured on 15 November 2026. The frame now uses the workspace's own rule, `containInnerScroll`, shared.
+
+Rule 15: each fault was planted in the module (M) or in the partial (P; in both trees' unless it says), the whole spec run,
+and the file put back and its hash checked. The coverage lists also go red after any failure (Playwright starts a new worker,
+which empties the list); they are left out of the "red" column.
+
+| Planted fault (restored after) | Red, in both trees unless it says |
+| --- | --- |
+| M1 focus is not moved from *Hide* to *Show* | hide and show the side panel; resize the side panel; the page with no timeline |
+| M2 the canvas is not made inert at the full width | full width |
+| M3 the timeline's *Hide* stays when it is folded | hide and show the timeline |
+| M4 *Move up* is given *Move down*'s action | move up and down |
+| M5 *Arrange* is put outside the header | move with Alt and the arrows; fold |
+| M6 the fold toggle names no panel | fold; unknown stored panels; frame scroll |
+| M7 the column's width is not put on it | resize the side panel |
+| M8 a panel that shares the column is not measured | resize a stacked panel |
+| M9 the timeline's height is not put on it | resize the timeline |
+| M10 no *Details* button is made | Details |
+| M11 an unknown stored panel id is made an error | unknown stored panels |
+| M12 a store is made on a page with no frame | the page with no frame |
+| M13 the wheel rule is not installed | frame scroll |
+| M14 the module sets a `style` attribute (the policy refuses it) | all 14 cases with scripts |
+| M15 the last panel keeps its sash | resize a stacked panel |
+| P1 the column is written collapsed | scripts off: side panel, full width, fold, resize side, resize stacked, Details |
+| P2 a *Full width* button is written in the markup | full width; scripts off: full width, resize stacked |
+| P3 the timeline's plot is written `hidden` | hide and show, resize the timeline, frame scroll; scripts off: both timeline cases |
+| P4 the panels are drawn in the order passed | scripts off: move up and down, move with Alt |
+| P5 a header is made a tab stop | scripts off: move with Alt |
+| P6 all but the Inspector are written folded | scripts off: fold |
+| P7 a `style` attribute is written in the markup | all 14 cases with scripts; scripts off: resize the side panel |
+| P8 the Inspector is written with a height of its own | scripts off: fold, resize stacked |
+| P9 a timeline sash is written in the markup | scripts off: nine of the ten action cases (all but move with Alt) |
+| P10 a *Details* button is written in the markup | Details, with scripts and without |
+| P11 *Details* is drawn though not passed | the page with no timeline and no Details |
+| P12 a fifth panel id is not refused | the refusal of a fifth panel id |
+| P13 the GOV.UK partial loses its button class (GOV.UK only) | hide and show the side panel, GOV.UK tree |
+| the fixture's path added to `tree-govuk/routes.yaml` | no served page is the fixture |
+
+P5 was first green: the case looked for a tab stop inside a header, not on the header itself. The case was widened and the
+fault shown red. P1 was first written as `hidden` on the column, which the stylesheet's `display` overrides, so the column
+was still shown; a column written collapsed is the fault as it would happen.
+
+In `packages/glass-shared` (vitest), the same way: the module writing `side.style.width`, and `containInnerScroll.ts`
+writing a style, each turn "the one CSSOM write" red; an order normaliser that keeps an unknown id, and a fold normaliser
+that throws on one, turn `panelFrameUnknownIds.test.ts` red; the helper writing unrounded pixels turns its three cases red.
+
+Green run, 28 November 2026: `--repeat-each=3`, 168 passed (Chromium: 56 cases, three times).
+
+**Round 2.** Two faults on a page with *Details* below 1200px, each shown red on the code that had it, in both trees, then
+green with its fix:
+
+| Fault (the code as it was) | Red | Green after |
+| --- | --- | --- |
+| after the column's own *Hide*, focus was sent to *Show*, which is not drawn there, and so was lost to the page | the new case, "the column's own Hide ... leaves focus on Details" | *Details* takes focus |
+| the open column covered the *Details* button, which had focus (WCAG 2.4.11) | the Details case, at its new check that nothing lies on *Details* (1100px and 400px) | *Details* has a row of its own, and the column starts under it |

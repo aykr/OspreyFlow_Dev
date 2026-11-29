@@ -107,6 +107,8 @@ export * from "./layout/layoutSizes";
 export * from "./layout/sidePanelState";
 export * from "./layout/panelFrameStore";
 export * from "./layout/panelFrameAttach";
+export * from "./layout/setFrameSize";
+export * from "./layout/containInnerScroll";
 export * from "./admin/inviter";
 export * from "./ingest/api";
 export * from "./ingest/sources/api";
