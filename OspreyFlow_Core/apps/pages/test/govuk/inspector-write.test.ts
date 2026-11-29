@@ -200,11 +200,11 @@ describe("a link's change: the request the module builds and the words of its re
     const draft = initialDraft(edge);
     const raised = toChangeInput(edge, { ...draft, handling: { ...draft.handling, classification: "SECRET" }, reason: "Sensitive supplier", basis: "direct" }, types, SCHEME as never);
     expect(raised.kind).toBe("change");
-    const input = (raised as { input: Record<string, unknown> }).input;
+    const input = (raised as unknown as { input: Record<string, unknown> }).input;
     expect(input["handling"]).toEqual({ classification: "SECRET", handling_code: "P", originator: "u", owning_unit: "u" });
     expect("confirm_lower" in input).toBe(false);
     const lowered = toChangeInput(edge, { ...draft, handling: { ...draft.handling, classification: "OFFICIAL" }, reason: "Released", basis: "direct", confirmLower: true }, types, SCHEME as never);
-    expect((lowered as { input: Record<string, unknown> }).input["confirm_lower"]).toBe(true);
+    expect((lowered as unknown as { input: Record<string, unknown> }).input["confirm_lower"]).toBe(true);
   });
 
   it("IN28: the two 409s are kinds of their own, each said in its own words, never as could not be changed", () => {
@@ -276,11 +276,12 @@ describe("IN32: the fixture refuses each code where, and in the order, the servi
     expect([status, (json as { error: string }).error]).toEqual([409, "drawn_on_its_board"]);
     const [status2, json2] = await ask(g, "t-editor", change("link-h"), { reason: "", occurrences: 2 });
     expect([status2, (json2 as { error: string }).error]).toEqual([409, "composite_read_only"]);
-    // A note: the body before the link, the link before the note, the note before whose it is.
+    // A note, on a fresh world: the body before the link, the link before the note, the note before whose it is.
+    const h = make();
     const notes = `/v1/investigations/${CASE}/links/link-h/notes`;
-    expect((await ask(f, "t-editor", notes, { body: "" }))[0]).toBe(422);
-    expect((await ask(f, "t-editor", `/v1/investigations/${CASE}/links/link-gone/notes`, { body: "x" }))[0]).toBe(404);
-    expect(await ask(f, "t-editor", `${notes}/note-x`, { body: "x" }, "PUT")).toEqual([404, { error: "note_not_found" }]);
-    expect((await ask(f, "t-viewer", notes, { body: "x" }))[0]).toBe(403);
+    expect((await ask(h, "t-editor", notes, { body: "" }))[0]).toBe(422);
+    expect((await ask(h, "t-editor", `/v1/investigations/${CASE}/links/link-gone/notes`, { body: "x" }))[0]).toBe(404);
+    expect(await ask(h, "t-editor", `${notes}/note-x`, { body: "x" }, "PUT")).toEqual([404, { error: "note_not_found" }]);
+    expect((await ask(h, "t-viewer", notes, { body: "x" }))[0]).toBe(403);
   });
 });

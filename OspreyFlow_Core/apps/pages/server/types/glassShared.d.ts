@@ -222,9 +222,21 @@ export interface InspectorItem {
   text: string;
   lines: string[];
   link?: { href: string; words: string; name: string };
+  links?: { href: string; words: string; name: string }[];
+}
+export interface InspectorForm {
+  id: "add-note" | "change-note" | "remove-note";
+  title: string;
+  action: string;
+  hidden: { name: string; value: string }[];
+  textarea?: { name: string; id: string; label: string; hint: string; value: string };
+  says: string[];
+  error?: string;
+  submit: string;
+  cancel?: { href: string; words: string };
 }
 export interface InspectorAction {
-  kind: "events" | "contacts";
+  kind: "events" | "contacts" | "change-link";
   words: string;
   href: string;
   offset?: number;
@@ -239,6 +251,7 @@ export interface InspectorPart {
   items: InspectorItem[];
   actions: InspectorAction[];
   groups: { title: string; says: string[]; items: InspectorItem[]; actions: InspectorAction[] }[];
+  forms: InspectorForm[];
 }
 export interface InspectorView {
   heading: string;
@@ -271,7 +284,20 @@ export type InspectorHistory = {
   truncated: boolean;
 };
 export type InspectorEventPage = { total: number; offset: number; limit: number; events: { event_id: string; edge_type: string; occurred_at: string; properties: Record<string, unknown> }[] };
-export type InspectorNote = { body: string; created_at: string; edited_at: string | null; mine: boolean };
+export type InspectorNote = { id: string; body: string; created_at: string; edited_at: string | null; mine: boolean };
+export interface NotesWrite {
+  may: boolean;
+  editing?: string;
+  editingKept?: boolean;
+  removing?: string;
+  kept?: string;
+  error?: string;
+  said?: string;
+}
+/** GG3d2: a note's write, in words (`packages/glass-shared/src/inspector/inspectorWrite.ts`). */
+export const NOTE_WORDS: { readonly added: string; readonly changed: string; readonly removed: string; readonly notYours: string };
+export type NoteRefusal = { kind: "invalid"; says: string } | { kind: "not-yours"; says: string } | { kind: "not-found" } | { kind: "refused" } | { kind: "failed" };
+export function noteRefusalOf(status: number, json: unknown): NoteRefusal;
 export type InspectorContacts = { contacts: { node: { type: string; properties: Record<string, unknown> }; shared: number }[]; total: number };
 export const CONTACTS_FIRST: number;
 export const CONTACTS_MAX: number;
@@ -288,6 +314,7 @@ export function linkInspection(input: {
   history: InspectorAnswer<InspectorHistory>;
   events: InspectorAnswer<InspectorEventPage>;
   notes: InspectorAnswer<InspectorNote[]>;
+  notesWrite?: NotesWrite;
 }): InspectorView;
 export function nodeInspection(input: { place: InspectorPlace; nodeId: string; asks: readonly { edgeType: string; limit: number; answer: InspectorAnswer<InspectorContacts> }[] }): InspectorView;
 export function eventsNounOfPage(page: InspectorEventPage): "emails" | "messages" | "events";

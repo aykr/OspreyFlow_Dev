@@ -18,6 +18,7 @@ import type { LinkChangeRecord, LinkHistory, LinkSnapshot } from "./linkChangeAp
 import { nounWords } from "./linkEventsApi";
 import type { EventsNoun } from "./linkEventsApi";
 import { isInternalReference, propertyLabel } from "./propertyNames";
+import { CHANGE_WORDS, NOTE_WORDS } from "./inspectorWrite";
 
 const COUNT = new Intl.NumberFormat("en-GB");
 const n = (value: number): string => COUNT.format(value);
@@ -162,6 +163,8 @@ export function linkEventsOf(body: unknown): InspectorEventPage | undefined {
 
 /** The part of a `LinkNote` the inspector reads: never `author` or `author_name`. */
 export interface InspectorNote {
+  /** Only ever in a form's field and a link's address (GG3d2), never drawn. */
+  id: string;
   body: string;
   created_at: string;
   edited_at: string | null;
@@ -179,7 +182,7 @@ export function linkNotesOf(body: unknown): InspectorNote[] | undefined {
     const edited = note["edited_at"];
     if (edited !== undefined && edited !== null && !isWhen(edited)) return undefined;
     if (note["mine"] !== undefined && typeof note["mine"] !== "boolean") return undefined;
-    notes.push({ body: note["body"] as string, created_at: note["created_at"] as string, edited_at: (edited as string | null | undefined) ?? null, mine: note["mine"] === true });
+    notes.push({ body: note["body"] as string, created_at: note["created_at"] as string, edited_at: (edited as string | null | undefined) ?? null, mine: note["mine"] === true, id: note["id"] as string });
   }
   return notes;
 }
@@ -231,12 +234,31 @@ export interface InspectorItem {
   lines: string[];
   /** A link from the item (an email to GG3b's reader), with its words and its full name. */
   link?: { href: string; words: string; name: string };
+  /** More links from the item (a note's own *Change* and *Remove*, GG3d2). */
+  links?: { href: string; words: string; name: string }[];
+}
+
+/** A server form of the panel (GG3d2's notes): posted to the live page's own path with the anti-forgery token, which each caller adds
+ * itself (the server's template from the session, the module from the page's meta), and never carried here. */
+export interface InspectorForm {
+  id: "add-note" | "change-note" | "remove-note";
+  title: string;
+  /** Where it posts: the live page with `&link=`. */
+  action: string;
+  /** The page's own fields: the write it is, and the note it is of. */
+  hidden: { name: string; value: string }[];
+  textarea?: { name: string; id: string; label: string; hint: string; value: string };
+  says: string[];
+  /** A refusal said above the box, the text kept. */
+  error?: string;
+  submit: string;
+  cancel?: { href: string; words: string };
 }
 
 /** An action of the panel: a button of the module, a link of the server's page, the same words either way. */
 export interface InspectorAction {
   /** What the module does: page the events, or ask who shares contacts. */
-  kind: "events" | "contacts";
+  kind: "events" | "contacts" | "change-link";
   words: string;
   /** The server's address for the same (GG3d1 question 3 (a)): the live page with `&link=`/`&node=` and the ask. */
   href: string;
@@ -255,6 +277,8 @@ export interface InspectorPart {
   actions: InspectorAction[];
   /** Sub-parts (each shared-contacts ask by its link type). */
   groups: { title: string; says: string[]; items: InspectorItem[]; actions: InspectorAction[] }[];
+  /** GG3d2: the notes' server forms. */
+  forms: InspectorForm[];
 }
 
 export interface InspectorView {
@@ -270,6 +294,7 @@ const part = (id: InspectorPart["id"], title: string, fill: Partial<Omit<Inspect
   items: fill.items ?? [],
   actions: fill.actions ?? [],
   groups: fill.groups ?? [],
+  forms: fill.forms ?? [],
 });
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -349,6 +374,23 @@ export interface InspectorLinkDetails {
   properties: Record<string, unknown>;
 }
 
+/** GG3d2: what the notes part may offer, and the state the address or a refusal gives it. */
+export interface NotesWrite {
+  /** An Editor or Author of the case who holds `edit_graph`. */
+  may: boolean;
+  /** `&change-note=<id>`: the change form of that note, where it is the reader's own. */
+  editing?: string;
+  /** A change refused after the post: the change form again with the text kept, whosever the note (the route decided). */
+  editingKept?: boolean;
+  /** `&remove-note=<id>`: the confirmation, where it is the reader's own. */
+  removing?: string;
+  /** The text kept after a refusal. */
+  kept?: string;
+  error?: string;
+  /** The banner of the write just done, said once. */
+  said?: string;
+}
+
 export interface LinkInspection {
   place: InspectorPlace;
   linkId: string;
@@ -360,6 +402,12 @@ export interface LinkInspection {
   history: InspectorAnswer<LinkHistory>;
   events: InspectorAnswer<InspectorEventPage>;
   notes: InspectorAnswer<InspectorNote[]>;
+  /** GG3d2: whether the reader may write notes here, and the address's own note ask (`&change-note=`, `&remove-note=`), a refusal to
+   * say with the text kept, and the banner of the write just done. Absent: no form (the reader may not write, or the caller does not
+   * know). */
+  notesWrite?: NotesWrite;
+  /** GG3d2: the module offers *Change this link* (it alone knows the link's type, ends, marking and whether it was drawn). */
+  changeOffered?: boolean;
 }
 
 /** The parts of a selected link: details, history, events and notes, and what is left out. */
@@ -378,6 +426,8 @@ export function linkInspection(input: LinkInspection): InspectorView {
             ...(details.interval ? [{ term: INSPECTOR_WORDS.dates, value: intervalText(details.interval, { dateOnly: true }) }] : []),
             ...propertyFacts(details.properties),
           ],
+          // GG3d2: the module's own form, which it alone can draw; the server never offers it.
+          actions: input.changeOffered ? [{ kind: "change-link", words: CHANGE_WORDS.open, href: linkHref(place, linkId) }] : [],
         })
       : part("details", INSPECTOR_WORDS.details, { says: [INSPECTOR_WORDS.linkDetailsElsewhere] }),
   );
@@ -432,13 +482,39 @@ export function linkInspection(input: LinkInspection): InspectorView {
   if (notes) parts.push(part("notes", INSPECTOR_WORDS.notes, { says: notes }));
   else if (input.notes.kind === "ok") {
     const list = input.notes.body;
+    const write = input.notesWrite;
+    const may = write?.may === true;
+    const here = linkHref(place, linkId);
+    // GG3d2: a note's own *Change* and *Remove* only where it is the reader's (`mine`), and only to a reader who may write here.
+    const ownLinks = (note: InspectorNote) =>
+      may && note.mine
+        ? {
+            links: [
+              { href: `${here}&change-note=${encodeURIComponent(note.id)}`, words: NOTE_WORDS.change, name: NOTE_WORDS.changeName(note.body) },
+              { href: `${here}&remove-note=${encodeURIComponent(note.id)}`, words: NOTE_WORDS.remove, name: NOTE_WORDS.removeName(note.body) },
+            ],
+          }
+        : {};
+    const box = (value: string) => ({ name: "body", id: "inspector-note-body", label: NOTE_WORDS.label, hint: NOTE_WORDS.hint, value });
+    const editing = may && write?.editing !== undefined ? list.find((n) => n.id === write.editing && n.mine) : undefined;
+    const removing = may && write?.removing !== undefined ? list.find((n) => n.id === write.removing && n.mine) : undefined;
+    const error = write?.error === undefined ? {} : { error: write.error };
+    const forms: InspectorForm[] = !may
+      ? []
+      : removing
+        ? [{ id: "remove-note", title: NOTE_WORDS.removeTitle, action: here, hidden: [{ name: "action", value: "remove-note" }, { name: "note", value: removing.id }], says: [NOTE_WORDS.removeSays, removing.body], ...error, submit: NOTE_WORDS.removeYes, cancel: { href: here, words: NOTE_WORDS.cancel } }]
+        : editing || write?.editingKept !== undefined
+          ? [{ id: "change-note", title: NOTE_WORDS.changeTitle, action: here, hidden: [{ name: "action", value: "change-note" }, { name: "note", value: editing?.id ?? write?.editing ?? "" }], textarea: box(write?.kept ?? editing?.body ?? ""), says: [], ...error, submit: NOTE_WORDS.save, cancel: { href: here, words: NOTE_WORDS.cancel } }]
+          : [{ id: "add-note", title: NOTE_WORDS.addTitle, action: here, hidden: [{ name: "action", value: "add-note" }], textarea: box(write?.kept ?? ""), says: [], ...error, submit: NOTE_WORDS.add }];
     parts.push(
       part("notes", INSPECTOR_WORDS.notes, {
-        says: list.length === 0 ? [INSPECTOR_WORDS.noNotes] : [],
+        says: [...(write?.said ? [write.said] : []), ...(list.length === 0 ? [INSPECTOR_WORDS.noNotes] : [])],
         items: list.map((note) => ({
           text: note.body,
           lines: [[inspectorWhen(note.created_at), ...(note.edited_at ? [INSPECTOR_WORDS.edited(inspectorWhen(note.edited_at))] : []), ...(note.mine ? [INSPECTOR_WORDS.yours] : [])].join(", ")],
+          ...ownLinks(note),
         })),
+        forms,
       }),
     );
   }
@@ -537,10 +613,12 @@ export function emptyInspection(): InspectorView {
 /** Every word the view holds, in reading order: the parity of the module's drawing and the server's (GG3d1 case 13). */
 export function inspectionText(view: InspectorView): string[] {
   const out: string[] = [view.heading];
-  const item = (i: InspectorItem): string[] => [i.text, ...i.lines, ...(i.link ? [i.link.words] : [])];
+  const item = (i: InspectorItem): string[] => [i.text, ...i.lines, ...(i.link ? [i.link.words] : []), ...(i.links ?? []).map((l) => l.words)];
+  const form = (f: InspectorForm): string[] => [f.title, ...(f.error ? [f.error] : []), ...f.says, ...(f.textarea ? [f.textarea.label, f.textarea.hint] : []), f.submit, ...(f.cancel ? [f.cancel.words] : [])];
   for (const p of view.parts) {
     out.push(p.title, ...p.says, ...p.facts.flatMap((f) => [f.term, f.value]), ...p.items.flatMap(item), ...p.actions.map((a) => a.words));
     for (const g of p.groups) out.push(g.title, ...g.says, ...g.items.flatMap(item), ...g.actions.map((a) => a.words));
+    out.push(...p.forms.flatMap(form));
   }
   return out;
 }
