@@ -13,6 +13,7 @@ secrets:
   - OSPREY_LITELLM_DB_PASSWORD
   - OSPREY_LITELLM_MASTER_SECRET
   - OSPREY_LITELLM_SALT_SECRET
+  - OSPREY_LITELLM_TOKENS_READ_PASSWORD
   - OSPREY_OIDC_CLIENT_SECRET
   defaults: {}
   copies:
@@ -580,7 +581,47 @@ workloads:
     - sh
     - -c
     args:
-    - 'psql -h $(POSTGRES_HOST) -p 5432 -U "$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -v pw="$OSPREY_LITELLM_DB_PASSWORD" <<''SQL''
+    - 'rv=$$(perl <<''PL''
+
+      use strict; use warnings;
+
+      use Digest::SHA qw(hmac_sha256 sha256);
+
+      use MIME::Base64 qw(encode_base64);
+
+      my $pw = $ENV{OSPREY_LITELLM_TOKENS_READ_PASSWORD};
+
+      die "no password to make a verifier from\n" unless defined $pw && length $pw;
+
+      open(my $fh, ''<'', ''/dev/urandom'') or die "no random source\n";
+
+      binmode $fh;
+
+      read($fh, my $salt, 16) == 16 or die "no random salt\n";
+
+      close $fh;
+
+      my $u = hmac_sha256($salt . pack(''N'', 1), $pw);
+
+      my $salted = $u;
+
+      for my $i (2 .. 4096) { $u = hmac_sha256($u, $pw); $salted ^= $u; }
+
+      my $stored = sha256(hmac_sha256(''Client Key'', $salted));
+
+      my $server = hmac_sha256(''Server Key'', $salted);
+
+      my @parts = map { encode_base64($_, '''') } ($salt, $stored, $server);
+
+      print ''SCRAM-SHA-256$4096:'' . $parts[0] . ''$'' . $parts[1] . '':'' . $parts[2];
+
+      PL
+
+      ) || { rv=''''; echo ''the token reader role has no password: its verifier could not be made'' >&2; }
+
+      psql -h $(POSTGRES_HOST) -p 5432 -U "$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -v cdb="$OSPREY_POSTGRES_DB" -v mart=osprey_reports_reader -v pw="$OSPREY_LITELLM_DB_PASSWORD" -v rv="$rv" <<''SQL''
+
+      \set VERBOSITY terse
 
       SELECT ''CREATE ROLE litellm LOGIN'' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = ''litellm'')\gexec
 
@@ -589,6 +630,110 @@ workloads:
       GRANT litellm TO CURRENT_USER;
 
       SELECT ''CREATE DATABASE litellm OWNER litellm'' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = ''litellm'')\gexec
+
+      \set ON_ERROR_STOP off
+
+      SELECT ''CREATE ROLE litellm_token_reader LOGIN'' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = ''litellm_token_reader'')\gexec
+
+      SELECT :''rv'' <> '''' AS has_verifier \gset
+
+      \if :has_verifier
+
+      ALTER ROLE litellm_token_reader PASSWORD :''rv'';
+
+      \endif
+
+      ALTER ROLE litellm_token_reader SET default_transaction_read_only = on;
+
+      \connect litellm
+
+      GRANT CREATE ON SCHEMA public TO litellm;
+
+      REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+
+      GRANT USAGE ON SCHEMA public TO litellm_token_reader;
+
+      REVOKE ALL ON ALL TABLES IN SCHEMA public FROM litellm_token_reader;
+
+      SELECT to_regclass(''public."LiteLLM_VerificationToken"'') IS NOT NULL AS has_table \gset
+
+      \if :has_table
+
+      GRANT SELECT (token, metadata) ON "LiteLLM_VerificationToken" TO litellm_token_reader;
+
+      \endif
+
+      REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
+
+      REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM litellm_token_reader;
+
+      SELECT count(*) > 0 AS functions_open FROM pg_proc p, aclexplode(COALESCE(p.proacl, acldefault(''f'', p.proowner))) a WHERE p.pronamespace = ''public''::regnamespace AND a.grantee = 0 AND a.privilege_type = ''EXECUTE'' \gset
+
+      \if :functions_open
+
+      \warn this login could not take EXECUTE on the functions in the schema public of the database litellm from PUBLIC, so every role, the token reader included, can still run them, and the gateway is not stopped
+
+      \endif
+
+      ALTER DEFAULT PRIVILEGES FOR ROLE litellm REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
+      \if :ERROR
+
+      \warn this login could not set the default privileges that keep EXECUTE on new functions in the database litellm from PUBLIC, so a function made later can be run by every role, the token reader included, and the gateway is not stopped
+
+      \endif
+
+      ALTER DEFAULT PRIVILEGES FOR ROLE litellm REVOKE EXECUTE ON FUNCTIONS FROM litellm_token_reader;
+
+      ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
+      \if :ERROR
+
+      \warn this login could not set the default privileges that keep EXECUTE on new functions in the database litellm from PUBLIC, so a function made later can be run by every role, the token reader included, and the gateway is not stopped
+
+      \endif
+
+      \set db litellm
+
+      GRANT CONNECT ON DATABASE :"db" TO CURRENT_USER;
+
+      GRANT CONNECT ON DATABASE :"db" TO litellm;
+
+      GRANT CONNECT ON DATABASE :"db" TO litellm_token_reader;
+
+      REVOKE CONNECT, TEMPORARY ON DATABASE :"db" FROM PUBLIC;
+
+      SELECT NOT EXISTS (SELECT FROM pg_database WHERE datname = :''db'') AS db_missing, EXISTS (SELECT FROM pg_database d, aclexplode(COALESCE(d.datacl, acldefault(''d'', d.datdba))) a WHERE d.datname = :''db'' AND a.grantee = 0 AND a.privilege_type IN (''CONNECT'', ''TEMPORARY'')) AS db_open \gset
+
+      \if :db_missing
+
+      \warn the database :db does not exist on this server, so it was not closed to PUBLIC
+
+      \elif :db_open
+
+      \warn this login could not take CONNECT and TEMPORARY from PUBLIC on the database :db, so every role can still connect to it and make temporary tables there, the token reader included, and the gateway is not stopped. A login that owns :db can run REVOKE CONNECT, TEMPORARY ON DATABASE :db FROM PUBLIC.
+
+      \endif
+
+      \set db :cdb
+
+      GRANT CONNECT ON DATABASE :"db" TO CURRENT_USER;
+
+      SELECT format(''GRANT CONNECT ON DATABASE %I TO %I'', :''db'', :''mart'') WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = :''mart'')\gexec
+
+      REVOKE CONNECT, TEMPORARY ON DATABASE :"db" FROM PUBLIC;
+
+      SELECT NOT EXISTS (SELECT FROM pg_database WHERE datname = :''db'') AS db_missing, EXISTS (SELECT FROM pg_database d, aclexplode(COALESCE(d.datacl, acldefault(''d'', d.datdba))) a WHERE d.datname = :''db'' AND a.grantee = 0 AND a.privilege_type IN (''CONNECT'', ''TEMPORARY'')) AS db_open \gset
+
+      \if :db_missing
+
+      \warn the database :db does not exist on this server, so it was not closed to PUBLIC
+
+      \elif :db_open
+
+      \warn this login could not take CONNECT and TEMPORARY from PUBLIC on the database :db, so every role can still connect to it and make temporary tables there, the token reader included, and the gateway is not stopped. A login that owns :db can run REVOKE CONNECT, TEMPORARY ON DATABASE :db FROM PUBLIC.
+
+      \endif
 
       SQL
 
@@ -606,8 +751,14 @@ workloads:
       secretKeyRef:
         name: rds-postgresql-instance-output
         key: database_password
+    - name: OSPREY_POSTGRES_DB
+      secretKeyRef:
+        name: rds-postgresql-instance-output
+        key: database_name
     - name: OSPREY_LITELLM_DB_PASSWORD
       secret: OSPREY_LITELLM_DB_PASSWORD
+    - name: OSPREY_LITELLM_TOKENS_READ_PASSWORD
+      secret: OSPREY_LITELLM_TOKENS_READ_PASSWORD
     - name: PGSSLMODE
       value: require
     resources:
@@ -748,6 +899,8 @@ workloads:
   - *id007
   - *id008
   - name: OSPREY_LITELLM_MASTER_SECRET
+    value: ''
+  - name: OSPREY_LITELLM_TOKENS_READ_PASSWORD
     value: ''
   resources:
     requests:

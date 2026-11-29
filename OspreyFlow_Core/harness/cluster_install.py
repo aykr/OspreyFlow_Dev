@@ -194,6 +194,8 @@ def _minted(config: OspreyConfig, environ: Mapping[str, str]) -> dict[str, str]:
         "OSPREY_LITELLM_MASTER_SECRET": f"sk-{generate_client_secret()}",
         "OSPREY_LITELLM_SALT_SECRET": generate_client_secret(),
         "OSPREY_LITELLM_DB_PASSWORD": generate_client_secret(),
+        # ADR-135 Amendment 15: the read-only role's password, the Conduit's alone.
+        "OSPREY_LITELLM_TOKENS_READ_PASSWORD": generate_client_secret(),
     }
     minted.update(_pairs(reporting_secrets(config) + analytics_secret_lines(config)))
     if pages_service.enabled(config):

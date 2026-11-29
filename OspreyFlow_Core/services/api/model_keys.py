@@ -8,6 +8,21 @@ API, the models file and the audit are the same code as *Admin › Models*'.
     python -m services.api.model_keys remove <name> --by <who>
     python -m services.api.model_keys move --by <who>            # NAME=KEY lines on standard input
     python -m services.api.model_keys status                      # name and set|none|lost|iam_role
+    python -m services.api.model_keys clear-orphans [--engine NAME ...] --by <who>
+                                                                  # one-off: remove the access token
+                                                                  # of an engine not in the record
+
+`clear-orphans` (AD1c, ADR-135 Amendment 15) removes the access token an engine left on the gateway
+when the engine is not in the models file (a failed or killed Add, a restored file, a re-render).
+It finds them by reading the gateway's database through a read-only role that can read two columns
+of the token table (the stored hash and the tag, never `key_name`: `gateway_tokens`), and deletes
+each by the name the tag gives, by derivation from the master key: no key is read and the gateway's
+listing is never asked for. It then reads again and says whether any remains. `--engine NAME` names
+an engine by hand, the fallback where the database cannot be read yet. It is a command and not a
+start-up step because it deletes keys, and a replica starting while another is between an Add's
+token and its record would otherwise remove that token: it runs when an administrator asks. Each
+removal is audited once (the engine's name, never a token or a hash), a second run removes nothing,
+and a name that looks like a key is refused without being repeated.
 
 A key is read from `OSPREY_MODEL_KEY_GIVEN` (passed by name into the container) or standard input,
 never from an argument (which `ps` would show), and never printed. Every answer is in fixed words;
@@ -28,6 +43,7 @@ from pydantic import SecretStr
 from adapters.model_litellm.client import LiteLLMConfig
 
 from .config import DeploymentModels, PostgresConfig
+from .gateway_tokens import PostgresGatewayTokens
 from .model_admin import (
     GatewayAdmin,
     Installed,
@@ -54,6 +70,7 @@ async def _admin(
         settings_file=ModelSettingsFile.from_env(),
         gateway=GatewayAdmin(http),
         audit=audit,
+        gateway_tokens=PostgresGatewayTokens.from_env(),
     )
     if reconcile:  # `status` only reads: it changes neither the gateway nor the file
         await admin.start()
@@ -85,11 +102,14 @@ async def move_keys(
 
 async def _run(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(prog="python -m services.api.model_keys")
-    parser.add_argument("verb", choices=("set", "remove", "move", "status"))
+    parser.add_argument("verb", choices=("set", "remove", "move", "status", "clear-orphans"))
     parser.add_argument("name", nargs="?")
     parser.add_argument("--by", default="cli")
+    parser.add_argument("--engine", action="append", default=[], metavar="NAME")
     args = parser.parse_args(argv)
-    admin, http, audit = await _admin(reconcile=args.verb != "status")
+    # `status` only reads, and `clear-orphans` deletes tokens by name: neither makes the gateway
+    # agree with the file first (the reconcile is the Conduit's, and this is not a change to it).
+    admin, http, audit = await _admin(reconcile=args.verb not in ("status", "clear-orphans"))
     by = args.by if args.by.startswith("cli:") else f"cli:{args.by}"
     try:
         if args.verb == "status":
@@ -98,6 +118,48 @@ async def _run(argv: Sequence[str]) -> int:
                 print(f"{engine.provider.name} {engine.key_state}")
             for role, engine_name in sorted(view.defaults.items()):
                 print(f"default:{role} {engine_name}")
+        elif args.verb == "clear-orphans":
+            cleared = await admin.clear_orphaned_tokens(by, args.engine)
+            print(
+                f"engines outside the models file whose token was looked for: {cleared.considered}"
+            )
+            print(f"orphaned access tokens removed: {', '.join(cleared.removed) or 'none'}")
+            if cleared.none_held:
+                print(f"no token was held for: {', '.join(cleared.none_held)}")
+            status = 0
+            if cleared.refused:
+                print(
+                    "could not be removed, so the token is still held (run it again once the "
+                    f"gateway answers): {', '.join(cleared.refused)}"
+                )
+                print(cleared.words)
+                status = 1
+            if cleared.unread:
+                print(cleared.unread)
+                status = 1
+            if cleared.unconfirmed:
+                print(cleared.unconfirmed)
+                status = 1
+            still = [n for n in cleared.still_held if n not in cleared.refused]
+            if still:
+                print(
+                    "the gateway's database was read again and still shows a token for: "
+                    f"{', '.join(still)}. It is not the one this master key derives, so it cannot "
+                    "be removed by name; it reaches no model while the engine has no entries."
+                )
+                status = 1
+            if cleared.unnameable:
+                print(
+                    f"{cleared.unnameable} token(s) tagged for an engine carry a tag that is not "
+                    "an engine's name, so they cannot be removed by name and were left."
+                )
+                status = 1
+            if cleared.verified and status == 0:
+                print(
+                    "none remains: the gateway's database was read again and holds no token for an "
+                    "engine outside the models file."
+                )
+            return status
         elif args.verb == "move":
             moved, skipped = await move_keys(admin, sys.stdin.read().splitlines(), by)
             print(f"moved into the gateway: {', '.join(moved) or 'none'}")

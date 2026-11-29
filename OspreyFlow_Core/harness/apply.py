@@ -204,6 +204,9 @@ def gateway_secret_lines() -> str:
         f"OSPREY_LITELLM_MASTER_SECRET={'sk-' + generate_client_secret()}\n"
         f"OSPREY_LITELLM_SALT_SECRET={generate_client_secret()}\n"
         f"OSPREY_LITELLM_DB_PASSWORD={generate_client_secret()}\n"
+        # ADR-135 Amendment 15: the read-only role's password, a value of its own, given to the
+        # Conduit alone.
+        f"OSPREY_LITELLM_TOKENS_READ_PASSWORD={generate_client_secret()}\n"
     )
 
 
