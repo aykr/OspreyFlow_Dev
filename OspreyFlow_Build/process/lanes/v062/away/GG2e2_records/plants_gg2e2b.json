@@ -1,0 +1,5 @@
+[
+  {"label": "GW19 the rows read from the first reader's store (a module-level cache)", "file": "OspreyFlow_Core/apps/pages/modules/graph/liveMatrix.ts",
+   "old": "export function matrixOf(graph: WorkingSetGraph, query: Partial<LiveQuery> = {}, values: LinkValues = {}): { entities: LiveTable; links: LiveTable } {\n", "new": "let FIRST: WorkingSetGraph | undefined;\nexport function matrixOf(graph0: WorkingSetGraph, query: Partial<LiveQuery> = {}, values: LinkValues = {}): { entities: LiveTable; links: LiveTable } {\n  FIRST ??= graph0;\n  const graph = FIRST;\n",
+   "cmd": ["npm", "exec", "--workspace", "apps/pages", "--", "vitest", "run", "test/govuk/live-graph-actions.test.ts", "-t", "GW19"]}
+]
