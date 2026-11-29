@@ -55,7 +55,7 @@ import {
   toPatternQuery,
   unpinnedSecondaryRoots,
 } from "@ospreyflow/glass-shared";
-import type { OntologySchema, PatternBuilderState } from "@ospreyflow/glass-shared";
+import type { PatternBuilderState } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -69,6 +69,8 @@ import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
 import { UNKNOWN_BEARER, addKey, canonical, normalised, patternsConduit, patternsWorld } from "./patternsConduit.js";
 import type { Canned, Json, PatternsConduit, Route, WirePattern, World } from "./patternsConduit.js";
+
+type OntologySchema = Parameters<typeof conditionableProperties>[0];
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration the page added to the package's
 // own, both ways where the shapes are the page's own and the package's parameter to the stub's where the page passes the route's body,
@@ -872,7 +874,7 @@ describe("each check is red with one thing changed", () => {
     const real = (await postAs(e, step("run", b19()))).text;
     const nodes = (WORLD.answers.run["analyst|b19"] as { subgraph: { nodes: never[] } }).subgraph.nodes;
     expect(idProblems(real)).toEqual([]);
-    expect(idProblems(real.replace("Dock office line</td>", "Dock office line (n-dock)</td>"))).not.toEqual([]);
+    expect(idProblems(real.replace("Dock office line</th>", "Dock office line (n-dock)</th>"))).not.toEqual([]);
     expect(idProblems(real.replace("</main>", '<p data-item="n-dock"></p></main>'))).not.toEqual([]);
     expect(idProblems(real.replace("</main>", "<p>MatchBuilder</p></main>"))).not.toEqual([]);
     expect(resultProblems(real, nodes, ["n-desk-a"])).toEqual([]);
@@ -885,7 +887,9 @@ describe("each check is red with one thing changed", () => {
     expect(structureProblems(real.replace(/<caption\b[^>]*>[\s\S]*?<\/caption>/, ""))).not.toEqual([]);
     expect(scriptsOffProblems(real)).toEqual([]);
     expect(scriptsOffProblems(real.replace("</main>", "<script>1</script></main>"))).not.toEqual([]);
-    expect(scriptsOffProblems(real.replace(/<input type="hidden" name="_csrf" value="[^"]*">/, ""))).not.toEqual([]);
+    // A step's form in the main landmark without the token (the first token on the page is the layout's sign-out form's).
+    const main = real.indexOf("<main");
+    expect(scriptsOffProblems(real.slice(0, main) + real.slice(main).replace(/<input type="hidden" name="_csrf" value="[^"]*">/, ""))).not.toEqual([]);
     const unknown = await getAs(e, NOWHERE);
     const refused = await getAs(e, loadOf("pat-bonded"));
     expect(refusalProblems(refused, unknown)).toEqual([]);

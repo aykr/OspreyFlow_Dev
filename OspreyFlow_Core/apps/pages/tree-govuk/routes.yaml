@@ -22,3 +22,4 @@ routes:
   - /cases/graph
   - /cases/graph/batch
   - /cases/graph/add
+  - /cases/patterns

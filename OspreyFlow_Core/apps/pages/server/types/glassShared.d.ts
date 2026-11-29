@@ -219,3 +219,49 @@ export interface IdentifierCounts {
   records?: number;
 }
 export function countSentence(counts: IdentifierCounts): string;
+
+/** The query builder's pattern logic (`packages/glass-shared/src/patterns/store.ts`, moved there from the workspace in slice GG4i1), for
+ * the query builder page's words (`server/views/patternsWords.ts`), bundled with the package as `helpWords.ts` is. Only what the page
+ * calls is declared. `test/govuk/patterns.test.ts` holds each to the package's own type: the state's shapes both ways, each function's
+ * type, and the ontology and the pattern the page passes and is given, so a shape the package changes fails `npm run typecheck`. The
+ * wire pattern is a type, not an interface, so the generated `PatternQuery` (which has an index signature) accepts it. */
+export const MAX_CONDITIONS: number;
+export interface PatternNodeState {
+  var: string;
+  entityType: string;
+  pinnedNodeId: string | null;
+  pinnedLabel: string | null;
+  where: Record<string, string>;
+}
+export interface PatternEdgeState {
+  edgeType: string;
+  fromVar: string;
+  toVar: string;
+}
+export interface PatternBuilderState {
+  nodes: PatternNodeState[];
+  edges: PatternEdgeState[];
+}
+export interface ConditionableProperty {
+  name: string;
+  type: string;
+  indexed?: boolean;
+  sensitivity?: string | null;
+}
+export type OntologyShape = { entity_types: { name: string; properties?: ConditionableProperty[] }[] };
+export type WirePatternQuery = {
+  nodes: { var: string; entity_type?: string | null; node_id?: string | null; where?: { [k: string]: string } }[];
+  edges: { edge_type: string; from_var: string; to_var: string }[];
+  limit?: number;
+};
+export function createEmptyPattern(): PatternBuilderState;
+export function addVariableNode(state: PatternBuilderState, entityType: string): PatternBuilderState;
+export function pinNode(state: PatternBuilderState, entityType: string, nodeId: string, label: string): PatternBuilderState;
+export function addEdge(state: PatternBuilderState, edgeType: string, fromVar: string, toVar: string): PatternBuilderState;
+export function removeElement(state: PatternBuilderState, nodeVar: string): PatternBuilderState;
+export function addCondition(state: PatternBuilderState, nodeVar: string, property: string, value: string): PatternBuilderState;
+export function removeCondition(state: PatternBuilderState, nodeVar: string, property: string): PatternBuilderState;
+export function unpinnedSecondaryRoots(state: PatternBuilderState): PatternNodeState[];
+export function conditionableProperties(schema: OntologyShape, entityType: string): ConditionableProperty[];
+export function toPatternQuery(state: PatternBuilderState, limit?: number): WirePatternQuery;
+export function fromPatternQuery(definition: WirePatternQuery): PatternBuilderState;
