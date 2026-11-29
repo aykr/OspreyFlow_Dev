@@ -69,7 +69,7 @@
 //   canvas/nodeGestures, forceLayout, removeNodes, edgeSelection, settledAnchor, nodeDrag, nodeHitArea,
 //   chunkedTextureRefresh, provenancePatterns, singleFlight, focusAnnouncement, linkLabel, zoomBands, edgeTypeMenu,
 //   expansionGate, expansionPreview, expansionOutcome, layoutModes, cameraMoves, communityLinks, linkHover,
-//   linksAmong, valueIcons; color/nodeVisual; ontology/schema
+//   linksAmong, capSentence, communities, valueIcons; color/nodeVisual; ontology/schema
 //                             the canvas's and the graph's plain logic (the gestures, the force and arranged layouts,
 //                             the zoom bands, the link words, the expansion's gate and preview, the camera's redraws,
 //                             the community links, the value icons), the node's drawing as one generated image, and the
@@ -78,6 +78,8 @@
 //                             import; the files that stay in the workspace's `canvas/` are the community files, the two
 //                             that keep a choice in the browser, the five that need splitting and the three that import
 //                             a drawing library
+//   analytics/eventsElsewhere where a case's events are when it holds none, in words, and the same as parts, so a page can
+//                             link each case named (GG3c: moved from the workspace whole, I11; the parts added beside it)
 //
 // What it must never import, as a value or as a type (I1, I13):
 //   react, react-dom, react/jsx-runtime        no React, so `pages` can use it (ADR-152 decision 1)
@@ -178,6 +180,7 @@ export {
   startingTicks,
 } from "./boards/promotionsApi";
 export * from "./analytics/api";
+export * from "./analytics/eventsElsewhere";
 export {
   getYardstick,
   listAssumptions,
@@ -352,7 +355,18 @@ export * from "./canvas/cameraMoves";
 export * from "./canvas/communityLinks";
 export * from "./canvas/linkHover";
 export * from "./canvas/linksAmong";
+export * from "./canvas/capSentence";
+export * from "./canvas/communities";
 export * from "./canvas/valueIcons";
 export * from "./color/nodeVisual";
 export * from "./ontology/schema";
 export * from "./perf/fixture";
+// The Matrix's rows and the default label (slice GG2d, moved from the workspace: I11).
+export * from "./canvas/defaultLabel";
+// The label choice's plain half (slice GG2h2, moved from the workspace: I11); each tree keeps its own browser store.
+export * from "./canvas/labelChoice";
+// Select what is lit's plain half (slice GG3h, moved from the workspace: I11).
+export * from "./crossfilter/selectLit";
+// The playback clock's pure math (slice GG3i, moved from the workspace: I11).
+export * from "./playback/clock";
+export * from "./matrix/matrixRows";

@@ -1,0 +1,130 @@
+{#- One saved view of a case, read-only (slice GG2b; scenario GV), drawn on the server and complete without a script: the view's items and
+    links as two tables, each with a caption, column headers (th, scope col) and a row header for each row, in the order the route sent them,
+    each a page of the route's rows with a caption saying which, and links to the page before and after (GOV.UK pagination): the Matrix
+    (slice GG2d), which took the place of GG2b's plain tables. With scripts on, the graph module (`modules/graph/saved-view.page.ts`) shows
+    the canvas region, which stays hidden without it, and draws the view at its saved places above the Matrix. No form; nothing writes.
+    The words are `server/views/savedViewWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{#- One of the Matrix's two tables (slice GG2d): a caption saying how it is sorted and which rows are shown, each column's header a link
+    that sorts the whole set by it (`aria-sort` on the sorted one), a row header for each row, and the row's place in the route's answer as
+    `data-id` (never an id of the store's), then the page links. With scripts on, `modules/matrix.ts` makes it an ARIA grid. -#}
+{% macro matrixTable(t, name, empty, words) %}
+{% if t %}<table class="table govuk-table matrix-grid" id="matrix-{{ name }}" data-matrix="{{ name }}" aria-describedby="matrix-keys">
+<caption class="caption govuk-table__caption">{{ t.caption }}</caption>
+<thead>
+<tr>{% for h in t.headers %}<th scope="col" class="govuk-table__header"{% if h.sort %} aria-sort="{{ h.sort }}"{% endif %}><a class="matrix-grid__sort" href="{{ h.href }}">{{ h.header }}</a></th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for r in t.rows %}<tr data-id="{{ r.dataId }}"{% if r.from %} data-from="{{ r.from }}" data-to="{{ r.to }}"{% endif %}><th scope="row" class="govuk-table__header">{{ r.cells[0] }}</th>{% for cell in r.cells.slice(1) %}<td class="govuk-table__cell">{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+{% if t.previous or t.next %}<nav class="govuk-pagination" data-pager="{{ name }}" aria-label="{{ t.caption }}">
+{% if t.previous %}<div class="govuk-pagination__prev"><a class="govuk-pagination__link" href="{{ t.previous }}" rel="prev"><span class="govuk-pagination__link-title">{{ words.previous }}</span></a></div>
+{% endif %}{% if t.next %}<div class="govuk-pagination__next"><a class="govuk-pagination__link" href="{{ t.next }}" rel="next"><span class="govuk-pagination__link-title">{{ words.next }}</span></a></div>
+{% endif %}</nav>
+{% endif %}{% else %}<p>{{ empty }}</p>
+{% endif %}
+{% endmacro %}
+{#- *Save a smaller view* and *Try again* (slice GG2f3): a plain form posted to this page's own path, the ontology's types as checkboxes,
+    a window as two GOV.UK date inputs and a name. On a refusal it comes again with the error summary, which takes the focus. -#}
+{% macro smallerViewForm(form, w, csrf) %}
+{% if form.error %}<div class="govuk-error-summary" role="alert" tabindex="-1" id="smaller-error" autofocus><h2 class="govuk-error-summary__title">{{ w.errorTitle }}</h2><p>{{ form.error }}</p></div>{% endif %}
+<h2 id="smaller-heading">{{ w.formTitle }}</h2>
+<p>{{ w.formLede }}</p>
+<form method="post" action="/cases/views" class="smaller-view" aria-labelledby="smaller-heading">
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<input type="hidden" name="case" value="{{ form.caseId }}">
+<input type="hidden" name="kind" value="{{ form.kind }}">
+<input type="hidden" name="back" value="{{ form.back }}">
+<div class="govuk-form-group"><label class="govuk-label" for="smaller-name">{{ w.name }}</label>
+<input class="govuk-input" id="smaller-name" name="name" type="text" maxlength="200" value="{{ form.name }}"></div>
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ w.types }}</legend>
+{% if form.types %}<div class="govuk-checkboxes">
+{% for t in form.types %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="{{ t.id }}" name="type" type="checkbox" value="{{ t.name }}"{% if t.checked %} checked{% endif %}><label class="govuk-label govuk-checkboxes__label" for="{{ t.id }}">{{ t.name }}</label></div>
+{% endfor %}</div>{% else %}<p>{{ w.noTypes }}</p>{% endif %}
+</fieldset>
+{% for which, label, kept in [["from", w.from, form.from], ["to", w.to, form.to]] %}
+<fieldset class="govuk-fieldset" role="group" aria-describedby="smaller-window-hint"><legend class="govuk-fieldset__legend">{{ label }}</legend>
+<div class="govuk-date-input">
+<div class="govuk-date-input__item"><label class="govuk-label" for="smaller-{{ which }}-day">{{ w.day }}</label><input class="govuk-input govuk-date-input__input" id="smaller-{{ which }}-day" name="{{ which }}-day" type="text" inputmode="numeric" value="{{ kept[0] }}"></div>
+<div class="govuk-date-input__item"><label class="govuk-label" for="smaller-{{ which }}-month">{{ w.month }}</label><input class="govuk-input govuk-date-input__input" id="smaller-{{ which }}-month" name="{{ which }}-month" type="text" inputmode="numeric" value="{{ kept[1] }}"></div>
+<div class="govuk-date-input__item"><label class="govuk-label" for="smaller-{{ which }}-year">{{ w.year }}</label><input class="govuk-input govuk-date-input__input" id="smaller-{{ which }}-year" name="{{ which }}-year" type="text" inputmode="numeric" value="{{ kept[2] }}"></div>
+</div></fieldset>
+{% endfor %}
+<p id="smaller-window-hint" class="govuk-hint">{{ w.windowHint }}</p>
+<button type="submit" class="govuk-button">{{ w.save }}</button>
+</form>
+<p><a href="{{ form.tryAgain }}">{{ w.tryAgain }}</a> <span class="govuk-hint">{{ w.tryAgainHint }}</span></p>
+<p>{{ w.batch }}</p>
+{% endmacro %}
+{% block content %}
+{% if view.kind == "view" %}
+<h1>{{ view.name }}</h1>
+<p><a href="#matrix-heading">{{ matrixWords.skip }}</a></p>
+<p>{{ words.lede }}</p>
+{% if view.missing %}<p class="govuk-inset-text">{{ view.missing }}</p>{% endif %}
+<div class="saved-view__graph" id="saved-view-graph" hidden>
+<p id="saved-view-help" class="govuk-hint">{{ words.canvasHelp }}</p>
+<div class="saved-view__zoom" role="group" aria-label="Zoom">
+<button type="button" class="btn" data-action="zoom-in">{{ words.zoomIn }}</button>
+<button type="button" class="btn" data-action="zoom-out">{{ words.zoomOut }}</button>
+<button type="button" class="btn" data-action="fit">{{ words.fit }}</button>
+</div>
+<p class="saved-view__status" id="saved-view-status">{{ words.drawing }}</p>
+<div class="saved-view__canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="saved-view-help"></div>
+<p class="saved-view__announce" id="saved-view-announce" role="status" aria-live="polite"></p>
+<div class="saved-view__panel">
+<h2>{{ words.panelTitle }}</h2>
+<dl>
+<dt>{{ words.panelItem }}</dt><dd id="saved-view-panel-label">{{ words.nothingSelected }}</dd>
+<dt>{{ words.panelType }}</dt><dd id="saved-view-panel-type"></dd>
+</dl>
+</div>
+</div>
+<section class="matrix-view" aria-labelledby="matrix-heading">
+<h2 id="matrix-heading" tabindex="-1">{{ matrixWords.heading }}</h2>
+<p id="matrix-keys" class="govuk-hint">{{ matrixWords.keys }}</p>
+<p>{{ matrixWords.strengthLeftOut }}</p>
+{{ matrixTable(view.matrix.entities, "entities", matrixWords.noEntities, words) }}
+{{ matrixTable(view.matrix.links, "links", matrixWords.noLinks, words) }}
+</section>
+{% if view.firstSeen %}<section aria-labelledby="first-seen-heading">
+<h2 id="first-seen-heading">{{ firstSeenWords.heading }}</h2>
+{% if view.firstSeen.rows %}<p>{{ firstSeenWords.lede }}</p>
+<table class="table govuk-table" id="first-seen">
+<caption class="caption">{{ firstSeenWords.caption }}</caption>
+<thead><tr>{% for column in firstSeenWords.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in view.firstSeen.rows %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.type }}</td><td>{{ row.when }}</td></tr>
+{% endfor %}</tbody>
+</table>{% else %}<p>{{ view.firstSeen.said }}</p>{% endif %}
+</section>{% endif %}
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "too-large" %}
+<h1>{{ words.tooLargeTitle }}</h1>
+<p>{{ view.says }}</p>
+<h2>{{ words.whatYouCanDo }}</h2>
+<ul>
+{% for option in view.options %}<li>{{ option }}</li>
+{% endfor %}</ul>
+{{ smallerViewForm(view.form, overCap, csrfToken) }}
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "smaller" %}
+<h1>{{ overCap.formTitle }}</h1>
+{{ smallerViewForm(view.form, overCap, csrfToken) }}
+<p><a href="{{ view.form.backHref }}">{{ view.form.backWords }}</a></p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.unreadable }}</h1>
+<div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<h1>{{ words.unreadable }}</h1>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}
+{% block page_data %}{% if draws %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block scripts %}{% if draws %}{% set graph = assetIfBuilt('modules/graph/saved-view.page.ts') %}{% if graph %}<script type="module" src="{{ graph }}" nonce="{{ cspNonce }}"></script>{% endif %}{% set grid = assetIfBuilt('modules/matrix.ts') %}{% if grid %}<script type="module" src="{{ grid }}" nonce="{{ cspNonce }}" data-module="matrix"></script>{% endif %}{% endif %}{% endblock %}

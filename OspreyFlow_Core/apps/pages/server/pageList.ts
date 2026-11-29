@@ -28,6 +28,11 @@ import { packTrends } from "./packTrends.js";
 import { caseSearchPage } from "./search.js";
 import { studioFrame, studioReleases } from "./studio.js";
 import { askPage } from "./ask.js";
+import { savedViewPage } from "./savedView.js";
+import { liveGraphPage } from "./liveGraph.js";
+import { batchExpansionPage } from "./batchExpansion.js";
+import { addByListPage } from "./addByList.js";
+import { timelinePage } from "./timeline.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -44,4 +49,9 @@ export const PAGES: readonly PageModule[] = [
   caseSearchPage,
   askPage,
   documentPage,
+  savedViewPage,
+  liveGraphPage,
+  batchExpansionPage,
+  addByListPage,
+  timelinePage,
 ];
