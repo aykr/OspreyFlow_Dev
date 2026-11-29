@@ -94,7 +94,7 @@ def goldens() -> list[Golden]:
         # A Rule author holds the place and an Author's level, and not `read_rule_audit`.
         Golden("rule", "rule-writer", [*one, Ask(path=_rules_path(f"/{STRUCTURING}/versions")), _audit()]),
         Golden("changes", "rule-author", [_audit(), _audit(100), _audit(300)]),
-        Golden("changes", "rule-author-secret", [_audit()]),
+        Golden("changes", "rule-author-secret", [_audit(), _audit(100)]),
         Golden("refused", "rule-author", [Ask(path=_rules_path(f"/{OUT_OF_REACH}/versions")),
                                           Ask(path=_rules_path(f"/{OUT_OF_REACH}/export.bpmn"))]),
         Golden("refused", "rule-no-place", [Ask(path=_rules_path()), Ask(path=_rules_path(f"/{SENTENCE}/export.bpmn")), _audit()]),
