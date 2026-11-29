@@ -131,7 +131,7 @@ describe("the GOV.UK Home", () => {
     const cards = cardsOf(res.text);
     expect(cards.map((c) => [c.name, c.href])).toEqual([
       ["The Glass", "/cases"],
-      ["Admin", "/admin/people"],
+      ["Admin", "/admin"],
     ]);
     expect(cards[0]?.facts).toEqual(["2 cases open to you"]);
     expect(textOf(mainOf(res.text))).toContain("Signed in as Alex Example, with clearance OFFICIAL.");

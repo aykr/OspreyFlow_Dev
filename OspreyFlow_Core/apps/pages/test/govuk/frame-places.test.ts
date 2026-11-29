@@ -130,7 +130,7 @@ describe("the places in the GOV.UK header", () => {
     expect(res.status).toBe(200);
     expect(linksOf(res.text)).toEqual([
       ["The Glass", "/cases", false],
-      ["Admin", "/admin/people", false],
+      ["Admin", "/admin", false],
     ]);
     expect(rightsReads(w.conduit)).toBe(1);
     // Planted: every place drawn whatever the rights (the rule given every right).
@@ -186,7 +186,7 @@ describe("the places in the GOV.UK header", () => {
     expect(bannerFor("rules", undefined)).toBe("You are in Rules and Monitoring");
     expect(placeLinks(new Set(["investigate", "manage_people"]), servedRoutes(TREE_GOVUK), "admin")).toEqual([
       { name: "The Glass", href: "/cases", current: false },
-      { name: "Admin", href: "/admin/people", current: true },
+      { name: "Admin", href: "/admin", current: true },
     ]);
     // Through the real app: the cases list is the Glass's.
     const w = await world(["investigate"]);

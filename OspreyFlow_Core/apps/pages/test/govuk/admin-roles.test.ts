@@ -117,7 +117,7 @@ describe("Admin › Roles (the govuk tree)", () => {
     for (const id of ["create_case", "osprey-admin", "super_user", "role-north", "role-audit"]) expect(text, id).not.toContain(id);
     expect(res.text).not.toContain(CHANGED_BY);
     // The catalogue is read first; then the frame's rights.
-    expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/roles", "/v1/me/rights"]);
+    expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/roles", "/v1/me/rights", "/v1/me/rights", "/v1/handling-scheme"]);
   });
 
   it("AR2: access control: a reader the Conduit refuses gets the 404 page, and the side navigation never offers Roles to them", async () => {
@@ -246,7 +246,7 @@ describe("Admin › Roles (the govuk tree)", () => {
       "v3 Northern desk Create case, Read reports 20 Nov 2026 09:00 UTC",
     ]);
     expect(res.text).not.toContain(CHANGED_BY);
-    expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/roles/role-north/versions", "/v1/me/rights"]);
+    expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/roles/role-north/versions", "/v1/me/rights", "/v1/me/rights", "/v1/handling-scheme"]);
   });
 
   it("AR10: access control: a write by a reader without the right is the 404 page, and nothing is written", async () => {

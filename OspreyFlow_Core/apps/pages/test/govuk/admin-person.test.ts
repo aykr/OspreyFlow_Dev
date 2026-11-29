@@ -24,6 +24,7 @@ import { ADMIN_PERSON_WORDS } from "../../server/views/adminPersonWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { BUILT_IN_RIGHTS, MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
 import type { Account, AdminConduit, AdminConduitOptions, Reader } from "./adminPeopleConduit.js";
@@ -220,7 +221,7 @@ describe("a person's page (the govuk tree)", () => {
   it("AP34: one render reads the people, the roles, the sign-in kind, the giver's details, the scheme and the rights, once each", async () => {
     const w = await world();
     expect((await getAs(w, BLAKE)).status).toBe(200);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/me", "GET /v1/handling-scheme", "GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/me", "GET /v1/handling-scheme", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("AP35: no anti-forgery token sends nothing; a post naming no write, or no listed person, is the 404 page", async () => {

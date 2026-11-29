@@ -566,7 +566,7 @@ describe("the People list (the govuk tree)", () => {
     // Then the Admin side navigation's one read (scenario AX10).
     // Since slice AD3d the sign-in kind is read too, for whether the invite is offered (Keycloak only).
     // Slice AD3e3 reads the refused organisation arrivals after the rows (on Entra ID the guests' setting too).
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/admin/organisation-arrivals", ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/admin/organisation-arrivals", "GET /v1/me/rights", ...FRAME_READS]);
     const allowed = new Set(["authorization", "accept", "host", "connection", "user-agent", "accept-language", "accept-encoding", "sec-fetch-mode"]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);
@@ -601,8 +601,8 @@ describe("the People list (the govuk tree)", () => {
     const stops = focusable(res.text);
     // The Admin side navigation's links come after the frame's header (slice AD3c, scenario AX14): People, then Roles (slice AD3f1).
     // Each person's name is a link to their page since slice AD3e1, in the table's order.
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Your account", "People and roles", "Roles", "Invite a person", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
-    expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/account", PATH, "/admin?section=roles", "/admin?section=people&amp;invite=1", ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/", ...FOOTER_HREFS]);
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Admin", "Sign out", "Your account", "People and roles", "Roles", "Invite a person", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
+    expect(stops.map((s) => s.href)).toEqual(["#main", "/admin", undefined, "/account", PATH, "/admin?section=roles", "/admin?section=people&amp;invite=1", ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/", ...FOOTER_HREFS]);
     // The same for an empty list and for a failure: no control, in the main landmark, in either.
     for (const options of [{ people: [] }, { people_answer: { status: 503, body: {} } }] as WorldOptions[]) {
       const other = await people(await world(options));

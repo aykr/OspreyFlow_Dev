@@ -38,6 +38,8 @@ import { ADMIN_WORDS } from "../../server/views/adminWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
+import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
 import type { AdminConduit, AdminConduitOptions } from "./adminPeopleConduit.js";
@@ -211,7 +213,7 @@ describe("the Admin index (the govuk tree)", () => {
     const nav = navOf(res.text);
     expect(nav?.groups).toEqual([{ heading: "People", items: [{ label: "People and roles", href: PEOPLE, current: false }, { label: "Roles", href: "/admin?section=roles", current: false }] }]);
     expect(nav?.groups).toEqual(expectedNav([MANAGE_PEOPLE], BUILT));
-    expect(calls(w.conduit)).toEqual(["GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/me/rights", ...FRAME_READS]);
     // Planted: every section listed whatever the rights. The same comparison finds it.
     const everything = navGroups(SECTIONS.map((s) => s.right).concat(ADMINISTER_SYSTEM, "read_audit", "manage_models"), undefined);
     expect(everything.length).toBeGreaterThan(1);
@@ -316,7 +318,7 @@ describe("People inside the side navigation", () => {
     expect((await getAs(w, PEOPLE)).status).toBe(200);
     // Since slice AD3d the sign-in kind is read too, for whether the invite is offered (Keycloak only).
     // Slice AD3e3 reads the refused organisation arrivals after the rows (on Entra ID the guests' setting too).
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/admin/organisation-arrivals", "GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/admin/organisation-arrivals", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("AX11: rights that cannot be read: the index says so with no list (502); a section draws its content with the sentence in place of the side navigation", async () => {
@@ -384,9 +386,9 @@ describe("People inside the side navigation", () => {
   it("AX14: the stops are the skip link, the sign-out, each side-navigation link in order, then the section's own", async () => {
     const w = await world({ rights: [MANAGE_PEOPLE] });
     const index = await getAs(w, INDEX);
-    expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", undefined, PEOPLE, "/admin?section=roles", "/"]);
+    expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", "/admin", undefined, "/account", PEOPLE, "/admin?section=roles", "/", ...FOOTER_HREFS]);
     const people = await getAs(w, PEOPLE);
-    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "Roles", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home"]);
+    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Admin", "Sign out", "Your account", "People and roles", "Roles", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
   });
 });
 
