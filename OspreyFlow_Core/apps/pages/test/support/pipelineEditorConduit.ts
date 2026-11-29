@@ -233,8 +233,15 @@ function answerEditor(inner: FakeConduit, req: IncomingMessage, body: string, re
   }
   const own = seed.staging?.[sent.step];
   if (own !== undefined) return void send(res, 200, own), true;
+  const held = sent.pipeline as Graph;
+  const problems = gateProblems(held);
+  // The real route answers only "no such step" for a step the pipeline it was sent does not hold (`preview_staging`).
+  if (!held.nodes?.some((n) => n.id === sent.step && STAGING.has(n.kind))) {
+    const none = { step: sent.step, problems: [`the pipeline has no step '${String(sent.step)}' to preview`], columns: [], rows: [], values_masked: false, rows_sampled: 0, counts: [], rejections: [], profile: null };
+    return void send(res, 200, none), true;
+  }
   const first = rows.slice(0, 10);
-  send(res, 200, { step: sent.step, problems: [], columns: Object.keys(first[0] ?? {}), rows: first, values_masked: false, rows_sampled: first.length, counts: [], rejections: [], profile: null });
+  send(res, 200, { step: sent.step, problems, columns: Object.keys(first[0] ?? {}), rows: first, values_masked: false, rows_sampled: first.length, counts: [], rejections: [], profile: null });
   return true;
 }
 
@@ -327,6 +334,101 @@ function answerDefinition(inner: FakeConduit, req: IncomingMessage, body: string
   return true;
 }
 
+// ------------------------------------------------------------------------------------------------ editing by form (IS4c1)
+
+/** The dataset's registered sources (`GET /v1/datasets/{id}/sources`), as `SourceTable` gives them: synthetic files. */
+export const SOURCES = [
+  { id: "src-deliveries", dataset_id: DATASET, connection_id: "files", name: "Deliveries", location: "deliveries.csv", connector_profile: "csv", handling: {}, legal_basis: null },
+  { id: "src-suppliers", dataset_id: DATASET, connection_id: "files", name: "Suppliers", location: "suppliers.csv", connector_profile: "csv", handling: {}, legal_basis: null },
+];
+/** The lists a Lookup may read (`GET /v1/datasets/{id}/reference-lists/offered`). */
+export const OFFERED = [{ id: "list-depots", name: "Depots", kind: "reference", version: 1, deployment_wide: false }];
+
+/** An empty draft: the domain root alone, as a pipeline begins. */
+export const EMPTY_GRAPH = { nodes: [{ id: "domain", kind: "domain_model", label: "Domain model", config: { pack: "pole" } }], edges: [] };
+
+const STAGING = new Set(["lookup", "join", "filter", "derive", "union", "dedupe", "sql", "fuzzy_match"]);
+type GraphNode = { id: string; kind: string; label: string; config?: Record<string, unknown> };
+type Graph = { nodes: GraphNode[]; edges: { source: string; target: string }[] };
+
+/**
+ * The gate's refusals the fake models, in the real gate's words (`services/ingest/pipeline.py`, the staging catalogue): no domain
+ * root, or two; a cycle; a source no step reads while there are steps; a step's record half set (the schema's own minimums).
+ */
+export function gateProblems(graph: Graph): string[] {
+  const problems: string[] = [];
+  const roots = graph.nodes.filter((n) => n.kind === "domain_model").length;
+  if (roots !== 1) problems.push(`the pipeline needs exactly one domain model; it has ${roots}`);
+  if (hasCycle(graph.nodes, graph.edges)) problems.push("the pipeline holds a cycle; data must flow one way");
+  const steps = graph.nodes.filter((n) => STAGING.has(n.kind));
+  const read = new Set(steps.flatMap((s) => [s.config?.["input"], s.config?.["left"], s.config?.["right"], ...((s.config?.["inputs"] as unknown[]) ?? [])]));
+  if (steps.length > 0) for (const source of graph.nodes.filter((n) => n.kind === "source")) if (!read.has(source.id)) problems.push(`source '${source.label}' is read by no step`);
+  for (const step of steps) {
+    const c = step.config ?? {};
+    const missing = (key: string): boolean => c[key] === undefined || c[key] === "" || (Array.isArray(c[key]) && (c[key] as unknown[]).length === 0);
+    const need: Record<string, string[]> = { lookup: ["input", "list", "on", "add"], filter: ["input", "keep"], derive: ["input", "column", "columns"], dedupe: ["input", "on"] };
+    for (const key of need[step.kind] ?? []) if (missing(key)) problems.push(`step '${step.label}': ${key} is not set`);
+  }
+  return problems;
+}
+
+/**
+ * `PUT …/pipeline`, `GET /v1/datasets/{id}/sources` and `GET /v1/datasets/{id}/reference-lists/offered`, in the real routes'
+ * order. The save: the bearer, Edit pipelines, a composite case (409), the case (404; the editor's level, 403 for a viewer), the
+ * pipeline (404 alike), then the body read as a graph (422), the expert right (403), the gate (422 `pipeline_invalid`, every
+ * problem) and draft-only (409); a save that passes replaces the stored pipeline. The two lists: the bearer, their right
+ * (`add_ingest_files` for the sources, `edit_pipelines` for the lists), then the dataset (404 for one none of the person's cases
+ * reads, alike with one that does not exist).
+ */
+function answerEditing(inner: FakeConduit, req: IncomingMessage, body: string, res: ServerResponse): boolean {
+  const target = new URL(req.url ?? "/", "http://conduit.test");
+  const method = req.method ?? "GET";
+  const save = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/pipeline$/.exec(target.pathname);
+  const listing = /^\/v1\/datasets\/([^/]+)\/(sources|reference-lists\/offered)$/.exec(target.pathname);
+  if (!(save && method === "PUT") && !(listing && method === "GET")) return false;
+  inner.calls.push({ method, url: req.url ?? "", path: target.pathname, query: target.searchParams, headers: req.headers, rawHeaders: req.rawHeaders, body });
+  const header = req.headers["authorization"];
+  const person = typeof header === "string" && header.startsWith("Bearer ") ? inner.people.get(header.slice(7)) : undefined;
+  if (!person) return void send(res, 401, { detail: "Not authenticated" }), true;
+  const planted = inner.planted.get(target.pathname);
+  if (planted !== undefined && planted !== "dropped") return void send(res, planted.status, planted.body), true;
+  if (listing) {
+    const right = listing[2] === "sources" ? "add_ingest_files" : "edit_pipelines";
+    if (!person.rights.includes(right)) return void send(res, 403, { detail: { error: "right_required", right } }), true;
+    const dataset = decodeURIComponent(listing[1] as string);
+    if (!person.cases.some((c) => c.dataset_ids?.includes(dataset))) return void send(res, 404, { detail: "Not Found" }), true;
+    return void send(res, 200, listing[2] === "sources" ? SOURCES : OFFERED), true;
+  }
+  const found = save as RegExpExecArray;
+  if (!person.rights.includes("edit_pipelines")) return void send(res, 403, { detail: { error: "right_required", right: "edit_pipelines" } }), true;
+  if (person.datasetKind === "composite") return void send(res, 409, { error: "composite_read_only", detail: "This case reads a composite dataset, which is read-only: nothing is loaded into it." }), true;
+  const opened = person.cases.find((c) => c.id === decodeURIComponent(found[1] as string));
+  if (!opened || (person.casesDenied ?? []).includes(opened.id)) return void send(res, 404, { error: "investigation_not_found" }), true;
+  if (opened.level === "viewer") return void send(res, 403, { detail: "editor access is needed on this case; this account has viewer" }), true;
+  const id = decodeURIComponent(found[2] as string);
+  const reach = new Set(opened.dataset_ids ?? []);
+  const recipe = (person.pipelines ?? []).find(
+    (r) => r["recipe_id"] === id && (r["owning_unit"] === undefined || r["owning_unit"] === "unit-1") && (r["dataset_id"] == null || reach.has(String(r["dataset_id"]))),
+  );
+  if (recipe === undefined) return void send(res, 404, { error: "studio_recipe_not_found" }), true;
+  let graph: Graph;
+  try {
+    graph = JSON.parse(body) as Graph;
+  } catch {
+    return void send(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] }), true;
+  }
+  if (!Array.isArray(graph?.nodes) || !Array.isArray(graph?.edges)) return void send(res, 422, { detail: [{ type: "missing", loc: ["body", "nodes"], msg: "Field required" }] }), true;
+  if (expertParts(recipe["pipeline"]) !== expertParts(graph) && !person.rights.includes("write_sql_transforms")) {
+    return void send(res, 403, { error: "right_required", right: "write_sql_transforms", problems: [EXPERT_RIGHT_WORDS] }), true;
+  }
+  const problems = gateProblems(graph);
+  if (problems.length > 0) return void send(res, 422, { error: "pipeline_invalid", problems }), true;
+  if (recipe["status"] !== "draft") return void send(res, 409, { error: "studio_recipe_not_a_draft" }), true;
+  recipe["pipeline"] = graph;
+  send(res, 200, recipe);
+  return true;
+}
+
 /**
  * The Studio's fake Conduit with the editor's own routes before it: a front server that answers them, logging each call in the
  * same `calls` as the fake, and passes every other request on to `fakeConduit` unchanged.
@@ -339,7 +441,7 @@ export async function editorConduit(people: Person[]): Promise<FakeConduit> {
     req.on("data", (c: Buffer) => chunks.push(c));
     req.on("end", () => {
       const body = Buffer.concat(chunks);
-      if (answerEditor(inner, req, body.toString("utf8"), res) || answerDefinition(inner, req, body.toString("utf8"), res)) return;
+      if (answerEditor(inner, req, body.toString("utf8"), res) || answerDefinition(inner, req, body.toString("utf8"), res) || answerEditing(inner, req, body.toString("utf8"), res)) return;
       const onward = httpRequest(
         { host: upstream.hostname, port: upstream.port, method: req.method, path: req.url, headers: req.headers },
         (answer) => {
