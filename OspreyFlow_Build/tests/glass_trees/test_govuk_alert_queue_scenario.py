@@ -233,10 +233,10 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}: the row still has its rules and watches to build")
     routed = {r["id"]: r["route"] for r in data["functions"] if r.get("route")}
-    # Help's row (GR2a) and the alert monitoring row (GR3a, `/reports`) carry the routes on the line; the Admin People list's, trends shown
-    # together's and this queue's do not, because each is one section of a function that is not complete.
-    if routed != {"help": "/help", "reports-figures": "/reports"}:
-        found.append(f"the rows that have a route are {routed!r}, not Help's and the alert monitoring page's")
+    # Help's row (GR2a), the alert monitoring row (GR3a, `/reports`) and, since slice AD3g closed it, the admin row (`/admin`) carry the
+    # routes on the line; trends shown together's and this queue's do not, because each is one section of a function that is not complete.
+    if routed != {"help": "/help", "reports-figures": "/reports", "admin": "/admin"}:
+        found.append(f"the rows that have a route are {routed!r}, not Help's, the alert monitoring page's and Admin's")
     if len(data["functions"]) != 50:
         found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 50: this slice adds none")
     return found
@@ -481,7 +481,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a page test case with no scenario row", _without_row("AQ11"), scenario_problems, "titled AQ11"),
     ("a row run on the other tree", _in_section("| GOV.UK |", "| Default |"), scenario_problems, "GOV.UK tree's"),
     ("the which-scenario answer left out", _replace("spec_08", "the queue page proves: none", "the queue page proves B14"), scenario_problems, "proves: none"),
-    ("the one-case-at-a-time sentence left out", _replace("spec_08", "one case at a time", "all cases"), scenario_problems, "one case at a time"),
+    ("the one-case-at-a-time sentence left out", _replace("spec_08", "for **one case at a time**", "for **all cases**"), scenario_problems, "one case at a time"),
     ("words a source does not hold", _replace("spec_08", '"Watched pattern"', '"Watched rumour"'), citation_problems, "does not hold"),
     ("the row given the route while incomplete", _row(ROW, route=ROUTE), function_problems, "stays empty"),
     ("the row given the route: the tree counts it as covered", _row(ROW, route=ROUTE), function_problems, "count the alerts-rules-watches row"),
@@ -512,7 +512,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the row that lost a scenario of its other halves", _row(ROW, scenario="AQ1, AQ2, AQ3, AQ4, AQ5, AQ6, AQ7, AQ8, AQ9, AQ10, AQ11"), function_problems, "B12"),
     ("the row that does not name the page", _row(ROW, where="apps/workspace/src/alerts/"), function_problems, "does not name the page"),
     ("a row marked built while its halves are not", _row(ROW, status="built"), function_problems, "status"),
-    ("a second row given a route", _row("admin", route="/admin"), function_problems, "not Help's and the alert"),
+    ("another row given a route", _row("needs-you", route="/"), function_problems, "not Help's, the alert"),
     ("the route left out of the list", lambda d: d["routes"].remove(ROUTE), route_problems, "not once"),
     ("the page's path listed twice", lambda d: d["routes"].append(ROUTE), route_problems, "not once"),
     ("rows filtered after retrieval", _append("sources", QUEUE, "const shown = rows.filter((row) => row.state !== 'closed');"), source_problems, "filter"),

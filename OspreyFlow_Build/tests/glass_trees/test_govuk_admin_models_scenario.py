@@ -8,7 +8,7 @@ This file holds the document, the page test, the `admin` function row, the route
 * a row whose cited words are not in the file it cites               -> `test_every_row_cites_words_that_are_in_the_source`
 * a scenario that does not say what the page is, who may see it, that
   it works with scripts off, or that a key's state is words alone    -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
-* the `admin` row without MO's ids after SY's, or given a route       -> `test_the_admin_row_carries_the_ids_and_no_route`
+* the `admin` row without MO's ids after SY's, or not at /admin      -> `test_the_admin_row_carries_the_ids_and_no_route`
 * the section not listed, not the React place's, without its write,
   or its words reading an engine by a field they do not name         -> `test_the_section_is_listed_and_reads_no_failure_text`
 * the key read from the form more than once, sent as anything but
@@ -59,7 +59,7 @@ EXPECTED_IDS = [f"MO{n}" for n in range(1, 43)]
 KEY_IDS = [f"MO{n}" for n in range(9, 20)]
 ENGINE_IDS = [f"MO{n}" for n in range(20, 32)]
 SETTINGS_IDS = [f"MO{n}" for n in range(32, 43)]
-BEFORE = [f"AP{n}" for n in range(1, 12)] + [f"AX{n}" for n in range(1, 16)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)]
+BEFORE = [f"AP{n}" for n in range(1, 65)] + [f"AX{n}" for n in range(1, 16)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 33)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)]
 
 
 def read(path: Path) -> str:
@@ -179,8 +179,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     if ids[: len(BEFORE) + len(EXPECTED_IDS)] != BEFORE + EXPECTED_IDS:
         found.append(f"the admin row's scenario is {admin['scenario']!r}, not AP's, AX's, OP's, SY's, then MO's ids")
-    if admin["route"] != "":
-        found.append(f"the admin row has the route {admin['route']!r}: it stays empty until the last section's part")
+    # Slice AD3g, the last section's part, closed the row: its route is the Admin page's.
+    if admin["route"] != "/admin":
+        found.append(f"the admin row has the route {admin['route']!r}, not /admin: slice AD3g closed it")
     if data["routes"].count("/admin") != 1:
         found.append("the route list does not hold /admin once")
     return found
@@ -290,7 +291,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the key's state not said as words", _replace("spec_08", "**its key's state in words alone**", "its key"), prose_problems, "words alone"),
     ("words a source does not hold", _replace("spec_08", '`packages/glass-shared/src/admin/modelsWords.ts` "Key lost: enter it again"', '`packages/glass-shared/src/admin/modelsWords.ts` "Key mislaid"'), citation_problems, "does not hold"),
     ("the admin row without MO", _admin(scenario=", ".join(BEFORE)), function_problems, "then MO's ids"),
-    ("the admin row routed", _admin(route="/admin"), function_problems, "stays empty"),
+    ("the admin row left unrouted", _admin(route=""), function_problems, "slice AD3g closed it"),
     ("Models left out of the list", _replace("sections", "  models,\n", ""), section_problems, "does not hold Models"),
     ("Models without its write", _replace("module", "  post: modelsPost,\n", ""), section_problems, "has no write"),
     ("a key case in the read-only test", _replace("page_test", 'it("MO8: ', 'it("MO9: '), scenario_problems, "no scenario of its own"),

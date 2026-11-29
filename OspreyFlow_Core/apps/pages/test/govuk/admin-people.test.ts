@@ -16,7 +16,7 @@
  *  - a call that carries the browser's headers, a route other than the two, a query, a write, an unsigned read       -> AP7
  *  - a form, a control, a script, a handler, an inline style, a stop out of order                                     -> AP8
  *  - an American spelling, a sentence of roles.ts written again, the session's words not the Studio's                  -> AP9
- *  - the page in the Default tree, left out of the route list, or the `admin` row given a route while incomplete      -> AP10
+ *  - the page in the Default tree, left out of the route list, or the `admin` row not at /admin (slice AD3g closed it) -> AP10
  * Every planted fault is the real page (or the real file) with one thing changed, run through the same function that finds nothing in
  * the real one (AP11, rule 15).
  */
@@ -643,7 +643,8 @@ function listProblems(routesText: string, functionsText: string): string[] {
   const wanted = Array.from({ length: 11 }, (_, i) => `AP${i + 1}`);
   // Scenario AX's ids follow AP's (slice AD3c): this scenario's are the row's first.
   if (ids.slice(0, wanted.length).join() !== wanted.join()) found.push(`the admin row's scenario is ${JSON.stringify(row.scenario)}, not ${wanted.join(", ")}`);
-  if (row.route !== "") found.push(`the admin row has the route ${JSON.stringify(row.route)} while the function is not complete`);
+  // Slice AD3g, the last section's part, closed the row: its route is the Admin page's.
+  if (row.route !== ROUTE) found.push(`the admin row has the route ${JSON.stringify(row.route)}, not ${ROUTE}: slice AD3g closed it`);
   return found;
 }
 
@@ -797,9 +798,9 @@ describe("each check above is red against the real page, file or fixture with on
     const functionsText = read(PAGES_DIR, "FUNCTIONS.yaml");
     expect(listProblems(routesText, functionsText)).toEqual([]);
     expect(listProblems("routes:\n  - /help\n", functionsText).join("\n")).toMatch(/is not in the route list/);
-    const routed = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    route: )""/, `$1"${ROUTE}"`);
-    expect(routed).not.toBe(functionsText);
-    expect(listProblems(routesText, routed).join("\n")).toMatch(/while the function is not complete/);
+    const unrouted = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    route: )"\/admin"/, '$1""');
+    expect(unrouted).not.toBe(functionsText);
+    expect(listProblems(routesText, unrouted).join("\n")).toMatch(/slice AD3g closed it/);
     const unwritten = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    scenario: )"[^"]*"/, '$1""');
     expect(unwritten).not.toBe(functionsText);
     expect(listProblems(routesText, unwritten).join("\n")).toMatch(/scenario is ""/);
