@@ -28,6 +28,7 @@ afterEach(async () => {
 });
 
 interface Person {
+  csrf: string;
   get(path: string): ReturnType<ReturnType<typeof request>["get"]>;
   post(form: Record<string, string>, csrf?: boolean): ReturnType<ReturnType<typeof request>["post"]>;
 }
@@ -49,6 +50,7 @@ async function world(): Promise<{ conduit: GoldenConduit; as(reader: string): Pr
       const signed = await signIn(built.app);
       const api = request(built.app);
       return {
+        csrf: signed.csrf,
         get: (path) => api.get(path).set("Cookie", signed.cookie),
         post: (form, csrf = true) => api.post("/alerts").set("Cookie", signed.cookie).type("form").send(csrf ? { _csrf: signed.csrf, ...form } : form),
       };
@@ -127,6 +129,10 @@ describe("suppressing an alert on its page (the govuk tree)", () => {
     const res = await other.post(on("7", "12", "2026"));
     expect(res.status).toBe(404);
     expect(said(res.text)).toContain("There is no alert at this address that you can see.");
+    // Catch-up, 29 November 2026: the refused write is the page's one refusal byte for byte (but for the token and the nonce), the page
+    // the same person is shown for the alert's address, which AL7 holds to a missing alert's.
+    const sameFor = (html: string): string => html.split(other.csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
+    expect(sameFor(res.text)).toBe(sameFor((await other.get(`/alerts?alert=${ALERT}`)).text));
     const p = await w.as("suppressor");
     expect((await p.post(on("7", "12", "2026"), false)).status).toBe(403);
     expect(writes(w.conduit.calls)).toEqual([]);
