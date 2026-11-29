@@ -7,6 +7,7 @@ import type { Page } from "@playwright/test";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { PUBLISH_PERSON, deployAndRunAtOnce, deployWithoutRunning, runNow, seedDrafts } from "../studioPublishWalk.js";
+import { SCHEDULE_PERSON, chooseExplainAndSave, pauseAndResume, seedSchedules, setAFolderWatch } from "../studioScheduleWalk.js";
 import { withStudio } from "../studioServer.js";
 import type { FakeConduit } from "../../support/fakeConduit.js";
 
@@ -33,4 +34,21 @@ test.describe("Deploy on the GOV.UK tree with scripts switched off", () => {
   test("PB11: a draft is deployed by posting the form", async ({ page }) => walk(page, deployWithoutRunning));
   test("PB11: a draft is deployed and run at once by posting the form", async ({ page }) => walk(page, deployAndRunAtOnce));
   test("PB11: a deployed pipeline is run now by posting the form", async ({ page }) => walk(page, runNow));
+});
+
+// A deployed pipeline's schedule (slice IS5e2; scenario PB22): React's cases (`apps/workspace/keyboard/publish.spec.ts`) on the page.
+const scheduleWalk = (page: Page, step: (page: Page, base: string, conduit: FakeConduit) => Promise<void>) =>
+  withStudio(
+    assets,
+    async (base, conduit) => {
+      seedSchedules(conduit);
+      await step(page, base, conduit);
+    },
+    SCHEDULE_PERSON,
+  );
+
+test.describe("A deployed pipeline's schedule on the GOV.UK tree by posting the form", () => {
+  test("PB22: a schedule is chosen, explained and saved by posting the form", async ({ page }) => scheduleWalk(page, chooseExplainAndSave));
+  test("PB22: a schedule is paused and resumed by posting the form", async ({ page }) => scheduleWalk(page, pauseAndResume));
+  test("PB22: a folder watch is set by posting the form", async ({ page }) => scheduleWalk(page, setAFolderWatch));
 });
