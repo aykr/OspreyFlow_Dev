@@ -274,12 +274,13 @@ functions:
     scenario: "BD1, BD2, BD3, BD4, BD5, BD6, BD7, BD8, BD9, BD10, BD11, BD12, BD13, BD14, BD15, BD16, BD17, BD18, BD19, BD20, BD21, BD22, BD23, BD24, BD25, BD26, BD27, BD28, BD29, BD30, BD31"
     route: ""
     status: "planned"
-  # The plan has not yet named a build for this row. C5 (spec/08) is proposed, not owner-ruled; the Matrix has none.
+  # Slice GG2d (the owner, 26 November 2026: "The Matrix is GG2d's"): the Matrix on the saved view page, Scenario GV's rows GV17 to GV28.
+  # C5 (spec/08) is proposed, not owner-ruled. Ownership has no page yet (GG4h gives it a row of its own); the route stays empty.
   - id: matrix-ownership
     name: "Matrix and Ownership views"
     where: "apps/workspace/src/matrix/, apps/workspace/src/ownership/"
-    slice: "R6"
-    scenario: ""
+    slice: "GG2d"
+    scenario: "GV17, GV18, GV19, GV20, GV21, GV22, GV23, GV24, GV25, GV26, GV27, GV28"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.

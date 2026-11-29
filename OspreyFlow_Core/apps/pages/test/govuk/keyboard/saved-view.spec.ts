@@ -10,9 +10,9 @@ import type { Locator, Page } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
 import { OFFERED_ACTIONS } from "../../../server/views/savedViewWords.js";
-import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { GRAPH_TAB_ORDER, READY, SMALL_PATH, openView, withSavedView } from "../savedViewServer.js";
+import { GRAPH_TAB_ORDER, READY, SMALL_PATH, openView, stops, withSavedView } from "../savedViewServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -61,7 +61,7 @@ test.describe("the saved view page's canvas by keyboard", () => {
     await withSavedView(assets, async ({ base }) => {
       await openView(page, base, SMALL_PATH);
       await expect(page.locator(READY)).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(GRAPH_TAB_ORDER);
+      expect(await stops(page, GRAPH_TAB_ORDER.length)).toEqual({ names: GRAPH_TAB_ORDER, thenLeaves: true });
     });
   });
 

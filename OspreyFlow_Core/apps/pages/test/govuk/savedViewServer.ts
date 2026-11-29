@@ -126,3 +126,26 @@ export async function openView(page: Page, base: string, path = SMALL_PATH): Pro
 
 /** The graph's ready mark (`modules/graph/index.ts`, `READY_ATTRIBUTE`): set once a frame of the view is drawn and shown. */
 export const READY = '#graph[data-graph-state="ready"]';
+
+/**
+ * The page's stops in order, `count` presses of Tab from the top, each named as `helpServer.ts`'s `tabOrder` names one, then whether one
+ * more press leaves the page's last stop. `tabOrder` stops at the first name it has seen before, and the Matrix's two tables share column
+ * names (Marking, Provenance), so the Matrix's pages count their stops instead.
+ */
+export async function stops(page: Page, count: number): Promise<{ names: string[]; thenLeaves: boolean }> {
+  const name = (): Promise<string> =>
+    page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return "(page)";
+      const label = el.getAttribute("aria-label") ?? el.textContent ?? "";
+      return el.tagName.toLowerCase() + ": " + label.replace(/\s+/g, " ").trim();
+    });
+  const names: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    await page.keyboard.press("Tab");
+    names.push(await name());
+  }
+  await page.keyboard.press("Tab");
+  const after = await name();
+  return { names, thenLeaves: after === "(page)" || after === names[0] };
+}

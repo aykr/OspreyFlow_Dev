@@ -146,8 +146,12 @@ function relabel(items: readonly ReadItem[]): void {
 
 const grids = new Map<string, { focusFirst(): void }>();
 for (const table of Array.from(document.querySelectorAll<HTMLTableElement>("table[data-matrix]"))) grids.set(table.id, grid(table));
-// A page turned by the keyboard comes back to the same grid.
-grids.get(window.location.hash.slice(1))?.focusFirst();
+// A page turned by the keyboard comes back to the same grid, once the page has loaded (the browser's own move to the fragment comes first).
+const returning = grids.get(window.location.hash.slice(1));
+if (returning) {
+  if (document.readyState === "complete") returning.focusFirst();
+  else window.addEventListener("load", () => requestAnimationFrame(() => returning.focusFirst()), { once: true });
+}
 document.addEventListener("saved-view:read", (event) => {
   const detail = (event as CustomEvent<{ items?: ReadItem[] }>).detail;
   if (Array.isArray(detail?.items)) relabel(detail.items);

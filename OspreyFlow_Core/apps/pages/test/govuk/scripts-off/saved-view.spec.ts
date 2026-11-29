@@ -3,9 +3,9 @@
 // the summary and the ways back. A canvas is never the only carrier. `../keyboard/saved-view.spec.ts` is the walk with scripts on.
 import { expect, test } from "@playwright/test";
 
-import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { FORTY_PATH, SMALL_PATH, TABLES_TAB_ORDER, openView, withSavedView } from "../savedViewServer.js";
+import { FORTY_PATH, SMALL_PATH, TABLES_TAB_ORDER, openView, stops, withSavedView } from "../savedViewServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -29,7 +29,7 @@ test.describe("the saved view page with scripts switched off", () => {
       await expect(page.locator("#matrix-entities")).not.toHaveAttribute("role", "grid");
       await expect(page.getByRole("application")).toHaveCount(0);
       await expect(page.locator("#saved-view-graph")).toBeHidden();
-      expect(await tabOrder(page)).toEqual(TABLES_TAB_ORDER);
+      expect(await stops(page, TABLES_TAB_ORDER.length)).toEqual({ names: TABLES_TAB_ORDER, thenLeaves: true });
       // The page's own read alone: no script asked the forwarder for anything.
       expect(calls()).toHaveLength(1);
     });
