@@ -149,3 +149,10 @@ export function clearsMarking(levels: string[], clearance: string | null | undef
  */
 export const ADMINISTRATION_RIGHTS: readonly string[];
 export function groupsFor(all: string[]): { label: string; rights: string[] }[];
+
+/*
+ * Admin › Datasets' layer words (slice AD3j): `packages/glass-shared/src/admin/layerWords.ts`, moved out of the React
+ * `admin/sections/Datasets.tsx`. `test/govuk/admin-dataset-cases.test.ts` holds each to the package's own type.
+ */
+export function sizeWords(bytes: number): string;
+export function doneWhere(action: "merge" | "delete"): string;

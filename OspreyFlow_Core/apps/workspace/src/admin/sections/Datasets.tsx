@@ -18,10 +18,12 @@ import {
   datasetAuthors,
   datasetCases,
   deleteRemovedLayer,
+  doneWhere,
   layerDryRun,
   listAdminDatasets as listDatasets,
   setDatasetEgress,
   setPromotionPolicy,
+  sizeWords,
   type AdminApi,
 } from "@ospreyflow/glass-shared";
 
@@ -42,12 +44,8 @@ const POLICY: { value: NonNullable<AdminDataset["promotion_policy"]>; label: str
   { value: "second_person_reviews", label: "Second person reviews" },
 ];
 
-/** A layer's size as the screen says it: bytes, kB or MB (the owner's ruling of 8 November 2026). */
-export function sizeWords(bytes: number): string {
-  if (bytes < 1024) return `${bytes} bytes`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} kB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+// A layer's size in words and where its merge or delete is done: moved to glass-shared (slice AD3j), imported back.
+export { doneWhere, sizeWords };
 
 /** ADR-136 decision 2 and ADR-145 decision 8: every dataset, and where its material may go when a
  * model is asked. A change is one dataset at a time, saved by its own button, and the Conduit
@@ -516,11 +514,3 @@ function DeletedWords({ words }: { words: string }) {
   );
 }
 
-/** Where the merge or delete itself is done (ADR-143 Amendment 2 decision 1, L3.4): a merge by one
- * of the dataset's Authors, in the Ingest Studio's *4 Runs*, after their own dry run; a delete here
- * too, by Admin's own *Delete* (L2.5c), or there. */
-export function doneWhere(action: LayerDryRun["action"]): string {
-  return action === "merge"
-    ? "One of the dataset's Authors merges it in the Ingest Studio, under 4 Runs, after their own dry run."
-    : "You may delete it below; one of the dataset's Authors may also delete it in the Ingest Studio, under 4 Runs.";
-}

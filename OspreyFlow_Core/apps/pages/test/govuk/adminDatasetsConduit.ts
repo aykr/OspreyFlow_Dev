@@ -26,6 +26,15 @@
  *  - `_owners_allowed`: a team under `people_only`; under `teams_only` any person named; no directory to ask; then each account the
  *    directory does not know as a person ("only a person may answer for a dataset, never a service account: {ids} is not one");
  *  - then the home case's Authors are exactly the people named (sorted, each once), and the answer is `AdminDatasetAuthors` again.
+ *
+ * Slice AD3j taught it the linked cases (ADR-143 Amendment 2 decisions 1 and 2, Amendment 5), each behind the right and then the unit:
+ *  - `GET …/{id}/cases` (`admin_dataset_cases_route`): `AdminDatasetCases`, each case's name, state, home case, `through` and counts;
+ *  - `POST …/{id}/cases/{case}/{action}/dry-run` (`layer_action_dry_run_route`): an action but merge or delete 404 `no_such_action`
+ *    (after the right, before the unit); then the unit; a case not read directly 404 `case_not_linked`; an open one 409 `case_open`;
+ *    to merge, a composite 409 `composite_read_only` and a reader not among the Authors 403 `not_an_author` (with `right`); then
+ *    `LayerDryRun` with the route's own `would`;
+ *  - `POST …/{id}/cases/{case}/delete` (`admin_delete_removed_case_layer`): the unit; then `_removed_case`: a case not read directly, or
+ *    not removed, 404 `case_not_linked`; no layer 404 `no_layer`; then `LayerDeleted` with the store's words, and the layer is gone.
  */
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
@@ -41,6 +50,8 @@ export const COMPOSITE_WORDS =
 
 export interface DatasetsReader {
   token: string;
+  /** The reader's account (`principal.id`): whether they are among a dataset's Authors, to merge. */
+  id?: string;
   rights: string[];
   /** The reader's own unit (`principal.org_unit`); none, and every dataset route but the list is "no such dataset". */
   unit?: string | null;
@@ -57,7 +68,25 @@ export interface DatasetWorld {
   /** The home case's Authors; left out, and the dataset has no home case yet. */
   authors?: { id: string; name: string | null; approves?: boolean }[];
   team?: string | null;
+  /** The cases that read it (slice AD3j), in the store's order. */
+  cases?: CaseWorld[];
 }
+
+export interface CaseWorld {
+  id: string;
+  name: string;
+  state: "open" | "removed";
+  home_case?: boolean;
+  through?: string | null;
+  items: number;
+  links: number;
+  size_bytes: number;
+  /** The case holds no layer (`layer_of_case` is `None`). */
+  no_layer?: boolean;
+}
+
+export const LAYER_DELETED_WORDS = "The layer was deleted: its items are withdrawn and kept in the audit. Promoted items were not touched.";
+const sizeOf = (size: number): string => (size < 1024 ? `${size} bytes` : size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} kB` : `${(size / (1024 * 1024)).toFixed(1)} MB`);
 
 export interface DatasetsConduitOptions {
   readers: DatasetsReader[];
@@ -68,6 +97,8 @@ export interface DatasetsConduitOptions {
   directory?: { id: string; name: string | null; approves?: boolean }[];
   /** No identity provider directory to ask (`people()` answers `None`). */
   no_directory?: boolean;
+  /** `GET /v1/admin/datasets/{id}/cases` answers 500 to a known reader. */
+  cases_fail?: boolean;
   /** `GET /v1/admin/datasets/{id}/authors` answers 500 to a known reader. */
   authors_fail?: boolean;
 }
@@ -116,9 +147,16 @@ export async function datasetsConduit(options: DatasetsConduitOptions): Promise<
       res.end(JSON.stringify(body));
     };
     const path = url.split("?")[0] ?? url;
-    const part = /^\/v1\/admin\/datasets\/([^/]+)\/(authors|egress|promotion-policy|owners)$/.exec(path);
+    const part = /^\/v1\/admin\/datasets\/([^/]+)\/(authors|egress|promotion-policy|owners|cases)$/.exec(path);
+    const layer = /^\/v1\/admin\/datasets\/([^/]+)\/cases\/([^/]+)\/(?:([^/]+)\/dry-run|(delete))$/.exec(path);
     const served =
-      path === "/v1/me/rights" || path === "/v1/admin/datasets" ? ["GET"] : part ? (part[2] === "authors" ? ["GET"] : ["PUT"]) : undefined;
+      path === "/v1/me/rights" || path === "/v1/admin/datasets"
+        ? ["GET"]
+        : part
+          ? part[2] === "authors" || part[2] === "cases" ? ["GET"] : ["PUT"]
+          : layer
+            ? ["POST"]
+            : undefined;
     if (!served) return send(404, { detail: "Not Found" });
     if (!served.includes(req.method ?? "")) return send(405, { detail: "Method Not Allowed" });
     const header = req.headers["authorization"];
@@ -128,6 +166,40 @@ export async function datasetsConduit(options: DatasetsConduitOptions): Promise<
     if (path === "/v1/me/rights") return send(200, { rights: [...reader.rights].sort() });
     if (!reader.rights.includes(ADMINISTER_SYSTEM)) return send(403, REFUSAL);
     if (path === "/v1/admin/datasets") return send(200, world.map(adminDataset));
+    if (layer) {
+      const [, rawSet, rawCase, action, del] = layer;
+      if (!del && action !== "merge" && action !== "delete") return send(404, { detail: { error: "no_such_action" } });
+      const dataset = world.find((d) => d.id === decodeURIComponent(rawSet as string));
+      if (!dataset || !reader.unit || dataset.owning_unit !== reader.unit) return send(404, NO_SUCH_DATASET);
+      const caseId = decodeURIComponent(rawCase as string);
+      const row = (dataset.cases ?? []).find((c) => c.id === caseId && (c.through ?? null) === null);
+      const refuse = (status: number, error: string, detail: string, more: Record<string, unknown> = {}): void => send(status, { error, detail, ...more });
+      if (del) {
+        if (!row || row.state !== "removed") return refuse(404, "case_not_linked", "No removed case of that id reads this dataset.");
+        if (row.no_layer === true) return refuse(404, "no_layer", "That case holds no layer.");
+        row.items = 0;
+        row.links = 0;
+        row.size_bytes = 0;
+        row.no_layer = true;
+        return send(200, { investigation_id: row.id, words: LAYER_DELETED_WORDS });
+      }
+      if (!row) return refuse(404, "case_not_linked", "That case does not read this dataset.");
+      if (row.state !== "removed") return refuse(409, "case_open", "Only a removed case's layer can be merged or deleted: this case is still open.");
+      if (action === "merge") {
+        if (dataset.kind === "composite") return refuse(409, "composite_read_only", "Nothing can be merged into a composite: it holds none of its members' data.");
+        const authors = (dataset.authors ?? []).map((a) => a.id);
+        if (!reader.id || !authors.includes(reader.id)) {
+          return refuse(403, "not_an_author", `Only one of the dataset's Authors may merge a removed case's layer into it, in the Ingest Studio's 4 Runs: an Author of its home case.${authors.length ? "" : " It has no Authors yet: they are named at its first Make live."}`, { right: "investigate" });
+        }
+      }
+      const counts = `${row.items} items and ${row.links} links (${sizeOf(row.size_bytes)})`;
+      const policy = (dataset.promotion_policy ?? "author_promotes") === "author_promotes" ? "the Author promotes" : "a second person reviews";
+      const would =
+        action === "merge"
+          ? `Would merge ${counts} from ${row.name}'s layer into ${dataset.name}, as one load under its promotion policy (${policy}). Nothing has been written.`
+          : `${row.name}'s layer holds ${counts}. Deleting it withdraws those not promoted; promoted items are never touched. Nothing has been written.`;
+      return send(200, { investigation_id: row.id, action, items: row.items, links: row.links, size_bytes: row.size_bytes, would });
+    }
     const [, rawId, what] = part as RegExpExecArray;
     // The body, as FastAPI validates it before the route runs.
     let sent: Record<string, unknown> = {};
@@ -158,6 +230,13 @@ export async function datasetsConduit(options: DatasetsConduitOptions): Promise<
     // `_admin_dataset_of_own_unit` (SE4c): before anything is read or changed, the same answer for no dataset and another unit's.
     const dataset = world.find((d) => d.id === decodeURIComponent(rawId as string));
     if (!dataset || !reader.unit || dataset.owning_unit !== reader.unit) return send(404, NO_SUCH_DATASET);
+    if (what === "cases") {
+      if (options.cases_fail === true) return send(500, { detail: "Internal Server Error" });
+      return send(200, {
+        dataset_id: dataset.id,
+        cases: (dataset.cases ?? []).map((c) => ({ investigation_id: c.id, name: c.name, state: c.state, home_case: c.home_case ?? false, through: c.through ?? null, items: c.items, links: c.links, size_bytes: c.size_bytes })),
+      });
+    }
     if (what === "authors") {
       if (options.authors_fail === true) return send(500, { detail: "Internal Server Error" });
       if (dataset.authors === undefined) return send(200, { dataset_id: dataset.id, has_home_case: false, people: [], team: null });

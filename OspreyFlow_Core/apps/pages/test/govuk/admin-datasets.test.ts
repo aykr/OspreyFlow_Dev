@@ -132,12 +132,12 @@ describe("Admin › Datasets (the govuk tree)", () => {
     const w = await world({ rights: ["manage_people"] });
     expect(await isNotFound(w, await getAs(w, SUPPLIERS))).toBe(true);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets"]);
-    // A holder: the list, then the Authors, then the rights.
+    // A holder: the list, then the Authors, then (since slice AD3j) the linked cases, then the rights.
     const holder = await world();
     const res = await getAs(holder, SUPPLIERS);
     expect(res.status).toBe(200);
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Suppliers");
-    expect(asked(holder.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/me/rights"]);
+    expect(asked(holder.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/admin/datasets/ds-suppliers/cases", "GET /v1/me/rights"]);
     expect(textOf(mainOf(res.text))).toContain("Can approve: Ash Example, Bo Sample.");
     // Authors that cannot be read are said, never left out (rule 2); the forms stay, since the Conduit decides each write.
     const failing = await world({ authors_fail: true });

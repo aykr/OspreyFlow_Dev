@@ -76,6 +76,30 @@ export const ADMIN_DATASETS_WORDS = {
   cancel: "Cancel",
   ownersSaved: (name: string, owners: string[]): string => `${name}'s Authors are now ${owners.join(", ")}.`,
   ownersMissing: "Enter at least one account id",
+  // The linked cases, a removed case's layer run dry, and its delete (slice AD3j): React's words.
+  cases: "Linked cases",
+  casesSays:
+    "Every case reading this dataset, with its own layer as counts. You see the counts of cases you are not a member of, and never what their layers hold.",
+  casesCaption: (name: string): string => `Cases linked to ${name}`,
+  casesColumns: ["Case", "State", "Items", "Links", "Size", "Actions"],
+  noCases: "No case reads this dataset.",
+  open: "Open",
+  removed: "Removed",
+  homeCase: "Home case",
+  through: (composite: string): string => `Through ${composite}`,
+  mergeDry: (name: string): string => `Merge ${name} into the dataset (dry run)`,
+  deleteDry: (name: string): string => `Delete ${name}'s layer (dry run)`,
+  readThrough: (composite: string): string => `Read through ${composite}: deleted there, never merged`,
+  compositeCase: "A composite case's layer cannot be merged: delete it, or leave it",
+  // React says "A dry run writes nothing": true of data, but the route writes one audit entry, so these words say what is true.
+  dryNote:
+    "A dry run changes nothing in the dataset or the case. Pictures added before this deployment began recording sizes are not counted in a layer's size, and you see the counts only of what you may read yourself.",
+  dryTitle: (action: "merge" | "delete", name: string): string => (action === "merge" ? `Admin: Merge ${name} into the dataset (dry run)` : `Admin: Delete ${name}'s layer (dry run)`),
+  deleteNow: (name: string): string => `Delete ${name}'s layer now`,
+  cannotUndo: "It cannot be undone.",
+  deleted: (name: string, words: string): string => `${name}: ${words}`,
+  casesUnread: "The cases that read this dataset could not be read just now. Try again in a few minutes.",
+  backToDataset: (name: string): string => `Back to ${name}`,
   // Refusals and failures
   otherUnit: (name: string, unit: string): string =>
     `${name} is not one you can open here: only an administrator of ${unit}, the unit that holds it, may read its Authors or change its egress or promotion policy.`,
@@ -144,6 +168,52 @@ export function authorsOf(raw: unknown): Authors | undefined {
 }
 
 export const authorName = (p: { name: string | null }): string => p.name ?? ADMIN_DATASETS_WORDS.noName;
+
+export interface LinkedCase {
+  id: string;
+  name: string;
+  state: "open" | "removed";
+  homeCase: boolean;
+  through: string | null;
+  items: number;
+  links: number;
+  size: number;
+}
+
+const count = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+
+/** `AdminDatasetCases`, whole or not at all (rule 2): one unreadable case and the list is unreadable. */
+export function casesOf(raw: unknown): LinkedCase[] | undefined {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
+  const list = (raw as Record<string, unknown>)["cases"];
+  if (!Array.isArray(list)) return undefined;
+  const rows = list.map((c: unknown): LinkedCase | undefined => {
+    if (typeof c !== "object" || c === null) return undefined;
+    const r = c as Record<string, unknown>;
+    const through = r["through"] ?? null;
+    const home = r["home_case"] ?? false;
+    if (!isString(r["investigation_id"]) || !isString(r["name"]) || !one(r["state"], ["open", "removed"] as const)) return undefined;
+    if (typeof home !== "boolean" || (through !== null && !isString(through))) return undefined;
+    if (!count(r["items"]) || !count(r["links"]) || !count(r["size_bytes"])) return undefined;
+    return { id: r["investigation_id"], name: r["name"], state: r["state"], homeCase: home, through, items: r["items"], links: r["links"], size: r["size_bytes"] };
+  });
+  return rows.every((r): r is LinkedCase => r !== undefined) ? rows : undefined;
+}
+
+/** `LayerDryRun`, strictly: its counts and its `would`. */
+export function dryRunOf(raw: unknown): { action: "merge" | "delete"; would: string } | undefined {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (!one(r["action"], ["merge", "delete"] as const) || !isString(r["would"]) || !count(r["items"]) || !count(r["links"]) || !count(r["size_bytes"])) return undefined;
+  return { action: r["action"], would: r["would"] };
+}
+
+/** `LayerDeleted`, strictly: its words. */
+export function deletedOf(raw: unknown): string | undefined {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
+  const words = (raw as Record<string, unknown>)["words"];
+  return isString(words) && words.trim() !== "" ? words : undefined;
+}
 
 /** The Conduit's own words as a sentence: its first letter raised, a full stop if it has none. */
 export function sentence(words: string): string {

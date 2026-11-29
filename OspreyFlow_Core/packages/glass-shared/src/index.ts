@@ -24,6 +24,7 @@
 //   admin/personWords        `removalWords` and `clearsMarking`, a person's account in words (slice AD3e2)
 //   admin/roleOffer          the role-offer rule: `ROLES`, `rightsOf`, `withheldRights`, `withheldWords` (slice AD3d)
 //   admin/roleGroups         the rights grouped by the places they work in: `RIGHT_GROUPS`, `groupsFor` (slice AD3f1)
+//   admin/layerWords         a layer's size in words and where its merge or delete is done: `sizeWords`, `doneWhere` (slice AD3j)
 //   admin/inviter             what an inviter may give: the types and `givableLevels`, `givableCodes` (the context and
 //                             `useInviter` stay in the workspace)
 //   ingest/api, ingest/sources/api, ingest/releases/releasesApi
@@ -115,6 +116,7 @@ export * from "./admin/inviter";
 export * from "./admin/roleOffer";
 export * from "./admin/roleGroups";
 export * from "./admin/personWords";
+export * from "./admin/layerWords";
 export * from "./ingest/api";
 export * from "./ingest/sources/api";
 export * from "./ingest/releases/releasesApi";
