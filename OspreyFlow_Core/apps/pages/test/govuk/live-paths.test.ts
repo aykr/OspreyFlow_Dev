@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import { PATH_HOPS, PATH_ROUTES, PATH_WORDS, findPaths, lightRoute, routeCycle, routeSaid, tableHref } from "../../modules/graph/livePaths.js";
 import type { LiveRoute } from "../../modules/graph/livePaths.js";
+import { LIVE_WORDS } from "../../server/views/liveGraphWords.js";
 import { wireEdge, wireNode } from "./exploreConduit.js";
 
 const node = (id: string, name: string, type = "Site") => wireNode({ id, type, properties: { name } });
@@ -86,6 +87,8 @@ describe("the pathfinder on the live graph (scenario EX)", () => {
     });
     expect(routeSaid(routes[1] as LiveRoute, 1, routes.length, 0).notHeld).toBeNull();
     expect(PATH_WORDS.notHeld(2)).toBe("2 of this route's items are not on the graph.");
+    // The page's dialogs say the module's words (the server draws them, the module fills them).
+    expect([LIVE_WORDS.pathsTitle, LIVE_WORDS.pathsTo, LIVE_WORDS.pathsSend, LIVE_WORDS.pathsNext, LIVE_WORDS.pathsPrevious, LIVE_WORDS.pathsClose, LIVE_WORDS.pathsAsTable]).toEqual([PATH_WORDS.title, PATH_WORDS.to, PATH_WORDS.send, PATH_WORDS.next, PATH_WORDS.previous, PATH_WORDS.close, PATH_WORDS.asTable]);
     expect(tableHref("k-harbour", "n0", "n3")).toBe("/cases/paths?case=k-harbour&step=find&from=n0&to=n3&links=6&routes=3#routes");
     // Lit: the route's items held, highlighted; every other item drawn quiet.
     expect(drawing.attrs.get("n0")?.["highlighted"]).toBe(true);

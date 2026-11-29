@@ -242,7 +242,8 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the Explore and Find connections pages are the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        named = [name for name in PAGE_TESTS if name in page_test]
+        # By the backticked names alone: `paths.test.ts` is inside `live-paths.test.ts`.
+        named = [name for name in PAGE_TESTS if name in re.findall(r"`([^`]+)`", page_test)]
         if not named:
             found.append(f"{row_id} names no page test")
         for name in named:
@@ -252,7 +253,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in sorted(ids - set(rows)):
             found.append(f"{name} has a case titled {row_id}, which is no scenario")
         for row_id in sorted(ids & set(rows)):
-            if name not in rows[row_id][2]:
+            if name not in re.findall(r"`([^`]+)`", rows[row_id][2]):
                 found.append(f"{name} has a case titled {row_id}, but the row does not name {name}")
     for behaviour, ids in BRIEF.items():
         for row_id in ids:

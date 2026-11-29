@@ -465,7 +465,9 @@ test.describe("the live graph's selection by keyboard", () => {
     await page.keyboard.press("\\");
     const folded = page.getByRole("menuitem", { name: /types with no links$/ });
     await expect(folded).toBeVisible();
+    // The item's own entries come last (GG4g2's Find paths… is one for every reader), so the folded line is one above End.
     await page.keyboard.press("End");
+    await page.keyboard.press("ArrowUp");
     await expect(folded).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(folded).toHaveCount(0);
@@ -917,7 +919,7 @@ test("LF3: Escape on the routes closes them, draws the graph as it was, and give
       await page.keyboard.press("Escape");
       await expect(page.locator("#live-graph-paths-result")).toBeHidden();
       await expect(canvasOf(page)).toBeFocused();
-      await expect(canvasOf(page)).not.toHaveAttribute("data-path-lit", /.*/);
+      expect(await canvasOf(page).getAttribute("data-path-lit")).toBeNull();
       registerCovered("CANVAS_ACTIONS", "overlay-dismiss-pathfinder-result");
     },
     { snapshots: [LINE], paths: PATHS_CASE },

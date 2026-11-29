@@ -41,6 +41,8 @@ import { PLAY_WORDS, clockOver, dayOf, itemTimes, rangeOf, readFirstSeen, saidEv
 import type { Clock, FirstSeenAnswer } from "./livePlayback.js";
 import type { LiveQuery, LiveTable } from "./liveMatrix.js";
 import { cycle } from "./savedViewLogic.js";
+import { PATH_WORDS, findPaths, lightRoute, routeCycle, routeSaid, tableHref } from "./livePaths.js";
+import type { LiveRoute } from "./livePaths.js";
 
 interface PageData {
   page: string;
@@ -149,7 +151,7 @@ function start(): void {
     nameOf: (id) => labelOfId(id) ?? "",
     selected: () => ring,
     isDrawn: (id) => isDrawn(dataOf(id) as never),
-    nodeItems: (id) => markItems(id),
+    nodeItems: (id) => [...pathItems(id), ...markItems(id)],
     selectFirst: (id) => {
       if (ring.includes(id)) return;
       ring = [id];
@@ -448,6 +450,129 @@ function start(): void {
       reasonText.focus();
     } }];
   };
+  // ------------------------------------------------------------------------------------------ the pathfinder (GG4g2)
+  // *Find paths…* in the focused item's menu, To chosen from the graph, one read through the forwarder, the first route lit and the rest
+  // drawn quiet (a token's colour); Next and Previous route through that one answer; Escape closes the routes or the error, the drawing put
+  // back as it was and the focus given back to the canvas. A route's item the graph does not hold is said, never drawn or added.
+  const pathsBox = byId("live-graph-paths");
+  const pathsFrom = byId("live-graph-paths-from");
+  const pathsTo = byId<HTMLSelectElement>("live-graph-paths-to");
+  const resultBox = byId("live-graph-paths-result");
+  const resultSaid = byId("live-graph-paths-said");
+  const resultMissing = byId("live-graph-paths-missing");
+  const resultTable = byId("live-graph-paths-table");
+  const errorBox = byId("live-graph-paths-error");
+  const errorSaid = byId("live-graph-paths-error-said");
+  let pathFrom: string | null = null;
+  let routes: LiveRoute[] = [];
+  let routeAt = routeCycle(1);
+  let unlight: (() => void) | null = null;
+  const putBack = (): void => {
+    unlight?.();
+    unlight = null;
+    canvas.removeAttribute("data-path-lit");
+    canvas.removeAttribute("data-path-quiet");
+    handle?.renderer.refresh();
+  };
+  const backToCanvas = (): void => {
+    for (const box of [pathsBox, resultBox, errorBox]) if (box) box.hidden = true;
+    canvas.focus();
+  };
+  const showRoute = (): void => {
+    const h = handle;
+    const route = routes[routeAt.at()];
+    if (!h || !route || !resultSaid || !resultMissing || !resultTable) return;
+    putBack();
+    const quiet = getComputedStyle(canvas).getPropertyValue("--border").trim() || "#b1b4b6";
+    const lit = lightRoute(h.graph as never, route, quiet);
+    unlight = lit.restore;
+    canvas.setAttribute("data-path-lit", String(lit.lit.length));
+    canvas.setAttribute("data-path-quiet", String(lit.quiet));
+    h.renderer.refresh();
+    const said = routeSaid(route, routeAt.at(), routes.length, lit.notHeld);
+    resultSaid.textContent = said.route;
+    resultMissing.hidden = said.notHeld === null;
+    resultMissing.textContent = said.notHeld ?? "";
+    resultTable.hidden = said.notHeld === null;
+    resultTable.querySelector("a")?.setAttribute("href", tableHref(data.case, route.nodes[0]?.id ?? "", route.nodes[route.nodes.length - 1]?.id ?? ""));
+  };
+  const openPaths = (id: string): void => {
+    if (!pathsBox || !pathsFrom || !pathsTo) return;
+    const others = (graph()?.nodes() ?? []).filter((other) => other !== id).map((other) => ({ id: other, label: labelOfId(other) ?? "" })).sort((a, b) => a.label.localeCompare(b.label, "en-GB"));
+    pathFrom = id;
+    pathsFrom.textContent = PATH_WORDS.from(labelOfId(id) ?? "");
+    pathsTo.replaceChildren(
+      ...others.map((other) => {
+        const option = el("option", other.label);
+        option.value = other.id;
+        return option;
+      }),
+    );
+    pathsBox.hidden = false;
+    if (others.length === 0) {
+      pathsBox.hidden = true;
+      if (errorBox && errorSaid) {
+        errorSaid.textContent = PATH_WORDS.noOther;
+        errorBox.hidden = false;
+        errorBox.querySelector<HTMLButtonElement>("button")?.focus();
+      }
+      return;
+    }
+    pathsTo.focus();
+  };
+  const pathItems = (id: string): { says: string; act: () => void }[] => [{ says: PATH_WORDS.find, act: () => openPaths(id) }];
+  pathsBox?.querySelector('button[data-action="paths-send"]')?.addEventListener("click", () => {
+    const from = pathFrom;
+    const to = pathsTo?.value ?? "";
+    if (from === null || to === "") return;
+    if (pathsBox) pathsBox.hidden = true;
+    void findPaths(data.case, csrf, from, to).then((read) => {
+      if ("says" in read) {
+        if (errorBox && errorSaid) {
+          errorSaid.textContent = read.says;
+          errorBox.hidden = false;
+          errorBox.querySelector<HTMLButtonElement>("button")?.focus();
+        }
+        return;
+      }
+      routes = read.routes;
+      routeAt = routeCycle(routes.length);
+      if (resultBox) resultBox.hidden = false;
+      showRoute();
+      resultBox?.querySelector<HTMLButtonElement>('button[data-action="paths-next"]')?.focus();
+    });
+  });
+  pathsBox?.querySelector('button[data-action="paths-cancel"]')?.addEventListener("click", backToCanvas);
+  pathsBox?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    backToCanvas();
+  });
+  resultBox?.querySelector('button[data-action="paths-next"]')?.addEventListener("click", () => {
+    routeAt.next();
+    showRoute();
+  });
+  resultBox?.querySelector('button[data-action="paths-previous"]')?.addEventListener("click", () => {
+    routeAt.previous();
+    showRoute();
+  });
+  const closeRoutes = (): void => {
+    putBack();
+    routes = [];
+    backToCanvas();
+  };
+  resultBox?.querySelector('button[data-action="paths-close"]')?.addEventListener("click", closeRoutes);
+  resultBox?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    closeRoutes();
+  });
+  errorBox?.querySelector('button[data-action="paths-error-close"]')?.addEventListener("click", backToCanvas);
+  errorBox?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    backToCanvas();
+  });
   /** Drawn items drawn as drawn: the drawing's quiet colour (a token), counted on the canvas (GG2g4). */
   const markDrawn = (): void => {
     const h = handle;
