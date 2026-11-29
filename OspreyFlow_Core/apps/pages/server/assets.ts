@@ -66,8 +66,11 @@ function plainSegments(rest: string): string[] | undefined {
   return segments;
 }
 
-/** A refusal is never cached: `send` sets the file's headers before it opens the file, so a failed read has them on already. */
-function notFound(res: Parameters<RequestHandler>[1]): void {
+/**
+ * A refusal is never cached: `send` sets the file's headers before it opens the file, so a failed read has them on already. The one
+ * 404 under `/assets/pages`, the glyphs' included (`glyphs.ts`), so a probe cannot tell one refusal from another.
+ */
+export function assetNotFound(res: Parameters<RequestHandler>[1]): void {
   res.removeHeader("Content-Length");
   res.removeHeader("ETag");
   res.set("Cache-Control", "no-store").status(404).type("text/plain").send("Not found");
@@ -86,17 +89,17 @@ export function assetsHandler(dir: string): RequestHandler {
     const extension = relative === undefined ? null : /\.[A-Za-z0-9]+$/.exec(relative);
     const type = extension ? TYPES[extension[0].toLowerCase()] : undefined;
     if (relative === undefined || type === undefined || !isHashed(relative)) {
-      notFound(res);
+      assetNotFound(res);
       return;
     }
     const wanted = resolve(root, relative);
     if (!wanted.startsWith(root + sep) || !existsSync(wanted)) {
-      notFound(res);
+      assetNotFound(res);
       return;
     }
     const real = realpathSync(wanted);
     if (!real.startsWith(root + sep) || !statSync(real).isFile()) {
-      notFound(res);
+      assetNotFound(res);
       return;
     }
     // The page headers say `no-store` for a person's page; an asset is the opposite. The header goes out with the file
@@ -114,7 +117,7 @@ export function assetsHandler(dir: string): RequestHandler {
         headers: { "Cache-Control": IMMUTABLE, "Content-Type": type },
       },
       (error) => {
-        if (error && !res.headersSent) notFound(res);
+        if (error && !res.headersSent) assetNotFound(res);
       },
     );
   };
