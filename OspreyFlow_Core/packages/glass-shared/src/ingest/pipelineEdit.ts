@@ -299,3 +299,105 @@ export function removeStagingStep(graph: PipelineGraph, stepId: string): Pipelin
     edges: edgesOf(graph).filter((e) => e.source !== stepId && e.target !== stepId),
   });
 }
+
+// ------------------------------------------------------------------------------------------------ targets (slice IS4c3)
+
+/**
+ * The pipeline's targets: the recipe's one row template (ADR-140 Amendment 23 point 2), an item a template entity and a link a
+ * template edge, joined from its two items. Pure edits, each returning a new template; refs are minted unique; a rename carries its
+ * links' ends. The save gate (`check_recipe_rules`, server-side) remains the authority on what may be written.
+ */
+export interface TemplateItem {
+  ref: string;
+  pole_class: string;
+  type: string;
+  match_on?: string | null;
+  on_match?: "reference" | "reference_only" | "create";
+  [key: string]: unknown;
+}
+export interface TemplateLink {
+  type: string;
+  from: string;
+  to: string;
+  [key: string]: unknown;
+}
+export interface RowTemplate {
+  entities: TemplateItem[];
+  edges: TemplateLink[];
+}
+export interface EdgeTypeShape {
+  name: string;
+  from: readonly string[];
+  to: readonly string[];
+  system?: boolean;
+  basis?: "direct" | "probabilistic" | null;
+}
+
+/** An end declared as `*` alone means any entity type (`rowTemplate.ts`'s `WILDCARD`, as the load judges it). */
+const WILDCARD = "*";
+
+/**
+ * The link types the ontology allows between two item types, ported from the workspace's `edgeTypesForEndpoints`
+ * (`apps/workspace/src/ingest/map/rowTemplate.ts`), with what a pipeline may never write left out: a system type, a probabilistic
+ * one, and `SAME_AS` / `NOT_SAME_AS`, which resolution alone writes (`09_INGEST_STUDIO.md` §4).
+ */
+export function linkTypesBetween(edgeTypes: readonly EdgeTypeShape[], fromType: string, toType: string): EdgeTypeShape[] {
+  const at = (ends: readonly string[], type: string) => (ends.length === 1 && ends[0] === WILDCARD) || ends.includes(type);
+  return edgeTypes.filter(
+    (t) => !t.system && t.basis !== "probabilistic" && t.name !== "SAME_AS" && t.name !== "NOT_SAME_AS" && at(t.from, fromType) && at(t.to, toType),
+  );
+}
+
+/** A ref for a new item of `type`: lower case, its words joined by underscores, numbered past any ref the template holds. */
+function mintRef(template: RowTemplate, type: string): string {
+  const stem =
+    type
+      .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+      .replace(/[^A-Za-z0-9]+/g, "_")
+      .toLowerCase()
+      .replace(/^_+|_+$/g, "") || "item";
+  const taken = new Set(template.entities.map((e) => e.ref));
+  for (let i = 1; ; i++) {
+    const ref = i === 1 ? stem : [stem, String(i)].join("_");
+    if (!taken.has(ref)) return ref;
+  }
+}
+
+/** An item of `type` added, with no choice of what a match does (the person chooses it: Amendment 23 point 5). */
+export function addItem(template: RowTemplate, type: string, poleClass: string): { template: RowTemplate; ref: string } {
+  const ref = mintRef(template, type);
+  return { template: { entities: [...template.entities, { ref, pole_class: poleClass, type, match_on: null, properties: {} }], edges: template.edges }, ref };
+}
+
+/** A link of `type` from one item to another. */
+export function addLink(template: RowTemplate, type: string, from: string, to: string): RowTemplate {
+  return { entities: template.entities, edges: [...template.edges, { type, from, to, properties: {} }] };
+}
+
+/** An item renamed, its links' ends with it; `null` when another item already holds the name. */
+export function renameItem(template: RowTemplate, ref: string, to: string): RowTemplate | null {
+  if (to === ref) return template;
+  if (template.entities.some((e) => e.ref === to)) return null;
+  return {
+    entities: template.entities.map((e) => (e.ref === ref ? { ...e, ref: to } : e)),
+    edges: template.edges.map((l) => ({ ...l, from: l.from === ref ? to : l.from, to: l.to === ref ? to : l.to })),
+  };
+}
+
+/** One item's own fields replaced (its ref kept), everything else untouched. */
+export function withItem(template: RowTemplate, ref: string, fields: Partial<TemplateItem>): RowTemplate {
+  return { entities: template.entities.map((e) => (e.ref === ref ? { ...e, ...fields, ref } : e)), edges: template.edges };
+}
+
+/** An item removed, and every link of it. */
+export function removeItem(template: RowTemplate, ref: string): RowTemplate {
+  return { entities: template.entities.filter((e) => e.ref !== ref), edges: template.edges.filter((l) => l.from !== ref && l.to !== ref) };
+}
+
+/** The link at `index` (from 0) removed. */
+export function removeLink(template: RowTemplate, index: number): RowTemplate {
+  return { entities: template.entities, edges: template.edges.filter((_, at) => at !== index) };
+}
+
+/** Whether the template writes anything: the finish rule (Amendment 23 point 4) is that a pipeline makes at least one item or link. */
+export const writesSomething = (template: RowTemplate): boolean => template.entities.length > 0 || template.edges.length > 0;

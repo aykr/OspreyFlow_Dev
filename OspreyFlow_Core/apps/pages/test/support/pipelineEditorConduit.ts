@@ -436,6 +436,106 @@ function answerEditing(inner: FakeConduit, req: IncomingMessage, body: string, r
   return true;
 }
 
+// ------------------------------------------------------------------------------------------------ targets (IS4c3)
+
+/** A synthetic ontology (`GET /v1/ontology`, `OntologySchema`): an Organisation, a Depot and a Delivery, and the links between. */
+export const ONTOLOGY = {
+  version: 3,
+  entity_types: [
+    { name: "Organisation", pole_class: "organisation", channel: "c1", shape: "square", identifiers: ["company_number"], properties: [{ name: "name", type: "string", indexed: true }, { name: "notes", type: "string", indexed: false }] },
+    { name: "Depot", pole_class: "location", channel: "c2", shape: "circle", identifiers: ["depot_code"], properties: [{ name: "town", type: "string", indexed: false }] },
+    { name: "Delivery", pole_class: "event", channel: "c3", shape: "diamond", identifiers: ["delivery_ref"], properties: [] },
+    { name: "Parcel", pole_class: "object", channel: "c4", shape: "triangle", identifiers: [], properties: [] },
+  ],
+  edge_types: [
+    { name: "SUPPLIES", from: ["Organisation"], to: ["Depot"], directed: true },
+    { name: "SUPPLIED_BY", from: ["Delivery"], to: ["Organisation"], directed: true },
+    { name: "LIKELY_SAME_SUPPLIER", from: ["Delivery"], to: ["Organisation"], directed: false, basis: "probabilistic" },
+    { name: "SAME_AS", from: ["*"], to: ["*"], directed: false, system: true },
+    { name: "NOT_SAME_AS", from: ["*"], to: ["*"], directed: false, system: true },
+  ],
+};
+
+type Item = { ref: string; type: string; on_match?: string; match_on?: string | null };
+
+/** The rules `check_recipe_rules` applies at a Map save that the fake models, in their words (`services/ingest/recipe_rules.py`). */
+export function templateProblems(template: { entities?: Item[]; edges?: { type: string; from: string; to: string }[] }): string[] {
+  const problems: string[] = [];
+  const types = new Map(ONTOLOGY.entity_types.map((t) => [t.name, t]));
+  const items = new Map((template.entities ?? []).map((e) => [e.ref, e]));
+  for (const e of template.entities ?? []) {
+    const def = types.get(e.type);
+    if (def === undefined) {
+      problems.push(`item '${e.ref}': ${e.type} is not a type of the domain model`);
+      continue;
+    }
+    if (e.on_match === "reference_only" && !e.match_on) {
+      problems.push(`${e.type} is used only if it is found, so it needs a field to be found by: choose the identifier or indexed property of ${e.type} it is matched on (item '${e.ref}').`);
+      continue;
+    }
+    if ((e.on_match === "reference" || e.on_match === "reference_only") && e.match_on) {
+      const findable = new Set([...def.identifiers, ...def.properties.filter((p) => p.indexed).map((p) => p.name)]);
+      if (!findable.has(e.match_on)) problems.push(`${e.type} cannot be found by ${e.match_on}: match on an identifier or an indexed property (item '${e.ref}')`);
+    }
+  }
+  for (const l of template.edges ?? []) {
+    const from = items.get(l.from);
+    const to = items.get(l.to);
+    const def = ONTOLOGY.edge_types.find((t) => t.name === l.type);
+    if (from === undefined || to === undefined) problems.push(`link ${l.type}: it joins an item the template does not hold`);
+    else if (def === undefined || def.system || !(def.from.includes(from.type) || def.from[0] === "*") || !(def.to.includes(to.type) || def.to[0] === "*")) {
+      problems.push(`a ${l.type} link may not join ${from.type} to ${to.type}`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * `GET /v1/ontology` (any signed-in person: the bearer alone), and `PUT …/row-template` in the real route's order: the bearer,
+ * Edit pipelines, a composite case (409), the case (404; the editor's level, 403 for a viewer), the pipeline (404 alike), a draft
+ * not ready to map (409 `recipe_not_ready_for_profile`), then the recipe rules (422 `recipe_rule`, every problem) and draft-only.
+ */
+function answerTargets(inner: FakeConduit, req: IncomingMessage, body: string, res: ServerResponse): boolean {
+  const target = new URL(req.url ?? "/", "http://conduit.test");
+  const method = req.method ?? "GET";
+  const save = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/row-template$/.exec(target.pathname);
+  if (!(target.pathname === "/v1/ontology" && method === "GET") && !(save && method === "PUT")) return false;
+  inner.calls.push({ method, url: req.url ?? "", path: target.pathname, query: target.searchParams, headers: req.headers, rawHeaders: req.rawHeaders, body });
+  const header = req.headers["authorization"];
+  const person = typeof header === "string" && header.startsWith("Bearer ") ? inner.people.get(header.slice(7)) : undefined;
+  if (!person) return void send(res, 401, { detail: "Not authenticated" }), true;
+  const planted = inner.planted.get(target.pathname);
+  if (planted !== undefined && planted !== "dropped") return void send(res, planted.status, planted.body), true;
+  if (!save) return void send(res, 200, ONTOLOGY), true;
+  if (!person.rights.includes("edit_pipelines")) return void send(res, 403, { detail: { error: "right_required", right: "edit_pipelines" } }), true;
+  if (person.datasetKind === "composite") return void send(res, 409, { error: "composite_read_only", detail: "This case reads a composite dataset, which is read-only: nothing is loaded into it." }), true;
+  const opened = person.cases.find((c) => c.id === decodeURIComponent(save[1] as string));
+  if (!opened || (person.casesDenied ?? []).includes(opened.id)) return void send(res, 404, { error: "investigation_not_found" }), true;
+  if (opened.level === "viewer") return void send(res, 403, { detail: "editor access is needed on this case; this account has viewer" }), true;
+  const id = decodeURIComponent(save[2] as string);
+  const reach = new Set(opened.dataset_ids ?? []);
+  const recipe = (person.pipelines ?? []).find(
+    (r) => r["recipe_id"] === id && (r["owning_unit"] === undefined || r["owning_unit"] === "unit-1") && (r["dataset_id"] == null || reach.has(String(r["dataset_id"]))),
+  );
+  if (recipe === undefined) return void send(res, 404, { error: "studio_recipe_not_found" }), true;
+  if (recipe["ready_for_profile"] !== true) return void send(res, 409, { error: "recipe_not_ready_for_profile" }), true;
+  let sent: { row_template?: { entities?: Item[]; edges?: { type: string; from: string; to: string }[] }; unmapped_fields?: unknown };
+  try {
+    sent = JSON.parse(body) as typeof sent;
+  } catch {
+    return void send(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] }), true;
+  }
+  if (typeof sent?.row_template !== "object" || sent.row_template === null || !Array.isArray(sent.row_template.entities)) {
+    return void send(res, 422, { detail: [{ type: "missing", loc: ["body", "row_template"], msg: "Field required" }] }), true;
+  }
+  const problems = templateProblems(sent.row_template);
+  if (problems.length > 0) return void send(res, 422, { error: "recipe_rule", problems }), true;
+  if (recipe["status"] !== "draft") return void send(res, 409, { error: "studio_recipe_not_a_draft" }), true;
+  recipe["row_template"] = sent.row_template;
+  send(res, 200, recipe);
+  return true;
+}
+
 /**
  * The Studio's fake Conduit with the editor's own routes before it: a front server that answers them, logging each call in the
  * same `calls` as the fake, and passes every other request on to `fakeConduit` unchanged.
@@ -448,7 +548,7 @@ export async function editorConduit(people: Person[]): Promise<FakeConduit> {
     req.on("data", (c: Buffer) => chunks.push(c));
     req.on("end", () => {
       const body = Buffer.concat(chunks);
-      if (answerEditor(inner, req, body.toString("utf8"), res) || answerDefinition(inner, req, body.toString("utf8"), res) || answerEditing(inner, req, body.toString("utf8"), res)) return;
+      if (answerEditor(inner, req, body.toString("utf8"), res) || answerDefinition(inner, req, body.toString("utf8"), res) || answerEditing(inner, req, body.toString("utf8"), res) || answerTargets(inner, req, body.toString("utf8"), res)) return;
       const onward = httpRequest(
         { host: upstream.hostname, port: upstream.port, method: req.method, path: req.url, headers: req.headers },
         (answer) => {
