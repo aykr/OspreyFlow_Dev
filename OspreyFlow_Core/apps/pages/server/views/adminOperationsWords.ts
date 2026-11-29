@@ -112,8 +112,11 @@ export const ADMIN_OPERATIONS_WORDS = {
  */
 export function pauseWords(reason: string | null | undefined): string {
   if (typeof reason !== "string" || reason.trim() === "") return ADMIN_OPERATIONS_WORDS.paused;
-  const by = /^paused by [^:\s]+(?:: ([\s\S]+))?$/.exec(reason);
+  // The id runs to the first ": " or the end: an id may hold a colon (a service's `system:<name>`), never a space. Anything else that
+  // begins "paused by" is said as "Paused" alone, so an id is never shown however the words were made (fails closed).
+  const by = /^paused by \S+?(?:: ([\s\S]+))?$/.exec(reason);
   if (by) return by[1] ? `${ADMIN_OPERATIONS_WORDS.paused}: ${by[1]}` : ADMIN_OPERATIONS_WORDS.paused;
+  if (reason.startsWith("paused by ")) return ADMIN_OPERATIONS_WORDS.paused;
   return `${ADMIN_OPERATIONS_WORDS.paused}: ${reason}`;
 }
 
