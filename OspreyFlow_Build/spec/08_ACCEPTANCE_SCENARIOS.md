@@ -417,7 +417,7 @@ stay proven at the in-process tier only, and this section's table stays as it re
 (`apps/workspace/src/shell/ClassificationStrip.tsx`) is the model. The proof is `apps/pages/test/govuk/marking-strip.test.ts`
 (vitest, the real service for the GOV.UK tree, the real page list, a fixture Conduit that serves the board routes and the handling
 scheme and refuses what the real ones refuse) and, for the harness, `OspreyFlow_Build/tests/glass_trees/test_govuk_status_bar_scenario.py`
-(its `test_sb7_*` cases). SB1 (the withheld sentence) adds its rows here.
+(its `test_sb7_*` cases); SB1's rows (SB10 to SB15, the withheld sentence) add `apps/pages/test/govuk/withheld.test.ts`. The `status-bar` row's route is `/help` (the owner's P7 (a), 28 November 2026) and the canvas's dimmed and grouped counts are its part-of-function line in `apps/pages/PARITY_EXCEPTIONS.yaml` (O-F3 (a)).
 
 **What the strip is.** Every page of the GOV.UK tree carries one protective marking strip under the skip link and above the header:
 a note labelled "Protective marking", neutral and never colour-coded. It says the deployment's marking (`OSPREY_PAGES_MARKING`, the
@@ -439,6 +439,12 @@ never below the deployment's, in the handling scheme's order. The scheme is read
 | SB7 | With the page service on, the harness passes `OSPREY_PAGES_MARKING` in the service's own block, always: the deployment's `governance.marking`, or the scheme's lowest; a marking outside the scheme is refused at render. | `harness/site.py` "The marking a surface with no case data shows" | `test_govuk_status_bar_scenario.py` | GOV.UK |
 | SB8 | The strip is F2's macro: a note labelled "Protective marking", with no style and no colour class. | `apps/pages/tree-govuk/macros/marking.njk` "neutral and never colour-coded" | `marking-strip.test.ts` | GOV.UK |
 | SB9 | The strip adds no stop and needs no script. | `apps/pages/tree-govuk/macros/marking.njk` "Markup only: no control, no script." | `marking-strip.test.ts` | GOV.UK |
+| SB10 | A page whose route says items were withheld from the reader (a pack's `withheld`) says the shared sentence once, with no number. | `packages/glass-shared/src/export/withheldSentence.ts` "This case holds material you are not cleared to see." | `withheld.test.ts` | GOV.UK |
+| SB11 | With the flag false, or absent, the page says nothing of it, and leaves no empty paragraph. | `apps/pages/tree-govuk/macros/withheld.njk` "and nothing at all otherwise" | `withheld.test.ts` | GOV.UK |
+| SB12 | **Access control:** a count sent beside the flag is printed nowhere: the macro takes no number. | `apps/pages/tree-govuk/macros/withheld.njk` "It takes no number and no count" | `withheld.test.ts` | GOV.UK |
+| SB13 | **Access control:** a refused read is the 404 page, with no sentence. | `apps/pages/server/pages.ts` "a method not listed is a page that is not there" | `withheld.test.ts` | GOV.UK |
+| SB14 | A page whose route sends no withheld flag for what it draws never says a sentence: of the built pages only trends shown together calls the macro, and no template writes a sentence of its own. | `apps/pages/server/views/boardsWords.ts` "sources_withheld" | `withheld.test.ts` | GOV.UK |
+| SB15 | The sentence is a paragraph: it adds no stop and needs no script. | `apps/pages/tree-govuk/macros/withheld.njk` "Markup only: no control, no script." | `withheld.test.ts` | GOV.UK |
 
 ---
 

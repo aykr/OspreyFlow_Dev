@@ -236,7 +236,7 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     # Help's row (GR2a) and the alert monitoring row (GR3a, `/reports`) carry the routes on the line; the Admin People list's, trends shown
     # together's and this queue's do not, because each is one section of a function that is not complete.
     # Since GF2 the GOV.UK frame's row carries its page's route too (the owner's P7 (a), 28 November 2026).
-    if routed != {"help": "/help", "reports-figures": "/reports", "govuk-frame": "/accessibility-statement"}:
+    if routed != {"help": "/help", "reports-figures": "/reports", "govuk-frame": "/accessibility-statement", "status-bar": "/help"}:
         found.append(f"the rows that have a route are {routed!r}, not Help's, the alert monitoring page's and the frame's")
     if len(data["functions"]) != 50:
         found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 50: this slice adds none")

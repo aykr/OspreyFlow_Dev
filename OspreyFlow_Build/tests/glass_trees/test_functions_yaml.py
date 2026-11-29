@@ -244,7 +244,8 @@ def test_the_owners_rulings_of_20_november_are_in_the_files() -> None:
     for function_id in ("govuk-frame", "status-bar"):
         assert rows[function_id]["status"] == "owner to rule"
         assert function_id not in full_exceptions(lines)
-    assert rows["status-bar"]["route"] == ""
+    # 516's route is `/help` since SB1 (P7 (a)), and the canvas's counts are its part-of-function line (O-F3 (a), 28 November 2026).
+    assert rows["status-bar"]["route"] == "/help"
     assert rows["govuk-frame"]["route"] == "/accessibility-statement"
 
     # Only the light/dark switch, a part of 515, is an exception, and the rest of 515 stays a function.

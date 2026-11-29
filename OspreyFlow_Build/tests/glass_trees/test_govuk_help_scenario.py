@@ -276,8 +276,8 @@ def route_problems(data: dict[str, Any]) -> list[str]:
     routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
     # The rows whose function is complete carry their route (Help's and the alert monitoring figures'); a page whose function is
     # not complete is in the list, and its row's route stays empty (each page's own scenario test holds its row).
-    if routed != ["/accessibility-statement", "/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /accessibility-statement, /help and /reports")
+    if routed != ["/accessibility-statement", "/help", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /accessibility-statement, /help (twice) and /reports")
     return found
 
 

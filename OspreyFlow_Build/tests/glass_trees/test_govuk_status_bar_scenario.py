@@ -5,8 +5,8 @@ This file holds the scenario, its tests, the `status-bar` row and the section's 
 
 * a scenario row with no test, or a test with no row                          -> `test_every_scenario_has_a_test_and_back`
 * a row whose cited words are not in the file it cites                         -> `test_every_row_cites_words_that_are_in_the_source`
-* the `status-bar` row without its scenario ids, or A3 taken off it, or given
-  a route (it closes on the owner's word, P7)                                  -> `test_the_row_names_the_scenario_beside_a3`
+* the `status-bar` row without its scenario ids, or A3 taken off it, or its
+  route not `/help` (P7 (a)), or the canvas counts' line gone (O-F3 (a))      -> `test_the_row_names_the_scenario_beside_a3`
 * the section not directly after Scenario FR                                   -> `test_the_section_sits_after_scenario_fr`
 * the page service's block without `OSPREY_PAGES_MARKING`, or with it set to
   anything but `marking_floor`, or a marking outside the scheme rendered       -> `test_sb7_*`
@@ -36,16 +36,18 @@ CORE = ROOT / "OspreyFlow_Core"
 PAGES = CORE / "apps" / "pages"
 SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
+EXCEPTIONS = PAGES / "PARITY_EXCEPTIONS.yaml"
 TESTS = {
     "marking-strip.test.ts": PAGES / "test" / "govuk" / "marking-strip.test.ts",
+    "withheld.test.ts": PAGES / "test" / "govuk" / "withheld.test.ts",
     "test_govuk_status_bar_scenario.py": Path(__file__).resolve(),
 }
 
 SECTION = "## Scenario SB"
 BEFORE = "## Scenario FR"
 ROW = "status-bar"
-#: SB2's rows. SB1 adds its own, and extends this.
-SB2_IDS = [f"SB{n}" for n in range(1, 10)]
+#: SB2's rows (SB1 to SB9), then SB1's (SB10 to SB15).
+SB2_IDS = [f"SB{n}" for n in range(1, 16)]
 TITLE_TS = re.compile(r"""\bit\(\s*(?:"|')(SB\d+)\b""")
 TITLE_PY = re.compile(r"^def test_(sb\d+)_", re.M)
 CITE = re.compile(r"`([^`]+\.[a-z]+)` \"([^\"]+)\"")
@@ -131,9 +133,19 @@ def row_problems(functions: str) -> list[str]:
         return [f"FUNCTIONS.yaml has no {ROW} row"]
     ids = [one.strip() for one in str(row.get("scenario", "")).split(",") if one.strip()]
     problems = [f"the {ROW} row does not name {missing}" for missing in ["A3", *SB2_IDS] if missing not in ids]
-    if row.get("route", ""):
-        problems.append(f"the {ROW} row has the route {row.get('route')!r}: it closes on the owner's word (P7), not here")
+    if row.get("route", "") != "/help":
+        problems.append(f"the {ROW} row's route is {row.get('route')!r}: the owner's P7 (a) names /help")
     return problems
+
+
+def exception_problems(exceptions: str) -> list[str]:
+    """The canvas's counts are the row's part-of-function line, the owner's (O-F3 (a)), and nothing more of the row is excepted."""
+    lines = [e for e in (yaml.safe_load(exceptions) or {}).get("exceptions", []) if e.get("id") == ROW]
+    if len(lines) != 1 or lines[0].get("scope") != "part of a function" or "O-F3 (a)" not in str(lines[0].get("agreed", "")):
+        return [f"the {ROW} row's one part-of-function line, the canvas's counts (O-F3 (a)), is not in PARITY_EXCEPTIONS.yaml"]
+    if "dimmed and grouped counts" not in str(lines[0].get("reason", "")):
+        return [f"the {ROW} row's exception does not name the canvas's dimmed and grouped counts"]
+    return []
 
 
 def placement_problems(spec: str) -> list[str]:
@@ -161,6 +173,7 @@ def test_every_row_cites_words_that_are_in_the_source() -> None:
 
 def test_the_row_names_the_scenario_beside_a3() -> None:
     assert row_problems(read(FUNCTIONS)) == []
+    assert exception_problems(read(EXCEPTIONS)) == []
 
 
 def test_the_section_sits_after_scenario_fr() -> None:
@@ -179,9 +192,16 @@ def test_each_check_is_red() -> None:
     moved = spec.replace('`harness/site.py` "The marking a surface', '`harness/site.py` "The marking any surface', 1)
     assert any("SB7 cites words not in harness/site.py" in p for p in citation_problems(moved, _source))
     functions = read(FUNCTIONS)
-    dropped = functions.replace('scenario: "A3, SB1, SB2, SB3, SB4, SB5, SB6, SB7, SB8, SB9"', 'scenario: "SB1, SB2, SB3, SB4, SB5, SB6, SB7, SB8"', 1)
+    dropped = re.sub(r'scenario: "A3, SB1, [^"]*SB15"', 'scenario: "SB1"', functions, count=1)
     assert dropped != functions
-    assert row_problems(dropped) == ["the status-bar row does not name A3", "the status-bar row does not name SB9"]
+    assert "the status-bar row does not name A3" in row_problems(dropped)
+    unrouted = re.sub(r'(- id: status-bar\n(?:    .*\n)*?    route: )"/help"', r'\1""', functions, count=1)
+    assert unrouted != functions
+    assert any("route is ''" in p for p in row_problems(unrouted))
+    exceptions = read(EXCEPTIONS)
+    gone = re.sub(r"(?m)^  - id: status-bar\n(?:    .*\n)*", "", exceptions, count=1)
+    assert gone != exceptions
+    assert exception_problems(gone) != []
     section = section_of(spec)
     elsewhere = spec.replace(section, "", 1).replace("## Scenario B ", section + "## Scenario B ", 1)
     assert elsewhere != spec
