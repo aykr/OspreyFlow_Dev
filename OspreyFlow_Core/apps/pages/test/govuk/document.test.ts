@@ -886,18 +886,22 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
     const w = await world();
     const stops = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? `${s.tag}: ${s.text}`);
     const back = `/cases?case=${CASE}`;
+    // The way to mark words in a document with text (slice GG3f1), before the way back.
+    const mark = (id: string): string => `${pageOf(CASE, id)}&mark=1`;
+    // And to every document's findings (slice GG3f2).
+    const found = (id: string): string => `${pageOf(CASE, id)}&findings=1`;
     for (const d of [LEDGER, OVERLAP, EMAIL, PHOTO, FILM, KEPT, UNTITLED, MARKUP]) {
       const res = await getAs(w, pageOf(CASE, d.id));
       expect(structureProblems(res.text), d.id).toEqual([]);
       expect(scriptsOffProblems(res.text), d.id).toEqual([]);
       expect(res.text).toMatch(/<script type="application\/json" id="page-data"[^>]*>\{"page":"document"\}<\/script>/);
     }
-    expect(stops((await getAs(w, pageOf(CASE, LEDGER.id))).text)).toEqual(["#main", "button: Sign out", back, "/"]);
-    expect(stops((await getAs(w, pageOf(CASE, PHOTO.id))).text)).toEqual(["#main", "button: Sign out", back, "/"]);
-    expect(stops((await getAs(w, pageOf(CASE, FILM.id))).text)).toEqual(["#main", "button: Sign out", `video: ${DOCUMENT_WORDS.film}`, back, "/"]);
-    expect(stops((await getAs(w, pageOf(CASE, KEPT.id))).text)).toEqual(["#main", "button: Sign out", fileOf(CASE, KEPT.id), back, "/"]);
+    expect(stops((await getAs(w, pageOf(CASE, LEDGER.id))).text)).toEqual(["#main", "button: Sign out", mark(LEDGER.id), found(LEDGER.id), back, "/"]);
+    expect(stops((await getAs(w, pageOf(CASE, PHOTO.id))).text)).toEqual(["#main", "button: Sign out", found(PHOTO.id), back, "/"]);
+    expect(stops((await getAs(w, pageOf(CASE, FILM.id))).text)).toEqual(["#main", "button: Sign out", `video: ${DOCUMENT_WORDS.film}`, found(FILM.id), back, "/"]);
+    expect(stops((await getAs(w, pageOf(CASE, KEPT.id))).text)).toEqual(["#main", "button: Sign out", fileOf(CASE, KEPT.id), mark(KEPT.id), found(KEPT.id), back, "/"]);
     const ledger = (await getAs(w, pageOf(CASE, LEDGER.id))).text;
-    expect(focusable(ledger).map((s) => s.text).slice(2)).toEqual([DOCUMENT_WORDS.toCase, DOCUMENT_WORDS.back]);
+    expect(focusable(ledger).map((s) => s.text).slice(2)).toEqual(["Mark words as an entity", "Findings from this document", DOCUMENT_WORDS.toCase, DOCUMENT_WORDS.back]);
     expect(headings(mainOf(ledger)).map((h) => h.level)).toEqual([1, 2, 2]);
   });
 
@@ -916,7 +920,8 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("documents");
     expect(page?.trees).toEqual(["govuk"]);
-    expect(page?.methods).toEqual(["GET"]);
+    // GET, and POST for adding a file (slice GG3e), whose own rows are `document-add.test.ts`'s.
+    expect(page?.methods).toEqual(["GET", "POST"]);
     expect(read(PAGES_DIR, "tree-govuk", "routes.yaml")).toMatch(/^ {2}- \/cases\/document$/m);
     const sources = sourcesOfThePage();
     for (const s of sources) expect([...withoutComments(s.text).matchAll(new RegExp(AMERICAN.source, "gi"))].map((m) => m[0]), s.name).toEqual([]);
@@ -1085,7 +1090,8 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
       expect(await ask(ledger, { method: "POST", ...as })).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
       expect(await ask(fileOf(CASE, PHOTO.id), { method: "DELETE" })).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
       // Routes the real Conduit serves under a case and the fixture does not model: never a 404 the real router would not give.
-      expect((await ask(`/v1/investigations/${CASE}/documents/${LEDGER.id}/designations`, { method: "POST", ...as })).status).toBe(500);
+      // (The designations route is modelled since slice GG3f1; the extraction is not.)
+      expect((await ask(`/v1/investigations/${CASE}/documents/${LEDGER.id}/extractions`, { method: "POST", ...as })).status).toBe(500);
       expect((await ask(`/v1/investigations/${CASE}`, as)).status).toBe(500);
       expect(await ask("/v1/investigation", as)).toEqual({ status: 404, body: { detail: "Not Found" } });
       // The right is checked before the case's gate, as the route-level dependency runs first.

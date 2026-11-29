@@ -1,38 +1,65 @@
 /**
- * A case's Ask & Chat, read-only, a page of the GOV.UK tree (slice GA1a; ADR-152 decisions 1, 4, 5, 6, 7 and 12; FUNCTIONS row
- * `ask-chat`, its first part; scenario AC):
+ * A case's Ask & Chat, a page of the GOV.UK tree (slices GA1a and GA1b; ADR-152 decisions 1, 4, 5, 6, 7 and 12; ADR-135 Amendment 13
+ * (a); FUNCTIONS row `ask-chat`, its first two parts; scenario AC):
  *
- *   GET  /cases/ask?case=<id>    the case's own conversation (`GET /v1/investigations/{id}/questions`), oldest first, as sent
+ *   GET  /cases/ask?case=<id>    the case's own conversation (`GET /v1/investigations/{id}/questions`), oldest first, as sent; then the
+ *                                person's rights (`GET /v1/me/rights`) and their cases (`GET /v1/investigations`, for their level on
+ *                                this one), each once: the question's form when they hold `ask_model` at Editor or Author
+ *   POST /cases/ask?case=<id>    the question's form (slice GA1b), `action` `check` or `ask`: one call of the Conduit each, over the
+ *                                whole case. *Check what will be read* is `POST .../questions/will-read`, which asks no model, and the
+ *                                page again with what it would read; *Ask* is `POST .../questions`, waited for, then a `303` to the page
  *
  * The address is the cases page's query form (`cases.ts`; the owner's ruling of 26 November 2026), not `/cases/{case_id}/ask`: a
- * page's path is a plain path and one page is one row in a tree (`pages.ts`, decision 6).
+ * page's path is a plain path and one page is one row in a tree (`pages.ts`, decision 6). The form has no address of its own: it posts
+ * to the page's, so the case's id is on the page once, in the link back to the case (AC12).
  *
- * It reads through the same door a script's call takes (`conduit.ts`), as the person, with their bearer and nothing of the browser's,
- * and it reads that one route once. The Conduit authorises the read and chooses what the reader is shown (rules 3 and 4): an answer
- * that read a Document they may not see, or drawn from graph facts outside their view, is left out by the route without a word, as in
- * the workspace (the owner's question 2 (b): the page has no working set of its own, and needs none for that). This page checks no
- * level or right, filters nothing after the answer, counts nothing, and names no view: a view's conversation is not this page's.
+ * It reads and writes through the same door a script's call takes (`conduit.ts`), as the person, with their bearer and nothing of the
+ * browser's. The Conduit authorises every call and chooses what the reader is shown (rules 3 and 4): an answer that read a Document they
+ * may not see, or drawn from graph facts outside their view, is left out by the route without a word, as in the workspace (the owner's
+ * question 2 (b)). This page filters nothing after the answer, counts nothing, and names no view. Whether the form is offered is words
+ * only: the routes refuse a post all the same, in their order (the right, the case's gate and level, the body), and a refusal is said.
+ *
+ * **Asking** (the owner's answers of 26 November 2026 on GA1b: Editor; Q3 (a); the rest the brief's (a)). Each post sends exactly the
+ * question and `read_from: "case"`, built here (`askBody`): never the form, its anti-forgery token or anything of the browser's. The ask
+ * waits: its call has its own bound, the shared package's 16 minutes (`MODEL_DEADLINE_MS`), in place of the page service's upstream
+ * setting, and is sent so that nothing of the page service's own cuts it sooner (`conduit.ts`, `Call.deadline`); the Conduit's own bounds
+ * (120 seconds for a hosted engine, 900 for the deployment's own model) are inside it and are said in the Conduit's words. A test may set
+ * `app.locals["askDeadline"]` to its own clock: the page asks it for the signal, with the same 16 minutes. One press is one post, and a
+ * `303` means a reload of the result sends nothing; a second press while the first waits is the browser's own second request, which a
+ * page with no script cannot stop, so the form says to press Ask once (the brief's (a): no one-time token).
  *
  * What it answers:
- *  - no `case`, or one that is not a plain value named once (`plain`, the cases page's own check): the 404 page of a path nothing serves, and nothing is asked;
- *  - any 4xx but a 401 (no level, another unit and no such case are the route's one 404; its 403 for want of the right to investigate):
- *    the same 404 page, with none of the Conduit's words;
- *  - a 401: the Studio's words, to sign in again;
- *  - the Conduit failing, not answering, or answering what the page cannot draw from (the strict reader, `views/askWords.ts`): could
- *    not be read (a 502), never as an empty conversation (rule 2).
+ *  - no `case`, or one that is not a plain value named once (`plain`, the cases page's own check), or a post that is not the question's
+ *    form (another field, a field twice, another action): the 404 page of a path nothing serves, and nothing is asked;
+ *  - the conversation's read refused (any 4xx but a 401: no level, another unit and no such case are the route's one 404; its 403 for want
+ *    of the right to investigate): the same 404 page, with none of the Conduit's words, and nothing more is asked;
+ *  - a 401 from any call: the Studio's words, to sign in again;
+ *  - the conversation failing, not answering, or answering what the page cannot draw from (the strict reader, `views/askWords.ts`):
+ *    could not be read (a 502), never as an empty conversation (rule 2);
+ *  - rights or cases that cannot be read: the conversation, no form, and why;
+ *  - a question that is empty, spaces alone or over 2,000 characters: the page again (a 422) with the error summary and the words
+ *    kept, and nothing sent;
+ *  - a post refused for the right or the level (the routes' 403): "You cannot ask questions in this case" (a 403); for the case's gate
+ *    (a 404): the 404 page; with the Conduit's own words (an engine refused or at its bound, material that may not leave, nothing to
+ *    read): the page again with those words in the error summary, at the Conduit's status, the question kept; any other 4xx: the page
+ *    again (a 422) in its own words, nothing sent to the model;
+ *  - an ask not answered, or answered by a fault with no words: a 502 that says it may or may not have been asked and to look at the
+ *    conversation first; its own bound reached: a 504 in the shared package's words, with the way to the conversation; a check not
+ *    answered: a 502 saying nothing was sent to the model.
  *
- * It is the GOV.UK tree's alone for now, answers GET alone, and has no form, control or script: asking, and accepting or rejecting a
- * proposal, are later slices'. Its id is the `ask-chat` row's, whose route stays empty until the function is whole.
+ * It is the GOV.UK tree's alone for now, answers GET and POST alone, and has no script. Its id is the `ask-chat` row's, whose route stays
+ * empty until the function is whole (reviewing a proposal and a view's conversation are later slices').
  */
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
 import { ask, notFound, plain, refused } from "./cases.js";
-import { conduitFor, v1 } from "./conduit.js";
-import type { Conduit } from "./conduit.js";
+import { ConduitDeadline, ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
+import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { ASK_WORDS, askView } from "./views/askWords.js";
+import { ASK_DEADLINE_MS, ASK_FORM_WORDS, ASK_WORDS, askBody, askFields, askView, conduitWords, mayAsk, questionProblems, willReadLines } from "./views/askWords.js";
+import type { AskView, Problem } from "./views/askWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
@@ -41,44 +68,158 @@ interface Settings {
   log: (message: string) => void;
 }
 
-async function askGet(req: Request, res: Response): Promise<void> {
-  const wanted = req.query["case"];
-  if (!plain(wanted)) return notFound(res);
-  const context = (view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
-    title: ASK_WORDS.title,
+/** The ask's signal for a bound in milliseconds: the runtime's own timer, or a test's clock (`app.locals["askDeadline"]`). */
+type Deadline = (ms: number) => AbortSignal;
+const realDeadline: Deadline = (ms) => AbortSignal.timeout(ms);
+
+const askHref = (id: string): string => `/cases/ask?case=${encodeURIComponent(id)}`;
+
+/** What the form is drawn with: offered, with what was typed, its problems and what a check said; or not offered, and why. */
+type Offer =
+  | { kind: "form"; typed: string; problems: Problem[]; beside: string | undefined; will: string[] | undefined }
+  | { kind: "unread" }
+  | { kind: "none" };
+
+interface Over {
+  status?: number;
+  typed?: string;
+  problems?: Problem[];
+  will?: string[];
+}
+
+function render(res: Response, caseId: string, status: number, heading: string, view: AskView | { kind: string }, extra: { offer?: Offer; ended?: string } = {}): void {
+  // A form with problems: the page's title says so first (the GOV.UK pattern).
+  const failed = extra.offer?.kind === "form" && extra.offer.problems.length > 0;
+  res.status(status).render("ask", {
+    title: failed ? `${ASK_FORM_WORDS.errorPrefix} ${heading}` : heading,
+    heading,
     page: "ask",
     words: ASK_WORDS,
-    caseHref: caseHref(wanted),
+    formWords: ASK_FORM_WORDS,
+    caseHref: caseHref(caseId),
+    askHref: askHref(caseId),
     view,
     ...extra,
   });
-  const unreadable = (status = 502): void => void res.status(status).render("ask", context({ kind: "unreadable" }));
+}
 
+const unreadable = (res: Response, caseId: string, status = 502): void => render(res, caseId, status, ASK_WORDS.title, { kind: "unreadable" });
+const ended = (res: Response, caseId: string): void => render(res, caseId, 401, ASK_WORDS.title, { kind: "ended" }, { ended: refusalWords(401, undefined, "") });
+const cannot = (res: Response, caseId: string): void => render(res, caseId, 403, ASK_FORM_WORDS.cannot, { kind: "cannot" });
+const notAsked = (res: Response, caseId: string): void => render(res, caseId, 502, ASK_FORM_WORDS.notAskedTitle, { kind: "not-asked" });
+const checkFailed = (res: Response, caseId: string): void => render(res, caseId, 502, ASK_FORM_WORDS.checkFailedTitle, { kind: "check-failed" });
+const deadlineReached = (res: Response, caseId: string): void => render(res, caseId, 504, ASK_FORM_WORDS.deadlineTitle, { kind: "deadline" });
+
+/** The Conduit, asked as the person; `undefined` when the page has already answered that it cannot ask it. */
+async function conduitAs(req: Request, fail: () => void): Promise<Conduit | undefined> {
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
-  if (!auth || !settings.forward) return unreadable(503);
-  let conduit: Conduit;
+  if (!auth || !settings.forward) {
+    fail();
+    return undefined;
+  }
   try {
-    conduit = await conduitFor(settings.forward, auth, settings.log);
+    return await conduitFor(settings.forward, auth, settings.log);
   } catch (error) {
     if (error instanceof SessionEnded) throw error;
     settings.log("pages: ask: the person's access could not be prepared (502)");
-    return unreadable();
+    fail();
+    return undefined;
   }
+}
 
-  const reply = await ask(conduit, { path: v1("investigations", wanted, "questions") });
-  if (reply === undefined) return unreadable();
-  if (reply.status === 401) return void res.status(401).render("ask", context({ kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
+/** The page: the conversation (the case's gate) first, then the rights and the cases, each once, to know whether to offer the form. */
+async function drawPage(res: Response, conduit: Conduit, caseId: string, over: Over = {}): Promise<void> {
+  const reply = await ask(conduit, { path: v1("investigations", caseId, "questions") });
+  if (reply === undefined) return unreadable(res, caseId);
+  if (reply.status === 401) return ended(res, caseId);
   if (refused(reply)) return notFound(res);
   const view = reply.status === 200 ? askView(reply.json) : undefined;
-  if (view === undefined) return unreadable();
-  res.render("ask", context(view));
+  if (view === undefined) return unreadable(res, caseId);
+
+  const rights = await ask(conduit, { path: v1("me", "rights") });
+  if (rights?.status === 401) return ended(res, caseId);
+  const cases = await ask(conduit, { path: v1("investigations") });
+  if (cases?.status === 401) return ended(res, caseId);
+  const may = rights?.status === 200 && cases?.status === 200 ? mayAsk(rights.json, cases.json, caseId) : undefined;
+  const problems = over.problems ?? [];
+  // A post's problems are said on the form: a reader who is offered none (the routes would refuse them) is told they cannot ask.
+  if (problems.length > 0 && may !== true) return cannot(res, caseId);
+  const offer: Offer =
+    may === undefined
+      ? { kind: "unread" }
+      : may
+        ? { kind: "form", typed: over.typed ?? "", problems, beside: problems.length > 0 && problems[0]?.href !== undefined ? problems[0].text : undefined, will: over.will }
+        : { kind: "none" };
+  render(res, caseId, over.status ?? 200, ASK_WORDS.title, view, { offer });
+}
+
+/** A post the Conduit refused, said as the page says it; `false` when it is a fault with no words, which the caller says. */
+async function saidRefusal(res: Response, reply: Reply, caseId: string, again: (over: Over) => Promise<void>, typed: string): Promise<boolean> {
+  if (reply.status === 401) ended(res, caseId);
+  else if (reply.status === 403) cannot(res, caseId);
+  else if (reply.status === 404) notFound(res);
+  else if (conduitWords(reply.json) !== undefined) await again({ status: reply.status, typed, problems: [{ text: conduitWords(reply.json) as string }] });
+  else if (refused(reply)) await again({ status: 422, typed, problems: [{ text: ASK_FORM_WORDS.notAskedAsIs }] });
+  else return false;
+  return true;
+}
+
+async function askGet(req: Request, res: Response): Promise<void> {
+  const wanted = req.query["case"];
+  if (!plain(wanted)) return notFound(res);
+  const conduit = await conduitAs(req, () => unreadable(res, wanted, 503));
+  if (conduit === undefined) return;
+  await drawPage(res, conduit, wanted);
+}
+
+async function askPost(req: Request, res: Response): Promise<void> {
+  const wanted = req.query["case"];
+  const fields = askFields(req.body);
+  // Not the question's form: not there, and nothing is asked.
+  if (!plain(wanted) || fields === undefined) return notFound(res);
+  const { question, action } = fields;
+  const conduit = await conduitAs(req, () => (action === "ask" ? notAsked(res, wanted) : checkFailed(res, wanted)));
+  if (conduit === undefined) return;
+  const again = (over: Over): Promise<void> => drawPage(res, conduit, wanted, over);
+
+  // What was typed is wrong: the page again, the problem said against the field, and nothing sent.
+  const problems = questionProblems(question);
+  if (problems.length > 0) return again({ status: 422, typed: question, problems });
+
+  if (action === "check") {
+    const reply = await ask(conduit, { method: "POST", path: v1("investigations", wanted, "questions", "will-read"), json: askBody(question) });
+    if (reply === undefined) return checkFailed(res, wanted);
+    if (reply.status === 200) {
+      const will = willReadLines(reply.json);
+      if (will === undefined) return checkFailed(res, wanted);
+      return again({ typed: question, will });
+    }
+    if (!(await saidRefusal(res, reply, wanted, again, question))) checkFailed(res, wanted);
+    return;
+  }
+
+  const deadline = (req.app.locals["askDeadline"] as Deadline | undefined) ?? realDeadline;
+  let reply: Reply;
+  try {
+    reply = await conduit({ method: "POST", path: v1("investigations", wanted, "questions"), json: askBody(question), deadline: deadline(ASK_DEADLINE_MS) });
+  } catch (error) {
+    if (error instanceof ConduitDeadline) return deadlineReached(res, wanted);
+    if (error instanceof ConduitUnreachable) return notAsked(res, wanted);
+    throw error;
+  }
+  // Asked: the conversation has it. Nothing is read back on the post; the page it returns to reads the conversation.
+  if (reply.status === 200) return void res.redirect(303, askHref(wanted));
+  if (!(await saidRefusal(res, reply, wanted, again, question))) notAsked(res, wanted);
 }
 
 export const askPage: PageModule = {
   id: "ask-chat",
   path: "/cases/ask",
-  methods: ["GET"],
+  methods: ["GET", "POST"],
   trees: ["govuk"],
-  handler: askGet,
+  handler: async (req, res) => {
+    if (req.method === "POST") await askPost(req, res);
+    else await askGet(req, res);
+  },
 };

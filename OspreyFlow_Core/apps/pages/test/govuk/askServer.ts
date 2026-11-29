@@ -21,23 +21,38 @@ const WORLD = askWorld();
 export const CASE_PATH = `/cases?case=${WORLD.case_id}`;
 export const ASK_PATH = `/cases/ask?case=${WORLD.case_id}`;
 
-/** The page's stops, in its own order: the skip link, the layout's sign-out, the way back to the case, the way back to Home. */
-export const ASK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Back to the case", "a: Back to Home"];
+/** The page's stops for the senior reader, an Editor who may ask (slice GA1b), in its own order: the skip link, the layout's sign-out,
+ * the question's field and its two buttons, the way back to the case, the way back to Home. */
+export const ASK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home"];
 
-/** One address over the two fixtures: the conversation's route to one, everything else to the other, headers and body as sent. */
+/** A question asked in the specs (synthetic), and what the fixture's will-read says of it (slice GA1b). */
+export const ASKED = "Who rented the unit in March?";
+export const WILL_READ = "Will read: 2 matches found in the case: 1 document whole and 1 other record";
+
+/** One address over the two fixtures: the conversation's routes (reading and asking) and the person's rights to one, everything else to
+ * the other, with the method, the bearer, the body and its type as sent. */
 async function oneConduit(conversation: string, rest: string): Promise<{ url: string; stop(): Promise<void> }> {
   const server = createServer((req, res) => {
     const url = req.url ?? "/";
-    const target = /\/questions(\?|$)/.test(url) ? conversation : rest;
-    const authorization = req.headers["authorization"];
-    void fetch(`${target}${url}`, { method: req.method ?? "GET", headers: typeof authorization === "string" ? { Authorization: authorization } : {} }).then(
-      async (answer) => {
-        res.statusCode = answer.status;
-        res.setHeader("Content-Type", answer.headers.get("content-type") ?? "application/json");
-        res.end(await answer.text());
-      },
-      () => req.socket.destroy(),
-    );
+    const target = /\/questions(\/will-read)?(\?|$)|^\/v1\/me\/rights(\?|$)/.test(url) ? conversation : rest;
+    const headers: Record<string, string> = {};
+    for (const name of ["authorization", "content-type"]) {
+      const value = req.headers[name];
+      if (typeof value === "string") headers[name] = value;
+    }
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      const body = Buffer.concat(chunks);
+      void fetch(`${target}${url}`, { method: req.method ?? "GET", headers, ...(body.length > 0 ? { body } : {}) }).then(
+        async (answer) => {
+          res.statusCode = answer.status;
+          res.setHeader("Content-Type", answer.headers.get("content-type") ?? "application/json");
+          res.end(await answer.text());
+        },
+        () => req.socket.destroy(),
+      );
+    });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, stop: () => new Promise<void>((resolve) => server.close(() => resolve())) };

@@ -78,6 +78,8 @@
 //                             import; the files that stay in the workspace's `canvas/` are the community files, the two
 //                             that keep a choice in the browser, the five that need splitting and the three that import
 //                             a drawing library
+//   analytics/eventsElsewhere where a case's events are when it holds none, in words, and the same as parts, so a page can
+//                             link each case named (GG3c: moved from the workspace whole, I11; the parts added beside it)
 //
 // What it must never import, as a value or as a type (I1, I13):
 //   react, react-dom, react/jsx-runtime        no React, so `pages` can use it (ADR-152 decision 1)
@@ -116,6 +118,8 @@ export * from "./admin/sections/ModelsApi";
 export * from "./admin/updateNotice";
 export * from "./export/withheldSentence";
 export * from "./export/api";
+export * from "./export/subgraphArtefact";
+export * from "./export/reportArtefact";
 export * from "./models/modelDeadline";
 export * from "./alerts/names";
 export * from "./alerts/closingReasons";
@@ -176,6 +180,7 @@ export {
   startingTicks,
 } from "./boards/promotionsApi";
 export * from "./analytics/api";
+export * from "./analytics/eventsElsewhere";
 export {
   getYardstick,
   listAssumptions,
@@ -248,6 +253,7 @@ export {
   datasetLabel,
   DOMAIN_PACKS,
   domainLabels,
+  FROM_THE_DATASET,
   type DomainPack,
   listCases,
   listDatasets,
