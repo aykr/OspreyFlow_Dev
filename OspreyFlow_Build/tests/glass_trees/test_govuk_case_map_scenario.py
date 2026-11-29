@@ -60,6 +60,10 @@ ROW = "map-and-site-plans"
 SLICE = "GG5b2"
 #: GG5b1's rows come first (no page); GG5b2's case-map rows follow them.
 CASE_MAP_IDS = [f"MP{n}" for n in range(20, 35)]
+#: GG5d1's rows (the place search and the gazetteers) follow GG5b2's, with their own test files.
+PLACES_IDS = [f"MP{n}" for n in range(35, 49)]
+PLACES_TEST = PAGES / "test" / "govuk" / "map-places.test.ts"
+PLACES_KEYBOARD = PAGES / "test" / "govuk" / "keyboard" / "case-map.spec.ts"
 BROWSER_ONLY = {"MP31"}
 
 #: What each behaviour of the brief is, by id: a behaviour with no row is one nobody will build or test.
@@ -166,6 +170,8 @@ def inputs() -> dict[str, Any]:
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
         "browser_test": read(BROWSER_TEST),
+        "places_test": read(PLACES_TEST),
+        "places_keyboard": read(PLACES_KEYBOARD),
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "words": read(WORDS),
@@ -182,10 +188,13 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         return [f"spec/08 has no section headed {SECTION!r}"]
     rows = rows_of(section)
     found: list[str] = []
-    ids = [row_id for row_id in rows if int(row_id[2:]) >= 20]
+    ids = [row_id for row_id in rows if 20 <= int(row_id[2:]) < 35]
+    later = [row_id for row_id in rows if int(row_id[2:]) >= 35]
     if ids != CASE_MAP_IDS:
         found.append(f"the case-map rows are {ids}, not {CASE_MAP_IDS}")
-    if list(rows)[: len(rows) - len(ids)] != [f"MP{n}" for n in range(1, 20)]:
+    if later != PLACES_IDS:
+        found.append(f"GG5d1's rows are {later}, not {PLACES_IDS}")
+    if list(rows)[: len(rows) - len(ids) - len(later)] != [f"MP{n}" for n in range(1, 20)]:
         found.append("GG5b1's rows MP1 to MP19 no longer come first")
     for behaviour, row_id in BRIEF.items():
         if row_id not in rows:
@@ -208,6 +217,18 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} is a server behaviour but names no case of case-map.test.ts")
     for row_id in sorted((titled_vitest | titled_browser) - set(ids)):
         found.append(f"a case of the page's tests is titled {row_id}, which is no case-map row")
+    titled_places = set(TITLE.findall(data["places_test"]))
+    titled_keys = set(TITLE.findall(data["places_keyboard"]))
+    for row_id in later:
+        _, read_from, tests, tree = rows[row_id]
+        if tree != "GOV.UK" or not read_from:
+            found.append(f"{row_id} is not the GOV.UK tree's, or says nothing of what it was read from")
+        if "map-places.test.ts" in tests and row_id not in titled_places:
+            found.append(f"{row_id} names map-places.test.ts, but no case of it is titled {row_id}")
+        if "keyboard/case-map.spec.ts" in tests and row_id not in titled_keys:
+            found.append(f"{row_id} names keyboard/case-map.spec.ts, but no case of it is titled {row_id}")
+    for row_id in sorted((titled_places | titled_keys) - set(later)):
+        found.append(f"a case of GG5d1's tests is titled {row_id}, which is no row of GG5d1's")
     return found
 
 
@@ -241,7 +262,7 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         if int(row_id[2:]) < 20:
-            continue
+            continue  # GG5b1's rows are its own test's
         for path, words in cited(cells[1]):
             source = _find_file(path)
             if source is None:
@@ -261,8 +282,10 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if SLICE not in slices:
         found.append(f"the {ROW} row's slice is {row.get('slice')!r}, which does not name {SLICE}")
     ids = [s.strip() for s in str(row.get("scenario", "")).split(",") if s.strip()]
-    if [i for i in ids if i.startswith("MP")] != CASE_MAP_IDS:
-        found.append(f"the {ROW} row's scenario does not carry the case-map ids {CASE_MAP_IDS} in order")
+    if [i for i in ids if i.startswith("MP")] != CASE_MAP_IDS + PLACES_IDS:
+        found.append(f"the {ROW} row's scenario does not carry the case-map ids {CASE_MAP_IDS + PLACES_IDS} in order")
+    if "GG5d1" not in slices:
+        found.append(f"the {ROW} row's slice does not name GG5d1")
     if row.get("route") != "":
         found.append(f"the {ROW} row has the route {row.get('route')!r}: its route stays empty until I8")
     return found
@@ -406,6 +429,10 @@ PLANTS: dict[str, tuple[Callable[[dict[str, Any]], list[str]], Callable[[dict[st
     "a case retitled to no row": (scenario_problems, _replace("page_test", 'it("MP27: ', 'it("MP99: ')),
     "a row whose test has no case of it": (scenario_problems, _replace("page_test", 'it("MP22: ', 'it("MP-22: ')),
     "the browser case of the keyboard row taken out": (scenario_problems, _every("browser_test", 'test("MP31: ', 'test("MP-31: ')),
+    "a GG5d1 row taken out": (scenario_problems, _without_row("MP42")),
+    "GG5d1's keyboard cases retitled": (scenario_problems, _every("places_keyboard", 'test("MP48: ', 'test("MP-48: ')),
+    "a GG5d1 case retitled to no row": (scenario_problems, _replace("places_test", 'it("MP36: ', 'it("MP93: ')),
+    "the row without GG5d1": (function_problems, _row(slice="GG5, GG5b2")),
     "the cited words not in the source": (citation_problems, _replace("spec_08", '"absent, not dimmed"', '"absent, never drawn at all"')),
     "the paragraph's scripts-off sentence taken out": (prose_problems, _in_paragraph("**Works with scripts", "**Without scripts")),
     "the paragraph's filtering rule taken out": (prose_problems, _in_paragraph("nothing after the answers come", "what the answers say")),

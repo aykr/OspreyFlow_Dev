@@ -17,6 +17,17 @@
  *  - `GET /v1/map/local-source/{provider_id}` (`get_map_local_source_route`): authenticated; an unknown provider 404 "unknown local
  *    source provider"; a provider whose file is not there 404 with the route's own detail, which names a server path; otherwise Starlette
  *    `FileResponse`'s ranges (`rangedConduit.ts`'s `parseRange`): a 206 with `Content-Range`, a 416 past the end, a 400 malformed.
+ * And, for the place search and the case's gazetteers (slice GG5d), each in the real route's order:
+ *  - `GET /v1/me/rights`: authenticated; the reader's rights, sorted;
+ *  - `POST /v1/investigations/{id}/map/places` (`map_place_search_route`): `investigate` first (403), then the case's Viewer gate (404),
+ *    then `PlaceSearchRequest` (`query` stripped, 2 to 100 characters; `limit` 1 to 25, default 10; else 422); the places the reader may
+ *    see whose name holds the query, at most `limit`, and `more` counted after the access filter;
+ *  - `GET /v1/investigations/{id}/map/gazetteers` (`case_gazetteers_route`): `investigate`, the case's gate; none for a case reading a
+ *    composite, a drawing, more than one dataset or none (`_own_dataset`); else the gazetteers of the dataset's unit, each added or not;
+ *  - `GET /v1/investigations/{id}/datasets` (`case_datasets_route`): the case's gate; the datasets the case reads;
+ *  - `PUT` and `DELETE /v1/datasets/{dataset}/gazetteers/{gazetteer}`: `run_pipelines` first (403); a dataset that is not a source the
+ *    reader's unit holds 404 `not_found`; a composite or a drawing 409; a gazetteer of another unit, or none, the same 404 in words;
+ *    then the list as `CaseGazetteers`, with the removal's `said`.
  * Every other path under `/v1/` is a 500, recorded: a read the page should not make shows up as a failure, never as a grant.
  */
 import { createServer } from "node:http";
@@ -47,7 +58,40 @@ export interface Provider {
   archive: Buffer | undefined;
 }
 
+export interface CaseDataset {
+  id: string;
+  name: string;
+  kind: "source" | "composite" | "drawn";
+  owning_unit: string;
+}
+
+export interface Gazetteer {
+  id: string;
+  name: string;
+  owning_unit: string;
+}
+
+export interface GazetteerPlace {
+  id: string;
+  name: string;
+  lon: number;
+  lat: number;
+  marking: Marking;
+}
+
+/** The route's own words for a removal (`REMOVED_WORDS`, `services/api/app.py`). */
+export const REMOVED_WORDS =
+  "The gazetteer is removed: its places stay in this dataset as its own, and the map's place search no longer offers them. A re-build no longer refreshes them; adding it again does.";
+export const NO_SUCH_GAZETTEER =
+  "There is no gazetteer of that name for this dataset's unit: a dataset takes a gazetteer built for its own unit, in Admin › Maps.";
+
 export interface CaseMapConduitOptions {
+  /** The datasets each case reads (GG5d); none when not given. */
+  caseDatasets?: Record<string, CaseDataset[]>;
+  gazetteers?: Gazetteer[];
+  /** The gazetteers each dataset holds, changed by PUT and DELETE. */
+  added?: Record<string, string[]>;
+  places?: GazetteerPlace[];
   readers: MapReader[];
   cases: Case[];
   views: View[];
@@ -144,6 +188,11 @@ function sendFile(req: IncomingMessage, res: ServerResponse, bytes: Buffer): voi
 
 export async function caseMapConduit(options: CaseMapConduitOptions): Promise<CaseMapConduit> {
   const calls: Seen[] = [];
+  const gazetteersOf = (dataset: CaseDataset): { gazetteers: { dataset_id: string; name: string; added: boolean }[]; said: string | null } => {
+    const added = new Set(options.added?.[dataset.id] ?? []);
+    const offered = (options.gazetteers ?? []).filter((g) => g.owning_unit === dataset.owning_unit);
+    return { gazetteers: offered.map((g) => ({ dataset_id: g.id, name: g.name, added: added.has(g.id) })).sort((a, b) => a.dataset_id.localeCompare(b.dataset_id)), said: null };
+  };
   const server: Server = createServer((req, res) => {
     const url = req.url ?? "/";
     const chunks: Buffer[] = [];
@@ -237,6 +286,60 @@ export async function caseMapConduit(options: CaseMapConduitOptions): Promise<Ca
           return send(res, 404, { detail: `basemap not built — /srv/osprey/tiles/${provider.id}.pmtiles does not exist yet; see scripts/build_local_basemap.py` });
         }
         return sendFile(req, res, provider.archive);
+      }
+      if (path === "/v1/me/rights") {
+        if (typeof who === "string") return unauthorised();
+        return send(res, 200, { rights: [...who.rights].sort() });
+      }
+      const caseRoute = /^\/v1\/investigations\/([^/]+)\/(map\/places|map\/gazetteers|datasets)$/.exec(path);
+      if (caseRoute) {
+        if (typeof who === "string") return unauthorised();
+        const [, caseId, what] = caseRoute as unknown as [string, string, string];
+        const wanted = what === "map/places" ? "POST" : "GET";
+        if (method !== wanted) return send(res, 405, { detail: "Method Not Allowed" });
+        if (what !== "datasets" && !who.rights.includes("investigate")) return send(res, 403, { detail: { error: "right_required", right: "investigate" } });
+        const found = options.cases.find((c) => c.id === caseId);
+        if (!found || found.owning_unit !== who.unit || !who.cases.includes(caseId)) return send(res, 404, NOT_FOUND_CASE);
+        if (canned) return send(res, canned.status, canned.body);
+        const read = options.caseDatasets?.[caseId] ?? [];
+        if (what === "datasets") return send(res, 200, read);
+        if (what === "map/gazetteers") {
+          const own = read.length === 1 && read[0]?.kind === "source" ? read[0] : undefined;
+          if (own === undefined) return send(res, 200, { gazetteers: [], said: null });
+          return send(res, 200, gazetteersOf(own));
+        }
+        let parsed: Record<string, unknown> | null = null;
+        try {
+          parsed = JSON.parse(body) as Record<string, unknown>;
+        } catch {
+          return send(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+        }
+        const query = typeof parsed?.["query"] === "string" ? (parsed["query"] as string).trim() : undefined;
+        const limit = parsed?.["limit"] ?? 10;
+        if (query === undefined || query.length < 2 || query.length > 100 || typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 25) {
+          return send(res, 422, { detail: [{ type: "string_too_short", loc: ["body", "query"], msg: "String should have at least 2 characters" }] });
+        }
+        const matches = (options.places ?? []).filter((p) => clears(who, p.marking) && p.name.toLowerCase().includes(query.toLowerCase()));
+        return send(res, 200, { places: matches.slice(0, limit).map(({ id, name, lon, lat }) => ({ id, name, lon, lat })), more: matches.length > limit });
+      }
+      const change = /^\/v1\/datasets\/([^/]+)\/gazetteers\/([^/]+)$/.exec(path);
+      if (change) {
+        if (method !== "PUT" && method !== "DELETE") return send(res, 405, { detail: "Method Not Allowed" });
+        if (typeof who === "string") return unauthorised();
+        if (!who.rights.includes("run_pipelines")) return send(res, 403, { detail: { error: "right_required", right: "run_pipelines" } });
+        if (canned) return send(res, canned.status, canned.body);
+        const [, datasetId, gazetteerId] = change as unknown as [string, string, string];
+        const dataset = Object.values(options.caseDatasets ?? {}).flat().find((d) => d.id === datasetId && d.owning_unit === who.unit);
+        if (dataset === undefined) return send(res, 404, { detail: "not_found" });
+        if (dataset.kind !== "source") return send(res, 409, { detail: "a composite or a drawing takes no gazetteer" });
+        const gazetteer = (options.gazetteers ?? []).find((g) => g.id === gazetteerId && g.owning_unit === dataset.owning_unit);
+        if (gazetteer === undefined) return send(res, 404, { detail: NO_SUCH_GAZETTEER });
+        const added = (options.added ??= {});
+        const held = new Set(added[datasetId] ?? []);
+        if (method === "PUT") held.add(gazetteerId);
+        else held.delete(gazetteerId);
+        added[datasetId] = [...held];
+        return send(res, 200, { ...gazetteersOf(dataset), said: method === "DELETE" ? REMOVED_WORDS : null });
       }
       if (path.startsWith("/v1/")) return send(res, 500, { detail: "the fixture Conduit does not model this route" });
       return send(res, 404, { detail: "Not Found" });

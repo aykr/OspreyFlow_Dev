@@ -82,7 +82,7 @@ export async function withCaseMap(assets: Assets, run: (server: CaseMapServer) =
   mkdirSync(join(glyphs, FONT), { recursive: true });
   writeFileSync(join(glyphs, FONT, "0-255.pbf"), blockGlyphRange(FONT, "0-255"));
   const conduit = await caseMapConduit({
-    readers: [{ token, id: ME, unit: UNIT, cases: [CASE], clearance: "OFFICIAL", rights: ["investigate"] }],
+    readers: [{ token, id: ME, unit: UNIT, cases: [CASE], clearance: "OFFICIAL", rights: ["investigate", "run_pipelines"] }],
     cases: [{ id: CASE, owning_unit: UNIT }],
     views: VIEWS,
     items: [...DEPOTS, ...UNPLACED],

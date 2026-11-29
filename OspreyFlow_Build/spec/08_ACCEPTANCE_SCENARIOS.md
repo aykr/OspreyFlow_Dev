@@ -955,6 +955,38 @@ The keyboard surface is the map's zoom buttons, the map itself and the table, in
 | MP33 | The plain geometry steps live once, in `glass-shared`; the workspace's map tests pass unchanged but for their imports. | `packages/glass-shared/src/map/geometries.ts` "placeableTypes" | `case-map.test.ts` | GOV.UK |
 | MP34 | The page's own path, `/cases/map`, is in the route list once, and the Default tree serves it as a path nothing serves. | `apps/pages/tree-govuk/routes.yaml` "/cases/map" | `case-map.test.ts` | GOV.UK |
 
+**The place search and the case's gazetteers on the case map (slice GG5d1, 29 November 2026, an away session; GG5d split as its
+brief allows, the boundary being GG5d2; the owner's standing (a) to GG5d's questions 1 to 4).** **What the page is.** The case map
+(above) gains a place search and the case's gazetteers, both whole with scripts off. **The place search** is a GET form on the map
+page (`&find=`): the server half posts `POST /v1/investigations/{case}/map/places` once, with `{"query": …}`, and lists each place
+the reader may see by its name and its position in words, with "More places match: say more of the name." when the route says
+`more` (rule 2); a query under 2 characters or over 100 is said in the page's words and nothing is sent. Choosing a place is a link
+that opens the map centred on it at `PLACE_ZOOM` (13, from `glass-shared`, I11). **The gazetteers** are listed by name, each added
+or not, never with a count of places. **Who may see it.** The Conduit authorises every call: the search and the list behind the
+case's level and `investigate`; adding (`PUT`) and removing (`DELETE /v1/datasets/{dataset}/gazetteers/{gazetteer}`) behind
+`run_pipelines` and the dataset's own gate. The page offers Add and Remove, as POST forms with the anti-forgery token, only to a
+reader whose `GET /v1/me/rights` holds `run_pipelines`; the Conduit refuses anyone else all the same. A write is a `303` back to the
+map page, which says the route's `said` word for word. An empty list is said in one of four sentences, as the workspace says them,
+told apart by the datasets the case reads. A refusal is said in the page's own words, never the Conduit's detail. No place id and
+no dataset id is in the page's text (a dataset's and a gazetteer's id travel only in a form's hidden fields).
+
+| # | Behaviour | Read from (path and words) | Test | Tree |
+| --- | --- | --- | --- | --- |
+| MP35 | "Ash" searched with three synthetic places held: one `POST .../map/places` with `{"query": "Ash"}`; three rows, each name and its position in words. | `apps/pages/server/views/mapPlacesWords.ts` "searchOf" | `map-places.test.ts` | GOV.UK |
+| MP36 | When the route says `more`, the page says "More places match: say more of the name." | `apps/pages/server/views/mapPlacesWords.ts` "More places match: say more of the name." | `map-places.test.ts` | GOV.UK |
+| MP37 | A query of one character, or over 100, is said in the page's words and nothing is sent. | `apps/pages/server/views/mapPlacesWords.ts` "Type at least 2 letters of the place's name." | `map-places.test.ts` | GOV.UK |
+| MP38 | Choosing a place opens the map centred on it at zoom 13, not fitted to the view's places. | `packages/glass-shared/src/map/geometries.ts` "PLACE_ZOOM" | `map-places.test.ts` | GOV.UK |
+| MP39 | A reader holding `run_pipelines` sees each gazetteer's name, added or not, with Add or Remove; never a count of places. | `apps/pages/server/caseMap.ts` "run_pipelines" | `map-places.test.ts` | GOV.UK |
+| MP40 | A reader without `run_pipelines` sees the names alone, with no form. | `apps/pages/server/caseMap.ts` "offered only to a reader" | `map-places.test.ts` | GOV.UK |
+| MP41 | Add is one `PUT` to the dataset's route (never the case's id in its place), then a `303` to the map page, which shows the list as returned. | `apps/pages/server/caseMap.ts` "a `303` back to the map page" | `map-places.test.ts` | GOV.UK |
+| MP42 | Remove is one `DELETE`, and the route's `said` is shown word for word. | `apps/pages/server/views/mapPlacesWords.ts` "said" | `map-places.test.ts` | GOV.UK |
+| MP43 | A 403, a 404 and a 409 from the change routes, and no answer, are each said in their own sentence; never the Conduit's detail. | `apps/pages/server/views/mapPlacesWords.ts` "it needs the right to run pipelines" | `map-places.test.ts` | GOV.UK |
+| MP44 | The four empty states (reads nothing, a drawing, not one source, none built) are each said in the workspace's words. | `apps/workspace/src/map/MapControls.tsx` "so it has no gazetteer to add" | `map-places.test.ts` | GOV.UK |
+| MP45 | Add or Remove with no anti-forgery token is refused and nothing is sent (I17). | `apps/pages/server/csrf.ts` "_csrf" | `map-places.test.ts` | GOV.UK |
+| MP46 | Two readers of different clearance: the place search lists only what each may read, with each reader's own bearer. | `apps/pages/server/caseMap.ts` "never kept between renders" | `map-places.test.ts` | GOV.UK |
+| MP47 | No place id and no dataset id is in the page's text; the dataset's and gazetteer's ids are in a form's hidden fields alone. | `apps/pages/server/views/mapPlacesWords.ts` "no place id" | `map-places.test.ts` | GOV.UK |
+| MP48 | `find-a-place-by-keyboard`, `add-a-gazetteer-by-keyboard` and `remove-a-gazetteer-by-keyboard` (`MAP_VIEW_ACTIONS`) each have a case on the page, checked by `assertAllCovered`. | `packages/glass-shared/src/keyboard/actionRegistry.ts` "find-a-place-by-keyboard" | `keyboard/case-map.spec.ts` | GOV.UK |
+
 ## Scenario CS — The reader's cases and one case's page with its brief, its history and its saved views (slices GR1a, GR1e and GR1d), and New case as a form (slice GR1b), GOV.UK tree
 
 **Status: written first, and there is no React-first proof** (25 November 2026, slice GR1a; the owner's rulings of 25 November 2026 on GR1a's draft: every proposal (a), and GR1a started before GG2b by his exception). ADR-152 decision 12 runs a scenario against today's React screen "where one exists": the React case list (`apps/workspace/src/investigation/CaseList.tsx`) is a menu of buttons with each case's views beneath it, and the React brief (`apps/workspace/src/investigation/CaseBrief.tsx`) is an editor, and the `cases-and-views` row's scenarios (A7, B14, B21) are journeys none of which is about the case list or the case page. So each row is read from those screens, from the Conduit's own routes and from the ADR's text, and `apps/pages/test/govuk/cases.test.ts` (vitest, the real service started for the GOV.UK tree, the real page list, a fixture Conduit that refuses what the real routes refuse) is the proof. **Every row runs on the GOV.UK tree**; the Default tree has no cases page yet and answers `/cases` as a path nothing serves (CS14). **Rows CS27 to CS44 are slice GR1b's, New case** (written first, 27 November 2026; the owner's rulings of 26 November 2026 on GR1b's draft: every proposal (a)): their page test is `apps/pages/test/govuk/cases-new.test.ts`, and CS8, CS12 and CS14 are as GR1b's rulings change them (the list reads the reader's rights, and the page answers a POST). **Rows CS45 to CS61 are slice GR1d's, the saved views** (written first, 26 November 2026, as that slice's CS16 to CS32, and numbered after GR1b's when main was taken in, 28 November 2026): their page test is `apps/pages/test/govuk/case-views.test.ts`, and CS8, CS12, CS14 and CS25 are as the saved views change them.
