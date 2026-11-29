@@ -25,7 +25,7 @@
  * sorts or counts (decision 5). What a reader may see is the route's to decide (`QuestionsService.history`, rule 3). Plain words,
  * British English.
  */
-import { candidateLabel, candidateSource, utcStampOf } from "@ospreyflow/glass-shared";
+import { MODEL_DEADLINE_MS, MODEL_DEADLINE_WORDS, candidateLabel, candidateSource, utcStampOf } from "@ospreyflow/glass-shared";
 import type { EmailCandidate } from "@ospreyflow/glass-shared";
 
 const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -52,7 +52,8 @@ export const ASK_WORDS = {
   untitled: "a document with no title",
   proposed: "Proposed by the model",
   proposalNote: "A proposal is the model's suggestion, not a fact. Accepting one adds it to the case as inferred, not as confirmed.",
-  states: { pending: "proposed by the model, not yet reviewed", accepted: "accepted", rejected: "rejected" },
+  // An accepted proposal is inferred, never confirmed (rule 5; slice GA1c): its state says so.
+  states: { pending: "proposed by the model, not yet reviewed", accepted: "accepted, inferred", rejected: "rejected" },
   unplaced: (n: number): string => `${n} of the model's claims could not be matched to what it read`,
   unreadable: "This case's Ask & Chat could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   toCase: "Back to the case",
@@ -63,7 +64,7 @@ export const ASK_WORDS = {
 export const CENSUS = {
   QuestionAnswer: { drawn: ["question", "answer", "citations", "candidates", "unplaced", "created_at", "graph_citations", "engine", "model", "read", "search_citations"], left: ["id", "author", "author_name"] },
   Citation: { drawn: ["title"], left: ["document_id"] },
-  ExtractionCandidateRecord: { drawn: ["entity_type", "properties", "confidence", "model", "status"], left: ["id", "document_id", "locator", "excerpt_hash", "handling", "owning_unit", "created_by", "created_at", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id"] },
+  ExtractionCandidateRecord: { drawn: ["id", "entity_type", "properties", "confidence", "model", "status"], left: ["document_id", "locator", "excerpt_hash", "handling", "owning_unit", "created_by", "created_at", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id"] },
   GraphCitation: { drawn: ["label", "about"], left: ["number", "node_ids", "link_ids"] },
   SearchCitation: { drawn: ["label", "name", "type", "why"], left: ["number", "node_ids"] },
   ReadSummary: { drawn: ["read_from", "documents", "documents_without_text", "items", "links", "events", "found", "passages", "limited_reason", "counts_exact", "more"], left: ["selected", "first_selected"] },
@@ -201,7 +202,10 @@ export interface Entry {
   read: string[];
   citations: string[];
   /** Each as the model's proposal with its state in words: never among the answer's facts (rule 5). */
-  proposals: { named: string; state: string }[];
+  /** `id` only as a review form's hidden value, never as words (slice GA1c); `pending` decides whether the forms are drawn. */
+  proposals: { named: string; state: string; id: string; pending: boolean }[];
+  /** Whether any proposal is still pending: what a review does is then said once, above them (slice GA1c). */
+  reviewable: boolean;
   unplaced: string | undefined;
 }
 
@@ -220,8 +224,11 @@ function entryOf(answer: Answer): Entry {
     proposals: answer.candidates.map((candidate) => ({
       named: `${candidateLabel(candidate)} · ${candidateSource(candidate)}`,
       state: ASK_WORDS.states[candidate.status],
+      id: candidate.id,
+      pending: candidate.status === "pending",
     })),
     unplaced: answer.unplaced > 0 ? ASK_WORDS.unplaced(answer.unplaced) : undefined,
+    reviewable: answer.candidates.some((candidate) => candidate.status === "pending"),
   };
 }
 
@@ -231,4 +238,201 @@ export function askView(body: unknown): AskView | undefined {
   if (!Array.isArray(body) || !(body as unknown[]).every(isAnswer)) return undefined;
   if (body.length === 0) return { kind: "none" };
   return { kind: "conversation", entries: (body as unknown as Answer[]).map(entryOf) };
+}
+
+// ---------------------------------------------------------------------------------------------------- asking (slice GA1b)
+
+/**
+ * Asking a question, scripts off (slice GA1b; scenario AC's rows AC19 to AC33). What will be read and who would answer are said in the
+ * workspace's words (`QuestionsPanel.tsx`), written again here as the conversation's are and held to it by the scenario test; the
+ * deadline's sentence is the shared package's (`MODEL_DEADLINE_WORDS`), imported. The rest are this page's own: the form's, the error
+ * summary's (the GOV.UK pattern's own "There is a problem"), and what the page says when a post does not get an answer.
+ */
+export const ASK_FORM_WORDS = {
+  heading: "Ask a question",
+  about: "About: the whole case, searched with your question's words",
+  label: "Your question",
+  hint: "At most 2,000 characters. The model reads what the case's search finds for your question's words.",
+  wait: "The model may take up to 15 minutes to answer. Keep this page open, and press Ask once.",
+  check: "Check what will be read",
+  ask: "Ask",
+  willReadHeading: "What will be read",
+  willRead: (what: string): string => `Will read: ${what}`,
+  noDocumentWhole: "No document will be read whole: the answer will come from what the search found.",
+  willBeAnsweredBy: (label: string, model: string | null): string => `Will be answered by ${label}${model ? ` (${model})` : ""}`,
+  noEngine: "No engine may answer this question.",
+  cannotAnswer: (label: string, reason: string): string => `${label}: ${reason}`,
+  problem: "There is a problem",
+  errorPrefix: "Error:",
+  enterQuestion: "Enter your question",
+  tooLong: "Your question must be 2,000 characters or fewer",
+  notAskedAsIs: "Your question could not be asked as it is. Nothing was sent to the model.",
+  offerUnread: "Whether you may ask a question in this case could not be read just now. Try again in a few minutes.",
+  cannot: "You cannot ask questions in this case",
+  cannotLede: "Asking the model a question needs the right to ask the model and the Editor's or the Author's level on the case.",
+  notAskedTitle: "Your question may not have been asked",
+  notAsked: "No answer came back from the server, so your question may or may not have been asked. Look at the case's conversation before you ask it again.",
+  checkFailedTitle: "What will be read could not be checked",
+  checkFailed: "What your question would read could not be checked just now. Nothing was sent to the model. Try again in a few minutes.",
+  deadlineTitle: "No answer yet",
+  deadline: MODEL_DEADLINE_WORDS,
+  toConversation: "Go to the case's conversation",
+} as const;
+
+/** What a post sends of each request model, and what it leaves out (Scenario AC's "Sent and read" sentence names the same). */
+// `view_id` is sent in a saved view's conversation alone (slice GA1d), never on the case's own page.
+export const SENT = {
+  AskRequest: { sent: ["question", "read_from", "view_id"], left: ["selected_node_ids", "selected_link_ids", "window", "engine"] },
+  WillReadRequest: { sent: ["question", "read_from", "view_id"], left: ["selected_node_ids", "selected_link_ids", "window", "engine"] },
+} as const;
+
+/** Each model of the will-read's answer: the fields the page draws and the fields it leaves out. */
+export const WILL_CENSUS = {
+  WillRead: { drawn: ["read", "engine_label", "model", "unusable", "refused"], left: ["engine"] },
+  UnusableEngine: { drawn: ["label", "reason"], left: ["name"] },
+} as const;
+
+/** The whole case, always: a GOV.UK reader cannot see a working set, so could not know what the graph would read (the brief's (a)). */
+export const READ_FROM_CASE = "case";
+/** The ask's own bound: the shared package's 16 minutes, the Conduit's longest bound (900 seconds) and a minute over. */
+export const ASK_DEADLINE_MS: number = MODEL_DEADLINE_MS;
+const MAX_QUESTION_CHARS = 2000;
+/** The right the routes ask, and the levels that may ask (`InvestigationEditorDep`). */
+export const ASK_MODEL = "ask_model";
+const ASKING_LEVELS: readonly string[] = ["editor", "author"];
+const LEVELS: readonly string[] = ["viewer", "editor", "author"];
+
+/** A post's body: the question and the whole case, and in a saved view its id (slice GA1d: of the whole case's search, only what the
+ * view holds is read), and nothing else of the form (never its anti-forgery token). */
+export const askBody = (question: string, viewId?: string): { question: string; read_from: string; view_id?: string } =>
+  viewId === undefined ? { question, read_from: READ_FROM_CASE } : { question, read_from: READ_FROM_CASE, view_id: viewId };
+
+/**
+ * A saved view's own conversation (slice GA1d; ADR-144 decision 4; scenario AC's rows AC46 to AC57): what the page says in place of the
+ * case's words when a view is named. The private sentence holds the workspace's words ("private to you until you share it",
+ * `QuestionsPanel.tsx`), which `tests/glass_trees/test_govuk_ask_scenario.py` holds to it; the rest are this page's own.
+ */
+export const VIEW_WORDS = {
+  readsOnly: (name: string): string => `Asked in the view “${name}”: the model reads only this view's documents.`,
+  lede: "The view's own conversation: each question and the model's answer to it, oldest first. This page only shows them, and the case's own conversation is not among them.",
+  noQuestions: "Nobody has asked a question in this view yet.",
+  privateView: "This view is private to you until you share it.",
+  about: "About: what this view holds, searched with your question's words",
+  hint: "At most 2,000 characters. The model reads what the case's search finds for your question's words, of what this view holds.",
+  unreadable: "This view's Ask & Chat could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
+  toConversation: "Go to the view's conversation",
+  notAsked: "No answer came back from the server, so your question may or may not have been asked. Look at the view's conversation before you ask it again.",
+  notMade: "No answer came back from the server, so the review may or may not have been made. Look at the view's conversation before you try again.",
+} as const;
+
+/** A view's id the routes take: at most 64 characters (`Query(max_length=64)`, `ScopeRequest.view_id`). A longer one is no view's,
+ * and the page asks nothing for it, as for an id holding a slash. */
+export const MAX_VIEW_ID = 64;
+
+/**
+ * Whether the form is offered: `GET /v1/me/rights` holds `ask_model`, and the case is among the reader's cases at Editor or Author
+ * (`GET /v1/investigations`, as the case's page reads the level). `undefined` when either body is not the route's: no form, and said.
+ * Words only: the routes refuse a post all the same.
+ */
+export function mayAsk(rights: unknown, cases: unknown, caseId: string): boolean | undefined {
+  return offers(rights, cases, caseId)?.ask;
+}
+
+/** The right the review routes ask (slice GA1c). */
+export const EXTRACT_FILES = "extract_files";
+
+/**
+ * What the page offers (slices GA1b and GA1c): asking needs `ask_model`, reviewing a proposal `extract_files`, and each the case at
+ * Editor or Author (`GET /v1/investigations`, as the case's page reads the level). `undefined` when either body is not the route's:
+ * nothing is offered, and it is said. Words only: the routes refuse a post all the same.
+ */
+export function offers(rights: unknown, cases: unknown, caseId: string): { ask: boolean; review: boolean } | undefined {
+  if (!isObject(rights) || !isTexts(rights["rights"])) return undefined;
+  if (!Array.isArray(cases) || !(cases as unknown[]).every((row) => isObject(row) && isText(row["id"]) && oneOf(LEVELS)(row["level"]))) return undefined;
+  const held = rights["rights"] as string[];
+  const level = (cases as Record<string, unknown>[]).some((row) => row["id"] === caseId && ASKING_LEVELS.includes(row["level"] as string));
+  return { ask: level && held.includes(ASK_MODEL), review: level && held.includes(EXTRACT_FILES) };
+}
+
+export type AskAction = "check" | "ask";
+export type ReviewAction = "accept" | "reject";
+
+/** The question's form as posted: exactly `question` and `action` (and the anti-forgery token, checked before), each once; `undefined`
+ * for anything else, which is not this page's form. */
+/** A review's form as posted (slice GA1c): exactly `action` (`accept` or `reject`), `candidate` and `answer` (the answer's position,
+ * 1 to 9,999, for the way back to it), each once; `undefined` for anything else. Whether the candidate is a plain value is the page's
+ * own check (`plain`). */
+export function reviewFields(posted: unknown): { action: ReviewAction; candidate: string; answer: number } | undefined {
+  if (!isObject(posted)) return undefined;
+  const { action, candidate, answer, ...rest } = posted;
+  if (Object.keys(rest).some((key) => key !== "_csrf")) return undefined;
+  if ((action !== "accept" && action !== "reject") || typeof candidate !== "string" || typeof answer !== "string" || !/^[1-9][0-9]{0,3}$/.test(answer)) return undefined;
+  return { action, candidate, answer: Number(answer) };
+}
+
+/** What reviewing says (slice GA1c): what each button does before it is pressed, never "confirm" of an accept (rule 5). */
+export const REVIEW_WORDS = {
+  acceptSays: "Accept as inferred: it is added to the case marked as the model's, until a person confirms it.",
+  rejectSays: "Reject: nothing is added.",
+  accept: "Accept as inferred",
+  reject: "Reject",
+  accepted: "Accepted, inferred: the proposal is in the case, marked as the model's, until a person confirms it.",
+  rejected: "Rejected: nothing was added to the case.",
+  already: "Someone has already reviewed this proposal",
+  cannot: "You cannot review the model's proposals in this case",
+  cannotLede: "Reviewing the model's proposals needs the right to add files and extract from them, and the Editor's or the Author's level on the case.",
+  notMadeTitle: "Your review may not have been made",
+  notMade: "No answer came back from the server, so the review may or may not have been made. Look at the case's conversation before you try again.",
+} as const;
+
+export function askFields(posted: unknown): { question: string; action: AskAction } | undefined {
+  if (!isObject(posted)) return undefined;
+  const { question, action, ...rest } = posted;
+  if (Object.keys(rest).some((key) => key !== "_csrf")) return undefined;
+  if (typeof question !== "string" || (action !== "check" && action !== "ask")) return undefined;
+  return { question, action };
+}
+
+export interface Problem {
+  /** The field it is about, when it is about one. */
+  href?: string;
+  text: string;
+}
+
+/** What is wrong with a question before anything is sent, counted as the Conduit counts it (by code point). */
+export function questionProblems(question: string): Problem[] {
+  // Spaces alone are no question: the route would take them, and ask the model nothing (stricter than the route; nothing is sent).
+  if (question.trim() === "") return [{ href: "#question", text: ASK_FORM_WORDS.enterQuestion }];
+  if ([...question].length > MAX_QUESTION_CHARS) return [{ href: "#question", text: ASK_FORM_WORDS.tooLong }];
+  return [];
+}
+
+/** A refusal said in the Conduit's own words, which are written for people (ADR-135 Amendment 13 (a)): a body naming an `error` with
+ * its `detail` in words. `undefined` for any other body. */
+export function conduitWords(body: unknown): string | undefined {
+  if (!isObject(body) || !isText(body["error"]) || !isText(body["detail"])) return undefined;
+  const words = (body["detail"] as string).trim();
+  return words === "" ? undefined : words;
+}
+
+const isUnusable = shapedAs({ name: isText, label: isText, reason: isText });
+const isWillRead = shapedAs({ read: isRead, engine: orNull(isText), engine_label: orNull(isText), model: orNull(isText), unusable: listOf(isUnusable), refused: orNull(isText) });
+
+/** A record whose every field has its check: as `shaped`, for the will-read's two models (`WILL_CENSUS`). */
+function shapedAs(shape: Record<string, Check>): Check {
+  return (value) => isObject(value) && Object.entries(shape).every(([field, check]) => check(value[field]));
+}
+
+/** What the will-read said, in the workspace's words, each a line; `undefined` when the body is not the route's. */
+export function willReadLines(body: unknown): string[] | undefined {
+  if (!isWillRead(body)) return undefined;
+  const will = body as { read: Read; engine_label: string | null; model: string | null; unusable: { label: string; reason: string }[]; refused: string | null };
+  const lines = [ASK_FORM_WORDS.willRead(readWords(will.read))];
+  if (will.read.limited_reason) lines.push(will.read.limited_reason);
+  if (!will.read.counts_exact) lines.push(ASK_WORDS.countsIncomplete);
+  if (will.read.more) lines.push(ASK_WORDS.onlyFirst(will.read.found));
+  if (will.read.documents === 0) lines.push(ASK_FORM_WORDS.noDocumentWhole);
+  lines.push(will.engine_label !== null ? ASK_FORM_WORDS.willBeAnsweredBy(will.engine_label, will.model) : (will.refused ?? ASK_FORM_WORDS.noEngine));
+  for (const engine of will.unusable) lines.push(ASK_FORM_WORDS.cannotAnswer(engine.label, engine.reason));
+  return lines;
 }

@@ -21,23 +21,49 @@ const WORLD = askWorld();
 export const CASE_PATH = `/cases?case=${WORLD.case_id}`;
 export const ASK_PATH = `/cases/ask?case=${WORLD.case_id}`;
 
-/** The page's stops, in its own order: the skip link, the layout's sign-out, the way back to the case, the way back to Home. */
-export const ASK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Back to the case", "a: Back to Home"];
+/** The page's stops for the senior reader, an Editor who may ask (slice GA1b), in its own order: the skip link, the layout's sign-out,
+ * the question's field and its two buttons, the way back to the case, the way back to Home. */
+// The world's one pending proposal carries its two review buttons (slice GA1c), before the question's form.
+export const ASK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Accept as inferred Person · MERCER, Dana · 82%", "button: Reject Person · MERCER, Dana · 82%", "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home"];
 
-/** One address over the two fixtures: the conversation's route to one, everything else to the other, headers and body as sent. */
+/** Slice GA1d: the senior's own private saved view, its page, and its stops: its one pending proposal's two review buttons, then the
+ * question's form, then the ways back. */
+export const VIEW_NAME = "Berth four watch";
+export const VIEW_PATH = `/cases/ask?case=${WORLD.case_id}&view=v-berths`;
+export const VIEW_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Accept as inferred Person · HOLT, Robin · 64%", "button: Reject Person · HOLT, Robin · 64%", "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home"];
+export const ASK_ABOUT = `Ask about this view ${VIEW_NAME}`;
+
+/** A question asked in the specs (synthetic), and what the fixture's will-read says of it (slice GA1b). */
+export const ASKED = "Who rented the unit in March?";
+export const WILL_READ = "Will read: 2 matches found in the case: 1 document whole and 1 other record";
+
+/** One address over the two fixtures: the conversation's routes (reading and asking) and the person's rights to one, everything else to
+ * the other, with the method, the bearer, the body and its type as sent. */
 async function oneConduit(conversation: string, rest: string): Promise<{ url: string; stop(): Promise<void> }> {
   const server = createServer((req, res) => {
     const url = req.url ?? "/";
-    const target = /\/questions(\?|$)/.test(url) ? conversation : rest;
-    const authorization = req.headers["authorization"];
-    void fetch(`${target}${url}`, { method: req.method ?? "GET", headers: typeof authorization === "string" ? { Authorization: authorization } : {} }).then(
-      async (answer) => {
-        res.statusCode = answer.status;
-        res.setHeader("Content-Type", answer.headers.get("content-type") ?? "application/json");
-        res.end(await answer.text());
-      },
-      () => req.socket.destroy(),
-    );
+    // The conversation, asking, will-read and a proposal's review (slice GA1c) are the ask fixture's, and so are the rights; and so is
+    // the list of the case's saved views (slice GA1d), so that the case's page lists the views whose conversations the ask fixture holds.
+    const views = req.method === "GET" && /^\/v1\/investigations\/[^/?]+\/views(\?|$)/.test(url);
+    const target = views || /\/questions(\/will-read|\/candidates\/[^/?]+\/(accept|reject))?(\?|$)|^\/v1\/me\/rights(\?|$)/.test(url) ? conversation : rest;
+    const headers: Record<string, string> = {};
+    for (const name of ["authorization", "content-type"]) {
+      const value = req.headers[name];
+      if (typeof value === "string") headers[name] = value;
+    }
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      const body = Buffer.concat(chunks);
+      void fetch(`${target}${url}`, { method: req.method ?? "GET", headers, ...(body.length > 0 ? { body } : {}) }).then(
+        async (answer) => {
+          res.statusCode = answer.status;
+          res.setHeader("Content-Type", answer.headers.get("content-type") ?? "application/json");
+          res.end(await answer.text());
+        },
+        () => req.socket.destroy(),
+      );
+    });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, stop: () => new Promise<void>((resolve) => server.close(() => resolve())) };
@@ -47,7 +73,8 @@ export async function withAsk(assets: Assets, run: (base: string) => Promise<voi
   const token = bearer();
   const conversation = await askConduit({ readers: [{ token, key: "senior" }] });
   const cases = await casesConduit({
-    readers: [{ token, unit: WORLD.unit, rights: ["investigate"], levels: { [WORLD.case_id]: "editor" } }],
+    // The senior's own account, so that the case's page offers share and delete on their own saved views (slice GA1d).
+    readers: [{ token, unit: WORLD.unit, rights: ["investigate"], levels: { [WORLD.case_id]: "editor" }, account: WORLD.readers["senior"]?.id ?? "" }],
     cases: [
       { id: WORLD.case_id, name: "Harbour watch", created_at: "2026-08-01T09:00:00Z", created_by: "acct-senior", owning_unit: WORLD.unit, domains: [], datasets: [], brief: { priority: "", requirements: [] } },
     ],
