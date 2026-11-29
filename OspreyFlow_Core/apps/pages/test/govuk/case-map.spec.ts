@@ -136,9 +136,8 @@ test.describe("the case map with scripts", () => {
       await expect.poll(async () => Number(await page.locator("#map").getAttribute("data-zoom"))).toBeGreaterThan(before);
       await page.getByRole("button", { name: "Zoom out" }).press("Enter");
       await expect.poll(async () => Number(await page.locator("#map").getAttribute("data-zoom"))).toBeLessThan(before + 0.5);
-      // The skip link reaches the table's heading.
-      await page.locator("body").focus();
-      await tabStops(page, 3);
+      // The skip link (the third stop above) takes focus to the table's heading.
+      await page.getByRole("link", { name: "Skip to the table of places" }).focus();
       await page.keyboard.press("Enter");
       expect(await focused(page)).toBe("h2: The places in this view");
     });
