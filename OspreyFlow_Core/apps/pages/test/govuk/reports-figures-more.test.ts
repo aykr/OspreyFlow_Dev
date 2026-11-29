@@ -394,7 +394,8 @@ describe("the Reports places (the govuk tree)", () => {
     const some = await visit("analyst", { pages: [feeds], conduit: analyst.conduit });
     expect(placesOf((await some.get(`/reports?case=${MAIN}`)).text)).toEqual([
       "current Figures",
-      ...(PAGES.some((page) => page.path === "/packs") ? [`/packs?case=${MAIN} Packs`] : []),
+      ...(PAGES.some((page) => page.path === "/reports/trends") ? [`/reports/trends?case=${MAIN} Trends`] : []),
+      ...(PAGES.some((page) => page.path === "/packs") ?[`/packs?case=${MAIN} Packs`] : []),
       ...(PAGES.some((page) => page.path === "/reports/published") ? [`/reports/published?case=${MAIN} Published`] : []),
       `/reports/data-feeds?case=${MAIN} Data feeds`,
     ]);
