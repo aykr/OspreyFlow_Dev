@@ -49,6 +49,14 @@
 {{ gated(dw.runNow, dv.why.run, "run", "action", "run") }}
 </form>
 {% endif %}
+{% if d.status == "published" or d.status == "flagged" %}<form method="post" action="{{ dv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="pipeline" value="{{ dv.pipelineId }}">
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="reopen"{% if dv.why.reopen %} disabled aria-describedby="why-reopen"{% endif %}>{{ dw.reopen }}</button>
+{% if dv.why.reopen %}<p id="why-reopen" class="govuk-hint" data-why-not>{{ dv.why.reopen }}</p>{% endif %}
+</form>
+{% endif %}
 {% if dv.schedule %}{% set s = dv.schedule %}{% set sf = s.form %}
 <h3 class="govuk-heading-m">{{ sw.heading }}</h3>
 {% if s.owned %}<p class="govuk-body">{{ sw.ownedExternally }}</p>

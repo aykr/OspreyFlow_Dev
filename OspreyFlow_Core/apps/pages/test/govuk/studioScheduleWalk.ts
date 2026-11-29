@@ -104,7 +104,7 @@ export async function reopenForEditing(page: Page, base: string, conduit: FakeCo
   await openStudio(page, base, `${PATH}r2`);
   await tabTo(page, "button: Reopen for editing");
   await page.keyboard.press("Enter");
-  await expect(banner(page)).toContainText("v3 is open for editing. v2 is no longer deployed");
-  await expect(page.locator(".govuk-tag")).toHaveText("Draft");
+  await expect(banner(page)).toContainText(/v3 is open for editing\.\s*v2 is no longer deployed/);
+  await expect(page.getByRole("button", { name: "Deploy as v3" })).toBeVisible();
   expect(conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/versions")).map((c) => c.body)).toEqual([""]);
 }

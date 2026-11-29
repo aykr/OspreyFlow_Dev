@@ -54,6 +54,17 @@ export const DEPLOY_WORDS = {
   withheld: "Counts withheld — some of what it loaded is above your clearance or restricted to another unit",
   held: (n: number) => `Rows held for review: ${n} — a reviewer releases or rejects them on the Runs tab or in Monitoring › Held rows`,
   notUnderstood: "That request was not understood.",
+  // Reopen for editing (slice IS5e3). The store supersedes the deployed version and makes a draft one version ahead holding no
+  // schedule (`studio_recipes.py` `create_new_version`), so the banner says so: never that the deployed version keeps running.
+  reopen: "Reopen for editing",
+  reopened: (version: number) => [
+    `v${version} is open for editing.`,
+    `v${version - 1} is no longer deployed, so it does not run, by hand or on a schedule, until a version is deployed again.`,
+    "A schedule or folder watch is not carried to the new version: set it again once it is deployed.",
+  ],
+  reopenAsViewer: "You can read this case but not change it: reopening a pipeline needs editor access to the case.",
+  reopenWhat: "Reopening this pipeline",
+  reopenFailed: "Reopening",
 } as const;
 
 /** A status as the screen's tag says it. */
@@ -69,6 +80,7 @@ export const statusLabel = (status: string): string => STATUS_LABEL[status] ?? s
 const REFUSAL_WORDS: Record<string, string> = {
   studio_recipe_not_verified: "This draft hasn't passed Test since its last edit — run Test again before deploying.",
   studio_recipe_not_a_draft: "This pipeline has already moved past draft — nothing to deploy here.",
+  studio_recipe_cannot_version: "Only a deployed pipeline, or one that needs attention, can be reopened for a further edit.",
   recipe_not_runnable: "This pipeline isn't deployed — a draft, a previous version or one that needs attention can't be run.",
   source_above_clearance: "This source is marked above your clearance, so you can't load it. A loader cleared for its marking must run it.",
 };

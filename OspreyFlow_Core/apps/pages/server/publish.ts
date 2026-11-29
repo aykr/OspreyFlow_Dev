@@ -6,6 +6,7 @@
  *   GET  /studio/publish?case=<case>&pipeline=<id>      the pipeline: a draft's Deploy as vN and Deploy and run now, a deployed one's Run now
  *   POST /studio/publish                                 an action: `case`, `pipeline`, `action` (deploy, deploy-run or run)
  *   POST /studio/publish  (action schedule-continue, schedule-preview, schedule, pause or resume)   a deployed pipeline's schedule
+ *   POST /studio/publish  (action reopen)                a deployed pipeline reopened for editing as a new draft version
  *
  * In the Studio's frame with Pipelines as the open place; it names no place of its own (the Pipelines place is IS4a's, F1). Every read
  * and write is made as the person (`conduit.ts`) and the Conduit authorises each (rules 3 and 4). An action is always posted, never
@@ -20,6 +21,10 @@
  * Continue redraws it for the chosen radio and asks nothing (scripts off); Preview asks `POST /v1/ingest/schedule-preview` and saves
  * nothing; Update schedule sends exactly `ScheduleUpdateInput`, the cron made by the page's copy of React's `cronOf`, then asks the
  * preview for the banner's words; Pause and Resume are POSTs with no body. A pipeline owned externally draws no form.
+ *
+ * *Reopen for editing* (slice IS5e3) is offered on a deployed pipeline or one that needs attention: a POST of `…/versions` with no
+ * body, then the page of the new draft, with a banner that says what the store did (the deployed version superseded, its schedule
+ * not carried over). At Viewer level in the case it is a disabled button with the reason; the Conduit decides all the same.
  */
 import type { Request, Response } from "express";
 
@@ -67,9 +72,10 @@ const BOTH_NEEDS = ["publish_pipelines", "run_pipelines"] as const;
 /** The schedule's routes need the right to schedule; Update, Pause and Resume also the Source approver's (React's `SCHEDULE_RIGHTS`). */
 const SCHEDULE_NEEDS = ["schedule_pipelines"] as const;
 const SCHEDULE_UPDATE_NEEDS = ["schedule_pipelines", "publish_pipelines"] as const;
+const REOPEN_NEEDS = ["edit_pipelines"] as const;
 
 type ScheduleAction = "schedule-continue" | "schedule-preview" | "schedule" | "pause" | "resume";
-type Action = "deploy" | "deploy-run" | "run" | ScheduleAction;
+type Action = "deploy" | "deploy-run" | "run" | "reopen" | ScheduleAction;
 
 /** The schedule form as the template draws it (slice IS5e2). */
 interface ScheduleView {
@@ -98,7 +104,7 @@ interface PageView {
   pipelineId: string | null;
   draft: Draft | null;
   status: string;
-  why: { deploy: string | null; deployRun: string | null; run: string | null };
+  why: { deploy: string | null; deployRun: string | null; run: string | null; reopen: string | null };
   schedule: ScheduleView | null;
   back: string;
   /** The form's address, said by the module so the words and template need not. */
@@ -132,7 +138,7 @@ function bare(frame: Frame, kind: PageView["kind"], problem: string | null = nul
     pipelineId: null,
     draft: null,
     status: "",
-    why: { deploy: null, deployRun: null, run: null },
+    why: { deploy: null, deployRun: null, run: null, reopen: null },
     schedule: null,
     back: listHref(frame.caseId ?? ""),
     action: PATH,
@@ -239,7 +245,13 @@ async function showPipeline(
       pipelineId: pipeline,
       draft: d,
       status: statusLabel(d.status),
-      why: { deploy: whyNot(frame.rights, DEPLOY_NEEDS), deployRun: whyNot(frame.rights, BOTH_NEEDS), run: whyNot(frame.rights, RUN_NEEDS) },
+      why: {
+        deploy: whyNot(frame.rights, DEPLOY_NEEDS),
+        deployRun: whyNot(frame.rights, BOTH_NEEDS),
+        run: whyNot(frame.rights, RUN_NEEDS),
+        // Reopening writes, at the editor's level in the case: a viewer is told so (words only; the Conduit decides).
+        reopen: whyNot(frame.rights, REOPEN_NEEDS) ?? (frame.servingCase?.level === "viewer" ? DEPLOY_WORDS.reopenAsViewer : null),
+      },
       schedule: scheduleView(frame, d, over.form, over.preview),
     },
     over.status ?? 200,
@@ -274,7 +286,9 @@ function fieldsOf(req: Request): Record<string, string> {
 const SCHEDULE_ACTIONS: readonly string[] = ["schedule-continue", "schedule-preview", "schedule", "pause", "resume"];
 const isScheduleAction = (action: Action): action is ScheduleAction => SCHEDULE_ACTIONS.includes(action);
 const asAction = (value: string | undefined): Action | null =>
-  value === "deploy" || value === "deploy-run" || value === "run" || (value !== undefined && SCHEDULE_ACTIONS.includes(value)) ? (value as Action) : null;
+  value === "deploy" || value === "deploy-run" || value === "run" || value === "reopen" || (value !== undefined && SCHEDULE_ACTIONS.includes(value))
+    ? (value as Action)
+    : null;
 
 /**
  * The schedule form as posted, and whether its radio changed since it was drawn. A changed radio is redrawn as React's `changed`
@@ -336,6 +350,23 @@ async function deployPost(req: Request, res: Response): Promise<void> {
 
   if (isScheduleAction(action)) {
     await schedulePost(req, res, frame, frame.conduit, base, pipeline, action, fields, done);
+    return;
+  }
+
+  if (action === "reopen") {
+    // No body: the route takes none. A 201 is the new draft, one version ahead.
+    const reply = await ask(frame.conduit, { method: "POST", path: `${base}/versions` });
+    const reopened = reply?.status === 201 ? readDraft(reply.json) : undefined;
+    if (reopened !== undefined) {
+      done(DEPLOY_WORDS.reopened(reopened.version));
+      return;
+    }
+    const said = refusedWrite(reply?.status === 201 ? undefined : reply, DEPLOY_WORDS.reopenWhat, DEPLOY_WORDS.reopenFailed);
+    if (said.gate) {
+      render(req, res, frame, bare(frame, "refused", said.words), said.status);
+      return;
+    }
+    await showPipeline(req, res, frame, pipeline, { problem: said.words, status: said.status });
     return;
   }
 
