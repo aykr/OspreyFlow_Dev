@@ -1,0 +1,25 @@
+   [32m✓[39m the bundle refuses a drawing library [2m(6)[22m
+     [32m✓[39m a module importing maplibre (maplibre-gl) fails the build, in words naming the importer[32m 30[2mms[22m[39m
+     [32m✓[39m a module importing maplibreSub (maplibre-gl/dist/maplibre-gl.js) fails the build, in words naming the importer[32m 13[2mms[22m[39m
+     [32m✓[39m a module importing sigma (sigma) fails the build, in words naming the importer[32m 15[2mms[22m[39m
+     [32m✓[39m a module importing sigmaScoped (@sigma/node-border) fails the build, in words naming the importer[32m 14[2mms[22m[39m
+     [32m✓[39m starts with no library allowed, so the refusals above are the default and not a test's setting[32m 1[2mms[22m[39m
+     [32m✓[39m refuses by name: with the names on the allowance list the same import is not refused as a drawing library[32m 43[2mms[22m[39m
+     [32m✓[39m names exactly one drawing module, and for it only what it imports[32m 0[2mms[22m[39m
+     [32m✓[39m builds the real graph module with Sigma in its bundle[32m 43[2mms[22m[39m
+     [32m✓[39m refuses Sigma in a page's bundle that imports the graph module's source[32m 21[2mms[22m[39m
+     [32m✓[39m refuses maplibre-gl in the graph module's bundle: only what the module imports is allowed[32m 19[2mms[22m[39m
+     [32m✓[39m refuses @sigma/node-border in the graph module's bundle: only what the module imports is allowed[32m 22[2mms[22m[39m
+     [32m✓[39m refuses to build a drawing module the allowance list does not name[32m 1[2mms[22m[39m
+[31m     [31m×[31m leaves the drawing module out of the pages' own build: no entry for it and no Sigma in any file written[39m[32m 116[2mms[22m[39m
+   [32m✓[39m the budget page is in no tree's route list [2m(2)[22m
+     [32m✓[39m the one table of both trees' pages has no page at a path that names it[32m 3[2mms[22m[39m
+     [32m✓[39m the GOV.UK tree's route list names no path to it[32m 1[2mms[22m[39m
+[31m     [31m×[31m writes no entry for it, no file of it and no Sigma in any file[39m[32m 10[2mms[22m[39m
+     [32m✓[39m the service on that build's assets answers 404 for the module's own file, and serves the stylesheet it wrote[32m 33[2mms[22m[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m test/server/budgetPageNotServed.test.ts[2m > [22mthe build the image runs carries none of it[2m > [22mwrites no entry for it, no file of it and no Sigma in any file
+[31m[1mAssertionError[22m: expected [ 'modules/graph/saved-view.page.ts' ] to deeply equal [][39m
+[41m[1m FAIL [22m[49m test/server/bundleRules.test.ts[2m > [22mthe budget page's bundle alone may carry Sigma[2m > [22mleaves the drawing module out of the pages' own build: no entry for it and no Sigma in any file written
+[31m[1mAssertionError[22m: expected [ 'modules/graph/saved-view.page.ts' ] to deeply equal [][39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m15 passed[39m[22m[90m (17)[39m

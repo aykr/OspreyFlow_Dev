@@ -54,6 +54,7 @@ import { announcement, arrowStep, cycle, latestAnswerWins, linkCount, neighbours
 import { buildAssets } from "../../scripts/assets.mjs";
 import { testClock } from "../support/clock.js";
 import { budgetPageProblems } from "../support/budgetPage.js";
+import type { Served } from "../support/budgetPage.js";
 import { cookieFrom, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
@@ -520,9 +521,9 @@ describe("the saved view page (scenario GV)", () => {
     it("GV16: the budget page and the perf harness are still never served (O1 (a)), each check red with its fault planted", () => {
       const files = readdirSync(join(out, "assets"), { recursive: true, encoding: "utf8" });
       const routes = (read(PAGES_DIR, "tree-govuk", "routes.yaml").match(/^\s*-\s*(\S+)\s*$/gm) ?? []).map((line) => line.replace(/^\s*-\s*/, "").trim());
-      const served = { pages: PAGES, routes, files, manifest, read: (file: string) => read(out, "assets", file) };
+      const served: Served = { pages: PAGES, routes, files, manifest, read: (file: string) => read(out, "assets", file) };
       expect(budgetPageProblems(served)).toEqual([]);
-      const plant = (over: Partial<typeof served>): string[] => budgetPageProblems({ ...served, ...over });
+      const plant = (over: Partial<Served>): string[] => budgetPageProblems({ ...served, ...over });
       expect(plant({ pages: [...PAGES, { id: "budget-page", path: "/perf/budget" }] })).toEqual([expect.stringContaining("budget-page")]);
       expect(plant({ routes: [...routes, "/perf/budget"] })).toEqual([expect.stringContaining("/perf/budget")]);
       expect(plant({ files: [...files, "test/perf/harness.html"] })).toEqual([expect.stringContaining("test/perf")]);

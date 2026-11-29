@@ -116,9 +116,12 @@ function wire(region: HTMLElement, canvas: HTMLElement, handle: GraphHandle, ope
     show();
   });
 
-  const zoomIn = (): void => void camera.animatedZoom({ duration: 150 });
-  const zoomOut = (): void => void camera.animatedUnzoom({ duration: 150 });
-  const fit = (): void => void camera.animatedReset({ duration: 150 });
+  // Sigma 4's camera has `animate` alone (no zoom helpers): a step of 1.5, as Sigma 3's helpers and the workspace's zoom cluster take,
+  // and the fit back to the whole graph at its first framing.
+  const ZOOM_STEP = 1.5;
+  const zoomIn = (): void => void camera.animate({ ratio: camera.getBoundedRatio(camera.ratio / ZOOM_STEP) }, { duration: 150 });
+  const zoomOut = (): void => void camera.animate({ ratio: camera.getBoundedRatio(camera.ratio * ZOOM_STEP) }, { duration: 150 });
+  const fit = (): void => void camera.animate({ x: 0.5, y: 0.5, ratio: 1, angle: 0 }, { duration: 150 });
   for (const button of Array.from(region.querySelectorAll<HTMLButtonElement>("button[data-action]"))) {
     const action = button.getAttribute("data-action");
     button.addEventListener("click", () => (action === "zoom-in" ? zoomIn() : action === "zoom-out" ? zoomOut() : fit()));
