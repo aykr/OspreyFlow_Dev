@@ -44,6 +44,17 @@
  * Read as the person (`GET …/model/versions`, then `GET …/model` for an open draft). Each previous version's row has the form
  * *Open a draft from this version*, sending exactly `{version}` of that row, unless a draft is open, which a sentence says. The
  * Conduit's refusals are said in its words; a draft opened is said once in the Model page's banner.
+ *
+ * **The dataset's reference lists, the GOV.UK tree's alone too** (slice IS2c2; scenario ML22 to ML30; ADR-152 X6; O9 (a)):
+ *
+ *   GET  /studio/model?case=<case>&view=lists   the dataset's own lists as a GOV.UK table, its subscriptions named
+ *   POST /studio/model  action=add-list         `name`, `key_column`: a list made with no Make live
+ *   POST /studio/model  action=list-rows        `list`, `file`: the list given its rows from one of the dataset's own files
+ *
+ * Read as the person: `GET …/reference-lists` (edit_target_model), `…/offered` (edit_pipelines, for the subscriptions it names)
+ * and `GET …/source-files` (add_ingest_files, for the files). Each read the Conduit refuses takes away what it would have drawn and
+ * says why, in one sentence; a read that failed is said, never drawn as none (rule 2). A file is named in the page by its name, never
+ * its path, and found again on the server. Rows come from the dataset's own files only: there is no upload.
  */
 import type { Request, Response } from "express";
 
@@ -201,6 +212,7 @@ function render(req: Request, res: Response, frame: Frame, shown: Shown, extra: 
       liveWords: LIVE_WORDS,
       makeLiveHref: frame.caseId === null ? null : `/studio/model?${new URLSearchParams({ case: frame.caseId, view: "make-live" }).toString()}`,
       versionsHref: frame.caseId === null ? null : `/studio/model?${new URLSearchParams({ case: frame.caseId, view: "versions" }).toString()}`,
+      listsHref: frame.caseId === null ? null : listsHref(frame.caseId),
       // Make live is the GOV.UK tree's alone: the Default tree's template draws none of it.
       offerMakeLive: onGovuk(req),
       madeLive: extra.madeLive ?? null,
@@ -225,6 +237,10 @@ async function modelGet(req: Request, res: Response): Promise<void> {
   }
   if (onGovuk(req) && one(req.query["view"]) === "versions") {
     await showVersions(req, res, frame);
+    return;
+  }
+  if (onGovuk(req) && one(req.query["view"]) === "lists") {
+    await showLists(req, res, frame);
     return;
   }
   // The banner of a Make live just carried out is the session's, once, and only for the dataset it was made in.
@@ -504,6 +520,245 @@ async function revertPost(req: Request, res: Response, frame: Frame, fields: Rec
   await showVersions(req, res, frame, { status: 502, problem: LIVE_WORDS.revertFailed });
 }
 
+// ------------------------------------------------------------------------------------------------------------ the reference lists
+
+interface ListRow {
+  id: string;
+  name: string;
+  key: string;
+  version: string;
+  /** No rows kept yet: its first import sends its name and key column. */
+  first: boolean;
+}
+
+export type ListsView =
+  | { kind: "none" }
+  | { kind: "refused"; words: string }
+  | { kind: "unreadable" }
+  | {
+      kind: "lists";
+      rows: ListRow[];
+      /** The deployment-wide lists it subscribes to, by name; `null` with `subscribedNote` saying why they are not named. */
+      subscribed: string[] | null;
+      subscribedNote: string | null;
+      /** The dataset's own files, by name; `null` with `filesNote` saying why no list can be given rows here. */
+      files: string[] | null;
+      filesNote: string | null;
+      typed: { name: string; key: string };
+      readOnly: boolean;
+      banner: string | null;
+    };
+
+interface OwnListRead {
+  id: string;
+  name: string;
+  key_column: string | null;
+  version: number | null;
+}
+
+const ownListsPath = (datasetId: string): string => v1("datasets", datasetId, "reference-lists");
+const offeredPath = (datasetId: string): string => v1("datasets", datasetId, "reference-lists", "offered");
+const filesPath = (datasetId: string): string => v1("datasets", datasetId, "source-files");
+const importPath = (datasetId: string, listId: string): string => v1("datasets", datasetId, "reference-lists", listId, "import");
+const listsHref = (caseId: string): string => `/studio/model?${new URLSearchParams({ case: caseId, view: "lists" }).toString()}`;
+
+/** `GET …/reference-lists` read whole, or `undefined` (rule 2). */
+function readOwnLists(json: unknown): OwnListRead[] | undefined {
+  if (!Array.isArray(json)) return undefined;
+  const out: OwnListRead[] = [];
+  for (const item of json as unknown[]) {
+    const r = item as Record<string, unknown> | null;
+    if (r === null || typeof r !== "object" || typeof r["id"] !== "string" || typeof r["name"] !== "string") return undefined;
+    const key = r["key_column"];
+    const version = r["version"];
+    if ((key !== null && key !== undefined && typeof key !== "string") || (version !== null && version !== undefined && typeof version !== "number")) return undefined;
+    out.push({ id: r["id"], name: r["name"], key_column: typeof key === "string" ? key : null, version: typeof version === "number" ? version : null });
+  }
+  return out;
+}
+
+/** The deployment-wide lists among `…/offered`, by name, or `undefined` when the answer is not one the page can read. */
+function readSubscribed(json: unknown): string[] | undefined {
+  if (!Array.isArray(json)) return undefined;
+  const names: string[] = [];
+  for (const item of json as unknown[]) {
+    const r = item as Record<string, unknown> | null;
+    if (r === null || typeof r !== "object" || typeof r["name"] !== "string" || typeof r["deployment_wide"] !== "boolean") return undefined;
+    if (r["deployment_wide"]) names.push(r["name"]);
+  }
+  return names;
+}
+
+/** `GET …/source-files` as name and location, or `undefined`. The location stays on the server: the page names a file by its name. */
+function readFiles(json: unknown): { name: string; location: string }[] | undefined {
+  const files = (json as { files?: unknown } | null)?.files;
+  if (!Array.isArray(files)) return undefined;
+  const out: { name: string; location: string }[] = [];
+  for (const item of files as unknown[]) {
+    const f = item as Record<string, unknown> | null;
+    if (f === null || typeof f !== "object" || typeof f["name"] !== "string" || typeof f["source_location"] !== "string") return undefined;
+    out.push({ name: f["name"], location: f["source_location"] });
+  }
+  return out;
+}
+
+interface ListsOver {
+  problem?: string | null;
+  status?: number;
+  typed?: { name: string; key: string };
+  readOnly?: boolean;
+}
+
+async function listsView(req: Request, frame: Frame, over: ListsOver): Promise<{ view: ListsView; status: number }> {
+  if (frame.caseId === null || frame.casesProblem !== null) return { view: { kind: "none" }, status: 200 };
+  if (frame.switchProblem !== null || frame.datasetId === null || frame.conduit === undefined) {
+    return { view: { kind: "refused", words: MODEL_WORDS.refused }, status: 403 };
+  }
+  const reply = await ask(frame.conduit, { path: ownListsPath(frame.datasetId) });
+  if (reply !== undefined && [401, 403, 404].includes(reply.status)) return { view: { kind: "refused", words: refusedWords(reply.status) }, status: reply.status };
+  const own = reply?.status === 200 ? readOwnLists(reply.json) : undefined;
+  if (own === undefined) return { view: { kind: "unreadable" }, status: 502 };
+  // The subscriptions are named only to a reader the Conduit lets read them; never "none" for a read that did not work.
+  const offered = await ask(frame.conduit, { path: offeredPath(frame.datasetId) });
+  const subscribed = offered?.status === 200 ? readSubscribed(offered.json) : undefined;
+  const subscribedNote =
+    subscribed !== undefined ? null : offered !== undefined && offered.status >= 400 && offered.status < 500 ? LIVE_WORDS.subscribedRefused : LIVE_WORDS.subscribedUnreadable;
+  const filesReply = await ask(frame.conduit, { path: filesPath(frame.datasetId) });
+  const files = filesReply?.status === 200 ? readFiles(filesReply.json) : undefined;
+  const filesNote =
+    files !== undefined ? (files.length === 0 ? LIVE_WORDS.noFiles : null) : filesReply !== undefined && filesReply.status >= 400 && filesReply.status < 500 ? LIVE_WORDS.rowsRefused : LIVE_WORDS.filesUnreadable;
+  // A list added or given rows just now is said once, for the dataset it was done in.
+  const held = req.session.modelBanner;
+  if (held !== undefined) delete req.session.modelBanner;
+  return {
+    view: {
+      kind: "lists",
+      rows: own.map((l) => ({ id: l.id, name: l.name, key: l.key_column ?? "", version: l.version === null ? LIVE_WORDS.noRows : LIVE_WORDS.versionName(l.version), first: l.version === null })),
+      subscribed: subscribed ?? null,
+      subscribedNote,
+      files: files === undefined || files.length === 0 ? null : files.map((f) => f.name),
+      filesNote,
+      typed: over.typed ?? { name: "", key: "" },
+      readOnly: over.readOnly === true,
+      banner: held !== undefined && held.datasetId === frame.datasetId ? held.words : null,
+    },
+    status: 200,
+  };
+}
+
+async function showLists(req: Request, res: Response, frame: Frame, over: ListsOver = {}): Promise<void> {
+  frame.pipelinesProblem = null;
+  const shown = await listsView(req, frame, over);
+  const status = shown.view.kind === "lists" ? (over.status ?? shown.status) : shown.status;
+  const caseId = frame.caseId;
+  res.status(status).render(
+    "studio/model-reference-lists",
+    context(req, frame, {
+      title: MODEL_WORDS.title,
+      rv: shown.view,
+      liveWords: LIVE_WORDS,
+      problem: shown.view.kind === "refused" ? null : (over.problem ?? null),
+      back: caseId === null ? null : `/studio/model?${new URLSearchParams({ case: caseId }).toString()}`,
+    }),
+  );
+}
+
+function listsRefused(req: Request, res: Response, frame: Frame, status: number): void {
+  const caseId = frame.caseId as string;
+  res.status(status).render(
+    "studio/model-reference-lists",
+    context(req, frame, { title: MODEL_WORDS.title, rv: { kind: "refused", words: refusedWords(status) }, liveWords: LIVE_WORDS, problem: null, back: `/studio/model?${new URLSearchParams({ case: caseId }).toString()}` }),
+  );
+}
+
+/** The words of a Conduit refusal the routes send as `{"detail": {"error", "detail"}}` (or a bare `{"error", "detail"}`). */
+function refusalDetail(body: unknown): { error: unknown; detail: string } | null {
+  const outer = body as { detail?: unknown; error?: unknown } | undefined;
+  const inner = typeof outer?.detail === "object" && outer.detail !== null ? (outer.detail as { error?: unknown; detail?: unknown }) : outer;
+  return typeof inner?.detail === "string" && inner.detail.trim() !== "" ? { error: inner.error, detail: inner.detail } : null;
+}
+
+async function addListPost(req: Request, res: Response, frame: Frame, fields: Record<string, string>): Promise<void> {
+  const conduit = frame.conduit as Conduit;
+  const datasetId = frame.datasetId as string;
+  const typed = { name: (fields["name"] ?? "").trim().slice(0, 120), key: (fields["key_column"] ?? "").trim().slice(0, 120) };
+  if (typed.name === "" || typed.key === "") {
+    await showLists(req, res, frame, { status: 422, problem: LIVE_WORDS.addMissing, typed });
+    return;
+  }
+  const reply = await ask(conduit, { method: "POST", path: ownListsPath(datasetId), json: { name: typed.name, key_column: typed.key } });
+  if (reply?.status === 201 || reply?.status === 200) {
+    const made = (reply.json as { name?: unknown } | undefined)?.name;
+    req.session.modelBanner = { datasetId, words: LIVE_WORDS.added(typeof made === "string" ? made : typed.name) };
+    res.redirect(303, listsHref(frame.caseId as string));
+    return;
+  }
+  await listsRefusal(req, res, frame, reply, typed);
+}
+
+async function listRowsPost(req: Request, res: Response, frame: Frame, fields: Record<string, string>): Promise<void> {
+  const conduit = frame.conduit as Conduit;
+  const datasetId = frame.datasetId as string;
+  const listId = fields["list"] ?? "";
+  const file = (fields["file"] ?? "").slice(0, 400);
+  if (!/^[A-Za-z0-9._:-]{1,200}$/.test(listId)) {
+    await showLists(req, res, frame, { status: 400, problem: MODEL_WORDS.notUnderstood });
+    return;
+  }
+  if (file === "") {
+    await showLists(req, res, frame, { status: 422, problem: LIVE_WORDS.noFileChosen });
+    return;
+  }
+  // The file is named by the page and found again here, so no path is ever drawn in the page. A name the listing does not hold
+  // is sent as it was given, and the Conduit, whose check it is, refuses it in its words. A read the Conduit refuses (the person
+  // may not list the files, or the lists) guesses nothing: the import is posted all the same and the Conduit refuses what it
+  // refuses. Only a read that failed stops it, since then the page cannot say which file was meant.
+  const refused = (r: Reply | undefined): boolean => r !== undefined && r.status >= 400 && r.status < 500;
+  const filesReply = await ask(conduit, { path: filesPath(datasetId) });
+  const files = filesReply?.status === 200 ? readFiles(filesReply.json) : refused(filesReply) ? [] : undefined;
+  const ownReply = await ask(conduit, { path: ownListsPath(datasetId) });
+  const own = ownReply?.status === 200 ? readOwnLists(ownReply.json) : refused(ownReply) ? [] : undefined;
+  if (files === undefined || own === undefined) {
+    await showLists(req, res, frame, { status: 502, problem: LIVE_WORDS.listsFailed });
+    return;
+  }
+  const location = files.find((f) => f.name === file)?.location ?? file;
+  const list = own.find((l) => l.id === listId);
+  // Its name and key column on its first import only (a list with no rows yet); a later import takes them from the version kept.
+  const json: Record<string, unknown> = { location };
+  if (list !== undefined && list.version === null) {
+    json["name"] = list.name;
+    if (list.key_column !== null) json["key_column"] = list.key_column;
+  }
+  const reply = await ask(conduit, { method: "POST", path: importPath(datasetId, listId), json });
+  if (reply?.status === 200) {
+    const words = (reply.json as { words?: unknown } | undefined)?.words;
+    req.session.modelBanner = { datasetId, words: typeof words === "string" ? words : LIVE_WORDS.rowsGiven };
+    res.redirect(303, listsHref(frame.caseId as string));
+    return;
+  }
+  await listsRefusal(req, res, frame, reply, undefined);
+}
+
+/** A list write the Conduit did not carry out: its words where it gave them, one sentence for a refusal, never a guess. */
+async function listsRefusal(req: Request, res: Response, frame: Frame, reply: Reply | undefined, typed: { name: string; key: string } | undefined): Promise<void> {
+  const keep = typed === undefined ? {} : { typed };
+  if (reply !== undefined && [401, 403, 404].includes(reply.status)) {
+    listsRefused(req, res, frame, reply.status);
+    return;
+  }
+  const said = refusalDetail(reply?.json);
+  if (reply !== undefined && (reply.status === 409 || reply.status === 422) && said !== null) {
+    await showLists(req, res, frame, { status: reply.status, problem: said.detail, readOnly: said.error === "composite_read_only", ...keep });
+    return;
+  }
+  if (reply !== undefined && reply.status >= 400 && reply.status < 500) {
+    await showLists(req, res, frame, { status: reply.status, problem: LIVE_WORDS.listRefusedWith(reply.status), ...keep });
+    return;
+  }
+  await showLists(req, res, frame, { status: 502, problem: LIVE_WORDS.listsFailed, ...keep });
+}
+
 // -------------------------------------------------------------------------------------------------------------- writing
 
 type Outcome = "ok" | "ended" | "refused" | "conflict" | "other" | "failed";
@@ -597,6 +852,14 @@ async function modelPost(req: Request, res: Response): Promise<void> {
   }
   if (fields["action"] === "revert" && onGovuk(req)) {
     await revertPost(req, res, frame, fields);
+    return;
+  }
+  if (fields["action"] === "add-list" && onGovuk(req)) {
+    await addListPost(req, res, frame, fields);
+    return;
+  }
+  if (fields["action"] === "list-rows" && onGovuk(req)) {
+    await listRowsPost(req, res, frame, fields);
     return;
   }
   const action = ACTIONS.find((a) => a === fields["action"]) as Action | undefined;

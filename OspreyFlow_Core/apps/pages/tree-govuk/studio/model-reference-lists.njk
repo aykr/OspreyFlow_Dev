@@ -1,0 +1,73 @@
+{#- Studio › 1 Model › the dataset's reference lists, on the GOV.UK tree (slice IS2c2; scenario ML22 to ML30; ADR-152 X6; the owner's
+    O9 (a)): the dataset's own lists as a GOV.UK table (a caption, column headers, a row header per list), the deployment-wide lists it
+    subscribes to named in a sentence; *Add a list* (a name and a key column, posted with the anti-forgery token and the case), and on
+    each list *Give it rows* (a select of the dataset's own files, by name). What a read the Conduit refused would have drawn is taken
+    away and a sentence says why. A problem is an error summary; a refusal is one sentence. Complete without a script. The words are
+    `server/views/modelLiveWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% block place %}
+{% if rv.kind == "lists" and rv.banner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="lists-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="lists-banner-title">{{ liveWords.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ rv.banner }}</p></div>
+</div>
+{% endif %}
+{% if problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list"><li>{{ problem }}</li></ul></div></div>
+{% endif %}
+{% if rv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ rv.words }}</p>
+{% elif rv.kind == "unreadable" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ liveWords.listsUnreadable }}</p></div></div>
+{% elif rv.kind == "lists" %}
+<section aria-labelledby="lists-heading">
+<h2 class="govuk-heading-m" id="lists-heading">{{ liveWords.listsHeading }}</h2>
+<p class="govuk-body">{{ liveWords.listsIntro }}</p>
+{% if rv.rows | length %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--s">{{ liveWords.listsCaption }}</caption>
+<thead class="govuk-table__head">
+<tr class="govuk-table__row">{% for column in liveWords.listsColumns %}<th scope="col" class="govuk-table__header">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody class="govuk-table__body">
+{% for row in rv.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ row.name }}</th><td class="govuk-table__cell">{{ row.key }}</td><td class="govuk-table__cell">{{ row.version }}</td>
+</tr>
+{% endfor %}</tbody>
+</table>
+{% else %}<p class="govuk-body">{{ liveWords.noLists }}</p>
+{% endif %}
+<p class="govuk-body">{% if rv.subscribed %}{{ liveWords.subscribed(rv.subscribed) }}{% else %}{{ rv.subscribedNote }}{% endif %}</p>
+{% if not rv.readOnly %}{% if rv.files %}{% for row in rv.rows %}<form method="post" action="/studio/model" class="list-rows">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="action" value="list-rows">
+<input type="hidden" name="list" value="{{ row.id }}">
+<div class="govuk-form-group">
+<label class="govuk-label" for="file-{{ loop.index }}">{{ liveWords.rowsLabel(row.name) }}</label>
+<select class="govuk-select" id="file-{{ loop.index }}" name="file">
+<option value="">{{ liveWords.chooseFile }}</option>
+{% for file in rv.files %}<option value="{{ file }}">{{ file }}</option>
+{% endfor %}</select>
+</div>
+<button type="submit" class="govuk-button govuk-button--secondary">{{ liveWords.rowsButton(row.name) }}</button>
+</form>
+{% endfor %}{% elif rv.filesNote %}<p class="govuk-body">{{ rv.filesNote }}</p>
+{% endif %}<form method="post" action="/studio/model" id="add-list" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="action" value="add-list">
+<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ liveWords.addLegend }}</legend>
+<div class="govuk-form-group">
+<label class="govuk-label" for="list-name">{{ liveWords.nameLabel }}</label>
+<input class="govuk-input govuk-!-width-one-half" type="text" id="list-name" name="name" value="{{ rv.typed.name }}">
+</div>
+<div class="govuk-form-group">
+<label class="govuk-label" for="list-key">{{ liveWords.keyLabel }}</label>
+<input class="govuk-input govuk-!-width-one-half" type="text" id="list-key" name="key_column" value="{{ rv.typed.key }}">
+</div>
+</fieldset>
+<button type="submit" class="govuk-button">{{ liveWords.addButton }}</button>
+</form>
+{% endif %}</section>
+{% endif %}
+{% if back %}<p class="govuk-body"><a class="govuk-link" href="{{ back }}">{{ liveWords.back }}</a></p>{% endif %}
+{% endblock %}
