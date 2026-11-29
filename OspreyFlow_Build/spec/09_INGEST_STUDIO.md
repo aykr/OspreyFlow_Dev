@@ -423,7 +423,7 @@ owed for 0.7.5.
     needing `write_sql_transforms` (the owner's O6). *As built (IS4d)*: described below.
 11. **Edit as SQL**, offered only to holders of `write_sql_transforms`: the SQL step's editor; on any other box it adds an SQL
     step reading that box; it never writes SQL for the person and never translates a guided step (point 6). With the fuzzy
-    match's editor: *to be built by IS4h*.
+    match's editor: *as built (IS4h)*, below.
 12. **The suggested mapping**, worked out by the page from the profile's recognised patterns, shown as suggestions, each
     confirmed one at a time, never stored, with no "accept all" (point 7). With the Map step's bindings by form: *to be built by
     IS4m1*; the row template drawn with Sigma and a column dragged onto an element, or bound by keyboard: *to be built by IS4m2a
@@ -540,6 +540,17 @@ gestures will submit the same forms:
   link of the domain model.", and the draft may still be saved. **Save the pipeline** sends the graph, then the template when it
   changed; the stale check of O7 (a) holds the template to the one the editing began from too. If the second is refused, the page says
   "The pipeline's steps were saved; its items and links were not.", with the Conduit's words, and never that both saved.
+- **Edit as SQL** (*as built, IS4h*; Amendment 23 point 6; the owner's O5 (a)), offered to holders of `write_sql_transforms`
+  alone, the right read from `GET /v1/me/rights`: on an SQL step's drawer it opens that step's form; on any other box's drawer it
+  adds an SQL step reading that box, its SELECT and summary left empty for the person to write. It never writes SQL for the person
+  and never translates a guided step. The SQL step's form holds the tables it reads (tick boxes), its SELECT (the one field of the
+  editor that holds a declaration in a language: ADR-140 decision 12, `CLAUDE.md` rule 8's exception), and a required summary in
+  plain words; **Check SQL** applies the form to the copy and asks the sandbox's gate (`POST …/sql-check`), in its words, saving
+  nothing. A **fuzzy match** is in Add to the pipeline for a holder alone: its two tables, its comparisons and blocking keys (each a
+  pair of columns and a method from the catalogue), its threshold (a number strictly between 0 and 1), the columns it brings
+  across and the two items its SAME_AS joins; the page says what it writes, a scored SAME_AS marked inferred until a person
+  confirms it, never a merge. Everyone else reads an expert step whole and read-only, its SQL in a block of code, with a sentence on
+  the right it needs and no Remove. A forged post of either is sent and its refusal said in the Conduit's words.
 
 ## 2. Stage 1 — Connect
 

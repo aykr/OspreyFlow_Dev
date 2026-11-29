@@ -58,6 +58,7 @@ TESTS = {
     "pipeline-editing.test.ts": PAGES / "test" / "govuk" / "pipeline-editing.test.ts",
     "pipeline-joining.test.ts": PAGES / "test" / "govuk" / "pipeline-joining.test.ts",
     "pipeline-targets.test.ts": PAGES / "test" / "govuk" / "pipeline-targets.test.ts",
+    "pipeline-expert.test.ts": PAGES / "test" / "govuk" / "pipeline-expert.test.ts",
     "pipelineEdit.test.ts": PORTED_TESTS,
     "govuk/keyboard/pipeline-editing.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "pipeline-editing.spec.ts",
     "govuk/scripts-off/pipeline-editing.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "pipeline-editing.spec.ts",
@@ -78,6 +79,10 @@ BRIEF: dict[str, str] = {
     **{f"PE{n}": "pipeline-targets.test.ts" for n in range(31, 44)},
     "PE44": "govuk/keyboard/pipeline-editing.spec.ts",
     "PE45": "govuk/scripts-off/pipeline-editing.spec.ts",
+    # Slice IS4h: Edit as SQL and the fuzzy match.
+    **{f"PE{n}": "pipeline-expert.test.ts" for n in range(46, 55)},
+    "PE55": "govuk/keyboard/pipeline-editing.spec.ts",
+    "PE56": "govuk/scripts-off/pipeline-editing.spec.ts",
 }
 SPEC_09_SAYS = (
     "Editing by form",
@@ -91,10 +96,14 @@ SPEC_09_SAYS = (
     "none chosen for the person",
     "This pipeline writes nothing yet. A pipeline must finish in at least one item or link of the domain model.",
     "The pipeline's steps were saved; its items and links were not.",
+    "Edit as SQL** (*as built, IS4h*",
 )
 #: What the editor's template may hold: text inputs (a name, a column, a value) and selects from catalogues; never a field whose
 #: content would be run (a textarea, a code editor), and never a script or an inline handler.
-EXPRESSION = re.compile(r"<textarea\b|\bcontenteditable\b|<script\b|\son[a-z]+\s*=|\bdata-expression\b")
+EXPRESSION = re.compile(r"\bcontenteditable\b|<script\b|\son[a-z]+\s*=|\bdata-expression\b")
+#: The one field whose content is a declaration in a language: an SQL step's SELECT (ADR-140 decision 12, `CLAUDE.md` rule 8's
+#: exception; slice IS4h), offered to holders of `write_sql_transforms` alone and run only in the sandbox. Any other textarea fails.
+SQL_FIELD = re.compile(r'<textarea class="govuk-textarea pipeline-editor__sql" id="f-\{\{ f\.name \}\}" name="\{\{ f\.name \}\}"')
 
 
 def read(path: Path) -> str:
@@ -259,7 +268,7 @@ def keyboard_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{name} presses no key")
         if name.startswith("govuk/scripts-off/") and "javaScriptEnabled: false" not in code:
             found.append(f"{name} never switches scripts off")
-    for needed in ("Add to the pipeline", "Apply step settings", "Save the pipeline", "toBeFocused", "Add the line", "Remove this line", "Keep every left row", "Use it, or create", "Add the link"):
+    for needed in ("Add to the pipeline", "Apply step settings", "Save the pipeline", "toBeFocused", "Add the line", "Remove this line", "Keep every left row", "Use it, or create", "Add the link", "Check SQL", "Edit as SQL"):
         if needed not in data["walk"]:
             found.append(f"the editing walk never reaches {needed!r}")
     return found
@@ -272,6 +281,8 @@ def template_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     if EXPRESSION.search(body):
         found.append("the editor's template offers a field that would be run, a script or an inline handler (rule 8)")
+    if len(re.findall(r"<textarea\b", body)) != len(SQL_FIELD.findall(body)):
+        found.append("the editor's template offers a field that would be run: a textarea other than the SQL step's SELECT (rule 8)")
     if re.search(r"\|\s*safe\b", body):
         found.append("the editor's template uses |safe")
     if body.count('name="_csrf"') < 1:

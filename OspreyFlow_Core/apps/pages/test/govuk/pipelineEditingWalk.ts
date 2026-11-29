@@ -159,3 +159,28 @@ export async function targetsWalk(page: Page, base: string): Promise<void> {
   await expect(page.getByText("Not saved yet: 3 changes")).toBeVisible();
   await expect(page.getByRole("button", { name: "Link 2 Link SUPPLIES: organisation to depot" })).toBeVisible();
 }
+
+/** PE55 and PE56: a holder of write_sql_transforms edits an SQL step by Edit as SQL, checks it and applies it, each result read. */
+export async function sqlWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+  await expect(page.locator(":target")).toBeFocused();
+  await page.getByRole("button", { name: /^Step \d+ Filter Open orders$/ }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("complementary", { name: "Settings of Open orders" }).getByRole("button", { name: "Edit as SQL" }).focus();
+  await page.keyboard.press("Enter");
+  const drawer = page.getByRole("complementary", { name: "Settings of SQL transform" });
+  await expect(drawer.getByRole("checkbox", { name: "Open orders (Filter)" })).toBeChecked();
+  await drawer.getByRole("textbox", { name: "SELECT" }).focus();
+  await page.keyboard.type("SELECT supplier_code, _ref FROM filter_open");
+  await page.keyboard.press("Tab");
+  await expect(drawer.getByRole("textbox", { name: "What it does, in plain words" })).toBeFocused();
+  await page.keyboard.type("The supplier codes of open orders.");
+  await drawer.getByRole("button", { name: "Check SQL" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The sandbox's gate refuses nothing in this SELECT.")).toBeVisible();
+  await page.getByRole("complementary", { name: "Settings of SQL transform" }).getByRole("button", { name: "Apply step settings" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/^Not saved yet: \d+ changes$/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Step \d+ SQL transform SQL transform$/ })).toBeVisible();
+}

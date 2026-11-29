@@ -13,6 +13,10 @@ import {
   ONE_INPUT,
   SETTABLE,
   columnsOf,
+  editAsSql,
+  sqlCheckOf,
+  EXPERT,
+  EXPERT_RIGHT,
   lineTo,
   linesInto,
   unlineFrom,
@@ -30,7 +34,7 @@ import {
 } from "./pipelineEditing.js";
 import type { Columns, Edited, Gate, OfferedList, Source } from "./pipelineEditing.js";
 import { KIND_NAMES } from "./views/datasetMapWords.js";
-import { DERIVE_OPERATIONS, KEY_LABELS, SETTING_LABELS } from "./views/pipelineWords.js";
+import { DERIVE_OPERATIONS, FUZZY_BLOCKS, FUZZY_METHODS, KEY_LABELS, SETTING_LABELS, drawerOf } from "./views/pipelineWords.js";
 import { readPipeline } from "./views/pipelinesWords.js";
 import type { DrawnStep } from "./views/pipelinesWords.js";
 import { TARGET_WORDS, addTargetItem, addTargetLink, applyItem, chooseLink, lineIntoTargets, modelOf, readTemplate, removeTarget, tableName, templateIn, writesSomething } from "./pipelineTargets.js";
@@ -45,7 +49,9 @@ export type Field =
   | { kind: "radios"; name: string; label: string; value: string; options: { value: string; label: string }[] }
   | { kind: "check"; name: string; label: string; checked: boolean }
   | { kind: "hidden"; name: string; value: string }
-  | { kind: "words"; text: string };
+  | { kind: "words"; text: string }
+  | { kind: "textarea"; name: string; label: string; value: string; hint?: string }
+  | { kind: "code"; label: string; value: string };
 
 export interface EditView {
   heading: string;
@@ -61,7 +67,22 @@ export interface EditView {
   steps: (DrawnStep & { action: string })[];
   add: { sources: { value: string; label: string }[] | null; sourcesWords: string | null; steps: { value: string; label: string }[] };
   reads: { value: string; label: string }[];
-  open: { id: string; heading: string; fields: Field[]; settable: boolean; words: string | null; lines: { from: string; name: string; side: string; action: string }[] } | null;
+  open: {
+    id: string;
+    heading: string;
+    fields: Field[];
+    settable: boolean;
+    words: string | null;
+    lines: { from: string; name: string; side: string; action: string }[];
+    /** Whether the step may be removed here: not an expert step, for a person without the right (slice IS4h). */
+    removable: boolean;
+    /** Edit as SQL, for a holder of `write_sql_transforms` alone (slice IS4h; O5 (a)). */
+    editAsSql: boolean;
+    /** An SQL step's Check SQL, for a holder alone. */
+    checkSql: boolean;
+  } | null;
+  /** What Check SQL said: the sandbox's gate's words, or that it refuses nothing, or why it could not be asked. */
+  sqlCheck: { problems: string[]; clean: boolean; refused: string | null } | null;
   /** The line form (slice IS4c2): from any source or step, into any step, with the side for a Join. */
   line: { from: { value: string; label: string }[]; to: { value: string; label: string }[] };
   /** What an edit did that the person should know (a line that replaced what a step read). */
@@ -103,7 +124,7 @@ function keyField(name: string, label: string, value: string, columns: Columns |
   return [{ kind: "text", name, label, value, hint: EDIT_WORDS.typeColumns }];
 }
 
-function fieldsOf(node: NonNullable<Graph["nodes"]>[number], graph: Graph, lists: OfferedList[] | null, sides: { left?: Columns; right?: Columns } = {}): { fields: Field[]; words: string | null } {
+function fieldsOf(node: NonNullable<Graph["nodes"]>[number], graph: Graph, lists: OfferedList[] | null, sides: { left?: Columns; right?: Columns } = {}, refs?: string[]): { fields: Field[]; words: string | null } {
   const L = KEY_LABELS;
   const c = node.config ?? {};
   const tables = (graph.nodes ?? [])
@@ -216,6 +237,53 @@ function fieldsOf(node: NonNullable<Graph["nodes"]>[number], graph: Graph, lists
         ],
       };
     }
+    case "sql": {
+      const inputs = new Set(list(c["inputs"]).map(str));
+      return {
+        words: null,
+        fields: [
+          { kind: "text", name: "s_label", label: L.stepName, value: node.label },
+          { kind: "legend", text: L.tablesItReads },
+          ...tables.map((t): Field => ({ kind: "check", name: `u_${t.value}`, label: t.label, checked: inputs.has(t.value) })),
+          { kind: "textarea", name: "s_select", label: EDIT_WORDS.sqlLabel, value: str(c["select"]), hint: EDIT_WORDS.sqlHint },
+          { kind: "text", name: "s_summary", label: EDIT_WORDS.summaryLabel, value: str(c["summary"]) },
+        ],
+      };
+    }
+    case "fuzzy_match": {
+      const compare = list(c["compare"]).filter(isObject);
+      const blocks = list(c["block_on"]).filter(isObject);
+      const same = isObject(c["same_as"]) ? c["same_as"] : {};
+      const items = [{ value: "", label: EDIT_WORDS.noneChosen }, ...(refs ?? []).map((r) => ({ value: r, label: r }))];
+      const pairRows = (prefix: string, rowsIn: Record<string, unknown>[], methods: Record<string, string>, legend: string): Field[] => [
+        { kind: "legend", text: legend },
+        ...[...rowsIn, {}].flatMap((r, i): Field[] => [
+          { kind: "text", name: `${prefix}${i + 1}_left`, label: `Left column ${i + 1}`, value: str((r as Record<string, unknown>)["left"]) },
+          { kind: "text", name: `${prefix}${i + 1}_right`, label: `Right column ${i + 1}`, value: str((r as Record<string, unknown>)["right"]) },
+          { kind: "select", name: `${prefix}${i + 1}_method`, label: prefix === "cmp" ? `Compared by ${i + 1}` : `Pairs agree on ${i + 1}`, value: str((r as Record<string, unknown>)["method"]), options: Object.entries(methods).map(([v, w]) => ({ value: v, label: w })) },
+        ]),
+      ];
+      const added = list(c["add"]).filter(isObject);
+      return {
+        words: EDIT_WORDS.fuzzyWrites,
+        fields: [
+          { kind: "text", name: "s_label", label: L.stepName, value: node.label },
+          { kind: "select", name: "s_left", label: L.leftTable, value: str(c["left"]), options: [{ value: "", label: EDIT_WORDS.noneChosen }, ...tables] },
+          { kind: "select", name: "s_right", label: L.rightTable, value: str(c["right"]), options: [{ value: "", label: EDIT_WORDS.noneChosen }, ...tables] },
+          ...pairRows("cmp", compare, FUZZY_METHODS, L.comparisons),
+          ...pairRows("blk", blocks, FUZZY_BLOCKS, L.blocking),
+          { kind: "text", name: "s_threshold", label: L.threshold, value: str(c["threshold"]) },
+          { kind: "legend", text: L.bringAcross },
+          ...[...added, {}].flatMap((a, i): Field[] => [
+            { kind: "text", name: `a${i + 1}_column`, label: EDIT_WORDS.column(i + 1), value: str((a as Record<string, unknown>)["column"]) },
+            { kind: "text", name: `a${i + 1}_as`, label: EDIT_WORDS.nameIt(i + 1), value: str((a as Record<string, unknown>)["as"]) },
+          ]),
+          { kind: "legend", text: L.sameAs },
+          { kind: "select", name: "s_same_left", label: L.leftElement, value: str(same["left"]), options: items },
+          { kind: "select", name: "s_same_right", label: L.matchedElement, value: str(same["right"]), options: items },
+        ],
+      };
+    }
     case "union": {
       const inputs = new Set(list(c["inputs"]).map(str));
       return {
@@ -264,6 +332,9 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   let targeted: TargetEdit = { template, changed: false, notice: null, open: null };
 
   const rights = (await rightsOf(at.conduit)) ?? [];
+  // The right decides only what is offered (slice IS4h); the Conduit decides what is saved, and a forged post is sent.
+  const expert = rights.includes(EXPERT_RIGHT);
+  let sqlCheck: EditView["sqlCheck"] = null;
   const sourcesRead = await sourcesOf(at.conduit, at.datasetId, rights);
   const sources: Source[] | null = Array.isArray(sourcesRead) ? sourcesRead : null;
 
@@ -302,6 +373,16 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   } else if (action.startsWith("unline:")) {
     const [to = "", from = ""] = action.slice(7).split(":");
     edited = unlineFrom(working, to, from);
+  } else if (action.startsWith("sql:")) {
+    edited = editAsSql(working, action.slice(4));
+  } else if (action.startsWith("sqlcheck:")) {
+    // The SQL step's form applied to the copy first, so that the check judges what the person typed; then the check, saving nothing.
+    const id = action.slice(9);
+    edited = applyTo(working, id, form, null);
+    if (!edited.refused) {
+      const said = await sqlCheckOf(at.conduit, where, edited.graph, id);
+      sqlCheck = "problems" in said ? { problems: said.problems, clean: said.problems.length === 0, refused: null } : { problems: [], clean: false, refused: said.refused };
+    }
   } else if (action.startsWith("open:")) {
     const id = action.slice(5);
     edited = (working.nodes ?? []).some((n) => n.id === id) ? { ...edited, open: id } : { ...edited, notice: EDIT_WORDS.notInCopy, refused: true };
@@ -376,7 +457,14 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
       if (box !== "") sides[side] = await columnsOf(at.conduit, where, edited.graph, box);
     }
   }
-  const fields = open === null ? null : fieldsOf(open, graph, lists, sides);
+  // An expert step, for a person without the right: read whole and read-only, in the drawer's own words (IS4b's), with no form.
+  const readOnly = open !== null && (EXPERT as readonly string[]).includes(open.kind) && !expert;
+  const fields =
+    open === null
+      ? null
+      : readOnly
+        ? { words: EDIT_WORDS.expertReadOnly, fields: readOnlyFields(at, graph, open.id) }
+        : fieldsOf(open, graph, lists, sides, targeted.template.entities.map((e) => e.ref));
   const view: EditView = {
     heading: EDIT_WORDS.heading(at.name),
     notSaved: EDIT_WORDS.notSaved(total),
@@ -390,7 +478,8 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     add: {
       sources: sources === null ? null : sources.map((s) => ({ value: `source:${s.id}`, label: s.name })),
       sourcesWords: sourcesRead === null ? EDIT_WORDS.sourcesNeedRight : sourcesRead === "failed" ? EDIT_WORDS.sourcesUnreadable : null,
-      steps: SETTABLE.map((k) => ({ value: `step:${k}`, label: KIND_NAMES[k] ?? k })),
+      // The expert steps: a fuzzy match offered to a holder alone; an SQL step is reached by Edit as SQL on a box (O5 (a)).
+      steps: SETTABLE.filter((k) => k !== "sql" && (k !== "fuzzy_match" || expert)).map((k) => ({ value: `step:${k}`, label: KIND_NAMES[k] ?? k })),
     },
     reads: boxes.map((n) => ({ value: n.id, label: `${n.label || n.id} (${KIND_NAMES[n.kind] ?? n.kind})` })),
     open:
@@ -400,7 +489,10 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
             id: open.id,
             heading: EDIT_WORDS.settingsHeading(open.label || open.id),
             fields: fields.fields,
-            settable: SETTABLE.includes(open.kind as (typeof SETTABLE)[number]),
+            settable: SETTABLE.includes(open.kind as (typeof SETTABLE)[number]) && !readOnly,
+            removable: !readOnly,
+            editAsSql: expert && open.kind !== "fuzzy_match",
+            checkSql: expert && open.kind === "sql",
             words: fields.words,
             lines: linesInto(edited.graph, open.id).map((l) => ({ ...l, action: `unline:${open.id}:${l.from}` })),
           },
@@ -413,10 +505,17 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     },
     targets,
     said: edited.said ?? null,
+    sqlCheck,
     discardHref: at.here,
   };
   const refused = edited.refused || problems.length > 0 || (targeted.notice !== null && !(targeted.newLink !== undefined && targeted.notice === TARGET_WORDS.noLinkType));
   return { kind: "page", status: refused ? 422 : 200, view };
+}
+
+/** An expert step's settings, read-only, in the drawer's own rows (`pipelineWords.ts`'s `drawerOf`): its SQL as a block of code. */
+function readOnlyFields(at: At, graph: Graph, id: string): Field[] {
+  const view = drawerOf({ ...at.body, pipeline: graph }, { at: "step", id }, { pipelineHref: at.here, datasetName: "", loadRulesHref: undefined, anchor: "" });
+  return (view?.rows ?? []).map((row): Field => (row.code ? { kind: "code", label: row.key, value: row.value } : { kind: "words", text: `${row.key}: ${row.value}` }));
 }
 
 /** Whether two graphs are one: for the tests and for a caller that compares a copy with what is stored. */

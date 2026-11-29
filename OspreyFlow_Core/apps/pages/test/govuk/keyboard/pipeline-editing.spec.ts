@@ -2,10 +2,11 @@
 // `../pipelineEditingWalk.ts`'s, made here with scripts on; `../scripts-off/pipeline-editing.spec.ts` makes it with scripts off.
 import { test } from "@playwright/test";
 
-import { startEditorService } from "../../support/pipelineEditorConduit.js";
+import { editor, startEditorService } from "../../support/pipelineEditorConduit.js";
+import { ALL_RIGHTS } from "../../support/studioWorld.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { editingWalk, joiningWalk, targetsWalk } from "../pipelineEditingWalk.js";
+import { editingWalk, joiningWalk, sqlWalk, targetsWalk } from "../pipelineEditingWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -38,6 +39,15 @@ test.describe("editing a pipeline by form, with scripts", () => {
     const s = await startEditorService(assets);
     try {
       await targetsWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("PE55: a holder edits, checks and applies an SQL step by keyboard, each result read", async ({ page }) => {
+    const s = await startEditorService(assets, editor({ rights: [...ALL_RIGHTS, "verify_pipelines", "write_sql_transforms"] }));
+    try {
+      await sqlWalk(page, s.base);
     } finally {
       await s.stop();
     }

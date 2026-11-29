@@ -26,7 +26,7 @@ import { pipelineEdit } from "@ospreyflow/glass-shared";
 import { ConduitUnreachable, v1 } from "./conduit.js";
 import type { Conduit } from "./conduit.js";
 import { KIND_NAMES } from "./views/datasetMapWords.js";
-import { FILTER_TESTS, KEY_LABELS } from "./views/pipelineWords.js";
+import { FILTER_TESTS, FUZZY_BLOCKS, FUZZY_METHODS, KEY_LABELS } from "./views/pipelineWords.js";
 import { PIPELINES_WORDS } from "./views/pipelinesWords.js";
 
 export const EDIT_WORDS = {
@@ -73,6 +73,24 @@ export const EDIT_WORDS = {
   removeBranch: (label: string) => `${label} is part of a source's branch: remove the source instead.`,
   notOffered: (label: string) => `${label}: that is not one the Studio offers, so the step was not changed.`,
   notInCopy: "That step is not in the pipeline you are editing.",
+  // Slice IS4h: the expert steps.
+  editAsSql: "Edit as SQL",
+  checkSql: "Check SQL",
+  sqlLabel: "SELECT",
+  sqlHint: "One SELECT over the tables it reads, carrying each row's _ref. You write it; the Studio never writes or translates it.",
+  summaryLabel: "What it does, in plain words",
+  summaryNeeded: "A SQL step needs a summary in plain words of what it does.",
+  sqlReads: "An SQL step reads at least one table: tick the tables it reads.",
+  selectTooLong: "A SELECT holds at most 20,000 characters.",
+  checkClean: "The sandbox's gate refuses nothing in this SELECT.",
+  checkHeading: "What the sandbox's gate refuses",
+  checkNeedsRight: "Checking SQL needs the right to write SQL transforms, which you do not hold.",
+  checkFailed: "The SQL could not be checked just now. Try again in a few minutes.",
+  expertReadOnly: "Editing this step needs the right to write SQL transforms, which you do not hold.",
+  fuzzyWrites: "A fuzzy match writes a scored SAME_AS link between the two items, marked inferred until a person confirms it, never a merge. Rows below the threshold are kept, unmatched, and counted.",
+  comparisonNeeded: "A fuzzy match compares at least one pair of columns: fill in its first comparison.",
+  thresholdWords: "The threshold is a number between 0 and 1, not 0 or 1.",
+  sameAsNeeded: "Choose the two items the SAME_AS link joins: the left row's element and the matched row's.",
   // Slice IS4c2: the two-input steps and the line form.
   reads2: "Right (for a Join or a Union)",
   reads2Hint: "A Join reads two boxes, its left and its right; a Union stacks this box under the other.",
@@ -117,8 +135,11 @@ export const ONE_INPUT: readonly StagingKind[] = ["lookup", "filter", "derive", 
 
 /** The two-input steps (slice IS4c2): a Join of two tables on declared keys, and a Union stacking two or more. */
 export const TWO_INPUT: readonly StagingKind[] = ["join", "union"];
-/** Every step this editor adds and sets by form (the expert steps are IS4h's). */
-export const SETTABLE: readonly StagingKind[] = [...ONE_INPUT, ...TWO_INPUT];
+/** The expert steps (slice IS4h; ADR-140 decisions 12 and 13): offered by form to holders of `write_sql_transforms` alone. */
+export const EXPERT: readonly StagingKind[] = ["sql", "fuzzy_match"];
+export const EXPERT_RIGHT = "write_sql_transforms";
+/** Every step this editor sets by form. Who is offered the expert steps is the page's; who may save them, the Conduit's. */
+export const SETTABLE: readonly StagingKind[] = [...ONE_INPUT, ...TWO_INPUT, ...EXPERT];
 
 /** The most characters a working copy may hold: far past any pipeline, well inside the page's 1 MiB form. */
 export const WORKING_MAX = 200_000;
@@ -203,13 +224,18 @@ export function addTo(graph: PipelineGraph, add: unknown, reads: unknown, source
   if (kind === undefined || !SETTABLE.includes(kind)) return unchanged(graph, EDIT_WORDS.notOffered(EDIT_WORDS.addLabel));
   const after = typeof reads === "string" ? nodeOf(graph, reads) : undefined;
   if (after === undefined || !(after.kind === "source" || isStaging(after))) return unchanged(graph, EDIT_WORDS.notOffered(EDIT_WORDS.reads));
-  if (TWO_INPUT.includes(kind)) {
+  if (TWO_INPUT.includes(kind) || kind === "fuzzy_match") {
     // A Join or a Union reads two different boxes; a Join's how is left for the person to choose, none ticked for them.
     const other = typeof reads2 === "string" ? nodeOf(graph, reads2) : undefined;
     if (other === undefined || other.id === after.id || !(other.kind === "source" || isStaging(other))) return unchanged(graph, EDIT_WORDS.twoBoxes);
     const { graph: grown, id } = addStagingStep(graph, kind, after.id);
     const record = (nodeOf(grown, id)?.config ?? {}) as Record<string, unknown>;
-    const set = kind === "join" ? (({ how: _how, ...rest }) => ({ ...rest, right: other.id }))(record) : { ...record, inputs: [after.id, other.id] };
+    const set =
+      kind === "join"
+        ? (({ how: _how, ...rest }) => ({ ...rest, right: other.id }))(record)
+        : kind === "fuzzy_match"
+          ? { ...record, right: other.id, block_on: [] }
+          : { ...record, inputs: [after.id, other.id] };
     return { graph: withStepRecord(grown, id, set), changed: true, notice: null, open: id, refused: false };
   }
   const { graph: grown, id } = addStagingStep(graph, kind, after.id);
@@ -343,6 +369,42 @@ export function settingsOf(kind: string, fields: Record<string, unknown>, graph:
       if (inputs.length < 2) return EDIT_WORDS.twoOrMore;
       return { inputs };
     }
+    case "sql": {
+      // The SELECT is the person's own, as typed (never written for them); the sandbox's gate judges it (Check SQL, and at save).
+      const inputs = [...tables].filter((t) => fields[`u_${t}`] !== undefined);
+      if (inputs.length === 0) return EDIT_WORDS.sqlReads;
+      const select = typeof fields["s_select"] === "string" ? (fields["s_select"] as string).replace(/\r\n?/g, "\n") : "";
+      const summary = text(fields, "s_summary");
+      if (summary === "") return EDIT_WORDS.summaryNeeded;
+      if (select.length > 20_000) return EDIT_WORDS.selectTooLong;
+      return { inputs, select, summary };
+    }
+    case "fuzzy_match": {
+      const left = text(fields, "s_left");
+      const right = text(fields, "s_right");
+      if (!tables.has(left) || !tables.has(right) || left === right) return EDIT_WORDS.twoBoxes;
+      const pairs = (prefix: string, methods: Record<string, string>, label: string): Record<string, string>[] | string => {
+        const found: Record<string, string>[] = [];
+        for (const n of rows(fields, prefix, "left")) {
+          const method = text(fields, `${prefix}${n}_method`);
+          if (!Object.hasOwn(methods, method)) return EDIT_WORDS.notOffered(label);
+          found.push({ left: text(fields, `${prefix}${n}_left`), right: text(fields, `${prefix}${n}_right`), method });
+        }
+        return found;
+      };
+      const compare = pairs("cmp", FUZZY_METHODS, KEY_LABELS.comparisons);
+      if (typeof compare === "string") return compare;
+      if (compare.length === 0) return EDIT_WORDS.comparisonNeeded;
+      const blockOn = pairs("blk", FUZZY_BLOCKS, KEY_LABELS.blocking);
+      if (typeof blockOn === "string") return blockOn;
+      const raw = text(fields, "s_threshold");
+      const threshold = /^0?\.\d+$/.test(raw) ? Number(raw) : Number.NaN;
+      if (!(threshold > 0 && threshold < 1)) return EDIT_WORDS.thresholdWords;
+      const sameLeft = text(fields, "s_same_left");
+      const sameRight = text(fields, "s_same_right");
+      if (sameLeft === "" || sameRight === "" || sameLeft === sameRight) return EDIT_WORDS.sameAsNeeded;
+      return { left, right, compare, block_on: blockOn, threshold, add: added("a"), same_as: { left: sameLeft, right: sameRight } };
+    }
     default:
       return EDIT_WORDS.noSettings;
   }
@@ -357,6 +419,32 @@ export function applyTo(graph: PipelineGraph, id: string, fields: Record<string,
   if (typeof record === "string") return unchanged(graph, record, id);
   const label = text(fields, "s_label");
   return { graph: withStepRecord(graph, id, record, label === "" ? undefined : label), changed: true, notice: null, open: id, refused: false };
+}
+
+// ------------------------------------------------------------------------------------------------ Edit as SQL (IS4h)
+
+/**
+ * Edit as SQL (the owner's O5 (a)): on an SQL step, its own form; on any other box, an SQL step added reading that box, its
+ * SELECT and summary left for the person to write. It never writes SQL for the person and never translates a guided step.
+ */
+export function editAsSql(graph: PipelineGraph, id: string): Edited {
+  const node = nodeOf(graph, id);
+  if (node === undefined || !(node.kind === "source" || isStaging(node))) return unchanged(graph, EDIT_WORDS.notInCopy);
+  if (node.kind === "sql") return { graph, changed: false, notice: null, open: id, refused: false };
+  const { graph: grown, id: added } = addStagingStep(graph, "sql", id);
+  return { graph: withStepRecord(grown, added, { inputs: [id], select: "", summary: "" }), changed: true, notice: null, open: added, refused: false };
+}
+
+/** Check SQL: the sandbox's gate on one SQL step of the copy (`POST …/sql-check`), in its words. Nothing is saved or run. */
+export async function sqlCheckOf(conduit: Conduit, at: { caseId: string; pipelineId: string }, graph: PipelineGraph, step: string): Promise<{ problems: string[] } | { refused: string }> {
+  const answer = await ask(conduit, { method: "POST", path: v1("investigations", at.caseId, "ingest", "recipes", at.pipelineId, "sql-check"), json: { pipeline: graph, step } });
+  const p = answer.json;
+  if (answer.status === 200 && isObject(p) && Array.isArray(p["problems"]) && p["problems"].every((x) => typeof x === "string")) return { problems: p["problems"] as string[] };
+  const detail = isObject(p) && isObject(p["detail"]) ? p["detail"] : {};
+  if (answer.status === 403 && detail["error"] === "right_required") return { refused: EDIT_WORDS.checkNeedsRight };
+  if (answer.status === 403 || answer.status === 404) return { refused: EDIT_WORDS.viewer };
+  if (answer.status === 401) return { refused: EDIT_WORDS.ended };
+  return { refused: EDIT_WORDS.checkFailed };
 }
 
 // ------------------------------------------------------------------------------------------------ lines (IS4c2)
@@ -477,6 +565,8 @@ export async function gateOf(conduit: Conduit, at: { caseId: string; pipelineId:
   if (last === undefined) return { kind: "notAsked" };
   const answer = await ask(conduit, { method: "POST", path: v1("investigations", at.caseId, "ingest", "recipes", at.pipelineId, "staging-preview"), json: { pipeline: graph, step: last.id } });
   const p = answer.json;
+  // A copy with an expert step the saved pipeline does not hold, for a person without the right: the Conduit's refusal, in its words.
+  if (answer.status === 403 && isObject(p) && Array.isArray(p["problems"]) && p["problems"].every((x) => typeof x === "string")) return { kind: "list", problems: p["problems"] as string[] };
   if (answer.status !== 200 || !isObject(p) || !Array.isArray(p["problems"]) || !p["problems"].every((x) => typeof x === "string")) return { kind: "failed" };
   return { kind: "list", problems: p["problems"] as string[] };
 }

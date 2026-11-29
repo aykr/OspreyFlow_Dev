@@ -2,10 +2,11 @@
 // `CLAUDE.md` rule 13; scenario PE16): the same walk as `../keyboard/pipeline-editing.spec.ts`, because every action is a form.
 import { test } from "@playwright/test";
 
-import { startEditorService } from "../../support/pipelineEditorConduit.js";
+import { editor, startEditorService } from "../../support/pipelineEditorConduit.js";
+import { ALL_RIGHTS } from "../../support/studioWorld.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { editingWalk, joiningWalk, targetsWalk } from "../pipelineEditingWalk.js";
+import { editingWalk, joiningWalk, sqlWalk, targetsWalk } from "../pipelineEditingWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -39,6 +40,15 @@ test.describe("editing a pipeline by form, with scripts switched off", () => {
     const s = await startEditorService(assets);
     try {
       await targetsWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("PE56: the same SQL walk with scripts switched off", async ({ page }) => {
+    const s = await startEditorService(assets, editor({ rights: [...ALL_RIGHTS, "verify_pipelines", "write_sql_transforms"] }));
+    try {
+      await sqlWalk(page, s.base);
     } finally {
       await s.stop();
     }
