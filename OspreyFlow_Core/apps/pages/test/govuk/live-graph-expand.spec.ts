@@ -86,7 +86,8 @@ test("SD1: a node added from a search hit arrives from the stream's frame and is
   await expect(drawn(page)).toHaveAttribute("data-drawn-items", "7");
   await page.waitForTimeout(300);
   await expect(drawn(page)).toHaveAttribute("data-drawn-items", "7");
-  expect(server.writes.filter((w) => w.method === "POST")).toEqual([]);
+  // Nothing is written by the page: its one load-time read (GG3i's first-seen, a POST that reads) aside, no call is made.
+  expect(server.writes.filter((w) => w.method === "POST" && !w.path.endsWith("/analytics/first-seen")).map((w) => w.path)).toEqual([]);
 }));
 
 test.describe("expanding the live graph", () => {

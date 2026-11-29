@@ -211,8 +211,17 @@ async function world(options: WorldOptions = {}): Promise<World> {
   return { app, conduit, reader, cookie, csrf: csrfFromPage(home.text) };
 }
 
-const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
-const calls = (c: SearchConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`);
+const rawGet = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
+/** GG2f1b: each hit's *Add to the case's graph* form, for an Editor, taken out of a page before SP's own readers look at it: its form, its
+ * call (the case list's level read) and its words are `graph-seed.test.ts`'s (GW126 to GW136, SP18), which holds them exactly. */
+const withoutAdds = (html: string): string => html.replace(/<form method="post" action="[^"]*" class="search-add">[\s\S]*?<\/form>/g, "");
+const LEVEL_READ = "GET /v1/investigations";
+/** A page as SP's readers read it: with each hit's add form set aside (above). */
+async function getAs(w: World, path: string): Promise<{ status: number; text: string; headers: Record<string, string> }> {
+  const res = await rawGet(w, path);
+  return { status: res.status, text: withoutAdds(res.text), headers: res.headers as Record<string, string> };
+}
+const calls = (c: SearchConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`).filter((call) => call !== LEVEL_READ);
 const searchCall = (id: string): string => `POST /v1/investigations/${encodeURIComponent(id)}/search`;
 const sentTo = (c: SearchConduit): unknown => JSON.parse(c.calls[0]?.body ?? "null") as unknown;
 
@@ -981,11 +990,12 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
 
   it("SP8: one search is one POST, as the person with nothing of the browser's; a first visit asks nothing; nothing else is answered", async () => {
     const w = await world();
-    await getAs(w, pageOf("c-harbour", { q: "kestrel" })).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
+    await rawGet(w, pageOf("c-harbour", { q: "kestrel" })).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
     expect(callProblems(calls(w.conduit), [searchCall("c-harbour")])).toEqual([]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
-      expect(call.headers["content-type"]).toBe("application/json");
+      // The search sends JSON; GG2f1b's level read (a GET) sends no body.
+      if (call.method === "POST") expect(call.headers["content-type"]).toBe("application/json");
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
     }
     // A first visit, with no words yet: the empty form, and the Conduit is not asked. It is the same page whatever case is named, so it
@@ -1129,7 +1139,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
 
   it("SP18: Add to the case's graph is on each hit for an Editor or above, a post with the token and the hit's node; a Viewer has none", async () => {
     const w = await world();
-    const author = await getAs(w, `${PATH}?case=c-harbour&q=kestrel`);
+    const author = await rawGet(w, `${PATH}?case=c-harbour&q=kestrel`);
     const forms = [...mainOf(author.text).matchAll(/<form method="post" action="([^"]*)" class="search-add">([\s\S]*?)<\/form>/g)];
     expect(forms.length).toBeGreaterThan(0);
     for (const form of forms) {
@@ -1137,7 +1147,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       expect(form[2]).toMatch(/<input type="hidden" name="_csrf" value="[^"]+">/);
       expect(form[2]).toMatch(/<input type="hidden" name="node" value="[^"]+">/);
     }
-    const viewer = await getAs(w, `${PATH}?case=c-many&q=berth`);
+    const viewer = await rawGet(w, `${PATH}?case=c-many&q=berth`);
     expect(mainOf(viewer.text)).not.toMatch(/class="search-add"/);
   });
 
@@ -1151,7 +1161,8 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     }
     expect(calls(w.conduit)).toEqual([]);
     const page = PAGES.find((p) => p.path === PATH);
-    expect([page?.id, page?.trees, page?.methods]).toEqual(["search", ["govuk"], ["GET"]]);
+    // GG2f1b: the page answers POST too, its one write (each hit's Add to the case's graph, `graphSeed.ts`).
+    expect([page?.id, page?.trees, page?.methods]).toEqual(["search", ["govuk"], ["GET", "POST"]]);
     expect(read(PAGES_DIR, "tree-govuk", "routes.yaml")).toMatch(/^ {2}- \/cases\/search$/m);
     const sources = sourcesOfThePage();
     for (const s of sources) expect([...withoutComments(s.text).matchAll(new RegExp(AMERICAN.source, "gi"))].map((m) => m[0]), s.name).toEqual([]);

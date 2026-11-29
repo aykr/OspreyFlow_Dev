@@ -38,7 +38,7 @@ const NOWHERE = "/nothing-is-served-here";
 const hit = (id: string, name: string, clearance = 1): Hit => ({
   records: [{ id, type: "Site", properties: { name } }],
   type: "Site",
-  band: "exact",
+  band: "name_words",
   why: "Matched the name",
   field: "name",
   date: null,

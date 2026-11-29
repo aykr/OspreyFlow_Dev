@@ -68,6 +68,8 @@
 <p role="alert">{{ words.unreadable }}</p>
 {% elif view.kind == "results" %}
 <h2>{{ words.results }}</h2>
+{% if seedSaid %}<p role="status">{{ seedSaid }}</p>
+{% endif %}
 {% if view.limited %}<p class="search-limited">{{ view.limited }}</p>
 {% endif %}<p>{{ view.summary }}</p>
 {% if view.dated %}<p>{{ view.dated }}</p>
@@ -78,7 +80,7 @@
 <tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
 </thead>
 <tbody>
-{% for row in view.rows %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.type }}</td><td>{{ row.why }}</td><td>{% if row.passage.length %}{% for part in row.passage %}{% if part.match %}<mark>{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ words.noPassage }}{% endif %}</td><td>{{ row.date }}</td><td>{% if row.datasets.length %}<ul>{% for dataset in row.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>{% else %}{{ words.noDatasets }}{% endif %}</td></tr>
+{% for row in view.rows %}<tr><th scope="row">{{ row.name }}{% if view.add %}<form method="post" action="{{ view.add.action }}" class="search-add"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="node" value="{{ row.node }}"><button type="submit" class="btn" aria-label="{{ seed.addLabel(row.name) }}">{{ seed.add }}</button></form>{% endif %}</th><td>{{ row.type }}</td><td>{{ row.why }}</td><td>{% if row.passage.length %}{% for part in row.passage %}{% if part.match %}<mark>{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ words.noPassage }}{% endif %}</td><td>{{ row.date }}</td><td>{% if row.datasets.length %}<ul>{% for dataset in row.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>{% else %}{{ words.noDatasets }}{% endif %}</td></tr>
 {% endfor %}</tbody>
 </table>
 {% endif %}{% if view.previous or view.next %}<nav aria-label="{{ words.pages }}">
