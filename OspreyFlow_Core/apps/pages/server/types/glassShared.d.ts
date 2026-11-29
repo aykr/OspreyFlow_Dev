@@ -261,7 +261,7 @@ export function triggerInWords(run: ScheduleRunView): string;
 
 /*
  * Admin › System's words (slice AD3n): `packages/glass-shared/src/admin/systemWords.ts`, moved out of the React
- * `admin/sections/System.tsx`, and the update notice's words (`admin/updateNotice.ts`). The three shapes are the generated types' fields.
+ * `admin/sections/System.tsx`, and the update notice's words (`packages/glass-shared/src/admin/updateNotice.ts`). The three shapes are the generated types' fields.
  * `test/govuk/admin-system.test.ts` holds each to the package's own type.
  */
 export interface EngineStatus {
