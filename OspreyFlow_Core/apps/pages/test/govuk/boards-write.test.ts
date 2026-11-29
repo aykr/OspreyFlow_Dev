@@ -645,7 +645,8 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     expect(stops(list.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Quay sketch", "a: Night shift", "input: name", "button: Make a blank board", "a: Back to this case", "a: Back to Home"]);
     const board = await getAs(w, boardOfPath("b-quay"));
     expect(formProblems(board.text, w.csrf)).toEqual([]);
-    expect(stops(board.text)).toEqual(["a: Skip to main content", "button: Sign out", `button: ${SHARE}`, "a: Delete this board", "a: Back to this case's boards", "a: Back to Home"]);
+    // Drawing's links (slice GG4d) come before the board's own writes: one item shown, so no link is offered.
+    expect(stops(board.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Add an item", "a: Change Tall man", "a: Withdraw Tall man", `button: ${SHARE}`, "a: Delete this board", "a: Back to this case's boards", "a: Back to Home"]);
     const asked = await getAs(w, confirmOf("b-quay"));
     expect(formProblems(asked.text, w.csrf)).toEqual([]);
     expect(stops(asked.text)).toEqual(["a: Skip to main content", "button: Sign out", "button: Delete board", "a: Cancel and go back to the board", "a: Back to Home"]);
