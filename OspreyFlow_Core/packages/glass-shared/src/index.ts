@@ -226,6 +226,9 @@ export {
 export * from "./connections/connectionsApi";
 export * from "./explore/exploreApi";
 export * from "./map/providers";
+// The map's plain geometry steps (slice GG5b2): placeable types, a node's reference, the references of a set of nodes, a polygon's
+// centroid and the coordinates the references resolve to, moved from the workspace's `map/geometries.ts`.
+export * from "./map/geometries";
 export * from "./metrics/api";
 export * from "./ownership/api";
 export * from "./search/addFromListApi";

@@ -378,7 +378,7 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
       expect(res.status, key).toBe(502);
       expect(mainText(res.text), key).toContain(CASE_MAP_WORDS.unreadable);
       expect(res.text, key).not.toContain("<table");
-      expect(res.text, key).not.toContain('id="page-data"');
+      expect(dataBlockOf(res.text), key).not.toContain("places");
       expect(res.text, key).not.toContain(MODULE_FILE);
     }
     // The providers read failing leaves no basemap to draw, and the table whole.

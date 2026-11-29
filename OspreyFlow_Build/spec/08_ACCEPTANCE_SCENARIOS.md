@@ -941,7 +941,7 @@ The keyboard surface is the map's zoom buttons, the map itself and the table, in
 | --- | --- | --- | --- | --- |
 | MP20 | A view with 12 located places and 5 not placeable, scripts on: the map module reaches `data-map-state="ready"` with the basemap and 12 circles drawn; the table holds the same 12. | `apps/pages/modules/map/case-map.page.ts` "the circles and their labels" | `case-map.test.ts`, `case-map.spec.ts` | GOV.UK |
 | MP21 | With scripts off the table of 12 is whole, each place's position in words. | `apps/pages/server/views/caseMapWords.ts` "positionWords" | `case-map.test.ts`, `case-map.spec.ts` | GOV.UK |
-| MP22 | A `Person` carrying a `geometry_ref` its type does not declare is not placed. | `packages/glass-shared/src/map/geometries.ts` "is never placed, whatever a node of it happens to carry" | `case-map.test.ts` | GOV.UK |
+| MP22 | A `Person` carrying a `geometry_ref` its type does not declare is not placed. | `packages/glass-shared/src/map/geometries.ts` "placed, whatever a node of it happens to carry" | `case-map.test.ts` | GOV.UK |
 | MP23 | A reference that does not resolve, or that the reader may not see, is absent: not drawn, not in the table, not counted. | `packages/glass-shared/src/map/geometries.ts` "absent, not dimmed" | `case-map.test.ts` | GOV.UK |
 | MP24 | Two readers of different clearance each see only what their own reads sent, on the map and in the table. | `apps/pages/server/caseMap.ts` "never kept between renders" | `case-map.test.ts` | GOV.UK |
 | MP25 | One render makes one view read, one ontology read, one providers read and one geometries call with the unique references; none when no node has a reference. | `apps/pages/server/caseMap.ts` "once per render" | `case-map.test.ts` | GOV.UK |

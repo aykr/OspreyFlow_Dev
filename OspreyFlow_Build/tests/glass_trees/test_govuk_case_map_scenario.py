@@ -361,6 +361,23 @@ def _replace(key: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
     return plant
 
 
+def _in_paragraph(old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        paragraph = paragraph_of(section_of(data["spec_08"]))
+        assert old in paragraph, f"the plant's anchor {old!r} is not in the case-map paragraph"
+        data["spec_08"] = data["spec_08"].replace(paragraph, paragraph.replace(old, new, 1), 1)
+
+    return plant
+
+
+def _every(key: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        assert old in data[key], f"the plant's anchor {old!r} is not in {key}"
+        data[key] = data[key].replace(old, new)
+
+    return plant
+
+
 def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
     def plant(data: dict[str, Any]) -> None:
         data["spec_08"] = "\n".join(line for line in data["spec_08"].splitlines() if not line.startswith(f"| {row_id} |"))
@@ -388,10 +405,10 @@ PLANTS: dict[str, tuple[Callable[[dict[str, Any]], list[str]], Callable[[dict[st
     "a row's tree changed": (scenario_problems, _replace("spec_08", "| `case-map.test.ts` | GOV.UK |\n| MP34", "| `case-map.test.ts` | Default |\n| MP34")),
     "a case retitled to no row": (scenario_problems, _replace("page_test", 'it("MP27: ', 'it("MP99: ')),
     "a row whose test has no case of it": (scenario_problems, _replace("page_test", 'it("MP22: ', 'it("MP-22: ')),
-    "the browser case of the keyboard row taken out": (scenario_problems, _replace("browser_test", 'test("MP31: ', 'test("MP-31: ')),
+    "the browser case of the keyboard row taken out": (scenario_problems, _every("browser_test", 'test("MP31: ', 'test("MP-31: ')),
     "the cited words not in the source": (citation_problems, _replace("spec_08", '"absent, not dimmed"', '"absent, never drawn at all"')),
-    "the paragraph's scripts-off sentence taken out": (prose_problems, _replace("spec_08", "**Works with scripts", "**Without scripts")),
-    "the paragraph's filtering rule taken out": (prose_problems, _replace("spec_08", "nothing after the answers come", "what the answers say")),
+    "the paragraph's scripts-off sentence taken out": (prose_problems, _in_paragraph("**Works with scripts", "**Without scripts")),
+    "the paragraph's filtering rule taken out": (prose_problems, _in_paragraph("nothing after the answers come", "what the answers say")),
     "the row without GG5b2": (function_problems, _row(slice="GG5")),
     "the row given a route": (function_problems, _row(route="/cases/map")),
     "the row's ids out of order": (function_problems, _row(scenario="A1, MP21, MP20")),
@@ -400,9 +417,9 @@ PLANTS: dict[str, tuple[Callable[[dict[str, Any]], list[str]], Callable[[dict[st
     "the page offered to the Default tree too": (module_problems, _replace("page_module", 'trees: ["govuk"]', 'trees: ["govuk", "default"]')),
     "the page answering POST": (module_problems, _replace("page_module", 'methods: ["GET"]', 'methods: ["GET", "POST"]')),
     "the page not in the table of pages": (module_problems, _replace("page_list", "  caseMapPage,\n", "")),
-    "a model field not in the census": (census_problems, _replace("analytics", "    handling: Handling\n", "    handling: Handling\n    footprint: str | None = None\n")),
+    "a model field not in the census": (census_problems, _replace("analytics", "    geometry_wkb: bytes | None = None\n    handling: Handling\n", "    geometry_wkb: bytes | None = None\n    handling: Handling\n    footprint: str | None = None\n")),
     "a left-out field dropped from the census": (census_problems, _replace("words", '"source_crs", ', "")),
-    "the sentence naming a field the census draws": (census_problems, _replace("spec_08", "`source_y` and `handling`", "`source_y`, `lat` and `handling`")),
+    "the sentence naming a field the census draws": (census_problems, _in_paragraph("`source_y` and `handling`", "`source_y`, `lat` and `handling`")),
 }
 
 
