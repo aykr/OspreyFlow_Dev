@@ -1,0 +1,8 @@
+{#- An action that needs a right, on the GOV.UK tree's Studio pages (slice GS0; scenario SF7). `why` is `whyNot`'s answer
+    (`server/views/studioWords.ts`): null when the person holds the rights, or when their rights could not be read (the action is
+    then offered and the Conduit decides). Otherwise the button is a real disabled control, and the reason is hint text beside it,
+    tied to it by `aria-describedby`. These are words, not access control: the route refuses all the same (rule 3). -#}
+{% macro gated(label, why, id, name = "", value = "") %}
+<button type="submit" class="govuk-button"{% if name %} name="{{ name }}" value="{{ value }}"{% endif %}{% if why %} disabled aria-describedby="why-{{ id }}"{% endif %}>{{ label }}</button>
+{% if why %}<p id="why-{{ id }}" class="govuk-hint" data-why-not>{{ why }}</p>{% endif %}
+{% endmacro %}

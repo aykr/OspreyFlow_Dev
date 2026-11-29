@@ -19,8 +19,8 @@ import type { ForwardSettings, PagesTree } from "./config.js";
 import { csrfProtection } from "./csrf.js";
 import { forwarder, v1Gate } from "./forward.js";
 import { PagesSessionStore } from "./expressStore.js";
-import { registerPages, servedBy, uploadPathsOf } from "./pages.js";
-import type { PageModule } from "./pages.js";
+import { placesOf, registerPages, servedBy, uploadPathsOf } from "./pages.js";
+import type { PageModule, Places } from "./pages.js";
 import { securityHeaders } from "./headers.js";
 import { IdentityProviderRefused, IdentityProviderUnavailable, LogoutTokenRefused, isRefusalReason } from "./identity.js";
 import type { CodeFlowProvider, IdentityProvider, LogoutRefusalReason, RefusalReason } from "./identity.js";
@@ -202,6 +202,10 @@ export function createApp(deps: AppDeps): Express {
   const app = express();
 
   if (sessionEvents) app.locals["sessionEvents"] = sessionEvents;
+  // F1: the Studio places and Admin sections the pages of this tree name, each with its page's path, read once from the
+  // checked list. The frame's tabs follow it; a place no page of this tree names opens the workspace.
+  const places: Places = { studio: placesOf(deps.pages ?? [], tree, "studio"), admin: placesOf(deps.pages ?? [], tree, "admin") };
+  app.locals["places"] = places;
   app.disable("x-powered-by");
   app.disable("etag");
   // The front proxy terminates TLS and says so in `X-Forwarded-Proto`; `express-session` sends a `Secure`
