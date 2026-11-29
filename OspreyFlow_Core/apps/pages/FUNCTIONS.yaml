@@ -429,12 +429,14 @@ functions:
     route: ""
     status: "owner to rule"
   # A function, built as PL8 (the owner, 20 November 2026): not an exception, whatever Amendment 1's earlier wording said.
+  # PL8c (the owner's F1 (a) and F2 (a), 29 November 2026): the third PL8 slice mounts the frame on the live graph, the first product
+  # page with panels, and the row closes there: its route is the live graph's.
   - id: panel-frames
     name: "Panel frames (move or hide the side and bottom panels)"
     where: "apps/workspace/src/layout/"
     slice: "PL8"
-    scenario: ""
-    route: ""
+    scenario: "GW137, GW138, GW139, GW140, GW141, GW142, GW143, GW144, GW145"
+    route: "/cases/graph"
     status: "planned"
   - id: map-and-site-plans
     name: "Map and site plans (heat layer, hotspot histogram, boundary filter, gazetteers, site calibration)"
