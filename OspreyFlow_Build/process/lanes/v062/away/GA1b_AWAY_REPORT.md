@@ -136,6 +136,8 @@ The row's checks, run at `f8c0c8fb0` through the wrapper:
 
 ## Files touched
 
+**A correction after the report:** `askServer.ts`, `keyboard/ask.spec.ts` and `scripts-off/ask.spec.ts` (AK3, AO3) were run green, and red with the plant above, before this report, but were left out of the commits by mistake. They are committed in `4d096435d`, the commit after the report.
+
 - `OspreyFlow_Core/apps/pages/server/ask.ts`: the POST, the GET's two new reads, and the answers.
 - `OspreyFlow_Core/apps/pages/server/views/askWords.ts`: `ASK_FORM_WORDS`, `SENT`, `WILL_CENSUS`, `askBody`, `mayAsk`,
   `askFields`, `questionProblems`, `conduitWords`, `willReadLines` and `ASK_DEADLINE_MS`.
