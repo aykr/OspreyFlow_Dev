@@ -1023,3 +1023,16 @@
 .pipeline-canvas__dot:focus circle, .pipeline-canvas__dot:hover circle { stroke: var(--focus); stroke-width: 3; }
 .pipeline-canvas__dot[aria-pressed="true"] circle { fill: var(--focus); stroke: var(--focus); }
 .pipeline-canvas__pending { fill: none; stroke: var(--focus); stroke-width: 2; stroke-dasharray: 4 3; }
+/* The dataset map drawn by the server (slice DM1): sources, pipelines and the domain model, in three columns; tokens only. */
+.dataset-map-drawing { margin: 0 0 var(--sp-16); }
+.dataset-map-drawing__scroll { overflow-x: auto; }
+.dataset-map-drawing__svg { display: block; max-width: none; color: var(--border-strong); }
+.dataset-map-drawing__heading { fill: var(--text-secondary); font-size: var(--fs-13); font-weight: 600; }
+.dataset-map-drawing__box rect { fill: var(--surface-raised); stroke: var(--border-strong); stroke-width: 1; }
+.dataset-map-drawing__box--pipeline rect { stroke-width: 2; }
+.dataset-map-drawing__box--item rect, .dataset-map-drawing__box--link rect { fill: var(--surface-hover); }
+.dataset-map-drawing__box:focus { outline: none; }
+.dataset-map-drawing__box:focus rect, .dataset-map-drawing__box:hover rect { stroke: var(--focus); stroke-width: 3; }
+.dataset-map-drawing__kind { fill: var(--text-secondary); font-size: var(--fs-12); }
+.dataset-map-drawing__name { fill: var(--text-primary); font-size: var(--fs-13); }
+.dataset-map-drawing__head { color: var(--border-strong); }

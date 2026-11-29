@@ -1,0 +1,200 @@
+/**
+ * The dataset map, drawn on the server (slice DM1; ADR-140 Amendment 23 point 8; the owner's word of 29 November 2026, reversing
+ * his ruling of 20 November that the map's lines are an enhancement; `spec/09_INGEST_STUDIO.md` §1.2; Scenario DM, rows DM25 to
+ * DM38). Pure: the pipelines the registry gave the person, in, and the drawing and its table, out; nothing here is a call.
+ *
+ * Three columns, left to right: **the sources** (each file a pipeline reads, by the file the pipeline names, and, for a reader who
+ * may read the dataset's sources, by the registered source's name beside it: O13 (a)); **the pipelines** (each loading the
+ * dataset, with its status in the Studio's words); and **the domain model** (each item type and link type a pipeline's row
+ * template writes, items under their class, then the links). A line runs from each source to each pipeline that reads it, and
+ * from each pipeline to each type it writes; **no line joins two pipelines**, stored order or not (O12 (a)). One box a source and
+ * one a type, however many pipelines read or write it.
+ *
+ * **Nothing hidden is drawn or counted** (rules 3 and 7): the pipelines are the ones the Conduit gave this person, and every source
+ * and type comes from one of them, so a pipeline they may not see adds no box and no line, and nothing says how many there are
+ * besides. **Never a part of it** (rule 2): past `MAX_BOXES` the drawing is not drawn and the page says so; the table, which is
+ * its twin for a reader of the drawing and with scripts off, holds every pipeline, what it reads and what it writes.
+ */
+import { STATUS_WORDS } from "./datasetMapWords.js";
+
+/** The most boxes the map draws, as the pipeline canvas's cap (`pipelineCanvasWords.ts`). */
+export const MAX_BOXES = 60;
+
+export const DRAWING_WORDS = {
+  heading: "Where the data comes from and goes",
+  caption: "Where this dataset's data comes from and where it goes: each source a pipeline reads, each pipeline, and each item and link of the domain model a pipeline writes. Each box opens its detail. The table below says the same.",
+  columns: ["Sources", "Pipelines", "Domain model"] as const,
+  tooLarge: `This map has more than ${MAX_BOXES} boxes, so it is not drawn: the tables below show every pipeline, what it reads and what it writes.`,
+  tableCaption: "What each pipeline reads and writes",
+  tableColumns: ["Pipeline", "Reads", "Writes"] as const,
+  nothingRead: "No source recorded",
+  notRecorded: "File not recorded",
+  nothingWritten: "Nothing yet",
+  source: "Source",
+  pipeline: "Pipeline",
+  item: "Domain model item",
+  link: "Domain model link",
+  links: "Links",
+  reads: (source: string, pipeline: string) => `${pipeline} reads ${source}.`,
+  writes: (pipeline: string, type: string) => `${pipeline} writes ${type}.`,
+  linesHeading: "What each line joins",
+} as const;
+
+/** One pipeline as the registry gives it: what the drawing reads of it. */
+export interface DrawnPipeline {
+  recipe_id?: unknown;
+  label?: unknown;
+  status?: unknown;
+  source_location?: unknown;
+  pipeline?: { nodes?: { id: string; kind: string; label?: string; config?: Record<string, unknown> }[] } | null;
+  row_template?: unknown;
+}
+
+export interface MapBox {
+  key: string;
+  href: string;
+  title: string;
+  lines: [string, string];
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  classes: string;
+}
+export interface MapLine {
+  from: string;
+  to: string;
+  d: string;
+  head: string;
+}
+export interface MapDrawing {
+  width: number;
+  height: number;
+  headings: { x: number; text: string }[];
+  boxes: MapBox[];
+  lines: MapLine[];
+  said: string[];
+}
+export interface MapTableRow {
+  name: string;
+  reads: string[];
+  writes: string[];
+}
+
+const BOX_W = 200;
+const BOX_H = 52;
+const COL_W = 280;
+const ROW_H = 68;
+const PAD = 12;
+const TOP = 36;
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const clip = (s: string, n: number): string => (s.length <= n ? s : `${s.slice(0, n - 1)}…`);
+const nameOf = (p: DrawnPipeline): string => (text(p.label).trim() === "" ? "Unnamed" : text(p.label));
+
+/** A source a pipeline reads: its key (its file, or the pipeline's own node where no file is recorded) and its file. */
+interface SourceOf {
+  key: string;
+  file: string | null;
+}
+/**
+ * The sources a pipeline reads: each source node's file, or, for a pipeline's one source with none recorded, the pipeline's own.
+ * A source with no file recorded is that pipeline's own box, said as not recorded: two such sources are never drawn as one file.
+ */
+function sourcesOf(p: DrawnPipeline): SourceOf[] {
+  const nodes = (p.pipeline?.nodes ?? []).filter((n) => n.kind === "source");
+  const found: SourceOf[] = nodes.map((n) => {
+    const file = text(n.config?.["source_location"]) || (nodes.length === 1 ? text(p.source_location) : "");
+    return file !== "" ? { key: file, file } : { key: `${text(p.recipe_id)}/${n.id}`, file: null };
+  });
+  if (found.length === 0 && text(p.source_location) !== "") found.push({ key: text(p.source_location), file: text(p.source_location) });
+  return found.filter((f, i) => found.findIndex((g) => g.key === f.key) === i);
+}
+const fileWords = (s: SourceOf): string => s.file ?? DRAWING_WORDS.notRecorded;
+
+/** The types a pipeline's row template writes: its items' types, each with its class, and its links' types. */
+function typesOf(p: DrawnPipeline): { items: { type: string; pole: string }[]; links: string[] } {
+  const t = isObject(p.row_template) ? p.row_template : {};
+  const items = (Array.isArray(t["entities"]) ? t["entities"] : []).filter(isObject).map((e) => ({ type: text(e["type"]), pole: text(e["pole_class"]) })).filter((e) => e.type !== "");
+  const links = (Array.isArray(t["edges"]) ? t["edges"] : []).filter(isObject).map((l) => text(l["type"])).filter((l) => l !== "");
+  return { items, links: [...new Set(links)] };
+}
+
+/** The table of the same: a row a pipeline, by name, what it reads and what it writes, in words. */
+export function mapTableOf(pipelines: readonly DrawnPipeline[]): MapTableRow[] {
+  return [...pipelines]
+    .sort((a, b) => nameOf(a).localeCompare(nameOf(b), "en-GB", { numeric: true, sensitivity: "base" }))
+    .map((p) => {
+      const { items, links } = typesOf(p);
+      return { name: nameOf(p), reads: sourcesOf(p).map(fileWords), writes: [...new Set([...items.map((i) => i.type), ...links])] };
+    });
+}
+
+/**
+ * The drawing of the pipelines the person may see, or `"tooLarge"` past the cap, or `null` for none. `here` is the map's own
+ * address with its case and dataset; `registered` names each file by its registered source's name, for a reader who may read
+ * the dataset's sources, or is `null`.
+ */
+export function mapDrawingOf(pipelines: readonly DrawnPipeline[], at: { here: string; registered: ReadonlyMap<string, string> | null }): MapDrawing | "tooLarge" | null {
+  if (pipelines.length === 0) return null;
+  const sorted = [...pipelines].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "en-GB", { numeric: true, sensitivity: "base" }));
+  const files: SourceOf[] = [];
+  const items = new Map<string, string>();
+  const links: string[] = [];
+  for (const p of sorted) {
+    for (const f of sourcesOf(p)) if (!files.some((g) => g.key === f.key)) files.push(f);
+    const t = typesOf(p);
+    for (const i of t.items) if (!items.has(i.type)) items.set(i.type, i.pole);
+    for (const l of t.links) if (!links.includes(l)) links.push(l);
+  }
+  const types = [...items.entries()].sort(([a, ca], [b, cb]) => ca.localeCompare(cb) || a.localeCompare(b));
+  const count = files.length + sorted.length + types.length + links.length;
+  if (count > MAX_BOXES) return "tooLarge";
+  const href = (kind: string, id: string): string => `${at.here}&chosen=${kind}:${encodeURIComponent(id)}#detail`;
+  const place = (column: number, row: number): { x: number; y: number } => ({ x: PAD + column * COL_W, y: TOP + row * ROW_H });
+  const boxes: MapBox[] = [];
+  const add = (column: number, row: number, key: string, kind: string, id: string, title: string, lines: [string, string], cls: string): void => {
+    const at0 = place(column, row);
+    boxes.push({ key, href: href(kind, id), title, lines: [clip(lines[0], 28), clip(lines[1], 28)], ...at0, w: BOX_W, h: BOX_H, classes: `dataset-map-drawing__box dataset-map-drawing__box--${cls}` });
+  };
+  files.forEach((f, i) => {
+    const name = f.file === null ? undefined : at.registered?.get(f.file);
+    add(0, i, `source:${f.key}`, "source", f.key, name === undefined ? `${DRAWING_WORDS.source}: ${fileWords(f)}` : `${DRAWING_WORDS.source}: ${name} (${f.file})`, [name ?? DRAWING_WORDS.source, fileWords(f)], "source");
+  });
+  sorted.forEach((p, i) => {
+    const status = STATUS_WORDS[text(p.status)] ?? text(p.status);
+    add(1, i, `pipeline:${text(p.recipe_id)}`, "pipeline", text(p.recipe_id), `${DRAWING_WORDS.pipeline}: ${nameOf(p)} (${status})`, [nameOf(p), status], "pipeline");
+  });
+  types.forEach(([type, pole], i) => add(2, i, `type:${type}`, "type", type, `${DRAWING_WORDS.item}: ${type} (${pole})`, [pole, type], "item"));
+  links.forEach((l, i) => add(2, types.length + i, `link:${l}`, "link", l, `${DRAWING_WORDS.link}: ${l}`, [DRAWING_WORDS.links, l], "link"));
+
+  const byKey = new Map(boxes.map((b) => [b.key, b]));
+  const lines: MapLine[] = [];
+  const said: string[] = [];
+  const join = (from: string, to: string, words: string): void => {
+    const a = byKey.get(from);
+    const b = byKey.get(to);
+    if (a === undefined || b === undefined || lines.some((l) => l.from === from && l.to === to)) return;
+    const [x1, y1, x2, y2] = [a.x + a.w, a.y + a.h / 2, b.x, b.y + b.h / 2];
+    const mid = Math.round((x1 + x2) / 2);
+    lines.push({ from, to, d: `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2 - 6} ${y2}`, head: `M ${x2 - 8} ${y2 - 5} L ${x2} ${y2} L ${x2 - 8} ${y2 + 5} Z` });
+    said.push(words);
+  };
+  for (const p of sorted) {
+    const key = `pipeline:${text(p.recipe_id)}`;
+    for (const f of sourcesOf(p)) join(`source:${f.key}`, key, DRAWING_WORDS.reads((f.file === null ? undefined : at.registered?.get(f.file)) ?? fileWords(f), nameOf(p)));
+    const t = typesOf(p);
+    for (const type of [...new Set(t.items.map((i) => i.type))]) join(key, `type:${type}`, DRAWING_WORDS.writes(nameOf(p), type));
+    for (const l of t.links) join(key, `link:${l}`, DRAWING_WORDS.writes(nameOf(p), l));
+  }
+  const rows = Math.max(1, files.length, sorted.length, types.length + links.length);
+  return {
+    width: PAD * 2 + 3 * COL_W - (COL_W - BOX_W),
+    height: TOP + rows * ROW_H - (ROW_H - BOX_H) + PAD,
+    headings: DRAWING_WORDS.columns.map((t, i) => ({ x: PAD + i * COL_W, text: t })),
+    boxes,
+    lines,
+    said,
+  };
+}

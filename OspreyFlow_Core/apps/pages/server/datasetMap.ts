@@ -33,6 +33,8 @@ import type { PageModule } from "./pages.js";
 import { DATASET_MAP_WORDS, drawsOrder, fieldsets, mapRows, orderLine, parseLink, readOrder, withOrder } from "./views/datasetMapWords.js";
 import type { Fieldset, MapRow, StoredOrder } from "./views/datasetMapWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { DRAWING_WORDS, mapDrawingOf, mapTableOf } from "./views/datasetMapDrawing.js";
+import type { DrawnPipeline, MapDrawing, MapTableRow } from "./views/datasetMapDrawing.js";
 
 /** The form that sets the order: drawn when there is more than one pipeline to put in order and the stored order was read. */
 export interface OrderForm {
@@ -59,6 +61,9 @@ export type MapView =
       /** The stored order could not be read: said, and no column and no form (it is never drawn as none stored). */
       orderProblem: string | null;
       form: OrderForm | null;
+      /** The map drawn (slice DM1, the GOV.UK tree): the drawing, or `"tooLarge"` past its cap, with its table; absent elsewhere. */
+      drawing?: MapDrawing | "tooLarge" | null;
+      drawnTable?: MapTableRow[];
     };
 
 /** What the Conduit answered for the dataset's stored order: its status (0 when unreachable) and the order when it was read. */
@@ -134,15 +139,33 @@ interface Finish {
   typed?: ReadonlySet<string>;
 }
 
+/**
+ * The registered sources' names by their files (O13 (a)), for a reader who holds `add_ingest_files` alone, the right the sources
+ * read asks. The Studio frame's readiness strip reads the sources once on every Studio page; the map makes no read of its own
+ * and takes that answer. `null` for anyone else, and for a read refused or failed: the files are then named as the pipelines name
+ * them, and nothing is said of how many sources there are.
+ */
+function registeredSources(frame: Frame): ReadonlyMap<string, string> | null {
+  return frame.rights?.has("add_ingest_files") === true ? frame.sourceNames : null;
+}
+
 /** Draws the page: the table and the form as the Conduit has them now, with what was said and, when kept, what was ticked. */
 async function draw(req: Request, res: Response, frame: Frame, over: Finish = {}): Promise<void> {
   // The frame's own note about a pipelines read that did not work is this page's table's to say, once.
   frame.pipelinesProblem = null;
   const read = await readStoredOrder(frame);
   const { view, status } = viewOf(frame, read, over.typed);
+  // The drawn map (slice DM1), on the GOV.UK tree, from the pipelines the table already holds: drawn only once the table is.
+  if (view.kind === "table" && req.app.locals["tree"] === "govuk" && frame.registry?.list !== undefined && frame.datasetId !== null) {
+    const datasetId = frame.datasetId;
+    const pipelines = frame.registry.list.filter((p) => p.dataset_id === datasetId && p.status !== "superseded") as DrawnPipeline[];
+    const here = `/studio/dataset-map?${new URLSearchParams({ case: frame.caseId ?? "", dataset: datasetId }).toString()}`;
+    view.drawing = mapDrawingOf(pipelines, { here, registered: registeredSources(frame) });
+    view.drawnTable = mapTableOf(pipelines);
+  }
   res.status(view.kind === "table" && over.status !== undefined ? over.status : status).render(
     "studio/dataset-map",
-    context(req, frame, { title: DATASET_MAP_WORDS.title, dm: view, mapWords: DATASET_MAP_WORDS, problem: over.problem ?? null, notice: over.notice ?? null }),
+    context(req, frame, { title: DATASET_MAP_WORDS.title, dm: view, mapWords: DATASET_MAP_WORDS, drawWords: DRAWING_WORDS, problem: over.problem ?? null, notice: over.notice ?? null }),
   );
 }
 

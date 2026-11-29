@@ -92,7 +92,7 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
   it("DM25: three columns, lines from the sources to the pipelines and from the pipelines to the types, none back", async () => {
     const w = await make(reader());
     const html = (await w.get(PATH)).text;
-    expect(figureOf(html)).toContain("Where this dataset's data comes from and where it goes");
+    expect(textOf(figureOf(html))).toContain("Where this dataset's data comes from and where it goes");
     const drawn = boxes(html);
     const keys = drawn.map((b) => b.key);
     expect(keys).toEqual(expect.arrayContaining(["source:orders.csv", "source:suppliers.csv", "source:visits.csv", "pipeline:r-supplier-orders", "pipeline:r-depot-visits", "type:Organisation", "type:Delivery", "type:Location", "link:SUPPLIED_BY", "link:AT"]));
@@ -117,6 +117,16 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
     const orders = drawn.find((b) => b.key === "pipeline:r-supplier-orders");
     expect(orders?.title).toBe("Pipeline: Supplier orders (deployed)");
     expect(orders?.href).toBe(`/studio/dataset-map?case=${CASE_ID}&dataset=${DATASET}&chosen=pipeline:r-supplier-orders#detail`);
+  });
+
+  it("DM25b: a source with no file recorded is its pipeline's own box, said as not recorded: two are never drawn as one", async () => {
+    const bare = (id: string, label: string) => ({ ...recipe(id, label, "draft", [], { entities: [], edges: [] }), source_location: null, pipeline: { nodes: [node("n0", "source", "n0"), node("load", "load", "Load")], edges: [{ source: "n0", target: "load" }] } });
+    const w = await make(reader({ pipelines: [bare("r-a", "Alpha"), bare("r-b", "Beta")] }));
+    const html = (await w.get(PATH)).text;
+    const sources = boxes(html).filter((b) => b.key.startsWith("source:"));
+    expect(sources.map((b) => b.title)).toEqual(["Source: File not recorded", "Source: File not recorded"]);
+    expect(new Set(sources.map((b) => b.key)).size).toBe(2);
+    expect(html).not.toContain(">n0<");
   });
 
   it("DM26: Delivery, written by both, is one box with a line from each", async () => {
@@ -159,10 +169,11 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
     expect(lines(html).filter((l) => l.startsWith("pipeline:") && l.split(" -> ")[1]?.startsWith("pipeline:"))).toEqual([]);
   });
 
-  it("DM30: without add_ingest_files the sources are the files the pipelines name; no sources read is made", async () => {
+  it("DM30: without add_ingest_files the sources are the files the pipelines name; the map makes no sources read of its own", async () => {
     const w = await make(reader());
     const html = (await w.get(PATH)).text;
-    expect(sourcesReads(w)).toHaveLength(0);
+    // The one read is the Studio frame's readiness strip's, refused for this reader; the map adds none, and draws no name from it.
+    expect(sourcesReads(w)).toHaveLength(1);
     expect(boxes(html).find((b) => b.key === "source:orders.csv")?.title).toBe("Source: orders.csv");
     expect(textOf(figureOf(html))).not.toMatch(/no sources|cannot be read/i);
   });
@@ -170,6 +181,7 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
   it("DM31: with the right, each registered source's name beside its file, the sources read once", async () => {
     const w = await make(reader({ rights: ALL_RIGHTS, sources: [{ id: "src-orders", dataset_id: DATASET, name: "Orders from suppliers", location: "orders.csv", connector_profile: "csv" }] }));
     const html = (await w.get(PATH)).text;
+    // Read once on the page (the frame's read, which the map takes), never once a source.
     expect(sourcesReads(w)).toHaveLength(1);
     expect(boxes(html).find((b) => b.key === "source:orders.csv")?.title).toBe("Source: Orders from suppliers (orders.csv)");
     expect(boxes(html).find((b) => b.key === "source:visits.csv")?.title).toBe("Source: visits.csv");

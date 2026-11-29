@@ -45,6 +45,12 @@ export const MAP_TAB_ORDER = [
   "input: Visits",
   "input: Calls (not deployed)",
   "button: Save the run order",
+  // The drawn map (slice DM1), after GS2's section: each box a stop, column by column (named here by its text: the box's title,
+  // then its drawn words, which are hidden from assistive technology). Calls and Visits record no file for their sources.
+  "a: Source: File not recorded Source File not recorded",
+  "a: Source: File not recorded Source File not recorded",
+  "a: Pipeline: Calls (draft) Calls draft",
+  "a: Pipeline: Visits (deployed) Visits deployed",
 ];
 
 /** What the focused element is called: a control by its label, anything else by its text. */

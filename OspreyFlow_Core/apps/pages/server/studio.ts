@@ -101,6 +101,11 @@ export interface Frame {
   proposed: number;
   needsUnread: boolean;
   strip: string[] | null;
+  /**
+   * The dataset's registered sources as the strip's own read answered them (slice DM1): their names by their files, for the dataset
+   * map's drawing to name each file it draws; `null` when the read was refused or failed. No page reads the sources twice.
+   */
+  sourceNames: ReadonlyMap<string, string> | null;
   /** The pipelines read that did not work: a refusal says it is refused (a note, not an alert: it is the person's rights, not a fault), a failing Conduit says to try again (an alert); null when read. */
   pipelinesProblem: { words: string; refused: boolean } | null;
   /**
@@ -196,6 +201,7 @@ export async function loadFrame(
     proposed: 0,
     needsUnread: false,
     strip: null,
+    sourceNames: null,
     pipelinesProblem: null,
     registry: null,
     runsByPipeline: null,
@@ -299,6 +305,13 @@ async function readStrip(frame: Frame, conduit: Conduit, caseId: string, dataset
   const registry = asList(registryReply.json) as Pipeline[] | undefined;
   frame.registry = { status: registryReply.status, list: registry };
   const sources = (asList(sourcesReply.json) as Source[] | undefined) ?? "unreadable";
+  if (sourcesReply.status === 200 && Array.isArray(sources)) {
+    const names = new Map<string, string>();
+    for (const s of sources as { location?: unknown; name?: unknown }[]) {
+      if (typeof s.location === "string" && typeof s.name === "string" && s.name !== "") names.set(s.location, s.name);
+    }
+    frame.sourceNames = names;
+  }
   const runs: Record<string, Run[]> = {};
   const runsByPipeline: Record<string, { status: number; list: unknown[] | undefined }> = {};
   let runsUnread = false;

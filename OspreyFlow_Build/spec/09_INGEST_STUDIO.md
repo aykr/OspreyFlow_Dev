@@ -273,6 +273,21 @@ screen.
   names it. A line under the table says which version of the order is shown, who saved it and when. A stored order that could not be
   read is said in an alert and is never drawn as none stored. A suggestion of an order, worked out from the types, is not part of this
   page (rule 5: a model-derived suggestion stays inferred and is not stored as the order).
+- **The drawing** (*as built, DM1*; ADR-140 Amendment 23 point 8; Scenario DM, rows DM25 to DM38). **The owner's word of 29 November
+  2026 is that the map is drawn in 0.7.0, which reverses his ruling of 20 November that its lines are an enhancement.** On the GOV.UK
+  tree, after the table and the order form, the page draws the dataset as plain SVG on the server (`server/views/datasetMapDrawing.ts`)
+  in three columns: the sources (each file a pipeline reads, one box a file, however many pipelines read it), the pipelines (each with
+  its status in the Studio's words), and the domain model (each item type a pipeline's row template writes, under its class, then each
+  link type, one box a type). A line runs from each source to each pipeline that reads it, and from each pipeline to each type it
+  writes. **No line joins two pipelines**, whether or not an order is stored (the owner's O12 (a)): the order stays the table's column.
+  Each box is a link to the map with it chosen (`&chosen=<kind>:<id>`, DM2's detail) and a tab stop, column by column. A table beside
+  it, "What each pipeline reads and writes", holds every line drawn, so nothing is only drawn. **Who sees what** (the owner's O13 (a)):
+  the files are named as the reader's own pipelines name them; a reader who holds `add_ingest_files`, the right the dataset's sources
+  read asks, also sees each registered source's name beside its file, from the Studio frame's own read of the sources (the map makes
+  no read of its own). A pipeline the reader may not see is no box and adds no line, a type only it writes is not drawn, and nothing is
+  counted. Past 60 boxes the drawing is not drawn, the page says so, and the table shows every pipeline (rule 2). The drawing is drawn
+  only with the table: every refusal is the one sentence above, and a read that failed the alert. Colours are the tokens' by class;
+  no script, style attribute or handler. The Default tree's twin is owed for 0.7.5.
 - **It is edited here.** The order is edited on this page, by a plain form of tick boxes (a group for each pipeline: what it runs after)
   that needs no script. It posts the order as ticked with **the number of the order it read** (0 when none is stored), the case, the
   dataset and the anti-forgery token. A save is a new version of the order (a number per save, with who saved it and when), and **the
