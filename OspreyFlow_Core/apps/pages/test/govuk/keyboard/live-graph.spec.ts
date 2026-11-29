@@ -1,0 +1,661 @@
+// The live graph page by keyboard alone, with scripts on (slice GG2e2; `CLAUDE.md` rule 13; scenario GW15 to GW22): one case for each
+// `CANVAS_ACTIONS` id the live page offers (`OFFERED_LIVE_ACTIONS`) and each `MATRIX_ACTIONS` id its live Matrix offers
+// (`OFFERED_LIVE_MATRIX_ACTIONS`), each proving its action end to end and calling `registerCovered` where it does, and a last case that
+// checks every offered id was proved (`assertAllCovered`). The ids it does not offer are `NOT_OFFERED_LIVE_ACTIONS`, each with the slice
+// that will. The page runs against the real proxy and a fixture stream (`liveGraphServer.ts`). No `page.mouse`, no `.click()`.
+import { expect, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+
+import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
+import { OFFERED_LIVE_ACTIONS, OFFERED_LIVE_MATRIX_ACTIONS } from "../../../modules/graph/liveActions.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+import { limitOf } from "../expandConduit.js";
+import type { ExpandWorld, Recorded } from "../expandConduit.js";
+import { READY, edgeOf, nodeOf, openLive, withLive } from "../liveGraphServer.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+
+/** Five items on a line and one on its own, with four link types (as the saved view's keyboard world). */
+const LINE = {
+  seq: 1,
+  op: "snapshot",
+  withheld: false,
+  nodes: [
+    nodeOf("a", "Person", { family_name: "Hale", given_names: "Rowan" }),
+    nodeOf("b", "Vessel", { name: "Morning Star" }),
+    nodeOf("c", "Location", { name: "North quay" }),
+    nodeOf("d", "Vehicle", { name: "White van" }),
+    nodeOf("e", "Organisation", { name: "Night crew" }),
+    nodeOf("f", "Person", { name: "Lone caller" }),
+  ],
+  edges: [
+    { ...edgeOf("ab", "a", "b"), type: "OWNS" },
+    { ...edgeOf("bc", "b", "c"), type: "MOORED_AT" },
+    { ...edgeOf("dc", "d", "c"), type: "SEEN_AT" },
+    { ...edgeOf("de", "d", "e"), type: "USED_BY" },
+  ],
+};
+
+async function tabTo(page: Page, target: Locator): Promise<void> {
+  for (let i = 0; i < 60; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+  }
+  throw new Error("Tab never reached the target");
+}
+
+const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
+const label = (page: Page): Locator => page.locator("#live-graph-panel-label");
+const said = (page: Page): Locator => page.locator("#live-graph-announce");
+const ratio = async (page: Page): Promise<number> => Number(await canvasOf(page).getAttribute("data-camera-ratio"));
+
+async function live(page: Page, base: string): Promise<void> {
+  await openLive(page, base);
+  await expect(page.locator(READY)).toHaveCount(1);
+}
+async function onCanvas(page: Page, base: string): Promise<void> {
+  await live(page, base);
+  await tabTo(page, canvasOf(page));
+}
+async function settled(page: Page): Promise<number> {
+  await expect
+    .poll(async () => {
+      const a = await ratio(page);
+      await page.waitForTimeout(100);
+      return a === (await ratio(page));
+    })
+    .toBe(true);
+  return ratio(page);
+}
+
+const run = (body: (page: Page, base: string) => Promise<void>) => async ({ page }: { page: Page }) =>
+  withLive(assets, async ({ base }) => body(page, base), { snapshots: [LINE] });
+
+test.describe("the live graph's canvas by keyboard", () => {
+  test("LK1: focusing the canvas starts at the first item and selects it", run(async (page, base) => {
+    await onCanvas(page, base);
+    await expect(label(page)).toHaveText("Hale, Rowan");
+    await expect(canvasOf(page)).toHaveAttribute("data-selected", "1");
+    registerCovered("CANVAS_ACTIONS", "focus-establishes-ring");
+  }));
+
+  test("LK2: Tab leaves the canvas for the next stop on the page", run(async (page, base) => {
+    await onCanvas(page, base);
+    await page.keyboard.press("Tab");
+    // The next stop: the selection bar's first action (GG2g1), since focusing the canvas selects its first item.
+    await expect(page.locator("#live-graph-selection").getByRole("button").first()).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "tab-leaves-the-canvas");
+  }));
+
+  test("LK3: the focused item's label, type and links are said in a polite live region", run(async (page, base) => {
+    await onCanvas(page, base);
+    await expect(said(page)).toHaveAttribute("aria-live", "polite");
+    await expect(said(page)).toHaveText("Hale, Rowan, Person, 1 link");
+    await page.keyboard.press("ArrowRight");
+    await expect(said(page)).toHaveText("Morning Star, Vessel, 2 links");
+    await expect(canvasOf(page)).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "focused-node-is-announced");
+  }));
+
+  test("LK4: an arrow key walks forward to the first neighbour", run(async (page, base) => {
+    await onCanvas(page, base);
+    await page.keyboard.press("ArrowRight");
+    await expect(label(page)).toHaveText("Morning Star");
+    await page.keyboard.press("ArrowDown");
+    await expect(label(page)).toHaveText("Hale, Rowan");
+    registerCovered("CANVAS_ACTIONS", "arrow-walk-forward");
+  }));
+
+  test("LK5: the arrow key back walks to the last neighbour", run(async (page, base) => {
+    await onCanvas(page, base);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    await expect(label(page)).toHaveText("North quay");
+    registerCovered("CANVAS_ACTIONS", "arrow-walk-backward");
+  }));
+
+  test("LK6: Ctrl, Shift and an arrow key walk every item, linked or not", run(async (page, base) => {
+    await onCanvas(page, base);
+    const seen: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      seen.push((await label(page).textContent()) ?? "");
+    }
+    expect(seen).toEqual(["Morning Star", "North quay", "White van", "Night crew", "Lone caller", "Hale, Rowan"]);
+    registerCovered("CANVAS_ACTIONS", "ctrl-shift-arrow-walks-every-node");
+  }));
+
+  test("LK7: Ctrl and an arrow key move within the selection", run(async (page, base) => {
+    await onCanvas(page, base);
+    await page.keyboard.press("Control+Shift+ArrowRight");
+    await expect(label(page)).toHaveText("Morning Star");
+    await page.keyboard.press("Control+ArrowRight");
+    await expect(label(page)).toHaveText("Hale, Rowan");
+    registerCovered("CANVAS_ACTIONS", "ctrl-arrow-cycles-ring");
+  }));
+
+  test("LK8: plus and minus, and Zoom in and Zoom out by Enter, zoom in and out", run(async (page, base) => {
+    await onCanvas(page, base);
+    const start = await settled(page);
+    await page.keyboard.press("+");
+    await expect.poll(() => ratio(page)).toBeLessThan(start);
+    const zoomed = await settled(page);
+    await page.keyboard.press("-");
+    await expect.poll(() => ratio(page)).toBeGreaterThan(zoomed);
+    const back = await settled(page);
+    await page.getByRole("button", { name: "Zoom in" }).focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => ratio(page)).toBeLessThan(back);
+    registerCovered("CANVAS_ACTIONS", "zoom-in-and-out-by-keyboard");
+  }));
+
+  test("LK9: F, and Fit to view by Enter, bring the whole graph back into view", run(async (page, base) => {
+    await onCanvas(page, base);
+    await page.keyboard.press("+");
+    await page.keyboard.press("+");
+    await expect.poll(() => ratio(page)).toBeLessThan(0.9);
+    await settled(page);
+    await page.keyboard.press("f");
+    await expect.poll(() => ratio(page)).toBeCloseTo(1);
+    await page.keyboard.press("+");
+    await settled(page);
+    await page.getByRole("button", { name: "Fit to view" }).focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => ratio(page)).toBeCloseTo(1);
+    registerCovered("CANVAS_ACTIONS", "fit-to-view-by-keyboard");
+  }));
+
+  test("LK10: the legend folds and opens by Enter on its heading", run(async (page, base) => {
+    await live(page, base);
+    const fold = page.getByRole("button", { name: "Legend", exact: true });
+    await tabTo(page, fold);
+    await page.keyboard.press("Enter");
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#live-graph-legend-types")).toBeHidden();
+    await page.keyboard.press("Enter");
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    registerCovered("CANVAS_ACTIONS", "legend-folds-by-keyboard");
+  }));
+
+  test("LK11: a link type left out of the drawing by Enter on its legend entry, and back", run(async (page, base) => {
+    await live(page, base);
+    const owns = page.getByRole("button", { name: "Owns (shown)" });
+    await tabTo(page, owns);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Owns (left out)" })).toHaveAttribute("aria-pressed", "false");
+    await expect(canvasOf(page)).toHaveAttribute("data-hidden-links", "1");
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-hidden-links", "0");
+    registerCovered("CANVAS_ACTIONS", "legend-leaves-out-a-link-type-by-keyboard");
+  }));
+
+  test("LK12: the legend moves round the canvas's corners by Enter", run(async (page, base) => {
+    await live(page, base);
+    const move = page.getByRole("button", { name: "Move the legend" });
+    await tabTo(page, move);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#live-graph-legend")).toHaveAttribute("data-position", "bottom-right");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#live-graph-legend")).toHaveAttribute("data-position", "bottom-left");
+    registerCovered("CANVAS_ACTIONS", "legend-moves-by-keyboard");
+  }));
+
+  test("LK13: L steps through the focused item's links, said by type and ends", run(async (page, base) => {
+    await onCanvas(page, base);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("l");
+    await expect(said(page)).toHaveText("Owns, from Hale, Rowan to Morning Star");
+    await page.keyboard.press("l");
+    await expect(said(page)).toHaveText("Moored at, from Morning Star to North quay");
+    await page.keyboard.press("l");
+    await expect(said(page)).toHaveText("Owns, from Hale, Rowan to Morning Star");
+    registerCovered("CANVAS_ACTIONS", "l-steps-through-the-focused-nodes-links");
+  }));
+});
+
+test.describe("the live Matrix by keyboard", () => {
+  test("LM1: Enter on a Matrix row selects its item on the canvas", run(async (page, base) => {
+    await live(page, base);
+    await tabTo(page, page.locator("#live-matrix-entities-grid tbody th").first());
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(label(page)).toHaveText("Lone caller");
+    await expect(canvasOf(page)).toHaveAttribute("data-selected", "1");
+    registerCovered("MATRIX_ACTIONS", "selection-carried-to-the-canvas");
+  }));
+
+  test("LM2: the canvas's selection selects the item's row in the Matrix, and a new item does not move it", run(async (page, base) => {
+    await onCanvas(page, base);
+    const rows = page.locator("#live-matrix-entities-grid tbody tr");
+    await expect(rows.filter({ hasText: "Hale, Rowan" })).toHaveAttribute("aria-selected", "true");
+    await expect(rows.filter({ hasText: "Lone caller" })).toHaveAttribute("aria-selected", "false");
+    registerCovered("MATRIX_ACTIONS", "canvas-selection-carried-to-the-matrix");
+  }));
+
+  test("LM3: Show on a row puts the graph's focus on that row's item", run(async (page, base) => {
+    await live(page, base);
+    await tabTo(page, page.locator("#live-matrix-entities-grid tbody th").first());
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("End");
+    await expect(page.getByRole("button", { name: "Show Morning Star on the graph" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(label(page)).toHaveText("Morning Star");
+    registerCovered("MATRIX_ACTIONS", "show-a-row-on-the-graph-by-keyboard");
+  }));
+
+  test("LM4: Enter on Sort links by connection strength asks once, with the page's anti-forgery token, and sorts; no figure last", run(async (page, base) => {
+    const asked: { headers: Record<string, string>; body: unknown }[] = [];
+    await page.route("**/v1/investigations/*/connection-strength", async (route) => {
+      asked.push({ headers: route.request().headers(), body: route.request().postDataJSON() });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ links: [{ edge_id: "bc", edge_type: "MOORED_AT", base_weight: 1, strength: 0.8 }, { edge_id: "ab", edge_type: "OWNS", base_weight: 1, strength: 0.3 }], legend: {} }) });
+    });
+    await live(page, base);
+    await tabTo(page, page.getByRole("button", { name: "Sort links by connection strength" }));
+    await page.keyboard.press("Enter");
+    const strength = page.locator("#live-matrix-links-grid tbody tr td:last-child");
+    await expect(strength).toHaveText(["0.8", "0.3", "No figure", "No figure"]);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]!.headers["x-csrf-token"]).toBe(await page.locator('meta[name="csrf-token"]').getAttribute("content"));
+    expect(asked[0]!.headers["authorization"]).toBeUndefined();
+    expect((asked[0]!.body as { edge_ids: string[] }).edge_ids.sort()).toEqual(["ab", "bc", "dc", "de"]);
+    registerCovered("MATRIX_ACTIONS", "sort-links-by-strength-and-rarity-by-keyboard");
+  }));
+});
+
+// The expansion's keyboard cases (slice GG2f1a; scenario GW39): each id the page now offers, proved end to end by keys alone, as an Editor,
+// against the fixture's working-set routes (`expandConduit.ts`) through the page service's real forwarder.
+const asEditor = (world: ExpandWorld, body: (page: Page, base: string, writes: Recorded[]) => Promise<void>) => async ({ page }: { page: Page }) =>
+  withLive(
+    assets,
+    async ({ base, writes }) => {
+      await live(page, base);
+      await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
+      await body(page, base, writes);
+    },
+    { snapshots: [LINE], level: "editor", world },
+  );
+const expands = (writes: Recorded[]): unknown[] => writes.filter((w) => w.path.endsWith("/expand")).map((w) => w.body);
+const prompt = (page: Page): Locator => page.locator("#live-graph-prompt");
+const noticeOf = (page: Page): Locator => page.locator("#live-graph-notice");
+
+test.describe("expanding the live graph by keyboard", () => {
+  test("LX1: Enter on the focused item expands it", asEditor({ around: { a: { OWNS: 2 } } }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "8");
+    registerCovered("CANVAS_ACTIONS", "enter-expand");
+  }));
+
+  test("LX2: backslash opens the focused item's menu, focused on its first entry; Escape gives the focus back", asEditor({ around: { a: { OWNS: 2 } } }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("\\");
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(canvasOf(page)).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "backslash-open-menu");
+  }));
+
+  test("LX3: an entry of the menu expands by that one type, by the arrows and Enter", asEditor({ around: { a: { OWNS: 2, SEEN_AT: 1 } } }, async (page, _base, writes) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("\\");
+    const owns = page.getByRole("menuitem", { name: "Expand by Owns (2)" });
+    await expect(owns).toBeVisible();
+    for (let i = 0; i < 8 && !(await owns.evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
+    await expect(owns).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "8");
+    expect(expands(writes)).toEqual([{ request: { node_ids: ["a"], depth: 1, edge_types: ["OWNS"] } }]);
+    registerCovered("CANVAS_ACTIONS", "menu-item-expand-by-edge-type");
+  }));
+
+  test("LX4: Show links among the view by Enter adds the links among every item", asEditor({ around: {}, linksAmong: { added: 2 } }, async (page, _base, writes) => {
+    await tabTo(page, page.getByRole("button", { name: "Show links among the view" }));
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-links", "6");
+    await expect(noticeOf(page)).toHaveText("2 links added among these.");
+    expect(writes.filter((w) => w.path.endsWith("/links-among")).map((w) => w.body)).toEqual([{ node_ids: null }]);
+    registerCovered("CANVAS_ACTIONS", "show-links-among-all-by-keyboard");
+  }));
+
+  test("LX5: Escape puts the large expansion's prompt away and sends nothing", asEditor({ around: { a: { OWNS: 501 } } }, async (page, _base, writes) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Enter");
+    await expect(prompt(page)).toContainText("This would add 501 nodes, more than 500.");
+    await expect(prompt(page).getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(prompt(page)).toBeHidden();
+    await expect(canvasOf(page)).toBeFocused();
+    expect(expands(writes)).toEqual([]);
+    registerCovered("CANVAS_ACTIONS", "overlay-dismiss-large-expansion");
+  }));
+
+  test("LX6: an expansion that brings nothing new says so", asEditor({ around: { a: { OWNS: 0 } } }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Enter");
+    await expect(noticeOf(page)).toHaveText("No links from this node.");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "6");
+    registerCovered("CANVAS_ACTIONS", "expand-with-nothing-new-says-so");
+  }));
+
+  test("LX7: Add all on the large expansion's prompt, by Tab and Enter, sends the expansion by every type", asEditor({ around: { a: { OWNS: 501 } } }, async (page, _base, writes) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Enter");
+    const all = prompt(page).getByRole("button", { name: "Add all 501" });
+    await expect(all).toBeVisible();
+    for (let i = 0; i < 6 && !(await all.evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+    await expect(all).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "507");
+    expect(expands(writes)).toEqual([{ request: { node_ids: ["a"], depth: 1 } }]);
+    registerCovered("CANVAS_ACTIONS", "large-expansion-add-all-by-keyboard");
+  }));
+
+  test("LX8: an expansion leaves the camera and the items already drawn where they were", asEditor({ around: { a: { OWNS: 4 } } }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("+");
+    await settled(page);
+    const camera = await canvasOf(page).getAttribute("data-camera");
+    const layout = await canvasOf(page).getAttribute("data-layout");
+    expect(layout?.split(";")).toHaveLength(6);
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "10");
+    await page.waitForTimeout(300);
+    expect(await canvasOf(page).getAttribute("data-camera")).toBe(camera);
+    expect((await canvasOf(page).getAttribute("data-layout"))?.split(";").slice(0, 6)).toEqual(layout?.split(";"));
+    registerCovered("CANVAS_ACTIONS", "an-expansion-leaves-the-view-and-the-settled-nodes-where-they-were");
+  }));
+
+  test("LX9: Escape puts an action's error away and gives the focus back to the canvas", asEditor({ around: {}, expandAnswers: [{ status: 409, body: { error: "something_else" } }] }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Enter");
+    await expect(prompt(page)).toContainText("Expand failed (409). Try again.");
+    await page.keyboard.press("Escape");
+    await expect(prompt(page)).toBeHidden();
+    await expect(canvasOf(page)).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "overlay-dismiss-action-error");
+  }));
+
+  test("LX10: the cap's refusal moves the focus into it; Escape puts it away", asEditor({ around: { a: { OWNS: 60_000 } } }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alertdialog", { name: "This expansion is too large" })).toBeVisible();
+    await expect(prompt(page)).toContainText(limitOf("nodes", 50_000, 60_006).would_be.toLocaleString("en-GB"));
+    await expect(prompt(page).getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(prompt(page)).toBeHidden();
+    await expect(canvasOf(page)).toBeFocused();
+  }));
+});
+
+// The selection's keyboard cases (slice GG2g1; scenario GW73): each id this part offers, proved end to end by keys alone, as an Editor.
+test.describe("the live graph's selection by keyboard", () => {
+  const selected = (page: Page): Locator => page.locator("#live-graph-selection-count");
+  test("LS1: Space adds the focused item to the selection and takes it out", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Space");
+    await expect(selected(page)).toHaveText("2 selected");
+    await page.keyboard.press("Space");
+    await expect(selected(page)).toHaveText("1 selected");
+    registerCovered("CANVAS_ACTIONS", "space-toggle-ring-membership");
+  }));
+
+  test("LS2: the ContextMenu key opens the focused item's menu on its first entry", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("ContextMenu");
+    await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(canvasOf(page)).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "menu-opens-on-the-context-menu-key");
+  }));
+
+  test("LS2: Shift+F10 opens the focused item's menu on its first entry", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Shift+F10");
+    await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(canvasOf(page)).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "menu-opens-on-shift-f10");
+  }));
+
+  test("LS3: in the menu the arrows, Home and End move through it", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("\\");
+    const items = page.getByRole("menu").getByRole("menuitem");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(items.last()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(items.last()).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(items.first()).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "menu-arrows-home-and-end-move-through-it");
+  }));
+
+  test("LS4: with two selected the menu offers the selection's actions in the bar's words, and Enter on one does it", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Space");
+    const barSays = await page.locator("#live-graph-selection").getByRole("button").allInnerTexts();
+    await page.keyboard.press("\\");
+    await expect(page.locator("#live-graph-menu-heading")).toHaveText("2 selected");
+    expect(await page.getByRole("menu").getByRole("menuitem").allInnerTexts()).toEqual(barSays);
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#live-graph-selection")).toBeHidden();
+    registerCovered("CANVAS_ACTIONS", "menu-offers-the-selections-actions-in-the-bars-words");
+  }));
+
+  test("LS5: the types with no links are one line, opened in place by Enter", asEditor({ around: { a: { OWNS: 1 } } }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("\\");
+    const folded = page.getByRole("menuitem", { name: /types with no links$/ });
+    await expect(folded).toBeVisible();
+    await page.keyboard.press("End");
+    await expect(folded).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(folded).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: /\(0\)$/ }).first()).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "menu-folds-types-with-no-links-and-opens-them-in-place");
+  }));
+
+  test("LS6: Delete hides the link L reached, and Show hidden links brings it back", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("l");
+    await page.keyboard.press("Delete");
+    await expect(canvasOf(page)).toHaveAttribute("data-hidden-links", "1");
+    registerCovered("CANVAS_ACTIONS", "delete-hides-selected-link");
+    await tabTo(page, page.getByRole("button", { name: "Show hidden links" }));
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-hidden-links", "0");
+    registerCovered("CANVAS_ACTIONS", "show-hidden-links-by-keyboard");
+  }));
+
+  test("LS7: Save as a view from the selection bar, by Tab and Enter", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Save as a view" }));
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Name of the view")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Selection of 1 node");
+    registerCovered("CANVAS_ACTIONS", "save-selected-as-a-view-from-the-selection-bar");
+  }));
+
+  test("LS8: Save as a view from a selected item's menu", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("\\");
+    const save = page.getByRole("menuitem", { name: "Save as a view" });
+    for (let i = 0; i < 8 && !(await save.evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Name of the view")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Selection of 1 node");
+    registerCovered("CANVAS_ACTIONS", "save-selected-as-a-view-from-a-selected-nodes-menu");
+  }));
+});
+
+// Arranging's keyboard cases (slice GG2g2; scenario GW81): each id this part offers, proved end to end by keys alone, as an Editor.
+test.describe("arranging the live graph by keyboard", () => {
+  const placeOf = async (page: Page): Promise<string> => ((await canvasOf(page).getAttribute("data-layout")) ?? "").split(";")[0] ?? "";
+  test("LA1: Shift and an arrow key move the selection", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    const before = await placeOf(page);
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect.poll(() => placeOf(page)).not.toBe(before);
+    registerCovered("CANVAS_ACTIONS", "move-the-selection-with-shift-and-arrows");
+  }));
+
+  test("LA2: the Layout menu, reached by Tab, arranges by the arrow keys", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    const menu = page.getByRole("combobox", { name: "Layout" });
+    await tabTo(page, menu);
+    await page.keyboard.press("ArrowDown");
+    await expect(canvasOf(page)).not.toHaveAttribute("data-layout-mode", "organic");
+    registerCovered("CANVAS_ACTIONS", "layout-menu-chooses-layout");
+  }));
+
+  test("LA3: the Layout menu chooses the force-directed tree by keys", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    const menu = page.getByRole("combobox", { name: "Layout" });
+    await tabTo(page, menu);
+    for (let i = 0; i < 8 && (await canvasOf(page).getAttribute("data-layout-mode")) !== "tree"; i += 1) await page.keyboard.press("ArrowDown");
+    await expect(canvasOf(page)).toHaveAttribute("data-layout-mode", "tree");
+    registerCovered("CANVAS_ACTIONS", "layout-menu-chooses-force-directed-tree");
+  }));
+
+  test("LA4: Show previous positions, once a layout has moved items, toggles by Enter", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await tabTo(page, page.getByRole("combobox", { name: "Layout" }));
+    await page.keyboard.press("ArrowDown");
+    const previous = page.getByRole("button", { name: "Show previous positions" });
+    await tabTo(page, previous);
+    await page.keyboard.press("Enter");
+    await expect(previous).toHaveAttribute("aria-pressed", "true");
+    registerCovered("CANVAS_ACTIONS", "show-previous-positions-by-keyboard");
+  }));
+
+  test("LA5: Grid toggles by Enter", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    const grid = page.getByRole("button", { name: "Grid" });
+    await tabTo(page, grid);
+    await page.keyboard.press("Enter");
+    await expect(grid).toHaveAttribute("aria-pressed", "false");
+    registerCovered("CANVAS_ACTIONS", "grid-toggles-by-keyboard");
+  }));
+
+  test("LA6: Delete with items selected and no link reached removes them", asEditor({ around: {} }, async (page, _base, writes) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Delete");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "5");
+    expect(writes.filter((w) => w.path.endsWith("/nodes")).map((w) => w.body)).toEqual([{ node_ids: ["a"] }]);
+    registerCovered("CANVAS_ACTIONS", "delete-removes-selected-nodes");
+  }));
+
+  test("LA7: Clear the graph by Tab and Enter, asked first, Clear all by Enter", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await tabTo(page, page.getByRole("button", { name: "Clear the graph" }));
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Clear all 6" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "0");
+    registerCovered("CANVAS_ACTIONS", "clear-view-by-keyboard");
+  }));
+});
+
+// The groups' keyboard cases (slice GG2g3; scenario GW89): each id this part offers, proved end to end by keys alone.
+test.describe("groups on the live graph by keyboard", () => {
+  const groupsOf = (page: Page): Locator => page.getByRole("list", { name: "Groups" }).getByRole("listitem");
+  const communities = async (page: Page): Promise<void> => {
+    await tabTo(page, canvasOf(page));
+    await tabTo(page, page.getByRole("button", { name: "Communities" }));
+    await page.keyboard.press("Enter");
+    await expect(groupsOf(page).first()).toBeVisible();
+  };
+  test("LG1: Communities by Tab and Enter finds the groups", asEditor({ around: {} }, async (page) => {
+    await communities(page);
+    await expect(page.getByRole("button", { name: "Communities" })).toHaveAttribute("aria-pressed", "true");
+    registerCovered("CANVAS_ACTIONS", "communities-button-by-keyboard");
+  }));
+
+  test("LG2: g folds the focused item's group and opens it again", asEditor({ around: {} }, async (page) => {
+    await communities(page);
+    await canvasOf(page).focus();
+    await page.keyboard.press("g");
+    await expect(canvasOf(page)).toHaveAttribute("data-folded", "1");
+    await page.keyboard.press("g");
+    await expect(canvasOf(page)).toHaveAttribute("data-folded", "0");
+    registerCovered("CANVAS_ACTIONS", "g-folds-and-opens-the-focused-nodes-group");
+  }));
+
+  test("LG3: a group's fold button by Tab and Enter", asEditor({ around: {} }, async (page) => {
+    await communities(page);
+    await tabTo(page, groupsOf(page).first().getByRole("button"));
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-folded", "1");
+    registerCovered("CANVAS_ACTIONS", "box-fold-button-by-keyboard");
+  }));
+
+  test("LG4: Collapse all and Expand all by Tab and Enter", asEditor({ around: {} }, async (page) => {
+    await communities(page);
+    await tabTo(page, page.getByRole("button", { name: "Collapse all" }));
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).not.toHaveAttribute("data-folded", "0");
+    await tabTo(page, page.getByRole("button", { name: "Expand all" }));
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-folded", "0");
+    registerCovered("CANVAS_ACTIONS", "collapse-all-and-expand-all-by-keyboard");
+  }));
+
+  test("LG5: the Layout menu chooses Clustered bubbles, and Bubbles by chooses what they group by", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    const layout = page.getByRole("combobox", { name: "Layout" });
+    await tabTo(page, layout);
+    for (let i = 0; i < 8 && (await canvasOf(page).getAttribute("data-layout-mode")) !== "bubbles"; i += 1) await page.keyboard.press("ArrowDown");
+    const by = page.getByRole("combobox", { name: "Bubbles by" });
+    await tabTo(page, by);
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("list", { name: "Bubbles" }).getByRole("listitem").first()).toContainText("Community 1");
+    registerCovered("CANVAS_ACTIONS", "layout-menu-chooses-clustered-bubbles-and-what-they-group-by");
+  }));
+});
+
+// The suppression mark's keyboard case (slice GG2g4; scenario GW98): the menu's item, reached by End, its reason box by keys alone.
+test("LM5: Mark for suppression from the item's menu by End and Enter, the reason typed, the mark sent by Enter", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, writes }) => {
+      await live(page, base);
+      await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
+      await tabTo(page, canvasOf(page));
+      await page.keyboard.press("\\");
+      await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+      await page.keyboard.press("End");
+      await expect(page.getByRole("menuitem", { name: "Mark for suppression (hides nothing yet)" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("Duplicate record");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await expect.poll(() => writes.filter((w) => w.path.endsWith("/suppression-mark")).length).toBe(1);
+      registerCovered("CANVAS_ACTIONS", "menu-item-mark-for-suppression");
+    },
+    { snapshots: [LINE], level: "editor", rights: ["investigate", "edit_graph"], world: { around: {} } },
+  );
+});
+
+test("LK14: every action the live page offers was proved by a case above", () => {
+  assertAllCovered("CANVAS_ACTIONS", OFFERED_LIVE_ACTIONS);
+  assertAllCovered("MATRIX_ACTIONS", OFFERED_LIVE_MATRIX_ACTIONS);
+});

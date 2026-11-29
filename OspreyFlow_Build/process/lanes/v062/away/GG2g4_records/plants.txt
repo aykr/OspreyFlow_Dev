@@ -1,0 +1,10 @@
+RED: GW90 the button on with an empty reason: Error: expect(locator).toBeDisabled() failed / 1 failed
+RED: GW90 the reason sent untrimmed: Error: expect(locator).toBeDisabled() failed / 1 failed
+RED: GW90 the trimmed check kept, the untrimmed text sent: Error: expect(received).toEqual(expected) at spec :91, the POST body / 1 failed (added in review after the restart: the plant above turns red at the button's toBeDisabled, :85, not at the trimmed body)
+RED: GW91 the mark sent on Escape: 1 failed
+RED: GW92 the mark offered again over its reason: Error: expect(locator).toHaveCount(expected) failed / 1 failed
+RED: GW93 offered by level alone: Error: expect(locator).toHaveCount(expected) failed / 1 failed
+RED: GW94 hidden said: Error: expect(locator).toHaveText(expected) failed / 1 failed
+RED: GW95 a drawn item offered the mark: 1 failed
+RED: GW96 the link offered from an empty board_id: Error: expect(locator).toHaveText(expected) failed / 1 failed
+RED: GW98 LM5's proof removed: 1 failed / 49 passed (1.1m)
