@@ -162,6 +162,9 @@ const WRITES: [RegExp, string][] = [
 ];
 
 export async function operationsConduit(options: OperationsConduitOptions): Promise<OperationsConduit> {
+  // The schedules are the fixture's state, as the real Conduit's are: a pause, a resume or a change is seen by the next read (catch-up,
+  // 29 November 2026; before, every read sent the schedules as first given, so a page read after a write showed nothing had changed).
+  const schedules: Record<string, unknown>[] = (options.schedules ?? [scheduleBody()]).map((s) => ({ ...s }));
   const calls: Call[] = [];
   const server: Server = createServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -216,7 +219,7 @@ export async function operationsConduit(options: OperationsConduitOptions): Prom
     }
     if (read === "schedule_runs") {
       const id = decodeURIComponent((runsOf as RegExpExecArray)[1] as string);
-      const listed = (options.schedules ?? [scheduleBody()]).some((s) => s["recipe_id"] === id);
+      const listed = schedules.some((s) => s["recipe_id"] === id);
       if (!listed) return send(404, { detail: { error: "schedule_not_found" } });
     }
     if ((options.no_answer ?? []).includes(read)) return void req.socket.destroy();
@@ -224,7 +227,7 @@ export async function operationsConduit(options: OperationsConduitOptions): Prom
     if (canned) return send(canned.status, canned.body);
     if (read === "rights") return send(200, { rights: [...reader.rights].sort() });
     if (read === "ageing") return send(200, options.ageing ?? ageingBody());
-    if (read === "schedules") return send(200, options.schedules ?? [scheduleBody()]);
+    if (read === "schedules") return send(200, schedules);
     const id = decodeURIComponent((runsOf as RegExpExecArray)[1] as string);
     return send(200, options.runs?.[id] ?? [runView(1), runView(2, { outcome: "failed", rows_read: null, failure: "the source could not be read" })]);
   };
@@ -266,7 +269,7 @@ export async function operationsConduit(options: OperationsConduitOptions): Prom
     const schedule = /^\/v1\/admin\/schedules\/([^/]+?)(?:\/(pause|run|resume))?$/.exec(path) as RegExpExecArray;
     const id = decodeURIComponent(schedule[1] as string);
     const verb = schedule[2] ?? "change";
-    const found = (options.schedules ?? [scheduleBody()]).find((s) => s["recipe_id"] === id);
+    const found = schedules.find((s) => s["recipe_id"] === id);
     if (!found) return send(404, { detail: { error: "schedule_not_found" } });
     if (verb !== "pause" && (options.composite ?? []).includes(id)) {
       return send(409, { error: "composite_read_only", detail: "A composite dataset is read-only for now; nothing was written." });
@@ -276,9 +279,13 @@ export async function operationsConduit(options: OperationsConduitOptions): Prom
       const reason = fields?.["reason"];
       if (reason !== undefined && reason !== null && (typeof reason !== "string" || reason.length > 500)) return send(422, { detail: [{ type: "string_too_long", loc: ["body", "reason"] }] });
       const words = "paused by " + PAUSER_ID + (typeof reason === "string" && reason.trim() ? ": " + reason.trim() : "");
-      return send(200, { ...found, paused: true, paused_reason: words, next_run: null });
+      Object.assign(found, { paused: true, paused_reason: words, next_run: null });
+      return send(200, found);
     }
-    if (verb === "resume") return send(200, { ...found, paused: false, paused_reason: null });
+    if (verb === "resume") {
+      Object.assign(found, { paused: false, paused_reason: null });
+      return send(200, found);
+    }
     if (verb === "run") {
       const refusedWords = options.run_refused?.[id];
       if (refusedWords !== undefined) return send(409, { error: "run_refused", detail: refusedWords });
@@ -296,7 +303,8 @@ export async function operationsConduit(options: OperationsConduitOptions): Prom
     if (parts[0] === "*" || /^\*\/(?:[1-9]|1[0-4])$/.test(parts[0] as string)) {
       return send(422, { error: "schedule_refused", detail: "'" + cron + "' would run more often than every 15 minutes; each run is a whole load" });
     }
-    return send(200, { ...found, cron, timezone: zone, schedule: cron + " (" + zone + ")" });
+    Object.assign(found, { cron, timezone: zone, schedule: cron + " (" + zone + ")" });
+    return send(200, found);
   };
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as AddressInfo).port;
