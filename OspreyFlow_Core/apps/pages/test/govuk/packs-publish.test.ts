@@ -212,14 +212,27 @@ describe("a pack published, withdrawn and its history (the govuk tree)", () => {
     const high = await secret.get(`${packPage("pack-history")}&history=1`);
     expect(high.text).toContain("An earlier note only a SECRET reader may see.");
     expect(words(high.text)).not.toContain(WITHHELD_ITEMS_SENTENCE);
+    // Catch-up, 29 November 2026 (GR5a3's case 12, carried here): a snapshot is frozen, so no earlier snapshot carries a move, a
+    // refresh or a removal.
+    const snapshots = [...high.text.matchAll(/<section class="pack-snapshot[\s\S]*?<\/section>/g)].map((m) => m[0]);
+    expect(snapshots.length).toBeGreaterThan(0);
+    for (const snapshot of snapshots) expect(snapshot).not.toMatch(/<form|pack-item__remove|name="action"/);
   });
 
   it("PK55: access control, the history: a reader without the right, or with no level, gets the unknown path's page", async () => {
-    for (const reader of ["reports-reader", "outsider"] as GoldenReader[]) {
+    // Catch-up, 29 November 2026: the brief's case 9 also names a pack of another case, and each refusal is the unknown path's page
+    // byte for byte (but for the session's token and the nonce), not only its words.
+    for (const [reader, path] of [
+      ["reports-reader", `${packPage("pack-history")}&history=1`],
+      ["outsider", `${packPage("pack-history")}&history=1`],
+      ["official-editor", "/packs?case=case-moorland&pack=pack-kinds&history=1"],
+    ] as [GoldenReader, string][]) {
       const v = await visit(reader);
-      const res = await v.get(`${packPage("pack-history")}&history=1`);
-      expect(res.status).toBe(404);
+      const res = await v.get(path);
+      expect(res.status, `${reader} ${path}`).toBe(404);
       expect(words(res.text)).toContain(NOT_FOUND.message);
+      const sameFor = (html: string): string => html.split(v.csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
+      expect(sameFor(res.text), `${reader} ${path}`).toBe(sameFor((await v.get("/nothing-is-served-here")).text));
     }
   });
 
