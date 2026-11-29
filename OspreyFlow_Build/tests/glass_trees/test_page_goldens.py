@@ -490,3 +490,16 @@ def test_the_case_list_lists_only_the_cases_the_reader_holds(queue_now: dict[str
         for reader, ids in listed.items():
             assert sorted(ids) == sorted(alert_queue_route.READERS[reader].levels), (reader, ids)
         assert listed["nobody"] == [] and listed["harbour-analyst"] == ["case-harbour"]
+
+
+@pytest.mark.parametrize("asked", [{"show": "mine"}, {"show": "team"}, {"show": "unassigned"}, {"show": "all"}, {"older_than_days": 30}])
+def test_the_queue_stand_in_refuses_a_filter_it_does_not_model(asked: dict[str, Any]) -> None:
+    """Rule 15 (catch-up, 29 November 2026): the real `AlertStore.list_queue` applies `show` and `older_than_days` in its query; the
+    stand-in does not model them, so a world that asks either must fail loudly, never be answered as if nothing were filtered (the
+    shape RM1f's filters would send)."""
+    import asyncio
+
+    store = alert_queue_route.QueueStore()
+    principal = alert_queue_route.READERS["official-analyst"].principal
+    with pytest.raises(NotImplementedError, match="list_queue"):
+        asyncio.run(store.list_queue(alert_queue_route.CASES["wing"][0], principal, **asked))
