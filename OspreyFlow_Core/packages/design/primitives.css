@@ -941,6 +941,10 @@
    and never colour alone (the bar is a shape; the row says aria-selected). A dimmed row keeps full
    contrast and says "Dimmed by filter" in words. */
 .matrix-view { position: absolute; inset: 0; overflow: auto; padding: var(--sp-16) var(--sp-24); background: var(--surface-app); }
+/* A Matrix that is a section in a page's flow, after the graph (the page service's live-graph.njk and saved-view.njk), not the
+   workspace's overlay: absolute there, it covered the whole viewport and took every pointer event from the graph and its controls
+   (GRAPH2 review). */
+.matrix-view--in-flow { position: static; inset: auto; }
 .matrix-view__heading { margin: 0 0 var(--sp-4); font-size: var(--fs-16); }
 .matrix-view__subheading { margin: var(--sp-16) 0 var(--sp-8); font-size: var(--fs-14); }
 .matrix-view__intro { margin: 0; max-width: 72ch; font-size: var(--fs-13); color: var(--text-secondary); }

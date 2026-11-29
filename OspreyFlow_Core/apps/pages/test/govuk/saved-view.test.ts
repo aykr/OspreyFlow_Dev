@@ -249,7 +249,7 @@ describe("the saved view page (scenario GV)", () => {
     expect(data).toMatchObject({ page: "saved-view", case: CASE, view: "v-small", words: MODULE_WORDS });
     // The canvas region is hidden until the module draws; the Matrix (GG2d) holds the same answer below it.
     expect(res.text).toMatch(/<div class="saved-view__graph" id="saved-view-graph" hidden>/);
-    expect(res.text).toMatch(/<section class="matrix-view" aria-labelledby="matrix-heading">/);
+    expect(res.text).toMatch(/<section class="matrix-view matrix-view--in-flow" aria-labelledby="matrix-heading">/);
     expect(tableRows(res.text, ENTITIES)).toHaveLength(40);
     expect(tableRows(res.text, LINKS)).toHaveLength(60);
     expect(captionOf(res.text, ENTITIES)).toContain("Rows 1 to 40 of 40.");
