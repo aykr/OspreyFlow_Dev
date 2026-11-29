@@ -20,7 +20,8 @@
 #             with its slice's scenario passing on that tree (I8). A row with a route has a scenario
 #   status    planned | owner to rule | parity exception | built
 #             `built`: the Default tree's page for the function is built and its scenario passes (the owner's ruling of
-#             24 November 2026); its GOV.UK page is a later build, so its route stays empty.
+#             24 November 2026); its GOV.UK page is a later build, so its route stays empty until that page is built
+#             (then it is the page's path, as the dataset map's is since slice GS2).
 #
 # Checked by the developer repository's `tests/glass_trees/test_functions_yaml.py`.
 functions:
@@ -81,8 +82,8 @@ functions:
     name: "Studio: dataset map"
     where: "does not exist (no file; grep -ri \"dataset map\" apps/workspace/src/ finds only \"dataset maps\" in a ModelTab sentence)"
     slice: "IS3"
-    scenario: "DM1, DM2, DM3, DM4, DM5, DM6, DM7, DM8, DM9, DM10, DM11, DM12, DM13, DM14, DM15, DM16, DM17, DM18, DM19, DM20, DM21, DM22, DM23, DM24"
-    route: ""
+    scenario: "DM1, DM2, DM3, DM4, DM5, DM6, DM7, DM8, DM9, DM10, DM11, DM12, DM13, DM14, DM15, DM16, DM17, DM18, DM19, DM20, DM21, DM22, DM23, DM24, DL35, DL36, DL37, DL38, DL39, DL40, DL41, DL42, DL43, DL44, DL45, DL46, DL47, DL48, DL49, DL50"
+    route: "/studio/dataset-map"
     status: "built"
   - id: studio-pipeline-canvas
     name: "Studio: pipeline editor canvas"
@@ -177,7 +178,7 @@ functions:
     where: "apps/workspace/src/ingest/releases/"
     slice: "IS5a"
     scenario: "SR1, SR2, SR3, SR4, SR5, SR6, SR7, SR8, SR9, SR10, SR11, SR12, SR13, SR14, SR15, SR16, SK1, SK2, SK3, SK4, SO1, SO2, SO3"
-    route: ""
+    route: "/studio/releases"
     status: "planned"
   # Plain shared code with no screen. A whole-function line in PARITY_EXCEPTIONS.yaml.
   - id: studio-api-helpers

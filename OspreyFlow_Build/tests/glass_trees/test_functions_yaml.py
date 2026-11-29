@@ -53,7 +53,8 @@ EXCEPTION_COLUMNS = ("id", "reason", "scope", "agreed")
 # line of the frame row and the status bar (`owner to rule`); a function that is wholly a parity exception
 # is `parity exception`; a function whose Default-tree page is built, with its scenario passing, is `built`
 # (the owner's ruling of 24 November 2026, item 7 of IS6: its GOV.UK page is a later build, so its route stays
-# empty and the GOV.UK tree is not complete for it). A `built` row has a scenario.
+# empty and the GOV.UK tree is not complete for it until that page is built, when the route is the page's path:
+# the dataset map's since slice GS2). A `built` row has a scenario.
 STATUSES = ("planned", "owner to rule", "parity exception", "built")
 
 # `scope`: a whole function the GOV.UK tree leaves out; one named part of a function (the rest stays a
@@ -232,9 +233,10 @@ def test_the_owners_rulings_of_20_november_are_in_the_files() -> None:
     rows = {row["id"]: row for row in functions_doc["functions"]}
     lines = exceptions_doc["exceptions"]
 
-    # Panel frames (517) and the Studio dataset map (482) are functions with an empty route, not exceptions.
+    # Panel frames (517) and the Studio dataset map (482) are functions, not exceptions: each has an empty route until its GOV.UK
+    # page, then that page's path (the dataset map's since slice GS2).
     assert rows["panel-frames"]["route"] == "" and rows["panel-frames"]["slice"] == "PL8"
-    assert rows["studio-dataset-map"]["route"] == "" and rows["studio-dataset-map"]["slice"] == "IS3"
+    assert rows["studio-dataset-map"]["route"] in ("", "/studio/dataset-map") and rows["studio-dataset-map"]["slice"] == "IS3"
     excepted = {line["id"] for line in lines}
     assert "panel-frames" not in excepted and "studio-dataset-map" not in excepted
 
@@ -376,7 +378,8 @@ def test_a_built_row_names_its_scenario_and_only_the_dataset_map_is_built() -> N
     rows = {r["id"]: r for r in functions_doc["functions"]}
     # Built so far: the dataset map (IS3 with IS6a's order), on the owner's ruling of 24 November 2026.
     assert {i for i, r in rows.items() if r["status"] == "built"} == {"studio-dataset-map"}
-    assert rows["studio-dataset-map"]["scenario"] and rows["studio-dataset-map"]["route"] == ""
+    # Its GOV.UK page came with slice GS2, so its route is that page's path; its Default page is what "built" says.
+    assert rows["studio-dataset-map"]["scenario"] and rows["studio-dataset-map"]["route"] in ("", "/studio/dataset-map")
     # Red: a built row with no scenario is caught, and "done" is still not a status.
     rows["studio-dataset-map"]["scenario"] = ""
     assert any(

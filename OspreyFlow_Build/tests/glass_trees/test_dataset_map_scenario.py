@@ -62,6 +62,15 @@ SPEC_09 = BUILD / "spec" / "09_INGEST_STUDIO.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 FUNCTIONS_TEST = BUILD / "tests" / "glass_trees" / "test_functions_yaml.py"
 PAGE_TEST = PAGES / "test" / "default" / "dataset-map.test.ts"
+#: The GOV.UK tree's test of the same page, since slice GS2, and its walks.
+GOVUK_PAGE_TEST = PAGES / "test" / "govuk" / "dataset-map.test.ts"
+GOVUK_PAGE_TEST_NAME = "govuk/dataset-map.test.ts"
+GOVUK_WALKS = [PAGES / "test" / "govuk" / "keyboard" / "studio-dataset-map.spec.ts",
+               PAGES / "test" / "govuk" / "scripts-off" / "studio-dataset-map.spec.ts"]
+GOVUK_TEMPLATE = PAGES / "tree-govuk" / "studio" / "dataset-map.njk"
+ROUTES = PAGES / "tree-govuk" / "routes.yaml"
+#: The page's own path, the row's route since slice GS2.
+PATH = "/studio/dataset-map"
 ROUTE = PAGES / "server" / "datasetMap.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 WORDS = PAGES / "server" / "views" / "datasetMapWords.ts"
@@ -107,7 +116,13 @@ NONE_PREFIX = "none:"
 #: inferred and is not stored as the order); "runs after" itself is the stored order's column and is allowed, but only when stored.
 SUGGESTION_WORDS = re.compile(r"suggest|recommend|proposed\s+order|inferred\s+order", re.IGNORECASE)
 #: The template's cell for what a pipeline runs after: it is inside the check that an order is stored, or it is a fault.
-GUARDED_CELL = re.compile(r"\{%\s*if\s+dm\.drawsOrder\s*%\}\s*<td>\{\{\s*row\.runsAfter\s*\}\}</td>\s*\{%\s*endif\s*%\}")
+GUARDED_CELL = re.compile(r"\{%\s*if\s+dm\.drawsOrder\s*%\}\s*<td(?: class=\"[^\"]*\")?>\{\{\s*row\.runsAfter\s*\}\}</td>\s*\{%\s*endif\s*%\}")
+
+
+#: The GOV.UK template's key among the page's words (its file has the Default template's name).
+GOVUK_KEY = "govuk/dataset-map.njk"
+#: Between the Default and the GOV.UK page tests in the one text `problems` is given.
+GOVUK_MARK = "\n/* ---- govuk/dataset-map.test.ts ---- */\n"
 
 
 def norm(text: str) -> str:
@@ -172,18 +187,25 @@ def problems(
     rows = rows_of(spec_08)
     if not rows:
         return [f"spec/08 has no `{SECTION}` section with scenario rows"]
-    titled = titles_in(page_test)
+    # Since slice GS2 the page test is two files, the Default tree's and the GOV.UK tree's, joined as one text by `real()`
+    # with a marker between them; each row names both and runs on both trees.
+    default_test, _, govuk_test = page_test.partition(GOVUK_MARK)
+    titled = titles_in(default_test)
+    govuk_titled = titles_in(govuk_test)
     for sid, cells in rows.items():
         _, behaviour, source, page, tree = cells
-        if tree != "Default":
-            found.append(f"{sid} runs on {tree!r}, not on the Default tree")
+        if tree != "Default, GOV.UK":
+            found.append(f"{sid} runs on {tree!r}, not on 'Default, GOV.UK'")
         if not behaviour:
             found.append(f"{sid} says nothing of the behaviour")
-        name = page.strip("` ")
-        if name != PAGE_TEST_NAME:
-            found.append(f"{sid} names the page test {name!r}, not {PAGE_TEST_NAME!r}")
-        elif sid not in titled:
-            found.append(f"{sid} names {name}, which has no test titled {sid}")
+        names = [part.strip("` ") for part in page.split(",") if part.strip("` ")]
+        if names != [PAGE_TEST_NAME, GOVUK_PAGE_TEST_NAME]:
+            found.append(f"{sid} names the page tests {names!r}, not {[PAGE_TEST_NAME, GOVUK_PAGE_TEST_NAME]!r}")
+        else:
+            if sid not in titled:
+                found.append(f"{sid} names {PAGE_TEST_NAME}, which has no test titled {sid}")
+            if sid not in govuk_titled:
+                found.append(f"{sid} names {GOVUK_PAGE_TEST_NAME}, which has no test titled {sid}")
         if source.startswith(NONE_PREFIX):
             if sid not in PAGE_ONLY:
                 found.append(f"{sid} claims no source, but only {sorted(PAGE_ONLY)} may")
@@ -205,6 +227,8 @@ def problems(
                     found.append(f"{sid} cites {path} for {phrase!r}, which is not in it today")
     for orphan in sorted(titled - set(rows)):
         found.append(f"{PAGE_TEST_NAME} has a test for {orphan}, which is no scenario of spec/08")
+    for orphan in sorted(govuk_titled - set(rows)):
+        found.append(f"{GOVUK_PAGE_TEST_NAME} has a test for {orphan}, which is no scenario of spec/08")
     for sid in rows:
         if sid not in titled:
             found.append(f"{sid} has no page test")
@@ -261,14 +285,18 @@ def problems(
     if row is None:
         found.append("FUNCTIONS.yaml lacks the studio-dataset-map row")
     else:
-        have = sorted(part.strip() for part in row["scenario"].split(",") if part.strip())
+        # Scenario DM's rows, and Scenario DL's page rows for the map's own action (slice IS6b3: Load this dataset lives on the
+        # map, so its rows DL35 to DL50 are this row's too, held by `test_dataset_load_scenario.py`).
+        have = sorted(
+            part.strip() for part in row["scenario"].split(",") if part.strip() and not part.strip().startswith("DL")
+        )
         if have != sorted(rows):
             found.append(
                 f"FUNCTIONS row studio-dataset-map names scenarios {have}, not {sorted(rows)}"
             )
-        if row["route"]:
+        if row["route"] != PATH:
             found.append(
-                "FUNCTIONS row studio-dataset-map has a GOV.UK route: this slice builds the Default tree only"
+                f"FUNCTIONS row studio-dataset-map has the GOV.UK route {row['route']!r}, not {PATH!r} (slice GS2)"
             )
         if row["status"] != "built":
             found.append(
@@ -281,12 +309,13 @@ def problems(
             found.append(
                 f"{name} says {hit.group(0)!r}: no suggestion of an order is made (rule 5)"
             )
-    template = words.get(TEMPLATE.name, "")
-    if template and "row.runsAfter" in template and not GUARDED_CELL.search(template):
-        found.append(
-            f"{TEMPLATE.name} draws the runs-after cell with no check that an order is stored: "
-            "an empty column when none is"
-        )
+    for key in (TEMPLATE.name, GOVUK_KEY):
+        template = words.get(key, "")
+        if template and "row.runsAfter" in template and not GUARDED_CELL.search(template):
+            found.append(
+                f"{key} draws the runs-after cell with no check that an order is stored: "
+                "an empty column when none is"
+            )
     return found
 
 
@@ -313,7 +342,11 @@ def real() -> tuple[str, str, str, dict[str, str], list[dict[str, str]], dict[st
     sources = {path: read(found) for path in wanted if (found := resolve(path)) is not None}
     functions = yaml.safe_load(read(FUNCTIONS))["functions"]
     words = {path.name: read(path) for path in (WORDS, TEMPLATE) if path.is_file()}
-    page_test = read(PAGE_TEST) if PAGE_TEST.is_file() else ""
+    if GOVUK_TEMPLATE.is_file():
+        words[GOVUK_KEY] = read(GOVUK_TEMPLATE)
+    page_test = (read(PAGE_TEST) if PAGE_TEST.is_file() else "") + GOVUK_MARK + (
+        read(GOVUK_PAGE_TEST) if GOVUK_PAGE_TEST.is_file() else ""
+    )
     return spec_08, read(SPEC_09), page_test, sources, functions, words
 
 
@@ -354,9 +387,7 @@ def test_the_function_row_names_the_scenarios() -> None:
     spec_08, _, _, _, functions, _ = real()
     row = {r["id"]: r for r in functions}["studio-dataset-map"]
     assert row["scenario"].strip(), "studio-dataset-map has no scenario"
-    assert row["route"] == "", (
-        "the GOV.UK tree's route stays empty: this is the Default tree's page"
-    )
+    assert row["route"] == PATH, "the row carries its page's GOV.UK route since slice GS2"
     # The list of functions with no scenario may only shrink (test_functions_yaml.py): this one has its own now.
     known = read(FUNCTIONS_TEST)
     listed = known[
@@ -378,9 +409,10 @@ def test_the_page_is_the_function_rows_and_is_registered() -> None:
 
 def test_the_page_s_words_make_no_suggestion_and_draw_the_order_only_when_stored() -> None:
     words = real()[5]
-    assert set(words) == {WORDS.name, TEMPLATE.name}, "the page's words or template is missing"
+    assert set(words) == {WORDS.name, TEMPLATE.name, GOVUK_KEY}, "the page's words or a template is missing"
     assert not [name for name, body in words.items() if SUGGESTION_WORDS.search(body)]
     assert GUARDED_CELL.search(words[TEMPLATE.name]), "the runs-after cell is not behind the stored-order check"
+    assert GUARDED_CELL.search(words[GOVUK_KEY]), "the GOV.UK runs-after cell is not behind the stored-order check"
     # The four columns are the page's own words; the fifth is a separate list, so a table with no order cannot take it.
     assert '"Pipeline", "Status", "Version", "Stages"] as const' in words[WORDS.name]
     assert '"Stages", "Runs after"] as const' in words[WORDS.name]
@@ -465,10 +497,10 @@ def test_a_row_may_claim_no_source_only_where_the_page_alone_has_the_duty() -> N
 
 def test_a_row_on_another_tree_is_caught() -> None:
     spec_08, spec_09, page_test, sources, functions, words = planted()
-    changed = re.sub(r"(\| DM1 \|[^\n]*\|) Default \|", r"\1 GOV.UK |", spec_08)
+    changed = re.sub(r"(\| DM1 \|[^\n]*\|) Default, GOV\.UK \|", r"\1 Default |", spec_08)
     assert changed != spec_08
     found = problems(changed, spec_09, page_test, sources, functions, words)
-    assert any("DM1 runs on 'GOV.UK'" in p for p in found)
+    assert any("DM1 runs on 'Default', not on 'Default, GOV.UK'" in p for p in found)
 
 
 def test_spec_09_without_the_stored_order_sentence_is_caught() -> None:
@@ -488,9 +520,9 @@ def test_a_function_row_with_a_govuk_route_or_no_scenario_is_caught() -> None:
     spec_08, spec_09, page_test, sources, functions, words = planted()
     for row in functions:
         if row["id"] == "studio-dataset-map":
-            row["route"] = "/studio/dataset-map"
+            row["route"] = ""
     assert any(
-        "has a GOV.UK route" in p
+        "has the GOV.UK route ''" in p
         for p in problems(spec_08, spec_09, page_test, sources, functions, words)
     )
     for row in functions:
@@ -670,3 +702,63 @@ def test_each_gate_reads_the_page_s_own_files() -> None:
         assert root in {p.relative_to(CORE).as_posix() for p, _ in colour_drift_check.SCANNED}
         assert root in {Path(p).relative_to(CORE).as_posix() for p in design_check.SCANNED}
         assert root in no_branches_check.SCANNED
+
+
+# ---------------------------------------------------------------------------- the GOV.UK tree (slice GS2)
+
+
+def inputs() -> dict[str, list[str]]:
+    """What the page's route check reads: the GOV.UK tree's route list."""
+    return {"routes": yaml.safe_load(read(ROUTES))["routes"]}
+
+
+def route_problems(data: dict[str, list[str]]) -> list[str]:
+    """The page's own path is in the GOV.UK route list, once (it pins no other path: test_route_pins.py)."""
+    n = data["routes"].count(PATH)
+    return [] if n == 1 else [f"{PATH} is listed {n} times in tree-govuk/routes.yaml, not once"]
+
+
+def test_the_page_s_own_route_is_listed_once() -> None:
+    assert route_problems(inputs()) == []
+    assert route_problems({"routes": [r for r in inputs()["routes"] if r != PATH]})
+    assert route_problems({"routes": [*inputs()["routes"], PATH]})
+
+
+def test_a_row_naming_only_the_default_test_is_caught() -> None:
+    spec_08, spec_09, page_test, sources, functions, words = planted()
+    changed = spec_08.replace("| `dataset-map.test.ts`, `govuk/dataset-map.test.ts` | Default, GOV.UK |",
+                              "| `dataset-map.test.ts` | Default, GOV.UK |", 1)
+    assert changed != spec_08
+    assert any("names the page tests ['dataset-map.test.ts']" in p
+               for p in problems(changed, spec_09, page_test, sources, functions, words))
+
+
+def test_a_govuk_case_removed_is_caught() -> None:
+    spec_08, spec_09, page_test, sources, functions, words = planted()
+    default, mark, govuk = page_test.partition(GOVUK_MARK)
+    changed = default + mark + re.sub(r'it\(\s*"DM17: ', 'it("dropped: ', govuk)
+    assert changed != page_test
+    assert any("DM17 names govuk/dataset-map.test.ts, which has no test titled DM17" in p
+               for p in problems(spec_08, spec_09, changed, sources, functions, words))
+
+
+def test_the_govuk_runs_after_cell_with_no_guard_is_caught() -> None:
+    spec_08, spec_09, page_test, sources, functions, words = planted()
+    changed = dict(words)
+    changed[GOVUK_KEY] = GUARDED_CELL.sub('<td class="govuk-table__cell">{{ row.runsAfter }}</td>', words[GOVUK_KEY])
+    assert changed[GOVUK_KEY] != words[GOVUK_KEY]
+    assert any(f"{GOVUK_KEY} draws the runs-after cell" in p
+               for p in problems(spec_08, spec_09, page_test, sources, functions, changed))
+
+
+def test_the_govuk_walks_press_every_step() -> None:
+    """Rule 13 (slice GS2): on the GOV.UK tree Tab reaches a tick box, Space ticks it and Enter on Save saves it, with
+    scripts and without."""
+    for path in GOVUK_WALKS:
+        text = read(path)
+        for needle in ("withStudio(", "setTheOrder(", "refuseTheCycle(", "mapTabOrder(", '"Switch dataset"'):
+            assert needle in text, f"{path.name} never says {needle!r}"
+    assert "javaScriptEnabled: false" in read(GOVUK_WALKS[1])
+    walk = read(PAGES / "test" / "govuk" / "studioDatasetMapWalk.ts")
+    for needle in ('keyboard.press("Space")', 'keyboard.press("Enter")', '"button: Save the run order"'):
+        assert needle in walk, needle

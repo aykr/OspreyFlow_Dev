@@ -12,10 +12,12 @@ into a store (`changed_since_verify`).
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from collections import deque
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Protocol
 
 from pydantic import BaseModel
 from services.ingest.pipeline import pipeline_from_recipe
@@ -33,6 +35,7 @@ __all__ = [
     "files_a_run_reads",
     "identify",
     "pipeline_of",
+    "refuse_files_changed_since_test",
     "topological",
 ]
 
@@ -159,3 +162,36 @@ def _another_file(was: str, would: str) -> str:
         "only the file Test checked: choose this file as the source and run Test again, "
         "then run."
     )
+
+
+class _VerifiedSources(Protocol):
+    async def verified_sources(
+        self, recipe_id: str, version: int
+    ) -> Sequence[VerifiedSource] | None: ...
+
+
+async def refuse_files_changed_since_test(
+    studio_recipes: _VerifiedSources,
+    recipe: StudioRecipeDraft,
+    *,
+    repo_root: Path | None,
+    source_location: str | None,
+) -> None:
+    """Run now's check that a run reads exactly the files Test (Verify) checked, byte for byte,
+    raising `SourceChangedSinceVerifyError` in words before anything is read into a store. A
+    version Test recorded nothing for (published before the rule, or by a seed) runs as before.
+
+    One function for both callers (slice IS6b1): Run now's route and each pipeline of a
+    whole-dataset load, so a load cannot skip it. It was the route's own body until then."""
+    verified = await studio_recipes.verified_sources(recipe.recipe_id, recipe.version)
+    if verified is None:
+        return
+    now = [
+        await asyncio.to_thread(identify, location, recipe.dataset_id)
+        for location in files_a_run_reads(
+            recipe, repo_root=repo_root, source_location=source_location
+        )
+    ]
+    changed = changed_since_verify(verified, now, asked=source_location)
+    if changed is not None:
+        raise SourceChangedSinceVerifyError(changed)

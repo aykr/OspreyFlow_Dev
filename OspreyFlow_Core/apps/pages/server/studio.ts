@@ -19,7 +19,7 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import { formKind } from "./csrf.js";
-import type { PageModule } from "./pages.js";
+import type { PageModule, Places } from "./pages.js";
 import type { SessionStore } from "./sessionStore.js";
 import { MAX_FOLDER_BYTES, MAX_FOLDER_FILES, StagedTooLarge, heldBy } from "./staging.js";
 import type { Held, Staged } from "./staging.js";
@@ -41,6 +41,7 @@ import {
   releaseName,
   rightName,
   stripItems,
+  stripRows,
   studioDatasets,
   whyNot,
   workspaceStudioHref,
@@ -56,6 +57,10 @@ interface Studio {
 }
 
 const studioOf = (req: Request): Studio => req.app.locals["studio"] as Studio;
+
+/** The Studio places the pages of this app's tree name, by id, with each page's path (slice F1; `createApp` keeps them). */
+const placesOfApp = (req: Request): ReadonlyMap<string, string> =>
+  (req.app.locals["places"] as Places | undefined)?.studio ?? new Map<string, string>();
 
 /** A query or form value that is one string, else undefined: an array or an object is not what a page's own form sends. */
 export function one(value: unknown): string | undefined {
@@ -249,13 +254,16 @@ export async function loadFrame(
     frame.openingNote = STUDIO_WORDS.needsYouCame(frame.proposed, frame.datasetName);
   }
   if (frame.datasetId !== null) await readStrip(frame, conduit, caseId, frame.datasetId);
+  // Each tab's path is the page that is the place in this tree (slice F1: said on the page's module, read once by `createApp`),
+  // from the page list alone: it asks the Conduit nothing, and is the same for everyone.
+  const placePaths = placesOfApp(req);
   frame.tabs = PLACES.map((place) => ({
     id: place.id,
     label: place.id === "model" && frame.proposed > 0 ? `${place.label} · ${frame.proposed} proposed` : place.label,
-    href: placeHref(place, caseId),
+    href: placeHref(placePaths.get(place.id), caseId),
     current: place.id === frame.place,
-    // Model asks the workspace to open on it only while Model is not a page of this service (slice IS2a: it is).
-    opensModel: place.id === "model" && place.path === null ? frame.datasetId : null,
+    // Model asks the workspace to open on it only while Model is not a page of this tree.
+    opensModel: place.id === "model" && !placePaths.has(place.id) ? frame.datasetId : null,
   }));
   const model = PLACES[0];
   if (frame.proposed > 0 && frame.place !== "model" && model) {
@@ -316,6 +324,10 @@ export function context(req: Request, frame: Frame, extra: Record<string, unknow
     words: STUDIO_WORDS,
     needsWords: NEEDS_YOU_WORDS,
     release: RELEASE_WORDS,
+    // The GOV.UK tree draws the strip as a summary list (slice GS0); the Default tree's list reads `f.strip` as it is.
+    stripRows,
+    // Whether a Studio place is a page of this app's tree (slice F1's places): a GOV.UK page links to a place only when it is (GS2's DM10).
+    placeOnPage: (id: string): boolean => placesOfApp(req).has(id),
     f: frame,
     help: {
       rolesRead: frame.roles !== null,
@@ -332,6 +344,8 @@ export const studioFrame: PageModule = {
   id: "studio-frame",
   path: "/studio",
   methods: ["GET"],
+  // Both trees (slice GS0): one handler, so one set of reads and refusals; each tree draws `studio/index` with its own templates.
+  trees: ["default", "govuk"],
   handler: async (req, res) => {
     const frame = await loadFrame(req, res, {
       path: "/studio",
@@ -732,6 +746,9 @@ export const studioReleases: PageModule = {
   path: "/studio/releases",
   methods: ["GET", "POST"],
   upload: true,
+  // Both trees (slice GS3): one handler, so one set of reads, writes and refusals; each tree draws `studio/releases` itself.
+  trees: ["default", "govuk"],
+  place: { area: "studio", id: "releases" },
   handler: async (req, res) => {
     if (req.method === "POST") await releasesPost(req, res);
     else await releasesGet(req, res);

@@ -366,8 +366,10 @@ def test_the_page_is_the_function_row_and_is_registered() -> None:
     assert 'path: "/studio/model"' in route
     assert 'methods: ["GET", "POST"]' in route
     assert "studioModel" in read(PAGE_LIST)
-    # The Model place is a page of this service now: its link is the page's, not the workspace's.
-    assert 'id: "model", label: "1 Model", path: "/studio/model"' in read(PLACES_FILE)
+    # The Model place is a page of this service now: its link is the page's, not the workspace's. Since F1 the page says so
+    # on its own module, and the frame reads it from there (`placesOf`); `PLACES` keeps the label and no path.
+    assert 'place: { area: "studio", id: "model" }' in route
+    assert '{ id: "model", label: "1 Model" },' in read(PLACES_FILE)
 
 
 def test_the_page_s_words_never_say_recipe() -> None:

@@ -96,7 +96,8 @@
     "read_pipeline_quota",
     "recipe_runs_route",
     "remove_dataset_gazetteer_route",
-    "run_studio_recipe"
+    "run_studio_recipe",
+    "start_dataset_load"
    ]
   },
   "none": {
@@ -580,7 +581,8 @@
     "read_pipeline_quota",
     "recipe_runs_route",
     "remove_dataset_gazetteer_route",
-    "run_studio_recipe"
+    "run_studio_recipe",
+    "start_dataset_load"
    ]
   },
   "right:schedule_pipelines": {

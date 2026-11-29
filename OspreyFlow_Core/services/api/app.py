@@ -254,6 +254,13 @@ from schemas.boards import (
 )
 from schemas.case_views import CaseView, CaseViewInput, CaseViewOpened
 from schemas.compute import OwnershipTooComplex, OwnershipView
+from schemas.dataset_load import (
+    MAX_LOADS_A_PAGE,
+    DatasetLoadList,
+    DatasetLoadReport,
+    DatasetLoadStart,
+    DatasetLoadStarted,
+)
 from schemas.dataset_model import (
     DatasetModelView,
     DatasetOwners,
@@ -667,6 +674,22 @@ from .custom_roles import (
     leaves_no_people_manager,
     role_refusal,
 )
+from .dataset_loads import (
+    HEARTBEAT_BOUND,
+    CursorRefused,
+    DatasetLoad,
+    DatasetLoadRefused,
+    DatasetLoadStore,
+    InMemoryDatasetLoadStore,
+    PostgresDatasetLoadStore,
+    counts_of,
+    may_read,
+    page_of,
+    plan_a_load,
+    report_for,
+    run_the_load,
+    summary_of,
+)
 from .dataset_run_order import (
     InMemoryRunOrderStore,
     PostgresRunOrderStore,
@@ -1016,9 +1039,9 @@ from .run_quotas import QuotaRefused, QuotaStore, day_start
 from .run_resources import RECIPES_REPO_ROOT, build_run_resources
 from .run_source import (
     SourceChangedSinceVerifyError,
-    changed_since_verify,
     files_a_run_reads,
     identify,
+    refuse_files_changed_since_test,
 )
 from .scheduler import (
     DEFAULT_TIMEZONE,
@@ -1329,6 +1352,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     case_view_store = await PostgresCaseViewStore.connect(config.postgres.dsn)
     # IS6a: each dataset's run order (the pipelines' "runs after" links), versioned.
     run_order_store = await PostgresRunOrderStore.connect(config.postgres.dsn)
+    # IS6b1: each whole-dataset load a person started, with its steps (ADR-141 Amendment 4).
+    dataset_load_store = await PostgresDatasetLoadStore.connect(config.postgres.dsn)
     # ADR-143 decisions 4 and 5: what each board holds, by id, and the watches drawing sets.
     board_item_store = await PostgresBoardItemStore.connect(config.postgres.dsn)
     promotion_store = await PostgresPromotionStore.connect(config.postgres.dsn)
@@ -1435,6 +1460,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     # The external runs going on in the background, held so none is collected mid-run.
     app.state.external_runs = set()
+    # IS6b1: the whole-dataset loads going on in the background, held so none is collected mid-run.
+    app.state.dataset_load_tasks = set()
     app.state.judgements_store = judgements_store
     app.state.link_notes = LinkNoteService(link_notes_store, app.state.working_set)
     # ADR-128 decision 3, rule 3: an attachment is shown to a reader only with the title its own
@@ -1542,6 +1569,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.target_models = target_model_store
     app.state.case_views = case_view_store
     app.state.run_orders = run_order_store
+    app.state.dataset_loads = dataset_load_store
     app.state.board_items = board_item_store
     app.state.promotions = promotion_store
     app.state.extraction_candidates = extraction_candidates
@@ -1752,6 +1780,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.case_views = None
         await run_order_store.close()
         app.state.run_orders = None
+        await dataset_load_store.close()
+        app.state.dataset_loads = None
         await board_item_store.close()
         app.state.board_items = None
         await promotion_store.close()
@@ -1949,6 +1979,19 @@ def get_run_orders(request: Request) -> RunOrderStore:
 
 
 RunOrdersDep = Annotated[RunOrderStore, Depends(get_run_orders)]
+
+
+def get_dataset_loads(request: Request) -> DatasetLoadStore:
+    """IS6b1. The lifespan sets the Postgres store; a test app with no lifespan gets an in-memory
+    one."""
+    store = getattr(request.app.state, "dataset_loads", None)
+    if store is None:
+        store = InMemoryDatasetLoadStore()
+        request.app.state.dataset_loads = store
+    return store
+
+
+DatasetLoadsDep = Annotated[DatasetLoadStore, Depends(get_dataset_loads)]
 
 
 async def _rules_on_list_refresh(state: Any, done: ListImport, owner: str) -> None:
@@ -3863,6 +3906,15 @@ async def _run_order_refused_handler(request: Request, exc: RunOrderRefused) -> 
     """A save of a dataset's run order refused in words, before anything was written (IS6a): a
     stale number is 409, an order that cannot be (a cycle among the pipelines the saver sees, a
     pipeline the saver may not name) is 422."""
+    return JSONResponse(status_code=exc.status, content={"error": exc.error, "detail": str(exc)})
+
+
+@app.exception_handler(DatasetLoadRefused)
+async def _dataset_load_refused_handler(request: Request, exc: DatasetLoadRefused) -> JSONResponse:
+    """A whole-dataset load's start refused in words, before anything ran and with no load
+    recorded (IS6b1): an order that moved on, an order through a pipeline the starter cannot see
+    (the one sentence), a cycle among their own (naming them), a load of their unit's already
+    running."""
     return JSONResponse(status_code=exc.status, content={"error": exc.error, "detail": str(exc)})
 
 
@@ -9742,7 +9794,7 @@ async def build_basemap_route(
     body = await _map_admin_body(request, BuildBasemapInput)
     if body.region not in GEOFABRIK_REGIONS:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"{body.region!r} is not a known Geofabrik region: {sorted(GEOFABRIK_REGIONS)}",
         )
     # ADR-147 Amendment 2 (the owner's ruling 8): the gazetteer's unit is the build's setting, the
@@ -9755,7 +9807,7 @@ async def build_basemap_route(
         )  # fmt: skip
     except map_places.UnknownUnit as unknown:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(unknown)
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(unknown)
         ) from None
 
     async def _events() -> AsyncIterator[bytes]:
@@ -12547,6 +12599,206 @@ async def save_dataset_run_order(
     return view_of(dataset_id, saved, visible)
 
 
+# --- Studio › the dataset map: the whole-dataset load (IS6b1; ADR-141 Amendment 4) -------------
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/datasets/{dataset_id}/loads",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require_right(Right.RUN_PIPELINES)), NoLoadingInACompositeCase],
+)
+async def start_dataset_load(
+    request: Request,
+    investigation: InvestigationEditorDep,
+    dataset_id: str,
+    body: DatasetLoadStart,
+    principal: Annotated[Principal, Depends(require_studio_role(StudioRole.LOADER))],
+    studio_recipes: StudioRecipesDep,
+    run_orders: RunOrdersDep,
+    dataset_loads: DatasetLoadsDep,
+    handling_scheme: HandlingSchemeDep,
+    repo_root: RecipesRepoRootDep,
+    audit: AuditDep,
+) -> DatasetLoadStarted:
+    """Starts a load of the dataset as the person, from the case (ADR-141 Amendment 4; the owner's
+    word of 29 November 2026): every pipeline of the dataset they can see, at its deployed version,
+    one at a time in the stored order, each run as Run now runs one, as them, with the trigger
+    `dataset_load`. Run now's gates, in its order: `run_pipelines`, no load in a case reading a
+    composite, the case at editor level, the Loader role; then the dataset must be one the case
+    reads, or the answer is 404 in the words for a dataset that does not exist.
+
+    Refused before anything runs, in words and with no load recorded: an order whose number has
+    moved on (409 `run_order_refused`); an order through a pipeline the starter cannot see (409
+    `dataset_load_refused`, one sentence naming nothing); a cycle among their own (422
+    `run_order_cycle`, naming them); a load of their unit's pipelines of this dataset already
+    running (409 `dataset_load_running`, naming who started it and when). Otherwise 202 with the
+    load's id and `running`, and the load goes on in the background; reading it is the report's."""
+    if dataset_id not in (principal.datasets or []):
+        # The same 404 for a dataset the case does not read and one that does not exist (rule 3).
+        await audit.record(
+            principal=principal,
+            action="refuse_dataset_load",
+            investigation_id=investigation.id,
+            resolved_query={"dataset_id": dataset_id, "reason": "not_found"},
+            result_cardinality=0,
+        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
+    try:
+        load, recipes = await plan_a_load(
+            dataset_id=dataset_id,
+            investigation_id=investigation.id,
+            starter=principal,
+            expected_order_version=body.expected_order_version,
+            listing=await studio_recipes.list_all(principal),
+            stored=await run_orders.current(dataset_id),
+            deployed_of=studio_recipes.deployed,
+            scheme=handling_scheme,
+        )
+        await dataset_loads.start(load, fresh_after=datetime.now(UTC) - HEARTBEAT_BOUND)
+    except DatasetLoadRefused as refused:
+        await audit.record(
+            principal=principal,
+            action="refuse_dataset_load",
+            investigation_id=investigation.id,
+            resolved_query={"dataset_id": dataset_id, "reason": refused.reason},
+            result_cardinality=0,
+        )
+        raise
+    await audit.record(
+        principal=principal,
+        action="start_dataset_load",
+        investigation_id=investigation.id,
+        resolved_query={
+            "dataset_id": dataset_id,
+            "load_id": load.load_id,
+            "order_version": load.order_version,
+            "pipelines": len(load.steps),
+        },
+        result_cardinality=len(load.steps),
+    )
+
+    async def check_files(recipe: StudioRecipeDraft) -> None:
+        await refuse_files_changed_since_test(
+            studio_recipes, recipe, repo_root=repo_root, source_location=None
+        )
+
+    async def finished(done: DatasetLoad) -> None:
+        await audit.record(
+            principal=principal,
+            action="finish_dataset_load",
+            investigation_id=investigation.id,
+            resolved_query={
+                "dataset_id": dataset_id,
+                "load_id": done.load_id,
+                "outcome": done.status,
+                **counts_of(done),
+            },
+            result_cardinality=len(done.steps),
+        )
+
+    deps = RecipeRunDeps.from_state(request.app.state)
+
+    async def go() -> None:
+        try:
+            await run_the_load(
+                load,
+                store=dataset_loads,
+                deps=deps,
+                starter=principal,
+                recipes=recipes,
+                check_files=check_files,
+                on_finish=finished,
+            )
+        except Exception:  # noqa: BLE001 - the record says how far it got; the heartbeat stops
+            logger.exception("dataset load %s stopped part way", load.load_id)
+
+    tasks: set[asyncio.Task[None]] | None = getattr(request.app.state, "dataset_load_tasks", None)
+    if tasks is None:
+        tasks = request.app.state.dataset_load_tasks = set()
+    task = asyncio.create_task(go())
+    tasks.add(task)
+    task.add_done_callback(tasks.discard)
+    return DatasetLoadStarted(load_id=load.load_id)
+
+
+# --- Studio › the dataset map: a whole-dataset load's report (IS6b2; ADR-141 Amendment 4 item 8) --
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/loads",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
+)
+async def list_dataset_loads(
+    dataset_id: StudioDatasetDep,
+    principal: PrincipalDep,
+    studio_recipes: StudioRecipesDep,
+    dataset_loads: DatasetLoadsDep,
+    limit: Annotated[int, Query(ge=1, le=MAX_LOADS_A_PAGE)] = MAX_LOADS_A_PAGE,
+    before: str | None = None,
+) -> DatasetLoadList:
+    """The dataset's loads the reader may see, newest first, `limit` (at most 50, refused above
+    it, never cut) a page, with `next_before` when there are more. A load is in the list only for a
+    reader whose own listing holds every pipeline in it; the filter comes before the page is cut,
+    so a load they may not see is neither listed, counted nor moves the cursor (rule 3). Behind the
+    dataset's own gate and `edit_pipelines`, the dataset map's right."""
+    visible = pipelines_of(await studio_recipes.list_all(principal), dataset_id)
+    readable = [
+        load for load in await dataset_loads.of_dataset(dataset_id)
+        if load.dataset_id == dataset_id and may_read(load, visible, principal)
+    ]  # fmt: skip
+    try:
+        page, cursor = page_of(readable, limit=limit, before=before)
+    except CursorRefused as refused:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="before is not a cursor this list gave: read the list again from its start",
+        ) from refused
+    now = datetime.now(UTC)
+    return DatasetLoadList(loads=[summary_of(load, now=now) for load in page], next_before=cursor)
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/loads/{load_id}",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
+)
+async def read_dataset_load(
+    dataset_id: StudioDatasetDep,
+    load_id: str,
+    principal: PrincipalDep,
+    studio_recipes: StudioRecipesDep,
+    dataset_loads: DatasetLoadsDep,
+    recipe_runs: RecipeRunsDep,
+    handling_scheme: HandlingSchemeDep,
+) -> DatasetLoadReport:
+    """One load's report: what ran, what failed and where it stopped, each step's counts as the
+    ledger gives them to this reader (withheld where its run wrote at a marking they may not view;
+    said where its record cannot be read). A load of another dataset, one with a pipeline the reader
+    cannot see, and one that does not exist are one 404, in the dataset gate's own words."""
+    visible = pipelines_of(await studio_recipes.list_all(principal), dataset_id)
+    load = await dataset_loads.get(load_id)
+    if load is None or load.dataset_id != dataset_id or not may_read(load, visible, principal):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
+    runs: dict[str, object] = {}
+    for step in load.steps:
+        if step.run_id is None:
+            continue
+        try:
+            run = await recipe_runs.get(step.run_id)
+        except Exception as error:  # noqa: BLE001 - said on the step, never drawn as 0
+            logger.exception("dataset load %s: run %s could not be read", load_id, step.run_id)
+            runs[step.run_id] = error
+            continue
+        runs[step.run_id] = (
+            None if run is None else _schedule_run_view(run, principal, handling_scheme)
+        )
+    return report_for(
+        load,
+        labels={pid: recipe.label for pid, recipe in visible.items()},
+        runs=runs,
+        now=datetime.now(UTC),
+    )
+
+
 # --- Studio › Releases (ADR-140 Amendment 9 decision 4) -----------------------------------------
 
 #: Export reads the live model and the published pipelines; behind the dataset's own gate.
@@ -14698,17 +14950,9 @@ async def run_studio_recipe(
     ingest response itself — the load already happened; a failure to also check watches against it
     is a narrower, disclosed problem, not a reason to tell the caller their load failed when it
     didn't."""
-    verified = await studio_recipes.verified_sources(recipe.recipe_id, recipe.version)
-    if verified is not None:
-        now = [
-            await asyncio.to_thread(identify, location, recipe.dataset_id)
-            for location in files_a_run_reads(
-                recipe, repo_root=repo_root, source_location=body.source_location
-            )
-        ]
-        changed = changed_since_verify(verified, now, asked=body.source_location)
-        if changed is not None:
-            raise SourceChangedSinceVerifyError(changed)
+    await refuse_files_changed_since_test(
+        studio_recipes, recipe, repo_root=repo_root, source_location=body.source_location
+    )
     report = await run_recipe_as(
         RecipeRunDeps(
             graph=graph,

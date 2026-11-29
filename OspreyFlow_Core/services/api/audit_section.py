@@ -208,6 +208,13 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         # it is left out by default.
         "add_dataset_gazetteer",
         "remove_dataset_gazetteer",
+        # IS6b1 (ADR-141 Amendment 4 item 9): a whole-dataset load started, refused (with its
+        # reason's code: an order through a pipeline the starter cannot see is one) and finished.
+        # Here, so only a holder of administer_system reads why a start was refused; a unit's
+        # administrator sees that it was.
+        "start_dataset_load",
+        "refuse_dataset_load",
+        "finish_dataset_load",
     ),
 }
 _CLASSIFIED: tuple[str, ...] = tuple(a for actions in KIND_ACTIONS.values() for a in actions)
