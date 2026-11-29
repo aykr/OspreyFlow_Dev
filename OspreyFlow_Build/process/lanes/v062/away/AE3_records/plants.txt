@@ -1,0 +1,11 @@
+RED  | AS33 the items built once for the case and reused | exit 1 |      × AS33: two readers of different clearance: each POST's items are exactly that reader's own store, each picture captured from their own canv
+RED  | AS34 a link's handling defaulted | exit 1 |      × AS34: each item's handling is byte for byte the block the stream sent: nothing lowered, defaulted or dropped 18ms
+RED  | AS35/AS36 the picture captured before the gate's answer, and discarded | exit 1 |      × AS36: the gate refuses (export_blocked): the items named in AE2's words, and no capture is made 4ms
+RED  | AS38 the mark embedded from the page's own fields, not the route's | exit 1 |      × AS38: the watermark is chartWatermarkText of the route's mark, and the downloaded picture's chunks are chartMarkFields of it 10
+RED  | AS39 a fake toBlob in the browser spec | exit 1 |      × AS39: the real capture is the browser spec's, with real Sigma and the real @sigma/export-image, and nothing in it stands in for toBlob[39
+RED  | AS40 the pages pinning another version with nothing in the window | exit 1 |      × AS40: @sigma/export-image resolves to one version in both front ends, or the window names the difference with its day 65ms[
+RED  | AS41 the button outside the tab order (the page test) | exit 1 |      × AS41: the button is a plain button in the tab order, and the keyboard walk exports the chart by keys alone 2ms
+RED  | AS41 the button outside the tab order (the keyboard walk) | exit 1 | 1) test/govuk/keyboard/live-graph.spec.ts:660:1 › AS41: Export the chart reached by Tab, sent by Enter, ending in its download
+RED  | AS42 the row's route left empty | exit 1 |      × AS42: the assessment-export row has the route /cases/assessment, which the tree's route list holds 9ms
+RED  | AS39 (browser) the capture made with no mark embedded | exit 1 | 1) test/govuk/chart-export.spec.ts:59:3 › exporting the chart from the live graph › AS39: the real capture: one PNG of non-zero size per accepted export, its ch
+== all plants red

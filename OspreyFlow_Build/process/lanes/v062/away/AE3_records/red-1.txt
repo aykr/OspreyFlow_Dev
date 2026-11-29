@@ -1,0 +1,58 @@
+== the tree with the build set aside: git status
+
+ RUN  v5.0.5 /home/ospreyflow_build/away-misc/OspreyFlow_Core/apps/pages
+
+ ❯ test/govuk/chart-export.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/govuk/chart-export.test.ts [ test/govuk/chart-export.test.ts ]
+Error: Cannot find module '../../modules/graph/liveChart.js' imported from /home/ospreyflow_build/away-misc/OspreyFlow_Core/apps/pages/test/govuk/chart-export.test.ts
+ ❯ test/govuk/chart-export.test.ts:24:1
+     22| import type { ExportMark, WorkingSetGraph } from "@ospreyflow/glass-sh…
+     23|
+     24| import { CHART_WORDS, chartCalls, chartItemsOf, chartOffered, exportCh…
+       | ^
+     25| import type { ChartDeps, Override } from "../../modules/graph/liveChar…
+     26| import { captureChartImage } from "../../modules/graph/liveChartCaptur…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  15:12:51
+   Duration  1.39s (worker 96%, environment 4%)
+
+      1| import { describe, expect, it } from "vitest";
+      2|
+      3| import { embedPngTextChunks, readPngTextChunks } from "./pngMark";
+       | ^
+      4|
+      5| // A real, valid 1x1 transparent PNG (68 bytes) — not a fabricated byt…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  no tests
+   Start at  15:12:54
+   Duration  292ms (worker 97%, environment 3%)
+
+== restored: git status
+ M OspreyFlow_Core/apps/pages/FUNCTIONS.yaml
+ M OspreyFlow_Core/apps/pages/VERSION_WINDOW.yaml
+ M OspreyFlow_Core/apps/pages/modules/graph/live-graph.page.ts
+ M OspreyFlow_Core/apps/pages/package.json
+ M OspreyFlow_Core/apps/pages/scripts/assets.mjs
+ M OspreyFlow_Core/apps/pages/server/views/liveGraphWords.ts
+ M OspreyFlow_Core/apps/pages/test/server/bundleRules.test.ts
+ M OspreyFlow_Core/apps/pages/tree-govuk/live-graph.njk
+ M OspreyFlow_Core/apps/workspace/src/export/chartExport.ts
+ M OspreyFlow_Core/apps/workspace/src/export/pngMark.ts
+ M OspreyFlow_Core/package-lock.json
+ M OspreyFlow_Core/packages/glass-shared/src/index.ts
+?? OspreyFlow_Core/apps/pages/modules/graph/liveChart.ts
+?? OspreyFlow_Core/apps/pages/modules/graph/liveChartCapture.ts
+?? OspreyFlow_Core/packages/glass-shared/src/export/chartMark.ts
+?? OspreyFlow_Core/packages/glass-shared/src/export/pngMark.ts
