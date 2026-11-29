@@ -6,6 +6,10 @@
  *   POST  /v1/investigations/{c}/ingest/recipes                   `create_studio_recipe_draft`
  *   GET   /v1/investigations/{c}/ingest/recipes/{r}               `get_studio_recipe_draft`
  *   PATCH /v1/investigations/{c}/ingest/recipes/{r}               `update_studio_recipe_draft`
+ *   GET   /v1/investigations/{c}/ingest/recipes/{r}/profile       `get_studio_recipe_profile` (IS5f2): the right, the case's gate, the
+ *         draft (alike for another unit's and none), then 409 `recipe_not_ready_for_profile`, then the profiler's own refusals as their
+ *         handlers answer them (422 `connector_not_available` and `source_unreadable`, 409 `source_handling_incomplete`, each with
+ *         `detail`); else the seeded `SourceProfile`, its values already masked as the route masks them
  *   POST  /v1/investigations/{c}/ingest/source-files?name=        `upload_ingest_source_file` (round 2): the right, the case's gate and
  *         the composite, the role, then the file in `save_upload`'s order: its name (400) and type (415), a name already there (409),
  *         its size as it streams (413), then empty (400), each a `detail` sentence with no `error` code (`_UPLOAD_REFUSAL_STATUS`), in
@@ -50,6 +54,8 @@ export interface ConnectWorld {
   cap?: number;
   /** Each upload's bytes as the route received them. */
   received?: string[];
+  /** A draft's profile as the route answers it, or the refusal it answers instead (IS5f2). */
+  profiles?: Record<string, { status: number; body: unknown }>;
 }
 const WORLDS = new WeakMap<Person, ConnectWorld>();
 export function seedConnect(person: Person, world: ConnectWorld): void {
@@ -63,6 +69,25 @@ export const connectWorldOf = (person: Person): ConnectWorld => {
   }
   return world;
 };
+
+/** A profile of three synthetic columns as `SourceProfile` serialises it. */
+export function sourceProfile(over: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    rows_sampled: 240,
+    sample_is_whole_source: true,
+    values_masked: false,
+    columns: [
+      { name: "caller", sample_size: 240, null_count: 0, distinct_count: 41, inferred_type: "string", type_confidence: 1, sample_values: ["07700 900123", "07700 900456"], pattern_matches: [{ adapter: "uk_phone", match_rate: 0.9958 }] },
+      { name: "called_at", sample_size: 240, null_count: 3, distinct_count: 237, inferred_type: "datetime", type_confidence: 0.98, sample_values: ["2026-01-04T10:00:00Z"], pattern_matches: [] },
+      { name: "duration_s", sample_size: 240, null_count: 0, distinct_count: 120, inferred_type: "integer", type_confidence: 1, sample_values: ["62", "15"], pattern_matches: [] },
+    ],
+    anomalies: [
+      { kind: "mixed_datetime_formats", column: "called_at", count: 4, sample: "04/01/2026 10:00" },
+      { kind: "duplicate_row", column: null, count: 2, sample: "07700 900123,2026-01-04T10:00:00Z,62" },
+    ],
+    ...over,
+  };
+}
 
 /** A draft as `StudioRecipeDraft` serialises it. */
 export function draft(over: Record<string, unknown> = {}): Record<string, unknown> {
@@ -155,6 +180,16 @@ export function answerConnect(res: ServerResponse, asked: ConnectAsked): boolean
     if (!asked.visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
     if (!asked.has("edit_pipelines")) return json(res, 403, { detail: ROLE_WORDS });
     return json(res, 200, { root: "/var/lib/osprey/ingest", files: world.files.map((f) => ({ uploaded: false, modified_at: 1_764_000_000, dataset_id: null, ...f })) });
+  }
+  found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/profile$/.exec(path);
+  if (found && method === "GET") {
+    if (!asked.has("edit_pipelines")) return json(res, 403, rightRequired("edit_pipelines"));
+    if (!asked.visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
+    const held = world.drafts[decodeURIComponent(found[2] as string)];
+    if (held === undefined || held["owning_unit"] !== "unit-1") return json(res, 404, { error: "studio_recipe_not_found" });
+    if (held["ready_for_profile"] !== true) return json(res, 409, { error: "recipe_not_ready_for_profile" });
+    const seeded = world.profiles?.[held["recipe_id"] as string];
+    return json(res, seeded?.status ?? 200, seeded?.body ?? sourceProfile());
   }
   found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes(?:\/([^/]+))?$/.exec(path);
   if (!found) return false;

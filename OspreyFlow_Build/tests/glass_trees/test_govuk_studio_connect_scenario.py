@@ -46,6 +46,7 @@ TEMPLATE = PAGES / "tree-govuk" / "studio" / "connect.njk"
 WALK = PAGES / "test" / "govuk" / "studioConnectWalk.ts"
 PAGE_TESTS = {
     "govuk/studio-connect.test.ts": PAGES / "test" / "govuk" / "studio-connect.test.ts",
+    "govuk/studio-profile.test.ts": PAGES / "test" / "govuk" / "studio-profile.test.ts",
     "govuk/keyboard/studio-connect.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "studio-connect.spec.ts",
     "govuk/scripts-off/studio-connect.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "studio-connect.spec.ts",
 }
@@ -59,7 +60,7 @@ ID = re.compile(r"^CN\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(CN\d+)\b""")
 NONE_PREFIX = "none:"
 #: The rows that are a duty of the page with no counterpart in the React screen; no other row may cite none.
-PAGE_ONLY = {"CN10", "CN14"}
+PAGE_ONLY = {"CN10", "CN14", "CN20", "CN22"}
 #: What the brief asks of the page, each line with its rows: a line with no row is a behaviour nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
     "a new draft from a file on the server: one POST of exactly ConnectDraftInput; 303; the banner": ("CN1",),
@@ -76,6 +77,15 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "round 2: an upload over the cap": ("CN12",),
     "keyboard (rule 13)": ("CN13",),
     "scripts off": ("CN14",),
+    # IS5f2: Profile.
+    "a profiled source of three columns: the table": ("CN15",),
+    "values_masked: the notice, the values as sent": ("CN16",),
+    "409 recipe_not_ready_for_profile: React's sentence and the link back": ("CN17",),
+    "source_unreadable, connector_not_available, source_handling_incomplete": ("CN18",),
+    "Profile's access control (rule 4)": ("CN19",),
+    "a body missing a required SourceProfile field": ("CN20",),
+    "Profile by keyboard (rule 13)": ("CN21",),
+    "Profile with scripts off": ("CN22",),
 }
 FORBIDDEN = re.compile(r"\brecipe|target\s+model", re.IGNORECASE)
 
@@ -242,7 +252,7 @@ def test_the_walks_connect_by_keyboard_with_scripts_and_without() -> None:
     """Rule 13: Connect's every control by keyboard, with scripts and without, and nothing is clicked."""
     keyboard = read(PAGE_TESTS["govuk/keyboard/studio-connect.spec.ts"])
     off = read(PAGE_TESTS["govuk/scripts-off/studio-connect.spec.ts"])
-    steps = ("createsADraftByKeyboard", "addsAUnitAndSavesByKeyboard", "uploadsAFileByKeyboard")
+    steps = ("createsADraftByKeyboard", "addsAUnitAndSavesByKeyboard", "uploadsAFileByKeyboard", "readsTheProfileByKeyboard")
     for text in (keyboard, off):
         assert "withStudio(" in text
         for step in steps:
