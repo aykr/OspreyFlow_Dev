@@ -8,12 +8,15 @@
  * pattern back, not a rule). People are named by the names the routes send, "someone" otherwise, never by an id (rule 7). Times are the
  * pages' own (`whenOf`: "22 November 2026, 06:00 UTC"). Nothing here is a call or a right. Plain words, British English.
  */
-import { money } from "@ospreyflow/glass-shared";
-
 import { whenOf } from "./alertQueueWords.js";
 import { isDay, isList, isNumber, isObject, isText, oneOf, optional } from "./packTrendsWords.js";
 
 type Fields = Record<string, unknown>;
+
+/** `glass-shared`'s `money` (`alerts/names.ts`), carried: the page service's build reads the package's published entry, which does not
+ * export it. */
+const MONEY = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
+const money = (amount: number): string => MONEY.format(amount);
 
 export const RULE_WORDS = {
   summaryCaption: "About this rule",
