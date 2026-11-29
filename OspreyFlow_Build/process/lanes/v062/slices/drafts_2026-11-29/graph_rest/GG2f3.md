@@ -20,9 +20,9 @@ question 6 covers the workspace's *ViewOverCap*. **It falls on the side of "need
   link to the case page's saved views, *Run as a batch job* to GG2f2's form). That is not the case's own view over the
   cap.
 - **The workspace's ViewOverCap** (`apps/workspace/src/workingset/ViewOverCapGate.tsx`, `ViewOverCapDialog.tsx`) is the
-  case's view grown past the cap (a colleague's work, or a restore: :60-67) and offers **two ways out that work**: *Save
+  case's view grown past the cap (a colleague's work, or a restore: :40-47) and offers **two ways out that work**: *Save
   as a view* (a form of entity types and a date window, :200-226, saved by `saveView` with a filter, then opened by
-  `openView`; "A view that is still past the cap, or matches nothing, is not kept", :65-66) and *Try again* (a resync
+  `openView`; "A view that is still past the cap, or matches nothing, is not kept", :45-46) and *Try again* (a resync
   with no last sequence, `ViewOverCapGate.tsx:11`).
 - **GR1d's save form on the case page cannot stand in**: it "saves a date window. It cannot choose entity types"
   (`apps/pages/server/views/caseViewsWords.ts:51`), and with too many **nodes** a window alone cannot help

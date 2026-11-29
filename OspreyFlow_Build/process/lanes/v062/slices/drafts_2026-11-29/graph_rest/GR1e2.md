@@ -82,7 +82,7 @@ the owner.
    History part: CS25 would have to change, which is a change to GR1e's merged acceptance, and so the conductor's
    word.
 2. **A restore that takes the case past the cap** (the workspace's ViewOverCap names "a restore that kept what its
-   restorer could not see", `ViewOverCapDialog.tsx:60-64`). (a) **The 303 lands on the live page, whose over-cap state
+   restorer could not see", `ViewOverCapDialog.tsx:40-43`). (a) **The 303 lands on the live page, whose over-cap state
    GG2f3 makes workable**; this part adds nothing. (b) A warning on the confirmation: the route gives no figure before
    restoring.
 
