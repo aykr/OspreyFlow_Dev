@@ -22,7 +22,7 @@
 {% endif %}{% if csrfToken %}<div class="app-header__account"><form method="post" action="/session/sign-out">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <button type="submit" class="btn">Sign out</button>
-</form></div>
+</form><a class="app-header__account-link" href="/account">Your account</a></div>
 {% endif %}</header>
 {% if frame.bannerWords %}<div class="phase-banner" role="region" aria-label="Service phase">
 <p>{% if frame.phaseTag %}<strong class="phase-banner__tag">{{ frame.phaseTag }}</strong> {% endif %}<span>{{ frame.bannerWords }}</span></p>
