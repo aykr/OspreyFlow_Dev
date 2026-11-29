@@ -95,7 +95,7 @@ the right type, and the 404 is plain text as the brief says. If the owner wants 
 - **Four faults, all mine, fixed and rerun:**
   - **lint:** the moved script is a browser script, now under `eslint.config.js`'s plain-script rule beside `harness/**/*.js`,
     and `signinAssets.mjs` imports `process`;
-  - **a citation:** `scripts/build.mjs` without its `apps/pages/` prefix;
+  - **a citation:** the page build script without its `apps/pages/` prefix;
   - **ruff:** one long comment line in `keycloak_theme.py`;
   - **`test_pages_foundation.py`'s pinned builder sources:** they now name `packages/themes` and the one workspace script
     (35 passed). The test's own guard, "nothing of the workspace's source", still holds: the script is in
@@ -143,3 +143,9 @@ the right type, and the 404 is plain text as the brief says. If the owner wants 
 ## Questions
 
 None new. The wiring line is the owner's P7 (a), written as he gave it.
+
+## Found after this report (fixed on this branch)
+
+**HM1's fuller run, which includes the workspace's unit run, found `apps/workspace/src/brand/govuk/govukChrome.test.tsx` still
+reading the chrome script at `harness/govuk_chrome.js`.** That file failed to load. It now reads the script from its new home, and
+nothing else in it changed. This part's own fuller run did not include the workspace's unit run, which is why it was missed.
