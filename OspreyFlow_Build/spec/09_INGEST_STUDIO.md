@@ -383,8 +383,81 @@ a case's pipelines are those of the dataset the case loads into.
 - **Failures.** A read that fails, or an answer that is not a pipeline, is said, and is never drawn as an empty list or a
   pipeline with no steps (rule 2).
 - **What is not in this slice.** The page changes nothing: it links to the Studio in the workspace, which stays where a pipeline
-  is made and edited. There is **no drawer** and no preview of a step yet; the editing steps, "use it only" with its hold, Test,
-  Deploy and Show YAML are later slices of IS4, and the Map editor is IS4m.
+  is made and edited. IS4a built **no drawer** and no preview of a step; the editing steps, "use it only" with its hold, Test,
+  Deploy and Show YAML are later slices of IS4, and the Map editor is IS4m. The editor that grows out of this page on the GOV.UK
+  tree, a step's drawer first (slice IS4b), is §1.5; the Default tree's page keeps none of it until its twin (0.7.5).
+
+### 1.5 The pipeline editor (slices IS4b to PV2, DM1 and DM2; ADR-140 Amendment 22 items 1, 2, 5 and 6, and Amendment 23; the owner's word of 29 November 2026)
+
+The owner's word of 29 November 2026: the whole pipeline editor is built in one go, as one chain of parts, on the GOV.UK tree of
+the `pages` service, at IS4a's page (`/studio/pipelines`). This section states the whole editor as the owner described it. Each
+item names the part that builds it and says **as built** or **to be built by** that part; a part changes only its own items, from
+the second to the first. The decision record is ADR-140 Amendment 23 (applied 29 November 2026); its point is named beside each
+item it carries. The scenarios are `08_ACCEPTANCE_SCENARIOS.md`'s PD (a step's drawer and preview), PE (editing by form), PC (the
+drawn canvas), MF (the Map step) and Scenario DM's rows from DM25 (the drawn dataset map). The Default tree's twin of every part is
+owed for 0.7.5.
+
+**The editor, item by item.**
+
+1. **A palette** of sources, transformations, and the domain model's items and links (Amendment 23 point 1). *To be built by
+   IS4g2a.*
+2. **Boxes dragged onto a canvas, left to right** (point 1), the canvas drawn by the server as plain SVG, each box a link, so the
+   drawing works with scripts off (point 9). The drawing, read-only: *to be built by IS4g1*; boxes dragged on, or added by
+   keyboard: *to be built by IS4g2a*.
+3. **Boxes joined by their dots, by pointer, and by keyboard: press one dot, then the other** (point 1). *To be built by IS4g2b*;
+   the line form that does the same job with scripts off: *to be built by IS4c2*.
+4. **The join-two-sources step** (the Join of `schemas/staging.py`, two tables on a declared key). *To be built by IS4c2.*
+5. **The staging container is not in the graph** (Amendment 22 item 5): each step is a box, and nothing groups them. *As built
+   (IS4a)*: the page draws each node the pipeline holds as its own step, and no node stands for the staging steps together.
+6. **Target items**, each with one of three choices, worded "use it, or create" (`reference`), "use it only" (`reference_only`)
+   and "create" (`create`), with none chosen for the person (point 5). "Use it only" in the engine: *as built (IS4f)*. Chosen by
+   form: *to be built by IS4c3*; dropped on the canvas: *to be built by IS4g2c*.
+7. **Target links**, each joined from two items (point 2): the recipe's one row template, an item a template entity and a link a
+   template edge, drawn as the pipeline's last columns. By form: *to be built by IS4c3*; drawn on the canvas: *to be built by
+   IS4g2c*.
+8. **The rule that a pipeline must finish in at least one target item or link, said in words** (point 4): while it writes
+   nothing, the page says so and offers neither Test nor Deploy, and the draft may still be saved. The page's words: *to be built
+   by IS4c3*; the Conduit's own refusal at Test and Deploy (`pipeline_writes_nothing`, row X10): *to be built by IS4e*.
+9. **A preview of up to ten rows at every step**, as a table. *To be built by PV1*; the graph preview drawn with Sigma: *to be
+   built by PV2*.
+10. **The definition**, read, and edited by form, by whoever the Conduit lets save the pipeline (`edit_pipelines`), expert steps
+    needing `write_sql_transforms` (the owner's O6). *To be built by IS4d.*
+11. **Edit as SQL**, offered only to holders of `write_sql_transforms`: the SQL step's editor; on any other box it adds an SQL
+    step reading that box; it never writes SQL for the person and never translates a guided step (point 6). With the fuzzy
+    match's editor: *to be built by IS4h*.
+12. **The suggested mapping**, worked out by the page from the profile's recognised patterns, shown as suggestions, each
+    confirmed one at a time, never stored, with no "accept all" (point 7). With the Map step's bindings by form: *to be built by
+    IS4m1*; the row template drawn with Sigma and a column dragged onto an element, or bound by keyboard: *to be built by IS4m2a
+    and IS4m2b*.
+13. **Test, Load now and Deploy** from the editor (Load now is the pipeline's "Deploy and run now"), *to be built by IS4e*; and
+    the same three from the dataset map, *to be built by DM2*. The dataset map drawn with lines from the sources through the
+    pipelines to the domain model, with no line between two pipelines (point 8; the owner's O12): *to be built by DM1*.
+14. **Every drawn canvas has a scripts-off form or table beside it that does the same job, and a keyboard way to every action**
+    (point 1; ADR-152 decision 1; `CLAUDE.md` rule 13). Each part holds its own action to it, with a keyboard case and a
+    scripts-off case of its own.
+
+**A step's drawer, read** (*as built, IS4b*; Scenario PD). On a pipeline's GOV.UK page each step is a link to the same page with
+the step named (`?case=…&pipeline=…&step=<step id>`), and each item and link the pipeline makes is a link of its own
+(`&item=<n>`, `&link=<n>`, counted from 1 in the row template's order). With one chosen, a drawer beside the steps (an `<aside>`
+holding a summary card titled with the step's name and kind) says that step's settings in words, in the Studio's words for each
+key and choice, and changes nothing:
+
+- a source, its connector profile, the file as stored and the registered source it was made from, when it names one;
+- a staging step, the tables it reads (each by its step's name where it is a step or source of the pipeline, else as stored) and
+  each of its own keys, by the React drawer's label; a Join, its two tables, its two keys, how it keeps rows and the columns it
+  brings across;
+- an SQL step, its summary and its SELECT; a fuzzy match, its tables, its comparisons, its blocking keys, its threshold and the
+  SAME_AS it writes; each read-only;
+- a target item, its type, its class, what it is matched on and its choice in words; a target link, its type and its two items;
+- the load, the dataset it writes into by name, with a link to that pipeline's load rules where this tree serves the load rules
+  page, and plain words where it does not;
+- a kind this build does not know, its kind as stored and "shown as stored", never a blank drawer.
+
+The drawer has **Close**, a link back to the pipeline at the step's own place (`#step-<n>`), from which the next Tab is the step
+itself, and **Preview**, a link the preview fills (PV1). A step, item or link the pipeline does not hold, or one the reader may not
+see, reads as the pipeline with no drawer and one notice that it is not in this pipeline, the same words for every reason. The
+drawer reads nothing more than the pipeline's own read: one read of it a page, never one a step. An answer that is not a whole
+pipeline (any of `StudioRecipeDraft`'s required fields missing) is said in an alert, never drawn as a drawer with blanks (rule 2).
 
 ## 2. Stage 1 — Connect
 
