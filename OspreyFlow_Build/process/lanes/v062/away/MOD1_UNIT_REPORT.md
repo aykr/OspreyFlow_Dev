@@ -59,6 +59,8 @@ The unit adds `test_place_routes.py` (C1) and the keyboard and scripts-off specs
   - Three failures are main's or this machine's. They fail the same way on a clean `origin/main` checkout:
     `case-views` CS61, and the `assetsTraversal` and `foundation` traversal probes.
 - **Keyboard and scripts-off:** 8 passed.
+- **On the merged tree (`7a256e323`):** the acceptance pytest files plus `test_place_routes`, 152 passed, with R1's strict
+  xfail and X4's live case failing on the store connection. The four Model page vitest files: 50 passed, with 1 expected fail.
 - **The five Makefile checks, `schemas_check` and `ruff`:** green.
 
 ## Files shared with other streams
