@@ -340,6 +340,22 @@ screen.
     in words, with the step under way said as running, and in a load that did not finish as "stopped part way". A step's counts are its
     run's, withheld as the ledger withholds them (never drawn as 0) where the run wrote at a marking the reader may not view; a step
     whose run cannot be read says its counts could not be read. The words are the Studio's words, never recipe or job.
+  - **The page** (slice IS6b3; GOV.UK tree only, its Default twin owed for 0.7.5). On the dataset map, under the order, a section headed
+    "Load this dataset" says: "This runs each deployed Pipeline in the order above, one at a time, as you. A Pipeline that fails stops
+    the Pipelines that run after it. The rest carry on." It holds one form that needs no script, posting to `/studio/dataset-load` the
+    anti-forgery token, the case, the dataset and the number of the order the page drew (0 when none is stored), and one button, "Load
+    the dataset" (never "Load now", which is one Pipeline's Deploy and run now). The form is offered only to a person whose rights say
+    they may run pipelines; with no deployed Pipeline it is a sentence instead, "No Pipeline in this dataset is deployed, so there is
+    nothing to load." No count of what will run is drawn: the page cannot know what it cannot see, and the Conduit decides. A link,
+    "Loads of this dataset", is there for every reader of the map. The start goes to the Conduit as the person; once started, the
+    report's page opens (`/studio/dataset-load?case=…&dataset=…&load=…`), and a refused start draws the map again with the Conduit's
+    own words in an error summary, the page adding no name or count of its own. The report page shows who started the load, when, its
+    state and the order's version as a summary list, "Where it stopped" as an inset when anything failed or was not run, and a table
+    captioned "What ran" with the columns Pipeline, Version, Outcome and Counts, withheld counts said in the Conduit's words. A running
+    load has a "Check again" link to the same address and no automatic refresh. Without a load named, the page lists the dataset's
+    loads, newest first, with "Older loads" only when the Conduit says there are more. A load or dataset the reader may not see, one
+    that does not exist, and a reader without the right all read one sentence, with no name, count or time. A read that failed is said
+    in an alert, never drawn as no loads. Every action is reached by Tab and taken by Enter, with scripts on and off.
   - **Not in 0.7.0:** stopping a running load, resuming one, re-running only what failed, running pipelines side by side, a schedule, and
     the suggestion of an order (rule 5). The page's action is slice IS6b3's.
 - **The release carries it.** A dataset's release export carries the order among the pipelines the release carries (a link to a pipeline it
