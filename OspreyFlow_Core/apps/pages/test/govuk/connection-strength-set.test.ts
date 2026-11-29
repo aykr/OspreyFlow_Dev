@@ -26,6 +26,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
+import { readHistory } from "../../server/views/strengthWords.js";
 import { testClock } from "../support/clock.js";
 import { goldenConduit, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
@@ -184,6 +185,12 @@ describe("the installation set on the GOV.UK connection strength page", () => {
   it("CN20: before any version is approved, the page says the shipped defaults are in force", async () => {
     const res = await (await visit("strength-fresh")).get(PAGE);
     expect(words(res.text)).toContain("No version approved yet: the shipped defaults are in force.");
+    // Catch-up, 29 November 2026: whether one is in force is the version's own `in_force`, never its words: a version sent back with
+    // words saying "in force" leaves none approved.
+    const sentBack = { version: 1, status: "sent_back", proposed_by: "p-1", proposed_at: "2026-11-20T09:00:00Z", influencers: [],
+                       decided_by: "p-2", decision_words: "Not while the old set is in force.", in_force: false };  // prettier-ignore
+    expect(readHistory({ versions: [sentBack], defaults: [] }, "p-3")?.noneApproved).toBe(true);
+    expect(readHistory({ versions: [{ ...sentBack, status: "approved", in_force: true }], defaults: [] }, "p-3")?.noneApproved).toBe(false);
   });
 
   it("CN21: the keyboard's order and scripts off are walked by their own specs", () => {

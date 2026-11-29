@@ -209,7 +209,8 @@ export function readHistory(body: unknown, me: string | undefined): { versions: 
     versions.push({ version: v["version"], lines, waiting: status === "pending", own: v["proposed_by"] === me });
   }
   const defaults = `${SET_WORDS.defaults} ${(body["defaults"] as Fields[]).map(influencerLine).join("; ")}.`;
-  return { versions, defaults, noneApproved: !versions.some((v) => v.lines[0]?.includes(SET_WORDS.statuses["in_force"] as string)) };
+  // Whether one is in force is the version's own field, never a match on words a person wrote (catch-up, 29 November 2026).
+  return { versions, defaults, noneApproved: !(body["versions"] as Fields[]).some((v) => v["in_force"] === true) };
 }
 
 /** The approved version in force, as the history read sent it: its influencers whole, to be sent back as read (RM4b2). */
