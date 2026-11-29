@@ -344,7 +344,7 @@ function nodeOf(body: unknown): NodeRead | undefined {
   return { id, type, properties, marking, drawn: read.drawn };
 }
 
-interface EdgeRead extends Element {
+export interface EdgeRead extends Element {
   source: string;
   target: string;
 }
@@ -410,6 +410,9 @@ export function itemLabel(node: NodeRead): string {
 
 /** A node as the Conduit sends it (`Node`), read as strictly as a board's: the assessment page (slice AE1) reads a saved view's nodes by it. */
 export const readNode = (body: unknown): NodeRead | undefined => nodeOf(body);
+/** A link as the Conduit sends it (`Edge`), read as strictly as a board's: the assessment page's export (slice AE2) reads a saved view's links
+ * by it. */
+export const readEdge = (body: unknown): EdgeRead | undefined => edgeOf(body);
 
 /** What the board calls a link: a drawn one by its label, a loaded one by its type in words (the React board's rule). */
 function linkLabel(edge: EdgeRead): string {

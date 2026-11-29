@@ -565,7 +565,8 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
     expect(page.text).toContain('<form method="get" action="/cases/assessment">');
     expect(page.text).toContain(`<button type="submit" class="btn">${ASSESSMENT_WORDS.chooseButton}</button>`);
     for (const id of [...page.text.matchAll(/<(?:input|textarea|select) class="[^"]*" id="([^"]+)"/g)].map((m) => m[1])) expect(page.text, id).toContain(`for="${id}"`);
-    expect(page.text.match(/<form method="post" action="\/cases\/assessment\?case=c-supply&amp;view=v-orders" novalidate>/g)).toHaveLength(3);
+    // The three forms, and for this holder of `export` the export's (slice AE2).
+    expect(page.text.match(/<form method="post" action="\/cases\/assessment\?case=c-supply&amp;view=v-orders" novalidate>/g)).toHaveLength(4);
     // Each table has its caption and its column headers.
     expect(page.text.match(/<caption class="caption">/g)).toHaveLength(3);
   });

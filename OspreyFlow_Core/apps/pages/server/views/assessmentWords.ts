@@ -21,7 +21,7 @@
  * The view keeps every judgement, gap and assumption the Conduit sent, in the order it sent them: nothing here removes, sorts or counts
  * beyond the lengths of the lists it was sent. Plain words, British English.
  */
-import { BOARDS_WORDS, itemLabel, limitView, readNode } from "./boardsWords.js";
+import { BOARDS_WORDS, itemLabel, limitView, readEdge, readNode } from "./boardsWords.js";
 
 const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -53,8 +53,8 @@ export const ASSESSMENT_WORDS = {
   recordLede: "Each form records one item in this case. Nothing can be changed or removed once recorded.",
   rightsUnread: "Your rights could not be read just now, so no form is offered.",
   formsUnread: "The forms could not be drawn just now. Nothing has changed. Try again in a few minutes.",
-  chooseHeading: "Choose evidence from",
-  chooseLede: "Evidence is chosen from one of the case's saved views: choose a view to list its items below.",
+  chooseHeading: "Choose a saved view",
+  chooseLede: "The forms' evidence, and what is exported, come from one of the case's saved views. Choose a view to list its items.",
   chooseLabel: "Saved view",
   chooseButton: "Use this view",
   noViews: "This case has no saved views to choose evidence from. Save a view on the case's page first.",
@@ -100,6 +100,35 @@ export const ASSESSMENT_WORDS = {
   writeFailedTitle: "Nothing was saved",
   writeFailed: "The entry could not be saved just now. Nothing was saved. Try again in a few minutes.",
   unreadable: "This case's assessment could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
+  // The export (slice AE2). The kinds, the blocked list's sentences and the reasons are the React panel's
+  // (`apps/workspace/src/export/ExportPanel.tsx`); "Someone who may override must export this." is the pack export's draft's (GR6a2).
+  exportHeading: "Export",
+  exportLede: (name: string): string => `Exports what you may see of the saved view "${name}", as a file marked with its handling. Each export is recorded.`,
+  exportNoView: "Choose a saved view above to export from it.",
+  exportEmpty: "The chosen view holds nothing you may see, so there is nothing to export.",
+  exportTooLarge: "The chosen view is too large to export.",
+  whatToExport: "What to export",
+  kinds: { subgraph: "A subgraph (JSON)", report: "The assessment as a report (HTML)" },
+  exportButton: "Export",
+  chooseKind: "Choose what to export.",
+  blockedHard: "The following item cannot be included in this export:",
+  blockedSoft: "The following item requires an originator's sign-off before this export can proceed:",
+  reasons: { access_denied: "access denied", citation_unverifiable: "evidence not verifiable", consult_originator: "consult originator" },
+  blockedItem: (label: string, reason: string): string => `${label} — ${reason}`,
+  overrideNotYours: "Someone who may override must export this.",
+  overrideLede: "To export past this block, give a justification and the originator's reference. Both are recorded.",
+  justification: "Justification",
+  originatorReference: "Originator reference",
+  overrideButton: "Export with override",
+  enterJustification: "Enter a justification.",
+  justificationTooLong: "The justification must be 2,000 characters or fewer.",
+  enterReference: "Enter the originator reference.",
+  referenceTooLong: "The originator reference must be 200 characters or fewer.",
+  exportRefused: "The export was not accepted. Nothing was exported.",
+  editorOnlyTitle: "You cannot export from this case",
+  editorOnly: "Only an editor of this case can export.",
+  exportFailedTitle: "Nothing was exported",
+  exportFailed: "The export could not be made just now. Nothing was exported. Try again in a few minutes.",
   toPage: "Back to the assessment",
   toCase: "Back to the case",
   back: "Back to Home",
@@ -113,12 +142,24 @@ export const CENSUS = {
   Assumption: { drawn: ["statement", "if_false_impact", "linked_judgements"], left: ["id", "investigation_id", "created_at"] },
   Yardstick: { drawn: ["bands"], left: ["name"] },
   YardstickBand: { drawn: ["label"], left: ["lower", "upper"] },
+  // The export (slice AE2): its answer's mark and manifest go into the file, never onto the page; the threshold into the call.
+  ExportResult: { drawn: [], used: ["mark", "manifest"], left: ["ledger_entry_id"] },
+  ThresholdResponse: { drawn: [], used: ["threshold"], left: [] },
 } as const;
 
 /** `IntelligenceGap.status`'s own values, which `tests/glass_trees/test_govuk_assessment_scenario.py` holds to the model. */
 export const GAP_STATUSES = ["open", "tasked", "answered", "closed"] as const;
 /** The right that offers the forms: `Right.RECORD_ASSESSMENT`, which the three saves ask for. */
 export const RECORD_ASSESSMENT = "record_assessment";
+/** The rights that offer the export and its override (slice AE2): `Right.EXPORT` and `Right.EXPORT_OVERRIDE`, which the route asks for. */
+export const EXPORT = "export";
+export const EXPORT_OVERRIDE = "export_override";
+/** The two kinds this page exports (the chart is AE3's). */
+export const EXPORT_KINDS = ["subgraph", "report"] as const;
+export type ExportKind = (typeof EXPORT_KINDS)[number];
+/** The override's fields' limits (the pack export's draft's, GR6a2, so the two pages agree). */
+export const JUSTIFICATION_MAX = 2000;
+export const REFERENCE_MAX = 200;
 
 // ---------------------------------------------------------------------------------------------------- the strict reader
 
@@ -249,10 +290,12 @@ export function listsOf(judgementsBody: unknown, gapsBody: unknown, assumptionsB
   };
 }
 
-/** Whether `GET /v1/me/rights` offers the forms; `undefined` when the body is not the route's (nothing is offered, and it is said). */
-export function mayRecord(body: unknown): boolean | undefined {
+/** What `GET /v1/me/rights` offers: the forms, the export and the override; `undefined` when the body is not the route's (nothing is
+ * offered, and it is said). */
+export function offersOf(body: unknown): { record: boolean; export: boolean; override: boolean } | undefined {
   if (!isObject(body) || !isTexts(body["rights"])) return undefined;
-  return (body["rights"] as string[]).includes(RECORD_ASSESSMENT);
+  const rights = body["rights"] as string[];
+  return { record: rights.includes(RECORD_ASSESSMENT), export: rights.includes(EXPORT), override: rights.includes(EXPORT_OVERRIDE) };
 }
 
 /** The yardstick's bands' words, in the route's own order; `undefined` when the body is not the route's. */
@@ -313,25 +356,29 @@ export function evidenceTooLarge(body: unknown): Evidence | undefined {
 
 // ---------------------------------------------------------------------------------------------------- the forms
 
-export type Action = "judgement" | "gap" | "assumption";
-export const ACTIONS: readonly Action[] = ["judgement", "gap", "assumption"];
+export type Action = "judgement" | "gap" | "assumption" | "export";
+export const ACTIONS: readonly Action[] = ["judgement", "gap", "assumption", "export"];
 
 /** Each form's fields, by name: a field that is not one of its form's, or a single field sent twice, is not this page's form. */
 const SINGLE: Record<Action, readonly string[]> = {
   judgement: ["statement", "band"],
   gap: ["question"],
   assumption: ["statement", "if_false"],
+  export: ["kind", "justification", "originator_reference"],
 };
 const MANY: Record<Action, readonly string[]> = {
   judgement: ["supporting", "contradicting"],
   gap: ["entities"],
   assumption: ["judgements"],
+  export: [],
 };
 
 export interface Typed {
   action: Action;
   text: Record<string, string>;
   ticked: Record<string, string[]>;
+  /** An export sent from the override's form (its two fields there, filled in or not). */
+  override: boolean;
 }
 
 /** A form's fields, read as its form sends them (`_csrf` and `action` aside); `undefined` when the post is none of the page's forms. */
@@ -357,8 +404,9 @@ export function typedOf(body: unknown): Typed | undefined {
       ticked[key] = values as string[];
     } else return undefined;
   }
+  const override = which === "export" && ("justification" in text || "originator_reference" in text);
   for (const name of SINGLE[which]) text[name] ??= "";
-  return { action: which, text, ticked };
+  return { action: which, text, ticked, override };
 }
 
 export interface Problem {
@@ -379,6 +427,16 @@ export function problemsOf(typed: Typed, bands: readonly string[]): Problem[] {
     if ((typed.ticked["supporting"] ?? []).length === 0) out.push({ text: ASSESSMENT_WORDS.chooseSupporting, href: "#judgement-supporting", field: "judgement-supporting" });
   } else if (typed.action === "gap") {
     if (!filled(typed.text["question"])) out.push({ text: ASSESSMENT_WORDS.enterQuestion, href: "#gap-question", field: "gap-question" });
+  } else if (typed.action === "export") {
+    if (!EXPORT_KINDS.some((kind) => kind === typed.text["kind"])) out.push({ text: ASSESSMENT_WORDS.chooseKind, href: "#export-kind", field: "export-kind" });
+    if (typed.override) {
+      const justification = typed.text["justification"] ?? "";
+      const reference = typed.text["originator_reference"] ?? "";
+      if (!filled(justification)) out.push({ text: ASSESSMENT_WORDS.enterJustification, href: "#export-justification", field: "export-justification" });
+      else if (justification.length > JUSTIFICATION_MAX) out.push({ text: ASSESSMENT_WORDS.justificationTooLong, href: "#export-justification", field: "export-justification" });
+      if (!filled(reference)) out.push({ text: ASSESSMENT_WORDS.enterReference, href: "#export-reference", field: "export-reference" });
+      else if (reference.length > REFERENCE_MAX) out.push({ text: ASSESSMENT_WORDS.referenceTooLong, href: "#export-reference", field: "export-reference" });
+    }
   } else {
     if (!filled(typed.text["statement"])) out.push({ text: ASSESSMENT_WORDS.enterAssumption, href: "#assumption-statement", field: "assumption-statement" });
     if (!filled(typed.text["if_false"])) out.push({ text: ASSESSMENT_WORDS.enterIfFalse, href: "#assumption-if-false", field: "assumption-if-false" });
@@ -388,6 +446,7 @@ export function problemsOf(typed: Typed, bands: readonly string[]): Problem[] {
 
 /** The route's own body for a form, built field by field: no anti-forgery token, no view, nothing the route does not take. */
 export function bodyOf(caseId: string, typed: Typed): { path: "judgements" | "gaps" | "assumptions"; json: Record<string, unknown> } {
+  if (typed.action === "export") throw new Error("an export's body is exportBodyOf's");
   if (typed.action === "judgement") {
     return {
       path: "judgements",
@@ -418,6 +477,109 @@ export function refusalOf(typed: Typed, body: unknown): Problem | undefined {
   if (typed.action === "gap" && error === "unverifiable_link") return { text: ASSESSMENT_WORDS.unverifiableEntity, href: "#gap-entities", field: "gap-entities" };
   if (typed.action === "assumption" && error === "unverifiable_link") return { text: ASSESSMENT_WORDS.unverifiableJudgement, href: "#assumption-judgements", field: "assumption-judgements" };
   return undefined;
+}
+
+// ---------------------------------------------------------------------------------------------------- the export (slice AE2)
+
+/** One item of the export's selection, as the React panel's `selectionItems` builds it. Its `handling` is the very object the view
+ * route sent, never read into another shape: the route takes a link's handling as submitted, so a page that rewrote one would be the
+ * weak point `services/api/export.py` names. */
+export interface ExportItem {
+  id: string;
+  kind: "node" | "edge";
+  handling: unknown;
+  label: string;
+}
+
+export interface Selection {
+  items: ExportItem[];
+  /** The view's nodes and links as sent, for the subgraph's file. */
+  nodes: Record<string, unknown>[];
+  edges: Record<string, unknown>[];
+  /** A cited node's name in the report: its label in the view ("Type: label"), as the React panel names one on its canvas. */
+  labels: Map<string, string>;
+}
+
+/** The chosen view opened (`CaseViewOpened`) as the export's selection: every node, then every link, in the order sent; `undefined`
+ * when the body is not the route's. A node is labelled "Type: label", a link "TYPE edge", as the React panel labels them. */
+export function selectionOf(body: unknown): Selection | undefined {
+  if (!isObject(body) || !Array.isArray(body["nodes"]) || !Array.isArray(body["edges"])) return undefined;
+  const items: ExportItem[] = [];
+  const labels = new Map<string, string>();
+  for (const raw of body["nodes"] as unknown[]) {
+    const node = readNode(raw);
+    if (node === undefined) return undefined;
+    const label = `${node.type}: ${itemLabel(node)}`;
+    labels.set(node.id, label);
+    items.push({ id: node.id, kind: "node", handling: (raw as Record<string, unknown>)["handling"], label });
+  }
+  for (const raw of body["edges"] as unknown[]) {
+    const edge = readEdge(raw);
+    if (edge === undefined) return undefined;
+    items.push({ id: edge.id, kind: "edge", handling: (raw as Record<string, unknown>)["handling"], label: `${edge.type} edge` });
+  }
+  return { items, nodes: body["nodes"] as Record<string, unknown>[], edges: body["edges"] as Record<string, unknown>[], labels };
+}
+
+/** The resolution threshold (`ThresholdResponse`); `undefined` when the body is not the route's. */
+export function thresholdOf(body: unknown): number | undefined {
+  return isObject(body) && isNumber(body["threshold"]) ? (body["threshold"] as number) : undefined;
+}
+
+/** The export's call, as the React panel builds it: the kind, the selection, every judgement the page was sent for the report (none for
+ * the subgraph), the threshold, and the override's two fields only from the override's form. */
+export function exportBodyOf(typed: Typed, selection: Selection, judgementIds: string[], threshold: number): Record<string, unknown> {
+  const kind = typed.text["kind"] as ExportKind;
+  return {
+    artefact_kind: kind,
+    items: selection.items,
+    judgement_ids: kind === "report" ? judgementIds : [],
+    resolution_threshold: threshold,
+    ...(typed.override ? { justification: typed.text["justification"], originator_reference: typed.text["originator_reference"] } : {}),
+  };
+}
+
+export interface Blocked {
+  intro: string;
+  items: string[];
+  /** Every blocked item asks the originator's sign-off: the override may be offered. */
+  overridable: boolean;
+}
+
+const REASONS = ["access_denied", "consult_originator", "citation_unverifiable"] as const;
+
+/** A blocked export (`export_blocked` or `override_required`, a 422) as the page says it, in the React panel's words; `undefined` for
+ * any other 422. Every item the route named is said, in its order. */
+export function blockedOf(body: unknown): Blocked | undefined {
+  if (!isObject(body)) return undefined;
+  const error = body["error"];
+  const blocked = body["blocked"];
+  if ((error !== "export_blocked" && error !== "override_required") || !Array.isArray(blocked)) return undefined;
+  const items: string[] = [];
+  for (const item of blocked as unknown[]) {
+    if (!isObject(item) || !isText(item["label"]) || !REASONS.some((r) => r === item["reason"])) return undefined;
+    items.push(ASSESSMENT_WORDS.blockedItem(item["label"] as string, ASSESSMENT_WORDS.reasons[item["reason"] as (typeof REASONS)[number]]));
+  }
+  const overridable = error === "override_required";
+  return { intro: overridable ? ASSESSMENT_WORDS.blockedSoft : ASSESSMENT_WORDS.blockedHard, items, overridable };
+}
+
+/** What the export's `200` must hold for the file to be made: its mark (with its case and its moment) and its manifest. */
+export function resultOf(body: unknown): { mark: Record<string, unknown> & { investigation_id: string; exported_at: string }; manifest: Record<string, unknown> } | undefined {
+  if (!isObject(body) || !isObject(body["mark"]) || !isObject(body["manifest"])) return undefined;
+  const mark = body["mark"];
+  const manifest = body["manifest"];
+  if (mark["osprey_mark"] !== "OspreyFlow" || !isText(mark["investigation_id"]) || !isTime(mark["exported_at"]) || !isText(mark["handling_level"])) return undefined;
+  if (manifest["policy"] !== "disclose" && manifest["policy"] !== "omit") return undefined;
+  return { mark: mark as Record<string, unknown> & { investigation_id: string; exported_at: string }, manifest };
+}
+
+/** The case's name for the report's title, from `GET /v1/investigations` (the React panel reads the same list); `undefined` when the
+ * list does not hold the case, as the panel falls back to the case's id. */
+export function caseEntryOf(caseId: string, body: unknown): { name: string; created_at: string } | undefined {
+  if (!Array.isArray(body)) return undefined;
+  const found = (body as unknown[]).find((row) => isObject(row) && row["id"] === caseId);
+  return isObject(found) && isText(found["name"]) && isTime(found["created_at"]) ? { name: found["name"] as string, created_at: found["created_at"] as string } : undefined;
 }
 
 // ---------------------------------------------------------------------------------------------------- the addresses

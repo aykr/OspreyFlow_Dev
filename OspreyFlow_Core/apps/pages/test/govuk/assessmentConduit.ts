@@ -34,6 +34,21 @@
  *  - a view the reader may not see (another's private view, one of another case, none) is 404 `{"error": "view_not_found"}`.
  * A save that passes is kept in the fixture's world (so the next read shows it) and answered 201 with the saved model, as the route
  * answers. A test can make any route fail (`fail`), and give the yardstick another order (`yardstick`).
+ *
+ * **The export (slice AE2)**, as `submit_export_route` and `services/api/export.py` decide it: `POST …/export` needs `export` (403
+ * `right_required`), then the case's Editor gate (404, or the gate's 403 for a Viewer), then FastAPI's body check (`ExportRequest`:
+ * `artefact_kind` one of three, `items` each `{id, kind, handling, label}`, `resolution_threshold` a number), then the override's own
+ * right (`refuse_override_without_the_right`: a justification or an originator reference sent without `export_override` is 403
+ * `right_required` naming it), then an export with no items is the route's 500 (`submit_export`'s `ValueError`), then the gate: a node
+ * is judged by its own handling **read afresh** (one the reader may no longer see, `gateHides`, is `access_denied`; a superseded one by
+ * its successor), a link by the handling **as submitted** (above the reader's clearance: `access_denied`); a `consult` item (by its
+ * handling code `H3`, the scheme's originator-consult code here) is `consult_originator`; each of `judgement_ids` the exporter may not
+ * see is `citation_unverifiable` (an id of none is 404 `judgement_not_found`). Any access-denied or unverifiable item is 422
+ * `export_blocked` naming every blocked item; consult items alone, without both override fields, are 422 `override_required`. Only
+ * then is one ledger entry written (`ledger`, counted) and the `ExportResult` answered: the `mark` with the exporter's own highest
+ * classification, and the `manifest` from **the reader's working set** (whether the case holds anything they may not see), never from
+ * the selection (the owner's E-2). `GET …/resolution/threshold` (`investigate`, any level) and `GET /v1/investigations` (the reader's
+ * cases, for the report's title) are modelled for it.
  */
 import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
@@ -127,7 +142,7 @@ export function assessmentWorld(): World {
     case_id: "c-supply",
     unit: "unit-supply",
     readers: {
-      senior: { id: "acct-senior", unit: "unit-supply", clearance: "SECRET", rights: ["investigate", "record_assessment", "export"], level: "editor", name: "Sam Carter" },
+      senior: { id: "acct-senior", unit: "unit-supply", clearance: "SECRET", rights: ["investigate", "record_assessment", "export", "export_override"], level: "editor", name: "Sam Carter" },
       junior: { id: "acct-junior", unit: "unit-supply", clearance: "OFFICIAL", rights: ["investigate", "record_assessment", "export"], level: "editor", name: "Jo Patel" },
       viewer: { id: "acct-viewer", unit: "unit-supply", clearance: "SECRET", rights: ["investigate", "record_assessment", "export"], level: "viewer", name: "Vic Ahmed" },
       reader: { id: "acct-reader", unit: "unit-supply", clearance: "SECRET", rights: ["investigate"], level: "editor", name: "Ray Lowe" },
@@ -179,7 +194,29 @@ export function assessmentWorld(): World {
   };
 }
 
-export type RouteKey = "rights" | "yardstick" | "judgements" | "gaps" | "assumptions" | "views" | "view" | "saveJudgement" | "saveGap" | "saveAssumption";
+export type RouteKey =
+  | "rights"
+  | "yardstick"
+  | "judgements"
+  | "gaps"
+  | "assumptions"
+  | "views"
+  | "view"
+  | "saveJudgement"
+  | "saveGap"
+  | "saveAssumption"
+  | "cases"
+  | "threshold"
+  | "export";
+
+/** One entry of the export ledger, as `submit_export` writes it (the fields a test compares). */
+export interface LedgerEntry {
+  principal_id: string;
+  artefact_kind: string;
+  item_count: number;
+  justification_given: boolean;
+  originator_reference_given: boolean;
+}
 
 export interface Call {
   method: string;
@@ -195,12 +232,17 @@ export interface AssessmentConduitOptions {
   world?: World;
   /** A route answered so, or not at all, in place of the world's answer (after the bearer is known). */
   fail?: Partial<Record<RouteKey, { status: number; body: unknown } | "no-answer">>;
+  /** Nodes whose handling asks the originator's sign-off (handling code `H3`): the export's `consult_originator`. */
+  consult?: string[];
+  /** Nodes the reader may no longer see by the time of the export (the gate's fresh read): `access_denied`. */
+  gateHides?: string[];
 }
 
 export interface AssessmentConduit {
   url: string;
   calls: Call[];
   world: World;
+  ledger: LedgerEntry[];
   stop(): Promise<void>;
 }
 
@@ -214,7 +256,14 @@ const clears = (reader: Reader, marking: Marking): boolean => MARKINGS.indexOf(m
 export async function assessmentConduit(options: AssessmentConduitOptions): Promise<AssessmentConduit> {
   const world = options.world ?? assessmentWorld();
   const calls: Call[] = [];
+  const ledger: LedgerEntry[] = [];
   let made = 0;
+  const consult = new Set(options.consult ?? []);
+  /** A node as the view route sends it, its handling code the scheme's consult code when it needs the originator's sign-off. */
+  const wireNode = (n: WorldNode, reader: Reader): Record<string, unknown> => {
+    const sent = nodeOf(n, world.case_id, world.unit, reader.id);
+    return consult.has(n.id) ? { ...sent, handling: { ...(sent["handling"] as object), handling_code: "H3" } } : sent;
+  };
 
   /** `get_node` as the reader: there, not superseded, and within their clearance. */
   const visible = (reader: Reader, id: string): boolean => {
@@ -308,10 +357,14 @@ export async function assessmentConduit(options: AssessmentConduitOptions): Prom
     let caseId: string | undefined;
     if (path === "/v1/me/rights") route = method === "GET" ? "rights" : undefined;
     else if (path === "/v1/yardstick") route = method === "GET" ? "yardstick" : undefined;
+    else if (path === "/v1/investigations") route = method === "GET" ? "cases" : undefined;
+    const threshold = /^\/v1\/investigations\/([^/]+)\/resolution\/threshold$/.exec(path);
+    const exporting = /^\/v1\/investigations\/([^/]+)\/export$/.exec(path);
     const listed = /^\/v1\/investigations\/([^/]+)\/(judgements|gaps|assumptions)$/.exec(path);
     const views = /^\/v1\/investigations\/([^/]+)\/views$/.exec(path);
     const oneView = /^\/v1\/investigations\/([^/]+)\/views\/([^/]+)$/.exec(path);
-    const known = path === "/v1/me/rights" || path === "/v1/yardstick" || listed !== null || views !== null || oneView !== null;
+    const known =
+      path === "/v1/me/rights" || path === "/v1/yardstick" || path === "/v1/investigations" || listed !== null || views !== null || oneView !== null || threshold !== null || exporting !== null;
     if (!known) {
       if (/^\/v1\/investigations(\/.*)?$/.test(path)) return send(500, { detail: "the fixture Conduit does not model this route" });
       return send(404, { detail: "Not Found" });
@@ -326,6 +379,13 @@ export async function assessmentConduit(options: AssessmentConduitOptions): Prom
       route = method === "GET" ? "views" : undefined;
       // Saving a view is the case page's, not modelled here.
       if (method === "POST") return send(500, { detail: "the fixture Conduit does not model saving a view" });
+    } else if (threshold) {
+      caseId = threshold[1];
+      route = method === "GET" ? "threshold" : undefined;
+      if (method === "PUT") return send(500, { detail: "the fixture Conduit does not model setting the threshold" });
+    } else if (exporting) {
+      caseId = exporting[1];
+      route = method === "POST" ? "export" : undefined;
     } else if (oneView) {
       caseId = oneView[1];
       viewId = oneView[2];
@@ -347,13 +407,24 @@ export async function assessmentConduit(options: AssessmentConduitOptions): Prom
 
     if (route === "rights") return send(200, { rights: reader.rights });
     if (route === "yardstick") return send(200, world.yardstick);
+    if (route === "cases") {
+      const listed = reader.unit === world.unit && reader.level !== null;
+      return send(200, listed ? [{ id: world.case_id, name: "Northgate supply", level: reader.level, created_at: AT, created_by: "acct-senior", domains: [], tab_hidden: false, datasets: [], dataset_ids: [] }] : []);
+    }
 
     // The route's right, before the case's gate.
-    const needs = route === "judgements" || route === "gaps" || route === "assumptions" ? "investigate" : route.startsWith("save") ? "record_assessment" : undefined;
+    const needs =
+      route === "judgements" || route === "gaps" || route === "assumptions" || route === "threshold"
+        ? "investigate"
+        : route.startsWith("save")
+          ? "record_assessment"
+          : route === "export"
+            ? "export"
+            : undefined;
     if (needs !== undefined && !reader.rights.includes(needs)) return send(403, { detail: { error: "right_required", right: needs } });
     // The case's gate: no such case, another unit and no level are one 404.
     if (caseId !== world.case_id || reader.unit !== world.unit || reader.level === null) return send(404, { error: "investigation_not_found" });
-    if (route.startsWith("save") && reader.level !== "editor") return send(403, { detail: EDITOR_NEEDED });
+    if ((route.startsWith("save") || route === "export") && reader.level !== "editor") return send(403, { detail: EDITOR_NEEDED });
 
     switch (route) {
       case "judgements":
@@ -377,16 +448,103 @@ export async function assessmentConduit(options: AssessmentConduitOptions): Prom
         const edges = world.links.filter((l) => v.links.includes(l.id) && clears(reader, l.marking) && ids.has(l.source) && ids.has(l.target));
         return send(200, {
           view: wireView(reader, v),
-          nodes: nodes.map((n) => nodeOf(n, world.case_id, world.unit, reader.id)),
+          nodes: nodes.map((n) => wireNode(n, reader)),
           edges: edges.map((l) => edgeOf(l, world.case_id, world.unit, reader.id)),
           layout: {},
           missing: 0,
           annotations: [],
         });
       }
+      case "threshold":
+        return send(200, { threshold: 0.75 });
+      case "export":
+        return exportOf(reader, body, send);
       default:
         return save(route, reader, body, send);
     }
+  };
+
+  /** The export, as the route reads the body and `submit_export` judges it (see the header). */
+  const exportOf = (reader: Reader, body: unknown, send: (status: number, sent: unknown) => void): void => {
+    const record = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : undefined;
+    const problems: Record<string, unknown>[] = [];
+    if (record === undefined) return send(422, { detail: [{ type: "model_attributes_type", loc: ["body"], msg: "Input should be a valid dictionary", input: body }] });
+    if (!["chart", "subgraph", "report"].includes(record["artefact_kind"] as string)) problems.push({ type: "literal_error", loc: ["body", "artefact_kind"], msg: "Input should be 'chart', 'subgraph' or 'report'" });
+    const items = record["items"];
+    const isItem = (item: unknown): boolean => {
+      if (typeof item !== "object" || item === null) return false;
+      const { id, kind, handling, label } = item as Record<string, unknown>;
+      const h = handling as Record<string, unknown> | undefined;
+      return typeof id === "string" && (kind === "node" || kind === "edge") && typeof h === "object" && h !== null && typeof h["classification"] === "string" && typeof h["handling_code"] === "string" && (label === undefined || typeof label === "string");
+    };
+    if (!Array.isArray(items) || !items.every(isItem)) problems.push({ type: "list_type", loc: ["body", "items"], msg: "Input should be a valid list of export items" });
+    const ids = record["judgement_ids"] ?? [];
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) problems.push({ type: "list_type", loc: ["body", "judgement_ids"], msg: "Input should be a valid list" });
+    if (typeof record["resolution_threshold"] !== "number") problems.push({ type: "missing", loc: ["body", "resolution_threshold"], msg: "Field required" });
+    for (const field of ["justification", "originator_reference"]) {
+      const value = record[field];
+      if (value !== undefined && value !== null && typeof value !== "string") problems.push({ type: "string_type", loc: ["body", field], msg: "Input should be a valid string" });
+    }
+    if (problems.length > 0) return send(422, { detail: problems });
+    const justification = record["justification"] as string | null | undefined;
+    const reference = record["originator_reference"] as string | null | undefined;
+    // SE4b: an override attempt asks `export_override`, before the gate, the ledger and the audit.
+    if ((justification || reference) && !reader.rights.includes("export_override")) {
+      return send(403, { detail: { error: "right_required", right: "export_override", message: "Exporting past a block needs the right to override an export. Ask someone who holds it." } });
+    }
+    const chosen = items as { id: string; kind: "node" | "edge"; handling: Record<string, unknown>; label?: string }[];
+    if (chosen.length === 0) return send(500, { detail: "Internal Server Error" });
+    const blocked: { id: string; kind: string; label: string; reason: string }[] = [];
+    const handlings: string[] = [];
+    let retracted = false;
+    for (const item of chosen) {
+      const label = item.label || item.id;
+      if (item.kind === "node") {
+        let node = world.nodes.find((n) => n.id === item.id);
+        if (node !== undefined && (node.superseded_by !== undefined || !visible(reader, node.id))) {
+          const next = successor(reader, node.id);
+          if (next !== undefined) retracted = true;
+          node = next === undefined ? undefined : world.nodes.find((n) => n.id === next);
+        }
+        if (node === undefined || (options.gateHides ?? []).includes(item.id)) {
+          blocked.push({ id: item.id, kind: "node", label, reason: "access_denied" });
+          continue;
+        }
+        handlings.push(node.marking);
+        if (consult.has(node.id)) blocked.push({ id: item.id, kind: "node", label, reason: "consult_originator" });
+      } else {
+        const marking = item.handling["classification"] as Marking;
+        if (!(MARKINGS as readonly string[]).includes(marking) || !clears(reader, marking)) {
+          blocked.push({ id: item.id, kind: "edge", label, reason: "access_denied" });
+          continue;
+        }
+        handlings.push(marking);
+        if (item.handling["handling_code"] === "H3") blocked.push({ id: item.id, kind: "edge", label, reason: "consult_originator" });
+      }
+    }
+    for (const id of ids as string[]) {
+      const judgement = world.judgements.find((j) => j.id === id);
+      if (judgement === undefined) return send(404, { error: "judgement_not_found" });
+      if (!judgementVisible(reader, judgement)) blocked.push({ id, kind: "judgement", label: judgement.statement.slice(0, 80), reason: "citation_unverifiable" });
+    }
+    const hard = blocked.filter((b) => b.reason !== "consult_originator");
+    const soft = blocked.filter((b) => b.reason === "consult_originator");
+    if (hard.length > 0) {
+      const all = [...hard, ...soft];
+      return send(422, { error: "export_blocked", detail: `export blocked: ${all.map((b) => `${b.label} (${b.reason})`).join(", ")}`, blocked: all });
+    }
+    if (soft.length > 0 && !(justification && reference)) {
+      return send(422, { error: "override_required", detail: "a justification and an originator reference are both required to export past this block", blocked: soft });
+    }
+    ledger.push({ principal_id: reader.id, artefact_kind: record["artefact_kind"] as string, item_count: chosen.length, justification_given: Boolean(justification), originator_reference_given: Boolean(reference) });
+    const level = handlings.reduce((top, m) => (MARKINGS.indexOf(m as Marking) > MARKINGS.indexOf(top as Marking) ? m : top), "OFFICIAL");
+    // The working set's own withheld flag (E-2): whether the case holds anything this reader may not see, whatever the selection.
+    const withheld = world.nodes.some((n) => n.superseded_by === undefined && !clears(reader, n.marking));
+    send(200, {
+      mark: { osprey_mark: "OspreyFlow", investigation_id: world.case_id, exported_at: `2026-11-29T10:00:0${ledger.length}.000000Z`, resolution_threshold: record["resolution_threshold"], handling_level: level, rests_on_retracted_evidence: retracted },
+      manifest: { policy: "disclose", withheld },
+      ledger_entry_id: `ledger-${ledger.length}`,
+    });
   };
 
   /** A save, as FastAPI reads the body and then as the route checks it. */
@@ -464,6 +622,7 @@ export async function assessmentConduit(options: AssessmentConduitOptions): Prom
     url: `http://127.0.0.1:${port}`,
     calls,
     world,
+    ledger,
     stop: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }
