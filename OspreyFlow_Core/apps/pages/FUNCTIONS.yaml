@@ -149,8 +149,8 @@ functions:
     name: "Studio: Runs (grid, revert)"
     where: "apps/workspace/src/ingest/runs/RunsTab.tsx, runsGrid.ts"
     slice: "IS5d"
-    scenario: "B13, RN1, RN2, RN3, RN4, RN5, RN6, RN7, RN8, RN9, RN10, RN11"
-    route: ""
+    scenario: "B13, RN1, RN2, RN3, RN4, RN5, RN6, RN7, RN8, RN9, RN10, RN11, RN12, RN13, RN14, RN15, RN16, RN17"
+    route: "/studio/runs"
     status: "planned"
   - id: studio-runs-promotions
     name: "Studio: Runs, analyst promotions"

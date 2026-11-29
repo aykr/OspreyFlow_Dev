@@ -1,4 +1,5 @@
-"""Scenario RN: the Runs place as a page of the GOV.UK tree, each deployed pipeline's runs by day as a table (slice IS5d1; ADR-152
+"""Scenario RN: the Runs place as a page of the GOV.UK tree, each deployed pipeline's runs by day as a table (slice IS5d1), and a
+load's revert command shown to whoever may revert one (slice IS5d2; ADR-152
 decision 12, "each rebuilt screen's acceptance scenario is written first, run against today's React screen, then the page is built
 to pass it").
 
@@ -10,7 +11,7 @@ that proves it, by id; every row runs on the GOV.UK tree. This file holds them i
 * a row whose words are not in the file it cites                  -> `test_cited_words_that_are_not_in_the_source_are_caught`
 * a row on another tree                                            -> `test_a_row_on_another_tree_is_caught`
 * the section anywhere but directly after Scenario PB              -> `test_the_section_moved_to_the_end_is_caught`
-* the FUNCTIONS row without RN's ids, or with a route before IS5d2 -> `test_the_function_row_without_the_ids_or_with_a_route_is_caught`
+* the FUNCTIONS row without RN's ids, or without its route (IS5d2) -> `test_the_function_row_without_the_ids_or_the_route_is_caught`
 * the page's own path not in the route list once                   -> `test_the_page_s_own_route_is_listed_once`
 * the module not the Runs place, or on the Default tree            -> `test_the_module_not_the_runs_place_or_on_the_default_tree_is_caught`
 * the page's words saying "recipe" or "publish"                    -> `test_a_forbidden_word_in_the_page_is_caught`
@@ -19,7 +20,7 @@ that proves it, by id; every row runs on the GOV.UK tree. This file holds them i
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path: `spec/08`, and under
 `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `apps/pages/server/pageList.ts`,
 `apps/pages/server/runs.ts`, `apps/pages/server/views/runsWords.ts`, `apps/pages/tree-govuk/studio/runs.njk`, the page's three
-tests, the walk, and the files a row cites.
+tests and the revert's, the walk, and the files a row cites.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,
 which finds nothing in them.
@@ -46,6 +47,7 @@ WORDS = PAGES / "server" / "views" / "runsWords.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "runs.njk"
 PAGE_TESTS = {
     "govuk/studio-runs.test.ts": PAGES / "test" / "govuk" / "studio-runs.test.ts",
+    "govuk/studio-runs-revert.test.ts": PAGES / "test" / "govuk" / "studio-runs-revert.test.ts",
     "govuk/keyboard/studio-runs.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "studio-runs.spec.ts",
     "govuk/scripts-off/studio-runs.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "studio-runs.spec.ts",
 }
@@ -54,7 +56,7 @@ WALK = PAGES / "test" / "govuk" / "studioRunsWalk.ts"
 SECTION = "## Scenario RN"
 AFTER = "Scenario PB"
 ROW = "studio-runs"
-#: The page's own path. It is not yet the row's route: a load's revert (IS5d2) closes the row and writes it.
+#: The page's own path, and since a load's revert (IS5d2) closed the row, the row's route.
 PATH = "/studio/runs"
 ID = re.compile(r"^RN\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(RN\d+)\b""")
@@ -72,6 +74,13 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the place": ("RN9",),
     "keyboard (rule 13)": ("RN10",),
     "scripts off": ("RN11",),
+    # Slice IS5d2: a load's revert.
+    "the command shown to whoever holds revert_loads": ("RN12",),
+    "anyone else: the reason, no command and no load id": ("RN13",),
+    "revertCommand held to React's": ("RN14",),
+    "a run with no load": ("RN15",),
+    "the rights unknown: no command (rule 4)": ("RN16",),
+    "the row's route, listed once": ("RN17",),
 }
 FORBIDDEN = re.compile(r"\brecipe|\bpublish|target\s+model", re.IGNORECASE)
 
@@ -203,8 +212,8 @@ def problems(data: dict[str, Any]) -> list[str]:
         missing = sorted(set(rows) - have)
         if missing:
             found.append(f"FUNCTIONS row {ROW} does not name {missing}")
-        if row["route"] != "":
-            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, which waits for IS5d2")
+        if row["route"] != PATH:
+            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, not {PATH!r}")
     found += route_problems(data)
     module = data["module"]
     for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'methods: ["GET"]', 'trees: ["govuk"]', 'place: { area: "studio", id: "runs" }'):
@@ -305,14 +314,14 @@ def test_the_section_moved_to_the_end_is_caught() -> None:
     assert any("Scenario RN follows" in p for p in problems(data))
 
 
-def test_the_function_row_without_the_ids_or_with_a_route_is_caught() -> None:
+def test_the_function_row_without_the_ids_or_the_route_is_caught() -> None:
     data = planted()
     for row in data["functions"]:
         if row["id"] == ROW:
-            row["route"] = PATH
+            row["route"] = ""
             row["scenario"] = "B13"
     found = problems(data)
-    assert any(f"{ROW} has the route '{PATH}'" in p for p in found)
+    assert any(f"{ROW} has the route ''" in p for p in found)
     assert any(f"{ROW} does not name ['RN1', 'RN10'" in p for p in found)
 
 
