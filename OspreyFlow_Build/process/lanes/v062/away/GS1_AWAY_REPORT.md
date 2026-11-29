@@ -161,3 +161,8 @@ merged into main.
   checks the real link to `/studio/model`, and its test-only Model page stays as a second case (the link follows whichever
   page is Model; its title still says "in place of GS1's", stale wording only); no folder walk, no fixed port; MS rows edited in place.
 - **Still open:** nothing new. X6 (make-live, versions, revert) stays out of scope, as the report says.
+- **Finding 2, my own, fixed in `fff19eeaa`.** Finding 1's fix moved *Open a draft* out of the scripts-off spec into the shared walk,
+  and `test_model_step_scenario.py::test_the_govuk_walks_press_every_step` still looked for it in the spec. I had not run
+  the pytest pins again after finding 1; IS2d's catch-up run caught it (1 failed of 907). The pin now requires
+  `"button: Open a draft"` in `studioModelWalk.ts` beside Save and Discard. `test_model_step_scenario.py`: **48 passed**;
+  red with the walk's name for the button changed (1 failed, 47 passed); restored.
