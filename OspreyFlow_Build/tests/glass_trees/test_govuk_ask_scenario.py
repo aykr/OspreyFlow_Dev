@@ -68,6 +68,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from services.api import app as conduit
+from services.api.case_views import InMemoryCaseViewStore, StoredCaseView
 from services.api.investigations import (
     AccessLevel,
     InsufficientAccessError,
@@ -137,8 +138,12 @@ FIRST_ASKING_ROW = 19
 REVIEW_TEST_NAME = "ask-review.test.ts"
 REVIEW_TEST = PAGES / "test" / "govuk" / REVIEW_TEST_NAME
 FIRST_REVIEW_ROW = 34
+#: GA1d's page test: a saved view's conversation (AC46 on) names it.
+VIEW_TEST_NAME = "ask-view.test.ts"
+VIEW_TEST = PAGES / "test" / "govuk" / VIEW_TEST_NAME
+FIRST_VIEW_ROW = 46
 PATH = "/cases/ask"
-EXPECTED_IDS = [f"AC{n}" for n in range(1, 46)]
+EXPECTED_IDS = [f"AC{n}" for n in range(1, 58)]
 ROW = "ask-chat"
 ROW_NAME = "Ask & Chat"
 ROW_WHERE = "apps/workspace/src/questions/ (also uses apps/workspace/src/models/engines.tsx, counted under Admin)"
@@ -156,9 +161,10 @@ MODELS = {
 #: GA1b: each request model a post is a body of, and each model of the will-read's answer, read as pydantic has them.
 SENT_MODELS = {"AskRequest": AskRequest, "WillReadRequest": WillReadRequest}
 WILL_MODELS = {"WillRead": WillRead, "UnusableEngine": UnusableEngine}
-#: What a post sends, and what it leaves out: the selection, the timeline window, a choice of engine and a view.
-SENT_FIELDS = ["question", "read_from"]
-LEFT_OUT_OF_A_POST = ["engine", "selected_link_ids", "selected_node_ids", "view_id", "window"]
+#: What a post sends, and what it leaves out: the selection, the timeline window and a choice of engine. A view's id is sent in a
+#: saved view's conversation alone (slice GA1d), and never on the case's own page.
+SENT_FIELDS = ["question", "read_from", "view_id"]
+LEFT_OUT_OF_A_POST = ["engine", "selected_link_ids", "selected_node_ids", "window"]
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
@@ -209,6 +215,19 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the candidate's id only in a hidden field": ("AC43",),
     "keyboard and scripts off with the review forms": ("AC44",),
     "the fixture refuses a review as the routes do": ("AC45",),
+    # GA1d: a saved view's own conversation.
+    "the view's conversation alone, never the case's": ("AC46",),
+    "the view's name as the heading, and what it reads": ("AC47",),
+    "an ask in the view sends its id": ("AC48",),
+    "a review in the view sends its id": ("AC49",),
+    "a view the reader may not see: one 404": ("AC50",),
+    "a view deleted meanwhile: the same 404": ("AC51",),
+    "a private view said in the workspace's words": ("AC52",),
+    "one render, four reads": ("AC53",),
+    "Ask about this view on each row of the views": ("AC54",),
+    "the view's id in no words": ("AC55",),
+    "keyboard and scripts off in a view": ("AC56",),
+    "the fixture refuses with a view as the routes do": ("AC57",),
 }
 
 
@@ -350,28 +369,44 @@ class _Names:
         return {i: self.names[i] for i in ids if i in self.names}
 
 
+def view_store(data: dict[str, Any]) -> InMemoryCaseViewStore:
+    """The case's saved views (slice GA1d) in the real in-memory store, whose `get` is the views' gate: its creator always, anyone
+    else once it is shared, and another case's or none at all alike (`ViewNotFound`)."""
+    store = InMemoryCaseViewStore()
+    for spec in data.get("saved_views", []):
+        view = StoredCaseView.model_validate(spec)
+        store.views[view.id] = view
+    return store
+
+
 def route_answer(
-    data: dict[str, Any], service: QuestionsService, key: str, case: str | None = None
+    data: dict[str, Any],
+    service: QuestionsService,
+    key: str,
+    case: str | None = None,
+    view: str | None = None,
 ) -> tuple[int, Any]:
-    """What the real app answers the reader `key` for the case's conversation: the route's right, its case gate, its filter
-    and its serialisation."""
+    """What the real app answers the reader `key` for the case's conversation, or with `view` that saved view's (slice GA1d): the
+    route's right, its case gate, the view store's gate, its filter and its serialisation."""
     who = data["readers"][key]
     principal = Principal(
         id=who["id"], clearance=who["clearance"], org_unit=who["unit"], roles=who["roles"]
     )
+    views = view_store(data)
     overrides: dict[Callable[..., Any], Callable[[], Any]] = {
         conduit.get_principal: lambda: principal,
         conduit.get_investigations: lambda: _Investigations(data, who["level"], data["unit"]),
         conduit.get_audit: lambda: _Audit(),
         conduit.get_questions: lambda: service,
         conduit.get_principal_names: lambda: _Names(data["names"]),
-        conduit.get_case_views: lambda: None,
+        conduit.get_case_views: lambda: views,
     }
     before = dict(conduit.app.dependency_overrides)
     conduit.app.dependency_overrides.update(overrides)
     try:
         response = TestClient(conduit.app, raise_server_exceptions=False).get(
-            f"/v1/investigations/{case or data['case_id']}/questions"
+            f"/v1/investigations/{case or data['case_id']}/questions",
+            params={} if view is None else {"view_id": view},
         )
     finally:
         conduit.app.dependency_overrides.clear()
@@ -501,6 +536,7 @@ def inputs() -> dict[str, Any]:
         "page_test": read_if_there(PAGE_TEST),
         "post_test": read_if_there(POST_TEST),
         "review_test": read_if_there(REVIEW_TEST),
+        "view_test": read_if_there(VIEW_TEST),
         "page_module": read_if_there(PAGE_MODULE),
         "page_list": read_if_there(PAGE_LIST),
         "words": read_if_there(WORDS),
@@ -554,7 +590,12 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
         number = int(row_id[2:] or 0)
-        named = REVIEW_TEST_NAME if number >= FIRST_REVIEW_ROW else POST_TEST_NAME if number >= FIRST_ASKING_ROW else PAGE_TEST_NAME
+        named = (
+            VIEW_TEST_NAME if number >= FIRST_VIEW_ROW
+            else REVIEW_TEST_NAME if number >= FIRST_REVIEW_ROW
+            else POST_TEST_NAME if number >= FIRST_ASKING_ROW
+            else PAGE_TEST_NAME
+        )  # fmt: skip
         if not re.search(rf"`{re.escape(named)}`", page_test):
             found.append(f"{row_id} names no page test (it should name {named})")
     if list(rows) != EXPECTED_IDS:
@@ -563,7 +604,12 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    named_in_tests = set(TITLE.findall(data["page_test"])) | set(TITLE.findall(data["post_test"])) | set(TITLE.findall(data["review_test"]))
+    named_in_tests = (
+        set(TITLE.findall(data["page_test"]))
+        | set(TITLE.findall(data["post_test"]))
+        | set(TITLE.findall(data["review_test"]))
+        | set(TITLE.findall(data["view_test"]))
+    )
     for row_id in sorted(set(rows) - named_in_tests):
         found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
     for row_id in sorted(named_in_tests - set(rows)):
@@ -606,6 +652,14 @@ PROSE = (
     ("accept says inferred", "Accept as inferred: it is added to the case marked as the model's, until a person confirms it"),
     ("reject says nothing is added", "Reject: nothing is added"),
     ("reviewed meanwhile", "Someone has already reviewed this proposal"),
+    # GA1d: a saved view's own conversation.
+    ("what a view's conversation is", "**A saved view's conversation.**"),
+    ("who may see a view's conversation", "**Who may see it in a view.**"),
+    ("the view's address", "`/cases/ask?case=<id>&view=<id>`"),
+    ("the view's line", "the model reads only this view's documents"),
+    ("the private view in the workspace's words", "private to you until you share it"),
+    ("the conversations kept apart", "never the case's, and the case's page never the view's"),
+    ("one 404 for a view", "the same 404 page as a path nothing serves"),
 )
 
 
@@ -733,11 +787,14 @@ def sent_census_problems(data: dict[str, Any]) -> list[str]:
         if sorted(posted) != SENT_FIELDS:
             found.append(f"the page sends {posted} of {model}, not {SENT_FIELDS}")
         if sorted(left) != LEFT_OUT_OF_A_POST:
-            found.append(f"the page leaves out {left} of {model}, not the selection, window, engine and view")
+            found.append(f"the page leaves out {left} of {model}, not the selection, window and engine")
         if sorted(posted + left) != sorted(fields):
             found.append(f"{model}'s fields are {sorted(fields)}, the page names {sorted(posted + left)}")
         if f"`{model}`" not in sentence or any(f"`{field}`" not in sentence for field in left):
             found.append(f"the scenario's sent sentence does not name {model} and what it leaves out of it")
+        # GA1d: what is sent is named too (a view's id, sent in a view alone).
+        if any(f"`{field}`" not in sentence for field in posted):
+            found.append(f"the scenario's sent sentence does not name what the page sends of {model}")
     will = {m.group(1): (names(m.group(2)), names(m.group(3))) for m in CENSUS_LINE.finditer(_block(data["words"], "WILL_CENSUS"))}
     for model, fields in data["will_models"].items():
         if model not in will:
@@ -875,6 +932,8 @@ WORKSPACE_WORDS: tuple[tuple[str, str, str], ...] = (
     ("panel", "Will be answered by {will.engine_label}", "`Will be answered by ${label}${model ? ` (${model})` : \"\"}`"),
     ("panel", '{will.refused ?? "No engine may answer this question."}', 'noEngine: "No engine may answer this question.",'),
     ("panel", "{`${engine.label}: ${engine.reason}`}", "`${label}: ${reason}`"),
+    # GA1d: a private view is said in the workspace's words.
+    ("panel", ", private to you until you share it.", 'privateView: "This view is private to you until you share it.",'),
 )
 
 
@@ -1098,13 +1157,16 @@ def post_answer(
     principal = Principal(
         id=who["id"], clearance=who["clearance"], org_unit=who["unit"], roles=who["roles"]
     )
+    views = view_store(data)
     overrides: dict[Callable[..., Any], Callable[[], Any]] = {
         conduit.get_principal: lambda: principal,
         conduit.get_investigations: lambda: _Investigations(data, who["level"], data["unit"]),
         conduit.get_audit: lambda: _Audit(),
         conduit.get_questions: lambda: _NoModel(),
         conduit.get_principal_names: lambda: _Names(data["names"]),
-        conduit.get_case_views: lambda: _NoModel(),
+        # The real store: a post with a view's id is let past it only for a view the reader may see (slice GA1d); one without
+        # never reaches it.
+        conduit.get_case_views: lambda: views,
         conduit.get_working_set: lambda: _NoModel(),
         conduit.get_search_index: lambda: None,
         conduit.get_search_working_set: lambda: None,
@@ -1247,29 +1309,36 @@ class _Valkey:
 
 
 def review_answer(
-    data: dict[str, Any], key: str, verb: str, candidate: str, case: str | None = None
+    data: dict[str, Any],
+    key: str,
+    verb: str,
+    candidate: str,
+    case: str | None = None,
+    view: str | None = None,
 ) -> tuple[int, Any]:
-    """What the real app answers the reader `key` accepting or rejecting `candidate` in the case's own conversation: the
-    route's right, its case gate and level, the real `QuestionsService` over the world (the candidate, its document, its
-    state), in the real order."""
+    """What the real app answers the reader `key` accepting or rejecting `candidate` in the case's own conversation, or with
+    `view` in that saved view's (slice GA1d): the route's right, its case gate and level, the view store's gate, the real
+    `QuestionsService` over the world (the candidate, kept with a view or none, its document, its state), in the real order."""
     who = data["readers"][key]
     principal = Principal(
         id=who["id"], clearance=who["clearance"], org_unit=who["unit"], roles=who["roles"]
     )
     service = asyncio.run(_service(data))
+    views = view_store(data)
     overrides: dict[Callable[..., Any], Callable[[], Any]] = {
         conduit.get_principal: lambda: principal,
         conduit.get_investigations: lambda: _Investigations(data, who["level"], data["unit"]),
         conduit.get_audit: lambda: _Audit(),
         conduit.get_questions: lambda: service,
-        conduit.get_case_views: lambda: _NoModel(),
+        conduit.get_case_views: lambda: views,
         conduit.get_valkey: lambda: _Valkey(),
     }
     before = dict(conduit.app.dependency_overrides)
     conduit.app.dependency_overrides.update(overrides)
     try:
         response = TestClient(conduit.app, raise_server_exceptions=False).post(
-            f"/v1/investigations/{case or data['case_id']}/questions/candidates/{candidate}/{verb}"
+            f"/v1/investigations/{case or data['case_id']}/questions/candidates/{candidate}/{verb}",
+            params={} if view is None else {"view_id": view},
         )
     finally:
         conduit.app.dependency_overrides.clear()
@@ -1417,6 +1486,258 @@ def test_the_ask_fixture_check_fails_for_each_planted_fault() -> None:
     assert engineer_asks != fixture, "the plant's anchor is not in the fixture"
     found = ask_fixture_problems(real, engineer_asks)
     assert any("the fixture gives data_engineer" in message for message in found), found
+
+
+# ---------------------------------------------------------------------------------------------------- a saved view (slice GA1d)
+
+#: The world's saved views, by what each is to the senior reader (an Editor): their own private view, the junior's view shared with
+#: the case, and the junior's own private one, which the senior may not see.
+OWN_VIEW, SHARED_VIEW, HIDDEN_VIEW = "v-berths", "v-crossings", "v-notes"
+GONE_VIEW = "v-gone"
+#: A view's id longer than the routes take (`max_length=64`): the page sends a `view` it is given as it is, and the route refuses it.
+TOO_LONG_VIEW = "v" * 65
+#: Where a refusal's body echoes the view's id as sent, the world file holds this mark in its place.
+VIEW_AS_SENT = "<view as sent>"
+#: Each reader's views whose conversation the real route sends them, and the readers the views' list is held for.
+IN_VIEW = {"senior": (OWN_VIEW, SHARED_VIEW), "junior": (SHARED_VIEW, HIDDEN_VIEW)}
+LISTED = ("senior", "junior", "no-right")
+#: Each refusal of a view's conversation (`GET .../questions?view_id=`), in the route's order: the reader, the case, the view.
+VIEW_READ_REFUSED: dict[str, tuple[str, str | None, str]] = {
+    "no_right": ("no-right", None, HIDDEN_VIEW),
+    "unshared": ("unshared", None, OWN_VIEW),
+    "no_case": ("senior", "c-no-such-case", OWN_VIEW),
+    "hidden": ("senior", None, HIDDEN_VIEW),
+    "gone": ("senior", None, GONE_VIEW),
+    "too_long": ("senior", None, TOO_LONG_VIEW),
+}
+#: Each refusal of the views' list (`GET .../views`, the Viewer's level alone, no right).
+VIEWS_LIST_REFUSED: dict[str, tuple[str, str | None]] = {
+    "unshared": ("unshared", None),
+    "elsewhere": ("elsewhere", None),
+    "no_case": ("senior", "c-no-such-case"),
+}
+ASKED_IN_VIEW = "Which berths does this view hold?"
+#: Each refusal of a post in a view, for both asking routes: the reader, the body. The level before the body, the body before the view.
+ASK_VIEW_REFUSED: dict[str, tuple[str, dict[str, Any]]] = {
+    "unshared": ("unshared", {"question": ASKED_IN_VIEW, "read_from": "case", "view_id": OWN_VIEW}),
+    "viewer_hidden": ("junior", {"question": ASKED_IN_VIEW, "read_from": "case", "view_id": HIDDEN_VIEW}),
+    "hidden_too_long": ("senior", {"question": "x" * 2001, "read_from": "case", "view_id": HIDDEN_VIEW}),
+    "too_long_view": ("senior", {"question": ASKED_IN_VIEW, "read_from": "case", "view_id": TOO_LONG_VIEW}),
+    "hidden": ("senior", {"question": ASKED_IN_VIEW, "read_from": "case", "view_id": HIDDEN_VIEW}),
+    "gone": ("senior", {"question": ASKED_IN_VIEW, "read_from": "case", "view_id": GONE_VIEW}),
+}
+VIEW_CANDIDATE = "cand-view-pending"
+#: Each refusal of a review with a view (or of a view's proposal without one): the reader, the candidate, the view.
+REVIEW_VIEW_REFUSED: dict[str, tuple[str, str, str | None]] = {
+    "unshared": ("unshared", VIEW_CANDIDATE, OWN_VIEW),
+    "viewer_hidden": ("junior", VIEW_CANDIDATE, HIDDEN_VIEW),
+    "too_long_view": ("senior", VIEW_CANDIDATE, TOO_LONG_VIEW),
+    "hidden": ("senior", VIEW_CANDIDATE, HIDDEN_VIEW),
+    "gone": ("senior", VIEW_CANDIDATE, GONE_VIEW),
+    "without_view": ("senior", VIEW_CANDIDATE, None),
+    "other_view": ("senior", VIEW_CANDIDATE, SHARED_VIEW),
+}
+
+
+def views_answer(data: dict[str, Any], key: str, case: str | None = None) -> tuple[int, Any]:
+    """What the real app answers the reader `key` for the case's saved views (`GET .../views`, `list_case_views`): the Viewer's
+    level, the store's own list of what the reader may see, and each view as `CaseView`. The world's views are filtered ones, so
+    nothing of the graph is read (`_NoModel` fails the test if it is)."""
+    who = data["readers"][key]
+    principal = Principal(
+        id=who["id"], clearance=who["clearance"], org_unit=who["unit"], roles=who["roles"]
+    )
+    views = view_store(data)
+    overrides: dict[Callable[..., Any], Callable[[], Any]] = {
+        conduit.get_principal: lambda: principal,
+        conduit.get_investigations: lambda: _Investigations(data, who["level"], data["unit"]),
+        conduit.get_audit: lambda: _Audit(),
+        conduit.get_case_views: lambda: views,
+        conduit.get_graph: lambda: _NoModel(),
+    }
+    before = dict(conduit.app.dependency_overrides)
+    conduit.app.dependency_overrides.update(overrides)
+    try:
+        response = TestClient(conduit.app, raise_server_exceptions=False).get(
+            f"/v1/investigations/{case or data['case_id']}/views"
+        )
+    finally:
+        conduit.app.dependency_overrides.clear()
+        conduit.app.dependency_overrides.update(before)
+    return response.status_code, response.json()
+
+
+def _mark(value: Any, sent: Any, marker: str) -> Any:
+    """A real body with what was sent (`sent`) put back as `marker` wherever it is echoed, as the world file holds it."""
+    if isinstance(value, dict):
+        return {k: _mark(v, sent, marker) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_mark(v, sent, marker) for v in value]
+    return marker if value == sent else value
+
+
+def _marked(value: Any, view: str | None) -> Any:
+    """The too-long view's id echoed in a refusal, as `VIEW_AS_SENT`: only it, since a short id is also a store's key."""
+    return _mark(value, TOO_LONG_VIEW, VIEW_AS_SENT) if view == TOO_LONG_VIEW else value
+
+
+def real_view_answers(data: dict[str, Any]) -> dict[str, Any]:
+    """Everything the real routes answer with a saved view, in the shape the world file holds it: each reader's views' list and
+    its refusals; each view's conversation and its refusals; each refusal of a post and of a review in a view; and a reject in a
+    view done. A body that echoes the too-long view's id holds `VIEW_AS_SENT` in its place."""
+    service = asyncio.run(_service(data))
+    out: dict[str, Any] = {"views_sent": {}, "views_refusals": {}, "sent_in_view": {}, "view_refusals": {}}
+    for key in LISTED:
+        status, body = views_answer(data, key)
+        assert status == 200, (key, status, body)
+        out["views_sent"][key] = body
+    for name, (key, case) in VIEWS_LIST_REFUSED.items():
+        status, body = views_answer(data, key, case)
+        out["views_refusals"][name] = {"status": status, "body": body}
+    for key, views in IN_VIEW.items():
+        out["sent_in_view"][key] = {}
+        for view in views:
+            status, body = route_answer(data, service, key, view=view)
+            assert status == 200, (key, view, status, body)
+            out["sent_in_view"][key][view] = body
+    for name, (key, case, view) in VIEW_READ_REFUSED.items():
+        status, body = route_answer(data, service, key, case, view=view)
+        out["view_refusals"][name] = {"status": status, "body": _marked(body, view)}
+    out["ask_view_refusals"] = {}
+    for route, path in ASK_ROUTES.items():
+        out["ask_view_refusals"][route] = {}
+        for name, (key, body) in ASK_VIEW_REFUSED.items():
+            status, said = post_answer(data, key, path, body)
+            # The question too long is echoed as GA1b's refusals hold it: `AS_SENT`.
+            said = _marked(_mark(said, body["question"], AS_SENT) if len(body["question"]) > 2000 else said, body["view_id"])
+            out["ask_view_refusals"][route][name] = {"status": status, "body": said}
+    out["review_view_refusals"] = {}
+    for verb in REVIEW_VERBS:
+        out["review_view_refusals"][verb] = {}
+        for name, (key, candidate, view) in REVIEW_VIEW_REFUSED.items():
+            status, said = review_answer(data, key, verb, candidate, view=view)
+            out["review_view_refusals"][verb][name] = {"status": status, "body": _marked(said, view)}
+    status, body = review_answer(copy.deepcopy(data), "senior", "reject", VIEW_CANDIDATE, view=OWN_VIEW)
+    out["review_done_in_view"] = {"status": status, "body": body}
+    return out
+
+
+def _held_view_answers(data: dict[str, Any]) -> dict[str, Any]:
+    """What the world file holds of the same, read from where the fixture Conduit reads it."""
+    return {
+        "views_sent": data.get("views_sent"),
+        "views_refusals": data.get("views_refusals"),
+        "sent_in_view": data.get("sent_in_view"),
+        "view_refusals": data.get("view_refusals"),
+        "ask_view_refusals": data.get("asking", {}).get("view_refusals"),
+        "review_view_refusals": data.get("reviewing", {}).get("view_refusals"),
+        "review_done_in_view": data.get("reviewing", {}).get("done_in_view"),
+    }
+
+
+def view_fixture_problems(data: dict[str, Any]) -> list[str]:
+    """Where what the world file holds for a saved view, which the fixture Conduit serves, differs from the real routes."""
+    real = real_view_answers(data)
+    held = _held_view_answers(data)
+    found: list[str] = []
+    for part, said in real.items():
+        if not isinstance(said, dict) or part == "review_done_in_view":
+            if held[part] != said:
+                found.append(f"the fixture's {part} is not the route's: {said}")
+            continue
+        for name, value in said.items():
+            if (held[part] or {}).get(name) != value:
+                found.append(f"the fixture's {part} {name} is not the route's: {value}")
+    return found
+
+
+def test_the_fixtures_view_answers_are_the_real_routes() -> None:
+    """GA1d (AC57): the fixture serves a view's list, a view's conversation and every refusal with a view as the real routes
+    answer them over the same world."""
+    assert view_fixture_problems(world()) == []
+
+
+def test_the_view_routes_refuse_in_the_fixtures_order() -> None:
+    """The order itself, read from the real routes: the right and the case before the view, the level before the body and the
+    body before the view; a view the reader may not see the same 404 as none at all, on every route that takes a view; a view's
+    proposal not found without that view named, nor through another."""
+    real = real_view_answers(world())
+    read = real["view_refusals"]
+    assert read["no_right"]["status"] == 403 and read["unshared"] == read["no_case"]
+    assert read["unshared"]["body"] == {"error": "investigation_not_found"}
+    assert read["hidden"] == read["gone"] == {"status": 404, "body": {"error": "view_not_found"}}
+    assert read["too_long"]["status"] == 422
+    for route, said in real["ask_view_refusals"].items():
+        assert said["hidden"] == said["gone"] == read["hidden"], route
+        assert said["viewer_hidden"]["status"] == 403, route
+        assert said["hidden_too_long"]["status"] == 422 and said["too_long_view"]["status"] == 422, route
+        assert said["unshared"] == read["unshared"], route
+    for verb, said in real["review_view_refusals"].items():
+        assert said["hidden"] == said["gone"] == read["hidden"], verb
+        assert said["viewer_hidden"]["status"] == 403 and said["too_long_view"]["status"] == 422, verb
+        assert said["without_view"] == said["other_view"] == {"status": 404, "body": {"error": "extraction_candidate_not_found"}}, verb
+    assert real["review_done_in_view"] == {"status": 200, "body": {"status": "rejected"}}
+    # The list needs the level alone: a reader without the right to investigate is listed what they may see.
+    assert [v["id"] for v in real["views_sent"]["no-right"]] == [SHARED_VIEW]
+    assert real["views_refusals"]["unshared"] == real["views_refusals"]["elsewhere"] == real["views_refusals"]["no_case"]
+
+
+def test_the_conversations_are_kept_apart() -> None:
+    """ADR-144 decision 4: a view's conversation is kept with it, and never mixed with the case's (rule 3: the view's proposals
+    are read only through the view). The route's filter is what keeps them apart: an entry moved to the case's own conversation
+    is sent there."""
+    data = world()
+    service = asyncio.run(_service(data))
+    case_ids = {a["id"] for a in route_answer(data, service, "senior")[1]}
+    sent = real_view_answers(data)["sent_in_view"]
+    own = [a["id"] for a in sent["senior"][OWN_VIEW]]
+    shared = [a["id"] for a in sent["senior"][SHARED_VIEW]]
+    assert own == ["q-view-quay", "q-view-tug"] and shared == ["q-view-crossing"]
+    assert not case_ids & set(own) and not case_ids & set(shared) and not set(own) & set(shared)
+    every = json.dumps([route_answer(data, service, "senior")[1], sent["senior"]])
+    assert "q-view-notes" not in every and "Which notes are mine alone?" not in every
+    assert VIEW_CANDIDATE not in json.dumps(route_answer(data, service, "senior")[1])
+    assert VIEW_CANDIDATE in json.dumps(sent["senior"][OWN_VIEW])
+    moved = copy.deepcopy(data)
+    next(e for e in moved["entries"] if e["id"] == "q-view-tug")["view_id"] = None
+    assert "q-view-tug" in asked(route_answer(moved, asyncio.run(_service(moved)), "senior")[1])
+
+
+def test_the_view_fixture_check_fails_for_each_planted_fault() -> None:
+    """Rule 15: the world's view answers changed one way at a time, as a hand edit would change them."""
+    real = world()
+    assert view_fixture_problems(real) == []
+
+    def case_answer_in_view(data: dict[str, Any]) -> None:
+        data["sent_in_view"]["senior"][OWN_VIEW].append(data["sent"]["senior"][0])
+
+    def hidden_view_said(data: dict[str, Any]) -> None:
+        data["view_refusals"]["hidden"] = {"status": 403, "body": {"error": "view_private"}}
+
+    def proposal_found_without_view(data: dict[str, Any]) -> None:
+        data["reviewing"]["view_refusals"]["accept"]["without_view"] = data["reviewing"]["done"]["accept"]
+
+    def view_before_body(data: dict[str, Any]) -> None:
+        data["asking"]["view_refusals"]["ask"]["hidden_too_long"] = data["asking"]["view_refusals"]["ask"]["hidden"]
+
+    def hidden_view_listed(data: dict[str, Any]) -> None:
+        data["views_sent"]["senior"].append(data["views_sent"]["junior"][-1])
+
+    for plant, expected in (
+        (case_answer_in_view, "sent_in_view senior"),
+        (hidden_view_said, "view_refusals hidden"),
+        (proposal_found_without_view, "review_view_refusals accept"),
+        (view_before_body, "ask_view_refusals ask"),
+        (hidden_view_listed, "views_sent senior"),
+    ):
+        data = copy.deepcopy(real)
+        plant(data)
+        found = view_fixture_problems(data)
+        assert any(expected in message for message in found), (plant.__name__, found)
+    # And the store is what refuses: share the junior's private view, and the senior is sent its conversation.
+    data = copy.deepcopy(real)
+    next(v for v in data["saved_views"] if v["id"] == HIDDEN_VIEW)["shared"] = True
+    assert real_view_answers(data)["view_refusals"]["hidden"]["status"] == 200
 
 
 # ---------------------------------------------------------------------------------------------------- planted faults (rule 15)
@@ -1646,7 +1967,7 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
 
     yield (
         "a post that sends the engine",
-        _replace("words", 'AskRequest: { sent: ["question", "read_from"], left: ["selected_node_ids", "selected_link_ids", "window", "engine", "view_id"] }', 'AskRequest: { sent: ["question", "read_from", "engine"], left: ["selected_node_ids", "selected_link_ids", "window", "view_id"] }'),
+        _replace("words", 'AskRequest: { sent: ["question", "read_from", "view_id"], left: ["selected_node_ids", "selected_link_ids", "window", "engine"] }', 'AskRequest: { sent: ["question", "read_from", "view_id", "engine"], left: ["selected_node_ids", "selected_link_ids", "window"] }'),
         sent_census_problems,
         "the page sends",
     )
@@ -1656,11 +1977,12 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
         sent_census_problems,
         "WillRead.cost is neither",
     )
+    # GA1d: the view's id is sent in a view, so the sentence must name it as sent (it named it as left out before).
     yield (
-        "the left-out view dropped from the sent sentence",
-        _in_section("`view_id` (the selection", "the view (the selection"),
+        "the view's id dropped from the sent sentence",
+        _in_section("and in a saved view's conversation `view_id` too", "and in a saved view's conversation its id too"),
         sent_census_problems,
-        "sent sentence does not name",
+        "does not name what the page sends",
     )
     yield (
         "the proxies' timeouts not said",
@@ -1673,6 +1995,31 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
         _page_test_of_row("AC24", "`ask.test.ts`"),
         scenario_problems,
         "AC24 names no page test",
+    )
+    # GA1d: a saved view's own conversation.
+    yield (
+        "a view row naming the review page's test",
+        _page_test_of_row("AC50", "`ask-review.test.ts`"),
+        scenario_problems,
+        "AC50 names no page test",
+    )
+    yield (
+        "the private view said in the page's own words",
+        _replace("words", 'privateView: "This view is private to you until you share it.",', 'privateView: "Only you can see this view.",'),
+        workspace_words_problems,
+        "does not say the workspace's words",
+    )
+    yield (
+        "a view the reader may not see said apart",
+        _in_section("**the same 404 page as a path nothing serves**", "a page that says the view is private"),
+        prose_problems,
+        "one 404 for a view",
+    )
+    yield (
+        "the conversations not said to be kept apart",
+        _in_section("never the case's, and the case's page never the view's", "with the case's"),
+        prose_problems,
+        "the conversations kept apart",
     )
 
 
@@ -1710,9 +2057,13 @@ PLANT_NAMES = [
     "asking at Viewer",
     "a post that sends the engine",
     "a field added to the will-read",
-    "the left-out view dropped from the sent sentence",
+    "the view's id dropped from the sent sentence",
     "the proxies' timeouts not said",
     "an asking row naming the read-only page's test",
+    "a view row naming the review page's test",
+    "the private view said in the page's own words",
+    "a view the reader may not see said apart",
+    "the conversations not said to be kept apart",
 ]
 
 
