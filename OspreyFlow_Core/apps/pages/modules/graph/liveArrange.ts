@@ -26,9 +26,9 @@ interface Placed {
 }
 
 /** The places a layout gives, by id; `null` when the graph is past the layout's own size. */
-export function layoutOf(mode: LayoutMode, nodes: readonly Placed[], edges: readonly [string, string][], centre: string | null): Map<string, { x: number; y: number }> | null {
+export function layoutOf(mode: LayoutMode, nodes: readonly Placed[], edges: readonly [string, string][], centre: string | null, groupOf?: (id: string) => string): Map<string, { x: number; y: number }> | null {
   if (mode === "organic") return settleLayout(nodes.map((n) => ({ id: n.id, x: n.x, y: n.y })), edges);
-  return arrange(mode, { nodes: [...nodes], edges: [...edges] }, { centre });
+  return arrange(mode, { nodes: [...nodes], edges: [...edges] }, { centre, ...(groupOf ? { groupOf } : {}) });
 }
 
 /** Whether an item was drawn on a board (ADR-143 decision 4): never taken off the graph by the page. */

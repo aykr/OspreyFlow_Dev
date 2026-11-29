@@ -21,6 +21,10 @@ import { LIVE_ACTION_WORDS, legendOf, linkSaid, linkStep, nodeSaid } from "./liv
 import { attachExpansion } from "./liveExpandUi.js";
 import { SELECTION_WORDS, SELECT_WORDS, saveRequestOf, saveView, selectionActionsOf } from "./liveSelection.js";
 import { ARRANGE_WORDS, LAYOUT_CHOICES, isDrawn, layoutOf, removeNodes } from "./liveArrange.js";
+import { GROUP_WORDS, bubbleOf, bubblesSaid, latestAnswers } from "./liveGroups.js";
+import type { BubblesBy } from "./liveGroups.js";
+import { collapseView, groupLabel } from "@ospreyflow/glass-shared";
+import type { Community } from "@ospreyflow/glass-shared";
 import { dragTargets, nudgeFor } from "@ospreyflow/glass-shared";
 import type { LayoutMode } from "@ospreyflow/glass-shared";
 import type { SelectionAction } from "./liveSelection.js";
@@ -282,7 +286,19 @@ function start(): void {
       if (!drawn) return;
       const mode = layoutSelect.value as LayoutMode;
       const nodes = drawn.mapNodes((id, a) => ({ id, type: dataOf(id)?.type ?? "", x: Number(a["x"]), y: Number(a["y"]) }));
-      const placed = layoutOf(mode, nodes, drawn.mapEdges((_e, _a, source, target) => [source, target] as [string, string]), focused);
+      // Clustered bubbles (GG2g3): grouped by entity type, or by community once Bubbles by says so.
+      if (bubblesBy) bubblesBy.hidden = mode !== "bubbles";
+      if (bubblesByLabel) bubblesByLabel.hidden = mode !== "bubbles";
+      if (mode === "bubbles" && bubblesBy?.value === "community" && communities === null) {
+        void findGroups().then(() => layoutSelect.dispatchEvent(new Event("change")));
+        return;
+      }
+      const nameOfBubble = bubbleOf((bubblesBy?.value ?? "type") as BubblesBy, communities ?? [], (id) => dataOf(id)?.type ?? "");
+      if (bubblesList) {
+        bubblesList.hidden = mode !== "bubbles";
+        bubblesList.replaceChildren(...(mode === "bubbles" ? bubblesSaid(drawn.nodes(), nameOfBubble).map((said) => el("li", said)) : []));
+      }
+      const placed = mode === "bubbles" ? arrangeBubbles(nodes, nameOfBubble) : layoutOf(mode, nodes, drawn.mapEdges((_e, _a, source, target) => [source, target] as [string, string]), focused);
       canvas.setAttribute("data-layout-mode", mode);
       if (placed === null) {
         if (noticeBox) noticeBox.textContent = ARRANGE_WORDS.tooLarge;
@@ -302,6 +318,114 @@ function start(): void {
       counts();
     });
   }
+  const bubblesBy = byId<HTMLSelectElement>("live-graph-bubbles-by");
+  const bubblesByLabel = document.querySelector<HTMLLabelElement>('label[for="live-graph-bubbles-by"]');
+  const bubblesList = byId("live-graph-bubbles");
+  bubblesBy?.addEventListener("change", () => layoutSelect?.dispatchEvent(new Event("change")));
+  const arrangeBubbles = (nodes: { id: string; type: string; x: number; y: number }[], groupOf: (id: string) => string) =>
+    layoutOf("bubbles", nodes, handle?.graph.mapEdges((_e, _a, source, target) => [source, target] as [string, string]) ?? [], null, groupOf);
+
+  // ------------------------------------------------------------------------------------------ groups (GG2g3)
+  const groupsButton = region.querySelector<HTMLButtonElement>('button[data-action="communities"]');
+  const collapseAll = region.querySelector<HTMLButtonElement>('button[data-action="collapse-all"]');
+  const expandAll = region.querySelector<HTMLButtonElement>('button[data-action="expand-all"]');
+  const groupsList = byId("live-graph-groups");
+  const groupsStatus = byId("live-graph-groups-status");
+  let communities: Community[] | null = null;
+  let folded = new Set<string>();
+  const labelsBefore = new Map<string, string>();
+  const workerUrl = region.getAttribute("data-groups-worker") ?? "";
+  let worker: Worker | undefined;
+  let answers: ReturnType<typeof latestAnswers> | undefined;
+  const findGroups = async (): Promise<void> => {
+    const g = graph();
+    if (!g || workerUrl === "") {
+      if (groupsStatus) groupsStatus.textContent = GROUP_WORDS.failed;
+      return;
+    }
+    if (!worker) {
+      // The worker's own file, from the page's own origin (`worker-src 'self'`): never a `blob:` address.
+      worker = new Worker(workerUrl, { type: "module" });
+      answers = latestAnswers((message) => worker?.postMessage(message));
+      worker.addEventListener("message", (event: MessageEvent<{ asked: number; groups: Community[] }>) => answers?.answered(event.data));
+    }
+    if (groupsStatus) groupsStatus.textContent = GROUP_WORDS.finding;
+    // This reader's own canvas, and nothing else (rule 3).
+    const found = await answers?.ask(g.nodes(), g.mapEdges((_e, _a, source, target) => [source, target] as [string, string]));
+    if (found === null || found === undefined) return;
+    communities = found;
+    folded = new Set([...folded].filter((id) => found.some((c) => c.id === id)));
+    if (groupsStatus) groupsStatus.textContent = found.length === 0 ? GROUP_WORDS.none : GROUP_WORDS.found(found.length);
+    applyFolds();
+  };
+  const groupName = (c: Community): string => groupLabel(c.members.map((id) => dataOf(id)?.type ?? ""));
+  const drawGroups = (): void => {
+    if (!groupsList) return;
+    const list = communities ?? [];
+    canvas.setAttribute("data-groups", String(list.length));
+    if (collapseAll) collapseAll.hidden = list.length === 0;
+    if (expandAll) expandAll.hidden = list.length === 0;
+    groupsList.replaceChildren(
+      ...list.map((c) => {
+        const li = el("li", `${groupName(c)} `);
+        const button = el("button", folded.has(c.id) ? GROUP_WORDS.open(groupName(c)) : GROUP_WORDS.fold(groupName(c)));
+        button.type = "button";
+        button.className = "btn btn--quiet";
+        button.setAttribute("data-group", String(list.indexOf(c)));
+        button.addEventListener("click", () => {
+          toggleFold(c.id);
+          groupsList.querySelector<HTMLButtonElement>(`button[data-group="${list.indexOf(c)}"]`)?.focus();
+        });
+        li.append(button);
+        return li;
+      }),
+    );
+  };
+  /** Folds or opens on the drawing alone (`collapseView`): the stand-in named for its group, the other members hidden. */
+  const applyFolds = (): void => {
+    const h = handle;
+    if (!h) return;
+    for (const [id, label] of labelsBefore) if (h.graph.hasNode(id)) h.graph.setNodeAttribute(id, "label", label);
+    labelsBefore.clear();
+    const positions = new Map(h.graph.mapNodes((id, a) => [id, { x: Number(a["x"]), y: Number(a["y"]) }] as const));
+    const view = collapseView(communities ?? [], folded, positions, (id) => (h.graph.hasNode(id) ? h.graph.degree(id) : 0), (id) => dataOf(id)?.type ?? "");
+    h.graph.forEachNode((id) => h.graph.setNodeAttribute(id, "hidden", view.hidden.has(id)));
+    for (const [id, standIn] of view.groups) {
+      labelsBefore.set(id, String(h.graph.getNodeAttribute(id, "label") ?? ""));
+      h.graph.setNodeAttribute(id, "label", standIn.label);
+    }
+    canvas.setAttribute("data-folded", String(folded.size));
+    canvas.setAttribute("data-hidden-items", String(view.hidden.size));
+    h.renderer.refresh();
+    drawGroups();
+  };
+  const toggleFold = (id: string): void => {
+    if (folded.has(id)) folded.delete(id);
+    else folded.add(id);
+    applyFolds();
+  };
+  groupsButton?.addEventListener("click", () => {
+    const on = groupsButton.getAttribute("aria-pressed") !== "true";
+    groupsButton.setAttribute("aria-pressed", String(on));
+    if (on) void findGroups();
+    else {
+      communities = null;
+      folded.clear();
+      applyFolds();
+      if (groupsStatus) groupsStatus.textContent = "";
+    }
+  });
+  collapseAll?.addEventListener("click", () => {
+    folded = new Set((communities ?? []).map((c) => c.id));
+    applyFolds();
+  });
+  expandAll?.addEventListener("click", () => {
+    folded.clear();
+    applyFolds();
+  });
+  canvas.setAttribute("data-folded", "0");
+  canvas.setAttribute("data-hidden-items", "0");
+
   const drawPrevious = (): void => {
     if (!previousButton || !previousList) return;
     const on = previousButton.getAttribute("aria-pressed") === "true";
@@ -609,6 +733,11 @@ function start(): void {
         // Shift and an arrow key move the selection (GG2g2, `move-the-selection-with-shift-and-arrows`); Alt for a longer step.
         const step = nudgeFor(event.key, event.altKey) as { dx: number; dy: number };
         moveBy(ring.length > 0 ? ring : focused === null ? [] : [focused], step.dx, step.dy);
+      } else if ((event.key === "g" || event.key === "G") && !ctrl && !event.altKey && focused !== null && communities !== null) {
+        // g folds the focused item's group into one item and opens it again (GG2g3, `g-folds-and-opens-the-focused-nodes-group`).
+        const at = focused;
+        const own = communities.find((c) => c.members.includes(at));
+        if (own) toggleFold(own.id);
       } else if (event.key === "Delete" && link === null && ring.length > 0) {
         // Delete with items selected and no link reached takes them off the graph (GG2g2, `delete-removes-selected-nodes`).
         removeSelected();

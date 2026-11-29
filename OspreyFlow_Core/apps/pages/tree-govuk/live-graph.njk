@@ -8,7 +8,7 @@
 {% if view.kind == "live" %}
 <h1>{{ title }}</h1>
 <p>{{ words.lede }}</p>
-<div class="live-graph__graph" id="live-graph" hidden>
+<div class="live-graph__graph" id="live-graph" data-groups-worker="{{ assetIfBuilt('modules/communities-worker.ts') }}" hidden>
 <p class="live-graph__status" id="live-graph-status" role="status" aria-live="polite">{{ words.connecting }}</p>
 <p id="live-graph-help" class="govuk-hint">{{ words.canvasHelp }}</p>
 <div class="live-graph__zoom" role="group" aria-label="Zoom">
@@ -44,6 +44,16 @@
 <button type="button" class="btn" data-action="grid" aria-pressed="true">{{ words.grid }}</button>
 <button type="button" class="btn" data-action="previous-positions" aria-pressed="false" hidden>{{ words.previousPositions }}</button>
 <button type="button" class="btn" data-action="clear-graph" hidden>{{ words.clearGraph }}</button>
+<label class="label" for="live-graph-bubbles-by" hidden>{{ words.bubblesBy }}</label>
+<select id="live-graph-bubbles-by" aria-label="{{ words.bubblesBy }}" hidden><option value="type">{{ words.byType }}</option><option value="community">{{ words.byCommunity }}</option></select>
+</div>
+<ul id="live-graph-bubbles" aria-label="{{ words.bubbles }}" hidden></ul>
+<div class="live-graph__groups" role="group" aria-label="{{ words.groupsTitle }}">
+<button type="button" class="btn" data-action="communities" aria-pressed="false">{{ words.communities }}</button>
+<button type="button" class="btn" data-action="collapse-all" hidden>{{ words.collapseAll }}</button>
+<button type="button" class="btn" data-action="expand-all" hidden>{{ words.expandAll }}</button>
+<p id="live-graph-groups-status" role="status" aria-live="polite"></p>
+<ul id="live-graph-groups" aria-label="{{ words.groupsList }}"></ul>
 </div>
 <ul id="live-graph-previous" aria-label="{{ words.previousList }}" hidden></ul>
 <div class="live-graph__prompt" id="live-graph-clear" role="alertdialog" aria-modal="true" aria-labelledby="live-graph-clear-heading" hidden>

@@ -74,8 +74,17 @@ export const ARRANGE_LIVE_ACTIONS = [
   "clear-view-by-keyboard",
 ] as const;
 
+/** GG2g3's group ids, each with its case in `keyboard/live-graph.spec.ts` (LG1 to LG5). */
+export const GROUP_LIVE_ACTIONS = [
+  "communities-button-by-keyboard",
+  "g-folds-and-opens-the-focused-nodes-group",
+  "box-fold-button-by-keyboard",
+  "collapse-all-and-expand-all-by-keyboard",
+  "layout-menu-chooses-clustered-bubbles-and-what-they-group-by",
+] as const;
+
 /** Every `CANVAS_ACTIONS` id the live page offers. */
-export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS] as const;
+export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS] as const;
 
 /** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
 export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"] as const;
@@ -96,14 +105,9 @@ export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "undo-select-what-is-lit-from-the-selections-menu": "GG2g4",
   "select-what-is-lit-then-save-as-a-view-by-keyboard": "GG2g4",
   "undo-select-what-is-lit-by-keyboard": "GG2g4",
-  "layout-menu-chooses-clustered-bubbles-and-what-they-group-by": "GG2g3",
   "icons-menu-by-keyboard": "GG3d1",
   "icon-picture-from-file": "GG3d1",
   "legend-says-which-value-icon-means-what-by-keyboard": "GG3d1",
-  "communities-button-by-keyboard": "GG4i2",
-  "g-folds-and-opens-the-focused-nodes-group": "GG4i2",
-  "box-fold-button-by-keyboard": "GG4i2",
-  "collapse-all-and-expand-all-by-keyboard": "GG4i2",
   "labels-menu-by-keyboard": "later",
   "match-strictness-by-keyboard": "GG4i3",
   "hide-and-show-the-toolbar-by-keyboard": "later",
