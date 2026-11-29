@@ -456,10 +456,11 @@ const stopsProblems = (html: string): string[] => {
   return JSON.stringify(stops) === JSON.stringify(STOPS) ? [] : [`the stops are ${JSON.stringify(stops)}`];
 };
 
-/** The calls one render of a case's page must make, and no others. */
+/** The calls one render of a case's page must make, and no others: the person's rights last (slice GG4h, the Ownership page's link;
+ * changed only for that read). */
 const caseCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
-  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/history`, "GET /v1/investigations", `GET /v1/investigations/${e}/views`, "GET /v1/me"];
+  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/history`, "GET /v1/investigations", `GET /v1/investigations/${e}/views`, "GET /v1/me", "GET /v1/me/rights"];
 };
 const askingCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);

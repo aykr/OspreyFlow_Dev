@@ -1,0 +1,4295 @@
+{
+  "about": "The Ownership page's synthetic world (slice GG4h; scenario OW). The graph is read by the developer repository's tests/glass_trees/test_govuk_ownership_scenario.py, which runs the real routes over it in process; `answers` and `refusals` are what those routes answer, held to them there, and what the fixture Conduit (ownershipConduit.ts) sends. Suppliers and holding companies, every name made up.",
+  "case_id": "c-harbour",
+  "unit": "harbour-unit",
+  "readers": {
+    "analyst": {
+      "id": "acct-analyst",
+      "unit": "harbour-unit",
+      "clearance": "OFFICIAL",
+      "roles": [
+        "analyst"
+      ],
+      "level": "viewer"
+    },
+    "engineer": {
+      "id": "acct-engineer",
+      "unit": "harbour-unit",
+      "clearance": "OFFICIAL",
+      "roles": [
+        "data_engineer"
+      ],
+      "level": "editor"
+    },
+    "no-right": {
+      "id": "acct-noright",
+      "unit": "harbour-unit",
+      "clearance": "OFFICIAL",
+      "roles": [],
+      "level": "author"
+    },
+    "unshared": {
+      "id": "acct-unshared",
+      "unit": "harbour-unit",
+      "clearance": "OFFICIAL",
+      "roles": [
+        "analyst"
+      ],
+      "level": null
+    },
+    "elsewhere": {
+      "id": "acct-elsewhere",
+      "unit": "other-unit",
+      "clearance": "OFFICIAL",
+      "roles": [
+        "analyst"
+      ],
+      "level": "author"
+    }
+  },
+  "nodes": [
+    {
+      "id": "n-halcyon",
+      "type": "Organisation",
+      "classification": "OFFICIAL",
+      "properties": {
+        "name": "Halcyon Shipping",
+        "country": "XA",
+        "industry": "Ship management"
+      }
+    },
+    {
+      "id": "n-trust",
+      "type": "Organisation",
+      "classification": "OFFICIAL",
+      "properties": {
+        "name": "Aegean Fiduciary Trust"
+      }
+    },
+    {
+      "id": "n-petrov",
+      "type": "Person",
+      "classification": "OFFICIAL",
+      "properties": {
+        "given_names": "A.",
+        "family_name": "Petrov"
+      }
+    },
+    {
+      "id": "n-vale",
+      "type": "Person",
+      "classification": "OFFICIAL",
+      "properties": {
+        "given_names": "Brook",
+        "family_name": "Vale"
+      }
+    },
+    {
+      "id": "n-meridian",
+      "type": "Organisation",
+      "classification": "OFFICIAL",
+      "properties": {
+        "name": "Meridian Holdings"
+      }
+    },
+    {
+      "id": "n-orion",
+      "type": "Organisation",
+      "classification": "OFFICIAL",
+      "properties": {
+        "name": "Orion Supplies"
+      }
+    },
+    {
+      "id": "n-lind",
+      "type": "Person",
+      "classification": "OFFICIAL",
+      "properties": {
+        "given_names": "Cora",
+        "family_name": "Lind"
+      }
+    },
+    {
+      "id": "n-reed",
+      "type": "Person",
+      "classification": "OFFICIAL",
+      "properties": {
+        "given_names": "Dana",
+        "family_name": "Reed"
+      }
+    },
+    {
+      "id": "n-sealed",
+      "type": "Person",
+      "classification": "SECRET",
+      "properties": {
+        "given_names": "Sealed",
+        "family_name": "Holder"
+      }
+    },
+    {
+      "id": "n-account",
+      "type": "Account",
+      "classification": "OFFICIAL",
+      "properties": {
+        "account_number": "SYN-ORDERS-01"
+      }
+    },
+    {
+      "id": "n-hidden-org",
+      "type": "Organisation",
+      "classification": "SECRET",
+      "properties": {
+        "name": "Aegean Hidden Freight"
+      }
+    },
+    {
+      "id": "n-doc-valid",
+      "type": "Document",
+      "classification": "OFFICIAL",
+      "properties": {
+        "title": "Certificate of incorporation",
+        "document_kind": "certificate_of_incorporation",
+        "expires_on": "2099-01-31"
+      }
+    },
+    {
+      "id": "n-doc-expired",
+      "type": "Document",
+      "classification": "OFFICIAL",
+      "properties": {
+        "title": "Supplier licence",
+        "document_kind": "trade_licence",
+        "expires_on": "2020-06-30"
+      }
+    },
+    {
+      "id": "n-doc-petrov",
+      "type": "Document",
+      "classification": "OFFICIAL",
+      "properties": {
+        "title": "Passport",
+        "document_kind": "passport",
+        "expires_on": "2020-03-01"
+      }
+    },
+    {
+      "id": "n-sprawl",
+      "type": "Organisation",
+      "classification": "OFFICIAL",
+      "properties": {
+        "name": "Sprawling Deliveries"
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "l-trust-halcyon",
+      "type": "BENEFICIAL_OWNER_OF",
+      "source": "n-trust",
+      "target": "n-halcyon",
+      "percent": 40,
+      "classification": "OFFICIAL"
+    },
+    {
+      "id": "l-petrov-trust",
+      "type": "BENEFICIAL_OWNER_OF",
+      "source": "n-petrov",
+      "target": "n-trust",
+      "percent": 100,
+      "classification": "OFFICIAL"
+    },
+    {
+      "id": "l-vale-halcyon",
+      "type": "BENEFICIAL_OWNER_OF",
+      "source": "n-vale",
+      "target": "n-halcyon",
+      "percent": 20,
+      "classification": "OFFICIAL"
+    },
+    {
+      "id": "l-vale-meridian",
+      "type": "BENEFICIAL_OWNER_OF",
+      "source": "n-vale",
+      "target": "n-meridian",
+      "classification": "OFFICIAL"
+    },
+    {
+      "id": "l-meridian-halcyon",
+      "type": "BENEFICIAL_OWNER_OF",
+      "source": "n-meridian",
+      "target": "n-halcyon",
+      "percent": 10,
+      "classification": "OFFICIAL"
+    },
+    {
+      "id": "l-orion-meridian",
+      "type": "BENEFICIAL_OWNER_OF",
+      "source": "n-orion",
+      "target": "n-meridian",
+      "percent": 50,
+      "classification": "OFFICIAL"
+    },
+    {
+      "id": "l-meridian-orion",
+      "type": "BENEFICIAL_OWNER_OF",
+      "source": "n-meridian",
+      "target": "n-orion",
+      "percent": 50,
+      "classification": "OFFICIAL"
+    },
+    {
+      "id": "l-lind-halcyon",
+      "type": "CONTROLS",
+      "source": "n-lind",
+      "target": "n-halcyon",
+      "classification": "OFFICIAL"
+    },
+    {
+      "id": "l-reed-halcyon",
+      "type": "BENEFICIAL_OWNER_OF",
+      "source": "n-reed",
+      "target": "n-halcyon",
+      "percent": 25,
+      "classification": "OFFICIAL"
+    },
+    {
+      "id": "l-sealed-halcyon",
+      "type": "BENEFICIAL_OWNER_OF",
+      "source": "n-sealed",
+      "target": "n-halcyon",
+      "percent": 5,
+      "classification": "OFFICIAL"
+    },
+    {
+      "id": "l-halcyon-account",
+      "type": "BENEFICIAL_OWNER_OF",
+      "source": "n-halcyon",
+      "target": "n-account",
+      "percent": 100,
+      "classification": "OFFICIAL"
+    },
+    {
+      "id": "l-halcyon-valid",
+      "type": "VERIFIED_BY",
+      "source": "n-halcyon",
+      "target": "n-doc-valid",
+      "classification": "OFFICIAL"
+    },
+    {
+      "id": "l-halcyon-expired",
+      "type": "VERIFIED_BY",
+      "source": "n-halcyon",
+      "target": "n-doc-expired",
+      "classification": "OFFICIAL"
+    },
+    {
+      "id": "l-petrov-passport",
+      "type": "VERIFIED_BY",
+      "source": "n-petrov",
+      "target": "n-doc-petrov",
+      "classification": "OFFICIAL"
+    }
+  ],
+  "sprawl": {
+    "target": "n-sprawl",
+    "owners": 501
+  },
+  "suggest_body": {
+    "limit": 10,
+    "mode": "contains",
+    "types": [
+      "Organisation",
+      "Account",
+      "Person"
+    ],
+    "ignore_case": true
+  },
+  "asked": {
+    "traces": [
+      [
+        "n-halcyon",
+        25
+      ],
+      [
+        "n-halcyon",
+        40
+      ],
+      [
+        "n-account",
+        25
+      ],
+      [
+        "n-trust",
+        25
+      ]
+    ],
+    "kyc": [
+      "n-halcyon",
+      "n-petrov",
+      "n-trust"
+    ],
+    "suggest": [
+      "Aegean",
+      "Petrov",
+      "SYN-ORDERS",
+      "Nothing Like It"
+    ]
+  },
+  "answers": {
+    "case": {
+      "analyst": {
+        "id": "c-harbour",
+        "name": "Harbour watch",
+        "created_at": "2026-08-01T09:00:00Z",
+        "created_by": "acct-analyst",
+        "owning_unit": "harbour-unit",
+        "domains": []
+      }
+    },
+    "traces": {
+      "n-halcyon|25": {
+        "trace": {
+          "target": "n-halcyon",
+          "threshold": 25.0,
+          "owners": [
+            {
+              "node_id": "n-petrov",
+              "node_type": "Person",
+              "cumulative_percent": 40.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-petrov-trust",
+                    "l-trust-halcyon"
+                  ],
+                  "kind": "ownership",
+                  "share": 40.0
+                }
+              ],
+              "beneficial_owner": true,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-trust",
+              "node_type": "Organisation",
+              "cumulative_percent": 40.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-trust-halcyon"
+                  ],
+                  "kind": "ownership",
+                  "share": 40.0
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-reed",
+              "node_type": "Person",
+              "cumulative_percent": 25.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-reed-halcyon"
+                  ],
+                  "kind": "ownership",
+                  "share": 25.0
+                }
+              ],
+              "beneficial_owner": true,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-vale",
+              "node_type": "Person",
+              "cumulative_percent": 20.0,
+              "share_unknown": true,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-vale-halcyon"
+                  ],
+                  "kind": "ownership",
+                  "share": 20.0
+                },
+                {
+                  "link_ids": [
+                    "l-vale-meridian",
+                    "l-meridian-halcyon"
+                  ],
+                  "kind": "unknown",
+                  "share": null
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": true
+            },
+            {
+              "node_id": "n-meridian",
+              "node_type": "Organisation",
+              "cumulative_percent": 10.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-meridian-halcyon"
+                  ],
+                  "kind": "ownership",
+                  "share": 10.0
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-orion",
+              "node_type": "Organisation",
+              "cumulative_percent": 5.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-orion-meridian",
+                    "l-meridian-halcyon"
+                  ],
+                  "kind": "ownership",
+                  "share": 5.0
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-lind",
+              "node_type": "Person",
+              "cumulative_percent": 0.0,
+              "share_unknown": false,
+              "controls": true,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-lind-halcyon"
+                  ],
+                  "kind": "control",
+                  "share": null
+                }
+              ],
+              "beneficial_owner": true,
+              "possible_beneficial_owner": false
+            }
+          ],
+          "cycles": [
+            [
+              "n-meridian",
+              "n-orion"
+            ]
+          ]
+        },
+        "nodes": [
+          {
+            "id": "n-halcyon",
+            "type": "Organisation",
+            "properties": {
+              "name": "Halcyon Shipping",
+              "country": "XA",
+              "industry": "Ship management"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-trust",
+            "type": "Organisation",
+            "properties": {
+              "name": "Aegean Fiduciary Trust"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-vale",
+            "type": "Person",
+            "properties": {
+              "given_names": "Brook",
+              "family_name": "Vale"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-meridian",
+            "type": "Organisation",
+            "properties": {
+              "name": "Meridian Holdings"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-lind",
+            "type": "Person",
+            "properties": {
+              "given_names": "Cora",
+              "family_name": "Lind"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-reed",
+            "type": "Person",
+            "properties": {
+              "given_names": "Dana",
+              "family_name": "Reed"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-petrov",
+            "type": "Person",
+            "properties": {
+              "given_names": "A.",
+              "family_name": "Petrov"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-orion",
+            "type": "Organisation",
+            "properties": {
+              "name": "Orion Supplies"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          }
+        ],
+        "edges": [
+          {
+            "id": "l-trust-halcyon",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-trust",
+            "target": "n-halcyon",
+            "properties": {
+              "percent": 40
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-vale-halcyon",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-vale",
+            "target": "n-halcyon",
+            "properties": {
+              "percent": 20
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-meridian-halcyon",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-meridian",
+            "target": "n-halcyon",
+            "properties": {
+              "percent": 10
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-lind-halcyon",
+            "type": "CONTROLS",
+            "source": "n-lind",
+            "target": "n-halcyon",
+            "properties": {},
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-reed-halcyon",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-reed",
+            "target": "n-halcyon",
+            "properties": {
+              "percent": 25
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-petrov-trust",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-petrov",
+            "target": "n-trust",
+            "properties": {
+              "percent": 100
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-vale-meridian",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-vale",
+            "target": "n-meridian",
+            "properties": {},
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-orion-meridian",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-orion",
+            "target": "n-meridian",
+            "properties": {
+              "percent": 50
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-meridian-orion",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-meridian",
+            "target": "n-orion",
+            "properties": {
+              "percent": 50
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          }
+        ]
+      },
+      "n-halcyon|40": {
+        "trace": {
+          "target": "n-halcyon",
+          "threshold": 40.0,
+          "owners": [
+            {
+              "node_id": "n-petrov",
+              "node_type": "Person",
+              "cumulative_percent": 40.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-petrov-trust",
+                    "l-trust-halcyon"
+                  ],
+                  "kind": "ownership",
+                  "share": 40.0
+                }
+              ],
+              "beneficial_owner": true,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-trust",
+              "node_type": "Organisation",
+              "cumulative_percent": 40.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-trust-halcyon"
+                  ],
+                  "kind": "ownership",
+                  "share": 40.0
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-reed",
+              "node_type": "Person",
+              "cumulative_percent": 25.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-reed-halcyon"
+                  ],
+                  "kind": "ownership",
+                  "share": 25.0
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-vale",
+              "node_type": "Person",
+              "cumulative_percent": 20.0,
+              "share_unknown": true,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-vale-halcyon"
+                  ],
+                  "kind": "ownership",
+                  "share": 20.0
+                },
+                {
+                  "link_ids": [
+                    "l-vale-meridian",
+                    "l-meridian-halcyon"
+                  ],
+                  "kind": "unknown",
+                  "share": null
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": true
+            },
+            {
+              "node_id": "n-meridian",
+              "node_type": "Organisation",
+              "cumulative_percent": 10.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-meridian-halcyon"
+                  ],
+                  "kind": "ownership",
+                  "share": 10.0
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-orion",
+              "node_type": "Organisation",
+              "cumulative_percent": 5.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-orion-meridian",
+                    "l-meridian-halcyon"
+                  ],
+                  "kind": "ownership",
+                  "share": 5.0
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-lind",
+              "node_type": "Person",
+              "cumulative_percent": 0.0,
+              "share_unknown": false,
+              "controls": true,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-lind-halcyon"
+                  ],
+                  "kind": "control",
+                  "share": null
+                }
+              ],
+              "beneficial_owner": true,
+              "possible_beneficial_owner": false
+            }
+          ],
+          "cycles": [
+            [
+              "n-meridian",
+              "n-orion"
+            ]
+          ]
+        },
+        "nodes": [
+          {
+            "id": "n-halcyon",
+            "type": "Organisation",
+            "properties": {
+              "name": "Halcyon Shipping",
+              "country": "XA",
+              "industry": "Ship management"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-trust",
+            "type": "Organisation",
+            "properties": {
+              "name": "Aegean Fiduciary Trust"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-vale",
+            "type": "Person",
+            "properties": {
+              "given_names": "Brook",
+              "family_name": "Vale"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-meridian",
+            "type": "Organisation",
+            "properties": {
+              "name": "Meridian Holdings"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-lind",
+            "type": "Person",
+            "properties": {
+              "given_names": "Cora",
+              "family_name": "Lind"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-reed",
+            "type": "Person",
+            "properties": {
+              "given_names": "Dana",
+              "family_name": "Reed"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-petrov",
+            "type": "Person",
+            "properties": {
+              "given_names": "A.",
+              "family_name": "Petrov"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-orion",
+            "type": "Organisation",
+            "properties": {
+              "name": "Orion Supplies"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          }
+        ],
+        "edges": [
+          {
+            "id": "l-trust-halcyon",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-trust",
+            "target": "n-halcyon",
+            "properties": {
+              "percent": 40
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-vale-halcyon",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-vale",
+            "target": "n-halcyon",
+            "properties": {
+              "percent": 20
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-meridian-halcyon",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-meridian",
+            "target": "n-halcyon",
+            "properties": {
+              "percent": 10
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-lind-halcyon",
+            "type": "CONTROLS",
+            "source": "n-lind",
+            "target": "n-halcyon",
+            "properties": {},
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-reed-halcyon",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-reed",
+            "target": "n-halcyon",
+            "properties": {
+              "percent": 25
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-petrov-trust",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-petrov",
+            "target": "n-trust",
+            "properties": {
+              "percent": 100
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-vale-meridian",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-vale",
+            "target": "n-meridian",
+            "properties": {},
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-orion-meridian",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-orion",
+            "target": "n-meridian",
+            "properties": {
+              "percent": 50
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-meridian-orion",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-meridian",
+            "target": "n-orion",
+            "properties": {
+              "percent": 50
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          }
+        ]
+      },
+      "n-account|25": {
+        "trace": {
+          "target": "n-account",
+          "threshold": 25.0,
+          "owners": [
+            {
+              "node_id": "n-halcyon",
+              "node_type": "Organisation",
+              "cumulative_percent": 100.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-halcyon-account"
+                  ],
+                  "kind": "ownership",
+                  "share": 100.0
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-petrov",
+              "node_type": "Person",
+              "cumulative_percent": 40.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-petrov-trust",
+                    "l-trust-halcyon",
+                    "l-halcyon-account"
+                  ],
+                  "kind": "ownership",
+                  "share": 40.0
+                }
+              ],
+              "beneficial_owner": true,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-trust",
+              "node_type": "Organisation",
+              "cumulative_percent": 40.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-trust-halcyon",
+                    "l-halcyon-account"
+                  ],
+                  "kind": "ownership",
+                  "share": 40.0
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-reed",
+              "node_type": "Person",
+              "cumulative_percent": 25.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-reed-halcyon",
+                    "l-halcyon-account"
+                  ],
+                  "kind": "ownership",
+                  "share": 25.0
+                }
+              ],
+              "beneficial_owner": true,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-vale",
+              "node_type": "Person",
+              "cumulative_percent": 20.0,
+              "share_unknown": true,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-vale-halcyon",
+                    "l-halcyon-account"
+                  ],
+                  "kind": "ownership",
+                  "share": 20.0
+                },
+                {
+                  "link_ids": [
+                    "l-vale-meridian",
+                    "l-meridian-halcyon",
+                    "l-halcyon-account"
+                  ],
+                  "kind": "unknown",
+                  "share": null
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": true
+            },
+            {
+              "node_id": "n-meridian",
+              "node_type": "Organisation",
+              "cumulative_percent": 10.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-meridian-halcyon",
+                    "l-halcyon-account"
+                  ],
+                  "kind": "ownership",
+                  "share": 10.0
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-orion",
+              "node_type": "Organisation",
+              "cumulative_percent": 5.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-orion-meridian",
+                    "l-meridian-halcyon",
+                    "l-halcyon-account"
+                  ],
+                  "kind": "ownership",
+                  "share": 5.0
+                }
+              ],
+              "beneficial_owner": false,
+              "possible_beneficial_owner": false
+            },
+            {
+              "node_id": "n-lind",
+              "node_type": "Person",
+              "cumulative_percent": 0.0,
+              "share_unknown": false,
+              "controls": true,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-lind-halcyon",
+                    "l-halcyon-account"
+                  ],
+                  "kind": "control",
+                  "share": null
+                }
+              ],
+              "beneficial_owner": true,
+              "possible_beneficial_owner": false
+            }
+          ],
+          "cycles": [
+            [
+              "n-meridian",
+              "n-orion"
+            ]
+          ]
+        },
+        "nodes": [
+          {
+            "id": "n-account",
+            "type": "Account",
+            "properties": {
+              "account_number": "SYN-ORDERS-01"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-halcyon",
+            "type": "Organisation",
+            "properties": {
+              "name": "Halcyon Shipping",
+              "country": "XA",
+              "industry": "Ship management"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-trust",
+            "type": "Organisation",
+            "properties": {
+              "name": "Aegean Fiduciary Trust"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-vale",
+            "type": "Person",
+            "properties": {
+              "given_names": "Brook",
+              "family_name": "Vale"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-meridian",
+            "type": "Organisation",
+            "properties": {
+              "name": "Meridian Holdings"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-lind",
+            "type": "Person",
+            "properties": {
+              "given_names": "Cora",
+              "family_name": "Lind"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-reed",
+            "type": "Person",
+            "properties": {
+              "given_names": "Dana",
+              "family_name": "Reed"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-petrov",
+            "type": "Person",
+            "properties": {
+              "given_names": "A.",
+              "family_name": "Petrov"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-orion",
+            "type": "Organisation",
+            "properties": {
+              "name": "Orion Supplies"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          }
+        ],
+        "edges": [
+          {
+            "id": "l-halcyon-account",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-halcyon",
+            "target": "n-account",
+            "properties": {
+              "percent": 100
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-trust-halcyon",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-trust",
+            "target": "n-halcyon",
+            "properties": {
+              "percent": 40
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-vale-halcyon",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-vale",
+            "target": "n-halcyon",
+            "properties": {
+              "percent": 20
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-meridian-halcyon",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-meridian",
+            "target": "n-halcyon",
+            "properties": {
+              "percent": 10
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-lind-halcyon",
+            "type": "CONTROLS",
+            "source": "n-lind",
+            "target": "n-halcyon",
+            "properties": {},
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-reed-halcyon",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-reed",
+            "target": "n-halcyon",
+            "properties": {
+              "percent": 25
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-petrov-trust",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-petrov",
+            "target": "n-trust",
+            "properties": {
+              "percent": 100
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-vale-meridian",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-vale",
+            "target": "n-meridian",
+            "properties": {},
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-orion-meridian",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-orion",
+            "target": "n-meridian",
+            "properties": {
+              "percent": 50
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "l-meridian-orion",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-meridian",
+            "target": "n-orion",
+            "properties": {
+              "percent": 50
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          }
+        ]
+      },
+      "n-trust|25": {
+        "trace": {
+          "target": "n-trust",
+          "threshold": 25.0,
+          "owners": [
+            {
+              "node_id": "n-petrov",
+              "node_type": "Person",
+              "cumulative_percent": 100.0,
+              "share_unknown": false,
+              "controls": false,
+              "paths": [
+                {
+                  "link_ids": [
+                    "l-petrov-trust"
+                  ],
+                  "kind": "ownership",
+                  "share": 100.0
+                }
+              ],
+              "beneficial_owner": true,
+              "possible_beneficial_owner": false
+            }
+          ],
+          "cycles": []
+        },
+        "nodes": [
+          {
+            "id": "n-trust",
+            "type": "Organisation",
+            "properties": {
+              "name": "Aegean Fiduciary Trust"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          },
+          {
+            "id": "n-petrov",
+            "type": "Person",
+            "properties": {
+              "given_names": "A.",
+              "family_name": "Petrov"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          }
+        ],
+        "edges": [
+          {
+            "id": "l-petrov-trust",
+            "type": "BENEFICIAL_OWNER_OF",
+            "source": "n-petrov",
+            "target": "n-trust",
+            "properties": {
+              "percent": 100
+            },
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0.0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          }
+        ]
+      }
+    },
+    "kyc": {
+      "n-halcyon": {
+        "node_id": "n-halcyon",
+        "name": "Halcyon Shipping",
+        "status": "verified",
+        "documents": [
+          {
+            "node_id": "n-doc-valid",
+            "title": "Certificate of incorporation",
+            "document_kind": "certificate_of_incorporation",
+            "expires_on": "2099-01-31",
+            "state": "valid"
+          },
+          {
+            "node_id": "n-doc-expired",
+            "title": "Supplier licence",
+            "document_kind": "trade_licence",
+            "expires_on": "2020-06-30",
+            "state": "expired"
+          }
+        ],
+        "risk_score": 40,
+        "risk_band": "medium",
+        "factors": [
+          {
+            "factor": "country_high",
+            "weight": 30,
+            "words": "Registered in XA, a high-risk jurisdiction"
+          },
+          {
+            "factor": "industry_medium",
+            "weight": 10,
+            "words": "Ship management, a medium-risk industry"
+          }
+        ],
+        "assessed_on": "2026-11-29"
+      },
+      "n-petrov": {
+        "node_id": "n-petrov",
+        "name": "A. Petrov",
+        "status": "unverified",
+        "documents": [
+          {
+            "node_id": "n-doc-petrov",
+            "title": "Passport",
+            "document_kind": "passport",
+            "expires_on": "2020-03-01",
+            "state": "expired"
+          }
+        ],
+        "risk_score": 25,
+        "risk_band": "low",
+        "factors": [
+          {
+            "factor": "unverified",
+            "weight": 25,
+            "words": "No valid verifying document (passport expired)"
+          }
+        ],
+        "assessed_on": "2026-11-29"
+      },
+      "n-trust": {
+        "node_id": "n-trust",
+        "name": "Aegean Fiduciary Trust",
+        "status": "unverified",
+        "documents": [],
+        "risk_score": 25,
+        "risk_band": "low",
+        "factors": [
+          {
+            "factor": "unverified",
+            "weight": 25,
+            "words": "No valid verifying document"
+          }
+        ],
+        "assessed_on": "2026-11-29"
+      }
+    },
+    "suggest": {
+      "Aegean": {
+        "nodes": [
+          {
+            "id": "n-trust",
+            "type": "Organisation",
+            "properties": {
+              "name": "Aegean Fiduciary Trust"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          }
+        ],
+        "more": false,
+        "source": "graph",
+        "limited": false,
+        "limited_why": null
+      },
+      "Petrov": {
+        "nodes": [
+          {
+            "id": "n-petrov",
+            "type": "Person",
+            "properties": {
+              "given_names": "A.",
+              "family_name": "Petrov"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          }
+        ],
+        "more": false,
+        "source": "graph",
+        "limited": false,
+        "limited_why": null
+      },
+      "SYN-ORDERS": {
+        "nodes": [
+          {
+            "id": "n-account",
+            "type": "Account",
+            "properties": {
+              "account_number": "SYN-ORDERS-01"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-register",
+                  "locator": "p.1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-01-01T00:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "harbour-unit",
+              "owning_unit": "harbour-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-01-01T00:00:00Z",
+              "created_by": "fixture",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": []
+          }
+        ],
+        "more": false,
+        "source": "graph",
+        "limited": false,
+        "limited_why": null
+      },
+      "Nothing Like It": {
+        "nodes": [],
+        "more": false,
+        "source": "graph",
+        "limited": false,
+        "limited_why": null
+      }
+    }
+  },
+  "refusals": {
+    "case": {
+      "unshared": {
+        "status": 404,
+        "body": {
+          "error": "investigation_not_found"
+        }
+      },
+      "elsewhere": {
+        "status": 404,
+        "body": {
+          "error": "investigation_not_found"
+        }
+      },
+      "no_case": {
+        "status": 404,
+        "body": {
+          "error": "investigation_not_found"
+        }
+      }
+    },
+    "trace": {
+      "no_right": {
+        "status": 403,
+        "body": {
+          "detail": {
+            "error": "right_required",
+            "right": "trace_ownership"
+          }
+        }
+      },
+      "no_right_no_case": {
+        "status": 403,
+        "body": {
+          "detail": {
+            "error": "right_required",
+            "right": "trace_ownership"
+          }
+        }
+      },
+      "engineer": {
+        "status": 403,
+        "body": {
+          "detail": {
+            "error": "right_required",
+            "right": "trace_ownership"
+          }
+        }
+      },
+      "unshared": {
+        "status": 404,
+        "body": {
+          "error": "investigation_not_found"
+        }
+      },
+      "elsewhere": {
+        "status": 404,
+        "body": {
+          "error": "investigation_not_found"
+        }
+      },
+      "no_case": {
+        "status": 404,
+        "body": {
+          "error": "investigation_not_found"
+        }
+      },
+      "hidden": {
+        "status": 404,
+        "body": {
+          "error": "node_not_found"
+        }
+      },
+      "missing": {
+        "status": 404,
+        "body": {
+          "error": "node_not_found"
+        }
+      },
+      "too_complex": {
+        "status": 409,
+        "body": {
+          "error": "ownership_too_complex",
+          "detail": "more than 500 parties own or control this entity; the structure is not traced in part"
+        }
+      },
+      "threshold_zero": {
+        "status": 422,
+        "body": {
+          "detail": [
+            {
+              "type": "greater_than",
+              "loc": [
+                "query",
+                "threshold"
+              ],
+              "msg": "Input should be greater than 0",
+              "input": "0",
+              "ctx": {
+                "gt": 0.0
+              }
+            }
+          ]
+        }
+      },
+      "no_right_threshold_zero": {
+        "status": 403,
+        "body": {
+          "detail": {
+            "error": "right_required",
+            "right": "trace_ownership"
+          }
+        }
+      },
+      "threshold_over": {
+        "status": 422,
+        "body": {
+          "detail": [
+            {
+              "type": "less_than_equal",
+              "loc": [
+                "query",
+                "threshold"
+              ],
+              "msg": "Input should be less than or equal to 100",
+              "input": "150",
+              "ctx": {
+                "le": 100.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    "kyc": {
+      "no_right": {
+        "status": 403,
+        "body": {
+          "detail": {
+            "error": "right_required",
+            "right": "trace_ownership"
+          }
+        }
+      },
+      "no_right_no_case": {
+        "status": 403,
+        "body": {
+          "detail": {
+            "error": "right_required",
+            "right": "trace_ownership"
+          }
+        }
+      },
+      "engineer": {
+        "status": 403,
+        "body": {
+          "detail": {
+            "error": "right_required",
+            "right": "trace_ownership"
+          }
+        }
+      },
+      "unshared": {
+        "status": 404,
+        "body": {
+          "error": "investigation_not_found"
+        }
+      },
+      "elsewhere": {
+        "status": 404,
+        "body": {
+          "error": "investigation_not_found"
+        }
+      },
+      "no_case": {
+        "status": 404,
+        "body": {
+          "error": "investigation_not_found"
+        }
+      },
+      "hidden": {
+        "status": 404,
+        "body": {
+          "error": "node_not_found"
+        }
+      },
+      "missing": {
+        "status": 404,
+        "body": {
+          "error": "node_not_found"
+        }
+      },
+      "not_applicable": {
+        "status": 422,
+        "body": {
+          "error": "kyc_not_applicable",
+          "detail": "KYC is not about a Account"
+        }
+      },
+      "too_complex": {
+        "status": 409,
+        "body": {
+          "error": "ownership_too_complex",
+          "detail": "more than 500 parties own or control this entity; the structure is not traced in part"
+        }
+      }
+    },
+    "suggest": {
+      "no_right": {
+        "status": 403,
+        "body": {
+          "detail": {
+            "error": "right_required",
+            "right": "investigate"
+          }
+        }
+      },
+      "no_right_no_case": {
+        "status": 403,
+        "body": {
+          "detail": {
+            "error": "right_required",
+            "right": "investigate"
+          }
+        }
+      },
+      "unshared": {
+        "status": 404,
+        "body": {
+          "error": "investigation_not_found"
+        }
+      },
+      "elsewhere": {
+        "status": 404,
+        "body": {
+          "error": "investigation_not_found"
+        }
+      },
+      "no_case": {
+        "status": 404,
+        "body": {
+          "error": "investigation_not_found"
+        }
+      },
+      "too_short": {
+        "status": 422,
+        "body": {
+          "detail": [
+            {
+              "type": "string_too_short",
+              "loc": [
+                "body",
+                "query"
+              ],
+              "msg": "String should have at least 2 characters",
+              "input": "A",
+              "ctx": {
+                "min_length": 2
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
