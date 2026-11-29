@@ -404,6 +404,11 @@ describe("packs (the govuk tree)", () => {
       expect(words(res.text)).toContain(NOT_FOUND.message);
       for (const leak of ["right_required", "record_assessment", "investigation_not_found", "no such pack"]) expect(res.text).not.toContain(leak);
       pages.push(words(res.text));
+      // Catch-up, 29 November 2026: the unknown path's page byte for byte (but for the session's token and the nonce), not only the
+      // main landmark's words.
+      const sameFor = (html: string): string => html.split(v.csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
+      const nowhere = await v.get("/nothing-is-served-here");
+      expect(sameFor(res.text), `${reader} ${path}`).toBe(sameFor(nowhere.text));
     }
     expect(new Set(pages).size).toBe(1);
   });

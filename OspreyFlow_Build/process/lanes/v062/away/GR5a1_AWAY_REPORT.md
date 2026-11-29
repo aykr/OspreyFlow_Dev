@@ -83,3 +83,52 @@ of 30 alone: a timing case under load, not this part's.
 
 - No scan-map row written (the conductor's): `test_govuk_packs_scenario.py` reads named files only.
 - `graphify update .` not run.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**For the owner (words a user sees and a gate's reach; not decided here).** This is the report's question 1.
+- **The brief's words.** The rule-5 tag "Suggested, not confirmed" is refused by `test_copy_says_no_client.py` and the
+  pages' word rule.
+- **What the page does instead.** It says "Suggested" beside the shared sentence "Inferred: no one has confirmed this
+  match." (PK6).
+- **What the brief's words would need:** a gate exception. That is a change to a gate, so it is the owner's.
+- **Recommendation:** keep the page's words. They say the same thing within the gate.
+
+**Level with main at `ac0fb1d5e`.** I merged `away/GR4b`, which holds main, GR3b1 to GR3c and GR4b with their catch-ups.
+The merge was clean: no conflicts.
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| vitest `packs`, `pack-trends-order`, `pack-trends`, `pack-trends-negative`, `reports-figures-more` and `alert-monitoring` | 229/229 |
+| `pytest tests/glass_trees/` (whole folder), `test_pages_setting.py`, the citation test and the two word tests | 2,405 passed, 24 skipped |
+| Playwright `keyboard/` and `scripts-off/` | 58/58 |
+| `npm run lint`, `npm run typecheck` | both exit 0 |
+| `scripts.page_goldens --check` | every route as it answers now |
+| citation-check | every cited path exists |
+| ui-words-check | exit 0 |
+| design-check | exit 0 |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | no new drift |
+
+**Findings and fixes.**
+
+1. **PK8's refused reads were held to the main landmark's words, not to the page.** PK8 covers another case's pack, a
+   missing pack, no level, and no right.
+   - **Fixed:** each is now compared with the unknown path's page, byte for byte except for the token and the nonce.
+   - **Red first, at the real call site:** `packs.ts`'s `notFound` was rendered under another title, which sits outside
+     `<main>`. That passed every earlier case and failed this one. After restoring, 17/17.
+
+**Reviewed and found right:**
+- PK sits directly after Scenario C (:668) and before DM (:737).
+- The scenario file reads named files only, so no scan row is needed.
+- The alert item's rule-5 tag is tested (PK6).
+- No id is drawn: the census covers nine generated types.
+
+**Still open:**
+- The owner's question above.
+- When this chain meets RM1c and GR6b, the FUNCTIONS count pins must take the sum: 50 plus `alert-detail`,
+  `reports-data-feeds` and `reports-packs` makes 53, and later rows add to that.

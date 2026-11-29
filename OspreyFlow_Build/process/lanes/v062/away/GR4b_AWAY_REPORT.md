@@ -120,3 +120,60 @@ None of the owner's kind. No key, credential, permission or decision record was 
 
 `a6c04fd0a` (merge of `away/GR3c`), `3265f5a24`, `bec3fda40`, `4897c0bdc`, the Playwright cases, `84c23a477`, the goldens
 checks, `c12b51e26`, and this report.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**For the owner (words a user sees; not decided here).** This report's choice 3 changed the brief's failed-write
+sentence.
+- **The draft's:** "the order was not changed".
+- **The page's:** "The order could not be changed just now. Open the trends again to see the pack as it is, then try
+  again." It says this because a timeout or a 5xx after the store wrote cannot tell whether the order changed.
+- **Recommendation:** keep the page's sentence. It never claims what the page cannot know.
+
+**Level with main at `ac0fb1d5e`.** This branch was cut later than the others, at `f9d29fb81`, and already held an
+early GR3c. I merged `away/GR3c`, which holds main, GR3b1, GR3b2 and GR3c with their catch-ups.
+
+**Conflicts, in six scenario files' route checks.** GR3c's catch-up had narrowed the whole-route-list pins, while this
+part had already removed them: each page's own scenario says which rows carry a route, and Help keeps its. That is the
+line's rule and the better fix, so **this part's form is kept** in all six.
+- GR3c's catch-up "a second row given a route" plants tested the removed check, so I dropped them.
+- The alert queue's own plant ("not in the route list", I8) stays.
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| vitest `pack-trends-order`, `pack-trends`, `pack-trends-negative`, `reports-figures-more` and `alert-monitoring` | 212/212 |
+| `pytest tests/glass_trees/` (whole folder), `test_pages_setting.py`, the citation test and the two word tests | 2,378 passed, 24 skipped |
+| Playwright `keyboard/` and `scripts-off/` | 54/54 |
+| `npm run lint`, `npm run typecheck` | both exit 0 |
+| `scripts.page_goldens --check` | `me-rights`, `pack-routes`, `report-feed` and `report-route` as they answer now |
+| citation-check | every cited path exists |
+| ui-words-check | exit 0 |
+| design-check | exit 0 |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | no new drift |
+
+**Findings and fixes.**
+
+1. **TS23's refused moves were held to a 404, not to the page.** TS23 says a refused move "gets the unknown path's page",
+   but its cases checked only the status and that nothing was sent. The refusals are: no level, a pack not in the case,
+   and another pack's item.
+   - **Fixed:** each is now compared with the unknown path's page, byte for byte except for the token and the nonce.
+   - **Red first, at the real call site:** `packTrends.ts`'s `notFound` was rendered under another title. That passed
+     every earlier case and failed this one. After restoring, 17/17.
+
+**Reviewed and found right:**
+- TS16 to TS32 sit directly after TS15 and before "What each is read from".
+- The leak plant sits at `packs.item_visible`, which both of the route's checks ask (this report's finding 4).
+- **The scan row.** The report says none was written. `test_page_goldens.py`'s walk of `apps/pages/test/goldens/pack-routes/`
+  is already covered by GR3b2's row, which walks every `.ts` under `apps/pages/test/` and `goldens/` beneath it. No new
+  row is needed.
+
+**Still open:**
+- The owner's question above.
+- **The line, when GR4b and RM1d1 meet:** both changed `goldenConduit.ts` the same way (a write's body in the key; a
+  golden file read as a sequence). The two forms must be reconciled.
+- The existing `pack-trends.test.ts` cases are still on `packsConduit.ts`: GR4e's, as the report says.
