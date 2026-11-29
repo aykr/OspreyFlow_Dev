@@ -13,6 +13,9 @@ export const CHANNELS = ["ochre", "rose", "plum", "violet", "indigo", "azure", "
 export const FALLBACK_TOKEN = "text-secondary";
 /** The one fontstack the font list names for map glyphs (`packages/design/fonts.json`, role `map-glyphs`). */
 export const GLYPH_FONT = "Noto Sans Regular";
+/** Where the labels' glyphs come from: the page service's own glyph route (slice GG5b1), on the page's origin. Written as a style's
+ * `glyphs` template so the font list's check reads it (`tests/glass_trees/test_fonts_list.py`); the module puts the origin before it. */
+export const GLYPH_SOURCE = { glyphs: "/assets/pages/glyphs/{fontstack}/{range}.pbf" } as const;
 /** The layers' ids, so the module and its tests name the same ones. */
 export const CIRCLE_LAYER = "case-map-places";
 export const LABEL_LAYER = "case-map-labels";
@@ -94,7 +97,7 @@ export function placeLayers(resolve: Resolve, tokens: readonly string[]): Layer[
       id: LABEL_LAYER,
       type: "symbol",
       source: PLACES_SOURCE,
-      layout: { "text-field": ["get", "name"], "text-font": [GLYPH_FONT], "text-size": 13, "text-offset": [0, 1.2], "text-anchor": "top" },
+      layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 13, "text-offset": [0, 1.2], "text-anchor": "top" },
       paint: { "text-color": resolve("text-primary"), "text-halo-color": resolve("surface-app"), "text-halo-width": 1.5 },
     },
   ];

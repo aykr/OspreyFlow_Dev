@@ -32,6 +32,7 @@ import { fileURLToPath } from "node:url";
 import type { Express } from "express";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import * as shared from "@ospreyflow/glass-shared";
+import type * as Stub from "../../server/types/glassShared.js";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -62,6 +63,12 @@ const MODULE_FILE = "case-map.page-ABCD1234.js";
 const WORKER_KEY = "modules/map/worker.js";
 const WORKER_FILE = "maplibre-gl-worker-ABCD1234.js";
 const PROVIDER = "synthetic-local";
+
+// The compiled service is checked against `server/types/glassShared.d.ts`, not the package's source (`tsconfig.build.json`). The geometry
+// steps' declarations there are looser than the package's own (a node list, an ontology's types by name and properties alone), so a
+// type-level equality cannot hold them; they are held by the service build itself (`buildLayout.test.ts` compiles and bundles the
+// server against them) and by this file's runs of the real functions (MP22, MP23, MP33).
+void (null as unknown as typeof Stub | null);
 
 // ------------------------------------------------------------------------------------------------ the world
 

@@ -16,7 +16,7 @@
 // written as a string (decision 3): text is set with `textContent`, and the one CSSOM write is `setMapHeight`, the named helper.
 import type { GeoJSONSourceSpecification, Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 
-import { BASEMAP_SOURCE, CIRCLE_LAYER, PLACES_SOURCE, archiveCentre, basemapLayers, boundsOf, placeLayers } from "./caseMapLogic.js";
+import { BASEMAP_SOURCE, CIRCLE_LAYER, GLYPH_SOURCE, PLACES_SOURCE, archiveCentre, basemapLayers, boundsOf, placeLayers } from "./caseMapLogic.js";
 import { ERROR_VALUE, READY_ATTRIBUTE, READY_VALUE, mountMap } from "./index.js";
 
 interface Place {
@@ -102,7 +102,7 @@ function styleOf(data: PageData, origin: string, centre: { lng: number; lat: num
   return {
     version: 8,
     ...(centre ? { center: [centre.lng, centre.lat], zoom: centre.zoom } : {}),
-    glyphs: `${origin}/assets/pages/glyphs/{fontstack}/{range}.pbf`,
+    glyphs: origin + GLYPH_SOURCE.glyphs,
     sources: {
       [BASEMAP_SOURCE]: { type: "vector", url: `pmtiles://${origin}${data.basemap}` },
       [PLACES_SOURCE]: places,
