@@ -221,3 +221,41 @@ In the row for `tests/glass_trees/test_fonts_list.py`:
 
 No change to `OspreyFlow_Core/Makefile`, `.github/workflows/ci.yml`, `spec/06_DECISIONS.md` or `ADR_RESERVATIONS.md` is needed
 for this part.
+
+## Round 1 on the Mac (29 November 2026): the WebKit half, now paid
+
+`away/GG5b1` was merged into `lane/slice-GG5b1`. Main was already in the branch. One conflict, in `spec/08`: both sides kept,
+Scenario MP straight after TS and then main's new Scenario AC, so MP is still after TS and before CS. The `fonts.json` entry
+stands on ADR-152 Amendment 2 item 6, which is on main.
+
+**First WebKit run:** Chromium passed 5 of 5; WebKit failed 5 of 5. Both causes were in the test run, and no product code
+changed.
+
+1. **A redirect loop at sign-in.** The service's session cookie is `Secure`. Playwright's WebKit keeps no `Secure` cookie from
+   `http://127.0.0.1` (probed: it held no cookie after the sign-in answer, where Chromium held it). The test server
+   (`mapModuleServer.ts`, `keepCookiesOverLoopback`) now takes `Secure` off on its own loopback, so the browser still holds and
+   sends the cookie itself. The service's cookie attributes stay proved by `test/server/session.test.ts`.
+2. **MP16 and MP17 expected exactly one worker.** WebKit started 3. MapLibre's `util/worker_pool.ts` starts one worker, except
+   on Safari's engine, where it starts half the cores, from one to three. The two cases now hold: exactly one in Chromium and one
+   to three in WebKit; every one the build's own file on the page's origin; every request for it a 200 as `text/javascript`; and
+   every worker's violation record read. The module sets no worker count.
+
+**Then 10 of 10 passed, Chromium and WebKit.** Planted in WebKit alone, each red for its own reason, and the file restored from
+the saved bytes:
+
+| Plant | Red in WebKit |
+| --- | --- |
+| No `Range` carried by the forwarder | MP15, MP16: state `error` |
+| Readiness on `styleimagemissing` in place of `idle` | MP15, MP16: state `loading` |
+| The module's worker origin guard taken out | MP19 |
+| A `style` attribute set by the module | MP15 to MP17: `style-src-attr refused inline` |
+| A request to `demotiles.maplibre.org` from the module | MP15 to MP17: `connect-src refused` |
+
+**For the 0.7.1 backlog** (none stops 0.7.0 installing or the part doing its job):
+
+- The forwarder's ranged read has not been run against a real Conduit's `FileResponse`.
+- A worker's violations are recorded only from when it is running, not from its first line.
+- The module reports `data-map-state="error"` where the glyph folder is empty (GG5b2's page to handle).
+- The proposed `scan_map.tsv` change above (`test_fonts_list.py` also reads `scripts/fetch_basemap_glyphs.py`).
+- GG5a's `ci-wiring.patch` is still not applied, so CI does not run `map-module.spec.ts`.
+- Whether the glyph route should need a session (it needs none, as the stylesheet needs none).
