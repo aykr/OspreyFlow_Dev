@@ -461,15 +461,26 @@ describe("OSPREY_PAGES_TREE decides which tree serves every route, `/` included"
     expect(readers).toEqual(["config.ts"]);
     expect(loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48) }).tree).toBe("default");
     expect(loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48), OSPREY_PAGES_TREE: "govuk" }).tree).toBe("govuk");
-    // The table: Help and every page in the GOV.UK tree's route list are that tree's alone (none has a Default twin yet), and every
-    // other page is the Default tree's alone. The pages are read from the list, not named here, so a page added to the tree edits
-    // nothing in this file; HP9 holds the list to the pages that name the tree.
+    // The table: every page in the GOV.UK tree's route list names that tree, alone or with the Default tree (one module serving
+    // both, as the Studio frame does since slice GS0), and every other page is the Default tree's alone. The pages are read from the
+    // list, not named here, so a page added to the tree edits nothing in this file; HP9 holds the list to the pages that name the tree.
     expect(help.trees).toEqual(["govuk"]);
     expect(PAGES).toContain(help);
     expect(alertMonitoring.trees).toEqual(["govuk"]);
     expect(PAGES).toContain(alertMonitoring);
     const listed = listedRoutes(read(PAGES_DIR, "tree-govuk", "routes.yaml"));
-    for (const page of PAGES) expect(page.trees ?? ["default"], page.id).toEqual(listed.includes(page.path) ? ["govuk"] : ["default"]);
+    expect(treeTableProblems(PAGES, listed)).toEqual([]);
+  });
+
+  it("HP7: the tree table's check is red for a listed page that names the Default tree alone (rule 15)", () => {
+    const listed = listedRoutes(read(PAGES_DIR, "tree-govuk", "routes.yaml"));
+    const page = PAGES.find((p) => listed.includes(p.path) && (p.trees ?? []).includes("govuk"));
+    expect(page).toBeDefined();
+    const planted = PAGES.map((p) => (p === page ? { ...p, trees: ["default"] as const } : p));
+    expect(treeTableProblems(planted, listed)).toEqual([`${page?.id} is listed for the GOV.UK tree and names ["default"]`]);
+    // And a page not listed that names the GOV.UK tree (a throw-away one: since slice GS1 every real page is listed).
+    const loose = [...PAGES, { ...help, path: "/_fixture/not-listed", trees: ["default", "govuk"] as const }];
+    expect(treeTableProblems(loose, listed)).toEqual(['help is not listed for the GOV.UK tree and names ["default","govuk"]']);
   });
 
   it("HP7: what decides a route's tree is the module's own list: the same Help page, named for both, is served by both (rule 15)", async () => {
@@ -497,7 +508,11 @@ describe("OSPREY_PAGES_TREE decides which tree serves every route, `/` included"
   it("HP8: a route a tree has no page for answers as it does today: as a path nothing serves, signed in or not", async () => {
     const { server, who } = await govuk();
     const unknown = async (path: string, signed: boolean) => (signed ? getAs(server, who, path) : request(server).get(path));
-    for (const path of ["/studio", "/studio/dataset-map?case=c1", "/studio/model", "/studio/releases"]) {
+    // The paths of the pages the GOV.UK tree does not serve, read from the list. Since slice GS1 every page names the GOV.UK tree, so
+    // the list is empty and HP7's last case (a page left to the Default tree is 404 on a GOV.UK app) carries this half; the next
+    // Default-only page is tested here with no edit.
+    const defaultOnly = PAGES.filter((p) => !(p.trees ?? ["default"]).includes("govuk")).map((p) => p.path);
+    for (const path of defaultOnly) {
       for (const signed of [true, false]) {
         const there = await unknown(path, signed);
         const nowhere = await unknown("/nothing-is-served-here", signed);
@@ -522,6 +537,19 @@ function listedRoutes(text: string): string[] {
   const lines = text.split("\n").filter((l) => !/^\s*(#|$)/.test(l));
   expect(lines[0]).toBe("routes:");
   return lines.slice(1).map((l) => /^\s+-\s+"?(\/[^"\s]*)"?\s*$/.exec(l)?.[1] ?? `NOT A ROUTE: ${l}`);
+}
+
+/** HP7's table: a listed page names `govuk` (alone, or with `default`); every other page names `default` alone. */
+function treeTableProblems(pages: readonly PageModule[], listed: readonly string[]): string[] {
+  const found: string[] = [];
+  for (const page of pages) {
+    const trees = [...(page.trees ?? ["default"])].sort();
+    const ok = listed.includes(page.path)
+      ? JSON.stringify(trees) === '["govuk"]' || JSON.stringify(trees) === '["default","govuk"]'
+      : JSON.stringify(trees) === '["default"]';
+    if (!ok) found.push(`${page.id} is ${listed.includes(page.path) ? "listed" : "not listed"} for the GOV.UK tree and names ${JSON.stringify(page.trees ?? ["default"])}`);
+  }
+  return found;
 }
 
 function routeListProblems(listText: string, pages: readonly PageModule[], functionsText: string): string[] {
