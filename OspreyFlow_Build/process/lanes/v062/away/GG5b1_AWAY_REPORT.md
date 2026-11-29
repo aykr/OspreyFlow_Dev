@@ -255,7 +255,50 @@ the saved bytes:
 
 - The forwarder's ranged read has not been run against a real Conduit's `FileResponse`.
 - A worker's violations are recorded only from when it is running, not from its first line.
-- The module reports `data-map-state="error"` where the glyph folder is empty (GG5b2's page to handle).
+- ~~The module reports `data-map-state="error"` where the glyph folder is empty (GG5b2's page to handle).~~ **Wrong: never
+  measured, and round 2 measured the opposite** (below). This row is withdrawn.
 - The proposed `scan_map.tsv` change above (`test_fonts_list.py` also reads `scripts/fetch_basemap_glyphs.py`).
 - GG5a's `ci-wiring.patch` is still not applied, so CI does not run `map-module.spec.ts`.
 - Whether the glyph route should need a session (it needs none, as the stylesheet needs none).
+
+## Round 2 on the Mac (29 November 2026): the verifier's two findings
+
+**Finding 1: no test ran the glyph route as the image runs it.** Confirmed. `test/server/buildLayout.test.ts`, which runs the
+real `build.mjs`, gains three cases (MP20):
+
+- the built route's list is `["Noto Sans Regular"]`, and the built `createApp`, given a glyph folder, serves the range's bytes;
+- built by the real `build.mjs` with its `fonts.json` copy taken out, a service given a glyph folder refuses to start in words
+  (one given no folder starts);
+- a list naming no `map-glyphs` font, or no list at all, is refused in words.
+
+The last two were red before the fix (`c4bb8af0`: "promise resolved … instead of rejecting"; "expected [Function] to throw").
+The fix (`ec16aef1`) is the verifier's own suggestion: `mapGlyphFontstacks` throws and no longer returns an empty list.
+
+| Plant, after the fix | MP20 |
+| --- | --- |
+| `build.mjs`'s `fonts.json` copy deleted | red: "no font list (fonts.json) was found beside the service" |
+| The built path wrong (`../../fonts.json`) | red, the same words |
+
+(With the copy deleted before the fix, it was red as `expected [] to deeply equal [ 'Noto Sans Regular' ]`.)
+
+**Finding 2: "an empty folder is fine" was unproven.** Measured on the real module and service, in Chromium and WebKit, with the
+glyph folder empty and a label layer on the basemap's own vector source, as `style.ts` has its place labels. **The suspected
+failure does not happen on MapLibre 6.19.0, and the old comment was still wrong.** Every glyph is a 404; MapLibre raises no
+`error` event, warns "Unable to load glyph range … Rendering codepoint … locally instead", and draws the letters in a font on
+the browser's machine (`src/render/glyph_manager.ts`, `_downloadAndCacheRangePromise`). The map reaches `ready` with the
+basemap and both label layers drawn. So the comment's "no label is drawn" was false. My round 1 note that the module would
+report `error` was false too. No probe is needed for the map to draw, and the module's behaviour is unchanged. The new case is
+MP21, `test/csp/map-module-empty-glyphs.spec.ts`. The comment in `render.py`, the module's header and `spec/02` §3.5 now say
+what was measured.
+
+| Plant | MP21, in both browsers |
+| --- | --- |
+| MapLibre's local fallback taken out of the `dist/maplibre-gl.mjs` the build bundles (restored, same SHA-256) | red: `water: 0 pixels`, `label: 0 pixels` (the tile fails while the state still says `ready`) |
+| The glyph route never answering a range that is not there | red: state `loading` |
+| A `style` attribute set by the module | red: `style-src-attr refused inline` |
+| The "empty" folder holding the range | red: status 200 where 404 is expected |
+
+**For GG5b2, and the owner's reading (not a stop):** with no glyphs installed, labels show in the browser's local font, not
+Noto Sans. Nothing is fetched from another origin. GG5b2's page may leave the labels as they are.
+
+**For the 0.7.1 backlog:** CI does not run `map-module-empty-glyphs.spec.ts` either (GG5a's `ci-wiring.patch`, the row above).
