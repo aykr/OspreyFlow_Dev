@@ -28,6 +28,7 @@ export type SampleUnreadable = boolean;
 export type Rejections = RejectionRecord[];
 export type RowsHeld = number;
 export type RuleNotes = string[];
+export type ReleaseNotes = string[];
 export type DrawnWatchAlerts = number;
 export type ResolutionJobs = string[];
 export type RowsWithdrawn = number;
@@ -88,6 +89,7 @@ export interface LoadReportView {
   rows_held?: RowsHeld;
   rule_notes?: RuleNotes;
   held_by_item?: HeldByItem;
+  release_notes?: ReleaseNotes;
   drawn_watch_alerts?: DrawnWatchAlerts;
   resolution_jobs?: ResolutionJobs;
   rows_withdrawn?: RowsWithdrawn;
