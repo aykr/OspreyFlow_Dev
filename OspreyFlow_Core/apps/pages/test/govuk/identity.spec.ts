@@ -26,6 +26,7 @@ import type { Page } from "@playwright/test";
 import { buildIdentity } from "../../scripts/identity.mjs";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
+import { generateSecret } from "../support/secret.js";
 import { buildScratchAssets } from "./helpServer.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -178,7 +179,7 @@ test.describe("the GOV.UK identity, in a browser (I9)", () => {
 // ------------------------------------------------------------------------------------------------ the GOV.UK tree (slice GF2)
 //
 // The same five cases against the tree's own layout (`tree-govuk/layout.njk`), served by the real page service started here, on a
-// free port: its real assets and, for a switch-on build, the identity's folder as `scripts/identity.mjs` writes it into a scratch
+// free port: its real assets and, for a switch-on build, the identity's folder as `apps/pages/scripts/identity.mjs` writes it into a scratch
 // output. The browser is shown a gov.uk address or not by request interception, each request carried to the service as it is (with
 // the front proxy's word that it came over TLS). The service's own public origin, not the browser's address, is what the crown is
 // decided by; the two are set to agree here, as a deployment's are.
@@ -198,7 +199,7 @@ async function serveTree(origin: string, identity: boolean, withBuild: boolean, 
   const started = await main(
     {
       OSPREY_PAGES_PORT: "0",
-      OSPREY_PAGES_SESSION_SECRET: "s".repeat(48),
+      OSPREY_PAGES_SESSION_SECRET: generateSecret(48),
       OSPREY_PAGES_TREE: tree,
       OSPREY_PAGES_PUBLIC_ORIGIN: origin,
       OSPREY_PAGES_ORGANISATION: "A department",

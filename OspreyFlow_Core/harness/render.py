@@ -308,9 +308,10 @@ class GovukIdentityNeedsABuild(RuntimeError):
 #: its image is a different image (it holds GDS Transport's files), so it is a different tag.
 GOVUK_IMAGE_TAG_SUFFIX = "-govuk"
 
-#: The images a deployment with the GOV.UK identity switched on builds with the switch, and tags
-#: `-govuk`: the workspace (PL7c) and the page service (slice GF2, the owner's O-F2 (a) of 28 November
-#: 2026: PL7c's rule applied to the second image). Each holds the identity's files only then.
+#: The images a deployment with the GOV.UK identity switched on builds with the switch, and
+#: tags `-govuk`: the workspace (PL7c) and the page service (slice GF2, the owner's O-F2 (a) of
+#: 28 November 2026: PL7c's rule applied to the second image). Each holds the identity's files
+#: only then.
 GOVUK_IDENTITY_SERVICES = ("workspace", "pages")
 
 

@@ -314,9 +314,9 @@ describe("the statements page", () => {
     expect(statementsPage).toMatchObject({ id: "govuk-frame", path: "/accessibility-statement", methods: ["GET"], trees: ["govuk"] });
     expect(PAGES).toContain(statementsPage);
     expect(read(TREE_GOVUK, "routes.yaml")).toMatch(/^ {2}- \/accessibility-statement$/m);
-    // The row's route stays empty until GF2, the row's last part, writes it.
+    // The row's route is this page since GF2, the row's last part (the owner's P7 (a)).
     const row = /^ {2}- id: govuk-frame\n([\s\S]*?)(?=^ {2}- id:|^#)/m.exec(read(PAGES_DIR, "FUNCTIONS.yaml"))?.[1] ?? "";
-    expect(row).toMatch(/^ {4}route: ""$/m);
+    expect(row).toMatch(/^ {4}route: "\/accessibility-statement"$/m);
     // Its words are the workspace's two files' headings and words, copied (question 3 (a)).
     const ws = join(PAGES_DIR, "..", "workspace", "public");
     for (const [file, words] of [["accessibility-statement.html", STATEMENTS_WORDS.accessibility], ["cookies.html", STATEMENTS_WORDS.cookies]] as const) {
@@ -411,7 +411,7 @@ describe("the frame on every page", () => {
 
 // ------------------------------------------------------------------------------------------------ the GOV.UK identity (slice GF2)
 
-/** A switch-on build's identity folder, made by the build's own step (`scripts/identity.mjs`) into a scratch output. */
+/** A switch-on build's identity folder, made by the build's own step (`apps/pages/scripts/identity.mjs`) into a scratch output. */
 let identityBuild = "";
 function switchOnBuild(): string {
   if (identityBuild === "") {

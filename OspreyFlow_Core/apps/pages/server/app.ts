@@ -112,7 +112,7 @@ export interface AppDeps {
    */
   treeDir?: string;
   /**
-   * The build's GOV.UK identity folder (`dist/govuk-identity`, which only a switch-on build holds: `scripts/identity.mjs`, slice GF2).
+   * The build's GOV.UK identity folder (`dist/govuk-identity`, which only a switch-on build holds: `apps/pages/scripts/identity.mjs`, slice GF2).
    * Read only when the frame's switch is on and the tree is GOV.UK's; a build that holds it with the switch off draws nothing of it.
    */
   identityDir?: string;

@@ -17,7 +17,7 @@
  *
  * The GOV.UK identity (slice GF2; ADR-152 decision 14, invariant I9; ADR-132 decision 9 and Amendment 7) is drawn only when all three
  * hold: the deployment's switch is on (`settings.govukIdentity`), the tree is GOV.UK's, and the build holds the identity's files (a
- * switch-on build, `scripts/identity.mjs`). Then the logotype takes the first name's place; and only on a gov.uk address, decided by
+ * switch-on build, `apps/pages/scripts/identity.mjs`). Then the logotype takes the first name's place; and only on a gov.uk address, decided by
  * the service's own public origin and never by a request's `Host`, the crown, the GOV.UK typeface's stylesheet and the full footer with
  * Crown copyright and the Open Government Licence line.
  */
