@@ -418,6 +418,7 @@ async def test_a_live_reports_run_with_resolution_on_enqueues_a_resolution_job(s
             live.persona.model_copy(update={"datasets": [PID.id]}),
             ontology=ontology, scheme=scheme, repo_root=RECIPES, commit=commit_recipe_file,
             audit=live.resources.audit, now=datetime.now(UTC),
+            source_location=seed_pid.source_of(INGEST, pid_files.REPORTS),
         )  # fmt: skip
         report = await run_recipe_as(
             deps, principal=live.persona, recipe=published, investigation_id=live.case_id,
