@@ -365,10 +365,12 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
     }
     const here = pipelineHref(caseId, pipelineId);
     const recipe = outcome.body as Record<string, unknown>;
-    const answer = await editorPage(req, { conduit, caseId, pipelineId, datasetId, body: recipe, name: outcome.pipeline.name, here }, posted);
+    const answer = await editorPage(req, { conduit, caseId, pipelineId, datasetId, body: recipe, name: outcome.pipeline.name, here, datasetName }, posted);
     if (answer.kind === "tampered") return draw(res, 400, { kind: "message", words: EDIT_WORDS.tampered, alert: true }, caseId);
     if (answer.kind === "saved") return void res.redirect(303, answer.location);
     view.editor = answer.view;
+    // In the editor the canvas is the working copy's (slice IS4g2a), not the stored pipeline's.
+    view.canvas = answer.view.canvas;
     return draw(res, answer.status, view, caseId);
   }
   // Test, Deploy, or Deploy and run now (slice IS4e): the Test and Deploy pages' own action, its outcome on the pipeline's page.

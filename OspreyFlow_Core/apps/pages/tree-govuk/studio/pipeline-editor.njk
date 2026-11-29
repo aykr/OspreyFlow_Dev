@@ -35,12 +35,12 @@
 {% else %}<p class="govuk-body">{{ ew.gateNone }}</p>
 {% endif %}<h3 class="govuk-heading-s">{{ ew.stepsHeading }}</h3>
 <ol class="govuk-list pipeline-editor__steps">
-{% for step in ed.steps %}<li><form method="post" action="/studio/pipelines" novalidate>{{ carried(ed) }}<button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button" name="action" value="{{ step.action }}">{{ step.heading }} {{ step.kind }} {{ step.name }}</button></form></li>
+{% for step in ed.steps %}<li id="edit-{{ step.slug }}" tabindex="-1"><form method="post" action="/studio/pipelines" novalidate>{{ carried(ed) }}<button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button" name="action" value="{{ step.action }}">{{ step.heading }} {{ step.kind }} {{ step.name }}</button></form></li>
 {% endfor %}</ol>
 <h3 class="govuk-heading-s">{{ tw.heading }}</h3>
 <p class="govuk-body">{{ ed.targets.table }}</p>
 <ol class="govuk-list pipeline-editor__targets">
-{% for t in ed.targets.things %}<li><form method="post" action="/studio/pipelines" novalidate>{{ carried(ed) }}<button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button" name="action" value="{{ t.action }}">{{ t.heading }} {{ t.kind }} {{ t.name }}</button></form></li>
+{% for t in ed.targets.things %}<li id="edit-{{ t.slug }}" tabindex="-1"><form method="post" action="/studio/pipelines" novalidate>{{ carried(ed) }}<button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button" name="action" value="{{ t.action }}">{{ t.heading }} {{ t.kind }} {{ t.name }}</button></form></li>
 {% endfor %}</ol>
 {% set to = ed.targets.open %}{% if to and to.kind == "item" %}<aside class="pipeline-drawer" id="drawer" tabindex="-1" aria-label="{{ to.heading }}">
 <form method="post" action="/studio/pipelines" novalidate>{{ carried(ed) }}

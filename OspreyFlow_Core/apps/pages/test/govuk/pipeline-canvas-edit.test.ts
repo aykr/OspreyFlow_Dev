@@ -60,6 +60,7 @@ let own: string[] = [];
 const BROWSER = ["window", "document", "navigator", "Node", "Element", "HTMLElement", "SVGElement", "HTMLFormElement", "HTMLButtonElement", "HTMLInputElement", "HTMLSelectElement", "HTMLTextAreaElement", "HTMLOptGroupElement", "Event", "KeyboardEvent", "FocusEvent", "MouseEvent"];
 // jsdom has no types in this package; it is the workspace's own, read by name.
 const JSDOM_NAME = "jsdom";
+const REAL_FETCH = globalThis.fetch;
 type Dom = { window: Window & typeof globalThis };
 
 beforeEach(() => {
@@ -92,8 +93,11 @@ async function load(html: string): Promise<void> {
   win.HTMLFormElement.prototype.submit = function () {
     own.push("a form submitted without its button");
   };
-  const refuse = (what: string) => (url: unknown) => {
-    own.push(`${what} ${String(url)}`);
+  // The service shares this process and asks the fake Conduit on the loopback address; anything else is the module's own.
+  const refuse = (what: string) => (url: unknown, init?: RequestInit) => {
+    const address = url instanceof Request ? url.url : String(url);
+    if (/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(address)) return REAL_FETCH(url as Parameters<typeof fetch>[0], init);
+    own.push(`${what} ${address}`);
     return Promise.reject(new Error("the module must send no request of its own"));
   };
   vi.stubGlobal("fetch", refuse("fetch"));
@@ -162,7 +166,8 @@ const workingOf = (html: string): Graph => JSON.parse(decode(/<input type="hidde
 const statusOf = (html: string): string => textOf(/<div class="govuk-inset-text" role="status">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "");
 const alertOf = (html: string): string => textOf(/<div class="govuk-error-summary" role="alert">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 
-describe("editing on the pipeline canvas: the palette, adding, choosing and removing (Scenario PC)", () => {
+// The first case also loads jsdom, which takes seconds on a loaded machine.
+describe("editing on the pipeline canvas: the palette, adding, choosing and removing (Scenario PC)", { timeout: 30_000 }, () => {
   it("PC14: Filter dragged onto the Join submits the Add form with Filter reading the Join, and nothing of its own; the Filter comes back chosen and focused", async () => {
     const w = await make();
     const page = (await w.get(EDIT)).text;
@@ -280,10 +285,15 @@ describe("editing on the pipeline canvas: the palette, adding, choosing and remo
     const w = await make();
     const page = (await w.get(EDIT)).text;
     await load(page);
-    const sources = item("Deliveries");
-    sources.setAttribute("data-add", "source:src-of-another-dataset");
-    drag(sources, box("step:join_suppliers"));
-    // The select takes no value it does not offer, so the forged one is put in as a browser's own tools would.
+    // The module sends no value the form does not offer: an item forged in the page is not sent at all.
+    const forged = item("Deliveries");
+    forged.setAttribute("data-add", "source:src-of-another-dataset");
+    drag(forged, box("step:join_suppliers"));
+    expect(sent).toEqual([]);
+    // And the same post forged outside the page (a real drop's fields, its value changed) is the form's own refusal.
+    forged.setAttribute("data-add", "source:src-deliveries");
+    drag(forged, box("step:join_suppliers"));
+    expect(last()["add"]).toBe("source:src-deliveries");
     const fields = { ...last(), add: "source:src-of-another-dataset" };
     const after = await post(w, fields);
     expect(after.status).toBe(422);

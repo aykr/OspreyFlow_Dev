@@ -12,6 +12,12 @@
  *
  * **Never a part of it** (rule 2): a pipeline of more than `MAX_BOXES` boxes is not drawn, and the page says so; the list shows it
  * whole.
+ *
+ * **In the editor** (slice IS4g2a; `edit` given) the canvas draws the working copy, and each box names the editor's own buttons
+ * that open and remove it (`data-open`, `data-remove`: the values of the list's and the drawer's buttons), which
+ * `modules/pipeline-canvas.ts` presses; its link goes to the box's entry in the editor's list (`#edit-<slug>`), because a link to
+ * the read-only drawer would leave the working copy behind. The module's words are written here, into the figure's data
+ * (`CANVAS_EDIT_WORDS`), so the words stay the server's.
  */
 import { pipelineCanvas } from "@ospreyflow/glass-shared";
 
@@ -34,6 +40,29 @@ export const CANVAS_WORDS = {
   linesHeading: "What each line joins",
 } as const;
 
+/** "a Filter", "an Order total": the noun with its article, for the words that name what is added. */
+export const withArticle = (noun: string): string => `${/^[AEIO]/i.test(noun) ? "an" : "a"} ${noun}`;
+
+/** The editing module's words (slice IS4g2a), written into the figure's data for `modules/pipeline-canvas.ts` to read. */
+export const CANVAS_EDIT_WORDS = {
+  palette: "Add to the pipeline",
+  paletteHint: "Drag an item onto a box to add it reading that box, or choose a box on the canvas and press an item. Nothing is saved until Save the pipeline.",
+  addsReading: "Adds {what} reading {box}",
+  addsNothing: "Adds {what} reading nothing yet: choose a box on the canvas first",
+  addsAlone: "Adds {what}",
+  cannotRemove: "{box} cannot be removed here: open its drawer to see why.",
+  canvasHint: "Arrow keys choose a box, Enter opens its drawer, Delete removes it.",
+} as const;
+
+/** The editor's mode of the canvas: whether the person may change expert steps (the drawer offers Remove to a holder alone). */
+export interface CanvasEditing {
+  expertRight: boolean;
+  /** The noun with its article for each value of the Add form (`step:filter` -> "a Filter"), for the palette's words. */
+  named: Record<string, string>;
+  /** The box to give the focus once the page is drawn, after a change. */
+  focus: string | null;
+}
+
 /** A box's size and the space between columns and rows, in the drawing's own units (one unit a CSS pixel). */
 const BOX_W = 168;
 const BOX_H = 52;
@@ -54,6 +83,9 @@ export interface DrawnBox {
   w: number;
   h: number;
   classes: string;
+  /** In the editor, the value of the list's button that opens this box's drawer; and of the button that removes it, if any. */
+  open: string | null;
+  remove: string | null;
 }
 export interface DrawnLine {
   from: string;
@@ -69,7 +101,12 @@ export interface CanvasView {
   said: string[];
   /** The finish rule's words, drawn where the items would stand, when the pipeline writes nothing. */
   warning: { x: number; y: number; text: string } | null;
+  /** In the editor: the module's words (JSON) and the box to focus. */
+  editing: { words: string; focus: string | null } | null;
 }
+
+const STAGING_KINDS = new Set(["lookup", "join", "filter", "derive", "union", "dedupe", "sql", "fuzzy_match"]);
+const EXPERT_KINDS = new Set(["sql", "fuzzy_match"]);
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -79,7 +116,7 @@ const clip = (s: string, n: number): string => (s.length <= n ? s : `${s.slice(0
  * The canvas of one pipeline as its own read answered it (`body`), or `"tooLarge"`, or `null` for one with nothing to draw.
  * `here` is the pipeline's page; `chosen` the drawer the address opens, if any, which is outlined.
  */
-export function canvasOf(body: Record<string, unknown>, at: { here: string; datasetName: string; chosen: string | null }): CanvasView | "tooLarge" | null {
+export function canvasOf(body: Record<string, unknown>, at: { here: string; datasetName: string; chosen: string | null; edit?: CanvasEditing }): CanvasView | "tooLarge" | null {
   const graph = isObject(body["pipeline"]) ? body["pipeline"] : {};
   const nodes = (Array.isArray(graph["nodes"]) ? graph["nodes"] : []).filter(isObject);
   const edges = (Array.isArray(graph["edges"]) ? graph["edges"] : []).filter(isObject);
@@ -120,17 +157,27 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
           : b.expert
             ? `${CANVAS_WORDS.expert}, ${kindName}: ${label}`
             : `${kindName}: ${label}${item !== undefined ? ` (${text(item["ref"])})` : ""}`;
-    const href =
-      b.kind === "step" || b.kind === "end"
-        ? `${at.here}&step=${encodeURIComponent(b.id)}#drawer`
-        : b.kind === "item"
-          ? `${at.here}&item=${entities.findIndex((e) => text(e["ref"]) === b.id) + 1}#drawer`
-          : `${at.here}&link=${b.id}#drawer`;
     const key = b.kind === "item" ? `item:${entities.findIndex((e) => text(e["ref"]) === b.id) + 1}` : b.key;
+    const slug = key.replace(/[^A-Za-z0-9_-]/g, "-");
+    const href =
+      at.edit !== undefined
+        ? `#edit-${slug}`
+        : b.kind === "step" || b.kind === "end"
+          ? `${at.here}&step=${encodeURIComponent(b.id)}#drawer`
+          : b.kind === "item"
+            ? `${at.here}&item=${entities.findIndex((e) => text(e["ref"]) === b.id) + 1}#drawer`
+            : `${at.here}&link=${b.id}#drawer`;
     const chosen = at.chosen !== null && at.chosen === key;
+    const linkIndex = Number(b.id) - 1;
+    const open =
+      at.edit === undefined ? null : b.kind === "item" ? `open:item:${b.id}` : b.kind === "link" ? `open:link:${linkIndex}` : `open:${b.id}`;
+    // Remove as the drawer offers it: a source or a step (an expert step to a holder of the right alone), an item, a link.
+    const removable = b.kind === "step" && (nodeKind === "source" || (STAGING_KINDS.has(nodeKind) && (!EXPERT_KINDS.has(nodeKind) || at.edit?.expertRight === true)));
+    const remove =
+      at.edit === undefined ? null : b.kind === "item" ? `remove-item:${b.id}` : b.kind === "link" ? `remove-link:${linkIndex}` : removable ? `remove:${b.id}` : null;
     return {
       key,
-      slug: key.replace(/[^A-Za-z0-9_-]/g, "-"),
+      slug,
       href,
       title,
       lines: [clip(kindName, 22), clip(label, 22)],
@@ -139,6 +186,8 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
       w: BOX_W,
       h: BOX_H,
       classes: ["pipeline-canvas__box", `pipeline-canvas__box--${b.kind}`, b.expert ? "pipeline-canvas__box--expert" : "", chosen ? "pipeline-canvas__box--chosen" : ""].filter(Boolean).join(" "),
+      open,
+      remove,
     };
   });
   const placed = new Map(boxes.map((b) => [b.key, b]));
@@ -166,5 +215,6 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
     lines,
     said,
     warning,
+    editing: at.edit === undefined ? null : { words: JSON.stringify({ ...CANVAS_EDIT_WORDS, named: at.edit.named }), focus: at.edit.focus },
   };
 }

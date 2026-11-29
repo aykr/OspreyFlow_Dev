@@ -70,6 +70,10 @@ export const EDIT_WORDS = {
   stale: "Someone changed this pipeline since you began editing it, so nothing was saved. Your changes are kept below: discard them to see the change.",
   removeRoot: "The domain model is the pipeline's root and cannot be removed.",
   removeRead: (label: string) => `${label} cannot be removed while a step reads it: change that step first.`,
+  // What an add or a remove did, said in the status region (slice IS4g2a): the canvas's gestures and the forms alike.
+  added: (what: string, box: string) => `Added ${what} reading ${box}.`,
+  addedAlone: (what: string) => `Added ${what}.`,
+  removed: (what: string) => `Removed ${what}.`,
   removeBranch: (label: string) => `${label} is part of a source's branch: remove the source instead.`,
   notOffered: (label: string) => `${label}: that is not one the Studio offers, so the step was not changed.`,
   notInCopy: "That step is not in the pipeline you are editing.",

@@ -2,14 +2,17 @@
     `pipelines.njk` above IS4a's list of steps. Plain SVG: each box an SVG link to its drawer (the list's own address), with a title
     of its kind and name and `tabindex="-1"`, so that the list beside it stays the keyboard's way and the drawing adds no tab stop;
     each line a path with its arrowhead, said once in the figure's own words. Colours are the stylesheet's classes (the tokens);
-    attributes set position alone. No script, no style attribute, no handler. Every word is `views/pipelineCanvasWords.ts`'s. -#}
+    attributes set position alone. No script, no style attribute, no handler. Every word is `views/pipelineCanvasWords.ts`'s.
+    In the editor (slice IS4g2a) the figure carries the editing module's words and the box to focus (`data-words`, `data-focus`),
+    and each box the editor's own button values that open and remove it (`data-open`, `data-remove`); its link goes to its entry
+    in the editor's list. The module (`modules/pipeline-canvas.ts`) reads these; with scripts off they are inert data. -#}
 {% if pv.canvas == "tooLarge" %}<p class="govuk-body">{{ cw.tooLarge }}</p>
-{% elif pv.canvas %}{% set cv = pv.canvas %}<figure class="pipeline-canvas" aria-labelledby="canvas-caption">
+{% elif pv.canvas %}{% set cv = pv.canvas %}<figure class="pipeline-canvas" aria-labelledby="canvas-caption"{% if cv.editing %} data-editing data-words="{{ cv.editing.words }}"{% if cv.editing.focus %} data-focus="{{ cv.editing.focus }}"{% endif %}{% endif %}>
 <figcaption class="govuk-body" id="canvas-caption">{{ cw.caption }}</figcaption>
 <div class="pipeline-canvas__scroll">
 <svg class="pipeline-canvas__drawing" role="group" aria-labelledby="canvas-caption" width="{{ cv.width }}" height="{{ cv.height }}" viewBox="0 0 {{ cv.width }} {{ cv.height }}">
 {% for l in cv.lines %}<path class="pipeline-canvas__line" data-from="{{ l.from }}" data-to="{{ l.to }}" d="{{ l.d }}" fill="none" stroke="currentColor"></path><path class="pipeline-canvas__head" d="{{ l.head }}" fill="currentColor"></path>
-{% endfor %}{% for b in cv.boxes %}<a class="{{ b.classes }}" id="box-{{ b.slug }}" data-key="{{ b.key }}" href="{{ b.href }}" tabindex="-1">
+{% endfor %}{% for b in cv.boxes %}<a class="{{ b.classes }}" id="box-{{ b.slug }}" data-key="{{ b.key }}"{% if b.open %} data-open="{{ b.open }}"{% endif %}{% if b.remove %} data-remove="{{ b.remove }}"{% endif %} href="{{ b.href }}" tabindex="-1">
 <title>{{ b.title }}</title>
 <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="4"></rect>
 <text class="pipeline-canvas__kind" x="{{ b.x + 10 }}" y="{{ b.y + 20 }}">{{ b.lines[0] }}</text>

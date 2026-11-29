@@ -66,13 +66,13 @@ export async function canvasEditWalk(page: Page, base: string): Promise<void> {
   await expect(filter).toBeFocused();
   await expect(filter).toHaveAccessibleDescription("Adds a Filter reading Orders with suppliers");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toHaveText("Added a Filter reading Orders with suppliers.");
+  await expect(page.locator("#editor").getByRole("status")).toHaveText("Added a Filter reading Orders with suppliers.");
   const added = (await focusedKey(page)) ?? "";
   expect(added).toMatch(/^step:/);
   expect(added).not.toBe("step:filter_open");
   // Delete removes the chosen box, by the editor's own Remove.
   await page.keyboard.press("Delete");
-  await expect(page.getByRole("status")).toHaveText(/^Removed Filter\.$/);
+  await expect(page.locator("#editor").getByRole("status")).toHaveText(/^Removed Filter\.$/);
   expect(await page.locator(`figure.pipeline-canvas [data-key="${added}"]`).count()).toBe(0);
   // Enter on a box opens its drawer.
   key = await tabToCanvas(page);
@@ -100,5 +100,5 @@ export async function canvasEditScriptsOffWalk(page: Page, base: string): Promis
   await page.getByLabel("Reads", { exact: true }).selectOption("join_suppliers");
   await page.getByRole("button", { name: "Add", exact: true }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toHaveText("Added a Filter reading Orders with suppliers.");
+  await expect(page.locator("#editor").getByRole("status")).toHaveText("Added a Filter reading Orders with suppliers.");
 }

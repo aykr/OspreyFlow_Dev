@@ -36,6 +36,8 @@ import type { Columns, Edited, Gate, OfferedList, Source } from "./pipelineEditi
 import { KIND_NAMES } from "./views/datasetMapWords.js";
 import { DERIVE_OPERATIONS, FUZZY_BLOCKS, FUZZY_METHODS, KEY_LABELS, SETTING_LABELS, drawerOf } from "./views/pipelineWords.js";
 import { readPipeline } from "./views/pipelinesWords.js";
+import { canvasOf, withArticle } from "./views/pipelineCanvasWords.js";
+import type { CanvasView } from "./views/pipelineCanvasWords.js";
 import type { DrawnStep } from "./views/pipelinesWords.js";
 import { TARGET_WORDS, addTargetItem, addTargetLink, applyItem, chooseLink, lineIntoTargets, modelOf, readTemplate, removeTarget, tableName, templateIn, writesSomething } from "./pipelineTargets.js";
 import type { TargetEdit } from "./pipelineTargets.js";
@@ -66,7 +68,7 @@ export interface EditView {
   notice: string | null;
   /** A save refused, each line one of the Conduit's words. */
   problems: string[];
-  steps: (DrawnStep & { action: string })[];
+  steps: (DrawnStep & { action: string; slug: string })[];
   add: { sources: { value: string; label: string }[] | null; sourcesWords: string | null; steps: { value: string; label: string }[] };
   reads: { value: string; label: string }[];
   open: {
@@ -93,13 +95,15 @@ export interface EditView {
   /** Test, Deploy, and Deploy and run now (slice IS4e): what is offered, by right, over a saved pipeline that writes something. */
   actions: ActionsView;
   discardHref: string;
+  /** The canvas of the working copy (slice IS4g2a), its boxes naming the buttons above that open and remove each. */
+  canvas: CanvasView | "tooLarge" | null;
 }
 
 /** The targets as the editor draws them (slice IS4c3): each item and link a button to its drawer, and their one table. */
 export interface TargetsView {
   table: string;
   writesNothing: boolean;
-  things: { heading: string; kind: string; name: string; action: string }[];
+  things: { heading: string; kind: string; name: string; action: string; slug: string }[];
   types: { group: string; options: { value: string; label: string }[] }[] | null;
   typesWords: string | null;
   items: { value: string; label: string }[];
@@ -313,7 +317,12 @@ interface At {
   body: Record<string, unknown>;
   name: string;
   here: string;
+  /** The dataset the pipeline loads into, by name: the canvas's end box (slice IS4g2a). */
+  datasetName: string;
 }
+
+/** A canvas box's key as the tail of an HTML id, as `pipelineCanvasWords.ts` makes it. */
+const slugOf = (key: string): string => key.replace(/[^A-Za-z0-9_-]/g, "-");
 
 /** The editor: the working copy read back, the action applied, the gate asked, the page drawn; or the save, or a refusal. */
 export async function editorPage(req: Request, at: At, posted: boolean): Promise<EditorAnswer> {
@@ -355,6 +364,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     if (said.kind === "stepsOnly") savedBase = JSON.stringify(working);
   } else if (action === "add" && typeof form["add"] === "string" && form["add"].startsWith("item:")) {
     targeted = addTargetItem(template, form["add"].slice(5), model);
+    if (targeted.changed) edited = { ...edited, said: EDIT_WORDS.addedAlone(withArticle(form["add"].slice(5))) };
   } else if (action === "add" && form["add"] === "link") {
     targeted = chooseLink(template, form["link_from"], form["link_to"], model);
   } else if (action === "addlink") {
@@ -367,11 +377,13 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     targeted = applyItem(template, action.slice(11), form, model);
   } else if (action.startsWith("remove-item:") || action.startsWith("remove-link:")) {
     targeted = removeTarget(template, action.slice(7));
+    if (targeted.changed) edited = { ...edited, said: EDIT_WORDS.removed(targetName(template, action.slice(7))) };
   } else if (action === "line" && form["to"] === "targets") {
     const line = lineIntoTargets(working, str(form["from"]));
     edited = line.refused ? { ...edited, notice: line.words, refused: true } : { ...edited, said: line.words };
   } else if (action === "add") {
     edited = addTo(working, form["add"], form["reads"], sources, form["reads2"]);
+    if (edited.changed) edited = { ...edited, said: addedWords(working, edited.graph as Graph, form) };
   } else if (action === "line") {
     edited = lineTo(working, form["from"], form["to"], form["side"]);
   } else if (action.startsWith("unline:")) {
@@ -396,6 +408,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     edited = applyTo(working, id, form, lists);
   } else if (action.startsWith("remove:")) {
     edited = removeFrom(working, action.slice(7));
+    if (edited.changed) edited = { ...edited, said: EDIT_WORDS.removed(nameIn(working as Graph, action.slice(7))) };
   } else if (posted) {
     edited = { ...edited, notice: EDIT_WORDS.notOffered(EDIT_WORDS.addLabel), refused: true };
   }
@@ -414,8 +427,8 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     table: TARGET_WORDS.table(tableName(edited.graph)),
     writesNothing: !writesSomething(kept),
     things: [
-      ...kept.entities.map((e, i) => ({ heading: TARGET_WORDS.item(i + 1), kind: TARGET_WORDS.itemKind, name: `${e.type} ${e.ref}`, action: `open:item:${e.ref}` })),
-      ...kept.edges.map((l, i) => ({ heading: TARGET_WORDS.link(i + 1), kind: TARGET_WORDS.linkKind, name: TARGET_WORDS.linkFromTo(l.type, named(l.from), named(l.to)), action: `open:link:${i}` })),
+      ...kept.entities.map((e, i) => ({ heading: TARGET_WORDS.item(i + 1), kind: TARGET_WORDS.itemKind, name: `${e.type} ${e.ref}`, action: `open:item:${e.ref}`, slug: slugOf(`item:${i + 1}`) })),
+      ...kept.edges.map((l, i) => ({ heading: TARGET_WORDS.link(i + 1), kind: TARGET_WORDS.linkKind, name: TARGET_WORDS.linkFromTo(l.type, named(l.from), named(l.to)), action: `open:link:${i}`, slug: slugOf(`link:${i + 1}`) })),
     ],
     types:
       model === null
@@ -450,7 +463,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   };
 
   const drawn = readPipeline({ ...at.body, pipeline: graph }, at.datasetId, at.pipelineId);
-  const steps = drawn === "refused" || drawn === "unreadable" ? [] : (drawn.drawing?.steps ?? []).map((s) => ({ ...s, action: `open:${s.id}` }));
+  const steps = drawn === "refused" || drawn === "unreadable" ? [] : (drawn.drawing?.steps ?? []).map((s) => ({ ...s, action: `open:${s.id}`, slug: slugOf(`step:${s.id}`) }));
   // The boxes a new step may read: a source, or a step (React's `addStagingStep` reads one of these and nothing else).
   const boxes = (graph.nodes ?? []).filter((n) => n.kind === "source" || ["lookup", "join", "filter", "derive", "union", "dedupe", "sql", "fuzzy_match"].includes(n.kind));
   // A Join's key selects list each side's columns, read as the person may read them (the staging preview, or the sample).
@@ -512,10 +525,45 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     said: edited.said ?? null,
     sqlCheck,
     discardHref: at.here,
+    canvas: null,
   };
+  // The canvas of the working copy (slice IS4g2a): the open drawer's box chosen and, after a change, given the focus.
+  const chosenKey =
+    open !== null
+      ? `step:${open.id}`
+      : openItem !== undefined
+        ? `item:${kept.entities.indexOf(openItem) + 1}`
+        : openLink !== undefined
+          ? `link:${Number(openTarget?.slice(5)) + 1}`
+          : null;
+  const nouns: Record<string, string> = {};
+  for (const s of view.add.sources ?? []) nouns[s.value] = withArticle(s.label).replace(/^an? /, "the source ");
+  for (const s of view.add.steps) nouns[s.value] = withArticle(s.label);
+  for (const g of targets.types ?? []) for (const o of g.options) nouns[o.value] = withArticle(o.label);
+  view.canvas = canvasOf(
+    { ...at.body, pipeline: graph, row_template: kept },
+    { here: at.here, datasetName: at.datasetName, chosen: chosenKey, edit: { expertRight: expert, named: nouns, focus: posted ? chosenKey : null } },
+  );
   const refused = edited.refused || problems.length > 0 || (targeted.notice !== null && !(targeted.newLink !== undefined && targeted.notice === TARGET_WORDS.noLinkType));
   return { kind: "page", status: refused ? 422 : 200, view };
 }
+
+/** What an add did, in words: "Added a Filter reading Orders with suppliers.", or "Added the source Deliveries." */
+function addedWords(before: Graph, after: Graph, form: Record<string, unknown>): string {
+  const had = new Set((before.nodes ?? []).map((n) => n.id));
+  const grown = (after.nodes ?? []).filter((n) => !had.has(n.id));
+  const source = grown.find((n) => n.kind === "source");
+  if (source !== undefined) return EDIT_WORDS.addedAlone(`the source ${source.label || source.id}`);
+  const step = grown[0];
+  const what = withArticle(step === undefined ? "step" : (KIND_NAMES[step.kind] ?? step.kind));
+  return EDIT_WORDS.added(what, nameIn(before, str(form["reads"])));
+}
+const nameIn = (graph: Graph, id: string): string => {
+  const n = (graph.nodes ?? []).find((x) => x.id === id);
+  return n === undefined ? id : n.label || KIND_NAMES[n.kind] || n.kind;
+};
+const targetName = (template: { entities: { ref: string; type: string }[]; edges: { type: string }[] }, which: string): string =>
+  which.startsWith("item:") ? `the item ${which.slice(5)}` : `the link ${template.edges[Number(which.slice(5))]?.type ?? ""}`.trim();
 
 /** An expert step's settings, read-only, in the drawer's own rows (`pipelineWords.ts`'s `drawerOf`): its SQL as a block of code. */
 function readOnlyFields(at: At, graph: Graph, id: string): Field[] {
