@@ -84,3 +84,100 @@ export function utcStampOf(iso: string): string;
 // alone; a composite says how many it joins). `test/govuk/cases-new.test.ts` holds both to the package's own types.
 export const UNTITLED_CASE = "Untitled case";
 export function datasetChoiceLabel(dataset: { id: string; name: string; owning_unit: string; kind?: "source" | "composite"; members?: string[] }): string;
+
+/*
+ * For the saved view page's Matrix (`server/views/matrixWords.ts` and `server/views/savedViewWords.ts`; slices GG2b and GG2d): the
+ * Matrix's rows (`packages/glass-shared/src/matrix/matrixRows.ts`) and the default label (`packages/glass-shared/src/canvas/defaultLabel.ts`),
+ * moved to the package from the workspace. Only the parts the page reads of a node and a link are written here (the generated `Node` and
+ * `Edge` would put the schemas' sources into this build's program); the page builds its rows from the view's lists, never a graph. `test/govuk/view-matrix.test.ts`
+ * holds the row types, the sort, the page, the provenance words and the label to the package's own types.
+ */
+export type ProvenanceState = "asserted" | "inferred" | "unresolved";
+export type SortDirection = "ascending" | "descending";
+export interface MatrixNode {
+  id: string;
+  type: string;
+  properties?: { [k: string]: unknown };
+  provenance: { state: ProvenanceState };
+  handling?: { classification: string } | null;
+}
+export interface MatrixEdge {
+  id: string;
+  type: string;
+  source: string;
+  target: string;
+  provenance: { state: ProvenanceState };
+  handling?: { classification: string } | null;
+}
+export interface EntityRow {
+  id: string;
+  name: string;
+  type: string;
+  marking: string | null;
+  provenance: ProvenanceState;
+  links: number;
+  dimmed: boolean;
+}
+export interface LinkRow {
+  id: string;
+  type: string;
+  from: string;
+  fromId: string;
+  to: string;
+  toId: string;
+  marking: string | null;
+  provenance: ProvenanceState;
+  dimmed: boolean;
+  strength: number | null;
+  rarity: number | null;
+}
+export interface Page<R> {
+  rows: R[];
+  page: number;
+  pages: number;
+  first: number;
+  last: number;
+  total: number;
+}
+export function entityRowsOf(nodes: readonly MatrixNode[], edges: readonly MatrixEdge[], label: (node: MatrixNode) => string): EntityRow[];
+export function linkRowsOf(nodes: readonly MatrixNode[], edges: readonly MatrixEdge[], edgeTypes: readonly { name: string; label?: string | null }[], label: (node: MatrixNode) => string): LinkRow[];
+export function sortRows<R extends { id: string }>(rows: readonly R[], key: keyof R & string, direction: SortDirection): R[];
+export function pageOf<R>(rows: readonly R[], page: number, size?: number): Page<R>;
+export function provenanceText(state: ProvenanceState): string;
+export function namedLabel(node: { type: string; properties?: { [k: string]: unknown } }): string | null;
+
+/** The cap's one sentence and the add-by-list counts (`packages/glass-shared/src/canvas/capSentence.ts`, slice GG2f1a;
+ * `search/addFromListApi.ts`), for the batch and add-by-list pages' words (`server/views/batchWords.ts`, slice GG2f2), bundled with the
+ * package as `helpWords.ts` is. `test/govuk/batch-expansion.test.ts` holds these to the package's own types. */
+export interface CapFigure {
+  cap_kind?: string;
+  cap: number;
+  would_be: number;
+}
+export function capSentence(refused: CapFigure): string;
+export interface IdentifierCounts {
+  read: number;
+  found: number;
+  matched_nothing: number;
+  repeated: number;
+  undecided?: number;
+  records?: number;
+}
+export function countSentence(counts: IdentifierCounts): string;
+
+/** The map's plain geometry steps (`packages/glass-shared/src/map/geometries.ts`, slice GG5b2), for the case map's words
+ * (`server/views/caseMapWords.ts`), bundled with the package as `helpWords.ts` is. `test/govuk/case-map.test.ts` holds these to the
+ * package's own types (MP33). */
+export function placeableTypes(schema: { entity_types: readonly { name: string; properties?: readonly { name: string }[] | null }[] } | null): ReadonlySet<string>;
+export function locationGeometryRefs(nodes: readonly { id: string; type: string; properties: { [k: string]: unknown } }[], placeable?: ReadonlySet<string>): Map<string, string>;
+export function coordinatesFrom(
+  refsByNode: ReadonlyMap<string, string>,
+  records: readonly { geometry_ref: string; lat?: number | null; lon?: number | null; geometry_wkb?: string | null }[],
+): Map<string, { lat: number; lng: number }>;
+
+/** How close a found place is shown (`packages/glass-shared/src/map/geometries.ts`, slice GG5d1), for the case map (`server/caseMap.ts`). */
+export const PLACE_ZOOM: number;
+
+/** The site plan's shape check (`packages/glass-shared/src/site/bilinear.ts`, the workspace's own), for the site plans page's words
+ * (`server/views/sitePlansWords.ts`, slice GG5e1). */
+export function formsASimpleQuadrilateral(points: readonly { lon: number; lat: number }[]): boolean;

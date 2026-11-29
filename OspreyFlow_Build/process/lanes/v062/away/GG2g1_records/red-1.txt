@@ -1,0 +1,18 @@
+  ✘   1 test/govuk/live-graph-select.spec.ts:65:3 › the live graph's selection › GW63: Space on two focused items in turn selects both; the bar says 2 selected; Space again takes one out (5.9s)
+  ✘   2 test/govuk/live-graph-select.spec.ts:79:3 › the live graph's selection › GW64: Ctrl and an arrow key cycle the selection's items only (1.0s)
+  ✘   3 test/govuk/live-graph-select.spec.ts:92:3 › the live graph's selection › GW65: the menu opens by the backslash, the ContextMenu key and Shift+F10 alike, on its first entry; Home, End and the arrows move (5.9s)
+  ✘   4 test/govuk/live-graph-select.spec.ts:114:3 › the live graph's selection › GW66: with two selected the menu is the selection's: headed 2 selected, its actions the bar's, in the bar's words and order (995ms)
+  ✘   5 test/govuk/live-graph-select.spec.ts:124:3 › the live graph's selection › GW67: one item selected: the selection's actions first, then its link types, those with none folded into one line opened in place (5.9s)
+  ✘   6 test/govuk/live-graph-select.spec.ts:135:3 › the live graph's selection › GW68: a link reached by L, Delete: hidden for this reader alone, nothing sent; Show hidden links brings it back (6.0s)
+  ✘   7 test/govuk/live-graph-select.spec.ts:154:3 › the live graph's selection › GW69: Save as a view with twelve selected: one POST …/views with the twelve items and their places; the sentence and a link to it (6.0s)
+  ✘   8 test/govuk/live-graph-select.spec.ts:177:3 › the live graph's selection › GW69: the menu's Save as a view saves the selection too, with only what is selected (1.0m)
+  ✓   9 test/govuk/live-graph-select.spec.ts:190:3 › the live graph's selection › GW70: 10,001 selected is refused on the page with the figure, and nothing is sent; 10,000 is sent whole (27ms)
+  ✘  10 test/govuk/live-graph-select.spec.ts:199:3 › the live graph's selection › GW71: no internal id in the bar, the menu, the save form or the live regions (1.0m)
+  ✘  11 test/govuk/live-graph-select.spec.ts:211:3 › the live graph's selection › GW72: a Viewer may save a view (the views route is Viewer) but is offered no Expand and no Show links (1.0s)
+    Error: expect(locator).toHaveText(expected) failed
+    Error: expect(locator).toBeVisible() failed
+    Error: expect(locator).toHaveText(expected) failed
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Error: expect(locator).toHaveText(expected) failed
+  10 failed
+  1 passed (2.7m)

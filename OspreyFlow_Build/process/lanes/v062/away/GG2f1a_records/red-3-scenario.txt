@@ -1,0 +1,15 @@
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_working_set_row_carries_the_scenario_and_no_route
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_check_fails_for_each_planted_fault[a scenario row removed]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_check_fails_for_each_planted_fault[a page test case with no scenario row]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_check_fails_for_each_planted_fault[a case retitled]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_check_fails_for_each_planted_fault[an actions case retitled]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_check_fails_for_each_planted_fault[an expansion case retitled]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_check_fails_for_each_planted_fault[GG2f1a's paragraph left out]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_check_fails_for_each_planted_fault[GG2e2's paragraph left out]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_check_fails_for_each_planted_fault[the refusal left out]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_check_fails_for_each_planted_fault[the stream's ends left out]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_check_fails_for_each_planted_fault[the row without its scenario]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_check_fails_for_each_planted_fault[the row of another slice]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py::test_the_check_fails_for_each_planted_fault[the row routed before I8]
+16 failed, 10 passed in 1.72s

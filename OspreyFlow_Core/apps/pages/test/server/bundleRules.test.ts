@@ -139,12 +139,27 @@ describe("the budget page's bundle alone may carry Sigma", () => {
     await expect(assets.buildDrawingModule({ name: "heat", outDir: join(root, "out-unnamed"), modulesDir })).rejects.toThrow(/heat is not a drawing module/);
   });
 
-  it("leaves the drawing module out of the pages' own build: no entry for it and no Sigma in any file written", async () => {
+  // Slice GG2b (the owner's O1 (a)): the pages' own build carries the drawing module's page entries (`*.page.ts`), each under the folder's
+  // allowance, and never the module's own `index.ts` bundle, which is the perf harness's.
+  it("builds only the drawing module's page entries into the pages' own build, with Sigma in those bundles alone", async () => {
     const { manifest, outDir } = await assets.buildAssets({ outDir: join(root, "out-production") });
-    expect(Object.keys(manifest).filter((key) => /graph/.test(key))).toEqual([]);
+    const graphEntries = Object.keys(manifest).filter((key) => /graph/.test(key));
+    // Each graph page's own entry (the saved view's, GG2b; the live graph's, GG2e1), never the module's `index.ts`.
+    expect(graphEntries).toEqual(["modules/graph/live-graph.page.ts", "modules/graph/saved-view.page.ts"]);
     const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
-    expect(written.length).toBeGreaterThan(0);
-    for (const name of written) expect(readFileSync(join(outDir, name), "utf8")).not.toContain("sigma-mouse");
+    expect(written.length).toBeGreaterThan(1);
+    const withSigma = written.filter((name) => readFileSync(join(outDir, name), "utf8").includes("sigma-mouse"));
+    expect(withSigma).toEqual(graphEntries.map((key) => manifest[key]));
+  }, 60_000);
+
+  it("refuses a drawing library past the folder's allowance in a page entry of the drawing module", async () => {
+    const modulesDir = join(root, "drawing-page-entry");
+    mkdirSync(join(modulesDir, "graph"), { recursive: true });
+    writeFileSync(join(modulesDir, "graph", "index.ts"), 'import Sigma from "sigma";\nexport const S = Sigma;\n');
+    writeFileSync(join(modulesDir, "graph", "planted.page.ts"), 'import maplibregl from "maplibre-gl";\nimport { S } from "./index.js";\ndocument.title = String(maplibregl) + String(S);\n');
+    const attempt = assets.buildAssets({ outDir: join(root, "out-drawing-page-entry"), modulesDir });
+    await expect(attempt).rejects.toThrow(WORDS);
+    await expect(attempt).rejects.toThrow(/maplibre-gl is imported by .*planted\.page\.ts/);
   }, 60_000);
 });
 
@@ -187,14 +202,23 @@ describe("the map module's bundle alone may carry MapLibre", () => {
     await expect(attempt).rejects.toThrow(/sigma is imported by/);
   }, 60_000);
 
-  it("leaves the map module out of the pages' own build: no entry for it, no worker, and no MapLibre in any file written", async () => {
+  // Narrowed by slice GG5b2, as GG2b narrowed GG2a's for the graph: the production build now carries the map module's page entries
+  // (`modules/map/*.page.ts`, the case map's) and MapLibre's worker beside them, never the module's own `index.ts` as an entry, and
+  // MapLibre in no file but those two.
+  it("carries the map module's page entries and worker alone: never its index.ts as an entry, and MapLibre in no other file", async () => {
     const { manifest, outDir } = await assets.buildAssets({ outDir: join(root, "out-production-map") });
-    expect(Object.keys(manifest).filter((key) => /map/.test(key))).toEqual([]);
+    const mapKeys = Object.keys(manifest).filter((key) => key.startsWith("modules/map/")).sort();
+    // GG5e1 added the site plan's page entry.
+    expect(mapKeys).toEqual(["modules/map/case-map.page.ts", "modules/map/site-plan.page.ts", "modules/map/worker.js"]);
+    expect(manifest["modules/map/index.ts"]).toBeUndefined();
+    const allowed = new Set([manifest["modules/map/case-map.page.ts"], manifest["modules/map/site-plan.page.ts"], manifest["modules/map/worker.js"]]);
     const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
-    expect(written.length).toBeGreaterThan(0);
+    expect(written.length).toBeGreaterThan(allowed.size);
     for (const name of written) {
+      if (allowed.has(name)) continue;
       expect(name).not.toMatch(/maplibre/);
-      expect(readFileSync(join(outDir, name), "utf8")).not.toContain("maplibregl-canvas");
+      expect(readFileSync(join(outDir, name), "utf8"), name).not.toContain("maplibregl-canvas");
     }
+    expect(readFileSync(join(outDir, manifest["modules/map/case-map.page.ts"] as string), "utf8")).toContain("maplibregl-canvas");
   }, 60_000);
 });
