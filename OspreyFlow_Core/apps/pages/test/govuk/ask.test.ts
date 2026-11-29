@@ -73,6 +73,8 @@ const CASE = WORLD.case_id;
 const pageOf = (id: string): string => `${PATH}?case=${encodeURIComponent(id)}`;
 const THE_PAGE = pageOf(CASE);
 const THE_READ = `GET /v1/investigations/${CASE}/questions`;
+/** One render's reads, in order (slice GA1b): the conversation (the case's gate), then whether to offer the question's form. */
+const THE_READS = [THE_READ, "GET /v1/me/rights", "GET /v1/investigations"];
 
 // ------------------------------------------------------------------------------------------------ the world
 
@@ -706,7 +708,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
   it("AC11: one render reads the conversation exactly once, the case's own and no view's, as the person; no write, nothing unsigned", async () => {
     const w = await signedIn();
     await getAs(w, THE_PAGE).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    expect(callProblems(calls(w.conduit), [THE_READ])).toEqual([]);
+    expect(callProblems(calls(w.conduit), THE_READS)).toEqual([]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
@@ -714,7 +716,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     // A view's conversation is not this page's: nothing of the address but the case goes on.
     w.conduit.calls.splice(0);
     await getAs(w, `${THE_PAGE}&view_id=v-quay&limit=1`);
-    expect(callProblems(calls(w.conduit), [THE_READ])).toEqual([]);
+    expect(callProblems(calls(w.conduit), THE_READS)).toEqual([]);
     w.conduit.calls.splice(0);
     const unsigned = await request(w.app).get(THE_PAGE);
     expect(unsigned.status).toBe(302);
@@ -738,7 +740,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
   });
 
   it("AC13: the page is whole in structure and read-only, and its stops come in order: skip link, sign-out, the case, Home", async () => {
-    const res = await pageAs("senior");
+    // A Viewer's page, to whom it is still read-only: an Editor's form is AC30's (slice GA1b).
+    const res = await pageAs("junior");
     expect(structureProblems(res.text)).toEqual([]);
     expect(stopProblems(res.text)).toEqual([]);
     expect(focusable(res.text).map((s) => s.text).slice(2)).toEqual(["Back to the case", "Back to Home"]);
@@ -780,7 +783,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("ask-chat");
     expect(page?.trees).toEqual(["govuk"]);
-    expect(page?.methods).toEqual(["GET"]);
+    expect(page?.methods).toEqual(["GET", "POST"]);
     expect(read(PAGES_DIR, "tree-govuk", "routes.yaml")).toMatch(/^ {2}- \/cases\/ask$/m);
     const sources = sourcesOfThePage();
     for (const s of sources) {
@@ -842,7 +845,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     });
 
     it("AC18: the structure fails for a control or a link out of the tab order, scripts off for a script or a fold", async () => {
-      const html = await real();
+      // The Viewer's page, which AC13 holds read-only (slice GA1b).
+      const html = (await pageAs("junior")).text;
       expect(structureProblems(planted(html, "</h1>", '</h1><form method="post" action="/cases/ask"><button>Ask</button></form>'))).not.toEqual([]);
       expect(structureProblems(planted(html, "<h2>", "<h4>").replace("</h2>", "</h4>"))).not.toEqual([]);
       expect(stopProblems(planted(html, `<a href="/cases?case=${CASE}"`, `<a tabindex="-1" href="/cases?case=${CASE}"`))).not.toEqual([]);
