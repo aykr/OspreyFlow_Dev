@@ -132,7 +132,7 @@ describe("the graph preview (Scenario PD, rows PD39 to PD46)", () => {
     expect(entry).not.toMatch(/from\s+["']sigma["']/);
   });
 
-  it("PD46: with scripts off the region says the graph needs scripts, and the tables are there", async () => {
+  it("with scripts off the region says the graph needs scripts, and the tables are there (the page half of PD46, which the scripts-off walk holds)", async () => {
     const w = await make({ graph: REPORT });
     const html = (await w.get(ITEM_PREVIEW)).text;
     expect(textOf(html)).toContain("The graph needs scripts; the tables below show the same rows.");

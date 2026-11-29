@@ -3,4 +3,6 @@
     file the build made, from this origin; never inline code. -#}
 {% if pv.editor %}{% set editing = assetIfBuilt('modules/pipeline-canvas.ts') %}{% if editing %}<script type="module" src="{{ editing }}"></script>{% endif %}{% endif %}
 {#- The Map step's drawn row template (slice IS4m2a): the graph module's page entry, only with its data block. -#}
+{#- The graph preview (slice PV2): the graph module's page entry, only with its data block. -#}
+{% if previewData %}{% set graphPreview = assetIfBuilt('modules/graph/preview-graph.page.ts') %}{% if graphPreview %}<script type="module" src="{{ graphPreview }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}
 {% if mapData %}{% set drawing = assetIfBuilt('modules/graph/map-template.page.ts') %}{% if drawing %}<script type="module" src="{{ drawing }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}

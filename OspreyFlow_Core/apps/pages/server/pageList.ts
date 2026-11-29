@@ -28,7 +28,7 @@ import { studioModel } from "./model.js";
 import { modelProposals } from "./modelProposals.js";
 import { publishPage } from "./publish.js";
 import { packTrends } from "./packTrends.js";
-import { studioMapStepGovuk, studioPipelineCanvasGovuk, studioPipelines, studioPipelinesGovuk } from "./pipelines.js";
+import { studioMapStepGovuk, studioPipelineCanvasGovuk, studioPipelines, studioPipelinesGovuk, studioPreviewGovuk } from "./pipelines.js";
 import { studioFrame, studioReleases } from "./studio.js";
 import { askPage } from "./ask.js";
 import { studioRuns } from "./runs.js";
@@ -58,6 +58,7 @@ export const PAGES: readonly PageModule[] = [
   studioPipelinesGovuk,
   studioPipelineCanvasGovuk,
   studioMapStepGovuk,
+  studioPreviewGovuk,
   documentPage,
   modelProposals,
   loadRules,

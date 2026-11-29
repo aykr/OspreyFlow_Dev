@@ -446,7 +446,7 @@ owed for 0.7.5.
 8. **The rule that a pipeline must finish in at least one target item or link, said in words** (point 4): while it writes
    nothing, the page says so and offers neither Test nor Deploy, and the draft may still be saved. The page's words: *as built (IS4c3)*; the Conduit's own refusal at Test and Deploy (`pipeline_writes_nothing`, row X10): *as built (IS4e)*.
 9. **A preview of up to ten rows at every step**, as a table. *As built (PV1)*: the drawer's Preview, described below; the graph
-   preview drawn with Sigma: *to be built by PV2*.
+   preview drawn with Sigma: *as built (PV2)*, below.
 10. **The definition**, read, and edited by form, by whoever the Conduit lets save the pipeline (`edit_pipelines`), expert steps
     needing `write_sql_transforms` (the owner's O6). *As built (IS4d)*: described below.
 11. **Edit as SQL**, offered only to holders of `write_sql_transforms`: the SQL step's editor; on any other box it adds an SQL
@@ -500,6 +500,16 @@ Deploy. What it shows:
   (`POST …/preview-graph`), as the Test page's tables (items by type, created and used; links by type; rejected rows by cause).
   It needs the right to test pipelines: for a reader without it, the right's words are said and the dry run is never asked for.
 
+**The graph preview** (*as built, PV2*; Scenario PD, rows PD39 to PD46): with scripts on, a target's Preview gains "The graph the
+first rows would make", above its tables, drawn read-only by the graph module's page entry (`apps/pages/modules/graph/preview-graph.page.ts`,
+Sigma through `mountGraph`) from the page's data block (`server/pipelinePreview.ts`'s `previewGraphOf`): the dry run's own nodes and
+links, **type by type no more than its tables count**, and none of a type they do not list, each re-keyed and labelled by its type and
+its place among its type's ("Organisation 1"), so no identifier of a node reaches the page. Rejected rows are in their table alone.
+The drawing is one tab stop; the arrow keys reach every node, then every link, each said by its label and type. Without
+`verify_pipelines` there is no region and no data block. With scripts off the region says "The graph needs scripts; the tables below
+show the same rows." The preview's own address is `/studio/pipelines/preview?case=…&pipeline=…&step=<id>` (or `&item=<n>`,
+`&link=<n>`; `FUNCTIONS.yaml` `studio-preview`), which reads nothing and sends the person on. It is a page that mounts Sigma, so the
+window gate (ADR-152 I20, whose planted fault names the Studio's graph preview) holds it until WS4b closes the version window.
 A value the Conduit shape-masked is shown as sent and the masking said. A refusal of any kind (the right, the case, its level, a
 pipeline gone since the page read it) is one sentence, with no row, count or column; an expert step the saved pipeline does not
 hold, previewed by a reader without `write_sql_transforms`, is that refusal's words. A failure is an alert, never an empty table.

@@ -108,10 +108,10 @@ functions:
   # PD15 to PD26); the graph preview drawn with Sigma is PV2's, so the row stays "planned" with no route.
   - id: studio-preview
     name: "Studio: preview at every step"
-    where: "apps/workspace/src/ingest/dag/NodePreview.tsx (exists today: ADR-140 decision 14, :1–4); pages apps/pages/server/pipelinePreview.ts (a step's preview as tables, GOV.UK tree: PV1)"
+    where: "apps/workspace/src/ingest/dag/NodePreview.tsx (exists today: ADR-140 decision 14, :1–4); pages apps/pages/server/pipelinePreview.ts (a step's preview as tables, GOV.UK tree: PV1); the graph drawn with the graph module: apps/pages/modules/graph/preview-graph.page.ts, and the preview's own address, /studio/pipelines/preview (PV2)"
     slice: "IS4"
-    scenario: "PD15, PD16, PD17, PD18, PD19, PD20, PD21, PD22, PD23, PD24, PD25, PD26"
-    route: ""
+    scenario: "PD15, PD16, PD17, PD18, PD19, PD20, PD21, PD22, PD23, PD24, PD25, PD26, PD39, PD40, PD41, PD42, PD43, PD44, PD45, PD46"
+    route: "/studio/pipelines/preview"
     status: "planned"
   # B1 indirectly; B13 by the walk through the Studio.
   - id: studio-map-step

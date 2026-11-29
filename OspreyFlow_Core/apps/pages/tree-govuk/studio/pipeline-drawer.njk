@@ -38,6 +38,11 @@
 </table></div>
 {% else %}<p class="govuk-body">{{ p.empty }}</p>
 {% endif %}{% elif p.kind == "graph" %}{% set r = p.report %}<p class="govuk-body">{{ prw.graphLede }}</p>
+{% if p.drawing.nodes.length > 0 %}<div class="preview-graph" role="region" aria-labelledby="preview-graph-heading"><h4 class="govuk-heading-s" id="preview-graph-heading">{{ prw.graphHeading }}</h4>
+<p class="govuk-body preview-graph__fallback">{{ prw.graphNeedsScripts }}</p>
+<div class="map-template__canvas" id="preview-graph-canvas" aria-label="{{ prw.graphCanvasLabel }}" aria-describedby="preview-graph-said"></div>
+<p class="govuk-body" id="preview-graph-said" aria-live="polite"></p></div>
+{% endif %}
 <p class="govuk-body">{{ vw.rowsRead(r.rowsRead, r.wholeSource) }}</p>
 {% if r.masked %}<p class="govuk-body">{{ vw.masked }}</p>
 {% endif %}{% if r.entities.length > 0 %}<table class="govuk-table">

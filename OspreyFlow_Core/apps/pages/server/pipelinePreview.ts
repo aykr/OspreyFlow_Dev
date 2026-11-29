@@ -52,6 +52,12 @@ export const PREVIEW_WORDS = {
   unreadable: "The preview could not be read just now. Try again in a few minutes.",
   settings: "Settings",
   ended: PIPELINES_WORDS.ended,
+  // The graph preview (slice PV2).
+  graphHeading: "The graph the first rows would make",
+  graphNeedsScripts: "The graph needs scripts; the tables below show the same rows.",
+  graphCanvasLabel: "The graph the first rows would make, drawn: each item and link. The arrow keys move between them, each said.",
+  graphNodeSaid: (label: string, type: string) => `${label}: ${type}.`,
+  graphLinkSaid: (label: string) => `${label}.`,
 } as const;
 
 /** `NodePreview.tsx`'s `PREVIEW_ERRORS`: a refusal the routes name by a code, in the screen's words. */
@@ -72,7 +78,7 @@ export interface PreviewTable {
 
 export type PreviewView =
   | { kind: "table"; table: PreviewTable | null; empty: string; problems: string[]; masked: boolean }
-  | { kind: "graph"; report: Report }
+  | { kind: "graph"; report: Report; drawing: PreviewGraph }
   | { kind: "words"; words: string; alert: boolean };
 
 const words = (text: string, alert = false): PreviewView => ({ kind: "words", words: text, alert });
@@ -167,6 +173,51 @@ async function stagingOf(conduit: Conduit, base: string[], pipeline: unknown, st
 }
 
 /** What the targets would make: the dry run's report, for a holder of the right to test pipelines. */
+/**
+ * The graph preview's data (slice PV2): the dry run's own nodes and links, **type by type no more than its tables count** and none of
+ * a type they do not list, so nothing is drawn that the tables do not count; each re-keyed (`n1`, `e1`, …) and labelled by its type and
+ * its place among its type's ("Organisation 1"), so no identifier of a node reaches the page. A link is kept only between two kept nodes.
+ */
+export interface PreviewGraph {
+  page: "preview-graph";
+  nodes: { id: string; type: string; label: string; said: string }[];
+  edges: { id: string; source: string; target: string; type: string; label: string; said: string }[];
+}
+export function previewGraphOf(body: unknown, report: Report): PreviewGraph {
+  const raw = isObject(body) ? body : {};
+  const allowed = new Map(report.entities.map((e) => [e.type, e.created + e.referenced]));
+  const allowedLinks = new Map(report.edges.map((e) => [e.type, e.created]));
+  const kept = new Map<string, { id: string; label: string }>();
+  const seen = new Map<string, number>();
+  const nodes: PreviewGraph["nodes"] = [];
+  for (const n of (Array.isArray(raw["nodes"]) ? raw["nodes"] : []).filter(isObject)) {
+    const type = typeof n["type"] === "string" ? n["type"] : "";
+    const of = seen.get(type) ?? 0;
+    if (typeof n["id"] !== "string" || of >= (allowed.get(type) ?? 0)) continue;
+    seen.set(type, of + 1);
+    const id = `n${nodes.length + 1}`;
+    const label = `${type} ${of + 1}`;
+    kept.set(n["id"], { id, label });
+    nodes.push({ id, type, label, said: PREVIEW_WORDS.graphNodeSaid(label, type) });
+  }
+  const seenLinks = new Map<string, number>();
+  const edges: PreviewGraph["edges"] = [];
+  for (const e of (Array.isArray(raw["edges"]) ? raw["edges"] : []).filter(isObject)) {
+    const type = typeof e["type"] === "string" ? e["type"] : "";
+    const from = kept.get(String(e["source"]));
+    const to = kept.get(String(e["target"]));
+    const of = seenLinks.get(type) ?? 0;
+    if (from === undefined || to === undefined || of >= (allowedLinks.get(type) ?? 0)) continue;
+    seenLinks.set(type, of + 1);
+    const label = `${type}: ${from.label} to ${to.label}`;
+    edges.push({ id: `e${edges.length + 1}`, source: from.id, target: to.id, type, label, said: PREVIEW_WORDS.graphLinkSaid(label) });
+  }
+  return { page: "preview-graph", nodes, edges };
+}
+
+/** The graph preview's data block (decision 1), written so no `<` can end the element. */
+export const previewGraphData = (graph: PreviewGraph): string => JSON.stringify(graph).replace(/</g, "\\u003c");
+
 async function graphOf(conduit: Conduit, base: string[]): Promise<PreviewView> {
   const rights = await ask(conduit, { path: v1("me", "rights") });
   const held = isObject(rights.json) && Array.isArray(rights.json["rights"]) ? (rights.json["rights"] as unknown[]) : undefined;
@@ -175,7 +226,7 @@ async function graphOf(conduit: Conduit, base: string[]): Promise<PreviewView> {
   const answer = await ask(conduit, { method: "POST", path: v1(...base, "preview-graph"), json: {} });
   if (answer.status !== 200) return refusal(answer);
   const report = readReport(answer.json);
-  return report === undefined ? words(PREVIEW_WORDS.unreadable, true) : { kind: "graph", report };
+  return report === undefined ? words(PREVIEW_WORDS.unreadable, true) : { kind: "graph", report, drawing: previewGraphOf(answer.json, report) };
 }
 
 const STAGING = new Set(["lookup", "join", "filter", "derive", "union", "dedupe", "sql", "fuzzy_match"]);

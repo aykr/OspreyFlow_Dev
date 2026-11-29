@@ -56,7 +56,7 @@ import type { CanvasView } from "./views/pipelineCanvasWords.js";
 import type { Action, ActionOutcome } from "./pipelineActions.js";
 import { TARGET_WORDS, templateIn, writesSomething } from "./pipelineTargets.js";
 import type { DefinitionView } from "./pipelineDefinition.js";
-import { PREVIEW_WORDS, previewOf } from "./pipelinePreview.js";
+import { PREVIEW_WORDS, previewGraphData, previewOf } from "./pipelinePreview.js";
 import type { PreviewView } from "./pipelinePreview.js";
 import { DRAWER_WORDS, KEY_LABELS, chosenOf, drawerOf, isWholePipeline, madeThings } from "./views/pipelineWords.js";
 import type { Chosen, DrawerView, MadeThing } from "./views/pipelineWords.js";
@@ -271,6 +271,8 @@ function draw(res: Response, status: number, view: GovukView, caseId: string | n
     mw: MAP_WORDS,
     // The Map step's drawn row template (slice IS4m2a): its data block, when the step is open and read.
     mapData: view.kind === "pipeline" && view.editor?.map?.drawn ? drawnData(view.editor.map.drawn) : null,
+    // The graph preview (slice PV2): its data block, when the preview is a graph with something to draw.
+    previewData: view.kind === "pipeline" && view.preview?.kind === "graph" && view.preview.drawing.nodes.length > 0 ? previewGraphData(view.preview.drawing) : null,
     vw: VERIFY_WORDS,
     kl: KEY_LABELS,
     caseId,
@@ -467,6 +469,26 @@ function canvasAddress(req: Request, res: Response): void {
  * The Map step's own address (slice IS4m2b; `FUNCTIONS.yaml` `studio-map-step`), as the canvas's: two rows may not share a route,
  * so this page reads nothing and sends the person on to the pipeline's Map step (`&item=<ref>` or `&link=<n>`), or its editor.
  */
+function previewAddress(req: Request, res: Response): void {
+  const q = req.query as Record<string, unknown>;
+  const caseId = identifier(q["case"]);
+  const pipelineId = identifier(q["pipeline"]);
+  if (caseId === undefined) return void res.redirect(303, PAGE.path);
+  if (pipelineId === undefined) return void res.redirect(303, `${PAGE.path}?${new URLSearchParams({ case: caseId }).toString()}`);
+  const step = identifier(q["step"]);
+  const n = (key: string): string | undefined => (typeof q[key] === "string" && /^\d{1,3}$/.test(q[key] as string) ? (q[key] as string) : undefined);
+  const which = step !== undefined ? `&step=${encodeURIComponent(step)}` : n("item") !== undefined ? `&item=${n("item")}` : n("link") !== undefined ? `&link=${n("link")}` : null;
+  res.redirect(303, which === null ? pipelineHref(caseId, pipelineId) : `${pipelineHref(caseId, pipelineId)}${which}&view=preview#drawer`);
+}
+/** The preview's own address (slice PV2; `FUNCTIONS.yaml` `studio-preview`), as the canvas's and the Map step's: it reads nothing. */
+export const studioPreviewGovuk: PageModule = {
+  id: "studio-preview",
+  path: "/studio/pipelines/preview",
+  methods: ["GET"],
+  trees: ["govuk"],
+  handler: previewAddress,
+};
+
 function mapAddress(req: Request, res: Response): void {
   const q = req.query as Record<string, unknown>;
   const caseId = identifier(q["case"]);
