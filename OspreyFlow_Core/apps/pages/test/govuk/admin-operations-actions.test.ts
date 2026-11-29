@@ -26,7 +26,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { ADMINISTER_SYSTEM, OPERATE_SCHEDULES, PAUSER_ID, operationsConduit, scheduleBody } from "./adminOperationsConduit.js";
+import { ADMINISTER_SYSTEM, OPERATE_SCHEDULES, PAUSER_ID, operationsConduit, rollupBody, scheduleBody } from "./adminOperationsConduit.js";
 import type { OperationsConduit, OperationsConduitOptions } from "./adminOperationsConduit.js";
 
 const SECTION = "/admin?section=operations";
@@ -241,5 +241,21 @@ describe("Admin › Operations, the actions (the govuk tree)", () => {
     const v = await world();
     await post(v, { action: "pause", schedule: "pl-harbour" });
     expect((await getAs(v, SECTION)).text).not.toContain(PAUSER_ID);
+    // A principal's id may hold a colon (a service's id, `system:<name>`: `case_gazetteers.py`), and the scheduler's paused list carries
+    // the same words as the schedule (catch-up, 29 November 2026: the id was shown whole when it held a colon).
+    for (const id of ["system:synthetic-pauser", "svc:synthetic:pauser"]) {
+      for (const [reason, said] of [[`paused by ${id}: upkeep of the source`, "Paused: upkeep of the source"], [`paused by ${id}`, "Paused"]] as const) {
+        const u = await world({
+          schedules: [scheduleBody({ paused: true, paused_reason: reason, next_run: null })],
+          answers: { runs: { status: 200, body: rollupBody(7, { scheduler: { ...(rollupBody(7)["scheduler"] as Record<string, unknown>), paused: [{ pipeline_id: "pl-harbour", pipeline_label: "Harbour nightly", reason }] } }) } },
+        });
+        const page = await getAs(u, SECTION);
+        expect(page.status, reason).toBe(200);
+        expect(page.text, reason).not.toContain(id);
+        expect(page.text, reason).not.toContain("synthetic-pauser");
+        expect(page.text, reason).not.toContain("synthetic:pauser");
+        expect(textOf(mainOf(page.text)), reason).toContain(said);
+      }
+    }
   });
 });
