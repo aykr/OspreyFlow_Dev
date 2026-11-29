@@ -216,9 +216,11 @@ describe("A deployed pipeline's schedule on the GOV.UK tree (Scenario PB)", () =
     expect(summaryOf(res.text)).toBe(EXTERNALLY_OWNED_WORDS);
     expect(placeOf(res.text)).not.toContain('name="kind"');
     expect(placeOf(res.text)).not.toContain("Update schedule");
+    expect(textOf(placeOf(res.text))).toContain("This pipeline is owned externally: its orchestrator runs it, so its schedule is not set here.");
+    // Catch-up, 29 November 2026: the real draft read never says a pipeline is owned externally (the fake now answers it as the
+    // real one does), so a plain read draws the form; only the route's refusal tells the page, and the page then draws none.
     const plain = placeOf((await w.get(page("r-ext"))).text);
-    expect(plain).not.toContain('name="kind"');
-    expect(textOf(plain)).toContain("This pipeline is owned externally: its orchestrator runs it, so its schedule is not set here.");
+    expect(plain).toContain('name="kind"');
   });
 
   it("PB18: Pause and Resume are each one POST with no body, and each is said in a banner", async () => {

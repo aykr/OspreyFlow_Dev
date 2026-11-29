@@ -188,6 +188,12 @@ export function scheduleBody(form: ScheduleForm): { schedule_cron: string | null
 }
 
 /** The screen's words for a refusal of the schedule by its code; null for any other (the Conduit's own words are said then). */
+/** The schedule route's 409 for a pipeline owned externally (`app.py`'s `update_studio_recipe_schedule`): after it, no form is drawn. */
+export const EXTERNALLY_OWNED_DETAIL = "the pipeline is owned externally: its orchestrator runs it; nobody sets both";
+export function ownedExternallyRefusal(reply: { status: number; json: unknown } | undefined): boolean {
+  return reply?.status === 409 && (reply.json as { detail?: unknown } | undefined)?.detail === EXTERNALLY_OWNED_DETAIL;
+}
+
 export function scheduleRefusalOf(json: unknown): string | null {
   return (json as { error?: unknown } | undefined)?.error === "studio_recipe_not_a_draft" ? SCHEDULE_WORDS.notDeployed : null;
 }

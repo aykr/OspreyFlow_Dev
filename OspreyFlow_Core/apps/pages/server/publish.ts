@@ -53,6 +53,7 @@ import {
   runAt,
   scheduleBody,
   scheduleRefusalOf,
+  ownedExternallyRefusal,
 } from "./views/scheduleWords.js";
 import type { ScheduleForm, ScheduleKind } from "./views/scheduleWords.js";
 import { refusalWords, whyNot } from "./views/studioWords.js";
@@ -182,11 +183,11 @@ function showPipelines(req: Request, res: Response, frame: Frame): void {
 }
 
 /** The schedule form for a deployed pipeline: the draft's own schedule, or the form as posted, with a preview just asked. */
-function scheduleView(frame: Frame, d: Draft, form: ScheduleForm | undefined, preview: Preview | undefined): ScheduleView | null {
+function scheduleView(frame: Frame, d: Draft, form: ScheduleForm | undefined, preview: Preview | undefined, refusedAsOwned = false): ScheduleView | null {
   if (d.status !== "published" && d.status !== "flagged") return null;
   const drawn = form ?? formOf(choiceOf(d.schedule_cron), d.schedule_timezone ?? DEFAULT_ZONE, d.schedule_watch ?? "");
   return {
-    owned: d.owned_externally_by !== null,
+    owned: refusedAsOwned || d.owned_externally_by !== null,
     form: drawn,
     kinds: SCHEDULE_KINDS,
     days: SCHEDULE_DAYS.map((label, i) => ({ value: String(i), label })),
@@ -214,6 +215,8 @@ async function showPipeline(
     read?: Reply | undefined;
     form?: ScheduleForm;
     preview?: Preview;
+    /** The schedule route refused the pipeline as owned externally: the draft read never says so, so the refusal does. */
+    owned?: boolean;
   } = {},
 ): Promise<void> {
   if (frame.caseId === null || frame.conduit === undefined) {
@@ -256,7 +259,7 @@ async function showPipeline(
         // Reopening writes, at the editor's level in the case: a viewer is told so (words only; the Conduit decides).
         reopen: whyNot(frame.rights, REOPEN_NEEDS) ?? (frame.servingCase?.level === "viewer" ? DEPLOY_WORDS.reopenAsViewer : null),
       },
-      schedule: scheduleView(frame, d, over.form, over.preview),
+      schedule: scheduleView(frame, d, over.form, over.preview, over.owned === true),
     },
     over.status ?? 200,
   );
@@ -453,7 +456,13 @@ async function schedulePost(
       render(req, res, frame, bare(frame, "refused", said.words), said.status);
       return;
     }
-    await showPipeline(req, res, frame, pipeline, { problem: said.words, status: said.status, ...(form ? { form } : {}), ...(read ? { read } : {}) });
+    await showPipeline(req, res, frame, pipeline, {
+      problem: said.words,
+      status: said.status,
+      ...(form ? { form } : {}),
+      ...(read ? { read } : {}),
+      ...(ownedExternallyRefusal(reply) ? { owned: true } : {}),
+    });
   };
 
   if (action === "pause" || action === "resume") {

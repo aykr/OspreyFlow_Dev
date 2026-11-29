@@ -173,7 +173,10 @@ export function answerPublish(res: ServerResponse, asked: PublishAsked): boolean
   const seed = HELD.get(person) ?? { drafts: [] };
   const found = seed.drafts.find((d) => d.recipe_id === asked.recipeId);
   if (found === undefined) return json(res, 404, { error: "studio_recipe_not_found" });
-  if (route === "read") return json(res, 200, found);
+  // The real draft read (`_row_to_draft`) never fills `owned_externally_by`: the marker lives in `studio_external_owners`, read
+  // through `GET …/owned-externally` (IS5d5), and only an external run sees it applied. So the read answers it as null; the 409
+  // below still judges by the fake's own marker (catch-up, 29 November 2026).
+  if (route === "read") return json(res, 200, { ...found, owned_externally_by: null });
   if (route === "versions") {
     // No body; the Source author role is the route's own right. The store keeps the deployed version as superseded (the fake keeps
     // only the highest, which is what the draft read answers).
