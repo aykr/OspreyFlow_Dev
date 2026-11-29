@@ -6,7 +6,8 @@ This file holds the scenario, its tests, the `govuk-frame` row and the tree's ro
 * a scenario row with no test, or a test with no row                          -> `test_every_scenario_has_a_test_and_back`
 * a row whose cited words are not in the file it cites                         -> `test_every_row_cites_words_that_are_in_the_source`
 * the `govuk-frame` row without its scenario ids, or still listed as having
-  none, or its route written before GF2 (the row's last part) writes it        -> `test_the_row_names_the_scenario_and_its_route_waits`
+  none, or its route not the statements page (GF2 writes it), or the
+  light/dark switch's exception taken away                                    -> `test_fr24_the_row_names_the_scenario_and_its_route`
 * the statements page's path not in the route list, or listed twice            -> `test_the_route_list_holds_the_statements_page_once`
 * the section not directly after the opening section "Which test proves these" -> `test_the_section_sits_after_the_opening_section`
 
@@ -36,18 +37,22 @@ PAGES = CORE / "apps" / "pages"
 SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
+EXCEPTIONS = PAGES / "PARITY_EXCEPTIONS.yaml"
 KNOWN = BUILD / "tests" / "glass_trees" / "test_functions_yaml.py"
 TESTS = {
     "frame.test.ts": PAGES / "test" / "govuk" / "frame.test.ts",
     "test_pages_setting.py": BUILD / "tests" / "harness" / "test_pages_setting.py",
+    # GF2: the page service's build and the render (FR20 to FR22), and this file's own row case (FR24).
+    "test_default_build_holds_no_gds_transport.py": BUILD / "tests" / "glass_trees" / "test_default_build_holds_no_gds_transport.py",
+    "test_govuk_frame_scenario.py": Path(__file__).resolve(),
 }
 
 SECTION = "## Scenario FR"
 OPENING = "## Which test proves these, and at which tier"
 ROW = "govuk-frame"
 PATH = "/accessibility-statement"
-#: GF1's rows. GF2 and HM2 add theirs, and extend this.
-GF1_IDS = [f"FR{n}" for n in range(1, 15)]
+#: GF1's rows, then GF2's (FR15 to FR24). HM2 adds its own, and extends this.
+GF1_IDS = [f"FR{n}" for n in range(1, 25)]
 #: How each test file names a case: vitest's `it("FR1: …")`, pytest's `test_fr7_…`.
 TITLE_TS = re.compile(r"""\bit\(\s*(?:"|')(FR\d+)\b""")
 TITLE_PY = re.compile(r"^def test_(fr\d+)_", re.M)
@@ -148,9 +153,19 @@ def row_problems(functions: str, known: str) -> list[str]:
     block = re.search(r"^KNOWN_WITHOUT_SCENARIO = \{\n(.*?)^\}", known, re.M | re.S)
     if block is None or f'"{ROW}",' in block.group(1):
         problems.append(f"{ROW} is still listed in KNOWN_WITHOUT_SCENARIO")
-    if row.get("route", "") not in ("", PATH):
+    if row.get("route", "") != PATH:
         problems.append(f"the {ROW} row's route is {row.get('route')!r}: its page is {PATH}")
     return problems
+
+
+def exception_problems(exceptions: str) -> list[str]:
+    """The light/dark switch stays the row's agreed exception (GF2: the row closes with it kept)."""
+    rows = yaml.safe_load(exceptions) or {}
+    listed = rows.get("exceptions", rows) if isinstance(rows, dict) else rows
+    found = [e for e in listed if isinstance(e, dict) and e.get("id") == ROW]
+    if not found or "light/dark switch" not in str(found[0].get("reason", "")):
+        return [f"the {ROW} row's light/dark exception is gone from PARITY_EXCEPTIONS.yaml"]
+    return []
 
 
 def route_problems(routes: str) -> list[str]:
@@ -187,8 +202,9 @@ def test_every_row_cites_words_that_are_in_the_source() -> None:
     assert citation_problems(read(SPEC_08), _read_source) == []
 
 
-def test_the_row_names_the_scenario_and_its_route_waits() -> None:
+def test_fr24_the_row_names_the_scenario_and_its_route() -> None:
     assert row_problems(read(FUNCTIONS), read(KNOWN)) == []
+    assert exception_problems(read(EXCEPTIONS)) == []
 
 
 def test_the_route_list_holds_the_statements_page_once() -> None:
@@ -243,12 +259,18 @@ def test_the_citation_check_is_red_for_words_not_in_the_source() -> None:
 
 def test_the_row_check_is_red() -> None:
     functions, known = read(FUNCTIONS), read(KNOWN)
-    dropped = functions.replace('scenario: "FR1, FR2, FR3, FR4, FR5, FR6, FR7, FR8, FR9, FR10, FR11, FR12, FR13, FR14"', 'scenario: "FR1"', 1)
-    assert "the govuk-frame row does not name FR14" in row_problems(dropped, known)
+    dropped = re.sub(r'scenario: "FR1, FR2, [^"]*FR24"', 'scenario: "FR1"', functions, count=1)
+    assert dropped != functions
+    assert "the govuk-frame row does not name FR24" in row_problems(dropped, known)
     still = known.replace('    "top-bar-home",\n', '    "top-bar-home",\n    "govuk-frame",\n', 1)
     assert "govuk-frame is still listed in KNOWN_WITHOUT_SCENARIO" in row_problems(functions, still)
-    rerouted = re.sub(r'(- id: govuk-frame\n(?:    .*\n)*?    route: )""', r'\1"/frame"', functions, count=1)
-    assert any("route is '/frame'" in line for line in row_problems(rerouted, known))
+    rerouted = re.sub(r'(- id: govuk-frame\n(?:    .*\n)*?    route: )"/accessibility-statement"', r'\1""', functions, count=1)
+    assert rerouted != functions
+    assert any("route is ''" in line for line in row_problems(rerouted, known))
+    exceptions = read(EXCEPTIONS)
+    gone = re.sub(r"(?m)^  - id: govuk-frame\n(?:    .*\n)*", "", exceptions, count=1)
+    assert gone != exceptions
+    assert exception_problems(gone) == ["the govuk-frame row's light/dark exception is gone from PARITY_EXCEPTIONS.yaml"]
 
 
 def test_the_route_and_placement_checks_are_red() -> None:
