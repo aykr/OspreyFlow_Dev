@@ -275,7 +275,7 @@ function idProblems(html: string): string[] {
   const visible = textOf(strip(html).replace(/<head\b[\s\S]*?<\/head>/, ""));
   const found = ALL_IDS.filter((id) => visible.includes(id)).map((id) => `the id ${id} is in the page's text`);
   const outsideHidden = strip(html).replace(/<input type="hidden"[^>]*>/g, "");
-  for (const word of ["Entity types:", "Link types (a directed", "Properties a node may be required", "can_express", "$selected", "You turn an analyst's question", "sk-", "could_not_express", "model_declined", "unresolved_reference", "condition_refused", "right_required", "node_id", "entity_type"]) {
+  for (const word of ["Entity types:", "Link types (a directed", "Properties a node may be required", "can_express", "$selected", "You turn an analyst's question", "sk-ospreyflow", "Bearer ", "could_not_express", "model_declined", "unresolved_reference", "condition_refused", "right_required", "node_id", "entity_type"]) {
     if (outsideHidden.includes(word)) found.push(`the page says ${word}`);
   }
   return found;
@@ -317,6 +317,12 @@ function refusalProblems(refused: { status: number; text: string }, unknown: { s
   if (refused.status !== 404) found.push(`the refusal is a ${refused.status}`);
   if (withoutNonce(refused.text) !== withoutNonce(unknown.text)) found.push("the refusal is not the page of a path nothing serves");
   return found;
+}
+
+/** One thing changed in a real page, its anchor required to be there (rule 15: a plant whose anchor is missing proves nothing). */
+function planted(html: string, old: string | RegExp, by: string): string {
+  if (typeof old === "string" ? !html.includes(old) : !old.test(html)) throw new Error(`the plant's anchor ${String(old)} is not in the page`);
+  return html.replace(old, by);
 }
 
 /** The fixture's answer to a call made straight to it, as the reader `key`. */
@@ -432,7 +438,7 @@ describe("the count", () => {
     expect(proposalProblems(floor.text, W.countFloor)).toEqual([]);
     expect(proposedOf(floor.text)).not.toMatch(/about 10,000/i);
     // The plant: a floor said as exact fails the same check.
-    expect(proposalProblems(floor.text.replace("at least 10,000 items", "10,000 items"), W.countFloor)).not.toEqual([]);
+    expect(proposalProblems(planted(floor.text, "at least 10,000 items", "10,000 items"), W.countFloor)).not.toEqual([]);
   });
 });
 
@@ -569,7 +575,7 @@ describe("who may ask", () => {
     const state = stateOf(res.text) as PatternBuilderState;
     expect(state.nodes[0]).toEqual({ var: "a", entityType: "Endpoint", pinnedNodeId: "n-bonded", pinnedLabel: null, where: { name: "Northgate depot desk" } });
     // The plant: the shared reader's own label for a pinned part ("Endpoint · n-bonded") drawn as the page's words.
-    expect(idProblems(res.text.replace("an Endpoint you cannot see now, pinned", "the Endpoint “Endpoint · n-bonded”, pinned"))).not.toEqual([]);
+    expect(idProblems(planted(res.text, "an Endpoint you cannot see now, pinned", "the Endpoint “Endpoint · n-bonded”, pinned"))).not.toEqual([]);
   });
 });
 
@@ -616,7 +622,7 @@ describe("what the page shows", () => {
     for (const html of states) expect(idProblems(html)).toEqual([]);
     expect(mainText(states[1] as string)).toContain("this deployment's own model, local-model");
     // The plant: the prompt echoed.
-    expect(idProblems((states[1] as string).replace("</main>", "<p>Entity types: - Endpoint</p></main>"))).not.toEqual([]);
+    expect(idProblems(planted(states[1] as string, "</main>", "<p>Entity types: - Endpoint</p></main>"))).not.toEqual([]);
   });
 
   it("PQ35: every state of the ask is whole in structure and needs no script; the ask's two ids are offered and proved by keys", async () => {
@@ -674,16 +680,16 @@ describe("each check is red with one thing changed", () => {
     const page = (await getAs(e, builderOf())).text;
     const proposed = (await postAs(e, asking(LINES))).text;
     expect(formProblems(page)).toEqual([]);
-    expect(formProblems(page.replace('<h2 id="pattern-heading">', '<h2 id="moved">'))).not.toEqual([]);
-    expect(formProblems(page.replace(`${builderOf()}#pattern-heading`, builderOf()))).not.toEqual([]);
-    expect(proposalProblems(proposed.replace("</main>", "<p>Confirmed by the model.</p></main>"), W.countLines)).not.toEqual([]);
-    expect(proposalProblems(proposed.replace(W.proposedBy, ""), W.countLines)).not.toEqual([]);
+    expect(formProblems(planted(page, '<h2 id="pattern-heading">', '<h2 id="moved">'))).not.toEqual([]);
+    expect(formProblems(planted(page, `${builderOf()}#pattern-heading`, builderOf()))).not.toEqual([]);
+    expect(proposalProblems(planted(proposed, "</main>", "<p>Confirmed by the model.</p></main>"), W.countLines)).not.toEqual([]);
+    expect(proposalProblems(planted(proposed, /<p>Proposed by [^<]*<\/p>/, ""), W.countLines)).not.toEqual([]);
     expect(ranProblems([...FRAME, ASK, PREVIEW])).not.toEqual([]);
-    expect(idProblems(proposed.replace("</main>", "<p>n-dock</p></main>"))).not.toEqual([]);
-    expect(idProblems(proposed.replace("</main>", "<p>could_not_express</p></main>"))).not.toEqual([]);
-    expect(scriptsOffProblems(proposed.replace("</main>", "<script>1</script></main>"))).not.toEqual([]);
-    expect(scriptsOffProblems(proposed.replace("<head>", '<head><meta http-equiv="refresh" content="5">'))).not.toEqual([]);
-    expect(structureProblems(proposed.replace('for="ask-question"', 'for="elsewhere"'))).not.toEqual([]);
+    expect(idProblems(planted(proposed, "</main>", "<p>n-dock</p></main>"))).not.toEqual([]);
+    expect(idProblems(planted(proposed, "</main>", "<p>could_not_express</p></main>"))).not.toEqual([]);
+    expect(scriptsOffProblems(planted(proposed, "</main>", "<script>1</script></main>"))).not.toEqual([]);
+    expect(scriptsOffProblems(planted(proposed, "<head>", '<head><meta http-equiv="refresh" content="5">'))).not.toEqual([]);
+    expect(structureProblems(planted(proposed, 'for="ask-question"', 'for="elsewhere"'))).not.toEqual([]);
   });
 });
 

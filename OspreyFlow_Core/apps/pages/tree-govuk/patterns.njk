@@ -1,4 +1,4 @@
-{#- The query builder (slice GG4i1; scenario PQ), drawn on the server and complete without a script. The pattern is a summary list of
+{#- The query builder (slices GG4i1 and GA1f; scenario PQ), drawn on the server and complete without a script. The pattern is a summary list of
     its numbered parts and one of its links, each part with its own *Remove* buttons; below it a plain POST form for each step (add a part,
     find an item to pin, add a condition, link two parts, count, run, add, save), every one carrying the anti-forgery token, the step and
     the whole pattern in one hidden field. What a run found is one table (a caption with its count, column headers, a row header for each
@@ -14,7 +14,14 @@
 {% if view.errors.length %}<div class="govuk-error-summary" role="alert" aria-labelledby="problem-title"><h2 class="govuk-error-summary__title" id="problem-title">{{ words.problem }}</h2><ul class="govuk-list govuk-error-summary__list">{% for e in view.errors %}<li>{% if e.href %}<a href="{{ e.href }}">{{ e.text }}</a>{% else %}{{ e.text }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
 {% if view.cap %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.capTitle }}</h2><p>{{ view.cap }}</p><p>{{ words.nothingAdded }}</p><p><a href="{{ view.saveSmaller }}">{{ words.saveSmaller }}</a></p><p>{{ words.narrow }}</p></div>{% endif %}
 <p>{{ words.lede }}</p>
-<h2>{{ words.patternHeading }}</h2>
+{% if view.ask %}
+<h2>{{ askWords.heading }}</h2>
+<form method="post" action="{{ view.ask.action }}" novalidate>{{ carried(view, csrfToken, "ask") }}
+<div class="govuk-form-group"><label class="govuk-label" for="ask-question">{{ askWords.label }}</label><div class="govuk-hint" id="ask-question-hint">{{ askWords.hint }} {{ askWords.wait }}</div><input class="input govuk-input" id="ask-question" name="question" type="text" aria-describedby="ask-question-hint" value="{{ view.typed.question }}"></div>
+<button type="submit" class="btn">{{ askWords.propose }}</button></form>
+{% endif %}
+<h2 id="pattern-heading">{{ words.patternHeading }}</h2>
+{% if view.proposed %}<div class="govuk-inset-text" id="pattern-proposed"><p>{{ view.proposed.by }}</p><p>{{ view.proposed.words }}</p><p>{{ view.proposed.count }}</p>{% if view.previous %}<form method="post" action="{{ view.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="step" value="restore"><input type="hidden" name="pattern" value="{{ view.previous.pattern }}">{% if view.previous.savedId %}<input type="hidden" name="saved" value="{{ view.previous.savedId }}">{% endif %}<button type="submit" class="btn btn-secondary">{{ askWords.restore }}</button></form>{% endif %}</div>{% endif %}
 {% if view.parts.length %}
 <dl class="govuk-summary-list" id="pattern-parts">{% for p in view.parts %}
 <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ p.var }}</dt><dd class="govuk-summary-list__value">{{ p.says }}</dd><dd class="govuk-summary-list__actions">{% for c in p.conditions %}<form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "uncondition") }}<input type="hidden" name="part" value="{{ p.var }}"><input type="hidden" name="property" value="{{ c }}"><button type="submit" class="btn btn-secondary">{{ words.remove }}<span class="visually-hidden"> the condition on {{ c }} of part {{ p.var }}</span></button></form>{% endfor %}<form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "remove") }}<input type="hidden" name="part" value="{{ p.var }}"><button type="submit" class="btn btn-secondary">{{ words.remove }}<span class="visually-hidden"> part {{ p.var }}</span></button></form></dd></div>{% endfor %}

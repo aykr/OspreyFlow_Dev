@@ -787,7 +787,10 @@ describe("structure, keyboard and the moved logic", () => {
       expect(scriptsOffProblems(html)).toEqual([]);
     }
     expect([...OFFERED_PATTERN_ACTIONS, ...Object.keys(NOT_OFFERED_PATTERN_ACTIONS)].sort()).toEqual([...QUERY_BUILDER_ACTIONS].sort());
-    for (const id of ["ask-to-search-propose-pattern", "restore-the-previous-pattern-after-ask", "choose-the-ask-to-search-engine-by-keyboard"]) expect((NOT_OFFERED_PATTERN_ACTIONS as Record<string, string>)[id]).toBe("GA1f");
+    // Slice GA1f built *Ask to search*: its two ids are offered (proved in PQ35 and the keyboard folder), and choosing its engine is a
+    // later part's. (GG4i1's line said all three were GA1f's and not offered; changed only where GA1f made it untrue.)
+    for (const id of ["ask-to-search-propose-pattern", "restore-the-previous-pattern-after-ask"]) expect(OFFERED_PATTERN_ACTIONS as readonly string[]).toContain(id);
+    expect((NOT_OFFERED_PATTERN_ACTIONS as Record<string, string>)["choose-the-ask-to-search-engine-by-keyboard"]).toBe("a later part: choosing the engine");
     const spec = read(PAGES_DIR, "test", "govuk", "keyboard", "patterns.spec.ts");
     for (const id of OFFERED_PATTERN_ACTIONS) expect(spec.match(new RegExp(`registerCovered\\("QUERY_BUILDER_ACTIONS", "${id}"\\)`, "g")), id).toHaveLength(1);
     expect(spec).toContain('assertAllCovered("QUERY_BUILDER_ACTIONS", OFFERED_PATTERN_ACTIONS)');
@@ -831,7 +834,8 @@ describe("failures", () => {
 
 describe("the census and the strict reader", () => {
   it("PQ20: the census names every model the page reads, and a body missing a drawn or checked field could not be read", async () => {
-    expect(Object.keys(CENSUS).sort()).toEqual(["AddedByIds", "Node", "PatternPreview", "PatternRunAccepted", "SavedPattern", "SavedPatternList", "SearchPageResponse", "SearchResult", "Subgraph"]);
+    // Slice GA1f added the ask's two models (`PatternProposal`, `CouldNotExpressBody`; their own cases are PQ28 and PQ36).
+    expect(Object.keys(CENSUS).sort()).toEqual(["AddedByIds", "CouldNotExpressBody", "Node", "PatternPreview", "PatternProposal", "PatternRunAccepted", "SavedPattern", "SavedPatternList", "SearchPageResponse", "SearchResult", "Subgraph"]);
     const run = structuredClone(WORLD.answers.run["analyst|b19"]) as { subgraph: { nodes: Json[] }; matched_count: number };
     const firstNode = (): Json => run.subgraph.nodes[0] as Json;
     const without = (body: Json, key: string): Json => Object.fromEntries(Object.entries(body).filter(([k]) => k !== key));
@@ -890,7 +894,9 @@ describe("each check is red with one thing changed", () => {
     expect(resultProblems(real, nodes, [])).not.toEqual([]);
     expect(resultProblems(real.replace(" <strong class=\"govuk-tag\">pinned</strong>", ""), nodes, ["n-desk-a"])).not.toEqual([]);
     expect(structureProblems(real)).toEqual([]);
-    expect(structureProblems(real.replace(/<h2>The pattern<\/h2>/, "<h4>The pattern</h4>"))).not.toEqual([]);
+    // The pattern's heading carries its id since slice GA1f (the ask opens the page at it): the plant's anchor is that tag.
+    expect(real).toContain('<h2 id="pattern-heading">The pattern</h2>');
+    expect(structureProblems(real.replace(/<h2 id="pattern-heading">The pattern<\/h2>/, "<h4>The pattern</h4>"))).not.toEqual([]);
     expect(structureProblems(real.replace(/<label class="govuk-label" for="find-words">/, '<label class="govuk-label">'))).not.toEqual([]);
     expect(structureProblems(real.replace(/<caption\b[^>]*>[\s\S]*?<\/caption>/, ""))).not.toEqual([]);
     expect(scriptsOffProblems(real)).toEqual([]);
