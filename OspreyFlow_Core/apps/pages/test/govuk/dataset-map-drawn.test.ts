@@ -141,6 +141,12 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
     const html = (await w.get(PATH)).text;
     for (const hidden of ["Hidden returns", "returns.csv", "Parcel", "RETURNED_BY", "r-hidden-returns"]) expect(html).not.toContain(hidden);
     expect(textOf(figureOf(html))).not.toMatch(/\bmore\b|\b\d+ (pipelines|sources|types)\b/);
+    // A pipeline of another of the case's datasets reaches the page; it is that dataset's map, not this one's.
+    const elsewhere = recipe("r-elsewhere", "Elsewhere", "published", [{ id: "e", label: "E", file: "elsewhere.csv" }], { entities: [item("doc", "Document", "Object")], edges: [] }, { dataset_id: "other-dataset" });
+    const v = await make(reader({ cases: [caseRow({ datasets: ["Supplier deliveries (synthetic)", "Other (synthetic)"], dataset_ids: [DATASET, "other-dataset"] })], pipelines: [SUPPLIER_ORDERS, elsewhere] }));
+    const other = (await v.get(`${PATH}&dataset=${DATASET}`)).text;
+    expect(boxes(other).map((b) => b.key)).toContain("pipeline:r-supplier-orders");
+    for (const name of ["Elsewhere", "elsewhere.csv", "type:Document"]) expect(figureOf(other) + tableOf(other)).not.toContain(name);
   });
 
   it("DM28: the table beside it holds every line drawn, a row a pipeline, its name the row's header", async () => {
