@@ -76,4 +76,30 @@ test.describe("the boards page with scripts switched off", () => {
       await expect(page.getByRole("link", { name: "Empty start" })).toHaveCount(0);
     }, DRAWS);
   });
+
+  test("BO4: drawing completes by its forms with no script: an item added, then withdrawn after asking (slice GG4d, BD45)", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, `${QUAY_PATH}&add=item&type=Organisation`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("New Organisation");
+      await page.getByRole("textbox", { name: "What you call it" }).focus();
+      await page.keyboard.type("Harbour Lines Ltd");
+      await page.getByRole("radio", { name: "OFFICIAL" }).focus();
+      await page.keyboard.press("Space");
+      for (const [part, grade] of [["Source", "B"], ["Intelligence", "2"], ["Handling", "1"]] as const) {
+        await page.getByRole("combobox", { name: part }).focus();
+        await page.keyboard.type(grade);
+      }
+      await page.getByRole("textbox", { name: "Source note" }).focus();
+      await page.keyboard.type("Companies register");
+      await page.getByRole("button", { name: "Add to board" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Harbour Lines Ltd added to the board, with a watch for it.");
+      await page.getByRole("link", { name: "Withdraw Harbour Lines Ltd" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Withdraw Harbour Lines Ltd?");
+      await page.getByRole("button", { name: "Withdraw it" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Harbour Lines Ltd withdrawn. It is kept in the audit.");
+    }, DRAWS);
+  });
 });

@@ -42038,6 +42038,14 @@ amendment adds to decision 6, whose "tokens.css, primitives.css, fonts; read by 
    `identity.spec.ts`, `test_govuk_identity_is_off_by_default`, the brand case) are not built here; this amendment holds only the font half.
 5. **The weights text.** `spec/design/DESIGN.md` §2 says Atkinson 200 to 800 and Plex 400, 500 and 600; the code ships 400, 600 and 700 and
    400 and 600. The owner applies a diff to the text; the code does not change.
+6. **Map glyphs (added by the owner, 28 November 2026, slice GG5b1).** The basemap's label glyphs are a font, so the list names them: **Noto Sans
+   Regular**, role `map-glyphs`, weight 400, licence OFL-1.1, its source the OpenMapTiles fonts release the licence register's row F4 pins
+   (`spec/LICENCE_REGISTER.yaml`), fetched at deployment by `python -m scripts.fetch_basemap_glyphs` and never kept in the repository. The
+   entry is for map styles alone: a map style's `text-font` may name it and no other fontstack, and its glyphs are served only by the
+   deployment itself (the workspace's `/fonts/`, and the page service's `/assets/pages/glyphs/`), never from another origin. No stylesheet,
+   `@font-face` or `@fontsource` import may load it as a face, so it is not one of `tokens.css`'s families and the check that the list names
+   only `tokens.css`'s faces leaves the `map-glyphs` role out. A map style naming a fontstack the list does not name, a `glyphs` address on
+   another origin, or the face loaded as a CSS face, fails item 4's test as an unlisted font does.
 
 Tests that would fail (rule 12; each shown red against a planted fault in the shape the code writes it, rule 15):
 `tests/glass_trees/test_fonts_list.py` (the list's shape, and GDS Transport's two conditions checked as written in the list, not as
@@ -42046,6 +42054,9 @@ unlisted weight, bare, from the variable scope or in a package.json; a listed we
 workspace, the generated GOV.UK stylesheet or its fonts folder, a pages view or the pages' built output; GDS Transport in a pages stylesheet,
 as a listed `@font-face`, or by its assets path); `apps/workspace/src/design/fonts.test.ts` (the imports against the list, the families against
 `tokens.css`, and the package's own face and weight against the list).
+Item 6's test is in the same file: a map style's `text-font` naming an unlisted fontstack, in the shape `style.ts` writes it (an array of
+one name in a symbol layer's `layout`); a `glyphs` template on another origin; Noto Sans Regular as an `@font-face` in a pages or workspace
+stylesheet; and the `map-glyphs` entry with a weight other than 400.
 
 ### ADR-152, Amendment 3 (21 November 2026) — the page service in a deployment is a deployment setting, off by default, turned on per deployment by the owner; while it is off no deployment's rendered output changes — Accepted by the owner, 21 November 2026
 
@@ -42209,3 +42220,55 @@ the node and the link, written before the change; the leak test over the same re
 a new item with a document and no note is refused (red: the old rule kept); the promotion check asks for a note whoever asks; and the
 working set with drawn items opens and takes deltas within its budget, with a number of document reads that does not grow with the number
 of items (red: one read for each element).
+
+### ADR-094, Amendment 2 (27 November 2026) — a Document keeps the legal basis it was uploaded under
+
+Status: ordered by the owner (27 November 2026, GG3e question 5b: a Conduit part that stores it, its amendment first as a diff);
+accepted when the owner approves this text. Built by SE9i's second round.
+
+Context. `POST /v1/investigations/{id}/documents` and `PUT /v1/investigations/{id}/nodes/{node_id}/picture` require `legal_basis` and
+record it on their audit entries (`upload_document`, `set_entity_picture`) and nowhere else. `Handling.legal_basis`, "the processing
+basis recorded at ingestion" (`01_DOMAIN_MODEL.md` §2.2), is written by neither. A Document is content-addressed, so the same bytes
+uploaded in two cases are one Document, in the datasets of both writes.
+
+Decision.
+
+1. **What is stored.** Both uploads, and the seed's picture, which takes the same core (ADR-127 Amendment 23), write the legal basis to
+   the Document's `handling.legal_basis`, exactly as sent, in the write that makes the Document. It is not a Document property: a
+   property takes the latest write's value, a recipe could bind it and search would read it. No new field, no ontology change.
+2. **It is never changed after upload.** No route sets, edits or removes it, and a later revision of the Document carries it. The same
+   file uploaded again keeps the basis the Document holds (ADR-102's "a legal basis once given"). The later upload's basis is on its
+   own audit entry alone, and the upload is not refused: a refusal would tell the uploader the file was already held. The upload's own
+   answer, its live delta and the case's working set carry what the uploader's own read of the stored Document would carry, never a
+   basis the store does not hold. Where the uploader cannot read the stored Document, they carry none.
+3. **Who may read it (rule 3).** It is sent only in the Document's own `handling`, by the routes that already send the Document: no new
+   route, and no new field in any other answer. The adapter's access filter therefore decides who receives it. In addition, as with
+   sources (ADR-130 Amendment 2), it is said only where every dataset of the element is one the reader's case reads; otherwise
+   `handling.legal_basis` is null and `provenance.sources_withheld` is set. The rule is applied where sources are withheld
+   (`ontology.handling.withhold_sources`: the adapter's element mapping and the working set's projection), to any element's
+   `handling.legal_basis`, and a read that is written back (`sources_in_full`) keeps it. The reason: the basis is free text that may
+   name an authority, and one file uploaded in cases that read different datasets is one Document in both. A case that reads only one
+   of them is then told neither the sources nor the basis. It stays stored. It is not indexed, searched or counted.
+4. **The Document alone.** Nothing else takes it from the Document: not the upload's `HOLDS` or `DEPICTS` link; not a stored finding, an
+   entity accepted from one or its `MENTIONED_IN` link; not an entity marked by hand or its link; not a question's proposal. A marking
+   combined from the markings of several elements (an alert's, a drawn match's, a resolution link's) takes none, while a rewrite of the
+   same element keeps its own (ADR-102). A copy would be read under the copy's audience, which can be wider than the Document's, and one
+   basis picked from several would misstate the others. What is read out of a Document names it in its sources, where the basis is
+   read under the Document's own rules. The Extract stage's sentence in `09_INGEST_STUDIO.md` is about a pipeline's marking and is not
+   changed.
+5. **A Document without one** reads as `handling.legal_basis: null`. Where its sources are not withheld, that means the Document holds
+   none. It does not mean none was given: a file or picture uploaded before this has its basis on its audit entry. A Document made
+   by a recipe load or from an email holds what it held before. There is no migration, no backfill from the audit log and no default.
+   Such a Document takes a basis only from a later write of that same Document that carries one (ADR-102's merge), in practice the
+   same file uploaded again. It then takes that upload's, which may differ from an earlier upload's; the earlier audit entry is
+   unchanged.
+6. **What this replaces.** In ADR-127 Amendment 27, "Where the legal basis lives. Only in the audit entry, as on the route, not on the
+   picture's `Handling`" no longer holds: the picture's Document holds it too, and its `DEPICTS` link does not. The audit entries are
+   unchanged. No page is changed.
+
+Tests that would fail (rule 12; `tests/services/api/test_document_legal_basis_stored.py`, shown red first): each upload and the seed's
+picture store the basis as sent on the Document, and none on the `HOLDS` or `DEPICTS` link; a reader whose case reads every dataset
+of the Document is given it, and one whose case does not is given null with `sources_withheld` (rule 4); a reader the Document is
+hidden from gets the same answer as for a missing one; a second upload of the same file leaves the first basis in the store and in the
+answer; a finding, an accepted entity, a hand-marked entity, their links and a combined marking hold none; a later revision of the
+Document keeps it; a Document stored without one reads null; the two audit entries are as before.

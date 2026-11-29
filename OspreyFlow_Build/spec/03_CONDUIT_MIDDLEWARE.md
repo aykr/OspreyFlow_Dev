@@ -542,9 +542,9 @@ POST   /v1/analytics/first-seen         when each node and link first appears in
 GET    /v1/investigations/{investigation_id}/links/{edge_id}/events   the events behind one link (the emails between two addresses), newest first, paged, Viewer (ADR-089)
 POST   /v1/investigations/{investigation_id}/links/{edge_id}/events/documents   the emails on the link inside a window written as Documents and put on the canvas, or limit_exceeded, or not_documents (422) when no event carries text, Editor (ADR-092)
 GET    /v1/investigations/{investigation_id}/documents/{document_id}/reader   a Document's full text with its accepted entities marked, for the full-screen reader, Viewer (ADR-092)
-POST   /v1/investigations/{investigation_id}/documents   a file (image, video, text) added to the case as a Document, held by a node if one is named, with a marking and a legal basis; a marking above the deployment's highest is refused before the body is read, 422 `above_the_deployments_highest_marking` (ADR-148 decision 10), Editor (ADR-094)
+POST   /v1/investigations/{investigation_id}/documents   a file (image, video, text) added to the case as a Document, held by a node if one is named, with a marking and a legal basis, which the Document stores and keeps; the answer gives the stored one only as the uploader's own read of the Document would, else none (ADR-094 Amendment 2); a marking above the deployment's highest is refused before the body is read, 422 `above_the_deployments_highest_marking` (ADR-148 decision 10), Editor (ADR-094)
 GET    /v1/investigations/{investigation_id}/documents/{document_id}/file   a held Document's file (image, video, kept text) from the media store, Viewer (ADR-094); a PDF is sent as a download, never shown in a page: `application/pdf` with `Content-Disposition: attachment; filename="document.pdf"`, the route's own name, never one a loader gave (the owner, 26 November 2026)
-PUT    /v1/investigations/{investigation_id}/nodes/{node_id}/picture        one entity's own picture, an image Document that DEPICTS it, replacing the one seen before (kept); marking and legal basis required; a marking above the deployment's highest refused before the body is read, 422 `above_the_deployments_highest_marking` (ADR-148 decision 10); 409 `composite_read_only` in a case reading a composite ("do this in a case that reads that dataset"), nothing written (ADR-099 Amendment 15), before any file is stored, Editor (ADR-105)
+PUT    /v1/investigations/{investigation_id}/nodes/{node_id}/picture        one entity's own picture, an image Document that DEPICTS it, replacing the one seen before (kept); marking and legal basis required, the basis stored and kept on the image Document, not on the `DEPICTS` link, and answered as the documents route answers it (ADR-094 Amendment 2); a marking above the deployment's highest refused before the body is read, 422 `above_the_deployments_highest_marking` (ADR-148 decision 10); 409 `composite_read_only` in a case reading a composite ("do this in a case that reads that dataset"), nothing written (ADR-099 Amendment 15), before any file is stored, Editor (ADR-105)
 DELETE /v1/investigations/{investigation_id}/nodes/{node_id}/picture        back to its type's picture; its own is kept, no longer shown; 409 `composite_read_only` in a case reading a composite ("do this in a case that reads that dataset"), nothing written (ADR-099 Amendment 15), Editor (ADR-105)
 GET    /v1/investigations/{investigation_id}/nodes/{node_id}/picture        the entity's picture's file, to someone who may see it; one they may not answers as none, Viewer (ADR-105)
 POST   /v1/investigations/{investigation_id}/pictures                       which of these entities have a picture of their own the caller may see, Viewer (ADR-105)
@@ -1308,6 +1308,20 @@ its grid — a site can exist, image and all, before it is georeferenced. `POST 
 site-grid connector and the ordinary recipe engine synchronously against the placed grid, loading
 one geometry per cell; redrawing the grid is idempotent (`on_match: reference` in the connector's
 own recipe) rather than creating duplicate location entities.
+
+**A grid's cells take the site's unit (the owner's ruling of 27 November 2026, SE9k).** Each cell
+location and its polygon written by a draw carry the site's own `owning_unit` as both `owning_unit`
+and `originator`, set in that draw's run defaults, never written under another unit and changed
+afterwards. The classification and handling code are the recipe's. Under a handling code that is not
+restricted, as the recipe's `P` is not, the unit filters no read (`01_DOMAIN_MODEL.md` §2.2). **A
+grid drawn before this keeps `unit-1`**, whichever unit owns its site, on its cells and polygons,
+and nothing is backfilled. A later draw gives the site's unit to the new cells and new polygons it
+writes only: a cell already stored is matched and keeps its unit, even when its reference moves to a
+new polygon (§2.2, ADR-102: the unit stays the first write's), and a polygon already stored is not
+loaded again. So a redraw of the same grid changes no unit, and a redraw that moves or refines it
+can leave a stored cell naming `unit-1` over a polygon naming the site's unit. A polygon is keyed by
+its corners, so two sites with identical corners share one, which keeps the first draw's unit.
+(`tests/services/api/test_site_grid_owning_unit.py`.)
 
 ### 3.10 Ontology and map
 

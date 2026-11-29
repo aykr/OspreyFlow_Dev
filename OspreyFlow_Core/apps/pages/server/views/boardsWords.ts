@@ -1,5 +1,5 @@
 /**
- * The boards page's words and the views it is drawn from (slices GG4a and GG4c; ADR-143 decisions 3 to 5; ADR-152 decisions 5, 6 and 12;
+ * The boards page's words and the views it is drawn from (slices GG4a, GG4c and GG4d; ADR-143 decisions 3 to 5; ADR-152 decisions 5, 6 and 12;
  * FUNCTIONS row `drawing-boards`; scenario BD). Nothing here is a call or a right: a word, or a function from what the Conduit answered
  * (or what the person typed) to what the template draws. Which writes are offered is read from what the Conduit says (`may_draw` of an
  * opened board, the rights of `GET /v1/me/rights`); the route still decides every write.
@@ -20,7 +20,11 @@
  * whose `drawn` list and whose elements' assertions disagree, and one with a link whose end is not among the items sent: the page never
  * looks an end up elsewhere. What is nested in a field the page leaves out (an element's audit, its resolution, a source reference, a
  * position) is read only as being of its kind.
- * **The field census.** `CENSUS` names, for each model, the fields the page draws, the fields it reads only to know the body is the one it
+ * **The field census.** It is the census of the board's tables, drawn for a reader who may not draw. Drawing (slice GG4d) reads more of
+ * `BoardOpened` for a reader who may (`boardView`'s `draw`), and compares `Board.created_by` with `DrawnAssertion.asserted_by` to offer
+ * the reader's own items: none of these is written on the page, and BD32 onward prove what each offers. Scenario BD's "Read by drawing,
+ * by field name" sentence names them, and the scenario test holds the code to it: `ceiling` is read by nothing of drawing.
+ * `CENSUS` names, for each model, the fields the page draws, the fields it reads only to know the body is the one it
  * asked for (`checked`: a change makes the body one the page cannot draw from), and the fields it leaves out; Scenario BD's "Left out, by
  * field name" and "Checked, not drawn" sentences name the same, and `tests/glass_trees/test_govuk_boards_scenario.py` holds them to the
  * models' own fields.
@@ -109,7 +113,85 @@ export const BOARDS_WORDS = {
   toCase: "Back to this case",
   toBoards: "Back to this case's boards",
   back: "Back to Home",
+  // Drawing on a board by form (slice GG4d; every proposal (a) of its draft). The fields' words are the React editor's
+  // (`apps/workspace/src/boards/BoardEditor.tsx`: "Handling marking", "Grading (5x5x5)", "Source note", "Add to board", "Save the change").
+  drawTitle: "Draw on this board",
+  addItem: "Add an item",
+  drawLink: "Draw a link",
+  yourItems: "Your drawn items",
+  change: "Change",
+  withdraw: "Withdraw",
+  chooseTypeTitle: "Add an item to this board",
+  chooseTypeLede: "Choose what kind of item it is: the kinds are this case's model's.",
+  newItemTitle: (type: string): string => `New ${type}`,
+  labelLabel: "What you call it",
+  markingLegend: "Handling marking",
+  gradingLegend: (scheme: string): string => `Grading (${scheme})`,
+  gradeParts: { source: "Source", intelligence: "Intelligence", handling: "Handling" },
+  chooseGrade: "Choose",
+  noteLabel: "Source note",
+  noteHint: "Where this comes from, for whoever reads it next.",
+  keepNoteHint: "Where this comes from. Leave it empty to keep the note it has.",
+  addButton: "Add to board",
+  linkTitle: "Draw a link",
+  linkTypeLabel: "Type of link",
+  linkFromLabel: "From",
+  linkToLabel: "To",
+  linkLabelLabel: "What the link says",
+  linkButton: "Draw the link",
+  changeTitle: (label: string): string => `Change ${label}`,
+  changeButton: "Save the change",
+  withdrawTitle: (label: string): string => `Withdraw ${label}?`,
+  withdrawGoes: "Links and pictures drawn to it are withdrawn with it. Nothing is deleted.",
+  withdrawButton: "Withdraw it",
+  toBoard: "Cancel and go back to the board",
+  cannotDraw: "You cannot draw on this board",
+  added: (label: string): string => `${label} added to the board, with a watch for it.`,
+  linked: (label: string): string => `${label} drawn.`,
+  changedSaid: (label: string): string => `${label} changed.`,
+  /** The React editor's sentence (`BoardEditor.tsx`, `withdraw`): what the route's `Withdrawn` names, the links this board showed by name and
+   * any other as "on another board", and its picture; nothing of what the reader may not see, which the route never names. */
+  withdrawnSaid: (label: string, here: string[], elsewhere: number, picture: boolean): string => {
+    const count = here.length + elsewhere;
+    const named = [...here, ...(elsewhere ? [`${elsewhere} on another board`] : [])].join(", ");
+    const links = count ? `, with ${count} link${count === 1 ? "" : "s"} drawn to it (${named})` : "";
+    return `${label} withdrawn${links}${picture ? " and its picture" : ""}. It is kept in the audit.`;
+  },
+  // The page's own checks, before anything is sent (BD36).
+  needsLabel: "Say what you call it, in 1 to 200 characters",
+  needsLinkLabel: "Say what the link says, in 1 to 200 characters",
+  needsNote: "Give a source note: where this comes from.",
+  noteTooLong: "Keep the source note to 2,000 characters",
+  needsMarking: "Choose a handling marking",
+  needsGrade: "Choose a grade for each of source, intelligence and handling",
+  needsProperty: (type: string, names: string[]): string => `A ${type} needs its ${names.map((n) => n.replaceAll("_", " ")).join(" and ")}.`,
+  needsLinkType: "Choose a type of link",
+  needsEnds: "Choose an item at each end of the link",
+  nothingChanged: "Change something, or go back to the board",
+  // The route's refusals, each in the page's own words (BD37). The deployment's highest marking is never named (the owner's ruling of
+  // 27 November 2026 on GG4f3's question 8b), and no other marking is named either.
+  refusals: {
+    not_in_the_model: "That type is not in this case's model",
+    not_a_property: "One of its details is not one that type of item takes, or is not of the right kind",
+    not_a_marking: "Choose a handling marking from the list",
+    above_the_deployments_highest_marking: "You cannot mark it above the highest marking this deployment holds",
+    above_the_ceiling: "You cannot mark it higher than this case may hold",
+    above_your_clearance: "You cannot mark it higher than your own clearance",
+    grading_scheme: "Grade it in this deployment's grading scheme",
+    no_such_document: "That document is not one this case holds",
+    no_source: "Give a source note: where this comes from.",
+    same_item: "A link joins two different items: choose another item at one end",
+    ends_not_on_the_board: "Both ends of a link must be items shown on this board",
+    wrong_ends: "That type of link cannot join these two kinds of item",
+    already_drawn: "A link of that type is already drawn between these two items",
+    marking_never_lowered: "A drawn item's marking is never lowered: to mark it lower, withdraw it and draw it again",
+    link_marking_kept: "A drawn link's marking is not changed: withdraw it and draw it again",
+    promoted: "This item has been promoted into a dataset: it is changed only by reverting its promotion",
+    drawing_merged: "This drawing has been merged into a dataset: it is kept read-only",
+  } as Readonly<Record<string, string>>,
+  refusedOther: "The board could not take that. Nothing was changed.",
 } as const;
+
 
 /** Each model the page reads: the fields it draws, the fields it only checks, and the fields it leaves out (Scenario BD names the same). */
 export const CENSUS = {
@@ -198,10 +280,12 @@ function gradingOf(body: unknown): Grade | undefined {
   return { scheme, source, intelligence, handling };
 }
 
-/** What the page keeps of an assertion: its label and its grade. Its source is checked and not kept. */
+/** What the page keeps of an assertion: its label, its grade, and who asserted it (compared, never shown: BD32). Its source is checked and
+ * not kept. */
 interface Assertion {
   label: string;
   grading: Grade;
+  assertedBy: string;
 }
 
 function assertionOf(body: unknown): Assertion | undefined {
@@ -213,7 +297,7 @@ function assertionOf(body: unknown): Assertion | undefined {
   if (!isTextOrNull(source_note) || !isTextOrNull(source_document) || !isTextOrNull(icon)) return undefined;
   // Either may be empty, or both: the Conduit sends a drawn item without a cited document to a reader who may not read it, and an item
   // drawn with a document and no note then has neither (ADR-143 Amendment 8 item 8).
-  return { label, grading: grade };
+  return { label, grading: grade, assertedBy: asserted_by };
 }
 
 /** A provenance, with its assertion when it carries one; `undefined` when it is not one. */
@@ -279,6 +363,7 @@ function edgeOf(body: unknown): EdgeRead | undefined {
 interface BoardRead {
   id: string;
   name: string;
+  createdBy: string;
   created_at: string;
   shared: boolean;
   drawn: number;
@@ -290,7 +375,7 @@ function boardOf(body: unknown, caseId: string): BoardRead | undefined {
   const { id, case_id, name, created_by, created_at, shared, drawn, start } = body;
   if (!isFilled(id) || case_id !== caseId || !isFilled(name) || !isText(created_by) || !isTime(created_at)) return undefined;
   if (typeof shared !== "boolean" || !isCount(drawn) || !STARTS.some((known) => known === start)) return undefined;
-  return { id, name, created_at, shared, drawn };
+  return { id, name, createdBy: created_by, created_at, shared, drawn };
 }
 
 /** Each element of a list read by `read`, in the order sent; `undefined` when the body is not such a list. */
@@ -395,7 +480,99 @@ export interface BoardView {
   /** What the reader may do to the board, when the route says they may draw on it (`may_draw`); otherwise `undefined`, and the page
    * draws no control. `share` only while it is not shared: there is no unshare route. */
   own: { here: string; confirm: string; share: boolean } | undefined;
+  /** What may be drawn on it, when the route says the reader may draw on it (`may_draw`); otherwise `undefined` (slice GG4d). */
+  draw: DrawView | undefined;
 }
+
+/** A grade's parts, each the values the deployment's scheme allows (`grading_grades`), or `undefined` when the route sent none it can read. */
+export interface GradeParts {
+  scheme: string;
+  source: string[];
+  intelligence: string[];
+  handling: string[];
+}
+
+/** One of the reader's own drawn items (BD32): offered its change and its withdrawal. Its ids go only into the two links' query. */
+export interface OwnItem {
+  itemId: string;
+  elementId: string;
+  label: string;
+  type: string;
+  marking: string;
+  grading: Grade;
+  changeHref: string;
+  withdrawHref: string;
+}
+
+export interface Position {
+  x: number;
+  y: number;
+}
+
+/** What drawing on the board is drawn from (slice GG4d): the board's own lists, never one the page makes. */
+export interface DrawView {
+  here: string;
+  addHref: string;
+  /** "Draw a link", offered when the board shows two items or more. */
+  linkHref: string | undefined;
+  mine: OwnItem[];
+  nodeTypes: string[];
+  linkTypes: string[];
+  markings: string[];
+  grades: GradeParts | undefined;
+  /** The places the board's layout holds, for the next free one. */
+  taken: Position[];
+  /** The items the board shows, by their names, for a link's ends; each id goes only into an option's value. */
+  ends: { id: string; label: string }[];
+  /** Each link the board shows, by its id, with its name: what a withdrawal's banner names. */
+  linkNames: Record<string, string>;
+}
+
+/** The deployment's grades as the route sends them (`GradingSchemeAnswer`), or `undefined` when they are not that. */
+function gradesOf(body: unknown, scheme: string): GradeParts | undefined {
+  if (!isObject(body)) return undefined;
+  const parts = [body["source"], body["intelligence"], body["handling"]];
+  if (body["scheme"] !== scheme || !parts.every((part) => isTexts(part) && part.length > 0 && part.every(isFilled))) return undefined;
+  const [source, intelligence, handling] = parts as [string[], string[], string[]];
+  return { scheme, source, intelligence, handling };
+}
+
+/** The places a layout holds, read as numbers; anything else is no place. */
+function placesOf(layout: Json): Position[] {
+  return Object.values(layout).flatMap((at) => (isObject(at) && isNumber(at["x"]) && isNumber(at["y"]) ? [{ x: at["x"], y: at["y"] }] : []));
+}
+
+const round = (n: number): number => Math.round(n * 1000) / 1000;
+
+/** The first free place of a plain grid (BD35): seven across from 0.15 by 0.12 and five down from 0.15 by 0.18, then the same grid set half a
+ * step in; a place is free when no place the layout holds is within a step of it. Every grid full: the middle. */
+export function nextPlace(taken: readonly Position[]): Position {
+  const free = (x: number, y: number): boolean => taken.every((at) => Math.abs(at.x - x) >= 0.06 || Math.abs(at.y - y) >= 0.09);
+  for (const offset of [0, 0.06]) {
+    for (let row = 0; row < 5; row += 1) {
+      for (let col = 0; col < 7; col += 1) {
+        const x = round(0.15 + 0.12 * col + offset);
+        const y = round(0.15 + 0.18 * row + offset * 1.5);
+        if (x <= 0.95 && y <= 0.95 && free(x, y)) return { x, y };
+      }
+    }
+  }
+  return { x: 0.5, y: 0.5 };
+}
+
+/** A place posted back by the add form, or `undefined` when it is not two numbers from 0 to 1. */
+export function placeOf(x: string | undefined, y: string | undefined): Position | undefined {
+  const read = (v: string | undefined): number | undefined => (v !== undefined && /^(?:0|1|0\.\d{1,6}|1\.0{1,6})$/.test(v) ? Number(v) : undefined);
+  const px = read(x);
+  const py = read(y);
+  return px === undefined || py === undefined ? undefined : { x: px, y: py };
+}
+
+export const addHref = (caseId: string, boardId: string): string => `${boardHref(caseId, boardId)}&add=item`;
+export const addTypeHref = (caseId: string, boardId: string, type: string): string => `${addHref(caseId, boardId)}&type=${encodeURIComponent(type)}`;
+export const linkHref = (caseId: string, boardId: string): string => `${boardHref(caseId, boardId)}&add=link`;
+export const changeHref = (caseId: string, boardId: string, itemId: string): string => `${boardHref(caseId, boardId)}&change=${encodeURIComponent(itemId)}`;
+export const withdrawHref = (caseId: string, boardId: string, itemId: string): string => `${boardHref(caseId, boardId)}&withdraw=${encodeURIComponent(itemId)}`;
 
 /** One board as the page draws it, or `undefined` when the body is not the route's for this case and board, names an element twice, its
  * `drawn` list and its elements' assertions disagree, or a link's end is not among the items sent (said as a failure, never in part). */
@@ -415,6 +592,7 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
   for (const element of [...nodesRead, ...edgesRead]) if (drawnIds.has(element.id) !== (element.drawn !== undefined)) return undefined;
   for (const id of drawn) if (!elementIds.includes(id)) return undefined;
   const byId = new Map(nodesRead.map((node) => [node.id, node]));
+  const itemIds = items as Record<string, string>;
   const links: LinkRow[] = [];
   for (const edge of edgesRead) {
     const from = byId.get(edge.source);
@@ -448,6 +626,28 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
     loaded: nodesRead.filter((node) => !drawnIds.has(node.id)).map((node) => ({ label: itemLabel(node), type: node.type, marking: node.marking })),
     links,
     own: may_draw ? { here: boardHref(caseId, boardId), confirm: confirmHref(caseId, boardId), share: !read.shared } : undefined,
+    // The reader's own items by the React editor's rule (`BoardEditor.tsx`, `isMine`): drawn, named in `items`, asserted by the board's creator,
+    // on a board the reader may draw on (its creator). Two ids the route sent are compared; neither is written on the page.
+    draw: may_draw
+      ? {
+          here: boardHref(caseId, boardId),
+          addHref: addHref(caseId, boardId),
+          linkHref: nodesRead.length > 1 ? linkHref(caseId, boardId) : undefined,
+          mine: nodesRead.flatMap((node) => {
+            const itemId = itemIds[node.id];
+            const d = node.drawn;
+            if (d === undefined || !drawnIds.has(node.id) || !isFilled(itemId) || d.assertedBy !== read.createdBy) return [];
+            return [{ itemId, elementId: node.id, label: d.label, type: node.type, marking: node.marking, grading: d.grading, changeHref: changeHref(caseId, boardId, itemId), withdrawHref: withdrawHref(caseId, boardId, itemId) }];
+          }),
+          nodeTypes: node_types as string[],
+          linkTypes: link_types as string[],
+          markings: markings as string[],
+          grades: gradesOf(grading_grades, grading_scheme as string),
+          taken: placesOf(layout as Json),
+          ends: nodesRead.map((node) => ({ id: node.id, label: itemLabel(node) })),
+          linkNames: Object.fromEntries(edgesRead.map((edge) => [edge.id, linkLabel(edge)])),
+        }
+      : undefined,
   };
 }
 
