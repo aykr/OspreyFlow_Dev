@@ -32,21 +32,34 @@ import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type * as Real from "@ospreyflow/glass-shared";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { sharedPackageEntries } from "../../scripts/sharedEntries.mjs";
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { caseView } from "../../server/views/casesWords.js";
 import { BAR_BASE, CENSUS, PLOT_LEFT, PLOT_WIDTH, REQUIRED, TALLEST, TIMELINE_WORDS } from "../../server/views/timelineWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
+import type * as Stub from "../../server/types/glassShared.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
 import { HISTOGRAM, INTERVAL_REQUIRED, NOT_FOUND_CASE, RIGHT_REFUSAL, UNKNOWN_BEARER, histogramOf, timelineConduit } from "./timelineConduit.js";
 import type { Reader, TimelineCase, TimelineConduit, TimelineConduitOptions } from "./timelineConduit.js";
+
+// The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration the timeline added to the package's
+// own type, both ways, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
+type Conforms<R, S> = R extends S ? true : never;
+export const TIMELINE_STUB_CONFORMS_TO_THE_PACKAGE: [
+  Conforms<typeof Real.eventsElsewhereParts, typeof Stub.eventsElsewhereParts>,
+  Conforms<typeof Stub.eventsElsewhereParts, typeof Real.eventsElsewhereParts>,
+  Conforms<Real.EventsElsewhereParts, Stub.EventsElsewhereParts>,
+  Conforms<Stub.EventsElsewhereParts, Real.EventsElsewhereParts>,
+] = [true, true, true, true];
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
@@ -357,7 +370,8 @@ function gridOf(events: TimelineCase["events"]): number[][] {
   const grid = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => 0));
   for (const e of events.filter((one) => (one.marking ?? 0) <= CLEARANCE)) {
     const at = new Date(e.at);
-    (grid[(at.getUTCDay() + 6) % 7] as number[])[at.getUTCHours()] += 1;
+    const day = grid[(at.getUTCDay() + 6) % 7] as number[];
+    day[at.getUTCHours()] = (day[at.getUTCHours()] ?? 0) + 1;
   }
   return grid;
 }
@@ -728,6 +742,8 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     expect(page?.trees).toEqual(["govuk"]);
     expect(page?.methods).toEqual(["GET"]);
     expect(read(PAGES_DIR, "tree-govuk", "routes.yaml")).toMatch(/^ {2}- \/cases\/timeline$/m);
+    // The page's module imports the shared package's sentence parts, so the build bundles it with the package's own source.
+    expect(sharedPackageEntries(join(PAGES_DIR, "server"))).toContain(join(PAGES_DIR, "server", "timeline.ts"));
     // GR1a's case page links to it, by the case page's own view and template.
     const view = caseView(
       CASE,
