@@ -47,6 +47,7 @@ import type { AddressInfo } from "node:net";
 import { answerLoadRules } from "../govuk/loadRulesConduit.js";
 import { answerPublish } from "../govuk/publishConduit.js";
 import { answerPreview, answerSchedule } from "../govuk/scheduleConduit.js";
+import { answerPromotions } from "../govuk/promotionsConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -396,6 +397,22 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
         person,
         has,
         visibleCase,
+      })
+    )
+      return;
+    // A dataset's analyst promotions, a promotion's details and its decision, in the real routes' order (slice IS5d3a).
+    found = /^\/v1\/datasets\/([^/]+)\/promotions(?:\/([^/]+)(?:\/(decision))?)?$/.exec(path);
+    if (
+      found &&
+      answerPromotions(res, {
+        method,
+        datasetId: decodeURIComponent(found[1] as string),
+        promotionId: found[2] === undefined ? "" : decodeURIComponent(found[2]),
+        action: found[3] ?? "",
+        body,
+        person,
+        has,
+        visibleDataset,
       })
     )
       return;
