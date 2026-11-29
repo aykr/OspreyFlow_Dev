@@ -69,6 +69,24 @@ export function packageOf(path) {
 export function drawingAllowed(path, allowed) {
   return allowed.includes(packageOf(path));
 }
+
+/**
+ * The allowed package an importer's file lies inside (`.../node_modules/@sigma/layer-maplibre/dist/x.js`), when that package also
+ * declares `path`'s package among its own `dependencies` (slice GG5f): a named library's own dependency is part of that library, so
+ * `@sigma/layer-maplibre`'s import of `@sigma/utils` is the layer's, while a page entry, or any other file, importing `@sigma/utils`
+ * is still refused. `undefined` for anything else.
+ */
+export function bundledBy(importer, path, allowed) {
+  const at = importer.split("\\").join("/").lastIndexOf("/node_modules/");
+  if (at === -1) return undefined;
+  const rest = importer.split("\\").join("/").slice(at + "/node_modules/".length);
+  const owner = packageOf(rest);
+  if (!allowed.includes(owner)) return undefined;
+  const manifest = join(importer.split("\\").join("/").slice(0, at), "node_modules", owner, "package.json");
+  if (!existsSync(manifest)) return undefined;
+  const declared = JSON.parse(readFileSync(manifest, "utf8")).dependencies ?? {};
+  return Object.hasOwn(declared, packageOf(path)) ? owner : undefined;
+}
 const FONT_LIST = JSON.parse(readFileSync(join(DESIGN, "fonts.json"), "utf8"));
 
 /** The entries the list conditions on the GOV.UK identity: the other tree's faces, never the Default tree's. */
@@ -217,7 +235,7 @@ function rulesPlugin(allowedDrawing = ALLOWED_DRAWING) {
             errors: [{ text: `${args.path} is imported by ${relative(CORE, args.importer)}: React is not allowed in a pages bundle (ADR-152 invariant I1, no React in apps/pages or packages/glass-shared)` }],
           };
         }
-        if (DRAWING.test(args.path) && !drawingAllowed(args.path, allowedDrawing)) {
+        if (DRAWING.test(args.path) && !drawingAllowed(args.path, allowedDrawing) && !bundledBy(args.importer, args.path, allowedDrawing)) {
           return {
             errors: [{ text: `${args.path} is imported by ${relative(CORE, args.importer)}: a drawing library is not bundled until a slice that draws allows it by name in scripts/assets.mjs (ADR-152 decision 9)` }],
           };

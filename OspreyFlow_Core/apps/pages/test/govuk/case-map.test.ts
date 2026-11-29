@@ -294,7 +294,7 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     expect(modules).toEqual([` type="module" src="/assets/pages/${MODULE_FILE}" nonce="${nonce}"`]);
     const data = dataOf(res.text);
     // GG5d1 added `centre`: a chosen place's, or null.
-    expect(Object.keys(data).sort()).toEqual(["basemap", "centre", "page", "places", "words", "worker"]);
+    expect(Object.keys(data).sort()).toEqual(["basemap", "centre", "links", "page", "places", "words", "worker"]);
     expect(data.page).toBe("case-map");
     expect(data.worker).toBe(`/assets/pages/${WORKER_FILE}`);
     expect(data.basemap).toBe(`/v1/map/local-source/${PROVIDER}`);

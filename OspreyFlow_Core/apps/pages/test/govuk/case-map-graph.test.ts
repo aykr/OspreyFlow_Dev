@@ -22,7 +22,7 @@ import { MAP_SIGMA_SETTINGS } from "@ospreyflow/glass-shared";
 import type { Express } from "express";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { buildAssets, drawingAllowed, DRAWING_MODULES } from "../../scripts/assets.mjs";
+import { buildAssets, bundledBy, drawingAllowed, DRAWING_MODULES } from "../../scripts/assets.mjs";
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
@@ -148,6 +148,12 @@ describe("the graph over the case map (scenario MP)", () => {
     expect(drawingAllowed("@sigma/node-image", DRAWING_MODULES.map)).toBe(false);
     expect(drawingAllowed("sigma/rendering", DRAWING_MODULES.map)).toBe(true);
     expect(drawingAllowed("maplibre-gl", DRAWING_MODULES.graph)).toBe(false);
+    // The layer's own dependency is the layer's: let in when the layer imports it, refused from anywhere else.
+    const layerFile = join(PAGES_DIR, "node_modules", "@sigma", "layer-maplibre", "dist", "sigma-layer-maplibre.esm.js");
+    expect(bundledBy(layerFile, "@sigma/utils", DRAWING_MODULES.map)).toBe("@sigma/layer-maplibre");
+    expect(bundledBy(layerFile, "@sigma/node-image", DRAWING_MODULES.map)).toBeUndefined();
+    expect(bundledBy(layerFile, "@sigma/utils", DRAWING_MODULES.graph)).toBeUndefined();
+    expect(bundledBy(join(PAGES_DIR, "modules", "map", "case-map.page.ts"), "@sigma/utils", DRAWING_MODULES.map)).toBeUndefined();
     // The real build, with a planted page entry in a scratch copy of the map module that imports @sigma/node-image: refused in words.
     const scratch = mkdtempSync(join(PAGES_DIR, "node_modules", ".cache", "map-plant-"));
     try {
@@ -155,6 +161,9 @@ describe("the graph over the case map (scenario MP)", () => {
       writeFileSync(join(scratch, "modules", "map", "index.ts"), 'export const MAP = 1;\n');
       writeFileSync(join(scratch, "modules", "map", "planted.page.ts"), 'import createNodeImageProgram from "@sigma/node-image";\nexport const planted = createNodeImageProgram;\n');
       await expect(buildAssets({ outDir: join(scratch, "out"), modulesDir: join(scratch, "modules") })).rejects.toThrow(/@sigma\/node-image is imported by .*a drawing library is not bundled/);
+      // The layer's own dependency, imported by a page entry itself, is refused the same way.
+      writeFileSync(join(scratch, "modules", "map", "planted.page.ts"), 'import { getCameraStateToFitViewportToNodes } from "@sigma/utils";\nexport const planted = getCameraStateToFitViewportToNodes;\n');
+      await expect(buildAssets({ outDir: join(scratch, "out"), modulesDir: join(scratch, "modules") })).rejects.toThrow(/@sigma\/utils is imported by .*planted\.page\.ts: a drawing library is not bundled/);
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
