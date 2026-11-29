@@ -165,3 +165,74 @@ by `load_id`), so the brief's point 6 (a migration waits for the owner) does not
 - **A row with two use-it-only misses** gives the first one's reason only.
 - **Not done here, as the brief says.** The React inspector still offers two choices (`ElementInspector.tsx:385-394`, a
   React backlog row), and the GOV.UK page's third choice is IS4c3's.
+
+## Catch-up, 29 November 2026
+
+A review session, alone, on branch `catchup/model` (worktree `~/away-rv-model`), on the owner's word of 29 November 2026.
+**Level with `origin/main` at `7a256e323`.** The branch was first made level with `28979a5de`. It merged `catchup/studio`, then
+`away/IS2c2`, which holds IS4f, IS2b, IS2c1 and IS2c2 and the first Studio unit through `away/IS5e1`. Main moved during the
+session, so it merged `origin/main` again. No merge had a conflict.
+
+**Tests run.** All through `~/osprey-d246/d246_ns.sh` at nice 19, from `OspreyFlow_Core`, with `REPO=~/away-rv-model`:
+- `.venv/bin/python -m pytest -c ../OspreyFlow_Build/pytest.ini -q -n 6 --dist loadgroup --tb=line` over this part's two
+  files, the brief's checks (`test_recipe_engine_end_to_end`, `test_reference_match_guard`, `test_typology_rule_routes`,
+  `test_studio_map_routes`, `test_studio_publish_routes`, `test_route_rights`, `test_doc_citations_check`), the unit's other
+  Conduit files and all of `tests/glass_trees`. The result was 2012 passed, 32 failed, 28 errors and 1 xfailed.
+  - Every failure but one is a store connection refused (Postgres 59992, or ArcadeDB on httpx). I read every final `E` line.
+  - The one assertion was `test_glass_shared_admin_clients.py::test_the_place_routes_record_is_written_and_read_at_the_package_path`,
+    which is IS2c1's and IS2c2's (fixed, below).
+- After the fixes, this part's two files: 23 passed and 1 xfailed (R1, below). The other failure is X4's live case, on the
+  store connection.
+- `python -m tools.schemas_check`: "639 generated types match committed output."
+- `ruff check .`: clean.
+- `make -C ../OspreyFlow_Build citation-check ui-words-check design-check route-coverage-check test-file-coverage-check`:
+  - red at first on `test-file-coverage-check` (finding 3);
+  - green after the fix.
+
+**My own planted faults**, each applied alone and restored:
+- **The re-run made as the releaser** (`_held_runs_principal` returning the releaser). Five cases went red: the three release
+  cases and the two refusals. My R1 case went from expected-fail to an unexpected pass. That shows R1's leak exists only
+  under O4 (a).
+- **The held row marked at the pipeline's default, not `row_marking`.** My new case went red (finding 2). No existing case
+  could see it.
+
+**Findings.**
+1. **Kind 2, security: OPEN, and it holds IS4f.** A release's outcome tells a less-cleared releaser that an item exists which
+   they may not see. Under O4 (a), the row is re-run as the held run's principal. If that principal is cleared above the
+   releaser, and an item the releaser may not see has been loaded since, the row is written and its hold closes as
+   "released". With no such item, the row stays held and the answer says so. The releaser can tell the two apart, which
+   breaks rule 3.
+   - **Shown red:** `test_a_release_tells_its_releaser_nothing_of_an_item_only_the_run_may_see`
+     (`tests/services/api/test_use_it_only_held_rows_routes.py`, strict xfail). An OFFICIAL releaser and a SECRET run give
+     `('released', [])` against `('held', ['Row 0 is still held: …'])`.
+   - **Not fixed.** Every fix narrows what O4 (a) lets a release do, so it is the owner's: question R1 in
+     `MOD1_UNIT_REPORT.md`.
+2. **Kind 2, an access rule unproven: FIXED.** No case showed that a held row takes its own row's marking. The existing
+   case's row and pipeline are both OFFICIAL, so a hold made at the pipeline's default passed.
+   - Added `test_a_held_row_is_held_at_its_rows_own_higher_marking` (`tests/ingest/test_use_it_only.py`).
+   - Red with the default planted at `_use_it_only_held_rows`; green as built.
+3. **Kind 2, rule 4's proof not wired into CI: FIXED.** X4's live case, `test_a_held_row_shows_nothing_its_reader_may_not_read`,
+   was in `tests/services/api/test_use_it_only_held_rows_routes.py`.
+   - That file was in no CI job: neither the test job's ignore list nor any live-service job.
+     `test-file-coverage-check` said so, red.
+   - I moved the case unchanged into `tests/ingest/test_use_it_only.py`. The test job ignores that folder, and the
+     live-service job runs it whole.
+   - The check is now green, and no CI file was touched.
+4. **Kind 3, backlog:**
+   - X4's live case and `RecipeRunStore.run_as_of_load`'s SQL (`starts_with($1, load_id || ':')`) have never run against
+     Postgres. CI's live-service job is the first place they will run.
+   - Held rows are written after the graph transaction commits, as rule holds already are. If that write fails, the rows
+     are lost without a word (rule 2). This is the existing rule-hold pattern, extended.
+   - A staged pipeline's held row cannot be released; the builder said so.
+   - A row with two use-it-only misses gives the first one's reason only.
+   - A `reference_only` item is never satisfied by an item the same row creates.
+   - The away report's "24 passed" does not match the 23 tests in the two files at its tip. This is a count only.
+5. **Kind 4, the owner's.** The builder asked for these to be confirmed:
+   - a release fails closed when the run's identity cannot be resolved;
+   - its rules judge it failing closed;
+   - the two kinds of hold are released apart.
+
+   They are in `MOD1_UNIT_REPORT.md` as R2.
+
+**Event ends and analytics:** none. Nothing here draws, counts or groups by an event's end, or reads cross-filter,
+histogram or first-seen. A release loads its events through `AnalyticsPort.load_events`, a write, as every load does.
