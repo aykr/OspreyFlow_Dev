@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
-import { ADD_WORDS } from "../../server/views/batchWords.js";
+import { ADD_WORDS, piecesOf } from "../../server/views/batchWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
@@ -81,7 +81,7 @@ const mainText = (html: string): string => unescape(textOf(mainOf(html)));
 const withoutNonce = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"');
 const adds = (calls: Recorded[]): unknown[] => calls.filter((c) => c.path.endsWith("/add-by-identifiers")).map((c) => c.body);
 /** Forty synthetic identifiers, one to a line. */
-const FORTY = Array.from({ length: 40 }, (_, i) => `07700 900${String(100 + i)}`).join("\n");
+const FORTY = Array.from({ length: 40 }, (_, i) => `07700900${String(100 + i)}`).join("\n");
 
 describe("add many from a list", () => {
   it("GW54: the form: the case read through its gate once, a text box, the links box off, Count them; nothing else asked", async () => {
@@ -123,23 +123,29 @@ describe("add many from a list", () => {
     expect((await postAs(w, FORM, [["step", "add"]])).status).toBe(404);
   });
 
-  it("GW57: 5,001 identifiers are refused on the page with the figure before any call; nothing is kept", async () => {
+  it("GW57: the page's own count splits as the route first splits, so more than 5,000 is refused with the figure and never cut", () => {
+    expect(piecesOf(Array.from({ length: 5001 }, () => "x").join("\n"))).toHaveLength(5001);
+    expect(piecesOf(' "a1" , b2\r\n\n,c3 d3,')).toEqual(["a1", "b2", "c3 d3"]);
+    expect(ADD_WORDS.tooMany(5001)).toBe("You pasted 5,001 identifiers; at most 5,000 can be added at once. Nothing was added.");
+  });
+
+  it("GW57: 5,001 identifiers cannot reach the page's own check today: the page's 16 kB form reader refuses them first (413), and nothing is sent or kept (the owner's question in the slice's report)", async () => {
     const w = await worldOf();
-    const many = Array.from({ length: 5001 }, (_, i) => `a${i}`).join(",");
-    const res = await postAs(w, FORM, [["step", "count"], ["identifiers", many]]);
-    expect(res.status).toBe(422);
-    expect(mainText(res.text)).toContain("You pasted 5,001 identifiers; at most 5,000 can be added at once. Nothing was added.");
+    // 5,001 one-letter identifiers, one to a line, are 20 kB once the form encodes them: past `app.ts`'s 16 kB form reader.
+    const res = await postAs(w, FORM, [["step", "count"], ["identifiers", Array.from({ length: 5001 }, () => "x").join("\n")]]);
+    expect(res.status).toBe(413);
     expect(w.fixture.calls).toEqual([]);
     expect((await postAs(w, FORM, [["step", "add"]])).status).toBe(404);
   });
 
   it("GW57: the route's own 413 (a list the page split as fewer) is said the same way, with the route's figure", async () => {
     const w = await worldOf();
-    // 4,000 pieces at the commas, 8,000 once the route splits each at its space.
-    const spaced = Array.from({ length: 4000 }, (_, i) => `b${i} c${i}`).join(",");
+    // One piece at the commas and line breaks, 5,200 once the route splits it at its spaces.
+    const spaced = Array.from({ length: 5200 }, () => "b").join(" ");
     const res = await postAs(w, FORM, [["step", "count"], ["identifiers", spaced]]);
     expect(res.status).toBe(422);
-    expect(mainText(res.text)).toContain("You pasted 8,000 identifiers; at most 5,000 can be added at once. Nothing was added.");
+    expect(mainText(res.text)).toContain("You pasted 5,200 identifiers; at most 5,000 can be added at once. Nothing was added.");
+    expect((await postAs(w, FORM, [["step", "add"]])).status).toBe(404);
   });
 
   it("GW58: the add past the cap: the canvas's refusal in its words, Save a smaller view…, nothing added and the copy dropped", async () => {

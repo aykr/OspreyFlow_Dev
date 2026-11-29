@@ -18,3 +18,5 @@ routes:
   - /cases/document
   - /cases/views
   - /cases/graph
+  - /cases/graph/batch
+  - /cases/graph/add

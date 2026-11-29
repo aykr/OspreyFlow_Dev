@@ -8,7 +8,7 @@
  * said by the shared `countSentence`, exactly as the workspace says them.
  */
 import { capSentence, countSentence } from "@ospreyflow/glass-shared";
-import type { IdentifierCounts, LimitExceeded } from "@ospreyflow/glass-shared";
+import type { IdentifierCounts } from "@ospreyflow/glass-shared";
 
 const COUNT = new Intl.NumberFormat("en-GB");
 
@@ -118,5 +118,5 @@ export const recordsOf = (counts: IdentifierCounts): number => (counts.records !
 /** The cap's refusal, when the body is one. */
 export function capOf(body: unknown): string | undefined {
   if (!isObject(body) || body["error"] !== "limit_exceeded" || !isCount(body["cap"]) || !isCount(body["would_be"])) return undefined;
-  return capSentence(body as unknown as LimitExceeded);
+  return capSentence({ cap_kind: typeof body["cap_kind"] === "string" ? body["cap_kind"] : undefined, cap: body["cap"], would_be: body["would_be"] });
 }

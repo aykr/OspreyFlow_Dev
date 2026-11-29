@@ -84,7 +84,7 @@ test("GW61: with scripts the job's words change in place every two seconds, and 
   void jobs;
 });
 
-test("GW62: with scripts off the job's page is whole, with Check again and no reload; Start it again on a failed job is a button", async ({ browser }) => {
+test("GW62: with scripts off the job's page is whole, with Check again and no reload; Check again by keys reads the job once more", async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   await viaProxy(context);
   const page = await context.newPage();

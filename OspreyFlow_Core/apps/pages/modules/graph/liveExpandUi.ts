@@ -65,7 +65,7 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
     if (menuBox) menuBox.hidden = true;
     ctx.canvas.focus();
   };
-  const focusables = (box: HTMLElement): HTMLElement[] => Array.from(box.querySelectorAll<HTMLElement>("button, a[href], [role='menuitem']")).filter((e) => !e.closest("[hidden]"));
+  const focusables = (box: HTMLElement): HTMLElement[] => Array.from(box.querySelectorAll<HTMLElement>("button, a[href], input:not([type='hidden']), [role='menuitem']")).filter((e) => !e.closest("[hidden]"));
 
   // ------------------------------------------------------------------------------------------ the prompts
   const prompt = (over: string | null, title: string, build: (body: HTMLElement) => void): void => {
@@ -154,10 +154,19 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
         field("node", nodeId);
         field("depth", "1");
         if (type !== null) field("type", type);
+        // An optional name for the view it saves (GG2f2): at most 200 characters, which the page's server half checks before it sends.
+        const label = el("label", EXPAND_WORDS.batchName);
+        label.className = "label";
+        label.htmlFor = "live-graph-batch-name";
+        const name = el("input");
+        name.className = "input";
+        name.id = "live-graph-batch-name";
+        name.name = "name";
+        name.type = "text";
         const run = el("button", EXPAND_WORDS.batch);
         run.type = "submit";
         run.className = "btn";
-        form.append(el("p", EXPAND_WORDS.batchSays), run);
+        form.append(el("p", EXPAND_WORDS.batchSays), label, name, run);
         body.append(form);
       }
       body.append(button(EXPAND_WORDS.cancel, back));

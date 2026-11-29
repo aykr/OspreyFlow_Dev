@@ -4,6 +4,7 @@
  * page's fixture with the batch routes answered in front of it (`batchConduit.ts`, which refuses as the routes do). The page module's
  * reading every two seconds, in a browser, is `batch-expansion.spec.ts`'s.
  */
+import type * as Real from "@ospreyflow/glass-shared";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -11,6 +12,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { BATCH_WORDS } from "../../server/views/batchWords.js";
+import type * as Stub from "../../server/types/glassShared.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
@@ -19,6 +21,17 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { FAILED_WORDS, QUEUED_WORDS, RUNNING_WORDS, batchConduit } from "./batchConduit.js";
 import type { BatchWorld, Job, Level, Recorded } from "./batchConduit.js";
 import type { Case } from "./casesConduit.js";
+
+// The compiled service is checked against `server/types/glassShared.d.ts`, not the package's source (`tsconfig.build.json`); this holds
+// the batch and add-by-list words' declarations there to the package's own types (`npm run typecheck` fails when either side moves).
+type Conforms<A, B> = A extends B ? true : never;
+export const BATCH_STUB_CONFORMS_TO_THE_PACKAGE: [
+  Conforms<typeof Real.capSentence, typeof Stub.capSentence>,
+  Conforms<typeof Stub.capSentence, typeof Real.capSentence>,
+  Conforms<Real.IdentifierCounts, Stub.IdentifierCounts>,
+  Conforms<Stub.IdentifierCounts, Real.IdentifierCounts>,
+  Conforms<typeof Real.countSentence, typeof Stub.countSentence>,
+] = [true, true, true, true, true];
 
 const CASE = "c-harbour";
 const UNIT = "harbour-unit";
@@ -171,7 +184,7 @@ describe("following a batch expansion", () => {
     expect(res.text).toContain(`<a class="btn" href="/cases/views?case=${CASE}&amp;view=v-batch-91">Open the view</a>`);
     expect(mainText(res.text)).toContain("The view holds 1,204 items and 3,310 links.");
     expect(mainText(res.text)).not.toContain("v-batch-91");
-    expect(res.text).not.toContain("Check again</a></p>\n<p><a");
+    expect(mainText(res.text)).not.toContain("Check again");
   });
 
   it("GW47: refused past the cap: the route's words with the figures, and Nothing was saved. said once", async () => {
@@ -230,7 +243,8 @@ describe("following a batch expansion", () => {
     expect(running.text).toMatch(/<script type="application\/json" id="page-data"[^>]*>\{"page":"batch-expansion","case":"c-harbour","job":"bj-7"/);
     (w.world.jobs[0] as Job).state = "done";
     const done = await getAs(w, at);
-    expect(done.text).not.toContain('"page":"batch-expansion"');
+    expect(done.text).not.toContain('"job":"bj-7"');
+    expect(done.text).not.toContain("modules/batch-expansion");
     for (const html of [running.text, done.text]) expect(html).not.toMatch(/http-equiv="?refresh/i);
   });
 });

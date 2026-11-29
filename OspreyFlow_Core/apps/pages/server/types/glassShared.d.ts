@@ -145,3 +145,22 @@ export function sortRows<R extends { id: string }>(rows: readonly R[], key: keyo
 export function pageOf<R>(rows: readonly R[], page: number, size?: number): Page<R>;
 export function provenanceText(state: ProvenanceState): string;
 export function namedLabel(node: { type: string; properties?: { [k: string]: unknown } }): string | null;
+
+/** The cap's one sentence and the add-by-list counts (`packages/glass-shared/src/canvas/capSentence.ts`, slice GG2f1a;
+ * `search/addFromListApi.ts`), for the batch and add-by-list pages' words (`server/views/batchWords.ts`, slice GG2f2), bundled with the
+ * package as `helpWords.ts` is. `test/govuk/batch-expansion.test.ts` holds these to the package's own types. */
+export interface CapFigure {
+  cap_kind?: string;
+  cap: number;
+  would_be: number;
+}
+export function capSentence(refused: CapFigure): string;
+export interface IdentifierCounts {
+  read: number;
+  found: number;
+  matched_nothing: number;
+  repeated: number;
+  undecided?: number;
+  records?: number;
+}
+export function countSentence(counts: IdentifierCounts): string;
