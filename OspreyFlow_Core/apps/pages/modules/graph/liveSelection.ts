@@ -10,6 +10,7 @@ export const SELECTION_WORDS = {
   expand: "Expand",
   linksAmong: "Show links",
   saveView: "Save as a view",
+  remove: "Remove from view",
   clear: "Clear",
 } as const;
 
@@ -36,13 +37,15 @@ export const MAX_VIEW_NODES = 10_000;
 export type SelectionAction = keyof typeof SELECTION_WORDS;
 
 /** The actions the bar offers, in its order and on its conditions: Expand for one item and Show links for two or more, each to an Editor;
- * Save as a view and Clear to anyone who may read the case (the views route is Viewer). */
-export function selectionActionsOf(count: number, canChange: boolean): SelectionAction[] {
+ * Save as a view and Clear to anyone who may read the case (the views route is Viewer); Remove from view (GG2g2) to an Editor while the
+ * selection holds an item that was not drawn on a board (`removable`). */
+export function selectionActionsOf(count: number, canChange: boolean, removable = 0): SelectionAction[] {
   if (count === 0) return [];
   return [
     ...(canChange && count === 1 ? (["expand"] as const) : []),
     ...(canChange && count > 1 ? (["linksAmong"] as const) : []),
     "saveView",
+    ...(canChange && removable > 0 ? (["remove"] as const) : []),
     "clear",
   ];
 }

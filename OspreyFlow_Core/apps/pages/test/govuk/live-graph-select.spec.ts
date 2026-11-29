@@ -118,7 +118,7 @@ test.describe("the live graph's selection", () => {
     await walkTo(page, "North quay");
     await page.keyboard.press("Space");
     const barSays = await bar(page).getByRole("button").allInnerTexts();
-    expect(barSays).toEqual([SELECTION_WORDS.linksAmong, SELECTION_WORDS.saveView, SELECTION_WORDS.clear]);
+    expect(barSays).toEqual([SELECTION_WORDS.linksAmong, SELECTION_WORDS.saveView, SELECTION_WORDS.remove, SELECTION_WORDS.clear]);
     await page.keyboard.press("\\");
     await expect(page.locator("#live-graph-menu-heading")).toHaveText("2 selected");
     expect(await page.getByRole("menu").getByRole("menuitem").allInnerTexts()).toEqual(barSays);

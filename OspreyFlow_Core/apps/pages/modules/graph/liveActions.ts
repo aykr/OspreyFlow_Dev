@@ -62,17 +62,26 @@ export const SELECTION_LIVE_ACTIONS = [
   "save-selected-as-a-view-from-a-selected-nodes-menu",
 ] as const;
 
+/** GG2g2's arranging ids, each with its case in `keyboard/live-graph.spec.ts` (LA1 to LA7). Clustered bubbles and what they group by
+ * waits for GG2g3, whose communities are its second grouping. */
+export const ARRANGE_LIVE_ACTIONS = [
+  "move-the-selection-with-shift-and-arrows",
+  "show-previous-positions-by-keyboard",
+  "grid-toggles-by-keyboard",
+  "layout-menu-chooses-layout",
+  "layout-menu-chooses-force-directed-tree",
+  "delete-removes-selected-nodes",
+  "clear-view-by-keyboard",
+] as const;
+
 /** Every `CANVAS_ACTIONS` id the live page offers. */
-export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS] as const;
+export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS] as const;
 
 /** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
 export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"] as const;
 
 /** Every other canvas action, with the slice that will offer it on a page (as their briefs name them); `later` where no brief does yet. */
 export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
-  "show-previous-positions-by-keyboard": "later",
-  "grid-toggles-by-keyboard": "later",
-  "move-the-selection-with-shift-and-arrows": "GG2g1",
   "menu-item-manual-link": "GG2g2",
   "menu-item-manual-split": "GG2g2",
   "menu-item-explain-cluster": "GG2g2",
@@ -84,14 +93,10 @@ export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "path-selector-cycles-highlighted-path": "GG2f1",
   "overlay-dismiss-pathfinder-result": "GG2f1",
   "overlay-dismiss-pathfinder-error": "GG2f1",
-  "delete-removes-selected-nodes": "GG2g3",
-  "clear-view-by-keyboard": "GG2g3",
   "undo-select-what-is-lit-from-the-selections-menu": "GG2g4",
   "select-what-is-lit-then-save-as-a-view-by-keyboard": "GG2g4",
   "undo-select-what-is-lit-by-keyboard": "GG2g4",
-  "layout-menu-chooses-layout": "later",
-  "layout-menu-chooses-force-directed-tree": "later",
-  "layout-menu-chooses-clustered-bubbles-and-what-they-group-by": "later",
+  "layout-menu-chooses-clustered-bubbles-and-what-they-group-by": "GG2g3",
   "icons-menu-by-keyboard": "GG3d1",
   "icon-picture-from-file": "GG3d1",
   "legend-says-which-value-icon-means-what-by-keyboard": "GG3d1",

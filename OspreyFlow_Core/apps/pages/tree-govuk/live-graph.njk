@@ -22,7 +22,7 @@
 <button type="button" class="btn" data-action="legend-move">{{ words.moveLegend }}</button>
 </section>
 <p><button type="button" class="btn" data-action="links-among" hidden>{{ words.showLinksAmong }}</button></p>
-<div class="live-graph__canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help"></div>
+<div class="live-graph__canvas network-canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help"></div>
 <p class="live-graph__announce" id="live-graph-announce" role="status" aria-live="polite"></p>
 <p class="live-graph__notice" id="live-graph-notice" role="status" aria-live="polite"></p>
 <div class="live-graph__selection" id="live-graph-selection" role="region" aria-label="{{ words.selection }}" hidden>
@@ -38,6 +38,20 @@
 <button type="button" class="btn" data-action="save-cancel">{{ words.cancel }}</button>
 </div>
 <p id="live-graph-save-status" role="status" aria-live="polite"></p>
+<div class="live-graph__arrange" role="group" aria-label="{{ words.arrange }}">
+<label class="label" for="live-graph-layout">{{ words.layout }}</label>
+<select id="live-graph-layout" aria-label="{{ words.layout }}"></select>
+<button type="button" class="btn" data-action="grid" aria-pressed="true">{{ words.grid }}</button>
+<button type="button" class="btn" data-action="previous-positions" aria-pressed="false" hidden>{{ words.previousPositions }}</button>
+<button type="button" class="btn" data-action="clear-graph" hidden>{{ words.clearGraph }}</button>
+</div>
+<ul id="live-graph-previous" aria-label="{{ words.previousList }}" hidden></ul>
+<div class="live-graph__prompt" id="live-graph-clear" role="alertdialog" aria-modal="true" aria-labelledby="live-graph-clear-heading" hidden>
+<h2 id="live-graph-clear-heading">{{ words.clearGraph }}</h2>
+<p>{{ words.clearSays }}</p>
+<button type="button" class="btn" data-action="clear-all"></button>
+<button type="button" class="btn" data-action="clear-cancel">{{ words.cancel }}</button>
+</div>
 <div class="live-graph__menu" id="live-graph-menu" hidden>
 <p id="live-graph-menu-heading"></p>
 <ul id="live-graph-menu-items" role="menu" aria-labelledby="live-graph-menu-heading"></ul>

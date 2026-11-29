@@ -20,6 +20,9 @@ import type { GraphHandle } from "./index.js";
 import { LIVE_ACTION_WORDS, legendOf, linkSaid, linkStep, nodeSaid } from "./liveActions.js";
 import { attachExpansion } from "./liveExpandUi.js";
 import { SELECTION_WORDS, SELECT_WORDS, saveRequestOf, saveView, selectionActionsOf } from "./liveSelection.js";
+import { ARRANGE_WORDS, LAYOUT_CHOICES, isDrawn, layoutOf, removeNodes } from "./liveArrange.js";
+import { dragTargets, nudgeFor } from "@ospreyflow/glass-shared";
+import type { LayoutMode } from "@ospreyflow/glass-shared";
 import type { SelectionAction } from "./liveSelection.js";
 import type { Legend } from "./liveActions.js";
 import { startLive } from "./liveLogic.js";
@@ -103,9 +106,10 @@ function start(): void {
     if (!handle) return;
     canvas.setAttribute("data-drawn-items", String(handle.graph.order));
     canvas.setAttribute("data-drawn-links", String(handle.graph.size));
-    // Where the first items drawn sit (GG2f1a: an expansion leaves them where they were), by place alone, never by id (rule 7).
+    // Where the first items drawn sit (GG2f1a: an expansion leaves them where they were), by place alone, never by id (rule 7). Four places:
+    // Sigma fits the drawing to the canvas, so a screen step can be a small part of a graph unit (GG2g2).
     const drawnGraph = handle.graph;
-    canvas.setAttribute("data-layout", drawnGraph.nodes().slice(0, 50).map((id) => `${Number(drawnGraph.getNodeAttribute(id, "x")).toFixed(1)},${Number(drawnGraph.getNodeAttribute(id, "y")).toFixed(1)}`).join(";"));
+    canvas.setAttribute("data-layout", drawnGraph.nodes().slice(0, 50).map((id) => `${Number(drawnGraph.getNodeAttribute(id, "x")).toFixed(4)},${Number(drawnGraph.getNodeAttribute(id, "y")).toFixed(4)}`).join(";"));
   };
   // The expansion (GG2f1a): Enter, the item's menu, Show links among the view, and the prompts.
   const expansion = attachExpansion({
@@ -117,7 +121,7 @@ function start(): void {
     focused: () => focused,
     nameOf: (id) => labelOfId(id) ?? "",
     selected: () => ring,
-    selectionActions: () => selectionActionsOf(ring.length, expansion.canChange()).map((action) => ({ says: SELECTION_WORDS[action], act: () => doAction(action) })),
+    selectionActions: () => selectionActionsOf(ring.length, expansion.canChange(), removable().length).map((action) => ({ says: SELECTION_WORDS[action], act: () => doAction(action) })),
   });
   // GG2g1: links hidden for this reader alone (Delete on a link L reached), shown again by Show hidden links; nothing is sent.
   const hiddenLinks = new Set<string>();
@@ -150,7 +154,7 @@ function start(): void {
     barBox.hidden = ring.length === 0;
     barCount.textContent = ring.length === 0 ? "" : SELECT_WORDS.selected(ring.length);
     barActions.replaceChildren(
-      ...selectionActionsOf(ring.length, expansion.canChange()).map((action) => {
+      ...selectionActionsOf(ring.length, expansion.canChange(), removable().length).map((action) => {
         const button = el("button", SELECTION_WORDS[action]);
         button.type = "button";
         button.className = "btn";
@@ -202,6 +206,7 @@ function start(): void {
     event.preventDefault();
   });
   const doAction = (action: SelectionAction): void => {
+    if (action === "remove") return removeSelected();
     if (action === "expand" && ring[0] !== undefined) expansion.expand(ring[0]);
     else if (action === "linksAmong") expansion.linksAmong([...ring]);
     else if (action === "saveView") openSave();
@@ -215,6 +220,8 @@ function start(): void {
   // ------------------------------------------------------------------------------------------ the selection, the panel, the region
   const show = (): void => {
     const g = graph();
+    // An item taken out by any reader's change leaves the selection (GG2g2).
+    if (g) ring = ring.filter((id) => g.hasNode(id));
     if (handle) {
       const now = [...new Set([...(focused === null ? [] : [focused]), ...ring])].filter((id) => handle?.graph.hasNode(id));
       for (const id of lit) if (!now.includes(id) && handle.graph.hasNode(id)) handle.graph.setNodeAttribute(id, "highlighted", false);
@@ -227,13 +234,132 @@ function start(): void {
     if (panelType) panelType.textContent = node ? node.type : "";
     if (announce) announce.textContent = node ? nodeSaid(node, g?.edges(focused as string).length ?? 0, LIVE_ACTION_WORDS) : "";
     canvas.setAttribute("data-selected", String(ring.length));
+    if (handle && focused !== null && handle.graph.hasNode(focused)) {
+      const at = handle.renderer.graphToViewport({ x: Number(handle.graph.getNodeAttribute(focused, "x")), y: Number(handle.graph.getNodeAttribute(focused, "y")) });
+      canvas.setAttribute("data-focused-screen", `${Math.round(at.x)},${Math.round(at.y)}`);
+    }
     drawBar();
     // The canvas's selection carried to the Matrix (`canvas-selection-carried-to-the-matrix`).
     selection.fromCanvas(ring);
     markSelected();
   };
   // The bar's Expand and Show links wait for the reader's level (GG2g1).
-  expansion.onLevel(() => show());
+  expansion.onLevel(() => {
+    if (clearButton) clearButton.hidden = !expansion.canChange();
+    show();
+  });
+
+  // ------------------------------------------------------------------------------------------ arranging and clearing (GG2g2)
+  const noticeBox = byId("live-graph-notice");
+  const dataOf = (id: string) => (graph()?.hasNode(id) ? graph()?.getNodeAttribute(id, "data") : undefined);
+  /** The selection's items that may be taken off the graph: never one drawn on a board (ADR-143 C15). */
+  const removable = (): string[] => ring.filter((id) => !isDrawn(dataOf(id) as never));
+  const removeSelected = (): void => {
+    const ids = removable();
+    if (ids.length === 0 || !expansion.canChange()) return;
+    void removeNodes(data.case, csrf, ids).then((said) => {
+      if (said !== null && noticeBox) noticeBox.textContent = said;
+    });
+  };
+  const layoutSelect = byId<HTMLSelectElement>("live-graph-layout");
+  const gridButton = region.querySelector<HTMLButtonElement>('button[data-action="grid"]');
+  const previousButton = region.querySelector<HTMLButtonElement>('button[data-action="previous-positions"]');
+  const previousList = byId("live-graph-previous");
+  const clearButton = region.querySelector<HTMLButtonElement>('button[data-action="clear-graph"]');
+  const clearBox = byId("live-graph-clear");
+  const clearAll = clearBox?.querySelector<HTMLButtonElement>('button[data-action="clear-all"]');
+  let previous = new Map<string, { x: number; y: number }>();
+  canvas.setAttribute("data-layout-mode", "organic");
+  if (layoutSelect) {
+    for (const choice of LAYOUT_CHOICES) {
+      const option = el("option", choice.label);
+      option.value = choice.mode;
+      layoutSelect.append(option);
+    }
+    layoutSelect.value = "organic";
+    layoutSelect.addEventListener("change", () => {
+      const drawn = handle?.graph;
+      if (!drawn) return;
+      const mode = layoutSelect.value as LayoutMode;
+      const nodes = drawn.mapNodes((id, a) => ({ id, type: dataOf(id)?.type ?? "", x: Number(a["x"]), y: Number(a["y"]) }));
+      const placed = layoutOf(mode, nodes, drawn.mapEdges((_e, _a, source, target) => [source, target] as [string, string]), focused);
+      canvas.setAttribute("data-layout-mode", mode);
+      if (placed === null) {
+        if (noticeBox) noticeBox.textContent = ARRANGE_WORDS.tooLarge;
+        return;
+      }
+      // Where each moved item was, for Show previous positions; nothing is sent.
+      previous = new Map();
+      for (const [id, at] of placed) {
+        const was = { x: Number(drawn.getNodeAttribute(id, "x")), y: Number(drawn.getNodeAttribute(id, "y")) };
+        if (Math.abs(was.x - at.x) > 0.01 || Math.abs(was.y - at.y) > 0.01) previous.set(id, was);
+        drawn.setNodeAttribute(id, "x", at.x);
+        drawn.setNodeAttribute(id, "y", at.y);
+      }
+      if (previousButton) previousButton.hidden = previous.size === 0;
+      drawPrevious();
+      handle?.renderer.refresh();
+      counts();
+    });
+  }
+  const drawPrevious = (): void => {
+    if (!previousButton || !previousList) return;
+    const on = previousButton.getAttribute("aria-pressed") === "true";
+    previousList.hidden = !on;
+    previousList.replaceChildren(...(on ? [...previous.keys()].map((id) => el("li", ARRANGE_WORDS.wasAt(labelOfId(id) ?? ""))) : []));
+  };
+  previousButton?.addEventListener("click", () => {
+    previousButton.setAttribute("aria-pressed", String(previousButton.getAttribute("aria-pressed") !== "true"));
+    drawPrevious();
+  });
+  gridButton?.addEventListener("click", () => {
+    const on = gridButton.getAttribute("aria-pressed") !== "true";
+    gridButton.setAttribute("aria-pressed", String(on));
+    canvas.classList.toggle("network-canvas--no-grid", !on);
+  });
+  const clearables = (): string[] => graph()?.filterNodes((id) => !isDrawn(dataOf(id) as never)) ?? [];
+  clearButton?.addEventListener("click", () => {
+    if (!clearBox || !clearAll) return;
+    clearAll.textContent = ARRANGE_WORDS.clearAll(clearables().length);
+    clearBox.hidden = false;
+    clearAll.focus();
+  });
+  const closeClear = (): void => {
+    if (clearBox) clearBox.hidden = true;
+    clearButton?.focus();
+  };
+  clearBox?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    closeClear();
+  });
+  clearBox?.querySelector('button[data-action="clear-cancel"]')?.addEventListener("click", closeClear);
+  clearAll?.addEventListener("click", () => {
+    const ids = clearables();
+    if (clearBox) clearBox.hidden = true;
+    canvas.focus();
+    void removeNodes(data.case, csrf, ids).then((said) => {
+      if (said !== null && noticeBox) noticeBox.textContent = said;
+    });
+  });
+  /** Moves these items by a step on the screen, for this reader alone (Shift and an arrow key; a drag). */
+  const moveBy = (ids: readonly string[], dx: number, dy: number): void => {
+    const h = handle;
+    if (!h) return;
+    // A screen step in the graph's own units: the drawing's width over the canvas's, at the camera's zoom (y grows upwards in the graph).
+    const xs = h.graph.mapNodes((_id, a) => Number(a["x"]));
+    const ys = h.graph.mapNodes((_id, a) => Number(a["y"]));
+    const extent = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1);
+    const unit = (extent / Math.max(canvas.clientWidth, 1)) * h.renderer.getCamera().ratio;
+    for (const id of ids) {
+      if (!h.graph.hasNode(id)) continue;
+      h.graph.setNodeAttribute(id, "x", Number(h.graph.getNodeAttribute(id, "x")) + dx * unit);
+      h.graph.setNodeAttribute(id, "y", Number(h.graph.getNodeAttribute(id, "y")) - dy * unit);
+    }
+    h.renderer.refresh();
+    counts();
+    show();
+  };
 
   // ------------------------------------------------------------------------------------------ the live Matrix
   const entitiesBox = byId("live-matrix-entities");
@@ -408,6 +534,8 @@ function start(): void {
     counts();
     redraw();
     expansion.changed();
+    // The selection and the bar follow the store (an item taken out leaves the selection: GG2g2).
+    show();
   };
 
   // ------------------------------------------------------------------------------------------ the canvas's keys
@@ -436,6 +564,28 @@ function start(): void {
         show();
       }
     });
+    // A drag moves the item, or the whole selection when the item is in it, for this reader alone (GG2g2; `nodeDrag.ts`).
+    let dragging: { from: { x: number; y: number }; start: Map<string, { x: number; y: number }> } | null = null;
+    h.renderer.on("downNode", ({ node, event }) => {
+      const ids = ring.includes(node) ? ring : [node];
+      dragging = { from: h.renderer.viewportToGraph(event), start: new Map(ids.filter((id) => h.graph.hasNode(id)).map((id) => [id, { x: Number(h.graph.getNodeAttribute(id, "x")), y: Number(h.graph.getNodeAttribute(id, "y")) }])) };
+      h.renderer.setSetting("enableCameraPanning", false);
+    });
+    h.renderer.getMouseCaptor().on("mousemovebody", (event) => {
+      if (!dragging) return;
+      for (const [id, at] of dragTargets(dragging.start, dragging.from, h.renderer.viewportToGraph(event))) {
+        h.graph.setNodeAttribute(id, "x", at.x);
+        h.graph.setNodeAttribute(id, "y", at.y);
+      }
+      event.preventSigmaDefault();
+      event.original.preventDefault();
+    });
+    h.renderer.getMouseCaptor().on("mouseup", () => {
+      if (!dragging) return;
+      dragging = null;
+      h.renderer.setSetting("enableCameraPanning", true);
+      counts();
+    });
     h.renderer.on("clickNode", ({ node, event }) => {
       const original = event.original as MouseEvent;
       if (original.ctrlKey || original.metaKey) ring = ring.includes(node) ? ring.filter((id) => id !== node) : [...ring, node];
@@ -455,6 +605,13 @@ function start(): void {
         const at = focused;
         ring = ring.includes(at) ? ring.filter((id) => id !== at) : [...ring, at];
         show();
+      } else if (event.shiftKey && !ctrl && nudgeFor(event.key, event.altKey) !== null) {
+        // Shift and an arrow key move the selection (GG2g2, `move-the-selection-with-shift-and-arrows`); Alt for a longer step.
+        const step = nudgeFor(event.key, event.altKey) as { dx: number; dy: number };
+        moveBy(ring.length > 0 ? ring : focused === null ? [] : [focused], step.dx, step.dy);
+      } else if (event.key === "Delete" && link === null && ring.length > 0) {
+        // Delete with items selected and no link reached takes them off the graph (GG2g2, `delete-removes-selected-nodes`).
+        removeSelected();
       } else if (event.key === "Delete" && link !== null) {
         // A link L reached is hidden for this reader alone (GG2g1, `delete-hides-selected-link`): nothing is sent.
         hiddenLinks.add(link);

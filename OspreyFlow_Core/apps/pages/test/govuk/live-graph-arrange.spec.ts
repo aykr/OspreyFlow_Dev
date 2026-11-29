@@ -83,12 +83,14 @@ test.describe("arranging the live graph", () => {
     // A drag with the pointer, from the focused item's place on the screen.
     const at = ((await canvasOf(page).getAttribute("data-focused-screen")) ?? "0,0").split(",").map(Number);
     const box = (await canvasOf(page).boundingBox())!;
-    const moved = (await layoutOf(page))[0];
+    // The scatter puts these six close together, so the item under the pointer may be another than the focused one: the drag moves
+    // whichever item it starts on, and the drawing's places change.
+    const moved = (await layoutOf(page)).join(";");
     await page.mouse.move(box.x + at[0]!, box.y + at[1]!);
     await page.mouse.down();
     await page.mouse.move(box.x + at[0]! + 60, box.y + at[1]! + 40, { steps: 6 });
     await page.mouse.up();
-    await expect.poll(async () => (await layoutOf(page))[0]).not.toBe(moved);
+    await expect.poll(async () => (await layoutOf(page)).join(";")).not.toBe(moved);
     expect(writesOf(server)).toEqual([]);
     expect(server.caseCalls.filter((c) => c.method !== "GET" && c.url.startsWith("/v1/investigations"))).toEqual([]);
   }));
@@ -110,10 +112,10 @@ test.describe("arranging the live graph", () => {
     await grid.focus();
     await page.keyboard.press("Enter");
     await expect(grid).toHaveAttribute("aria-pressed", "false");
-    await expect(canvasOf(page)).not.toHaveClass(/live-graph__canvas--grid/);
+    await expect(canvasOf(page)).toHaveClass(/network-canvas--no-grid/);
     await grid.click();
     await expect(grid).toHaveAttribute("aria-pressed", "true");
-    await expect(canvasOf(page)).toHaveClass(/live-graph__canvas--grid/);
+    await expect(canvasOf(page)).not.toHaveClass(/network-canvas--no-grid/);
   }));
 
   test("GW76: each layout by keyboard from the Layout menu; a later expansion leaves the settled items where the layout put them", run(async (page) => {
