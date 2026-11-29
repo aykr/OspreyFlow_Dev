@@ -153,7 +153,7 @@ async function watchesHandler(req: Request, res: Response): Promise<void> {
 
 export const watchesPage: PageModule = {
   id: "alert-watches",
-  path: WATCHES_PATH,
+  path: "/watches",
   methods: ["GET", "POST"],
   trees: ["govuk"],
   handler: watchesHandler,

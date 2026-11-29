@@ -87,7 +87,7 @@ SPLIT_ROWS = {
     "reports-figures": "Reports: Reports and Figures views, trends, packs, published and data feeds",
     "reports-dashboards": "Reports: embedded dashboards and the alert monitoring board",
 }
-EXPECTED_FUNCTIONS = 54  # GR5a1 added reports-packs, GR6a1 reports-published, RM1c alert-detail (one row is one page)
+EXPECTED_FUNCTIONS = 55  # GR5a1 added reports-packs, GR6a1 reports-published, RM1c alert-detail, RM2a1 alert-rules, RM3a alert-watches (one row is one page)
 
 
 def read(path: Path) -> str:

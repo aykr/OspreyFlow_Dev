@@ -746,6 +746,38 @@ once their own owning work exists. Profile-parity testing's home is the `cluster
 work; network-partition resilience has no owning work yet — both entries, with the full
 reasoning, are recorded as out of scope for v1, not deleted from here.
 
+## Scenario WH — Watches as a page: watched patterns and their schedules (slice RM3a onward, GOV.UK tree)
+
+**Status: written first** (29 November 2026, slice RM3a, an away round; the reports and alerts briefs of 28 November 2026, every question answered (a)). React's Watches (`apps/workspace/src/watches/MonitorPanel.tsx`, and hotlists, `HotlistPanel.tsx`, RM3b) is the function. The GOV.UK tree carries it as one page, `/watches`. `apps/pages/test/govuk/watches.test.ts` (vitest, the real service started for the GOV.UK tree, the real page list, the golden Conduit over the watches routes' own answers: `tests/glass_trees/page_goldens/watches_routes.py`) is each row's test.
+
+**What the page is.** One page, `/watches?case={case id}`, with its own row `alert-watches` in `apps/pages/FUNCTIONS.yaml` (one id is one page), whose route stays empty until RM3b's hotlists make the function whole. It lists the reader's watched patterns as a captioned table, each named by its pattern as the patterns read names it, when it runs in React's words ("Daily at 06:00, and as data loads", "Weekly, and as data loads", "Only as data loads") and its state, with its own schedule beside it; then the reader's saved patterns to watch. RM2a1's inventory links a watch's name here.
+
+**Who may see it.** Whoever the Conduit lets read, as the person, on every read (rules 3 and 4): `GET /v1/investigations/{id}/monitors` needs `keep_watches`, the Rules and Monitoring place and a Viewer's level, and answers the reader's own watches alone, in the store's query; `GET …/patterns` the reader's own saved patterns alone. The page adds no access rule (ADR-152 decision 5). Any refusal of the watches read — the right, the level, a case not there — is a 404 with the very same page as a path nothing serves.
+
+**Writes.** A watch is made with exactly its pattern's id (`POST …/monitors`, the pattern proved the caller's by the route, refused in a drawn case) and its schedule set with exactly its blanks (`PUT …/monitors/{id}/schedule`, the owner's alone; a weekly schedule names its day, a daily one none), each a POST form and a 303 back; each refusal is the page's own sentence, matched on the route's code. No watch is ended here: no route ends one, and a stopped watch says why (Q1 (a)).
+
+**Reads strictly.** A body missing a field the generated type (`packages/schemas/generated/Monitor.ts`) marks required is the page's "could not be read" answer (a 502).
+
+**Left out, by field name** (the census reads this sentence): `Monitor.id`, `Monitor.owner_id`, `Monitor.status_detail`, `Monitor.unreachable_in_a_row`, `Monitor.created_at`, `Monitor.dataset_id`. No id is drawn (rule 7): a watch is named by its pattern's name, "a pattern you can no longer read" otherwise, and its id is in its schedule form's hidden field alone.
+
+**Works with scripts off.** The page is POST forms, radios, selects and words: no script, no handler and no inline style. The keyboard case is `apps/pages/test/govuk/keyboard/watches.spec.ts`, and with scripts off `apps/pages/test/govuk/scripts-off/watches.spec.ts`. `tests/glass_trees/test_govuk_watches_scenario.py` holds this table, the page test, the row, the route list and the page module in step.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| WH1 | Each watch by its pattern's name, or "A pattern you can no longer read", when it runs in React's words, and its state; never an id. | `apps/workspace/src/watches/MonitorPanel.tsx` "and as data loads" | `watches.test.ts` | GOV.UK |
+| WH2 | "Watch it" sends exactly the chosen pattern's id, then a 303 says it is watched. | `services/api/app.py` "ownership proven via `PatternStore.get_authorized` first" | `watches.test.ts` | GOV.UK |
+| WH3 | A watch's schedule — every day, every week on a day, or never, at an hour — sends exactly those blanks; a weekly one with no day is said before anything is sent. | `packages/schemas/domain.py` "a weekly schedule names the day of the week it runs on" | `watches.test.ts` | GOV.UK |
+| WH4 | A schedule set by hand on another's watch is refused by the route, and said in the page's own words. | `services/api/app.py` "Another's watch answers as" | `watches.test.ts` | GOV.UK |
+| WH5 | Access control (rule 4), the monitors read: each reader is drawn their own watches alone. | `services/api/app.py` "list_monitors_route" | `watches.test.ts` | GOV.UK |
+| WH6 | Access control, the patterns read: another's pattern is never offered; watched by hand, the route's refusal is the page's sentence. | `services/api/app.py` "Never another principal's patterns" | `watches.test.ts` | GOV.UK |
+| WH7 | Access control: without `keep_watches`, with no level on the case, or a case not there: the unknown path's page, byte for byte. | `services/api/app.py` "Right.KEEP_WATCHES" | `watches.test.ts` | GOV.UK |
+| WH8 | A drawn case refuses a watch in words, and nothing is watched. | `services/api/app.py` "A monitor runs a saved pattern on the case's data, as a rule does" | `watches.test.ts` | GOV.UK |
+| WH9 | A write without the anti-forgery token is refused, and nothing is sent. | `apps/pages/server/csrf.ts` "_csrf" | `watches.test.ts` | GOV.UK |
+| WH10 | Every field of `Monitor` is drawn, or named above as left out; a body missing a required field is "could not be read". | `packages/schemas/generated/Monitor.ts` "export interface Monitor" | `watches.test.ts` | GOV.UK |
+| WH11 | By keyboard alone, a pattern watched and a schedule set, in the page's order; with scripts off, the same as plain forms. | `apps/pages/test/govuk/keyboard/watches.spec.ts` "WHK1"; `apps/pages/test/govuk/scripts-off/watches.spec.ts` "WHO1" | `watches.test.ts` | GOV.UK |
+
+---
+
 ## Scenario C — Operation Ledger, preventive AML (ADR-109) — PROPOSED, recording what is proven
 
 **Status: proposed, not owner-ruled.** Scenarios A and B are the owner's definition of done. ADR-109

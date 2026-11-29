@@ -69,6 +69,9 @@ test.describe("what raises alerts with scripts", () => {
         "button: Filter",
         "a: One alert suppressed until 30 November 2026",
         "a: One alert suppressed until 1 December 2026",
+        // RM3a: each of the reader's watches opens the Watches page, now that it is served.
+        "a: Hotlist 07700 900789",
+        "a: Watched pattern",
         "a: Back to Home",
       ]);
     });

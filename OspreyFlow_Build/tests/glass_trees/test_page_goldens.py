@@ -848,3 +848,74 @@ def test_a_rules_refusal_hand_written_is_found() -> None:
     planted = {**disk, name: page_goldens.render(edited)}
     assert any("place_required" in p for p in rules_refusal_problems(planted))
     assert any(name in p for p in page_goldens.drift(RULES, page_goldens.compute(RULES, only={name}), {name: planted[name]}))
+
+
+# ------------------------------------------------------------------------------------------------ watched patterns (slice RM3a)
+#
+# * a watches golden that is not what its routes answer now                                     -> `test_the_watches_goldens_are_what_the_routes_answer_now`
+# * a reader sent another's watch or pattern, a schedule set on another's watch, or another's
+#   pattern watched (rule 4)                                                                       -> `test_each_watches_reader_is_sent_only_their_own`
+#   (each red at its real call site: the monitor store's and the pattern store's `WHERE owner_id`, `watches_routes.Monitors` and `.Patterns`)
+
+from tests.glass_trees.page_goldens import watches_routes  # noqa: E402
+
+WATCHES = watches_routes.ROUTE_ID
+_WATCH_GOLDENS = {"watching.watch-owner.json", "watching.watch-other.json"}
+
+
+def test_the_watches_goldens_are_what_the_routes_answer_now() -> None:
+    now, disk = page_goldens.compute(WATCHES), page_goldens.on_disk(WATCHES)
+    assert page_goldens.drift(WATCHES, now, disk) == [], f"the goldens have drifted: run `python -m scripts.page_goldens --write {WATCHES}`"
+    assert set(now) == set(disk) and len(disk) >= 7
+
+
+def watches_leaks(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+    owner = json.loads(answers["watching.watch-owner.json"])["answers"]
+    other = json.loads(answers["watching.watch-other.json"])["answers"]
+    if watches_routes.OTHERS in json.dumps([a["body"] for a in owner]) or watches_routes.THEIRS in json.dumps([a["body"] for a in owner]):
+        found.append("the owner is sent another reader's watch or pattern")
+    posts = {a["path"].rsplit("/", 1)[-1]: a for a in other if a["method"] != "GET"}
+    if posts["schedule"]["status"] != 404:
+        found.append("a schedule is set on another reader's watch")
+    if posts["monitors"]["status"] != 404:
+        found.append("another reader's pattern is watched")
+    return found
+
+
+def test_each_watches_reader_is_sent_only_their_own() -> None:
+    assert watches_leaks(page_goldens.on_disk(WATCHES)) == []
+    assert watches_leaks(page_goldens.compute(WATCHES, only=_WATCH_GOLDENS)) == []
+
+
+@pytest.mark.parametrize("plant", ["every owner's watches", "every owner's patterns", "another's schedule set"])
+def test_the_watches_check_fails_for_each_store_that_forgets_the_owner(plant: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: each stand-in's own `WHERE owner_id` removed, at the call site the route reaches."""
+    if plant == "every owner's watches":
+        async def all_monitors(self: Any, principal: Any) -> list[Any]:
+            return list(self.held)
+
+        monkeypatch.setattr(watches_routes.Monitors, "list_authorized", all_monitors)
+        expected = "another reader's watch"
+    elif plant == "every owner's patterns":
+        async def all_patterns(self: Any, principal: Any) -> list[Any]:
+            return list(self.held)
+
+        async def any_pattern(self: Any, pattern_id: str, principal: Any, *, version: int | None = None) -> Any:
+            return next(p for p in self.held if p.pattern_id == pattern_id)
+
+        monkeypatch.setattr(watches_routes.Patterns, "list_authorized", all_patterns)
+        monkeypatch.setattr(watches_routes.Patterns, "get_authorized", any_pattern)
+        expected = "pattern"
+    else:
+        async def anyones(self: Any, monitor_id: str, principal: Any, schedule: Any) -> Any:
+            for i, m in enumerate(self.held):
+                if m.id == monitor_id:
+                    self.held[i] = m.model_copy(update={"every": schedule.every, "hour": schedule.hour, "weekday": schedule.weekday})
+                    return self.held[i]
+            raise AssertionError(monitor_id)
+
+        monkeypatch.setattr(watches_routes.Monitors, "set_schedule", anyones)
+        expected = "a schedule is set"
+    planted = page_goldens.compute(WATCHES, only=_WATCH_GOLDENS)
+    assert any(expected in m for m in watches_leaks(planted)), watches_leaks(planted)
