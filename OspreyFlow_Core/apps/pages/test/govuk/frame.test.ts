@@ -32,7 +32,11 @@ import { createApp } from "../../server/app.js";
 import type { AppDeps } from "../../server/app.js";
 import { loadConfig } from "../../server/config.js";
 import type { FrameSettings } from "../../server/config.js";
+import type * as Real from "@ospreyflow/glass-shared";
+
+import { buildIdentity } from "../../scripts/identity.mjs";
 import { frameView } from "../../server/frame.js";
+import type * as Stub from "../../server/types/glassShared.js";
 import { PAGES } from "../../server/pageList.js";
 import { statementsPage } from "../../server/statements.js";
 import { STATEMENTS_WORDS } from "../../server/views/statementsWords.js";
@@ -46,6 +50,10 @@ import type { FakeConduit } from "../support/fakeConduit.js";
 import { csrfFromPage, cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+
+// The compiled service is checked against `server/types/glassShared.d.ts`; this holds GF2's one declaration to the package's own type.
+type Conforms<R, S> = R extends S ? true : never;
+export const GF2_STUB_CONFORMS: [Conforms<typeof Real.isGovUkHost, typeof Stub.isGovUkHost>] = [true];
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const TREE_GOVUK = join(PAGES_DIR, "tree-govuk");
@@ -398,5 +406,181 @@ describe("the frame on every page", () => {
     const plantedApp = appWith(NAMED, { tree: "default", treeDir: dir });
     const p = await signIn(plantedApp);
     expect((await request(plantedApp).get("/").set("Cookie", p.cookie)).text).toContain("Built with OspreyFlow");
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ the GOV.UK identity (slice GF2)
+
+/** A switch-on build's identity folder, made by the build's own step (`scripts/identity.mjs`) into a scratch output. */
+let identityBuild = "";
+function switchOnBuild(): string {
+  if (identityBuild === "") {
+    const out = mkdtempSync(join(tmpdir(), "gf2-build-"));
+    scratch.push(out);
+    identityBuild = buildIdentity(out);
+  }
+  return identityBuild;
+}
+
+/** A copy of the switch-on build's identity folder with one template changed: the planted fault (rule 15). */
+function plantedIdentity(name: string, change: (text: string) => string): string {
+  const dir = mkdtempSync(join(tmpdir(), "gf2-plant-"));
+  scratch.push(dir);
+  cpSync(switchOnBuild(), dir, { recursive: true });
+  const path = join(dir, "templates", name);
+  const before = read(path);
+  const after = change(before);
+  if (after === before) throw new Error(`the plant changed nothing in ${name}`);
+  writeFileSync(path, after);
+  return dir;
+}
+
+const OFF_GOVUK: FrameSettings = { ...NAMED, govukIdentity: { publicHost: "pages.example.test" } };
+const ON_GOVUK: FrameSettings = { ...NAMED, govukIdentity: { publicHost: "osprey.service.gov.uk" } };
+
+/** Each part of the identity the page holds, by its own markup. */
+function identityParts(html: string): string[] {
+  const doc = strip(html);
+  const seen: string[] = [];
+  if (/class="govuk-header__logotype"/.test(doc)) seen.push("logotype");
+  if (/class="govuk-crown"|class="govuk-footer__crown"/.test(doc)) seen.push("crown");
+  if (/govuk-identity\.css/.test(doc)) seen.push("GDS Transport stylesheet");
+  if (/Crown copyright/.test(doc)) seen.push("Crown copyright");
+  if (/Open Government Licence/.test(doc)) seen.push("licence line");
+  if (/GDS Transport/.test(doc)) seen.push("GDS Transport named");
+  return seen;
+}
+
+const linkedStylesheets = (html: string): string[] => [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1] as string);
+
+describe("the GOV.UK identity", () => {
+  it("FR15: with the switch off, on a gov.uk address or not and on a build holding the identity, nothing of it is drawn and the names are", async () => {
+    const html = await page(appWith(NAMED, { identityDir: switchOnBuild() }), "/help");
+    expect(identityParts(html)).toEqual([]);
+    expect(textOf(headerOf(html))).toContain("A department");
+    // The environment through config.ts: a gov.uk origin and no switch is off.
+    const secret = generateSecret(48);
+    expect(loadConfig({ OSPREY_PAGES_SESSION_SECRET: secret, OSPREY_PAGES_PUBLIC_ORIGIN: "https://osprey.service.gov.uk" }).frame).toEqual({ phase: "none" });
+    for (const off of ["", "0", "false"]) {
+      expect(loadConfig({ OSPREY_PAGES_SESSION_SECRET: secret, OSPREY_PAGES_GOVUK_IDENTITY: off }).frame.govukIdentity).toBeUndefined();
+    }
+    expect(loadConfig({ OSPREY_PAGES_SESSION_SECRET: secret, OSPREY_PAGES_GOVUK_IDENTITY: "1", OSPREY_PAGES_PUBLIC_ORIGIN: "https://osprey.service.gov.uk" }).frame.govukIdentity).toEqual({
+      publicHost: "osprey.service.gov.uk",
+    });
+    expect(() => loadConfig({ OSPREY_PAGES_SESSION_SECRET: secret, OSPREY_PAGES_GOVUK_IDENTITY: "yes please" })).toThrow(/OSPREY_PAGES_GOVUK_IDENTITY must be 1 or true/);
+    // Planted: the logotype drawn whatever the switch.
+    const planted = plantedTree("layout.njk", (t) =>
+      t.replace('<span class="brand-mark__name">', '<svg class="govuk-header__logotype" aria-label="GOV.UK"></svg><span class="brand-mark__name">'),
+    );
+    expect(identityParts(await plantedPage(planted, NAMED))).toEqual(["logotype"]);
+  });
+
+  it("FR16: with the switch on off gov.uk, the logotype and the service's name; no crown, no GDS Transport, no Crown copyright, no licence line", async () => {
+    const html = await page(appWith(OFF_GOVUK, { identityDir: switchOnBuild() }), "/help");
+    expect(identityParts(html)).toEqual(["logotype"]);
+    expect(textOf(headerOf(html))).toContain("Test service");
+    expect(linkedStylesheets(html).some((href) => href.includes("govuk-identity"))).toBe(false);
+    // The slim footer, as with the switch off.
+    expect(textOf(footerOf(html))).toContain("Run by A department · Built with OspreyFlow, open source.");
+    // Planted: the crown drawn under the switch rather than on the address.
+    const planted = plantedIdentity("identity-header.njk", (t) => t.replace("{% if frame.crown %}<g", "{% if frame.identity %}<g"));
+    expect(identityParts(await page(appWith(OFF_GOVUK, { identityDir: planted }), "/help"))).toEqual(["logotype", "crown"]);
+  });
+
+  it("FR17: with the switch on and on a gov.uk address, the crown, GDS Transport's stylesheet and faces served, Crown copyright and the licence line", async () => {
+    const app = appWith(ON_GOVUK, { identityDir: switchOnBuild() });
+    const html = await page(app, "/help");
+    expect(identityParts(html)).toEqual(["logotype", "crown", "GDS Transport stylesheet", "Crown copyright", "licence line"]);
+    const sheet = linkedStylesheets(html).find((href) => href.includes("govuk-identity")) as string;
+    expect(sheet).toMatch(/^\/assets\/pages\/govuk-identity\/[A-Z0-9]{8}\/govuk-identity\.css$/);
+    const css = await request(app).get(sheet);
+    expect(css.status).toBe(200);
+    expect(css.text).toContain('font-family:"GDS Transport"');
+    const faces = [...css.text.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1] as string);
+    expect(faces).toHaveLength(4);
+    const folder = sheet.slice(0, sheet.lastIndexOf("/") + 1);
+    for (const face of faces) {
+      const got = await request(app).get(folder + face);
+      expect(got.status, face).toBe(200);
+      expect(got.headers["content-type"]).toMatch(/^font\/woff2?$/);
+    }
+    // The footer's stops: the frame's two links, then the licence and Crown copyright.
+    expect(stops(html).slice(-4)).toEqual(["a: Accessibility statement", "a: Cookies", "a: Open Government Licence v3.0", "a: © Crown copyright"]);
+    // Planted: a switch-on build with a face missing. The stylesheet then asks for a file nothing serves.
+    const missing = mkdtempSync(join(tmpdir(), "gf2-noface-"));
+    scratch.push(missing);
+    cpSync(switchOnBuild(), missing, { recursive: true });
+    rmSync(join(missing, "public", sheet.split("/")[4] as string, faces[0] as string));
+    expect((await request(appWith(ON_GOVUK, { identityDir: missing })).get(folder + (faces[0] as string))).status).toBe(404);
+  });
+
+  it("FR18: the switch off at runtime on a build holding the identity draws nothing and serves none of its files; on with no such build, the start is refused in words", async () => {
+    const app = appWith(NAMED, { identityDir: switchOnBuild() });
+    expect(identityParts(await page(app, "/help"))).toEqual([]);
+    const manifest = JSON.parse(read(switchOnBuild(), "manifest.json")) as { stylesheet: string };
+    expect((await request(app).get(`/assets/pages/govuk-identity/${manifest.stylesheet}`)).status).toBe(404);
+    // With the switch on the same file is served: the 404 above is the switch, not the path.
+    expect((await request(appWith(ON_GOVUK, { identityDir: switchOnBuild() })).get(`/assets/pages/govuk-identity/${manifest.stylesheet}`)).status).toBe(200);
+    // On, with a default build (the sources hold no identity folder): the start is refused, in words, and nothing listens.
+    const said: string[] = [];
+    let exited: number | undefined;
+    const result = await main(
+      {
+        OSPREY_PAGES_PORT: "0",
+        OSPREY_PAGES_SESSION_SECRET: generateSecret(48),
+        OSPREY_PAGES_TREE: "govuk",
+        OSPREY_PAGES_GOVUK_IDENTITY: "1",
+        OSPREY_PAGES_PUBLIC_ORIGIN: "https://osprey.service.gov.uk",
+      },
+      { log: () => undefined, error: (line: string) => said.push(line), exit: (code: number) => void (exited = code) },
+      { store: new MemorySessionStore(), host: "127.0.0.1", assets: null, identityProvider: providerFor(bearer()) },
+    );
+    if (result) running.push(result);
+    expect(result).toBeUndefined();
+    expect(exited).toBe(1);
+    expect(said.join("\n")).toMatch(/OSPREY_PAGES_GOVUK_IDENTITY is on and this build holds none of the GOV.UK identity's files/);
+    expect(() => appWith(ON_GOVUK)).toThrow(/switched on and this build holds none of its files/);
+  });
+
+  it("FR19: under the Default tree the switch means nothing: no identity, whatever the settings and the build", async () => {
+    const app = appWith(ON_GOVUK, { tree: "default", identityDir: switchOnBuild() });
+    const who = await signIn(app);
+    const home = await request(app).get("/").set("Cookie", who.cookie);
+    expect(home.status).toBe(200);
+    expect(identityParts(home.text)).toEqual([]);
+    expect(read(TREE_DEFAULT, "layout.njk")).not.toMatch(/identity|frame\./);
+    // Planted: the identity's header included by the Default layout.
+    const dir = mkdtempSync(join(tmpdir(), "gf2-default-"));
+    scratch.push(dir);
+    cpSync(TREE_DEFAULT, dir, { recursive: true });
+    cpSync(join(switchOnBuild(), "templates", "identity-header.njk"), join(dir, "identity-header.njk"));
+    writeFileSync(join(dir, "layout.njk"), read(dir, "layout.njk").replace("<body>", '<body>{% set frame = { crown: true } %}{% include "identity-header.njk" %}'));
+    const plantedApp = appWith(ON_GOVUK, { tree: "default", treeDir: dir });
+    const p = await signIn(plantedApp);
+    expect(identityParts((await request(plantedApp).get("/").set("Cookie", p.cookie)).text)).toEqual(["logotype", "crown"]);
+  });
+
+  it("FR23: access control: the crown is decided by the service's own origin, never by the request; a forged Host or forwarded host draws no crown", async () => {
+    const app = appWith(OFF_GOVUK, { identityDir: switchOnBuild() });
+    const who = await signIn(app);
+    for (const [name, value] of [
+      ["Host", "osprey.service.gov.uk"],
+      ["X-Forwarded-Host", "osprey.service.gov.uk"],
+      ["Forwarded", "host=osprey.service.gov.uk"],
+    ] as const) {
+      const res = await request(app).get("/help").set("Cookie", who.cookie).set(name, value);
+      expect(res.status, name).toBe(200);
+      expect(identityParts(res.text), name).toEqual(["logotype"]);
+    }
+    // And the other way: on gov.uk, a forged elsewhere host still draws the crown (the setting decides, not the request).
+    const on = appWith(ON_GOVUK, { identityDir: switchOnBuild() });
+    const them = await signIn(on);
+    const res = await request(on).get("/help").set("Cookie", them.cookie).set("Host", "pages.example.test");
+    expect(identityParts(res.text)).toContain("crown");
+    // The rule itself is the shared package's (`isGovUkHost`), the one the React frame uses.
+    expect(frameView(OFF_GOVUK, "/x.css").crown).toBe(false);
+    expect(frameView(ON_GOVUK, "/x.css").crown).toBe(true);
+    expect(frameView({ ...NAMED, govukIdentity: { publicHost: "gov.uk.example.test" } }, "/x.css").crown).toBe(false);
+    expect(frameView(ON_GOVUK).identity).toBe(false);
   });
 });
