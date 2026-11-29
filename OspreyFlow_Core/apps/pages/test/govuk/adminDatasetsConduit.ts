@@ -1,0 +1,164 @@
+/**
+ * A fixture Conduit for Admin › Datasets (slice AD3h): a real HTTP server on a free port that RECORDS every call and REFUSES what the
+ * real routes refuse (rule 15). Synthetic throughout (rule 9): suppliers, orders and deliveries.
+ *
+ * What it serves and refuses, as `services/api/app.py` does, in its order:
+ *  - the router first: a path it has not is 404 `{"detail": "Not Found"}`, a method a path does not serve 405, for anyone;
+ *  - every route: no bearer, or one it does not know, 401 `{"detail": "Not authenticated"}`;
+ *  - `GET /v1/me/rights` takes the principal alone (`my_rights_route`); every `/v1/admin/datasets…` route asks for `administer_system`
+ *    first (`require_right`): 403 `{"detail": {"error": "right_required", "right": "administer_system"}}`;
+ *  - `GET /v1/admin/datasets` (`admin_datasets_route`): EVERY dataset of the deployment, whatever the reader's unit, as `AdminDataset`
+ *    (the route takes no principal);
+ *  - then the body (FastAPI validates it before the route runs): `DatasetEgressInput` (`egress` one of none, contracted, any; extra keys
+ *    ignored) and `DatasetPromotionPolicyInput` (`extra="forbid"`: any other key 422; `promotion_policy` one of the two);
+ *  - `_admin_dataset_of_own_unit` (SE4c) before anything is read or changed: a dataset the store does not hold, or one of another unit
+ *    than the reader's, or any for a reader with no unit, is 404 `{"error": "dataset_not_found", "detail": "There is no such dataset."}`,
+ *    the very same answer for each;
+ *  - `GET …/{id}/authors`: `AdminDatasetAuthors`, the home case's Authors by account and name, each with `approves`;
+ *  - `PUT …/{id}/egress`: the changed `AdminDataset`;
+ *  - `PUT …/{id}/promotion-policy`: a composite is 409 `{"error": "composite_read_only", "detail": …}` (after the unit, so its existence
+ *    is not told), then the changed `AdminDataset`.
+ */
+import { createServer } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+
+import type { Call } from "./adminPeopleConduit.js";
+
+export const ADMINISTER_SYSTEM = "administer_system";
+export const REFUSAL = { detail: { error: "right_required", right: ADMINISTER_SYSTEM } };
+export const NO_SUCH_DATASET = { error: "dataset_not_found", detail: "There is no such dataset." };
+export const COMPOSITE_WORDS =
+  "A composite holds none of its members' data, so nothing is promoted into it: set each member's promotion policy instead.";
+
+export interface DatasetsReader {
+  token: string;
+  rights: string[];
+  /** The reader's own unit (`principal.org_unit`); none, and every dataset route but the list is "no such dataset". */
+  unit?: string | null;
+}
+
+export interface DatasetWorld {
+  id: string;
+  name: string;
+  owning_unit: string;
+  egress?: "none" | "contracted" | "any";
+  highest_marking?: string | null;
+  kind?: "source" | "composite" | "drawn";
+  promotion_policy?: "author_promotes" | "second_person_reviews";
+  /** The home case's Authors; left out, and the dataset has no home case yet. */
+  authors?: { id: string; name: string | null; approves?: boolean }[];
+  team?: string | null;
+}
+
+export interface DatasetsConduitOptions {
+  readers: DatasetsReader[];
+  datasets: DatasetWorld[];
+  /** `GET /v1/admin/datasets/{id}/authors` answers 500 to a known reader. */
+  authors_fail?: boolean;
+}
+
+export interface DatasetsConduit {
+  url: string;
+  calls: Call[];
+  /** The world as it stands now: what a write changed. */
+  datasets: DatasetWorld[];
+  stop(): Promise<void>;
+}
+
+const EGRESS = ["none", "contracted", "any"];
+const POLICY = ["author_promotes", "second_person_reviews"];
+
+export function adminDataset(d: DatasetWorld): Record<string, unknown> {
+  return {
+    id: d.id,
+    name: d.name,
+    owning_unit: d.owning_unit,
+    egress: d.egress ?? "none",
+    highest_marking: d.highest_marking ?? null,
+    kind: d.kind ?? "source",
+    promotion_policy: d.promotion_policy ?? "author_promotes",
+  };
+}
+
+export async function datasetsConduit(options: DatasetsConduitOptions): Promise<DatasetsConduit> {
+  const calls: Call[] = [];
+  const world = options.datasets.map((d) => structuredClone(d));
+  const server: Server = createServer((req, res) => {
+    const url = req.url ?? "/";
+    const call: Call = { method: req.method ?? "", url, headers: req.headers };
+    calls.push(call);
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
+    req.on("end", () => {
+      call.body = Buffer.concat(chunks).toString("utf8");
+      answer(req, res, url, call.body);
+    });
+  });
+  const answer = (req: IncomingMessage, res: ServerResponse, url: string, text: string): void => {
+    const send = (status: number, body: unknown): void => {
+      res.statusCode = status;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(body));
+    };
+    const path = url.split("?")[0] ?? url;
+    const part = /^\/v1\/admin\/datasets\/([^/]+)\/(authors|egress|promotion-policy)$/.exec(path);
+    const served =
+      path === "/v1/me/rights" || path === "/v1/admin/datasets" ? ["GET"] : part ? (part[2] === "authors" ? ["GET"] : ["PUT"]) : undefined;
+    if (!served) return send(404, { detail: "Not Found" });
+    if (!served.includes(req.method ?? "")) return send(405, { detail: "Method Not Allowed" });
+    const header = req.headers["authorization"];
+    const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+    const reader = options.readers.find((r) => r.token === token);
+    if (!reader) return send(401, { detail: "Not authenticated" });
+    if (path === "/v1/me/rights") return send(200, { rights: [...reader.rights].sort() });
+    if (!reader.rights.includes(ADMINISTER_SYSTEM)) return send(403, REFUSAL);
+    if (path === "/v1/admin/datasets") return send(200, world.map(adminDataset));
+    const [, rawId, what] = part as RegExpExecArray;
+    // The body, as FastAPI validates it before the route runs.
+    let sent: Record<string, unknown> = {};
+    if (req.method === "PUT") {
+      try {
+        const parsed: unknown = JSON.parse(text);
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return send(422, { detail: [{ type: "model_attributes_type", loc: ["body"] }] });
+        sent = parsed as Record<string, unknown>;
+      } catch {
+        return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0] }] });
+      }
+      if (what === "egress" && !EGRESS.includes(sent["egress"] as string)) return send(422, { detail: [{ type: "enum", loc: ["body", "egress"] }] });
+      if (what === "promotion-policy") {
+        const extra = Object.keys(sent).filter((k) => k !== "promotion_policy");
+        if (extra.length > 0) return send(422, { detail: extra.map((k) => ({ type: "extra_forbidden", loc: ["body", k] })) });
+        if (!POLICY.includes(sent["promotion_policy"] as string)) return send(422, { detail: [{ type: "enum", loc: ["body", "promotion_policy"] }] });
+      }
+    }
+    // `_admin_dataset_of_own_unit` (SE4c): before anything is read or changed, the same answer for no dataset and another unit's.
+    const dataset = world.find((d) => d.id === decodeURIComponent(rawId as string));
+    if (!dataset || !reader.unit || dataset.owning_unit !== reader.unit) return send(404, NO_SUCH_DATASET);
+    if (what === "authors") {
+      if (options.authors_fail === true) return send(500, { detail: "Internal Server Error" });
+      if (dataset.authors === undefined) return send(200, { dataset_id: dataset.id, has_home_case: false, people: [], team: null });
+      return send(200, {
+        dataset_id: dataset.id,
+        has_home_case: true,
+        people: dataset.authors.map((a) => ({ id: a.id, name: a.name, approves: a.approves ?? false })),
+        team: dataset.team ?? null,
+      });
+    }
+    if (what === "egress") {
+      dataset.egress = sent["egress"] as DatasetWorld["egress"];
+      return send(200, adminDataset(dataset));
+    }
+    if (dataset.kind === "composite") return send(409, { error: "composite_read_only", detail: COMPOSITE_WORDS });
+    dataset.promotion_policy = sent["promotion_policy"] as DatasetWorld["promotion_policy"];
+    return send(200, adminDataset(dataset));
+  };
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    calls,
+    datasets: world,
+    stop: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
