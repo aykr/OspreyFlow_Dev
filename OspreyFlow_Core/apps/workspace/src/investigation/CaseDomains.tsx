@@ -5,7 +5,7 @@
 // refuses a change of packs through the case (409 `packs_from_the_model`).
 import { useEffect, useState } from "react";
 
-import { type CaseListing, type DomainPack, domainLabels, listCases } from "@ospreyflow/glass-shared";
+import { type CaseListing, type DomainPack, FROM_THE_DATASET, domainLabels, listCases } from "@ospreyflow/glass-shared";
 
 export interface CaseDomainsProps {
   apiBaseUrl: string;
@@ -15,9 +15,6 @@ export interface CaseDomainsProps {
    * `null` is "no such entry"; left out, this reads the listing itself. */
   entry?: CaseListing | null;
 }
-
-/** The one sentence that says where the packs come from, in the "domain model" wording. */
-export const FROM_THE_DATASET = "These come from the dataset's domain model, and change there, in the Ingest Studio.";
 
 export function CaseDomains({ apiBaseUrl, bearerToken, investigationId, entry }: CaseDomainsProps) {
   const [held, setHeld] = useState<DomainPack[] | null>(null);

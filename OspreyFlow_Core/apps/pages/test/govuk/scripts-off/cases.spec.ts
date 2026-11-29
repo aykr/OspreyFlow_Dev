@@ -2,12 +2,13 @@
 // rule 13; scenario CS13, CS25 and CS60): the same pages, the same stops in the same order, and each link and form still does what it
 // says, because the page needs no script. `../keyboard/cases.spec.ts` is the same walk with scripts on. New case (slice GR1b; scenario
 // CS41): every field is shown and the form posts with no script. The saved views (slice GR1d): a view is saved, shared and deleted by
-// plain forms.
+// plain forms. The settings page (slice GR1f1; scenario CS72): CO6 follows its link and walks it with no script. Changing what a case
+// reads (slice GR1f3; scenario CS84): CO7 chooses a dataset and sends the change with no script.
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { ASKING_TAB_ORDER, CASE_TAB_ORDER, LIST_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, openCases, withCases } from "../casesServer.js";
+import { ASKING_TAB_ORDER, CASE_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, openCases, withCases } from "../casesServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -125,5 +126,35 @@ test.describe("the cases page with scripts switched off", () => {
       await expect(page.getByRole("alert").getByRole("link", { name: "The end date must be the same as or after the start date" })).toBeVisible();
       await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Backwards");
     });
+  });
+  test("CO6 (CS72): with no script the settings page is whole, its link and its way back work by Enter, and its stops come in order", async ({ page }) => {
+    await withCases(assets, async (base) => {
+      await openCases(page, base, "/cases?case=k-harbour");
+      await page.getByRole("link", { name: "Settings and access" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings and access");
+      await expect(page.getByText("These come from the dataset's domain model, and change there, in the Ingest Studio.")).toBeVisible();
+      await expect(page.getByText("Your level")).toBeVisible();
+      expect(await caseTabOrder(page)).toEqual(SETTINGS_TAB_ORDER);
+      await page.getByRole("link", { name: "Back to the case" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
+    });
+  });
+  test("CO7 (CS84): with no script the change of what a case reads is chosen by Space and sent by Enter, and the page says what was done", async ({ page }) => {
+    await withCases(
+      assets,
+      async (base) => {
+        await openCases(page, base, "/cases?case=k-harbour&settings=1");
+        await page.getByRole("radio", { name: "Gate camera log · ds-k-gate" }).focus();
+        await page.keyboard.press("Space");
+        await page.getByRole("button", { name: "Change the dataset" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("status")).toHaveText("This case now reads Gate camera log.");
+        await expect(page.getByRole("list").filter({ hasText: "Gate camera log · ds-k-gate" })).toBeVisible();
+      },
+      "sharer",
+    );
   });
 });

@@ -1,0 +1,65 @@
+{#- A case's settings and access, read-only (slice GR1f1; scenario CS's rows CS62 to CS73), drawn on the server and complete without a
+    script. Three parts under the React drawer's headings: the datasets the case reads, as a list in the Conduit's order; its domain
+    models and the shared sentence that they change in the Ingest Studio; and who can open it: the reader's own level, then, only when the
+    Conduit sent grants (to the case's Author), the unit's line and a table of each grantee in the Conduit's order, with a caption, column
+    headers (th, scope col) and each grantee as a row header. Its one form (slice GR1f3), offered to the case's Author holding the right
+    to share cases, changes what the case reads: GOV.UK radios in a fieldset with a legend, one per dataset, the one id in a radio's
+    value, posted to `/cases` with the anti-forgery token; a refused change is said in a GOV.UK error summary and beside the choice. A
+    change done is said once (role status). The words are `server/views/caseSettingsWords.ts`'s, a level's, a pack's and a dataset's the
+    shared package's. -#}
+<p>{{ settingsWords.caseIs(view.name) }}</p>
+<h1>{{ settingsWords.title }}</h1>
+{% if notice %}<p role="status">{{ notice }}</p>
+{% endif %}{% if problem %}<div role="alert" tabindex="-1" aria-labelledby="problem-title"><h2 id="problem-title">{{ settingsWords.problem }}</h2><ul><li>{% if problem.choice and change and change.radios.length %}<a href="#dataset-1">{{ problem.text }}</a>{% else %}{{ problem.text }}{% endif %}</li></ul></div>
+{% endif %}<h2 id="datasets">{{ settingsWords.datasetsHeading }}</h2>
+{% if view.datasets.length %}
+<ul>{% for dataset in view.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>
+{% else %}
+<p>{{ settingsWords.noDatasets }}</p>
+{% endif %}
+{% if change and change.radios.length %}
+<h3 id="change">{{ settingsWords.changeHeading }}</h3>
+<form method="post" action="/cases" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="datasets">
+<input type="hidden" name="case" value="{{ caseId }}">
+<fieldset aria-describedby="change-says{% if problem and problem.choice %} change-error{% endif %}">
+<legend>{{ settingsWords.chooseLegend }}</legend>
+{% if problem and problem.choice %}<p id="change-error"><span class="visually-hidden">{{ settingsWords.errorPrefix }}</span> {{ problem.text }}</p>
+{% endif %}{% for radio in change.radios %}<div><input type="radio" id="{{ radio.htmlId }}" name="dataset" value="{{ radio.value }}"{% if radio.checked %} checked{% endif %}><label class="label" for="{{ radio.htmlId }}">{{ radio.label }}</label></div>
+{% endfor %}</fieldset>
+<p id="change-says">{{ settingsWords.changeSays }}</p>
+<button type="submit" class="btn btn--primary">{{ settingsWords.changeButton }}</button>
+</form>
+{% elif change %}
+<p>{{ settingsWords.noneToChoose }}</p>
+{% elif rightsUnread %}
+<p>{{ settingsWords.rightsUnread }}</p>
+{% endif %}
+<h2 id="domains">{{ settingsWords.domainsHeading }}</h2>
+<p>{{ view.domains }}</p>
+<p>{{ view.domainsFrom }}</p>
+<h2 id="access">{{ settingsWords.accessHeading }}</h2>
+<dl>
+<dt>{{ settingsWords.yourLevel }}</dt><dd>{{ view.level }}</dd>
+{% if view.access %}<dt>{{ settingsWords.unit }}</dt><dd>{{ view.access.unit }}</dd>
+{% endif %}</dl>
+{% if view.access %}
+{% if view.access.grants.length %}
+<table class="table">
+<caption class="caption">{{ settingsWords.grantsCaption }}</caption>
+<thead>
+<tr>{% for column in settingsWords.grantsColumns %}<th scope="col">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody>
+{% for grant in view.access.grants %}<tr><th scope="row">{{ grant.who }}</th><td>{{ grant.level }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p>{{ settingsWords.noGrants }}</p>
+{% endif %}
+{% endif %}
+<p><a href="{{ view.caseHref }}">{{ settingsWords.toCase }}</a></p>
+<p><a href="/cases">{{ words.toCases }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
