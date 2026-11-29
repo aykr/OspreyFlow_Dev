@@ -713,6 +713,68 @@ test("LL2: the legend's value-icon line reached by Tab, folded and opened by Ent
   );
 });
 
+// What is lit by keyboard (slice GG3h; scenario GW118): Select what is lit by Tab and Enter, the lit items saved as a view from the bar,
+// Undo from the bar and from the selection's menu.
+const LIT_WORLD = {
+  seq: 1,
+  op: "snapshot",
+  withheld: false,
+  nodes: [nodeOf("ls", "Supplier", { name: "Northgate Supplies" }), nodeOf("lo", "Order", { name: "Order 4471" }), nodeOf("ld", "Delivery", { name: "Delivery 9" })],
+  edges: [edgeOf("le1", "ls", "lo"), edgeOf("le2", "lo", "ld")],
+};
+const LIT_SEEN = [{ le1: "2026-03-05T10:00:00Z", le2: "2026-04-20T09:00:00Z" }];
+const LIT_PATH = "/cases/graph?case=k-harbour&from=2026-03-03&to=2026-03-09";
+const litRun = (body: (page: Page, writes: Recorded[]) => Promise<void>) => async ({ page }: { page: Page }) =>
+  withLive(
+    assets,
+    async ({ base, writes }) => {
+      await openLive(page, base, LIT_PATH);
+      await expect(page.locator(READY)).toHaveCount(1);
+      await expect(canvasOf(page)).toHaveAttribute("data-lit-items", "2");
+      await body(page, writes);
+    },
+    { snapshots: [LIT_WORLD], level: "editor", world: { around: {}, firstSeen: LIT_SEEN } as ExpandWorld },
+  );
+const litSelected = (page: Page): Locator => page.locator("#live-graph-selection-count");
+
+test("LT1: Select what is lit by Tab and Enter, then Save as a view from the bar by Tab and Enter", litRun(async (page) => {
+  await tabTo(page, page.getByRole("button", { name: "Select what is lit" }));
+  await page.keyboard.press("Enter");
+  await expect(litSelected(page)).toHaveText("2 selected");
+  await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Save as a view" }));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Selection of 2 nodes");
+  registerCovered("CANVAS_ACTIONS", "select-what-is-lit-then-save-as-a-view-by-keyboard");
+}));
+
+test("LT2: Undo select what is lit from the bar by Tab and Enter", litRun(async (page) => {
+  await tabTo(page, canvasOf(page));
+  await expect(litSelected(page)).toHaveText("1 selected");
+  await tabTo(page, page.getByRole("button", { name: "Select what is lit" }));
+  await page.keyboard.press("Enter");
+  await expect(litSelected(page)).toHaveText("2 selected");
+  await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Undo select what is lit" }));
+  await page.keyboard.press("Enter");
+  await expect(litSelected(page)).toHaveText("1 selected");
+  registerCovered("CANVAS_ACTIONS", "undo-select-what-is-lit-by-keyboard");
+}));
+
+test("LT3: Undo select what is lit from the selection's menu, by the backslash, End and Enter", litRun(async (page) => {
+  await tabTo(page, canvasOf(page));
+  await tabTo(page, page.getByRole("button", { name: "Select what is lit" }));
+  await page.keyboard.press("Enter");
+  await expect(litSelected(page)).toHaveText("2 selected");
+  await tabTo(page, canvasOf(page));
+  await page.keyboard.press("\\");
+  await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: "Undo select what is lit" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(litSelected(page)).toHaveText("1 selected");
+  registerCovered("CANVAS_ACTIONS", "undo-select-what-is-lit-from-the-selections-menu");
+}));
+
 test("LK14: every action the live page offers was proved by a case above", () => {
   assertAllCovered("CANVAS_ACTIONS", OFFERED_LIVE_ACTIONS);
   assertAllCovered("MATRIX_ACTIONS", OFFERED_LIVE_MATRIX_ACTIONS);

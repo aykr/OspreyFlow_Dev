@@ -164,7 +164,7 @@ export async function withLive(
       return;
     }
     // The working-set routes are the expansion fixture's (GG2f1a); every other path is the cases fixture's.
-    if (/^\/v1\/(ontology$|investigations\/[^/]+\/(expand|expand\/preview|links-among|nodes|suppression-marks|nodes\/[^/]+\/suppression-mark)$)/.test(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
+    if (/^\/v1\/(ontology$|analytics\/first-seen$|investigations\/[^/]+\/(expand|expand\/preview|links-among|nodes|suppression-marks|nodes\/[^/]+\/suppression-mark)$)/.test(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
       const chunks: Buffer[] = [];
       req.on("data", (chunk: Buffer) => chunks.push(chunk));
       req.on("end", () => void writes.handle(req, res, Buffer.concat(chunks).toString("utf8")));

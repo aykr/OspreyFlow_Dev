@@ -19,6 +19,31 @@ test.beforeEach(async ({ context }) => {
 });
 
 test.describe("the timeline page with scripts", () => {
+  test("TK5: the window of dates typed and sent by keys alone narrows the count, says the window, and links to the graph (GG3h)", async ({ page }) => {
+    await withTimeline(assets, async (base) => {
+      await openTimeline(page, base, CASE_ID);
+      await page.getByRole("textbox", { name: "From" }).focus();
+      await page.keyboard.type("2026-03-03");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("2026-03-07");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Show" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#timeline-window-said")).toHaveText("From 3 March 2026 to 7 March 2026");
+      // The 4th's and the 7th's events alone.
+      await expect(page.getByRole("table", { name: "Events in each period" }).getByRole("rowheader")).toHaveText(["Wednesday 4 March 2026", "Saturday 7 March 2026"]);
+      await page.getByRole("link", { name: "Light these dates on the graph" }).focus();
+      await expect(page.getByRole("link", { name: "Light these dates on the graph" })).toHaveAttribute("href", `/cases/graph?case=${CASE_ID}&from=2026-03-03&to=2026-03-07`);
+      // A wrong window is said in the summary, which has the focus.
+      await page.getByRole("textbox", { name: "To" }).focus();
+      await page.keyboard.press("Control+A");
+      await page.keyboard.type("2026-03-01");
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".govuk-error-summary")).toBeFocused();
+      await expect(page.locator(".govuk-error-summary")).toContainText("The window ends before it starts.");
+    });
+  });
+
   test("TK1: Tab reaches the skip link, the sign-out, the other view and the ways back, in order; the chart and the table add no stop", async ({ page }) => {
     await withTimeline(assets, async (base) => {
       await openTimeline(page, base, CASE_ID);

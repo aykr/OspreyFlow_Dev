@@ -32,6 +32,8 @@ export const LIVE_WORDS = {
   labelsKept: "Kept in this browser only: never sent, and not part of the case.",
   labelsClose: "Close",
   legendIcons: "Icons by value",
+  // GG3h: what is lit, from the timeline's window.
+  selectLit: "Select what is lit",
   panelTitle: "Selected item",
   panelItem: "Item",
   panelType: "Type",

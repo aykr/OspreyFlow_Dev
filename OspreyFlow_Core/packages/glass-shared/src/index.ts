@@ -363,4 +363,6 @@ export * from "./perf/fixture";
 export * from "./canvas/defaultLabel";
 // The label choice's plain half (slice GG2h2, moved from the workspace: I11); each tree keeps its own browser store.
 export * from "./canvas/labelChoice";
+// Select what is lit's plain half (slice GG3h, moved from the workspace: I11).
+export * from "./crossfilter/selectLit";
 export * from "./matrix/matrixRows";

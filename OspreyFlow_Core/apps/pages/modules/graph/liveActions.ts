@@ -89,8 +89,11 @@ export const SUPPRESSION_LIVE_ACTIONS = ["menu-item-mark-for-suppression"] as co
 /** GG2h2's *Labels* menu and the legend's value icons, each with its case in `keyboard/live-graph.spec.ts` (LL1 and LL2). */
 export const LABEL_LIVE_ACTIONS = ["labels-menu-by-keyboard", "legend-says-which-value-icon-means-what-by-keyboard"] as const;
 
+/** GG3h's select-what-is-lit ids, each with its case in `keyboard/live-graph.spec.ts` (LT1 to LT3). */
+export const LIT_LIVE_ACTIONS = ["select-what-is-lit-then-save-as-a-view-by-keyboard", "undo-select-what-is-lit-by-keyboard", "undo-select-what-is-lit-from-the-selections-menu"] as const;
+
 /** Every `CANVAS_ACTIONS` id the live page offers. */
-export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS, ...LABEL_LIVE_ACTIONS] as const;
+export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS, ...LABEL_LIVE_ACTIONS, ...LIT_LIVE_ACTIONS] as const;
 
 /** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
 export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"] as const;
@@ -108,9 +111,6 @@ export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "path-selector-cycles-highlighted-path": "GG2f1",
   "overlay-dismiss-pathfinder-result": "GG2f1",
   "overlay-dismiss-pathfinder-error": "GG2f1",
-  "undo-select-what-is-lit-from-the-selections-menu": "GG2g4",
-  "select-what-is-lit-then-save-as-a-view-by-keyboard": "GG2g4",
-  "undo-select-what-is-lit-by-keyboard": "GG2g4",
   "icons-menu-by-keyboard": "GG3d1",
   "icon-picture-from-file": "GG3d1",
   "match-strictness-by-keyboard": "GG4i3",

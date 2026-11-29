@@ -12,6 +12,8 @@ export const SELECTION_WORDS = {
   saveView: "Save as a view",
   remove: "Remove from view",
   clear: "Clear",
+  // GG3h: offered in the bar and the menu while the selection is what Select what is lit chose.
+  undoLit: "Undo select what is lit",
 } as const;
 
 export const SELECT_WORDS = {

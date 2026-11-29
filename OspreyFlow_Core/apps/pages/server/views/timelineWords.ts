@@ -103,6 +103,7 @@ export const TIMELINE_WORDS = {
   windowFrom: "From",
   windowTo: "To",
   windowShow: "Show",
+  windowHint: "Each as a year, a month and a day, for example 2026-03-03. The window takes in the whole of its last day.",
   windowWhole: "Show the whole case",
   windowLight: "Light these dates on the graph",
   windowSaid: (from: string, to: string): string => `From ${from} to ${to}`,

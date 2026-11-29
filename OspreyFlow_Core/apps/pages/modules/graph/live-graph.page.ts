@@ -36,12 +36,15 @@ import type { Legend } from "./liveActions.js";
 import { startLive } from "./liveLogic.js";
 import type { LiveWords, SocketLike } from "./liveLogic.js";
 import { DEFAULT_LIVE_QUERY, matrixOf, selectionOf, sortController } from "./liveMatrix.js";
+import { LIT_WORDS, litSelection, litWindowOf, readLitLive } from "./liveLit.js";
 import type { LiveQuery, LiveTable } from "./liveMatrix.js";
 import { cycle } from "./savedViewLogic.js";
 
 interface PageData {
   page: string;
   case: string;
+  /** GG3h: the timeline's window, as the page's address gave it. */
+  window?: { from: string; to: string; fromWords: string; toWords: string };
   words: LiveWords & { canvasLabel: string; connecting: string; noName: string };
 }
 
@@ -105,6 +108,8 @@ function start(): void {
   useChosenLabels((node) => chosenLabelFrom(labels.choices(), node as never));
   const ownIcons = ownIconTypes(storage);
   let entityTypes: EntityTypeLike[] = [];
+  // GG3h: Select what is lit and its Undo (declared here: the selection's actions read it).
+  const lits = litSelection();
 
   let handle: GraphHandle | undefined;
   let working: WorkingSet | undefined;
@@ -235,6 +240,16 @@ function start(): void {
   });
   const doAction = (action: SelectionAction): void => {
     if (action === "remove") return removeSelected();
+    if (action === "undoLit") {
+      const back = lits.undoTo(ring);
+      if (back === null) return;
+      lits.forget();
+      ring = back.filter((id) => graph()?.hasNode(id));
+      focused = ring[0] ?? focused;
+      show();
+      canvas.focus();
+      return;
+    }
     if (action === "expand" && ring[0] !== undefined) expansion.expand(ring[0]);
     else if (action === "linksAmong") expansion.linksAmong([...ring]);
     else if (action === "saveView") openSave();
@@ -292,8 +307,11 @@ function start(): void {
   const dataOf = (id: string) => (graph()?.hasNode(id) ? graph()?.getNodeAttribute(id, "data") : undefined);
   /** The selection's items that may be taken off the graph: never one drawn on a board (ADR-143 C15). */
   /** The bar's actions; a lone drawn item is offered no Expand (ADR-143 C15, GG2g4). */
-  const selectionNow = (): SelectionAction[] =>
-    selectionActionsOf(ring.length, expansion.canChange(), removable().length).filter((a) => !(a === "expand" && ring.length === 1 && isDrawn(dataOf(ring[0] as string) as never)));
+  const selectionNow = (): SelectionAction[] => [
+    ...selectionActionsOf(ring.length, expansion.canChange(), removable().length).filter((a) => !(a === "expand" && ring.length === 1 && isDrawn(dataOf(ring[0] as string) as never))),
+    // GG3h: Undo, while the selection is what Select what is lit chose.
+    ...(lits.undoTo(ring) !== null ? (["undoLit"] as const) : []),
+  ];
   const removable = (): string[] => ring.filter((id) => !isDrawn(dataOf(id) as never));
   const removeSelected = (): void => {
     const ids = removable();
@@ -862,6 +880,58 @@ function start(): void {
     })
     .catch(() => undefined);
 
+  // ------------------------------------------------------------------------------------------ what is lit (GG3h)
+  const litSaid = byId("live-graph-lit");
+  const selectLitButton = region.querySelector<HTMLButtonElement>('button[data-action="select-lit"]');
+  const litWindow = data.window ? litWindowOf(data.window) : null;
+  let litNodes: Set<string> | null = null;
+  let litAsked = false;
+  const storeLinks = () => graph()?.mapEdges((id, _a, source, target) => ({ id, source, target })) ?? [];
+  /** Draws quiet every item no lit link touches (a token's colour), and counts both on the canvas. */
+  const applyLit = (): void => {
+    const h = handle;
+    if (!h || litNodes === null) return;
+    const quiet = getComputedStyle(canvas).getPropertyValue("--border").trim();
+    let dimmed = 0;
+    h.graph.forEachNode((id) => {
+      if (litNodes?.has(id)) return;
+      dimmed += 1;
+      if (quiet) h.graph.setNodeAttribute(id, "color", quiet);
+    });
+    canvas.setAttribute("data-lit-items", String(h.graph.order - dimmed));
+    canvas.setAttribute("data-dimmed-items", String(dimmed));
+    h.renderer.refresh();
+  };
+  const askLit = (): void => {
+    if (litWindow === null || litAsked || !graph()) return;
+    litAsked = true;
+    void readLitLive(data.case, csrf, litWindow, storeLinks()).then((read) => {
+      litNodes = read.ok ? new Set(read.lit.nodeIds.filter((id) => graph()?.hasNode(id))) : new Set();
+      applyLit();
+      if (!read.ok && noticeBox) noticeBox.textContent = LIT_WORDS.failed;
+    });
+  };
+  if (data.window && litSaid && selectLitButton) {
+    litSaid.hidden = false;
+    litSaid.textContent = LIT_WORDS.lit(data.window.fromWords, data.window.toWords);
+    selectLitButton.hidden = false;
+    selectLitButton.addEventListener("click", () => {
+      if (litWindow === null) return;
+      const atPress = [...ring];
+      void readLitLive(data.case, csrf, litWindow, storeLinks()).then((read) => {
+        const outcome = lits.applied(atPress, ring, read, (id) => graph()?.hasNode(id) === true);
+        if ("says" in outcome) {
+          if (noticeBox) noticeBox.textContent = outcome.says;
+          return;
+        }
+        ring = outcome.select;
+        focused = ring[0] ?? focused;
+        if (noticeBox) noticeBox.textContent = "";
+        show();
+      });
+    });
+  }
+
   // ------------------------------------------------------------------------------------------ the drawing
   const draw = (): void => {
     const store = graph();
@@ -897,6 +967,8 @@ function start(): void {
     redraw();
     expansion.changed();
     markDrawn();
+    askLit();
+    applyLit();
     // The selection and the bar follow the store (an item taken out leaves the selection: GG2g2).
     show();
   };
