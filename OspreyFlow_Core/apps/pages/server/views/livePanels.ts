@@ -51,7 +51,9 @@ export function slotsOf(fillers: readonly PanelFiller[]): Record<SidePanelId, st
 }
 
 /** The frame the live page passes to `panelFrame`: the side column alone (the live page has no timeline region and no Details). */
-export const LIVE_FRAME = { side: { name: LIVE_PANEL_WORDS.sideName, panels: SIDE_PANELS } } as const;
+/** `flow`: the live page flows (its canvas, its controls and its Matrix one under another), so the frame is as tall as they are and the
+ * page keeps its own scroll, the side column held in view beside them (`panel-frames--flow`). */
+export const LIVE_FRAME = { side: { name: LIVE_PANEL_WORDS.sideName, panels: SIDE_PANELS }, flow: true } as const;
 
 /** The `PANEL_FRAME_ACTIONS` ids the live page offers, each with its case in `keyboard/live-frame.spec.ts` (LW1 to LW5). The timeline's
  * two and Details are not offered here, and are tabled in `test/govuk/keyboard/pageRegistries.ts`. */

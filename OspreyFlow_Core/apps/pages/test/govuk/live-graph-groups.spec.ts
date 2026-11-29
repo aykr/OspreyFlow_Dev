@@ -158,7 +158,8 @@ test.describe("groups on the live graph", () => {
     await canvasOf(page).focus();
     await page.keyboard.press("g");
     await page.getByRole("button", { name: "Collapse all" }).click();
-    expect(server.writes.filter((w) => w.method !== "GET" && !w.path.endsWith("/expand/preview"))).toEqual([]);
+    // GG3i's one first-seen read at load is a POST that reads, not a write.
+    expect(server.writes.filter((w) => w.method !== "GET" && !w.path.endsWith("/expand/preview") && w.path !== "/v1/analytics/first-seen")).toEqual([]);
     expect(server.caseCalls.filter((c) => c.method !== "GET" && c.url.startsWith("/v1/investigations"))).toEqual([]);
   }));
 

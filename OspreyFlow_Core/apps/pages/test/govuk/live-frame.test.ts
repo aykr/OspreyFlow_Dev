@@ -19,6 +19,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { SIDE_PANEL_IDS, normaliseSidePanelOrder } from "@ospreyflow/glass-shared";
+import type * as Real from "@ospreyflow/glass-shared";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -32,8 +33,13 @@ import { cookieFrom, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import type * as Stub from "../../server/types/glassShared.js";
 import { casesConduit } from "./casesConduit.js";
 import type { Case, CasesConduit, Reader } from "./casesConduit.js";
+
+// The build's declaration of the panel ids, held to the package's own both ways (as the other pages' stubs are).
+type Conforms<R, S> = R extends S ? true : never;
+export const LIVE_FRAME_STUB_CONFORMS: [Conforms<typeof Real.SIDE_PANEL_IDS, typeof Stub.SIDE_PANEL_IDS>, Conforms<typeof Stub.SIDE_PANEL_IDS, typeof Real.SIDE_PANEL_IDS>, Conforms<Real.SidePanelId, Stub.SidePanelId>, Conforms<Stub.SidePanelId, Real.SidePanelId>] = [true, true, true, true];
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");

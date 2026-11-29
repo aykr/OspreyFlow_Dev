@@ -148,7 +148,8 @@ test.describe("the live graph's selection", () => {
     await page.keyboard.press("Enter");
     await expect(canvasOf(page)).toHaveAttribute("data-hidden-links", "0");
     await expect(show).toBeHidden();
-    expect(server.writes.filter((w) => w.method !== "GET").map((w) => w.path)).toEqual([]);
+    // GG3i's one first-seen read at load is a POST that reads, not a write.
+    expect(server.writes.filter((w) => w.method !== "GET" && w.path !== "/v1/analytics/first-seen").map((w) => w.path)).toEqual([]);
     // Nothing about the case or its graph is written (the sign-in's own report to the Conduit aside).
     expect(server.caseCalls.filter((c) => c.method !== "GET" && c.url.startsWith("/v1/investigations")).map((c) => c.url)).toEqual([]);
   }));

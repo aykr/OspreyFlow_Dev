@@ -228,3 +228,10 @@ export function linkTypeName(type: string, types: readonly NamedType[]): string;
 export type EventsNoun = "emails" | "messages" | "events";
 export function linkCaption(typeName: string, count: number, noun: EventsNoun): string;
 export function eventsNoun(edgeType: string, source: { type: string; properties?: { [k: string]: unknown } } | undefined): EventsNoun;
+
+/*
+ * For the live graph's side column (`server/views/livePanels.ts`; slice PL8c): the workspace's four side panels in their order
+ * (`packages/glass-shared/src/layout/panelOrder.ts`). `test/govuk/live-frame.test.ts` holds these to the package's own types.
+ */
+export const SIDE_PANEL_IDS: readonly ["inspector", "metrics", "query-builder", "connections"];
+export type SidePanelId = (typeof SIDE_PANEL_IDS)[number];
