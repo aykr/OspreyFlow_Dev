@@ -347,6 +347,7 @@ export const studioModel: PageModule = {
   id: "studio-model-text",
   path: "/studio/model",
   methods: ["GET", "POST"],
+  place: { area: "studio", id: "model" },
   handler: async (req, res) => {
     if (req.method === "POST") await modelPost(req, res);
     else await modelGet(req, res);
