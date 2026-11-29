@@ -159,7 +159,8 @@ async function studioPipelinesGet(req: Request, res: Response): Promise<void> {
   );
 }
 
-export const studioPipelines: PageModule = { ...PAGE, handler: studioPipelinesGet };
+// The Studio place each tree's page is (slice F1: a place is said on its page's module; the merge of IS4a with GS0 and F1).
+export const studioPipelines: PageModule = { ...PAGE, place: { area: "studio", id: "pipelines" }, handler: studioPipelinesGet };
 
 // ------------------------------------------------------------------------------------------------- the GOV.UK tree
 
@@ -258,4 +259,4 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
   draw(res, 200, outcome, caseId);
 }
 
-export const studioPipelinesGovuk: PageModule = { ...PAGE, trees: ["govuk"], handler: govukPipelinesGet };
+export const studioPipelinesGovuk: PageModule = { ...PAGE, trees: ["govuk"], place: { area: "studio", id: "pipelines" }, handler: govukPipelinesGet };

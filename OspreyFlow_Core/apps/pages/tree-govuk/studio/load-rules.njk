@@ -1,0 +1,49 @@
+{#- Studio › load rules, on the GOV.UK tree (slice CK1; scenario CH): with no pipeline chosen, the dataset's pipelines as links; with one,
+    React's intro and the not-chosen sentence, and a GOV.UK table of the rules offered (Apply, Rule, Runs, A hit here), each rule a
+    labelled checkbox and, where it can hold, its hit as radios, else React's fixed words. A whole-deployment rule's box is ticked and
+    disabled, tied to the words that say why. *Save the load rules* posts the form with the anti-forgery token, the case and the
+    pipeline; a real disabled button with the reason beside it where the person lacks the right. A save carried out is a notification
+    banner; a problem is an error summary. Complete without a script. The words are `server/views/loadRulesWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% from "studio/rights.njk" import gated %}
+{% block place %}
+{% if lv.kind == "none" %}{% if lv.problem %}<p class="govuk-body">{{ lv.problem }}</p>{% endif %}
+{% elif lv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ lv.problem }}</p>
+{% elif lv.kind == "unreadable" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ lv.problem }}</p></div></div>
+{% elif lv.kind == "pipelines" %}
+<h2 class="govuk-heading-l">{{ lw.heading }}</h2>
+{% if lv.pipelines | length %}<p class="govuk-body">{{ lw.choose }}</p>
+<ul class="govuk-list">{% for p in lv.pipelines %}<li><a class="govuk-link" href="{{ p.href }}">{{ p.name }}</a></li>{% endfor %}</ul>
+{% else %}<p class="govuk-body">{{ lw.noPipelines }}</p>
+{% endif %}
+{% else %}
+{% if lv.banner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="load-rules-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="load-rules-banner-title">{{ lw.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ lv.banner }}</p></div>
+</div>
+<p class="govuk-body"><a class="govuk-link" href="/studio/verify?case={{ f.caseId | urlencode }}&amp;pipeline={{ lv.pipelineId | urlencode }}">{{ lw.testLink }}</a></p>
+{% endif %}
+<p class="govuk-body"><a class="govuk-link" href="{{ lv.back }}">{{ lw.back }}</a></p>
+<h2 class="govuk-heading-l">{{ lw.heading }}{% if lv.pipelineName %} <span class="govuk-caption-m">{{ lv.pipelineName }}</span>{% endif %}</h2>
+<p class="govuk-body">{{ lw.intro }}{% if lv.notChosen %}{{ lw.notChosen }}{% endif %}</p>
+{% if lv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ lv.problem }}</p></div></div>
+{% endif %}
+{% if lv.rows | length == 0 %}<p class="govuk-body">{{ lw.noRules }}</p>
+{% else %}<form method="post" action="/studio/load-rules" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="pipeline" value="{{ lv.pipelineId }}">
+<table class="govuk-table">
+<caption class="govuk-table__caption govuk-visually-hidden">{{ lw.caption }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in lw.columns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">
+{% for r in lv.rows %}<tr class="govuk-table__row"><td class="govuk-table__cell"><div class="govuk-checkboxes govuk-checkboxes--small"><div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="apply-{{ r.id }}" name="apply" type="checkbox" value="{{ r.id }}"{% if r.on %} checked{% endif %}{% if r.fixedOn %} disabled aria-describedby="scope-{{ r.id }}"{% endif %}><label class="govuk-label govuk-checkboxes__label" for="apply-{{ r.id }}"><span class="govuk-visually-hidden">{{ lw.apply(r.name) }}</span></label></div></div></td><th scope="row" class="govuk-table__header"><span class="load-rule-name">{{ r.name }}</span><br><span class="govuk-body-s" id="scope-{{ r.id }}">{{ r.about }}</span><br><span class="govuk-body-s">{{ r.words }}</span></th><td class="govuk-table__cell">{{ r.runs }}</td><td class="govuk-table__cell">{% if r.canHold %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-visually-hidden">{{ lw.hitOf(r.name) }}</legend><div class="govuk-radios govuk-radios--small">{% for h in lw.hits %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="hit-{{ r.id }}-{{ h.value }}" name="hit-{{ r.id }}" type="radio" value="{{ h.value }}"{% if r.onHit == h.value %} checked{% endif %}{% if r.holdFixed %} disabled{% endif %}><label class="govuk-label govuk-radios__label" for="hit-{{ r.id }}-{{ h.value }}">{{ h.text }}</label></div>{% endfor %}</div></fieldset>{% else %}{{ lw.afterCommit }}{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{{ gated(lw.save, lv.whySave, "save-load-rules") }}
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

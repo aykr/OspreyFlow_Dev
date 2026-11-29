@@ -1,0 +1,49 @@
+{#- Studio › Runs › External orchestration and quota, on the GOV.UK tree (slice IS5d5; scenario XO): the deployed pipelines as links;
+    for one, the dataset's quota in words (the day's count only where the route gave it), and whether it is owned externally: Take it
+    back as a form, or the sign-in ID's field and Mark owned externally as a form, a real disabled button with the reason while it is
+    scheduled. No job file (the owner's O1, (a)). Complete without a script. The words are `server/views/externalWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% block place %}
+{% if xv.kind == "none" %}{% if xv.problem %}<p class="govuk-body">{{ xv.problem }}</p>{% endif %}
+{% elif xv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ xv.problem }}</p>
+{% elif xv.kind == "list" %}
+<p class="govuk-body"><a class="govuk-link" href="{{ xv.back }}">{{ xw.back }}</a></p>
+<h2 class="govuk-heading-l">{{ xw.heading }}</h2>
+<p class="govuk-body">{{ xw.intro }}</p>
+<p class="govuk-body">{{ xw.choose }}</p>
+<ul class="govuk-list">{% for l in xv.links %}<li><a class="govuk-link" href="{{ l.href }}">{{ l.text }}</a></li>{% endfor %}</ul>
+{% else %}
+{% if xv.banner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="external-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="external-banner-title">{{ xw.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ xv.banner[0] }}</p></div>
+</div>
+{% endif %}
+<p class="govuk-body"><a class="govuk-link" href="{{ xv.back }}">{{ xw.back }}</a></p>
+<h2 class="govuk-heading-l">{{ xw.heading }} <span class="govuk-caption-m">{{ xv.label }}</span></h2>
+{% if xv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ xv.problem }}</p></div></div>
+{% endif %}
+<p class="govuk-body">{{ xw.intro }}</p>
+{% if xv.quota %}<div class="studio-quota" role="status"><p class="govuk-body">{{ xv.quota }}</p></div>
+{% endif %}
+{% if xv.noRight %}<p class="govuk-body">{{ xw.noRight }}</p>
+{% elif xv.ownedProblem %}<p class="govuk-body" role="alert">{{ xv.ownedProblem }}</p>
+{% elif xv.owned %}<form method="post" action="{{ xv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="pipeline" value="{{ xv.pipelineId }}">
+<p class="govuk-body">{{ xw.owned(xv.owned) }}</p>
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="clear">{{ xw.takeBack }}</button>
+</form>
+{% else %}<form method="post" action="{{ xv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="pipeline" value="{{ xv.pipelineId }}">
+<div class="govuk-form-group"><label class="govuk-label" for="external-client">{{ xw.clientLabel }}</label>
+<input class="govuk-input govuk-input--width-20" id="external-client" name="client" type="text" spellcheck="false" value="{{ xv.client }}"></div>
+<button type="submit" class="govuk-button" name="action" value="mark"{% if xv.why %} disabled aria-describedby="why-mark"{% endif %}>{{ xw.mark }}</button>
+{% if xv.why %}<p id="why-mark" class="govuk-hint" data-why-not>{{ xv.why }}</p>{% endif %}
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

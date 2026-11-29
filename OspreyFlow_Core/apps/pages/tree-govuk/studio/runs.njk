@@ -1,0 +1,42 @@
+{#- Studio › Runs, on the GOV.UK tree (slice IS5d1; scenario RN): each deployed pipeline's runs over the last nine days as a GOV.UK
+    table (a caption, a column header for each day, a row header for each pipeline), each cell its state in words and a link to its
+    day; the legend in words; the chosen day's runs as a list; and each pipeline's Run now or schedule, to the Deploy page. Complete
+    without a script. The words are `server/views/runsWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% block place %}
+{% if rv.kind == "none" %}{% if rv.problem %}<p class="govuk-body">{{ rv.problem }}</p>{% endif %}
+{% if rv.promotions %}<p class="govuk-body"><a class="govuk-link" href="{{ rv.promotions }}">{{ rw.promotions }}</a></p>{% endif %}
+{% if rv.drawnMerge %}<p class="govuk-body"><a class="govuk-link" href="{{ rv.drawnMerge }}">{{ rw.drawnMerge }}</a></p>{% endif %}
+{% elif rv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ rv.problem }}</p>
+{% elif rv.kind == "unreadable" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ rv.problem }}</p></div></div>
+{% else %}
+<p class="govuk-body">{{ rw.intro }}</p>
+<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ rv.heading }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row"><th scope="col" class="govuk-table__header">{{ rw.pipeline }}</th>{% for d in rv.days %}<th scope="col" class="govuk-table__header">{{ d }}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">
+{% for row in rv.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ row.header }}</th>{% if row.cells %}{% for c in row.cells %}<td class="govuk-table__cell"><a class="govuk-link" href="{{ c.href }}"{% if c.current %} aria-current="true"{% endif %}><span class="govuk-visually-hidden">{{ c.hidden }}</span>{{ c.text }}</a></td>{% endfor %}{% else %}<td class="govuk-table__cell" colspan="{{ rv.days | length }}">{{ rw.unreadable }}</td>{% endif %}</tr>
+{% endfor %}</tbody>
+</table>
+<h3 class="govuk-heading-s">{{ rw.legendTitle }}</h3>
+<ul class="govuk-list govuk-list--bullet">{% for line in rw.legend %}<li>{{ line }}</li>{% endfor %}</ul>
+{% if rv.chosen %}<section class="studio-runs-day" aria-labelledby="runs-day-heading">
+<h3 class="govuk-heading-m" id="runs-day-heading">{{ rv.chosen.heading }}</h3>
+{% if rv.chosen.empty %}<p class="govuk-body">{{ rv.chosen.empty }}</p>
+{% else %}<ul class="govuk-list">{% for line in rv.chosen.lines %}<li>{{ line.text }}{% if line.command %}
+<p class="govuk-body govuk-!-margin-bottom-1 govuk-!-margin-top-2">{{ rw.revertLabel }}</p><pre class="studio-command"><code>{{ line.command }}</code></pre>{% endif %}</li>{% endfor %}</ul>
+{% endif %}{% if rv.chosen.revert.sentence %}<p class="govuk-body">{{ rv.chosen.revert.sentence }}</p>
+{% endif %}{% if rv.chosen.revert.why %}<p class="govuk-body" data-why-not>{{ rv.chosen.revert.why }}</p>
+{% endif %}</section>
+{% endif %}
+<h3 class="govuk-heading-s">{{ rw.runOrSchedule }}</h3>
+<ul class="govuk-list">{% for l in rv.links %}<li><a class="govuk-link" href="{{ l.href }}">{{ l.text }}</a></li>{% endfor %}</ul>
+<h3 class="govuk-heading-s">{{ rw.external }}</h3>
+<ul class="govuk-list">{% for l in rv.external %}<li><a class="govuk-link" href="{{ l.href }}">{{ l.text }}</a></li>{% endfor %}</ul>
+<p class="govuk-body"><a class="govuk-link" href="{{ rv.readAgain }}">{{ rw.readAgain }}</a></p>
+{% if rv.promotions %}<p class="govuk-body"><a class="govuk-link" href="{{ rv.promotions }}">{{ rw.promotions }}</a></p>{% endif %}
+{% if rv.drawnMerge %}<p class="govuk-body"><a class="govuk-link" href="{{ rv.drawnMerge }}">{{ rw.drawnMerge }}</a></p>{% endif %}
+{% endif %}
+{% endblock %}
