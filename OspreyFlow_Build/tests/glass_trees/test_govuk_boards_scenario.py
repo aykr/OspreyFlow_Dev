@@ -51,7 +51,7 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/pages/server/{boards,boardsDraw,pageList,pages,conduit}.ts`, `apps/pages/server/views/{boardsWords,notFoundWords}.ts`,
 `apps/pages/tree-govuk/boards.njk`,
 `services/api/{app,boards}.py`, `services/api/working_set/models.py`, `packages/schemas/{boards,domain}.py`, `packages/ontology/handling.py`,
-`apps/workspace/src/workingset/ViewOverCapDialog.tsx`,
+`packages/glass-shared/src/canvas/capSentence.ts` (the cap sentence, moved there from `ViewOverCapDialog.tsx` by GG2f1a),
 `apps/workspace/src/boards/{BoardsPlace,BoardEditor}.tsx`.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,

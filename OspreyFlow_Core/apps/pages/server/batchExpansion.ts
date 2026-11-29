@@ -5,7 +5,7 @@
  *   POST /cases/graph/batch?case=<id>
  *       *Run as a batch job* on the live page's refusal (GG2f1a), or *Start it again* on a failed job: a plain form with `_csrf`, the
  *       refused request in its fields (`node`, `depth`, the one `type` if any) and an optional `name`. The server half sends exactly that
- *       `ExpandRequest`, its three fields picked by name as `batchExpansionApi.ts` picks them (a misspelt field would run the expansion over
+ *       `ExpandRequest`, its three fields picked by name as `packages/glass-shared/src/workingset/batchExpansionApi.ts` picks them (a misspelt field would run the expansion over
  *       every type), then a `303` to the job's page. A `409 batch_expansion_running` is a `303` to the running job's page, the route's own
  *       `detail` said there once.
  *   GET  /cases/graph/batch?case=<id>&job=<id>
@@ -176,7 +176,7 @@ async function batchPost(req: Request, res: Response): Promise<void> {
   const refused = (status: number, says: string): void => void res.status(status).render("batch-expansion", context({ kind: "refused", says, toGraph: liveHref(caseId) }));
   const conduit = await conduitAs(req, () => refused(502, BATCH_WORDS.notStarted));
   if (conduit === undefined) return;
-  // `ExpandRequest`'s three fields, picked by name (`batchExpansionApi.ts`), and the name only when one was given.
+  // `ExpandRequest`'s three fields, picked by name (`packages/glass-shared/src/workingset/batchExpansionApi.ts`), and the name only when one was given.
   const json = { request: { node_ids: [asked.node], depth: asked.depth, edge_types: asked.type === null ? null : [asked.type] }, ...(asked.name === null ? {} : { name: asked.name }) };
   const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "batch-expansions"), json });
   if (reply === undefined || reply.status >= 500) return refused(502, BATCH_WORDS.notStarted);
