@@ -2,7 +2,8 @@
     Scenario PD). Included by `pipelines.njk` on a pipeline's page. Read-only: every action is a link, and the page needs no script.
     The items and links are the row template's, after the steps (ADR-140 Amendment 23 point 2), each a link to its own drawer. The
     drawer is an `<aside>` holding a summary card: its title the chosen thing's name with its kind, its settings a summary list in
-    the Studio's words, Close (back to the chosen thing's own place on the page) and Preview. A step, item or link the pipeline
+    the Studio's words, Close (back to the chosen thing's own place on the page) and Preview, whose view (`&view=preview`, slice PV1) takes the settings'
+    place: the rows as a captioned table, or the dry run's report as tables, never Test. A step, item or link the pipeline
     does not hold gets one notice and no drawer. Every word is `server/views/pipelineWords.ts`'s. -#}
 <h2 class="govuk-heading-m" id="made-heading">{{ dw.makesHeading }}</h2>
 {% if pv.made.length > 0 %}<ol class="govuk-list pipeline-made" aria-labelledby="made-heading">
@@ -18,18 +19,52 @@
 <h2 class="govuk-summary-card__title">{{ d.title }} <span class="govuk-caption-m">{{ d.kind }}</span></h2>
 <ul class="govuk-summary-card__actions">
 <li class="govuk-summary-card__action"><a class="govuk-link" href="{{ d.closeHref }}" aria-label="{{ dw.closeLabel }}">{{ dw.close }}</a></li>
-<li class="govuk-summary-card__action"><a class="govuk-link" href="{{ d.previewHref }}">{{ dw.preview }}</a></li>
-</ul>
+{% if pv.previewAsked %}<li class="govuk-summary-card__action"><a class="govuk-link" href="{{ d.settingsHref }}">{{ prw.settings }}</a></li>
+{% else %}<li class="govuk-summary-card__action"><a class="govuk-link" href="{{ d.previewHref }}">{{ dw.preview }}</a></li>
+{% endif %}</ul>
 </div>
 <div class="govuk-summary-card__content">
-<p class="govuk-body">{{ dw.readOnly }}</p>
+{% if pv.previewAsked %}<h3 class="govuk-heading-s">{{ prw.heading }}</h3>
+<p class="govuk-body">{{ prw.notTest }}</p>
+{% set p = pv.preview %}{% if p.kind == "words" %}<p class="govuk-body"{% if p.alert %} role="alert"{% endif %}>{{ p.words }}</p>
+{% elif p.kind == "table" %}{% if p.problems.length > 0 %}<h4 class="govuk-heading-s">{{ prw.problems }}</h4>
+<ul class="govuk-list govuk-list--bullet pipeline-preview__problems">{% for problem in p.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+{% endif %}{% if p.masked %}<p class="govuk-body">{{ prw.masked }}</p>
+{% endif %}{% if p.table %}<div class="pipeline-preview__scroll"><table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--s">{{ p.table.caption }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row"><th scope="col" class="govuk-table__header">{{ prw.rowHeader }}</th>{% for c in p.table.columns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">{% for r in p.table.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ r.n }}</th>{% for cell in r.cells %}<td class="govuk-table__cell">{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="govuk-body">{{ p.empty }}</p>
+{% endif %}{% elif p.kind == "graph" %}{% set r = p.report %}<p class="govuk-body">{{ prw.graphLede }}</p>
+<p class="govuk-body">{{ vw.rowsRead(r.rowsRead, r.wholeSource) }}</p>
+{% if r.masked %}<p class="govuk-body">{{ vw.masked }}</p>
+{% endif %}{% if r.entities.length > 0 %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--s">{{ vw.entities }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in vw.entityColumns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">{% for e in r.entities %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ e.type }}</th><td class="govuk-table__cell govuk-table__cell--numeric">{{ e.created }}</td><td class="govuk-table__cell govuk-table__cell--numeric">{{ e.referenced }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}{% if r.edges.length > 0 %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--s">{{ vw.edges }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in vw.edgeColumns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">{% for e in r.edges %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ e.type }}</th><td class="govuk-table__cell govuk-table__cell--numeric">{{ e.created }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}{% if r.rejections.length > 0 %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--s">{{ vw.rejections }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in vw.rejectionColumns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">{% for g in r.rejections %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ g.reason }}</th><td class="govuk-table__cell">{{ g.count }}</td><td class="govuk-table__cell">{% for s in g.samples %}{{ s }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}{% endif %}{% else %}<p class="govuk-body">{{ dw.readOnly }}</p>
 {% for line in d.lines %}<p class="govuk-body">{{ line }}</p>
 {% endfor %}<h3 class="govuk-heading-s">{{ dw.settings }}</h3>
 <dl class="govuk-summary-list">
 {% for row in d.rows %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ row.key }}</dt><dd class="govuk-summary-list__value">{% if row.code %}<pre class="pipeline-drawer__code"><code>{{ row.value }}</code></pre>{% else %}{{ row.value }}{% endif %}</dd></div>
 {% endfor %}{% if d.isLoad %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ kl.loadRules }}</dt><dd class="govuk-summary-list__value">{% if d.loadRules %}<a class="govuk-link" href="{{ d.loadRules.href }}">{{ d.loadRules.text }}</a>{% else %}{{ dw.loadRulesElsewhere }}{% endif %}</dd></div>
 {% endif %}</dl>
-{% if pv.previewAsked %}<p class="govuk-body">{{ dw.previewNotYet }}</p>
 {% endif %}</div>
 </div>
 </aside>

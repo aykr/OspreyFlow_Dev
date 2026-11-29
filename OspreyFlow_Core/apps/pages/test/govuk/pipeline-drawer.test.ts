@@ -52,7 +52,7 @@ const stepUrl = (id: string): string => `${PIPELINE}&step=${encodeURIComponent(i
 const NOT_IN_PIPELINE = "That step is not in this pipeline.";
 const UNREADABLE = "This pipeline could not be read just now. Try again in a few minutes.";
 const NOT_FOUND = "That page could not be found.";
-const PREVIEW_NOT_YET = "The preview of this step's rows is not on this page yet.";
+const PREVIEW_IS_NOT_TEST = "A preview is not Test: nothing is marked tested and nothing is written.";
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
@@ -244,14 +244,16 @@ describe("a pipeline step's drawer on the GOV.UK tree (Scenario PD)", () => {
     expect(loadProblems((await without.get(stepUrl("load"))).text, false)).toEqual([]);
   });
 
-  it("PD5: Close returns to the pipeline at the step's own place; Preview names the step, and says the preview is not here yet", async () => {
+  it("PD5: Close returns to the pipeline at the step's own place; Preview names the step, and whose view offers Settings back", async () => {
     const w = await make();
     const html = (await w.get(stepUrl("join_suppliers"))).text;
     expect(closeProblems(html, "join_suppliers")).toEqual([]);
     const preview = await w.get(`${stepUrl("join_suppliers")}&view=preview`);
     expect(preview.status).toBe(200);
-    expect(drawerOf(preview.text)?.lines).toContain(PREVIEW_NOT_YET);
-    expect(drawerOf(html)?.lines).not.toContain(PREVIEW_NOT_YET);
+    // Since slice PV1 the Preview takes the settings' place, and offers Settings back.
+    expect(drawerOf(preview.text)?.lines).toContain(PREVIEW_IS_NOT_TEST);
+    expect(asideOf(preview.text)).toContain(`href="${PIPELINE.replace(/&/g, "&amp;")}&amp;step=join_suppliers#drawer">Settings</a>`);
+    expect(drawerOf(html)?.lines).not.toContain(PREVIEW_IS_NOT_TEST);
     // An item's Close returns to the item's own place.
     expect(asideOf((await w.get(`${PIPELINE}&item=1`)).text)).toContain(`href="${PIPELINE.replace(/&/g, "&amp;")}#item-1"`);
   });

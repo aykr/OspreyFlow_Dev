@@ -44,6 +44,7 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 SPEC_09 = BUILD / "spec" / "09_INGEST_STUDIO.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 WORDS_FILE = PAGES / "server" / "views" / "pipelineWords.ts"
+PREVIEW_FILE = PAGES / "server" / "pipelinePreview.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "pipeline-drawer.njk"
 DAG = "apps/workspace/src/ingest/dag"
 
@@ -55,6 +56,7 @@ THIS_FILE = "test_govuk_pipeline_drawer_scenario.py"
 
 TESTS = {
     "pipeline-drawer.test.ts": PAGES / "test" / "govuk" / "pipeline-drawer.test.ts",
+    "pipeline-preview.test.ts": PAGES / "test" / "govuk" / "pipeline-preview.test.ts",
     "govuk/keyboard/pipeline-drawer.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "pipeline-drawer.spec.ts",
     "govuk/scripts-off/pipeline-drawer.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "pipeline-drawer.spec.ts",
     THIS_FILE: Path(__file__),
@@ -81,7 +83,23 @@ BRIEF: dict[str, tuple[str, str]] = {
     "PD12": ("the same with scripts off", "govuk/scripts-off/pipeline-drawer.spec.ts"),
     "PD13": ("spec/09 section 1.5 states the whole editor", THIS_FILE),
     "PD14": ("every check red against a planted fault", "pipeline-drawer.test.ts"),
+    # Slice PV1: the drawer's Preview.
+    "PD15": ("the first ten rows of a source's sample, said so", "pipeline-preview.test.ts"),
+    "PD16": ("all of a short sample, said so; no read past its end", "pipeline-preview.test.ts"),
+    "PD17": ("a staging step's preview, the gate's refusals above it", "pipeline-preview.test.ts"),
+    "PD18": ("the targets' dry run as tables, the report's counts", "pipeline-preview.test.ts"),
+    "PD19": ("no dry run without the right to test pipelines", "pipeline-preview.test.ts"),
+    "PD20": ("a masked sample as sent", "pipeline-preview.test.ts"),
+    "PD21": ("access control on each preview read", "pipeline-preview.test.ts"),
+    "PD22": ("an unsaved expert step's refusal, no SQL", "pipeline-preview.test.ts"),
+    "PD23": ("a failed preview in an alert", "pipeline-preview.test.ts"),
+    "PD24": ("a preview is not Test", "pipeline-preview.test.ts"),
+    "PD25": ("the preview's keyboard walk", "govuk/keyboard/pipeline-drawer.spec.ts"),
+    "PD26": ("the same with scripts off", "govuk/scripts-off/pipeline-drawer.spec.ts"),
 }
+#: The rows of the drawer's Preview belong to the preview's own FUNCTIONS row; the rest to the Pipelines place's.
+PREVIEW_ROW = "studio-preview"
+PREVIEW_IDS = {f"PD{n}" for n in range(15, 27)}
 PAGE_ONLY = {"PD14"}
 NONE_PREFIX = "none:"
 
@@ -154,6 +172,11 @@ WORDS: tuple[tuple[str, str], ...] = (
     ("Link type for this link", "apps/workspace/src/ingest/map/ElementInspector.tsx"),
     ("use it, or create", "spec/06_DECISIONS.md"),
     ("use it only", "spec/06_DECISIONS.md"),
+    # Slice PV1's preview (`pipelinePreview.ts`).
+    ("What the save gate refuses", f"{DAG}/StagingDrawer.tsx"),
+    ("A graph Preview runs Test's dry run, so it needs the right to test pipelines, which you do not hold.", f"{DAG}/NodePreview.tsx"),
+    ("Choose this pipeline's source first: there is nothing to preview yet.", f"{DAG}/NodePreview.tsx"),
+    ("This source's connector has no reader yet, so it cannot be previewed.", f"{DAG}/NodePreview.tsx"),
 )
 
 #: A word of the drawer that differs from its React source, with why: the test reads each note, so none is silent.
@@ -233,7 +256,7 @@ def inputs() -> dict[str, Any]:
         "tests": {name: read(path) for name, path in TESTS.items()},
         "walk": read(WALK),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
-        "words": read(WORDS_FILE),
+        "words": read(WORDS_FILE) + "\n" + read(PREVIEW_FILE),
         "template": read(TEMPLATE),
     }
 
@@ -316,11 +339,19 @@ def spec_09_problems(data: dict[str, Any]) -> list[str]:
 
 
 def function_problems(data: dict[str, Any]) -> list[str]:
-    row = {r["id"]: r for r in data["functions"]}.get(ROW)
-    if row is None:
-        return [f"FUNCTIONS.yaml lacks the {ROW} row"]
-    have = {part.strip() for part in row["scenario"].split(",") if part.strip()}
-    found = [f"FUNCTIONS row {ROW} does not name {sid}" for sid in sorted(rows_of(data["spec_08"])) if sid not in have]
+    rows = {r["id"]: r for r in data["functions"]}
+    row = rows.get(ROW)
+    if row is None or PREVIEW_ROW not in rows:
+        return [f"FUNCTIONS.yaml lacks the {ROW} row or the {PREVIEW_ROW} row"]
+    found: list[str] = []
+    for sid in sorted(rows_of(data["spec_08"])):
+        owner = PREVIEW_ROW if sid in PREVIEW_IDS else ROW
+        named = {part.strip() for part in rows[owner]["scenario"].split(",") if part.strip()}
+        if sid not in named:
+            found.append(f"FUNCTIONS row {owner} does not name {sid}")
+    preview = rows[PREVIEW_ROW]
+    if preview["route"] != "" or preview["slice"] != "IS4" or "apps/pages/server/pipelinePreview.ts" not in preview["where"]:
+        found.append(f"FUNCTIONS row {PREVIEW_ROW} is not IS4's, names no pages file, or has a route before PV2")
     if row["route"] != "":
         found.append(f"FUNCTIONS row {ROW} has a route: the editor is not complete, so its route stays empty")
     if "apps/pages/server/views/pipelineWords.ts" not in row["where"]:
@@ -342,7 +373,8 @@ def word_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"the note on {word!r} is about a word the drawer does not say")
         if len(why) < 30:
             found.append(f"the note on {word!r} does not say why")
-    for literal in said:
+    # A literal with no space is a code's name (a route's segment, a key), never words a person reads.
+    for literal in (x for x in said if " " in x):
         if re.search(r"\brecipe", literal, re.I):
             found.append(f"the drawer's words say 'recipe': {literal!r}")
         if re.search(r"\bYAML\b", literal):

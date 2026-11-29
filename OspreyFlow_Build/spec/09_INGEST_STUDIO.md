@@ -418,8 +418,8 @@ owed for 0.7.5.
 8. **The rule that a pipeline must finish in at least one target item or link, said in words** (point 4): while it writes
    nothing, the page says so and offers neither Test nor Deploy, and the draft may still be saved. The page's words: *to be built
    by IS4c3*; the Conduit's own refusal at Test and Deploy (`pipeline_writes_nothing`, row X10): *to be built by IS4e*.
-9. **A preview of up to ten rows at every step**, as a table. *To be built by PV1*; the graph preview drawn with Sigma: *to be
-   built by PV2*.
+9. **A preview of up to ten rows at every step**, as a table. *As built (PV1)*: the drawer's Preview, described below; the graph
+   preview drawn with Sigma: *to be built by PV2*.
 10. **The definition**, read, and edited by form, by whoever the Conduit lets save the pipeline (`edit_pipelines`), expert steps
     needing `write_sql_transforms` (the owner's O6). *To be built by IS4d.*
 11. **Edit as SQL**, offered only to holders of `write_sql_transforms`: the SQL step's editor; on any other box it adds an SQL
@@ -454,10 +454,28 @@ key and choice, and changes nothing:
 - a kind this build does not know, its kind as stored and "shown as stored", never a blank drawer.
 
 The drawer has **Close**, a link back to the pipeline at the step's own place (`#step-<n>`), from which the next Tab is the step
-itself, and **Preview**, a link the preview fills (PV1). A step, item or link the pipeline does not hold, or one the reader may not
+itself, and **Preview** (below). A step, item or link the pipeline does not hold, or one the reader may not
 see, reads as the pipeline with no drawer and one notice that it is not in this pipeline, the same words for every reason. The
 drawer reads nothing more than the pipeline's own read: one read of it a page, never one a step. An answer that is not a whole
 pipeline (any of `StudioRecipeDraft`'s required fields missing) is said in an alert, never drawn as a drawer with blanks (rule 2).
+
+**A step's preview** (*as built, PV1*; Scenario PD, rows PD15 to PD26). The drawer's Preview (`&view=preview`) takes the settings'
+place, with a link back to Settings, and says that a preview is not Test: it marks nothing, writes nothing, and offers no Test or
+Deploy. What it shows:
+
+- **the pipeline's own source, and its profile:** the sample's rows, one read a row (`GET …/map/sample-rows/{i}`) from row 0 until
+  the sample's last row or ten rows, as a table whose caption says "The first 10 rows of the sample" or "All 4 rows of the
+  sample". The staging preview refuses a source's table (it previews steps only), so these reads are the source's only way.
+  Another source of the pipeline has no reads of its own: it is previewed in the steps that read it;
+- **a staging step:** the staging preview of that step (`POST …/staging-preview`, with the pipeline as the page read it), its rows
+  said as from the first ten rows of each source, and the save gate's refusals listed above the table in their own words;
+- **a target item, a target link, the map and the load:** what the targets would make, from Test's dry run, which marks nothing
+  (`POST …/preview-graph`), as the Test page's tables (items by type, created and used; links by type; rejected rows by cause).
+  It needs the right to test pipelines: for a reader without it, the right's words are said and the dry run is never asked for.
+
+A value the Conduit shape-masked is shown as sent and the masking said. A refusal of any kind (the right, the case, its level, a
+pipeline gone since the page read it) is one sentence, with no row, count or column; an expert step the saved pipeline does not
+hold, previewed by a reader without `write_sql_transforms`, is that refusal's words. A failure is an alert, never an empty table.
 
 ## 2. Stage 1 — Connect
 

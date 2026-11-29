@@ -55,3 +55,28 @@ export async function drawerWalk(page: Page, base: string): Promise<void> {
   await expect(page.getByRole("link", { name: "Item 1 Item Organisation" })).toBeFocused();
 }
 
+/** PD25 and PD26: from a step's drawer, Enter on Preview, the rows read as a table, and Tab to Settings, which goes back. */
+export async function previewWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&step=orders#drawer`);
+  await expect(page.locator(":target")).toBeFocused();
+  const drawer = page.getByRole("complementary", { name: "The drawer of Orders" });
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(drawer.getByRole("link", { name: "Preview" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/&step=orders&view=preview#drawer$/);
+  await expect(page.locator(":target")).toBeFocused();
+  await expect(drawer.getByRole("table", { name: "The first 10 rows of the sample" })).toBeVisible();
+  await expect(drawer.getByText("A preview is not Test: nothing is marked tested and nothing is written.")).toBeVisible();
+  // Close, then Settings: the drawer's two links, in order.
+  await page.keyboard.press("Tab");
+  await expect(drawer.getByRole("link", { name: "Close the drawer" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(drawer.getByRole("link", { name: "Settings" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/&step=orders#drawer$/);
+  await expect(drawer.getByText("orders.csv")).toBeVisible();
+  await expect(drawer.getByRole("table")).toHaveCount(0);
+}
+

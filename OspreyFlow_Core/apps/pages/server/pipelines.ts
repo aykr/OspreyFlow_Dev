@@ -41,8 +41,11 @@ import { identifier } from "./plainName.js";
 import { context, loadFrame, one, pagePathOf } from "./studio.js";
 import type { Frame } from "./studio.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { VERIFY_WORDS } from "./views/verifyWords.js";
 import { PIPELINES_PATH, PIPELINES_WORDS, isListed, pipelineHref, pipelineLinks, readPipeline, readRegistry } from "./views/pipelinesWords.js";
 import type { DrawnPipeline, DrawnStep, PipelineLink } from "./views/pipelinesWords.js";
+import { PREVIEW_WORDS, previewOf } from "./pipelinePreview.js";
+import type { PreviewView } from "./pipelinePreview.js";
 import { DRAWER_WORDS, KEY_LABELS, chosenOf, drawerOf, isWholePipeline, madeThings } from "./views/pipelineWords.js";
 import type { Chosen, DrawerView, MadeThing } from "./views/pipelineWords.js";
 import { currentDataset, studioDatasets, workspaceStudioHref } from "./views/studioWords.js";
@@ -194,8 +197,10 @@ interface GovukPipeline {
   made: MadeThing[];
   drawer: DrawerView | null;
   notice: string | null;
-  /** Whether the address asks for the chosen step's preview (`&view=preview`), which PV1 fills. */
+  /** Whether the address asks for the chosen step's preview (`&view=preview`). */
   previewAsked: boolean;
+  /** The chosen step's preview, when asked for and the drawer is drawn (slice PV1). */
+  preview: PreviewView | null;
 }
 
 type GovukView =
@@ -214,6 +219,8 @@ function draw(res: Response, status: number, view: GovukView, caseId: string | n
     pv: view,
     pw: PIPELINES_WORDS,
     dw: DRAWER_WORDS,
+    prw: PREVIEW_WORDS,
+    vw: VERIFY_WORDS,
     kl: KEY_LABELS,
     caseId,
     listHref: caseId === null ? null : pipelineHref(caseId),
@@ -294,7 +301,10 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
   if (chosen !== null && !isWholePipeline(outcome.body)) return draw(res, 502, { kind: "message", words: DRAWER_WORDS.unreadable, alert: true }, caseId);
   const pipelineId = (asked as { id: string }).id;
   const where = { caseId, pipelineId, datasetName, loadRulesPath: pagePathOf(req, "studio-checks"), preview: req.query["view"] === "preview" };
-  draw(res, 200, govukPipeline(outcome, chosen, where), caseId);
+  const view = govukPipeline(outcome, chosen, where);
+  // The drawer's Preview (slice PV1): asked of the Conduit only once the drawer is drawn, so only for a step, item or link it holds.
+  if (where.preview && view.drawer !== null && chosen) view.preview = await previewOf(conduit, { caseId, pipelineId }, outcome.body as Record<string, unknown>, chosen);
+  draw(res, 200, view, caseId);
 }
 
 /** The GOV.UK tree's pipeline: each step a link to its drawer, what the pipeline makes, and the chosen one's drawer (slice IS4b). */
@@ -311,7 +321,7 @@ function govukPipeline(
     current: chosen?.at === "step" && chosen.id === step.id,
   }));
   const made = madeThings(outcome.body, here, chosen ?? null);
-  const view: GovukPipeline = { kind: "pipeline", pipeline: outcome.pipeline, steps, made, drawer: null, notice: null, previewAsked: at.preview };
+  const view: GovukPipeline = { kind: "pipeline", pipeline: outcome.pipeline, steps, made, drawer: null, notice: null, previewAsked: at.preview, preview: null };
   if (chosen === null) return view;
   const stepAnchor = (id: string): string => `step-${steps.find((s) => s.id === id)?.number ?? ""}`;
   const drawer =

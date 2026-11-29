@@ -32,7 +32,6 @@ export const DRAWER_WORDS = {
   preview: "Preview",
   drawerLabel: (name: string) => `The drawer of ${name}`,
   readOnly: "This drawer shows the step's settings. Nothing here changes the pipeline.",
-  previewNotYet: "The preview of this step's rows is not on this page yet.",
   /** One notice for a step, an item or a link the pipeline does not hold, and for one the reader may not see. */
   notInPipeline: "That step is not in this pipeline.",
   unreadable: "This pipeline could not be read just now. Try again in a few minutes.",
@@ -212,6 +211,8 @@ export interface DrawerView {
   loadRules: { href: string; text: string } | null;
   closeHref: string;
   previewHref: string;
+  /** The drawer's settings, from its preview (slice PV1): the same address without `&view=preview`. */
+  settingsHref: string;
 }
 
 /** What the page draws of the pipeline's items and links, after its steps: each a link to its own drawer. */
@@ -497,6 +498,7 @@ export function drawerOf(body: Record<string, unknown>, chosen: Chosen, where: W
       isLoad: node.kind === "load",
       loadRules: node.kind === "load" && where.loadRulesHref !== undefined ? { href: where.loadRulesHref, text: DRAWER_WORDS.loadRules } : null,
       previewHref: `${where.pipelineHref}&step=${encodeURIComponent(chosen.id)}&view=preview#drawer`,
+      settingsHref: `${where.pipelineHref}&step=${encodeURIComponent(chosen.id)}#drawer`,
     };
   }
   const { items, links } = templateOf(body);
@@ -517,6 +519,7 @@ export function drawerOf(body: Record<string, unknown>, chosen: Chosen, where: W
         { key: KEY_LABELS.onMatch, value: wordFor(ON_MATCH, item["on_match"] ?? "create") },
       ],
       previewHref: `${where.pipelineHref}&item=${chosen.n}&view=preview#drawer`,
+      settingsHref: `${where.pipelineHref}&item=${chosen.n}#drawer`,
     };
   }
   const link = links[chosen.n - 1];
@@ -536,6 +539,7 @@ export function drawerOf(body: Record<string, unknown>, chosen: Chosen, where: W
       { key: KEY_LABELS.linkTo, value: named(link["to"]) },
     ],
     previewHref: `${where.pipelineHref}&link=${chosen.n}&view=preview#drawer`,
+      settingsHref: `${where.pipelineHref}&link=${chosen.n}#drawer`,
   };
 }
 

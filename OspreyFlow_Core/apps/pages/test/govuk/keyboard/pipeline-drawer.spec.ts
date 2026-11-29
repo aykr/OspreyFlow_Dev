@@ -3,10 +3,10 @@
 // The same for an item the pipeline makes. `../scripts-off/pipeline-drawer.spec.ts` is the same walk with scripts switched off.
 import { test } from "@playwright/test";
 
-import { startEditorService } from "../../support/pipelineEditorConduit.js";
+import { deliveryRow, editor, seedPreview, startEditorService } from "../../support/pipelineEditorConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { drawerWalk } from "../pipelineDrawerWalk.js";
+import { drawerWalk, previewWalk } from "../pipelineDrawerWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -21,6 +21,15 @@ test.describe("a pipeline step's drawer with scripts", () => {
     const s = await startEditorService(assets);
     try {
       await drawerWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("PD25: from a step's drawer, Enter on Preview, the table read, and Tab to Settings, which goes back", async ({ page }) => {
+    const s = await startEditorService(assets, seedPreview(editor(), { rows: Array.from({ length: 40 }, (_, i) => deliveryRow(i)) }));
+    try {
+      await previewWalk(page, s.base);
     } finally {
       await s.stop();
     }
