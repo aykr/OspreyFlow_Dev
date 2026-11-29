@@ -2694,6 +2694,8 @@ VALUES: dict[str, tuple[str, str] | None] = {
     "VALKEY_PORT": ("x", "VALKEY_PORT must be a whole number"),
     "VALKEY_TLS": None,
     "VALKEY_PASSWORD": None,
+    # The map's label glyphs (GG5b1): an absolute path, or the service refuses to start.
+    "OSPREY_PAGES_GLYPHS_DIR": ("srv/glyphs", "OSPREY_PAGES_GLYPHS_DIR must be an absolute path"),
     # Node's own, read when the process starts, not by `config.ts`: the CA the organisation signs with.
     "NODE_EXTRA_CA_CERTS": None,
 }
@@ -3040,3 +3042,85 @@ def test_a_route_to_the_budget_page_planted_where_the_renderer_writes_routes_is_
     with _route_patch(_a_budget_handle, _a_budget_path)(shape):
         found = _budget_page_findings(shape, _render(shape, brand, **_on(shape)))
     assert "route /perf/budget" in found, found
+
+
+# ---- 9. the map's label glyphs, mounted read-only in every shape the service runs in (GG5b1) ----
+#
+# The page service serves the basemap's label glyphs at `/assets/pages/glyphs/` (`apps/pages/server/glyphs.ts`), from the
+# folder `OSPREY_PAGES_GLYPHS_DIR` names: the tiles folder's `fonts/`, where `scripts.fetch_basemap_glyphs` installs them,
+# mounted beside the workspace's own mount of it (`GLYPHS_CONTAINER_PATH`). Read-only, in each shape the service runs in
+# (`ON_SHAPES`: compose's small, and the cluster's chart, where the mount becomes a read-only sub-path of the shared volume),
+# and nothing the service mounts is writable. Shown red with the mount written read-write, and with it taken out, each in the
+# shape the renderer writes it (`compose_services`' stanza, which the cluster translates).
+
+
+def _pages_mounts(shape: str, files: dict[str, bytes]) -> list[tuple[str, str, bool]]:
+    """Every mount of the `pages` service as `(source, target, read-only)`: compose's `source:target[:ro]`, or the chart
+    workload's shared sub-paths (`subPath`, `mountPath`, `readOnly`)."""
+    if shape in COMPOSE:
+        found = yaml.safe_load(files["compose.yaml"].decode("utf-8"))["services"]["pages"]
+        mounts = []
+        for volume in found.get("volumes", []):
+            source, target, *mode = str(volume).split(":")
+            mounts.append((source, target, mode == ["ro"]))
+        return mounts
+    workload = {w["name"]: w for w in _values(files).get("workloads", [])}["pages"]
+    return [(m["subPath"], m["mountPath"], bool(m.get("readOnly"))) for m in workload.get("shared", [])]
+
+
+def _glyph_findings(shape: str, brand: str, files: dict[str, bytes]) -> list[str]:
+    from schemas.deployment import host_folder_source
+
+    service = pages_service(shape, files)
+    assert service is not None
+    found: list[str] = []
+    folder = service["env"].get("OSPREY_PAGES_GLYPHS_DIR")
+    if not folder:
+        found.append("OSPREY_PAGES_GLYPHS_DIR is not set")
+    tiles = ref.config_for(shape, brand, **_on(shape)).components.storage.tiles
+    wanted = f"{host_folder_source(tiles)}/fonts" if shape in COMPOSE else "tiles/fonts"
+    mounts = _pages_mounts(shape, files)
+    at_folder = [m for m in mounts if m[1] == folder]
+    if [(source, read_only) for source, _, read_only in at_folder] != [(wanted, True)]:
+        found.append(f"the glyph folder is not the tiles folder's fonts/ mounted read-only at {folder}: {at_folder}")
+    for source, target, read_only in mounts:
+        if not read_only:
+            found.append(f"pages mounts {source} at {target} writable")
+    return found
+
+
+@pytest.mark.parametrize(("shape", "brand"), ON_SHAPE_BRANDS, ids=ON_IDS)
+def test_on_mounts_the_glyph_folder_read_only_and_nothing_writable(shape: str, brand: str) -> None:
+    assert _glyph_findings(shape, brand, _render(shape, brand, **_on(shape))) == []
+
+
+def _glyph_mount_written(mode: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    def wrapper(real: Callable[..., Any]) -> Callable[..., Any]:
+        def planted(config: Any, images: Any) -> dict[str, Any]:
+            from harness import pages_service as service
+
+            services = real(config, images)
+            volumes = services["pages"]["volumes"]
+            ours = [v for v in volumes if f":{service.GLYPHS_CONTAINER_PATH}" in v]
+            assert len(ours) == 1, f"the real render has no glyph mount to plant in: {volumes}"
+            index = volumes.index(ours[0])
+            if mode == "read-write":
+                volumes[index] = ours[0].removesuffix(":ro")
+            else:
+                del volumes[index]
+            return services
+
+        return planted
+
+    return wrapper
+
+
+@pytest.mark.parametrize(("shape", "brand"), ON_SHAPE_BRANDS, ids=ON_IDS)
+@pytest.mark.parametrize("mode", ["read-write", "taken out"])
+def test_the_glyph_check_is_red_for_the_mount_written_read_write_or_taken_out(mode: str, shape: str, brand: str) -> None:
+    assert _glyph_findings(shape, brand, _render(shape, brand, **_on(shape))) == [], "not clean first"
+    with _patched("harness.render", "compose_services", _glyph_mount_written(mode)):
+        found = _glyph_findings(shape, brand, _render(shape, brand, **_on(shape)))
+    assert any("not the tiles folder's fonts/ mounted read-only" in line for line in found), found
+    if mode == "read-write":
+        assert any(line.endswith("writable") for line in found), found
