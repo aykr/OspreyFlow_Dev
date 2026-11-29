@@ -343,6 +343,7 @@ async def run_verify(
         rows_read=result.rows_read,
         rows_deduplicated=result.rows_deduplicated,
         rows_already_loaded=result.rows_already_loaded,
+        would_hold=result.would_hold,
         sample_is_whole_source=sample_is_whole_source,
         values_masked=values_masked,
         entities_by_type={

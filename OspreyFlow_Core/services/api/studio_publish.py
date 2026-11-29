@@ -29,8 +29,8 @@ import tempfile
 import threading
 import time
 from collections.abc import Collection, Iterator, Mapping, Sequence
-from datetime import UTC, datetime
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, contextmanager, suppress
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -779,6 +779,7 @@ async def run_published_recipe(
     sink: LoadSink | None = None,
     withdraw_dropped: bool = False,
     refresh: RefreshRead | None = None,
+    held_store: HeldRowSink | None = None,
 ) -> LoadReport:
     """`refresh` (ADR-110 Amendment 6 point 1): how a source refresh reads the file. A full
     snapshot with *withdraw* withdraws its dropped rows (as `withdraw_dropped`); an incremental one
@@ -834,6 +835,7 @@ async def run_published_recipe(
         withdraw_dropped=withdraw_dropped,
         row_numbers=row_numbers,
         past=past,
+        held_store=held_store,
     )
     if analytics is not None and sink is not None:
         await withdraw_dropped_rows_events(report, sink, analytics)

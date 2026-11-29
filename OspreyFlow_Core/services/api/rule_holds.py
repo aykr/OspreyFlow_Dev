@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from ontology.handling import HandlingScheme
 from ports.analytics import AnalyticsPort
 from ports.graph import GraphPort
 from ports.media import MediaStore
@@ -57,8 +58,10 @@ def _about_a_list(entry: RuleAuditEntry) -> bool:
 def _old_firing(entry: RuleAuditEntry) -> bool:
     """A `rule_fired` entry written before L2.8b names its alert and its nodes but not the links and
     transactions it cites, so whether the reader may see them cannot be known from it."""
-    return entry.action == "rule_fired" and "alert_id" in entry.detail and (
-        "edge_ids" not in entry.detail or "event_ids" not in entry.detail
+    return (
+        entry.action == "rule_fired"
+        and "alert_id" in entry.detail
+        and ("edge_ids" not in entry.detail or "event_ids" not in entry.detail)
     )
 
 
@@ -255,4 +258,90 @@ async def release_held_rows(
     return report
 
 
-__all__ = ["ReleaseRefused", "readable_rule_audit", "release_held_rows"]
+class _Kept:
+    """Holds nothing: what a re-run would hold again is kept here, so the held row it came from
+    stays held, rather than a second copy of it being written."""
+
+    def __init__(self) -> None:
+        self.rows: list[HeldRow] = []
+
+    async def hold(self, rows: Sequence[HeldRow]) -> None:
+        self.rows.extend(rows)
+
+
+async def release_use_it_only_rows(
+    held: Sequence[HeldRow],
+    recipe: Recipe,
+    run_principal: Principal,
+    *,
+    graph: GraphPort,
+    ontology: OntologySchema,
+    analytics: AnalyticsPort | None,
+    media: MediaStore | None,
+    rules: RuleGate | None,
+    scheme: HandlingScheme,
+    load_id: str,
+    sink: LoadSink | None = None,
+) -> tuple[LoadReport, list[HeldRow]]:
+    """IS4f (ADR-140 Amendment 22 item 6, answer 19; the owner's O4 (a), 29 November 2026): rows
+    held because a "use it only" item was not found are run again, against the version they were
+    held under, **as the held run's own principal** (`run_principal`), never as the person
+    releasing them, so a release never finds an item the run could not see: the releaser decides
+    only whether to try again. A row whose item is found now is written; one whose item is still not
+    found, as that principal reads the graph, writes nothing and stays held. Returns the load's
+    report, and the rows of `held` still held (the caller leaves them undecided). The case's rules
+    judge the rows as they judge any load, failing closed (`rules` as the route built it)."""
+    _same_load_and_version(held, recipe)
+    ordered = sorted(held, key=lambda h: h.row_index)
+    kept = _Kept()
+    report, events, _ = await load_with_rules(
+        recipe,
+        [h.row for h in ordered],
+        run_principal,
+        graph=graph,
+        ontology=ontology,
+        load_id=load_id,
+        investigation_scope=ordered[0].investigation_id,
+        source=ordered[0].source,
+        media=media,
+        rules=rules,
+        row_numbers=[h.row_index for h in ordered],
+        scheme=scheme,
+        sink=sink,
+        held_store=kept,
+    )
+    if analytics is not None and events:
+        await analytics.load_events(events)
+    if rules is not None:
+        report.rule_notes.extend(await post_commit_notes(rules, events, load_id=load_id, sink=sink))
+    again = {r.row_index for r in kept.rows}
+    still = [h for h in ordered if h.row_index in again]
+    # Not counted as held by this load: they are the rows already held, left so.
+    report.rows_held -= len(kept.rows)
+    report.held_by_item = {}
+    report.release_notes = [
+        f"Row {h.row_index} is still held: {h.reason[:1].lower()}{h.reason[1:]} It was run "
+        "again as the run that held it, and nothing was written."
+        for h in still
+    ]
+    return report, still
+
+
+def _same_load_and_version(held: Sequence[HeldRow], recipe: Recipe) -> None:
+    if not held:
+        raise ReleaseRefused("no held rows were named")
+    if len({(h.load_id, h.source) for h in held}) != 1:
+        raise ReleaseRefused("held rows from different loads are released one load at a time")
+    if any(h.recipe_id != recipe.id or h.recipe_version != recipe.version for h in held):
+        raise ReleaseRefused(
+            "the pipeline has been published again since these rows were held; run it again over "
+            "the source instead, so the rows are read by the pipeline as it now stands"
+        )
+
+
+__all__ = [
+    "ReleaseRefused",
+    "readable_rule_audit",
+    "release_held_rows",
+    "release_use_it_only_rows",
+]

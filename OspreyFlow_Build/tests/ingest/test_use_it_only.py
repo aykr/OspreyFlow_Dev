@@ -9,8 +9,10 @@ read, `HiddenGraph` below does the same).
 What a mistake would do, and the case that catches it:
 
 - today's match-or-create left in place, so a miss makes a new item:
-  `test_a_miss_under_use_it_only_creates_no_node` (X4's own test, red on the fall-through to create);
-- a hit treated as anything but `reference`'s hit: `test_a_hit_uses_the_existing_node_and_holds_nothing`;
+  `test_a_miss_under_use_it_only_creates_no_node` (X4's own test; red on the fall-through to
+  create);
+- a hit treated as anything but `reference`'s hit:
+  `test_a_hit_uses_the_existing_node_and_holds_nothing`;
 - a node the principal may not see told apart from a node that is not there (rule 3):
   `test_a_node_above_the_principals_clearance_is_held_exactly_as_a_miss`;
 - part of a held row written (the person, the link): `test_a_held_row_writes_no_element_of_it`;
@@ -22,7 +24,8 @@ What a mistake would do, and the case that catches it:
   `test_a_hold_with_no_store_refuses_the_load_and_writes_nothing`;
 - `reference_only` with no `match_on`, refused only at save:
   `test_use_it_only_without_match_on_is_refused_at_save_publish_and_run`;
-- the match rule judging only `reference` (`recipe_rules.py`, the old `!= "reference"` left in place):
+- the match rule judging only `reference` (`recipe_rules.py`, the old `!= "reference"` left in
+  place):
   `test_use_it_only_on_an_unindexed_property_is_refused`;
 - the run report's held count shown where the reader may not see the counts, or not by item:
   `test_the_run_report_counts_the_held_rows_by_item_and_withholds_them`;
@@ -169,9 +172,7 @@ async def _load(
 
 async def _seed(graph: MergingGraph, supplier: str, *, marking: str = "OFFICIAL") -> str:
     """A supplier already in the graph, at `marking`, written by a create load."""
-    recipe = _recipe(
-        "create", contact=False, handling={**OFFICIAL, "classification": marking}
-    )
+    recipe = _recipe("create", contact=False, handling={**OFFICIAL, "classification": marking})
     await _load(graph, [_row(supplier)], recipe=recipe, principal=SEEDER, load_id="load-seed")
     (node,) = [n for n in graph.committed_nodes if n.properties.get("org_ref") == supplier]
     return node.id
@@ -245,7 +246,9 @@ async def test_a_node_above_the_principals_clearance_is_held_exactly_as_a_miss()
         assert word not in h.reason
     assert (h.rule_id, h.handling) == (a.rule_id, a.handling)
     shown = {k: v for k, v in hidden.model_dump().items() if k not in ("load_id", "markings")}
-    assert shown == {k: v for k, v in absent.model_dump().items() if k not in ("load_id", "markings")}
+    assert shown == {
+        k: v for k, v in absent.model_dump().items() if k not in ("load_id", "markings")
+    }
     assert not [n for n in hidden_graph.committed_nodes if n.type == "Person"]
     assert len([n for n in hidden_graph.committed_nodes if n.type == "Organisation"]) == 1
 
