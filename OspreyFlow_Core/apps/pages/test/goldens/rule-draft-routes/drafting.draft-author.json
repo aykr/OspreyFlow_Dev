@@ -1,0 +1,1229 @@
+{
+  "answers": [
+    {
+      "body": [
+        {
+          "id": "ds-harbour",
+          "kind": "source",
+          "lists": [],
+          "name": "Harbour payments (synthetic)",
+          "ontology": {
+            "edge_types": [
+              {
+                "aliases": [],
+                "analyst_defined": false,
+                "basis": "direct",
+                "colour": null,
+                "direct_since": null,
+                "directed": true,
+                "from": [
+                  "Person",
+                  "Account"
+                ],
+                "hidden": false,
+                "label": null,
+                "name": "PAID",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "amount",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "float",
+                    "values": null
+                  }
+                ],
+                "system": false,
+                "temporal": true,
+                "thickness": null,
+                "to": [
+                  "Organisation",
+                  "Account"
+                ]
+              }
+            ],
+            "entity_types": [
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Person",
+                "pole_class": "person",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "family_name",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  },
+                  {
+                    "indexed": false,
+                    "name": "age",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "integer",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              },
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Organisation",
+                "pole_class": "organisation",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "name",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              },
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Account",
+                "pole_class": "object",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "iban",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              }
+            ],
+            "overlay_revision": 0,
+            "packs": {},
+            "storage_aliases": {},
+            "type_packs": {},
+            "version": 1
+          },
+          "second_person": false
+        },
+        {
+          "id": "ds-harbour-two",
+          "kind": "source",
+          "lists": [],
+          "name": "Harbour payments, second extract (synthetic)",
+          "ontology": {
+            "edge_types": [
+              {
+                "aliases": [],
+                "analyst_defined": false,
+                "basis": "direct",
+                "colour": null,
+                "direct_since": null,
+                "directed": true,
+                "from": [
+                  "Person",
+                  "Account"
+                ],
+                "hidden": false,
+                "label": null,
+                "name": "PAID",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "amount",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "float",
+                    "values": null
+                  }
+                ],
+                "system": false,
+                "temporal": true,
+                "thickness": null,
+                "to": [
+                  "Organisation",
+                  "Account"
+                ]
+              }
+            ],
+            "entity_types": [
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Person",
+                "pole_class": "person",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "family_name",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  },
+                  {
+                    "indexed": false,
+                    "name": "age",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "integer",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              },
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Organisation",
+                "pole_class": "organisation",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "name",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              },
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Account",
+                "pole_class": "object",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "iban",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              }
+            ],
+            "overlay_revision": 0,
+            "packs": {},
+            "storage_aliases": {},
+            "type_packs": {},
+            "version": 1
+          },
+          "second_person": true
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/rules/datasets",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "display_name": "Wing team",
+          "lead": false,
+          "member_count": 2,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-wing"
+        },
+        {
+          "display_name": "Desk team",
+          "lead": false,
+          "member_count": 0,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-desk"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/alert-teams",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "budget_ms": 5000,
+        "created_at": "2026-11-23T08:01:00Z",
+        "dataset_id": "ds-harbour",
+        "id": "rule-drafted-1",
+        "investigation_id": "case-drafting",
+        "just_me": false,
+        "name": "Payments to new payees",
+        "owner_id": "analyst-draft-author",
+        "params": {
+          "max_matches": 200,
+          "pattern_id": "pat-new",
+          "sentence": {
+            "conditions": [],
+            "frequency": null,
+            "on_hit": "load",
+            "relationship": null,
+            "runs": "schedule",
+            "schedule": {
+              "every": "daily",
+              "hour": 7,
+              "weekday": null
+            },
+            "scope": "this_case",
+            "severity": "medium",
+            "strength": null,
+            "subject": "Person",
+            "team": "team",
+            "team_id": "team-wing"
+          },
+          "typology": "sentence"
+        },
+        "pending_action": null,
+        "pending_asked_by": null,
+        "pending_by": null,
+        "pending_by_name": null,
+        "pending_make_live": false,
+        "pending_version": null,
+        "retired_at": null,
+        "status": "draft",
+        "trigger": "schedule",
+        "version": 1
+      },
+      "json": {
+        "dataset_id": "ds-harbour",
+        "name": "Payments to new payees",
+        "sentence": {
+          "conditions": [],
+          "on_hit": "load",
+          "runs": "schedule",
+          "schedule": {
+            "every": "daily",
+            "hour": 7
+          },
+          "scope": "this_case",
+          "severity": "medium",
+          "subject": "Person",
+          "team": "team",
+          "team_id": "team-wing"
+        }
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-drafting/rules/drafts",
+      "query": {},
+      "status": 201
+    },
+    {
+      "body": [
+        {
+          "budget_ms": 5000,
+          "created_at": "2026-11-23T08:01:00Z",
+          "dataset_id": "ds-harbour",
+          "id": "rule-drafted-1",
+          "investigation_id": "case-drafting",
+          "just_me": false,
+          "name": "Payments to new payees",
+          "owner_id": "analyst-draft-author",
+          "params": {
+            "max_matches": 200,
+            "pattern_id": "pat-new",
+            "sentence": {
+              "conditions": [],
+              "frequency": null,
+              "on_hit": "load",
+              "relationship": null,
+              "runs": "schedule",
+              "schedule": {
+                "every": "daily",
+                "hour": 7,
+                "weekday": null
+              },
+              "scope": "this_case",
+              "severity": "medium",
+              "strength": null,
+              "subject": "Person",
+              "team": "team",
+              "team_id": "team-wing"
+            },
+            "typology": "sentence"
+          },
+          "pending_action": null,
+          "pending_asked_by": null,
+          "pending_by": null,
+          "pending_by_name": null,
+          "pending_make_live": false,
+          "pending_version": null,
+          "retired_at": null,
+          "status": "draft",
+          "trigger": "schedule",
+          "version": 1
+        },
+        {
+          "budget_ms": 5000,
+          "created_at": "2026-11-20T09:00:00Z",
+          "dataset_id": "ds-harbour",
+          "id": "rule-seeded",
+          "investigation_id": "case-drafting",
+          "just_me": false,
+          "name": "A rule saved before",
+          "owner_id": "robin-rules",
+          "params": {
+            "max_matches": 200,
+            "pattern_id": "pat-seeded",
+            "sentence": {
+              "conditions": [],
+              "frequency": null,
+              "on_hit": "load",
+              "relationship": null,
+              "runs": "post_commit",
+              "schedule": null,
+              "scope": "this_case",
+              "severity": "medium",
+              "strength": null,
+              "subject": "Person",
+              "team": "case",
+              "team_id": null
+            },
+            "typology": "sentence"
+          },
+          "pending_action": null,
+          "pending_asked_by": null,
+          "pending_by": null,
+          "pending_by_name": null,
+          "pending_make_live": false,
+          "pending_version": null,
+          "retired_at": null,
+          "status": "draft",
+          "trigger": "post_commit",
+          "version": 1
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/rules",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "action": "deploy",
+        "budget_ms": 5000,
+        "decided_at": null,
+        "decided_by": null,
+        "decided_by_name": null,
+        "name": "Payments to new payees",
+        "params": {
+          "max_matches": 200,
+          "pattern_id": "pat-new",
+          "sentence": {
+            "conditions": [],
+            "frequency": null,
+            "on_hit": "load",
+            "relationship": null,
+            "runs": "schedule",
+            "schedule": {
+              "every": "daily",
+              "hour": 7,
+              "weekday": null
+            },
+            "scope": "this_case",
+            "severity": "medium",
+            "strength": null,
+            "subject": "Person",
+            "team": "team",
+            "team_id": "team-wing"
+          },
+          "typology": "sentence"
+        },
+        "proposed_at": "2026-11-23T08:01:00Z",
+        "proposed_by": "analyst-draft-author",
+        "proposed_by_name": null,
+        "rule_id": "rule-drafted-1",
+        "status": "draft",
+        "tested_at": null,
+        "tested_by": null,
+        "tested_days": null,
+        "trigger": "schedule",
+        "version": 1,
+        "words": null,
+        "would_raise": null
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/rules/rule-drafted-1/draft",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "id": "ds-harbour",
+          "kind": "source",
+          "lists": [],
+          "name": "Harbour payments (synthetic)",
+          "ontology": {
+            "edge_types": [
+              {
+                "aliases": [],
+                "analyst_defined": false,
+                "basis": "direct",
+                "colour": null,
+                "direct_since": null,
+                "directed": true,
+                "from": [
+                  "Person",
+                  "Account"
+                ],
+                "hidden": false,
+                "label": null,
+                "name": "PAID",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "amount",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "float",
+                    "values": null
+                  }
+                ],
+                "system": false,
+                "temporal": true,
+                "thickness": null,
+                "to": [
+                  "Organisation",
+                  "Account"
+                ]
+              }
+            ],
+            "entity_types": [
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Person",
+                "pole_class": "person",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "family_name",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  },
+                  {
+                    "indexed": false,
+                    "name": "age",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "integer",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              },
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Organisation",
+                "pole_class": "organisation",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "name",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              },
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Account",
+                "pole_class": "object",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "iban",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              }
+            ],
+            "overlay_revision": 0,
+            "packs": {},
+            "storage_aliases": {},
+            "type_packs": {},
+            "version": 1
+          },
+          "second_person": false
+        },
+        {
+          "id": "ds-harbour-two",
+          "kind": "source",
+          "lists": [],
+          "name": "Harbour payments, second extract (synthetic)",
+          "ontology": {
+            "edge_types": [
+              {
+                "aliases": [],
+                "analyst_defined": false,
+                "basis": "direct",
+                "colour": null,
+                "direct_since": null,
+                "directed": true,
+                "from": [
+                  "Person",
+                  "Account"
+                ],
+                "hidden": false,
+                "label": null,
+                "name": "PAID",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "amount",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "float",
+                    "values": null
+                  }
+                ],
+                "system": false,
+                "temporal": true,
+                "thickness": null,
+                "to": [
+                  "Organisation",
+                  "Account"
+                ]
+              }
+            ],
+            "entity_types": [
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Person",
+                "pole_class": "person",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "family_name",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  },
+                  {
+                    "indexed": false,
+                    "name": "age",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "integer",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              },
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Organisation",
+                "pole_class": "organisation",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "name",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              },
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Account",
+                "pole_class": "object",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "iban",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              }
+            ],
+            "overlay_revision": 0,
+            "packs": {},
+            "storage_aliases": {},
+            "type_packs": {},
+            "version": 1
+          },
+          "second_person": true
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/rules/datasets",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "display_name": "Wing team",
+          "lead": false,
+          "member_count": 2,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-wing"
+        },
+        {
+          "display_name": "Desk team",
+          "lead": false,
+          "member_count": 0,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-desk"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/alert-teams",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "budget_ms": 5000,
+        "created_at": "2026-11-23T08:01:00Z",
+        "dataset_id": "ds-harbour",
+        "id": "rule-drafted-1",
+        "investigation_id": "case-drafting",
+        "just_me": false,
+        "name": "Payments to new payees",
+        "owner_id": "analyst-draft-author",
+        "params": {
+          "max_matches": 200,
+          "pattern_id": "pat-new",
+          "sentence": {
+            "conditions": [],
+            "frequency": null,
+            "on_hit": "load",
+            "relationship": null,
+            "runs": "schedule",
+            "schedule": {
+              "every": "daily",
+              "hour": 7,
+              "weekday": null
+            },
+            "scope": "this_case",
+            "severity": "high",
+            "strength": null,
+            "subject": "Person",
+            "team": "team",
+            "team_id": "team-wing"
+          },
+          "typology": "sentence"
+        },
+        "pending_action": null,
+        "pending_asked_by": null,
+        "pending_by": null,
+        "pending_by_name": null,
+        "pending_make_live": false,
+        "pending_version": null,
+        "retired_at": null,
+        "status": "draft",
+        "trigger": "schedule",
+        "version": 1
+      },
+      "json": {
+        "dataset_id": "ds-harbour",
+        "name": "Payments to new payees",
+        "sentence": {
+          "conditions": [],
+          "on_hit": "load",
+          "runs": "schedule",
+          "schedule": {
+            "every": "daily",
+            "hour": 7
+          },
+          "scope": "this_case",
+          "severity": "high",
+          "subject": "Person",
+          "team": "team",
+          "team_id": "team-wing"
+        }
+      },
+      "method": "PUT",
+      "path": "/v1/investigations/case-drafting/rules/rule-drafted-1/draft",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "budget_ms": 5000,
+          "created_at": "2026-11-23T08:01:00Z",
+          "dataset_id": "ds-harbour",
+          "id": "rule-drafted-1",
+          "investigation_id": "case-drafting",
+          "just_me": false,
+          "name": "Payments to new payees",
+          "owner_id": "analyst-draft-author",
+          "params": {
+            "max_matches": 200,
+            "pattern_id": "pat-new",
+            "sentence": {
+              "conditions": [],
+              "frequency": null,
+              "on_hit": "load",
+              "relationship": null,
+              "runs": "schedule",
+              "schedule": {
+                "every": "daily",
+                "hour": 7,
+                "weekday": null
+              },
+              "scope": "this_case",
+              "severity": "high",
+              "strength": null,
+              "subject": "Person",
+              "team": "team",
+              "team_id": "team-wing"
+            },
+            "typology": "sentence"
+          },
+          "pending_action": null,
+          "pending_asked_by": null,
+          "pending_by": null,
+          "pending_by_name": null,
+          "pending_make_live": false,
+          "pending_version": null,
+          "retired_at": null,
+          "status": "draft",
+          "trigger": "schedule",
+          "version": 1
+        },
+        {
+          "budget_ms": 5000,
+          "created_at": "2026-11-20T09:00:00Z",
+          "dataset_id": "ds-harbour",
+          "id": "rule-seeded",
+          "investigation_id": "case-drafting",
+          "just_me": false,
+          "name": "A rule saved before",
+          "owner_id": "robin-rules",
+          "params": {
+            "max_matches": 200,
+            "pattern_id": "pat-seeded",
+            "sentence": {
+              "conditions": [],
+              "frequency": null,
+              "on_hit": "load",
+              "relationship": null,
+              "runs": "post_commit",
+              "schedule": null,
+              "scope": "this_case",
+              "severity": "medium",
+              "strength": null,
+              "subject": "Person",
+              "team": "case",
+              "team_id": null
+            },
+            "typology": "sentence"
+          },
+          "pending_action": null,
+          "pending_asked_by": null,
+          "pending_by": null,
+          "pending_by_name": null,
+          "pending_make_live": false,
+          "pending_version": null,
+          "retired_at": null,
+          "status": "draft",
+          "trigger": "post_commit",
+          "version": 1
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/rules",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "action": "deploy",
+        "budget_ms": 5000,
+        "decided_at": null,
+        "decided_by": null,
+        "decided_by_name": null,
+        "name": "Payments to new payees",
+        "params": {
+          "max_matches": 200,
+          "pattern_id": "pat-new",
+          "sentence": {
+            "conditions": [],
+            "frequency": null,
+            "on_hit": "load",
+            "relationship": null,
+            "runs": "schedule",
+            "schedule": {
+              "every": "daily",
+              "hour": 7,
+              "weekday": null
+            },
+            "scope": "this_case",
+            "severity": "high",
+            "strength": null,
+            "subject": "Person",
+            "team": "team",
+            "team_id": "team-wing"
+          },
+          "typology": "sentence"
+        },
+        "proposed_at": "2026-11-23T08:02:00Z",
+        "proposed_by": "analyst-draft-author",
+        "proposed_by_name": null,
+        "rule_id": "rule-drafted-1",
+        "status": "draft",
+        "tested_at": null,
+        "tested_by": null,
+        "tested_days": null,
+        "trigger": "schedule",
+        "version": 1,
+        "words": null,
+        "would_raise": null
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/rules/rule-drafted-1/draft",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "id": "ds-harbour",
+          "kind": "source",
+          "lists": [],
+          "name": "Harbour payments (synthetic)",
+          "ontology": {
+            "edge_types": [
+              {
+                "aliases": [],
+                "analyst_defined": false,
+                "basis": "direct",
+                "colour": null,
+                "direct_since": null,
+                "directed": true,
+                "from": [
+                  "Person",
+                  "Account"
+                ],
+                "hidden": false,
+                "label": null,
+                "name": "PAID",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "amount",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "float",
+                    "values": null
+                  }
+                ],
+                "system": false,
+                "temporal": true,
+                "thickness": null,
+                "to": [
+                  "Organisation",
+                  "Account"
+                ]
+              }
+            ],
+            "entity_types": [
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Person",
+                "pole_class": "person",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "family_name",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  },
+                  {
+                    "indexed": false,
+                    "name": "age",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "integer",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              },
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Organisation",
+                "pole_class": "organisation",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "name",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              },
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Account",
+                "pole_class": "object",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "iban",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              }
+            ],
+            "overlay_revision": 0,
+            "packs": {},
+            "storage_aliases": {},
+            "type_packs": {},
+            "version": 1
+          },
+          "second_person": false
+        },
+        {
+          "id": "ds-harbour-two",
+          "kind": "source",
+          "lists": [],
+          "name": "Harbour payments, second extract (synthetic)",
+          "ontology": {
+            "edge_types": [
+              {
+                "aliases": [],
+                "analyst_defined": false,
+                "basis": "direct",
+                "colour": null,
+                "direct_since": null,
+                "directed": true,
+                "from": [
+                  "Person",
+                  "Account"
+                ],
+                "hidden": false,
+                "label": null,
+                "name": "PAID",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "amount",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "float",
+                    "values": null
+                  }
+                ],
+                "system": false,
+                "temporal": true,
+                "thickness": null,
+                "to": [
+                  "Organisation",
+                  "Account"
+                ]
+              }
+            ],
+            "entity_types": [
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Person",
+                "pole_class": "person",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "family_name",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  },
+                  {
+                    "indexed": false,
+                    "name": "age",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "integer",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              },
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Organisation",
+                "pole_class": "organisation",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "name",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              },
+              {
+                "channel": "core",
+                "icon": null,
+                "icon_by_value": null,
+                "identifiers": [],
+                "name": "Account",
+                "pole_class": "object",
+                "properties": [
+                  {
+                    "indexed": false,
+                    "name": "iban",
+                    "required": false,
+                    "sensitivity": null,
+                    "type": "string",
+                    "values": null
+                  }
+                ],
+                "resolution": null,
+                "shape": "circle"
+              }
+            ],
+            "overlay_revision": 0,
+            "packs": {},
+            "storage_aliases": {},
+            "type_packs": {},
+            "version": 1
+          },
+          "second_person": true
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/rules/datasets",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "display_name": "Wing team",
+          "lead": false,
+          "member_count": 2,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-wing"
+        },
+        {
+          "display_name": "Desk team",
+          "lead": false,
+          "member_count": 0,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-desk"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/alert-teams",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-drafting": "author",
+    "case-drafting-elsewhere": "author"
+  },
+  "reader": "draft-author",
+  "route": "rule-draft-routes",
+  "world": "drafting",
+  "written_by": "python -m scripts.page_goldens --write rule-draft-routes"
+}
