@@ -16,7 +16,7 @@ This file holds the document, the page test, the keyboard cases, the section mod
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path, and plants every fault in an
 in-memory copy of what it read. The files, from the repository's root: `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,06_DECISIONS}.md`,
-and under `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/test/govuk/admin-roles.test.ts`,
+and under `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/test/govuk/admin-roles.test.ts`, `apps/pages/test/govuk/admin-teams.test.ts`,
 `apps/pages/test/govuk/{keyboard,scripts-off}/admin-roles.spec.ts`, `apps/pages/server/admin/sections.ts`, and the files the rows cite
 (`apps/workspace/src/admin/sections/Roles.tsx`, `packages/schemas/admin.py`, `services/api/{app,custom_roles}.py`,
 `apps/pages/server/csrf.ts`).
@@ -43,6 +43,8 @@ PAGES = CORE / "apps" / "pages"
 SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "admin-roles.test.ts"
+#: Teams (slice AD3f2: AR13 to AR22), proved by their own page test.
+TEAMS_TEST = PAGES / "test" / "govuk" / "admin-teams.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "admin-roles.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "admin-roles.spec.ts"
 SECTIONS = PAGES / "server" / "admin" / "sections.ts"
@@ -50,8 +52,9 @@ SECTIONS = PAGES / "server" / "admin" / "sections.ts"
 SECTION = "## Scenario AR —"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AR\d+): """)
 PAGE_TEST_NAME = "admin-roles.test.ts"
-#: AR1 to AR12 (slice AD3f1); slice AD3f2's teams follow.
-EXPECTED_IDS = [f"AR{n}" for n in range(1, 13)]
+TEAMS_TEST_NAME = "admin-teams.test.ts"
+#: AR1 to AR12 (slice AD3f1), then the teams' AR13 to AR22 (slice AD3f2).
+EXPECTED_IDS = [f"AR{n}" for n in range(1, 23)]
 #: The `admin` row's ids before AR's: AP1 to AP64, then AX1 to AX15.
 BEFORE = [f"AP{n}" for n in range(1, 65)] + [f"AX{n}" for n in range(1, 16)]
 
@@ -99,7 +102,7 @@ def inputs() -> dict[str, Any]:
     return {
         "spec_08": read(SPEC_08),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
-        "page_test": read(PAGE_TEST),
+        "page_test": read(PAGE_TEST) + "\n" + read(TEAMS_TEST),
         "keyboard": read(KEYBOARD_TEST) if KEYBOARD_TEST.is_file() else "",
         "scripts_off": read(SCRIPTS_OFF_TEST) if SCRIPTS_OFF_TEST.is_file() else "",
         "sections": read(SECTIONS),
@@ -122,7 +125,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} says no behaviour or nothing of what it was read from")
         if tree != "GOV.UK":
             found.append(f"{row_id} runs on {tree!r}: Admin › Roles is the GOV.UK tree's")
-        if PAGE_TEST_NAME not in page_test:
+        if PAGE_TEST_NAME not in page_test and TEAMS_TEST_NAME not in page_test:
             found.append(f"{row_id} names no page test")
     named = set(TITLE.findall(data["page_test"]))
     found += [f"{r} names {PAGE_TEST_NAME} but no case of it is titled {r}" for r in sorted(set(rows) - named)]
@@ -173,8 +176,8 @@ def section_problems(data: dict[str, Any]) -> list[str]:
     if 'import { roles } from "./roles.js";' not in data["sections"] or not re.search(r"^  roles,$", data["sections"], re.MULTILINE):
         found.append("Roles is not listed in server/admin/sections.ts")
     for name, text in (("keyboard", data["keyboard"]), ("scripts-off", data["scripts_off"])):
-        titles = re.findall(r"""\btest\(\s*"(AR12: [^"]+)\"""", text)
-        for action in ("Copy", "New role", "Edit", "versions"):
+        titles = re.findall(r"""\btest\(\s*"(AR(?:12|22): [^"]+)\"""", text)
+        for action in ("Copy", "New role", "Edit", "versions", "Make a team", "the lead", "a cover"):
             if not any(action in t for t in titles):
                 found.append(f"the {name} spec has no AR12 case for {action}")
     return found
@@ -254,6 +257,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the admin row without AR", _admin_scenario(", ".join(BEFORE)), function_problems, "then AR's"),
     ("the admin row with AR before AX", _admin_scenario(", ".join([*BEFORE[:64], *EXPECTED_IDS, *BEFORE[64:]])), function_problems, "then AR's"),
     ("Roles not listed", _replace("sections", "  roles,\n", ""), section_problems, "not listed"),
+    ("the keyboard spec without its cover case", _replace("keyboard", "AR22: Save a cover by keyboard", "Save a cover by keyboard"), section_problems, "keyboard spec has no AR12 case for a cover"),
+    ("a teams case retitled", _replace("page_test", 'it("AR17: ', 'it("AR77: '), scenario_problems, "no case of it is titled AR17"),
     ("the keyboard spec without its versions case", _replace("keyboard", "AR12: a role's versions by keyboard", "a role's versions by keyboard"), section_problems, "keyboard spec has no AR12 case for versions"),
 ]
 
