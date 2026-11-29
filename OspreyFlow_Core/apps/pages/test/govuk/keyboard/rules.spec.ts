@@ -53,7 +53,7 @@ async function withService(run: (service: Govuk, conduit: GoldenConduit) => Prom
 }
 
 test.describe("what raises alerts with scripts", () => {
-  test("RUK1: Tab reaches each filter field, Filter and each suppressed alert's link, in the page's order", async ({ page }) => {
+  test("RUK1: Tab reaches each filter field, Filter, each rule's name and each suppressed alert's link, in the page's order", async ({ page }) => {
     await withService(async ({ base }) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/rules?case=case-rules`);
@@ -67,8 +67,12 @@ test.describe("what raises alerts with scripts", () => {
         "input: Filter by owner",
         "input: Filter by draft or live",
         "button: Filter",
+        // RM2a2: each rule's name opens its page.
+        "a: Payments just under the limit",
         "a: One alert suppressed until 30 November 2026",
         "a: One alert suppressed until 1 December 2026",
+        "a: Money moved on within the hour",
+        "a: Payments split across the team's accounts",
         "a: Back to Home",
       ]);
     });
