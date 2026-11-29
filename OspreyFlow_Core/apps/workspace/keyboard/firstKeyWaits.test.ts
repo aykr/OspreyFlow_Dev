@@ -267,15 +267,73 @@ describe("the guard is red for the shape it guards against (rule 15)", () => {
       expect(planted(aCase(`await page.goto("/x");\n${between}\nawait page.keyboard.press("Enter");`))).toEqual([1]);
   });
 
+  /** The lines flagged when `between` is all that separates a `goto` from a Tab. */
+  const after = (between: string) =>
+    planted(aCase(`await page.goto("/x");\n${between};\nawait page.keyboard.press("Tab");`));
+
   it("does not take an assertion an empty page passes for a wait", () => {
-    for (const matcher of ["toHaveCount(0)", "toBeHidden()", "not.toBeVisible()", "not.toBeAttached()"])
-      expect(
-        planted(aCase(`await page.goto("/x");\nawait expect(b).${matcher};\nawait page.keyboard.press("Tab");`)),
-      ).toEqual([1]);
-    for (const matcher of ["toHaveCount(1)", "toHaveCount(10)", "not.toEqual([])"])
-      expect(
-        planted(aCase(`await page.goto("/x");\nawait expect(b).${matcher};\nawait page.keyboard.press("Tab");`)),
-      ).toEqual([]);
+    for (const between of [
+      // The page itself, which is there as soon as `goto` returns.
+      "await expect(page).toHaveURL(/harness/)",
+      'await expect(page).toHaveTitle("Harness")',
+      'await expect(page.locator("html")).toHaveAttribute("data-brand", "govuk")',
+      'await expect(page.locator("body")).toBeAttached()',
+      'await expect(page.locator(":root")).toBeEnabled()',
+      // A locator of nothing at all.
+      "await expect(b).toHaveCount(0)",
+      "await expect(b).toHaveCount(none)",
+      "await expect(b).toHaveText([])",
+      "await expect(b).toContainText([])",
+      "await expect(b).toHaveClass([])",
+      "await expect(b).toBeHidden()",
+      "await expect(b).toBeEmpty()",
+      "await expect(b).toBeVisible({ visible: false })",
+      "await expect(b).toBeAttached({ attached: false })",
+      "await expect(b).toBeVisible({ visible })",
+      // Anything negated.
+      "await expect(b).not.toBeVisible()",
+      "await expect(b).not.toBeAttached()",
+      'await expect(b).not.toContainText("x")',
+      'await expect(b).not.toHaveText("x")',
+      "await expect(b).not.toBeFocused()",
+      "await expect(b).not.toBeChecked()",
+      'await expect.soft(b).not.toHaveValue("x")',
+      // A plain value, or a poll, which this cannot tell from one on the test's own state.
+      "await expect(1).toBe(1)",
+      "await expect(asked).not.toEqual([1])",
+      "await expect.poll(() => asked.length).toBe(0)",
+      "await expect.poll(() => state.queueFilters).toContain(\"closed\")",
+    ])
+      expect(after(between), between).toEqual([1]);
+  });
+
+  it("takes an assertion that needs its element drawn for a wait", () => {
+    for (const between of [
+      "await expect(b).toBeVisible()",
+      "await expect(b).toBeVisible({ timeout: 30_000 })",
+      "await expect(b, \"the button\").toBeVisible({ visible: true })",
+      "await expect.soft(b).toBeAttached()",
+      "await expect(b).toBeFocused()",
+      'await expect(b).toContainText("x")',
+      'await expect(b).toHaveText(["Graph", "Map"])',
+      'await expect(b).toHaveAttribute("aria-pressed", "true")',
+      "await expect(b).toHaveCount(1)",
+      "await expect(b).toHaveCount(10)",
+      'await expect(page.locator("html .drawn")).toBeVisible()',
+    ])
+      expect(after(between), between).toEqual([]);
+  });
+
+  it("names the real case when its wait is swapped for one the empty page passes", () => {
+    const spec = "workspace/keyboard/rule-standards.spec.ts";
+    const real = fromDisk(spec)!;
+    const wait = /(const button = [^\n]*\n(?:[ \t]*\/\/[^\n]*\n)*[ \t]*)await expect\(button\)\.toBeVisible\(\);/;
+    expect(real).toMatch(wait);
+    const swapped = real.replace(wait, "$1await expect(page).toHaveURL(/harness/);");
+    const { found } = scanner((path) => (path === spec ? swapped : fromDisk(path)))(spec);
+    const line = swapped.split("\n").findIndex((text) => text.startsWith('test("Show as BPMN is reached by Tab')) + 1;
+    expect(line).toBeGreaterThan(0);
+    expect(found.map((violation) => violation.line)).toEqual([line]);
   });
 
   it("follows a case into its helpers, its file's hooks and the helpers it imports", () => {
