@@ -18,6 +18,14 @@
  *  - `PUT …/{id}/egress`: the changed `AdminDataset`;
  *  - `PUT …/{id}/promotion-policy`: a composite is 409 `{"error": "composite_read_only", "detail": …}` (after the unit, so its existence
  *    is not told), then the changed `AdminDataset`.
+ *
+ * Slice AD3i taught it *Change owner…* (`change_dataset_owners_route`, ADR-145 Amendment 4 decision 6), in that route's order:
+ *  - the body as `DatasetOwners` (`extra="forbid"`: any key but `people` and `team` 422; `people` a list of strings; naming nobody 422,
+ *    `_names_someone`);
+ *  - the unit (404, as above), then no home case 409 `owner_needed` ("this dataset is not live yet: …");
+ *  - `_owners_allowed`: a team under `people_only`; under `teams_only` any person named; no directory to ask; then each account the
+ *    directory does not know as a person ("only a person may answer for a dataset, never a service account: {ids} is not one");
+ *  - then the home case's Authors are exactly the people named (sorted, each once), and the answer is `AdminDatasetAuthors` again.
  */
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
@@ -54,6 +62,12 @@ export interface DatasetWorld {
 export interface DatasetsConduitOptions {
   readers: DatasetsReader[];
   datasets: DatasetWorld[];
+  /** Admin › System's setting (`DatasetOwnersMayBe`); `people_and_teams` when left out. */
+  owner_setting?: "people_and_teams" | "people_only" | "teams_only";
+  /** The accounts the directory says are people, with their names; any other account is "not one". */
+  directory?: { id: string; name: string | null; approves?: boolean }[];
+  /** No identity provider directory to ask (`people()` answers `None`). */
+  no_directory?: boolean;
   /** `GET /v1/admin/datasets/{id}/authors` answers 500 to a known reader. */
   authors_fail?: boolean;
 }
@@ -102,7 +116,7 @@ export async function datasetsConduit(options: DatasetsConduitOptions): Promise<
       res.end(JSON.stringify(body));
     };
     const path = url.split("?")[0] ?? url;
-    const part = /^\/v1\/admin\/datasets\/([^/]+)\/(authors|egress|promotion-policy)$/.exec(path);
+    const part = /^\/v1\/admin\/datasets\/([^/]+)\/(authors|egress|promotion-policy|owners)$/.exec(path);
     const served =
       path === "/v1/me/rights" || path === "/v1/admin/datasets" ? ["GET"] : part ? (part[2] === "authors" ? ["GET"] : ["PUT"]) : undefined;
     if (!served) return send(404, { detail: "Not Found" });
@@ -131,6 +145,15 @@ export async function datasetsConduit(options: DatasetsConduitOptions): Promise<
         if (extra.length > 0) return send(422, { detail: extra.map((k) => ({ type: "extra_forbidden", loc: ["body", k] })) });
         if (!POLICY.includes(sent["promotion_policy"] as string)) return send(422, { detail: [{ type: "enum", loc: ["body", "promotion_policy"] }] });
       }
+      if (what === "owners") {
+        const extra = Object.keys(sent).filter((k) => k !== "people" && k !== "team");
+        if (extra.length > 0) return send(422, { detail: extra.map((k) => ({ type: "extra_forbidden", loc: ["body", k] })) });
+        const people = sent["people"] ?? [];
+        const team = sent["team"] ?? null;
+        if (!Array.isArray(people) || !people.every((p) => typeof p === "string")) return send(422, { detail: [{ type: "list_type", loc: ["body", "people"] }] });
+        if (team !== null && typeof team !== "string") return send(422, { detail: [{ type: "string_type", loc: ["body", "team"] }] });
+        if (people.length === 0 && team === null) return send(422, { detail: [{ type: "value_error", loc: ["body"], msg: "Value error, a dataset cannot go live without someone who answers for it" }] });
+      }
     }
     // `_admin_dataset_of_own_unit` (SE4c): before anything is read or changed, the same answer for no dataset and another unit's.
     const dataset = world.find((d) => d.id === decodeURIComponent(rawId as string));
@@ -144,6 +167,26 @@ export async function datasetsConduit(options: DatasetsConduitOptions): Promise<
         people: dataset.authors.map((a) => ({ id: a.id, name: a.name, approves: a.approves ?? false })),
         team: dataset.team ?? null,
       });
+    }
+    if (what === "owners") {
+      const owner = (detail: string): void => send(409, { error: "owner_needed", detail });
+      if (dataset.authors === undefined) return owner("this dataset is not live yet: who answers for it is asked at its first Make live");
+      const setting = options.owner_setting ?? "people_and_teams";
+      const people = (sent["people"] ?? []) as string[];
+      const team = (sent["team"] ?? null) as string | null;
+      if (team !== null && setting === "people_only") return owner("Admin › System allows people only as a dataset's owners");
+      if (team !== null) return owner(`there is no team ${team}: make a role a team in Admin › Roles`);
+      if (setting === "teams_only") return owner("Admin › System allows teams only as a dataset's owners: name a team and no people");
+      const named = [...new Set(people)].sort();
+      if (options.no_directory === true) return owner("who answers for a dataset cannot be checked: this deployment has no identity provider directory to say who is a person");
+      const directory = options.directory ?? [];
+      const notPeople = named.filter((p) => !directory.some((d) => d.id === p));
+      if (notPeople.length > 0) return owner(`only a person may answer for a dataset, never a service account: ${notPeople.join(", ")}${notPeople.length === 1 ? " is not one" : " are not"}`);
+      dataset.authors = named.map((id) => {
+        const d = directory.find((x) => x.id === id) as { id: string; name: string | null; approves?: boolean };
+        return { id, name: d.name, approves: d.approves ?? false };
+      });
+      return send(200, { dataset_id: dataset.id, has_home_case: true, people: dataset.authors.map((a) => ({ id: a.id, name: a.name, approves: a.approves ?? false })), team: null });
     }
     if (what === "egress") {
       dataset.egress = sent["egress"] as DatasetWorld["egress"];

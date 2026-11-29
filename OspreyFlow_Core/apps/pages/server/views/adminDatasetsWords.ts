@@ -8,8 +8,9 @@
  * every route on one dataset answers another unit's exactly as it answers no dataset. The page draws that refusal in words, from the
  * name and unit the list already gave: it tells nothing the list did not.
  */
+import { TEAM_WORDS } from "@ospreyflow/glass-shared";
 
-export type Egress = "none" | "contracted" | "any";
+export type Egress ="none" | "contracted" | "any";
 export type Policy = "author_promotes" | "second_person_reviews";
 export type Kind = "source" | "composite" | "drawn";
 
@@ -55,9 +56,26 @@ export const ADMIN_DATASETS_WORDS = {
   composite: "A composite holds none of its members' data, so nothing is promoted into it: each member has its own promotion policy.",
   noApprover: "No one can approve a promotion: none of its Authors holds Review promotions.",
   approvers: (names: string[]): string => `Can approve: ${names.join(", ")}.`,
-  noName: "an Author without a name",
+  noName: "an account without a name",
   fewer: (name: string): string => `Fewer than two people can approve a promotion into ${name}: one absence stops every promotion.`,
   authorsUnread: "Its Authors could not be read just now, so who can approve a promotion is not shown. Try again in a few minutes.",
+  // Who answers for it, and *Change owner…* (slice AD3i): React's words.
+  authors: "Authors",
+  authorsSays: TEAM_WORDS.authors,
+  authorsList: (name: string): string => `Authors of ${name}`,
+  canApprove: " · can approve promotions",
+  team: (team: string): string => `Team: ${team}.`,
+  notLive: "Not live yet: who answers for it is asked at its first Make live.",
+  changeOwner: (name: string): string => `Change owner of ${name}`,
+  ownersTitle: (name: string): string => `Admin: Change owner of ${name}`,
+  ownersLegend: (name: string): string => `Who answers for ${name}?`,
+  ownersLabel: (name: string): string => `New owners of ${name}: people's account ids, separated by commas`,
+  ownersNote:
+    "People only for now: teams arrive with teams themselves. A service account cannot answer for a dataset, and Admin › System says whether people, teams or both may. The change is recorded in the audit log.",
+  saveOwners: "Save owners",
+  cancel: "Cancel",
+  ownersSaved: (name: string, owners: string[]): string => `${name}'s Authors are now ${owners.join(", ")}.`,
+  ownersMissing: "Enter at least one account id",
   // Refusals and failures
   otherUnit: (name: string, unit: string): string =>
     `${name} is not one you can open here: only an administrator of ${unit}, the unit that holds it, may read its Authors or change its egress or promotion policy.`,
@@ -126,3 +144,16 @@ export function authorsOf(raw: unknown): Authors | undefined {
 }
 
 export const authorName = (p: { name: string | null }): string => p.name ?? ADMIN_DATASETS_WORDS.noName;
+
+/** The Conduit's own words as a sentence: its first letter raised, a full stop if it has none. */
+export function sentence(words: string): string {
+  const w = words.trim();
+  return `${w.charAt(0).toUpperCase()}${w.slice(1)}${/[.!?]$/.test(w) ? "" : "."}`;
+}
+
+/** React's field, read as React reads it: split at commas, each trimmed, the blanks dropped. */
+export const accountsOf = (typed: string): string[] =>
+  typed
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
