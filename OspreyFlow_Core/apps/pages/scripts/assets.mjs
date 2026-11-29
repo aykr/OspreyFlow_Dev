@@ -4,8 +4,9 @@
 //   node scripts/assets.mjs --out <folder> [--modules <folder>]
 //
 // The stylesheet is `packages/design`'s own files, bundled: `tokens.css` and `primitives.css` (which imports `scale.css`
-// and `panelType.css`), the same two the workspace imports, and the faces `packages/design/fonts.json` names for the
-// Default tree. None of their rules is copied into this folder. The GOV.UK brand's rules (`[data-brand="govuk"]`) are left
+// and `panelType.css`), the same two the workspace imports; `panelFrame.css`, the pages' panel frame (slice PL8b), which
+// the pages alone take; and the faces `packages/design/fonts.json` names for the Default tree. None of their rules is
+// copied into this folder. The GOV.UK brand's rules (`[data-brand="govuk"]`) are left
 // out of the Default tree's stylesheet, and with them the one place `tokens.css` names the GOV.UK face: that face is the
 // GOV.UK tree's, with two conditions of its own (ADR-152 Amendment 2), and the Default tree never loads or serves it. Which
 // face, and where its files are self-hosted, is read from `fonts.json` (the entries that carry a condition), never written here.
@@ -213,7 +214,7 @@ function rulesPlugin(allowedDrawing = ALLOWED_DRAWING) {
 /** The stylesheet's entry: a file that exists only in the build, importing the design files and the Default tree's faces. */
 function stylesheetEntry(extraStylesheets) {
   const faces = defaultFaces(FONT_LIST).flatMap((entry) => entry.weights.map((weight) => `${entry.source}/${weight}.css`));
-  const lines = [join(DESIGN, "tokens.css"), join(DESIGN, "primitives.css")].map((path) => `@import ${JSON.stringify(path)};`);
+  const lines = ["tokens.css", "primitives.css", "panelFrame.css"].map((name) => `@import ${JSON.stringify(join(DESIGN, name))};`);
   lines.push(...faces.map((spec) => `@import ${JSON.stringify(spec)};`));
   lines.push(...extraStylesheets.map((path) => `@import ${JSON.stringify(resolve(path))};`));
   return lines.join("\n");
