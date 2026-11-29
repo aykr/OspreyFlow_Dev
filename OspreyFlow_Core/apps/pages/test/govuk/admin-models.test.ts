@@ -20,7 +20,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { MANAGE_MODELS, USAGE_FAILURE, modelsConduit, viewBody } from "./adminModelsConduit.js";
+import { MANAGE_MODELS, USAGE_FAILURE, historyBody, modelsConduit, usageBody, viewBody } from "./adminModelsConduit.js";
 import type { ModelsConduit, ModelsConduitOptions } from "./adminModelsConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import type * as Stub from "../../server/types/glassShared.js";
@@ -107,6 +107,8 @@ describe("Admin › Models (the govuk tree)", () => {
       const res = await getAs(w, SECTION);
       expect(notFoundProblems(res, await getAs(w, NOWHERE)), JSON.stringify(answers)).toEqual([]);
       expect(res.text).not.toContain("Provider Alpha");
+      // Nothing more is asked after a refusal (`server/admin/models.ts`: "nothing more asked"; catch-up, 29 November 2026).
+      if ("usage" in answers) expect(calls(w.conduit).filter((c) => c.includes("/v1/admin/models/history") || c.includes("/v1/me/rights"))).toEqual([]);
     }
   });
 
@@ -116,6 +118,44 @@ describe("Admin › Models (the govuk tree)", () => {
     const res = await getAs(await world({ view: { ...view, engines } }), SECTION);
     expect(res.status).toBe(200);
     expect(res.text).not.toContain(PLANTED_KEY);
+    // "Nowhere" (the brief's MO4): not in the session store nor a log line either (catch-up, 29 November 2026).
+    const token = bearer();
+    const conduit = await modelsConduit({ readers: [{ token, rights: [MANAGE_MODELS] }], view: { ...view, engines } });
+    conduits.push(conduit);
+    const store = new MemorySessionStore({ clock: testClock() });
+    const logged: string[] = [];
+    const app = createApp({
+      store,
+      identityProvider: providerFor(token),
+      sessionSecret: generateSecret(48),
+      pages: PAGES,
+      tree: "govuk",
+      log: (message: string) => void logged.push(message),
+      forward: { conduitUrl: conduit.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+    });
+    const cookie = cookieFrom(await request(app).get("/session/sign-in"));
+    const drawn = await request(app).get(SECTION).set("Cookie", cookie);
+    expect(drawn.status).toBe(200);
+    expect(drawn.text).not.toContain(PLANTED_KEY);
+    expect(JSON.stringify([...(store as unknown as { entries: Map<string, unknown> }).entries])).not.toContain(PLANTED_KEY);
+    expect(logged.join("\n")).not.toContain(PLANTED_KEY);
+  });
+
+  it("MO4: the fixture itself sends no key: no field named as a key or secret, and no value shaped as one, in any body it serves", () => {
+    // The brief's MO4: "the test asserts the fixture cannot send one" (catch-up, 29 November 2026). A key-like name is any field called a
+    // key, an API key, a secret, a password or an access token; a key's state (`key_state`, `key_set_at`) and token counts are not.
+    const KEYISH = /^(?:key|api_?key|secret|client_secret|password|access_token|refresh_token)$/i;
+    const found = (value: unknown, path: string): string[] => {
+      if (Array.isArray(value)) return value.flatMap((v, i) => found(v, `${path}[${i}]`));
+      if (typeof value === "string") return /^sk-/.test(value) ? [`${path} looks like a key`] : [];
+      if (typeof value !== "object" || value === null) return [];
+      return Object.entries(value).flatMap(([k, v]) => [...(KEYISH.test(k) ? [`${path}.${k} is named as a key`] : []), ...found(v, `${path}.${k}`)]);
+    };
+    expect([...found(viewBody(), "view"), ...found(usageBody(), "usage"), ...found(historyBody(), "history")]).toEqual([]);
+    // Planted: a key added to an engine's provider, and a value shaped as one, are both found.
+    const planted = viewBody();
+    (planted["engines"] as Record<string, unknown>[])[0] = { ...(planted["engines"] as Record<string, unknown>[])[0], provider: { api_key: "x" }, note: PLANTED_KEY };
+    expect(found(planted, "view").length).toBe(2);
   });
 
   it("MO5: usage the gateway cannot give is a sentence in its place, never its words; the rest is drawn", async () => {
