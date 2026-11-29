@@ -2,7 +2,7 @@
 
 **Resumed after a restart.** The earlier session stopped part-way through GF2, when its account ran out. It had left
 uncommitted work on `away/GF2`: `govuk-frontend` 6.6.0 added to `apps/pages`' dev dependencies (with the lockfile line), a
-first `scripts/identity.mjs`, the build hook in `build.mjs`, and a hand-typed `identity-header.njk`. I kept the dependency, the
+first `apps/pages/scripts/identity.mjs`, the build hook in `build.mjs`, and a hand-typed `identity-header.njk`. I kept the dependency, the
 hook and the shape of `identity.mjs`. I rewrote the header template, because the hand-typed crown path was corrupt (for example
 `6.200,4` where the source has `6.2,0,4`). Both templates are now generated from `GovukHeader.tsx` and `GovukFooter.tsx`, with
 the paths copied unchanged. `identity-footer.njk`, which the first `identity.mjs` named, did not exist; it does now.
@@ -95,7 +95,7 @@ origin on gov.uk (FR16, FR17, FR23).
 - Lint, typecheck and `no_react_check` pass.
 - Gates:
   - UI words, design, route coverage and test-file coverage pass.
-  - Doc citations first failed: four comments cited `scripts/identity.mjs` without `apps/pages/`. They were corrected and it
+  - Doc citations first failed: four comments cited the identity script without its `apps/pages/` prefix. They were corrected and it
     now passes.
 - pytest over the standing list plus this part's files: 1276 passed.
 - Ruff found one long comment line in `render.py`. It was fixed and passes.
