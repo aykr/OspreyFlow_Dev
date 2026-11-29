@@ -6,7 +6,7 @@ import { test } from "@playwright/test";
 import { deliveryRow, editor, seedPreview, startEditorService } from "../../support/pipelineEditorConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { drawerWalk, previewWalk } from "../pipelineDrawerWalk.js";
+import { definitionWalk, drawerWalk, previewWalk } from "../pipelineDrawerWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -31,6 +31,15 @@ test.describe("a pipeline step's drawer with scripts switched off", () => {
     const s = await startEditorService(assets, seedPreview(editor(), { rows: Array.from({ length: 40 }, (_, i) => deliveryRow(i)) }));
     try {
       await previewWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("PD37: the same definition walk with scripts switched off", async ({ page }) => {
+    const s = await startEditorService(assets);
+    try {
+      await definitionWalk(page, s.base);
     } finally {
       await s.stop();
     }

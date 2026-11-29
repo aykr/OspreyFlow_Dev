@@ -55,6 +55,27 @@ export async function drawerWalk(page: Page, base: string): Promise<void> {
   await expect(page.getByRole("link", { name: "Item 1 Item Organisation" })).toBeFocused();
 }
 
+/** PD36 and PD37: Tab to Definition, Enter; Tab into the field, type, Tab to Save the definition, Enter; the banner read. */
+export async function definitionWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`);
+  await page.getByRole("link", { name: "Definition", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/&view=definition#definition$/);
+  await expect(page.locator(":target")).toBeFocused();
+  await page.keyboard.press("Tab");
+  const field = page.getByRole("textbox", { name: "The pipeline's definition" });
+  await expect(field).toBeFocused();
+  // A blank line at the end changes nothing the definition declares, so the save passes the gate.
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("\n");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Save the definition" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/&view=definition&saved=1#definition$/);
+  await expect(page.getByText("The definition is saved.")).toBeVisible();
+}
+
 /** PD25 and PD26: from a step's drawer, Enter on Preview, the rows read as a table, and Tab to Settings, which goes back. */
 export async function previewWalk(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);

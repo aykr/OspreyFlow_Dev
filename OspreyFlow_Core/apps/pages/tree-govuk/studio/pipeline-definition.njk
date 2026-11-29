@@ -1,0 +1,28 @@
+{#- A pipeline's definition on the GOV.UK tree (slice IS4d; spec/09 §1.5, item 10; Scenario PD, PD27 to PD37). Included by
+    `pipelines.njk` on `&view=definition`. The text as the Conduit wrote it: for a person who may save the pipeline, in a labelled
+    field with Save the definition (a POST with `_csrf`, `case` and `pipeline`); for anyone else, in a block of its own with the words
+    for why. A refused save keeps what was typed and says the Conduit's words in an error summary. A failed read is an alert. The
+    text is a declaration: nothing on this view runs. Every word is `server/pipelineDefinition.ts`'s. -#}
+{% set df = pv.definition %}<section class="pipeline-definition" id="definition" tabindex="-1" aria-labelledby="definition-heading">
+<h2 class="govuk-heading-m" id="definition-heading">{{ df.heading }}</h2>
+{% if df.saved %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="definition-saved-title"><div class="govuk-notification-banner__header"><h3 class="govuk-notification-banner__title" id="definition-saved-title">{{ dfw.link }}</h3></div><div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ dfw.saved }}</p></div></div>
+{% endif %}{% if df.problems.length > 0 %}<div class="govuk-error-summary" role="alert"><h3 class="govuk-error-summary__title">{{ dfw.problemTitle }}</h3><div class="govuk-error-summary__body"><p class="govuk-body">{{ dfw.notSaved }}</p><ul class="govuk-list govuk-error-summary__list">{% for problem in df.problems %}<li><a href="#definition-text">{{ problem }}</a></li>{% endfor %}</ul></div></div>
+{% endif %}<p class="govuk-body">{{ dfw.lede }}</p>
+<p class="govuk-body">{{ dfw.declaration }}</p>
+{% if df.alert %}<p class="govuk-body" role="alert">{{ df.alert }}</p>
+{% elif df.editable %}<form method="post" action="/studio/pipelines" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ caseId }}">
+<input type="hidden" name="pipeline" value="{{ pipelineId }}">
+<div class="govuk-form-group{% if df.problems.length > 0 %} govuk-form-group--error{% endif %}">
+<label class="govuk-label govuk-label--s" for="definition-text">{{ dfw.label }}</label>
+<div id="definition-hint" class="govuk-hint">{{ dfw.hint }}</div>
+<textarea class="govuk-textarea pipeline-definition__field" id="definition-text" name="text" rows="24" spellcheck="false" aria-describedby="definition-hint">
+{{ df.text }}</textarea>
+</div>
+<button type="submit" class="govuk-button" data-module="govuk-button">{{ dfw.save }}</button>
+</form>
+{% else %}<p class="govuk-body">{{ df.why }}</p>
+<pre class="pipeline-definition__text"><code>{{ df.text }}</code></pre>
+{% endif %}<p class="govuk-body"><a class="govuk-link" href="{{ backHref }}">{{ dfw.back }}</a></p>
+</section>

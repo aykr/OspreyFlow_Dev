@@ -421,7 +421,7 @@ owed for 0.7.5.
 9. **A preview of up to ten rows at every step**, as a table. *As built (PV1)*: the drawer's Preview, described below; the graph
    preview drawn with Sigma: *to be built by PV2*.
 10. **The definition**, read, and edited by form, by whoever the Conduit lets save the pipeline (`edit_pipelines`), expert steps
-    needing `write_sql_transforms` (the owner's O6). *To be built by IS4d.*
+    needing `write_sql_transforms` (the owner's O6). *As built (IS4d)*: described below.
 11. **Edit as SQL**, offered only to holders of `write_sql_transforms`: the SQL step's editor; on any other box it adds an SQL
     step reading that box; it never writes SQL for the person and never translates a guided step (point 6). With the fuzzy
     match's editor: *to be built by IS4h*.
@@ -476,6 +476,18 @@ Deploy. What it shows:
 A value the Conduit shape-masked is shown as sent and the masking said. A refusal of any kind (the right, the case, its level, a
 pipeline gone since the page read it) is one sentence, with no row, count or column; an expert step the saved pipeline does not
 hold, previewed by a reader without `write_sql_transforms`, is that refusal's words. A failure is an alert, never an empty table.
+
+**The definition** (*as built, IS4d*; Scenario PD, rows PD27 to PD37). A pipeline's page links to its **Definition**
+(`&view=definition`): the text the Conduit writes of its steps, each with its settings, and its lines (`GET …/pipeline/yaml`),
+headed "The definition of *name*, version *n*". The word is "definition", never "YAML": where the Conduit's own refusal says
+"YAML", the page says "definition". **Who may edit it** is whoever the Conduit lets save the pipeline (the owner's O6 (a)): for a
+draft whose case the person holds at the editor's level or above, the text is in a labelled field with **Save the definition**, a
+POST of the page that sends exactly `{"text": …}` with `PUT …/pipeline/yaml` and goes back to the definition with a banner. A
+viewer, and a deployed pipeline, read the text in a block of its own with the words for why. The page never refuses a save from its
+own guess of a right: the gate's refusals (a cycle, a text that is not a pipeline), an expert step changed without
+`write_sql_transforms`, and a composite case are the Conduit's, said in its words in an error summary, with what was typed kept and
+nothing saved. A composite case is known only from that refusal: no read tells the page a case is composite before a save. The text
+is a declaration, read by the Conduit and never run (rule 8); nothing on the view runs.
 
 ## 2. Stage 1 — Connect
 

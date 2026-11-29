@@ -624,6 +624,8 @@ describe("what a person may not see", () => {
       const out = await request(w.app).get(LIST);
       expect([out.status, out.headers["location"]]).toEqual([302, "/session/sign-in"]);
       w.conduit.calls.length = 0;
+      // On the GOV.UK tree a POST is the definition's save (slice IS4d, Scenario PD's PD28); one naming no pipeline is refused
+      // as a path nothing serves, and sends nothing.
       const posted = await w.post(LIST, { case: CASE_ID });
       expect(posted.status).toBe(404);
       expect(w.conduit.calls.filter((c) => c.method !== "GET")).toEqual([]);

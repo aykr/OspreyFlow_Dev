@@ -8,6 +8,7 @@
 {% if pv.kind == "pipeline" %}
 <h1>{{ pv.pipeline.name }}</h1>
 <p>{{ pv.pipeline.facts }}</p>
+<p><a href="{{ pv.definitionHref }}">{{ dfw.link }}</a></p>
 <p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
 {% set drawing = pv.pipeline.drawing %}
 {% if drawing %}
@@ -27,6 +28,7 @@
 <p>{{ pw.noSteps }}</p>
 {% endif %}
 {% include "studio/pipeline-drawer.njk" %}
+{% if pv.definition %}{% include "studio/pipeline-definition.njk" %}{% endif %}
 <p><a href="{{ listHref }}">{{ pw.allPipelines }}</a></p>
 {% else %}
 <h1>{{ pw.heading }}</h1>

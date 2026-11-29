@@ -27,6 +27,8 @@ test.describe("the Pipelines page with scripts switched off", () => {
       expect(await tabOrder(page)).toEqual([
         "a: Skip to main content",
         "button: Sign out",
+        // Since slice IS4d the pipeline links to its definition, first.
+        "a: Definition",
         "a: To change one, open the Studio in the workspace",
         "a: Step 1 Source Gate log",
         "a: Step 2 Source Officer list",

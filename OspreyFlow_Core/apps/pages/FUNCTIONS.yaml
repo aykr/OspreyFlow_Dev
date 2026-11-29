@@ -98,9 +98,9 @@ functions:
   # its route stays empty (the path is in `tree-govuk/routes.yaml`, as `/alert-queue` is).
   - id: studio-pipelines-place
     name: "Studio: Pipelines place (home, guided list, node drawer, YAML, staging step, expert SQL and fuzzy-match drawers)"
-    where: "apps/workspace/src/ingest/dag/ except the canvas and NodePreview: PipelineStudio.tsx, GuidedSteps.tsx, NodeDrawer.tsx, StagingDrawer.tsx+stagePanels.tsx+stagingSteps.ts (948), ExpertStepDrawer.tsx (414), PipelineYaml.tsx, studioMode.ts; pages apps/pages/server/pipelines.ts (the list and a pipeline's steps, read-only, both trees), apps/pages/server/views/pipelineWords.ts and tree-govuk/studio/pipeline-drawer.njk (a step's drawer, read, GOV.UK tree: IS4b)"
+    where: "apps/workspace/src/ingest/dag/ except the canvas and NodePreview: PipelineStudio.tsx, GuidedSteps.tsx, NodeDrawer.tsx, StagingDrawer.tsx+stagePanels.tsx+stagingSteps.ts (948), ExpertStepDrawer.tsx (414), PipelineYaml.tsx, studioMode.ts; pages apps/pages/server/pipelines.ts (the list and a pipeline's steps, read-only, both trees), apps/pages/server/views/pipelineWords.ts and tree-govuk/studio/pipeline-drawer.njk (a step's drawer, read, GOV.UK tree: IS4b), apps/pages/server/pipelineDefinition.ts (the definition, read and saved by form: IS4d)"
     slice: "IS4"
-    scenario: "B13, PP1, PP2, PP3, PP4, PP5, PP6, PP7, PP8, PP9, PP10, PP11, PP12, PP13, PP14, PPK1, PPO1, PPK2, PPO2, PD1, PD2, PD3, PD4, PD5, PD6, PD7, PD8, PD9, PD10, PD11, PD12, PD13, PD14"
+    scenario: "B13, PP1, PP2, PP3, PP4, PP5, PP6, PP7, PP8, PP9, PP10, PP11, PP12, PP13, PP14, PPK1, PPO1, PPK2, PPO2, PD1, PD2, PD3, PD4, PD5, PD6, PD7, PD8, PD9, PD10, PD11, PD12, PD13, PD14, PD27, PD28, PD29, PD30, PD31, PD32, PD33, PD34, PD35, PD36, PD37"
     route: ""
     status: "planned"
   # Slice PV1 set this row's build to IS4 (the editor chain's), with a step's preview as tables on the GOV.UK tree (scenario PD,

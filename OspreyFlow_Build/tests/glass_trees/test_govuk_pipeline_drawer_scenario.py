@@ -45,6 +45,7 @@ SPEC_09 = BUILD / "spec" / "09_INGEST_STUDIO.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 WORDS_FILE = PAGES / "server" / "views" / "pipelineWords.ts"
 PREVIEW_FILE = PAGES / "server" / "pipelinePreview.ts"
+DEFINITION_FILE = PAGES / "server" / "pipelineDefinition.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "pipeline-drawer.njk"
 DAG = "apps/workspace/src/ingest/dag"
 
@@ -57,6 +58,7 @@ THIS_FILE = "test_govuk_pipeline_drawer_scenario.py"
 TESTS = {
     "pipeline-drawer.test.ts": PAGES / "test" / "govuk" / "pipeline-drawer.test.ts",
     "pipeline-preview.test.ts": PAGES / "test" / "govuk" / "pipeline-preview.test.ts",
+    "pipeline-definition.test.ts": PAGES / "test" / "govuk" / "pipeline-definition.test.ts",
     "govuk/keyboard/pipeline-drawer.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "pipeline-drawer.spec.ts",
     "govuk/scripts-off/pipeline-drawer.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "pipeline-drawer.spec.ts",
     THIS_FILE: Path(__file__),
@@ -96,6 +98,18 @@ BRIEF: dict[str, tuple[str, str]] = {
     "PD24": ("a preview is not Test", "pipeline-preview.test.ts"),
     "PD25": ("the preview's keyboard walk", "govuk/keyboard/pipeline-drawer.spec.ts"),
     "PD26": ("the same with scripts off", "govuk/scripts-off/pipeline-drawer.spec.ts"),
+    # Slice IS4d: the definition.
+    "PD27": ("the definition read, captioned", "pipeline-definition.test.ts"),
+    "PD28": ("saved by one PUT of exactly the text, with a banner", "pipeline-definition.test.ts"),
+    "PD29": ("the gate's refusal, the text kept", "pipeline-definition.test.ts"),
+    "PD30": ("the expert right's refusal, the Conduit's alone", "pipeline-definition.test.ts"),
+    "PD31": ("a viewer and a deployed pipeline read only; a composite's refusal", "pipeline-definition.test.ts"),
+    "PD32": ("access control on the read and the write", "pipeline-definition.test.ts"),
+    "PD33": ("no save without the anti-forgery token", "pipeline-definition.test.ts"),
+    "PD34": ("a failed read in an alert", "pipeline-definition.test.ts"),
+    "PD35": ("definition, never YAML or recipe", "pipeline-definition.test.ts"),
+    "PD36": ("the definition's keyboard walk", "govuk/keyboard/pipeline-drawer.spec.ts"),
+    "PD37": ("the same with scripts off", "govuk/scripts-off/pipeline-drawer.spec.ts"),
 }
 #: The rows of the drawer's Preview belong to the preview's own FUNCTIONS row; the rest to the Pipelines place's.
 PREVIEW_ROW = "studio-preview"
@@ -256,7 +270,7 @@ def inputs() -> dict[str, Any]:
         "tests": {name: read(path) for name, path in TESTS.items()},
         "walk": read(WALK),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
-        "words": read(WORDS_FILE) + "\n" + read(PREVIEW_FILE),
+        "words": read(WORDS_FILE) + "\n" + read(PREVIEW_FILE) + "\n" + read(DEFINITION_FILE),
         "template": read(TEMPLATE),
     }
 
@@ -507,7 +521,7 @@ def _row(data: dict[str, Any]) -> dict[str, str]:
         (_replace("sources", f"{DAG}/StagingDrawer.tsx", "Only left rows with a match", "Only matched left rows"), "PD1 cites"),
         # PD13: an item of the owner's description left out, and one whose part is not named.
         (_replace("spec_09", None, "**The suggested mapping**", "**A mapping**"), "leaves out the owner's item 'The suggested mapping'"),
-        (_replace("spec_09", None, "*To be built by IS4d.*", "*To be built later.*"), "does not name the part IS4d"),
+        (_replace("spec_09", None, "(IS4d)", "(a later part)"), "does not name the part IS4d"),
         (lambda d: _row(d).update(scenario=_row(d)["scenario"].replace(", PD9", "")), "does not name PD9"),
         # A key's label taken from its stored name, not React's word.
         (_replace("words", None, 'leftKey: "Left key column"', 'leftKey: "left_key"'), "do not say 'Left key column'"),

@@ -44,6 +44,8 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 import { VERIFY_WORDS } from "./views/verifyWords.js";
 import { PIPELINES_PATH, PIPELINES_WORDS, isListed, pipelineHref, pipelineLinks, readPipeline, readRegistry } from "./views/pipelinesWords.js";
 import type { DrawnPipeline, DrawnStep, PipelineLink } from "./views/pipelinesWords.js";
+import { DEFINITION_WORDS, definitionOf, saveDefinition } from "./pipelineDefinition.js";
+import type { DefinitionView } from "./pipelineDefinition.js";
 import { PREVIEW_WORDS, previewOf } from "./pipelinePreview.js";
 import type { PreviewView } from "./pipelinePreview.js";
 import { DRAWER_WORDS, KEY_LABELS, chosenOf, drawerOf, isWholePipeline, madeThings } from "./views/pipelineWords.js";
@@ -66,7 +68,14 @@ type Outcome =
 /** The pipeline an address asks for: `null` when it asks for none; no `id` when what it gives is not one plain name. */
 type Asked = { id: string | undefined } | null;
 
-const askedOf = (req: Request): Asked => (req.query["pipeline"] === undefined ? null : { id: identifier(req.query["pipeline"]) });
+const askedOf = (req: Request): Asked => askedIn(req.query);
+const askedIn = (q: Record<string, unknown>): Asked => (q["pipeline"] === undefined ? null : { id: identifier(q["pipeline"]) });
+
+/** What a POST of the GOV.UK tree's page asks (slice IS4d): its form's case and pipeline, on the definition's view. */
+function postedQuery(req: Request): Record<string, unknown> {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  return { case: body["case"], pipeline: body["pipeline"], view: "definition" };
+}
 
 interface Answer {
   /** 0 for a Conduit that could not be reached. */
@@ -201,6 +210,13 @@ interface GovukPipeline {
   previewAsked: boolean;
   /** The chosen step's preview, when asked for and the drawer is drawn (slice PV1). */
   preview: PreviewView | null;
+  /** The pipeline's definition, on `&view=definition` (slice IS4d). */
+  definition: DefinitionView | null;
+  /** The address of the definition's view. */
+  definitionHref: string;
+  /** The pipeline's id and its page, for the definition's form and its way back. */
+  pipelineId: string;
+  backHref: string;
 }
 
 type GovukView =
@@ -220,9 +236,12 @@ function draw(res: Response, status: number, view: GovukView, caseId: string | n
     pw: PIPELINES_WORDS,
     dw: DRAWER_WORDS,
     prw: PREVIEW_WORDS,
+    dfw: DEFINITION_WORDS,
     vw: VERIFY_WORDS,
     kl: KEY_LABELS,
     caseId,
+    pipelineId: view.kind === "pipeline" ? view.pipelineId : null,
+    backHref: view.kind === "pipeline" ? view.backHref : null,
     listHref: caseId === null ? null : pipelineHref(caseId),
     workspaceHref: caseId === null ? null : workspaceStudioHref(caseId),
     pagePath: PIPELINES_PATH,
@@ -248,11 +267,14 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
     res.status(503).render("error", { ...PIPELINES_WORDS.unavailable });
     return;
   }
-  const wanted: unknown = req.query["case"];
+  // A POST is the definition's save (slice IS4d): its case and pipeline are its form's, and it always names both.
+  const posted = req.method === "POST";
+  const q: Record<string, unknown> = posted ? postedQuery(req) : req.query;
+  const wanted: unknown = q["case"];
   const caseId = wanted === undefined || wanted === "" ? null : identifier(wanted);
-  const asked = askedOf(req);
+  const asked = askedIn(q);
   // A case that is not one plain name, or a pipeline with no case, is no page here: nothing is asked.
-  if (caseId === undefined || (caseId === null && asked !== null)) return notFound(res);
+  if (caseId === undefined || (caseId === null && asked !== null) || (posted && asked === null)) return notFound(res);
   let conduit: Conduit;
   try {
     conduit = await conduitFor(settings.forward, auth, settings.log);
@@ -291,7 +313,7 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
   if (outcome.kind === "refused") return notFound(res);
   if (outcome.kind === "ended") return draw(res, 401, { kind: "message", words: PIPELINES_WORDS.ended }, caseId);
   // A drawer asked for (slice IS4b) says a pipeline that could not be read in an alert.
-  const chosen = asked === null ? null : chosenOf(req.query);
+  const chosen = asked === null ? null : chosenOf(q);
   if (outcome.kind === "unreadable") {
     const words = asked === null ? PIPELINES_WORDS.listUnreadable : PIPELINES_WORDS.oneUnreadable;
     return draw(res, 502, chosen === null ? { kind: "message", words } : { kind: "message", words, alert: true }, caseId);
@@ -300,8 +322,28 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
   // A drawer asked for reads the pipeline as a whole: an answer missing a field a pipeline must have is said, never drawn (rule 2).
   if (chosen !== null && !isWholePipeline(outcome.body)) return draw(res, 502, { kind: "message", words: DRAWER_WORDS.unreadable, alert: true }, caseId);
   const pipelineId = (asked as { id: string }).id;
-  const where = { caseId, pipelineId, datasetName, loadRulesPath: pagePathOf(req, "studio-checks"), preview: req.query["view"] === "preview" };
+  const where = { caseId, pipelineId, datasetName, loadRulesPath: pagePathOf(req, "studio-checks"), preview: q["view"] === "preview" };
   const view = govukPipeline(outcome, chosen, where);
+  // The definition (slice IS4d): read, or saved and then read again; a refused save keeps what was typed.
+  if (q["view"] === "definition" && chosen === null) {
+    const recipe = outcome.body as Record<string, unknown>;
+    const at = {
+      caseId,
+      pipelineId,
+      name: outcome.pipeline.name,
+      version: String(recipe["version"] ?? ""),
+      level: cases.find((c) => c.id === caseId)?.level,
+      status: recipe["status"],
+    };
+    if (posted) {
+      const text = typeof (req.body as Record<string, unknown>)["text"] === "string" ? ((req.body as Record<string, unknown>)["text"] as string) : "";
+      const problems = await saveDefinition(conduit, { caseId, pipelineId }, text);
+      if (problems === null) return void res.redirect(303, `${pipelineHref(caseId, pipelineId)}&view=definition&saved=1#definition`);
+      view.definition = await definitionOf(conduit, at, { saved: false, typed: text, problems });
+      return draw(res, 422, view, caseId);
+    }
+    view.definition = await definitionOf(conduit, at, { saved: q["saved"] === "1" });
+  }
   // The drawer's Preview (slice PV1): asked of the Conduit only once the drawer is drawn, so only for a step, item or link it holds.
   if (where.preview && view.drawer !== null && chosen) view.preview = await previewOf(conduit, { caseId, pipelineId }, outcome.body as Record<string, unknown>, chosen);
   draw(res, 200, view, caseId);
@@ -321,7 +363,7 @@ function govukPipeline(
     current: chosen?.at === "step" && chosen.id === step.id,
   }));
   const made = madeThings(outcome.body, here, chosen ?? null);
-  const view: GovukPipeline = { kind: "pipeline", pipeline: outcome.pipeline, steps, made, drawer: null, notice: null, previewAsked: at.preview, preview: null };
+  const view: GovukPipeline = { kind: "pipeline", pipeline: outcome.pipeline, steps, made, drawer: null, notice: null, previewAsked: at.preview, preview: null, definition: null, definitionHref: `${here}&view=definition#definition`, pipelineId: at.pipelineId, backHref: here };
   if (chosen === null) return view;
   const stepAnchor = (id: string): string => `step-${steps.find((s) => s.id === id)?.number ?? ""}`;
   const drawer =
@@ -338,4 +380,5 @@ function govukPipeline(
   return drawer === null ? { ...view, notice: DRAWER_WORDS.notInPipeline } : { ...view, drawer };
 }
 
-export const studioPipelinesGovuk: PageModule = { ...PAGE, trees: ["govuk"], place: { area: "studio", id: "pipelines" }, handler: govukPipelinesGet };
+// The GOV.UK tree's page takes the definition's save by POST too (slice IS4d); the Default tree's stays GET alone.
+export const studioPipelinesGovuk: PageModule = { ...PAGE, methods: ["GET", "POST"], trees: ["govuk"], place: { area: "studio", id: "pipelines" }, handler: govukPipelinesGet };

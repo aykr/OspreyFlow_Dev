@@ -115,7 +115,7 @@ describe("a pipeline's definition on the GOV.UK tree (Scenario PD, IS4d)", () =>
     const w = await make();
     const page = await w.get(DEFINITION);
     expect(textareaOf(page.text)).toBe(definitionOf(ORDERS_GRAPH));
-    expect(sectionOf(page.text)).toContain('<label class="govuk-label govuk-label--s" for="definition-text">The pipeline\'s definition</label>');
+    expect(sectionOf(page.text)).toContain('<label class="govuk-label govuk-label--s" for="definition-text">The pipeline&#39;s definition</label>');
     expect(sectionOf(page.text)).toContain('<button type="submit" class="govuk-button" data-module="govuk-button">Save the definition</button>');
     const res = await w.post("/studio/pipelines", { ...SAVE, text: EDITED });
     expect([res.status, res.headers["location"]]).toEqual([303, `${DEFINITION}&saved=1#definition`]);
