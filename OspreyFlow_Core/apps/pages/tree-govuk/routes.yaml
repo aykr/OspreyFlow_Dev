@@ -29,3 +29,7 @@ routes:
   - /studio/runs/drawn-merge
   - /studio/runs/external
   - /studio/verify
+  - /cases/views
+  - /cases/graph
+  - /cases/graph/batch
+  - /cases/graph/add
