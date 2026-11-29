@@ -354,3 +354,6 @@ export * from "./canvas/valueIcons";
 export * from "./color/nodeVisual";
 export * from "./ontology/schema";
 export * from "./perf/fixture";
+// The Matrix's rows and the default label (slice GG2d, moved from the workspace: I11).
+export * from "./canvas/defaultLabel";
+export * from "./matrix/matrixRows";

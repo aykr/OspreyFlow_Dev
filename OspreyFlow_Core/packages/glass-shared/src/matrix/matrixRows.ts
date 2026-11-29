@@ -2,14 +2,20 @@
 // screen-reader-navigable rendering of the same data") and §2 rule 1 ("Graph, Map and Matrix are
 // three renderings of the same graphology instance").
 //
-// Read from the working set's own graph and nothing else: no request, no count from the server.
+// Read from the graph it is given and nothing else: no request, no count from the server.
 // What the reader may not see never reaches that graph (rule 3, in the adapter), so it cannot reach
 // a row either, and the Glass learns no number about it (rule 7). A node the cross-filter dims stays
 // a row, marked as dimmed, as it stays on the canvas (§2 rule 2).
-import type { ProvenanceState } from "../../../../packages/schemas/generated/Node";
-import { nodeLabel } from "../canvas/nodeAttributes";
-import { linkTypeName, type NamedType } from "@ospreyflow/glass-shared";
-import type { WorkingSetGraph } from "@ospreyflow/glass-shared";
+//
+// Moved here from `apps/workspace/src/matrix/` (slice GG2d, I11; behaviour unchanged) so the workspace's Matrix and the saved view
+// page's are one set of rows, never two that can disagree. What a node is called is a parameter (`label`): the workspace names it as
+// its canvas does (`canvas/nodeAttributes.ts`'s `nodeLabel`, with the browser's own label choice), the page by `namedLabel` or its type.
+import Graph from "graphology";
+
+import type { Edge, Node } from "../../../schemas/generated";
+import type { ProvenanceState } from "../../../schemas/generated/Node";
+import { linkTypeName, type NamedType } from "../canvas/linkLabel";
+import type { WorkingSetGraph } from "../workingset/store";
 
 /** How many rows a page of the Matrix shows. A longer view is paged, and says which rows are shown
  * (rule 2: never a silent cut). Small enough that a page draws well inside §5's budget at 50k. */
@@ -54,12 +60,19 @@ export interface LinkValues {
 
 const NONE: ReadonlySet<string> = new Set();
 
-export function entityRows(graph: WorkingSetGraph, dimmed: ReadonlySet<string> = NONE): EntityRow[] {
+/** What a row calls a node. */
+export type NodeLabel = (node: Node) => string;
+
+export function entityRows(
+  graph: WorkingSetGraph,
+  label: (node: Node) => string,
+  dimmed: ReadonlySet<string> = NONE,
+): EntityRow[] {
   return graph.mapNodes((id, attributes) => {
     const node = attributes.data;
     return {
       id,
-      name: nodeLabel(node),
+      name: label(node),
       type: node.type,
       marking: node.handling?.classification ?? null,
       provenance: node.provenance.state,
@@ -72,6 +85,7 @@ export function entityRows(graph: WorkingSetGraph, dimmed: ReadonlySet<string> =
 export function linkRows(
   graph: WorkingSetGraph,
   edgeTypes: readonly NamedType[],
+  label: NodeLabel,
   dimmed: ReadonlySet<string> = NONE,
   values: LinkValues = {},
 ): LinkRow[] {
@@ -80,7 +94,7 @@ export function linkRows(
   const nameOf = (id: string): string => {
     let name = names.get(id);
     if (name === undefined) {
-      name = nodeLabel(graph.getNodeAttribute(id, "data"));
+      name = label(graph.getNodeAttribute(id, "data"));
       names.set(id, name);
     }
     return name;
@@ -180,4 +194,16 @@ export function pageContaining<R extends { id: string }>(
 ): number | null {
   const index = rows.findIndex((row) => row.id === id);
   return index < 0 ? null : Math.floor(index / size);
+}
+
+/** A graph of `nodes` and `edges` shaped as the working set's (`{ data }` on each), for rows over an answer that is not the working set:
+ * the saved view page's (slice GG2d). Only the links whose two ends are among `nodes` are added. */
+export function matrixGraph(nodes: readonly Node[], edges: readonly Edge[]): WorkingSetGraph {
+  const graph: WorkingSetGraph = new Graph({ multi: true, type: "mixed" });
+  for (const node of nodes) if (!graph.hasNode(node.id)) graph.addNode(node.id, { data: node });
+  for (const edge of edges) {
+    if (graph.hasEdge(edge.id) || !graph.hasNode(edge.source) || !graph.hasNode(edge.target)) continue;
+    graph.addEdgeWithKey(edge.id, edge.source, edge.target, { data: edge });
+  }
+  return graph;
 }
