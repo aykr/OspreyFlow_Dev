@@ -152,3 +152,65 @@ export async function canvasDotsScriptsOffWalk(page: Page, base: string): Promis
   await page.keyboard.press("Enter");
   await expect(page.locator("#editor").getByRole("status")).toHaveText("Depot names read Open orders; it now reads Suppliers.");
 }
+
+/** Tab forward until a palette item with these words has the focus. */
+async function tabToItem(page: Page, words: string): Promise<void> {
+  for (let i = 0; i < 200; i += 1) {
+    await page.keyboard.press("Tab");
+    const at = await page.evaluate(() => ({ add: document.activeElement?.getAttribute("data-add") ?? null, text: document.activeElement?.textContent?.trim() ?? "" }));
+    if (at.add !== null && at.text === words) return;
+  }
+  throw new Error(`no palette item ${words}`);
+}
+
+/**
+ * Items and links on the canvas by keyboard alone (slice IS4g2c; scenario PC43; `CLAUDE.md` rule 13): Organisation added from
+ * the palette, its drawer open; its choice set and applied; then a link drawn from it to the Depot by their link dots, the one
+ * type the domain model allows between them taken, said.
+ */
+export async function canvasTargetsWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}${EDIT_PATH}`);
+  await tabToItem(page, "Organisation");
+  await page.keyboard.press("Enter");
+  const drawer = page.getByRole("complementary", { name: /^Settings of / });
+  await expect(drawer).toBeVisible();
+  const ref = ((await drawer.getAttribute("aria-label")) ?? "").replace(/^Settings of /, "");
+  expect(await focusedKey(page)).toBe("item:3");
+  // Its choice, by keyboard: the radio focused and Space, then Apply.
+  await drawer.getByLabel("Create", { exact: true }).focus();
+  await page.keyboard.press("Space");
+  await drawer.getByRole("button", { name: "Apply", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("figure.pipeline-canvas a[data-key='item:3']")).not.toHaveClass(/pipeline-canvas__box--unchosen/);
+  // A link drawn by the two link dots.
+  await tabTo(page, `Link dot of ${ref}`);
+  await page.keyboard.press("Enter");
+  await tabTo(page, "Link dot of depot");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#editor").getByRole("status")).toHaveText(`Added the link SUPPLIES from ${ref} to depot.`);
+}
+
+/** Items and links with scripts off (scenario PC44): no palette and no dots; the editor's own forms add the item and the link. */
+export async function canvasTargetsScriptsOffWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}${EDIT_PATH}`);
+  expect(await page.locator(".pipeline-palette").count()).toBe(0);
+  expect(await page.locator("figure.pipeline-canvas [data-dot]").count()).toBe(0);
+  await page.getByLabel("What to add").selectOption("item:Organisation");
+  await page.getByRole("button", { name: "Add", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("complementary", { name: /^Settings of / })).toBeVisible();
+  await expect(page.locator("#editor").getByRole("status")).toHaveText("Added an Organisation.");
+  await page.getByLabel("What to add").selectOption("link");
+  await page.getByLabel("From item", { exact: true }).selectOption("org");
+  await page.getByLabel("To item", { exact: true }).selectOption("depot");
+  await page.getByRole("button", { name: "Add", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const link = page.getByRole("complementary", { name: "A link between two items" });
+  await link.getByLabel("SUPPLIES", { exact: true }).focus();
+  await page.keyboard.press("Space");
+  await link.getByRole("button", { name: "Add the link", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#editor").getByRole("status")).toHaveText("Added the link SUPPLIES from org to depot.");
+}

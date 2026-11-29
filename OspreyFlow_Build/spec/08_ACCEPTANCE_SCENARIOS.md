@@ -1074,7 +1074,7 @@ scripts-off case of the GOV.UK tree's folder. Synthetic: a dataset "Supplier del
 | PE66 | The same with scripts switched off. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `govuk/scripts-off/pipeline-editing.spec.ts` | GOV.UK |
 | PE67 | The Conduit refuses a pipeline that writes nothing (a template with no item and no link, or none at all) at Test and at Deploy, 422 `pipeline_writes_nothing` in words, and Test refuses before it marks the draft verified (ADR-152 X10; the owner's O3 (a)). | `spec/06_DECISIONS.md` "A pipeline that writes nothing" | `test_pipeline_writes_nothing.py` | GOV.UK |
 
-## Scenario PC — The pipeline canvas drawn by the server, on the GOV.UK tree (slices IS4g1, IS4g2a and IS4g2b; IS4g2c adds its rows in place)
+## Scenario PC — The pipeline canvas drawn by the server, on the GOV.UK tree (slices IS4g1, IS4g2a, IS4g2b and IS4g2c)
 
 **Status: written first, 29 November 2026** (ADR-152 decision 12; ADR-140 Amendment 23 points 1, 2 and 9). On a pipeline's GOV.UK
 page the pipeline is drawn by the server as plain SVG, left to right, as the owner drew it: its sources and transformations, its
@@ -1119,6 +1119,16 @@ scripts-off case of the GOV.UK tree's folder.
 | PC32 | Access control (rule 4): a line forged to a box of another pipeline is the form's refusal, and nothing changes. | `spec/06_DECISIONS.md` "A drawn gesture submits the same form, so the" | `pipeline-canvas-edit.test.ts` | GOV.UK |
 | PC33 | By keyboard alone, in a browser: every dot is reached by Tab; a line is joined by pressing one dot then the other, and removed with *L* and Delete, each outcome said. | `spec/02_GLASS_FRONTEND.md` "Every canvas action reachable by keyboard." | `govuk/keyboard/pipeline-canvas.spec.ts` | GOV.UK |
 | PC34 | With scripts off there are no dots, and *Join two boxes* still joins two boxes. | `apps/pages/PARITY_EXCEPTIONS.yaml` "scripts-off-drawn-canvas" | `govuk/scripts-off/pipeline-canvas.spec.ts` | GOV.UK |
+| PC35 | Organisation dragged from the palette onto the items' column submits the *Domain model* form with its type; the new item comes back with its drawer open and "Choose" drawn on it, its choice not made. | `spec/06_DECISIONS.md` "with none chosen for the person" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC36 | *Save the pipeline* while an item has no choice is refused in words naming the item, and nothing is sent. | `spec/06_DECISIONS.md` "with none chosen for the person" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC37 | A link drawn from Delivery's link dot to Organisation's, with one link type allowed between them, submits the link form with that type. | `spec/06_DECISIONS.md` "an item is a template entity, a link a template edge, joined from its two items" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC38 | With two link types allowed, the link form opens with From and To set and the type for the person to choose; none is taken for them. | `spec/06_DECISIONS.md` "with none chosen for the person" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC39 | With no link type allowed, React's sentence is said and nothing is sent. | `apps/workspace/src/ingest/map/MapScreen.tsx` "No ontology edge type connects these two entity types." | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC40 | The first item added to a pipeline that writes nothing takes the drawn finish warning away, and the status region says it now finishes in an item. | `spec/06_DECISIONS.md` "A pipeline must finish in at least one item or link of the domain model" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC41 | Access control (rule 4): an item of a type forged that the domain model does not offer is the form's refusal, and nothing is added. | `spec/06_DECISIONS.md` "A drawn gesture submits the same form, so the" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC42 | The canvas's row has a route of its own, `/studio/pipelines/canvas`, which opens the pipeline's editor and reads nothing itself; no two rows share a route. | `scripts/tree_parity.py` "one route belongs to one function" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC43 | By keyboard alone, in a browser: an item added from the palette and its choice set, and a link drawn between two items by their link dots. | `spec/02_GLASS_FRONTEND.md` "Every canvas action reachable by keyboard." | `govuk/keyboard/pipeline-canvas.spec.ts` | GOV.UK |
+| PC44 | With scripts off there is no palette and no dot, and the editor's own forms add the item and the link. | `apps/pages/PARITY_EXCEPTIONS.yaml` "scripts-off-drawn-canvas" | `govuk/scripts-off/pipeline-canvas.spec.ts` | GOV.UK |
 
 ## Scenario MS — The Studio's Model step as a server-rendered page, with the expected version on the draft's save and discard (slice IS2a, Default tree)
 

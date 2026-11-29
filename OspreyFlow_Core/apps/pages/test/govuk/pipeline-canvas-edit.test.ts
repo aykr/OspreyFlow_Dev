@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * Editing on the pipeline canvas, parts 1 and 2, on the GOV.UK tree (slices IS4g2a and IS4g2b, its dots and lines; ADR-140 Amendment 23 points 1 and 9;
+ * Editing on the pipeline canvas, parts 1 and 2, on the GOV.UK tree (slices IS4g2a, IS4g2b (its dots and lines) and IS4g2c (items and links); ADR-140 Amendment 23 points 1 and 9;
  * `spec/09_INGEST_STUDIO.md` §1.5, items 1 and 2; Scenario PC, rows PC14 to PC21 and PC24).
  *
  * In the editor (`&view=edit`) the canvas draws the working copy, and `modules/pipeline-canvas.ts` adds a palette beside it and
@@ -29,6 +29,14 @@
  *  - the wrong line removed                                                                                          -> PC30
  *  - an unlabelled dot, or a source with an input                                                                    -> PC31
  *  - a forged line taken                                                                                             -> PC32
+ *  - an item's choice made for the person                                                                           -> PC35
+ *  - a save sent with an item that has no choice                                                                     -> PC36
+ *  - the link form not sent with the one type allowed                                                                -> PC37
+ *  - the first of two types taken, as React does                                                                     -> PC38
+ *  - a link sent where no type fits                                                                                  -> PC39
+ *  - the finish warning left drawn, or the change not said                                                           -> PC40
+ *  - a forged type added                                                                                             -> PC41
+ *  - the canvas's route reading anything, or sending anywhere but the editor                                         -> PC42
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,7 +44,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CASE_ID, PIPELINE_ID, editor, editorCase, editorConduit } from "../support/pipelineEditorConduit.js";
+import { CASE_ID, PIPELINE_ID, TEMPLATE, editor, editorCase, editorConduit, supplierOrders } from "../support/pipelineEditorConduit.js";
 import { ALL_RIGHTS, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
@@ -513,5 +521,141 @@ describe("editing on the pipeline canvas: boxes joined by their dots (Scenario P
     expect(after.status).toBe(422);
     expect(alertOf(after.text)).toContain("That box is not in this pipeline.");
     expect(workingOf(after.text)).toEqual(workingOf(page));
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ items and links (slice IS4g2c)
+
+type Template = { entities: { ref: string; type: string; on_match?: string | null }[]; edges: { type: string; from: string; to: string }[] };
+const templateOf = (html: string): Template => JSON.parse(decode(/<input type="hidden" name="template" value="([^"]*)">/.exec(html)?.[1] ?? "null")) as Template;
+const DELIVERY = { ref: "delivery", pole_class: "Event", type: "Delivery", match_on: null, on_match: "create", properties: {} };
+/** "Supplier orders" with a Delivery item beside the Organisation and the Depot. */
+const withDelivery = (): Person =>
+  editor({
+    pipelines: [
+      supplierOrders({ row_template: { entities: [...(TEMPLATE.entities as unknown[]), DELIVERY], edges: TEMPLATE.edges } }),
+    ],
+  });
+const linkDot = (key: string): Element => {
+  const found = document.querySelector(`figure.pipeline-canvas [data-dot="link"][data-box="${key}"]`);
+  if (found === null) throw new Error(`no link dot on ${key}`);
+  return found;
+};
+const putsOf = (w: World): unknown[] => w.conduit.calls.filter((c) => c.method === "PUT");
+
+describe("editing on the pipeline canvas: items dropped and links drawn (Scenario PC)", { timeout: 30_000 }, () => {
+  it("PC35: Organisation dragged onto the items' column submits the Domain model form; the new item's drawer is open and Choose is drawn on it", async () => {
+    const w = await make();
+    const page = (await w.get(EDIT)).text;
+    await load(page);
+    drag(item("Organisation"), box("item:2"));
+    expect(own).toEqual([]);
+    expect(last()).toEqual(addFormSends({ add: "item:Organisation", reads: "" }));
+    const after = await post(w, last());
+    expect(after.status).toBe(200);
+    const added = templateOf(after.text).entities.filter((e) => !templateOf(page).entities.some((x) => x.ref === e.ref));
+    expect(added).toHaveLength(1);
+    const ref = (added[0] as { ref: string }).ref;
+    // No choice is made for the person.
+    expect(added[0]?.on_match ?? null).toBeNull();
+    expect(after.text).toContain(`aria-label="Settings of ${ref}"`);
+    const drawn = new RegExp(`<a class="([^"]*)"[^>]*data-key="item:3"[^>]*>\\s*<title>([^<]*)</title>`).exec(after.text);
+    expect(drawn?.[1]).toContain("pipeline-canvas__box--unchosen");
+    expect(decode(drawn?.[2] ?? "")).toContain("Choose: use it, or create; use it only; create");
+    expect(textOf(after.text)).toContain("Choose its match");
+  });
+
+  it("PC36: Save while an item has no choice is refused in words naming the item, and nothing is sent", async () => {
+    const w = await make();
+    await load((await w.get(EDIT)).text);
+    item("Organisation").click();
+    const added = await post(w, last());
+    const ref = templateOf(added.text).entities.at(-1)?.ref ?? "";
+    await load(added.text);
+    const save = document.querySelector<HTMLButtonElement>("button[name='action'][value='save']") as HTMLButtonElement;
+    save.form?.requestSubmit(save);
+    const before = putsOf(w).length;
+    const after = await post(w, last());
+    expect(after.status).toBe(422);
+    expect(alertOf(after.text)).toContain(`Choose what happens when a record matches ${ref} before saving: use it, or create; use it only; or create.`);
+    expect(putsOf(w).length).toBe(before);
+  });
+
+  it("PC37: a link drawn from Delivery to Organisation, one type allowed, submits the link form with it", async () => {
+    const w = await make(withDelivery());
+    await load((await w.get(EDIT)).text);
+    press(linkDot("item:3"));
+    expect(canvasSaid()).toBe("Link dot of delivery chosen: now choose another item's link dot, or press Escape.");
+    press(linkDot("item:1"));
+    expect(own).toEqual([]);
+    expect(last()).toMatchObject({ action: "addlink", link_from: "delivery", link_to: "org", link_type: "SUPPLIED_BY" });
+    const after = await post(w, last());
+    expect(after.status).toBe(200);
+    expect(templateOf(after.text).edges).toContainEqual(expect.objectContaining({ type: "SUPPLIED_BY", from: "delivery", to: "org" }));
+  });
+
+  it("PC38: two types allowed: the link form opens with From and To set, and the type is the person's to choose", async () => {
+    const w = await make(withDelivery());
+    await load((await w.get(EDIT)).text);
+    press(linkDot("item:3"));
+    press(linkDot("item:2"));
+    expect(last()).toMatchObject({ action: "add", add: "link", link_from: "delivery", link_to: "depot" });
+    expect(last()).not.toHaveProperty("link_type");
+    const after = await post(w, last());
+    expect(after.status).toBe(200);
+    const radios = [...after.text.matchAll(/<input class="govuk-radios__input" id="f-link_type-[^"]*" name="link_type" type="radio" value="([^"]*)"([^>]*)>/g)];
+    expect(radios.map((r) => r[1]).sort()).toEqual(["COLLECTED_FROM", "DELIVERED_TO"]);
+    expect(radios.some((r) => (r[2] ?? "").includes("checked"))).toBe(false);
+    expect(templateOf(after.text).edges).toHaveLength(1);
+  });
+
+  it("PC39: no type allowed: React's sentence, and nothing sent", async () => {
+    const w = await make(withDelivery());
+    await load((await w.get(EDIT)).text);
+    press(linkDot("item:2"));
+    press(linkDot("item:1"));
+    expect(sent).toEqual([]);
+    expect(canvasSaid()).toBe("No ontology edge type connects these two entity types.");
+  });
+
+  it("PC40: the first item added to a pipeline that writes nothing takes the drawn warning away, and says it now finishes in an item", async () => {
+    const w = await make(editor({ pipelines: [supplierOrders({ row_template: { entities: [], edges: [] } })] }));
+    const page = (await w.get(EDIT)).text;
+    expect(page).toContain('class="pipeline-canvas__warning"');
+    await load(page);
+    item("Organisation").click();
+    const after = await post(w, last());
+    expect(after.status).toBe(200);
+    expect(after.text).not.toContain('class="pipeline-canvas__warning"');
+    expect(statusOf(after.text)).toBe("Added an Organisation. This pipeline now finishes in an item, so once it is saved it may be tested.");
+  });
+
+  it("PC41: an item of a type the domain model does not offer, forged, is the form's refusal, and nothing is added", async () => {
+    const w = await make();
+    const page = (await w.get(EDIT)).text;
+    await load(page);
+    item("Organisation").click();
+    const after = await post(w, { ...last(), add: "item:Another_datasets_draft_type" });
+    expect(after.status).toBe(422);
+    expect(alertOf(after.text)).toContain("That type is not one the domain model offers.");
+    expect(templateOf(after.text)).toEqual(templateOf(page));
+  });
+
+  it("PC42: the canvas's own route opens the pipeline's editor and reads nothing itself", async () => {
+    const w = await make();
+    const before = w.conduit.calls.length;
+    const res = await w.get(`/studio/pipelines/canvas?case=${CASE_ID}&pipeline=${PIPELINE_ID}`);
+    expect(res.status).toBe(303);
+    expect(res.headers["location"]).toBe(`/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+    expect(w.conduit.calls.length).toBe(before);
+    // An address that names no pipeline, or one that is not a plain name, goes to the Pipelines page, never elsewhere.
+    expect((await w.get(`/studio/pipelines/canvas?case=${CASE_ID}`)).headers["location"]).toBe(`/studio/pipelines?case=${CASE_ID}`);
+    expect((await w.get("/studio/pipelines/canvas?case=..%2F..&pipeline=https%3A%2F%2Felsewhere.example")).headers["location"]).toBe("/studio/pipelines");
+    // A viewer is sent on too, and the editor says why it is not drawn for them (the editor's own check).
+    const viewer = await make(editor({ cases: [editorCase({ level: "viewer" })] }));
+    const sentOn = (await viewer.get(`/studio/pipelines/canvas?case=${CASE_ID}&pipeline=${PIPELINE_ID}`)).headers["location"] as string;
+    const page = await viewer.get(sentOn.replace(/#.*$/, ""));
+    expect(page.text).not.toContain("data-editing");
+    expect(page.text).not.toContain(MODULE_FILE);
   });
 });

@@ -6,7 +6,7 @@ import { test } from "@playwright/test";
 import { startEditorService } from "../../support/pipelineEditorConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { canvasDotsScriptsOffWalk, canvasEditScriptsOffWalk, canvasWalk } from "../pipelineCanvasWalk.js";
+import { canvasTargetsScriptsOffWalk, canvasDotsScriptsOffWalk, canvasEditScriptsOffWalk, canvasWalk } from "../pipelineCanvasWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -38,6 +38,14 @@ test.describe("the pipeline canvas, with scripts switched off", () => {
     const s = await startEditorService(assets);
     try {
       await canvasDotsScriptsOffWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+  test("PC44: in the editor with scripts off there is no palette and no dot, and the editor's own forms add the item and the link", async ({ page }) => {
+    const s = await startEditorService(assets);
+    try {
+      await canvasTargetsScriptsOffWalk(page, s.base);
     } finally {
       await s.stop();
     }
