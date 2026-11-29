@@ -39,14 +39,18 @@ from services.api.sites import (
     ControlPointRecord,
     Site,
     SiteNotFoundError,
+    SiteStore,
 )
 from services.ingest.recipe_loader import load_recipe
 
 from adapters.analytics_duckdb.adapter import AnalyticsDuckDBAdapter
 from adapters.analytics_duckdb.schema import create_events_table, create_geometries_table
-from ontology.handling import load_uk_le_scheme
+from ontology.handling import load_uk_le_scheme, load_us_criminal_intelligence_scheme
 from schemas.domain import Handling, Principal
 from tests.services.api.test_app import _FakeAudit, _FakeInvestigations
+
+# `world` is a fixture: the real routes, store SQL, recipe engine and DuckDB analytics adapter.
+from tests.services.api.test_site_marking import _QUARTERS, _SITE_ROUTES, _World, world  # noqa: F401
 
 PRINCIPAL = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
 
@@ -419,3 +423,85 @@ def test_get_site_image_returns_the_bytes_with_the_right_content_type(client: Te
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/png"
+
+
+# --- the grid under a scheme without the recipe's word (ADR-010 Amendment 2 decision 5) ----------
+
+_US = load_us_criminal_intelligence_scheme()
+
+
+def _draw_under_us(world: _World, monkeypatch: pytest.MonkeyPatch) -> Principal:
+    """The Conduit, its site store and its analytics adapter all on the US scheme, which does not
+    define the recipe's `OFFICIAL`. Returns a reader cleared for the scheme's highest."""
+    assert SITE_GRID_MARKING not in _US.classification
+    world.sites = SiteStore(world.pool, _US)  # type: ignore[arg-type]
+    world.analytics = AnalyticsDuckDBAdapter(world.analytics_con, _US)
+    monkeypatch.setitem(app.dependency_overrides, get_handling_scheme, lambda: _US)
+    return Principal(
+        id="analyst-us", clearance=_US.classification[-1], org_unit="unit-1", roles=["analyst"]
+    )
+
+
+def _assert_grid_marked(world: _World, site_id: str, marking: str) -> None:
+    cells = world.cells_of(site_id)
+    assert len(cells) == 4
+    # Every write, the first included, carries the site's own marking.
+    writes = [w for w in world.graph.node_writes if w.properties["site_ref"] in cells]
+    assert {w.handling.classification for w in writes} == {marking}
+    assert {
+        (w.handling.handling_code, w.handling.owning_unit, w.handling.originator) for w in writes
+    } == {("P", "unit-1", "unit-1")}
+    stored = {row[0]: row[1:] for row in world.polygons()}
+    refs = {node.properties["geometry_ref"] for node in cells.values()}
+    assert {stored[ref] for ref in refs} == {(marking, "P", "unit-1", "unit-1")}
+
+
+@pytest.mark.parametrize("marking", _US.classification)
+def test_under_a_scheme_without_the_recipes_word_the_grid_takes_the_sites_own_marking(
+    world: _World, monkeypatch: pytest.MonkeyPatch, marking: str
+) -> None:
+    cleared = _draw_under_us(world, monkeypatch)
+    for rank, level in enumerate(_US.classification):
+        world.add_event(f"inc-{rank}", level, *list(_QUARTERS.values())[rank])
+    site_ids = []
+    for _ in range(2):
+        uploaded = world.upload(marking, cleared)
+        assert uploaded.status_code == 201, uploaded.text
+        site_id = uploaded.json()["id"]
+        calibrated = world.call("PATCH", f"/{site_id}/control-points", _SITE_ROUTES[2][2], cleared)
+        assert calibrated.status_code == 200, calibrated.text
+        site_ids.append(site_id)
+
+    first = world.draw(site_ids[0], cleared)
+
+    assert first.status_code == 200, first.text
+    _assert_grid_marked(world, site_ids[0], marking)
+    # Only an incident marked at or above the cells is placed.
+    at_or_above = _US.classification.index(marking)
+    assert {event for event, cell in world.cell_recorded_on().items() if cell} == {
+        f"inc-{rank}" for rank in range(at_or_above, len(_US.classification))
+    }
+
+    # With no recipe word to compare with, each site's polygons have refs of their own.
+    assert world.draw(site_ids[1], cleared).status_code == 200
+    _assert_grid_marked(world, site_ids[1], marking)
+    refs = [
+        {node.properties["geometry_ref"] for node in world.cells_of(site_id).values()}
+        for site_id in site_ids
+    ]
+    assert not refs[0] & refs[1]
+
+
+def test_under_a_scheme_without_the_recipes_word_an_unmarked_sites_grid_takes_the_highest(
+    world: _World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cleared = _draw_under_us(world, monkeypatch)
+    site_id = world.stored_before_the_marking()
+    calibrated = world.call("PATCH", f"/{site_id}/control-points", _SITE_ROUTES[2][2], cleared)
+    assert calibrated.status_code == 200, calibrated.text
+
+    drawn = world.draw(site_id, cleared)
+
+    assert drawn.status_code == 200, drawn.text
+    _assert_grid_marked(world, site_id, _US.classification[-1])
+    assert [row["marking"] for row in world.pool.rows()] == [None]
