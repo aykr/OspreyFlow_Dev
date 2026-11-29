@@ -41,6 +41,7 @@ FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "admin-models.test.ts"
 KEYS_TEST = PAGES / "test" / "govuk" / "admin-models-keys.test.ts"
+ENGINES_TEST = PAGES / "test" / "govuk" / "admin-models-engines.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "admin-models.spec.ts"
 SECTIONS = PAGES / "server" / "admin" / "sections.ts"
 MODULE = PAGES / "server" / "admin" / "models.ts"
@@ -50,9 +51,11 @@ SECTION = "## Scenario MO"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(MO\d+): """)
 PAGE_TEST_NAME = "admin-models.test.ts"
 KEYS_TEST_NAME = "admin-models-keys.test.ts"
-EXPECTED_IDS = [f"MO{n}" for n in range(1, 20)]
-#: The rows AD3p1 added, whose page test is the key test (the rest are AD3o's, in the read-only test).
+ENGINES_TEST_NAME = "admin-models-engines.test.ts"
+EXPECTED_IDS = [f"MO{n}" for n in range(1, 32)]
+#: Each part's rows and its page test: AD3o's read-only rows, AD3p1's key rows, AD3p2's engine rows.
 KEY_IDS = [f"MO{n}" for n in range(9, 20)]
+ENGINE_IDS = [f"MO{n}" for n in range(20, 32)]
 BEFORE = [f"AP{n}" for n in range(1, 12)] + [f"AX{n}" for n in range(1, 16)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)]
 
 
@@ -92,6 +95,7 @@ def inputs() -> dict[str, Any]:
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
         "keys_test": read(KEYS_TEST),
+        "engines_test": read(ENGINES_TEST),
         "sections": read(SECTIONS),
         "module": read(MODULE),
         "words": read(WORDS),
@@ -108,12 +112,13 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} says no behaviour or nothing of what it was read from")
         if tree != "GOV.UK":
             found.append(f"{row_id} runs on {tree!r}: the section is the GOV.UK tree's")
-        expected = KEYS_TEST_NAME if row_id in KEY_IDS else PAGE_TEST_NAME
+        expected = KEYS_TEST_NAME if row_id in KEY_IDS else ENGINES_TEST_NAME if row_id in ENGINE_IDS else PAGE_TEST_NAME
         if f"`{expected}`" not in page_test:
             found.append(f"{row_id} names no page test, or not {expected}")
     for name, key, ids in (
-        (PAGE_TEST_NAME, "page_test", [r for r in rows if r not in KEY_IDS]),
+        (PAGE_TEST_NAME, "page_test", [r for r in rows if r not in KEY_IDS + ENGINE_IDS]),
         (KEYS_TEST_NAME, "keys_test", [r for r in rows if r in KEY_IDS]),
+        (ENGINES_TEST_NAME, "engines_test", [r for r in rows if r in ENGINE_IDS]),
     ):
         named = set(TITLE.findall(data[key]))
         found += [f"{r} names {name} but no case of it is titled {r}" for r in sorted(set(ids) - named)]
@@ -136,6 +141,8 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
             ("that the key is sent once", "**once**"),
             ("that a refused person is sent nothing", "**nothing sent**"),
             ("the second route", "stays a second route"),
+            ("that a changed address carries its key", "**a changed address goes with the key typed for it**"),
+            ("that nothing typed is drawn back", "never from what was typed"),
         )
         if text not in section
     ]
@@ -189,6 +196,10 @@ def section_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+#: Every place the module sends a key, as its code writes it (`json: …`): the key alone (AD3p1), an edit and a check (AD3p2).
+KEY_SENDS = ["{ key }", "withKey({ provider }, key)", "withKey({ provider }, key)"]
+
+
 def key_path_problems(data: dict[str, Any]) -> list[str]:
     """The new key path (AD3p1, O-A7 (a)), read in the module that carries it: the key is read from the form in one place, sent once as
     `{"key": key}` and nowhere else, never put in the session (only fixed words are), never logged, and never put in an address."""
@@ -196,14 +207,17 @@ def key_path_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     if len(re.findall(r"""field\(\s*req\.body\s*,\s*"key"\s*\)""", code)) != 1 or re.search(r"""req\.body\s*(?:\?\.)?\s*\[\s*["']key["']\s*\]|req\.body\.key\b""", code):
         found.append("the key is not read from the form in exactly one place")
-    if len(re.findall(r"\bjson:\s*\{\s*key\s*\}", code)) != 1 or re.search(r"\bjson:\s*(?:req\.body|body)\b", code):
-        found.append('the key is not sent exactly once, as {"key": key}, or the form is passed on')
+    # A call's body as the module writes it, `…, json: <body> });` at the end of its line.
+    sends = re.findall(r"\bjson:\s*(.*?)\s*\}\);?\s*$", code, flags=re.MULTILINE)
+    carrying = [s for s in sends if re.search(r"\bkey\b", s)]
+    if sorted(carrying) != sorted(KEY_SENDS) or re.search(r"\bjson:\s*(?:req\.body|body)\b", code):
+        found.append('the key is not sent exactly once in each of its three shapes (a key alone, an edit, a check), or the form is passed on')
     for assignment in re.findall(r"req\.session\.\w+\s*=\s*([^;]+);", code):
-        if not assignment.strip().startswith("ADMIN_MODELS_WORDS.keySaid("):
+        if not assignment.strip().startswith("ADMIN_MODELS_WORDS."):
             found.append(f"the session is given something other than fixed words: {assignment.strip()!r}")
     if re.search(r"\b(?:console\.\w+|log)\s*\(", code):
         found.append("the module that carries a key logs")
-    if re.search(r"""location:(?!\s*engineHref\()""", code):
+    if re.search(r"""location:(?!\s*(?:engineHref\(|SECTION_HREF\b))""", code):
         found.append("a redirect's address is made from something other than the engine's name")
     return found
 
@@ -275,6 +289,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the key path not described", _replace("spec_08", "**How a key crosses the page service**", "How keys go"), prose_problems, "how a key crosses"),
     ("the key read twice", _replace("module", 'const key = field(req.body, "key");', 'const key = field(req.body, "key") ?? field(req.body, "key");'), key_path_problems, "exactly one place"),
     ("the form passed on", _replace("module", "json: { key }", "json: req.body"), key_path_problems, "form is passed on"),
+    ("an edit's key sent twice", _replace("module", "json: withKey({ provider }, key) });", "json: withKey({ provider }, key) });\n  await write(conduit, { method: \"PUT\", path: \"/x\", json: withKey({ provider }, key) });"), key_path_problems, "three shapes"),
+    ("a key case in the read-only engines test", _replace("engines_test", 'it("MO31: ', 'it("MO19: '), scenario_problems, "no scenario of its own"),
     ("the key put in the session", _replace("module", "req.session.modelsSaid = ADMIN_MODELS_WORDS.keySaid(", "req.session.modelsSaid = key + ADMIN_MODELS_WORDS.keySaid("), key_path_problems, "other than fixed words"),
     ("the key logged", _replace("module", 'const key = field(req.body, "key");', 'const key = field(req.body, "key");\n  console.info(key);'), key_path_problems, "logs"),
     ("the key in a redirect", _replace("module", "location: engineHref(", "location: `/admin?k=${key}` + engineHref("), key_path_problems, "other than the engine's name"),

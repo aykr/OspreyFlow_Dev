@@ -149,7 +149,8 @@ describe("Admin › Models (the govuk tree)", () => {
       if (Array.isArray(value)) return value.flatMap((v, i) => found(v, `${path}[${i}]`));
       if (typeof value === "string") return /^sk-/.test(value) ? [`${path} looks like a key`] : [];
       if (typeof value !== "object" || value === null) return [];
-      return Object.entries(value).flatMap(([k, v]) => [...(KEYISH.test(k) ? [`${path}.${k} is named as a key`] : []), ...found(v, `${path}.${k}`)]);
+      // A catalogue entry's `key: true|false` (AD3p2) says whether it signs in by a key: a yes or no, never a key.
+      return Object.entries(value).flatMap(([k, v]) => [...(KEYISH.test(k) && typeof v !== "boolean" ? [`${path}.${k} is named as a key`] : []), ...found(v, `${path}.${k}`)]);
     };
     expect([...found(viewBody(), "view"), ...found(usageBody(), "usage"), ...found(historyBody(), "history")]).toEqual([]);
     // Planted: a key added to an engine's provider, and a value shaped as one, are both found.
