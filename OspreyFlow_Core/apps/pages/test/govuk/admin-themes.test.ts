@@ -276,6 +276,13 @@ describe("Admin › Themes (the govuk tree)", () => {
       expect(sent.status).toBe(403);
     }
     expect(w.conduit.calls).toEqual([]);
+    // The Admin page takes an upload for Themes alone: a multipart form with no token to any other section (here Maps' prefetch and
+    // System's save, which act on their query and fields) is refused before its handler, as a url-encoded one is.
+    for (const path of ["/admin?section=maps&prefetch=1", "/admin?section=system"]) {
+      const forged = await request(w.app).post(path).set("Cookie", w.cookie).field("action", "owners").field("owners_may_be", "people_only");
+      expect(forged.status, path).toBe(403);
+    }
+    expect(w.conduit.calls).toEqual([]);
   });
 
   it("TH38: no script, no handler, no inline style; the logo only as an img; every setting escaped", async () => {

@@ -32,6 +32,11 @@ import { COMING } from "./coming.js";
 import { ask, refused } from "./section.js";
 import type { Access, AdminSection, ComingSection, SectionOutcome } from "./section.js";
 import { SECTIONS } from "./sections.js";
+import { formKind } from "../csrf.js";
+import { drainBody } from "../upload.js";
+
+/** The anti-forgery check's own words (`csrf.ts`), for a multipart form sent to a section that reads none. */
+const UNCHECKED = "This request could not be checked, so it was not carried out. Go back, reload the page and try again.";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -164,6 +169,12 @@ async function adminPage(req: Request, res: Response): Promise<void> {
   if (section === undefined) return notFound(res);
   if (req.method === "POST") {
     if (section === null || !section.post) return notFound(res);
+    // The anti-forgery check defers a multipart body of this page to the section's own reader (`upload: true` below): only a
+    // section that reads one may have it. Any other is refused here, before its handler, exactly as an unchecked form is.
+    if (formKind(req.headers["content-type"]) === "multipart" && section.upload !== true) {
+      drainBody(req);
+      return void res.status(403).render("error", { title: "Request not carried out", message: UNCHECKED });
+    }
     const access = await accessFor(req);
     return draw(res, await section.post(req, access), access, section.id);
   }

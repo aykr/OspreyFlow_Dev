@@ -265,4 +265,5 @@ export const themes: AdminSection = {
   right: "administer_system",
   get: themesGet,
   post: themesPost,
+  upload: true,
 };
