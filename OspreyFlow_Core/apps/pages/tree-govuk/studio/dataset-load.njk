@@ -1,0 +1,60 @@
+{#- Studio › a whole-dataset load on the GOV.UK tree (slice IS6b3; scenario DL, DL38 to DL50): one load's report, or the dataset's
+    loads, as `server/datasetLoad.ts` reads them from the Conduit, drawn with GOV.UK markup written by hand and `DATASET_LOAD_WORDS`.
+    The report is a summary list, "Where it stopped" as an inset, and a GOV.UK table captioned "What ran" with header cells; a
+    running load has "Check again", a link to the same address, and nothing refreshes by itself. The list is a GOV.UK table, newest
+    first, with "Older loads" only when the Conduit said there are more. A refusal is one sentence; a read that failed is an error
+    summary, never an empty table. Complete without a script. -#}
+{% extends "studio/frame.njk" %}
+{% macro problemSummary(text) %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ text }}</p></div></div>{% endmacro %}
+{% block place %}
+{% if dl.kind == "report" %}
+<section class="studio-dataset-load" aria-labelledby="dataset-load-heading">
+<h2 class="govuk-heading-m" id="dataset-load-heading">{{ dl.report.heading }}</h2>
+<dl class="govuk-summary-list">
+{% for row in dl.report.summary %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ row[0] }}</dt><dd class="govuk-summary-list__value">{{ row[1] }}</dd></div>
+{% endfor %}</dl>
+{% if dl.report.running %}<p class="govuk-body"><a class="govuk-link" href="{{ dl.checkAgainHref }}">{{ loadWords.checkAgain }}</a></p>
+{% endif %}
+{% if dl.report.whereItStopped.length %}<div class="govuk-inset-text"><h3 class="govuk-heading-s">{{ loadWords.whereItStopped }}</h3>
+{% for line in dl.report.whereItStopped %}<p class="govuk-body">{{ line }}</p>
+{% endfor %}</div>
+{% endif %}
+<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ loadWords.caption }}</caption>
+<thead class="govuk-table__head">
+<tr class="govuk-table__row">{% for column in loadWords.columns %}<th scope="col" class="govuk-table__header">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody class="govuk-table__body">
+{% for row in dl.report.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ row.pipeline }}</th><td class="govuk-table__cell">{{ row.version }}</td><td class="govuk-table__cell">{{ row.outcome }}</td><td class="govuk-table__cell">{{ row.counts }}</td>
+</tr>
+{% endfor %}</tbody>
+</table>
+<p class="govuk-body"><a class="govuk-link" href="{{ mapHref }}">{{ loadWords.backToMap }}</a></p>
+</section>
+{% elif dl.kind == "list" %}
+<section class="studio-dataset-load" aria-labelledby="dataset-load-heading">
+<h2 class="govuk-heading-m" id="dataset-load-heading">{{ dl.list.heading }}</h2>
+{% if dl.list.rows.length %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--s">{{ loadWords.listCaption }}</caption>
+<thead class="govuk-table__head">
+<tr class="govuk-table__row">{% for column in loadWords.listColumns %}<th scope="col" class="govuk-table__header">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody class="govuk-table__body">
+{% for row in dl.list.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ row.started }}</th><td class="govuk-table__cell">{{ row.startedBy }}</td><td class="govuk-table__cell">{{ row.status }}</td><td class="govuk-table__cell"><a class="govuk-link" href="/studio/dataset-map?case={{ f.caseId | urlencode }}&amp;dataset={{ f.datasetId | urlencode }}&amp;load={{ row.loadId | urlencode }}">{{ loadWords.open(row.started) }}</a></td>
+</tr>
+{% endfor %}</tbody>
+</table>
+{% else %}<p class="govuk-body">{{ loadWords.empty }}</p>
+{% endif %}
+{% if dl.olderHref %}<p class="govuk-body"><a class="govuk-link" href="{{ dl.olderHref }}">{{ loadWords.older }}</a></p>
+{% endif %}
+<p class="govuk-body"><a class="govuk-link" href="{{ mapHref }}">{{ loadWords.backToMap }}</a></p>
+</section>
+{% elif dl.kind == "refused" %}
+<p class="govuk-body" role="note">{{ loadWords.refused }}</p>
+{% elif dl.kind == "unreadable" %}
+{{ problemSummary(loadWords.unreadable) }}
+{% endif %}
+{% endblock %}

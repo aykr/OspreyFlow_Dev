@@ -206,6 +206,8 @@ export function createApp(deps: AppDeps): Express {
   // checked list. The frame's tabs follow it; a place no page of this tree names opens the workspace.
   const places: Places = { studio: placesOf(deps.pages ?? [], tree, "studio"), admin: placesOf(deps.pages ?? [], tree, "admin") };
   app.locals["places"] = places;
+  // Which tree this app draws, for a page module serving both that answers a view of one tree alone (slice IS6b3's load views).
+  app.locals["tree"] = tree;
   app.disable("x-powered-by");
   app.disable("etag");
   // The front proxy terminates TLS and says so in `X-Forwarded-Proto`; `express-session` sends a `Secure`

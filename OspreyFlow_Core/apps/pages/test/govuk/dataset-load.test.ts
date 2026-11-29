@@ -1,7 +1,7 @@
 /**
  * Load this dataset, on the GOV.UK tree (slice IS6b3; the owner's word of 29 November 2026; scenario DL, DL35 to DL48; the
  * keyboard and scripts-off walks are DL49 and DL50). The dataset map gains one action, a scripts-off form offered by right, and
- * `/studio/dataset-load` shows the load's report and the dataset's loads. Synthetic throughout: the dataset "Supplier deliveries",
+ * the map's own path shows the load's report (`&load=`) and the dataset's loads (`&view=loads`). Synthetic throughout: the dataset "Supplier deliveries",
  * in case "Depot review", with the Pipelines Suppliers, Orders, Deliveries and Depot visits.
  *
  * Which test fails if the invariant is broken (rule 12):
@@ -30,7 +30,8 @@ const CASE = "case-depot-review";
 const DS = "ds-supplier-deliveries";
 const DS_NAME = "Supplier deliveries";
 const MAP = `/studio/dataset-map?case=${CASE}`;
-const LOADS = `/studio/dataset-load?case=${CASE}&dataset=${DS}`;
+const LOADS = `/studio/dataset-map?case=${CASE}&dataset=${DS}&view=loads`;
+const REPORT = (id: string): string => `/studio/dataset-map?case=${CASE}&dataset=${DS}&load=${id}`;
 
 const W = {
   heading: "Load this dataset",
@@ -132,11 +133,12 @@ describe("the map's action", () => {
     const forms = [...section.matchAll(/<form method="post" action="([^"]+)">([\s\S]*?)<\/form>/g)];
     expect(forms).toHaveLength(1);
     const [, action, form] = forms[0] as RegExpMatchArray;
-    expect(action).toBe("/studio/dataset-load");
+    expect(action).toBe("/studio/dataset-map");
+    expect(hidden(form as string, "action")).toBe("load");
     expect(hidden(form as string, "_csrf")).toBeTruthy();
     expect([hidden(form as string, "case"), hidden(form as string, "dataset"), hidden(form as string, "expected_order_version")]).toEqual([CASE, DS, "2"]);
     expect(textOf(form as string)).toBe(W.button);
-    expect(section).toContain(`<a class="govuk-link" href="/studio/dataset-load?case=${CASE}&amp;dataset=${DS}">${W.loadsLink}</a>`);
+    expect(section).toContain(`<a class="govuk-link" href="/studio/dataset-map?case=${CASE}&amp;dataset=${DS}&amp;view=loads">${W.loadsLink}</a>`);
     // The section sits under the order: after the map's own table and its order form.
     expect(page.text.indexOf("dataset-load-heading")).toBeGreaterThan(page.text.indexOf("run-order-heading"));
   });
@@ -167,9 +169,9 @@ describe("the start", () => {
   it("DL38: Load the dataset sends the start once, as the person, and opens the report", async () => {
     const w = await make();
     storeOrder(w, 2);
-    const answer = await w.post("/studio/dataset-load", { case: CASE, dataset: DS, expected_order_version: "2" });
+    const answer = await w.post("/studio/dataset-map", { action: "load", case: CASE, dataset: DS, expected_order_version: "2" });
     expect(answer.status).toBe(303);
-    expect(answer.headers["location"]).toBe(`/studio/dataset-load?case=${CASE}&dataset=${DS}&load=load-1`);
+    expect(answer.headers["location"]).toBe(REPORT("load-1"));
     const sent = starts(w);
     expect(sent).toHaveLength(1);
     const call = sent[0];
@@ -185,7 +187,7 @@ describe("the start", () => {
   it("DL41: the hidden-pipeline refusal is the Conduit's one sentence on the map again, nothing added", async () => {
     const w = await make();
     w.conduit.nextLoadRefusal = { ...LOAD_REFUSALS.hidden };
-    const answer = await w.post("/studio/dataset-load", { case: CASE, dataset: DS, expected_order_version: "0" });
+    const answer = await w.post("/studio/dataset-map", { action: "load", case: CASE, dataset: DS, expected_order_version: "0" });
     expect(answer.status).toBe(409);
     const summary = /<div class="govuk-error-summary"[^>]*>([\s\S]*?)<\/div><\/div>/.exec(answer.text)?.[1] ?? "";
     expect(textOf(summary)).toBe(`There is a problem ${LOAD_REFUSALS.hidden.detail}`);
@@ -199,13 +201,13 @@ describe("the start", () => {
     for (const refusal of [LOAD_REFUSALS.cycle, LOAD_REFUSALS.running]) {
       const w = await make();
       w.conduit.nextLoadRefusal = { ...refusal };
-      const answer = await w.post("/studio/dataset-load", { case: CASE, dataset: DS, expected_order_version: "0" });
+      const answer = await w.post("/studio/dataset-map", { action: "load", case: CASE, dataset: DS, expected_order_version: "0" });
       expect(answer.status).toBe(refusal.status);
       expect(textOf(answer.text)).toContain(refusal.detail);
     }
     const w = await make();
     storeOrder(w, 3);
-    const moved = await w.post("/studio/dataset-load", { case: CASE, dataset: DS, expected_order_version: "2" });
+    const moved = await w.post("/studio/dataset-map", { action: "load", case: CASE, dataset: DS, expected_order_version: "2" });
     expect(moved.status).toBe(409);
     const text = textOf(moved.text);
     expect(text).toContain("you meant version 2 of the run order, but it is now version 3: read it again before loading the dataset");
@@ -218,8 +220,8 @@ describe("the start", () => {
 describe("the report", () => {
   it("DL39: a running load says so, has Check again to the same address, and no refresh or script", async () => {
     const w = await make();
-    await w.post("/studio/dataset-load", { case: CASE, dataset: DS, expected_order_version: "0" });
-    const address = `${LOADS}&load=load-1`;
+    await w.post("/studio/dataset-map", { action: "load", case: CASE, dataset: DS, expected_order_version: "0" });
+    const address = REPORT("load-1");
     const page = await w.get(address);
     expect(page.status).toBe(200);
     const place = placeOf(page.text);
@@ -232,7 +234,7 @@ describe("the report", () => {
   it("DL40: where it stopped, the table in the order it ran, and withheld counts in the Conduit's words, never 0", async () => {
     const w = await make();
     putLoad(w, "load-9", finishedReport());
-    const page = await w.get(`${LOADS}&load=load-9`);
+    const page = await w.get(REPORT("load-9"));
     const place = placeOf(page.text);
     const inset = /<div class="govuk-inset-text"[^>]*>([\s\S]*?)<\/div>/.exec(place)?.[1] ?? "";
     expect(textOf(inset)).toBe("Where it stopped Orders failed, so these were not run: Deliveries.");
@@ -256,8 +258,8 @@ describe("the report", () => {
   it("DL43: a load hidden from the reader and one that does not exist are one sentence", async () => {
     const w = await make();
     putLoad(w, "load-9", finishedReport(), [w.me.token]);
-    const hiddenOne = await w.get(`${LOADS}&load=load-9`);
-    const missing = await w.get(`${LOADS}&load=load-404`);
+    const hiddenOne = await w.get(REPORT("load-9"));
+    const missing = await w.get(REPORT("load-404"));
     expect(textOf(placeOf(hiddenOne.text))).toBe(W.refused);
     expect(placeOf(hiddenOne.text)).toBe(placeOf(missing.text));
     expect(hiddenOne.status).toBe(missing.status);
@@ -267,11 +269,11 @@ describe("the report", () => {
   it("DL43: a dataset not theirs and a reader without the right read the same sentence", async () => {
     const w = await make();
     putLoad(w, "load-9", finishedReport());
-    const other = await w.get(`/studio/dataset-load?case=${CASE}&dataset=ds-not-theirs&load=load-9`);
+    const other = await w.get(`/studio/dataset-map?case=${CASE}&dataset=ds-not-theirs&load=load-9`);
     expect(textOf(placeOf(other.text))).toBe(W.refused);
     const reader = await make({ rights: ALL_RIGHTS.filter((r) => r !== "edit_pipelines") });
     putLoad(reader, "load-9", finishedReport());
-    for (const address of [`${LOADS}&load=load-9`, LOADS]) {
+    for (const address of [REPORT("load-9"), LOADS]) {
       const page = await reader.get(address);
       expect(textOf(placeOf(page.text))).toBe(W.refused);
       expect(page.text).not.toContain("Orders");
@@ -285,11 +287,11 @@ describe("the report", () => {
 
   it("DL43: a forged start for another dataset is refused before anything is sent, and one by a person without the right runs nothing", async () => {
     const w = await make();
-    const forged = await w.post("/studio/dataset-load", { case: CASE, dataset: "ds-not-theirs", expected_order_version: "0" });
+    const forged = await w.post("/studio/dataset-map", { action: "load", case: CASE, dataset: "ds-not-theirs", expected_order_version: "0" });
     expect(textOf(placeOf(forged.text))).toBe(W.refused);
     expect(starts(w)).toHaveLength(0);
     const bea = await make({ rights: ALL_RIGHTS.filter((r) => r !== "run_pipelines") });
-    const refused = await bea.post("/studio/dataset-load", { case: CASE, dataset: DS, expected_order_version: "0" });
+    const refused = await bea.post("/studio/dataset-map", { action: "load", case: CASE, dataset: DS, expected_order_version: "0" });
     expect(starts(bea)).toHaveLength(1);
     expect(textOf(placeOf(refused.text))).toBe(W.refused);
     expect(bea.conduit.loads.size).toBe(0);
@@ -304,7 +306,7 @@ describe("the loads list", () => {
     const rows = rowsOf(placeOf(first.text));
     expect(rows).toHaveLength(50);
     const older = /<a class="govuk-link" href="([^"]+)">Older loads<\/a>/.exec(first.text)?.[1];
-    expect(older).toBe(`/studio/dataset-load?case=${CASE}&amp;dataset=${DS}&amp;before=c50`);
+    expect(older).toBe(`/studio/dataset-map?case=${CASE}&amp;dataset=${DS}&amp;view=loads&amp;before=c50`);
     const second = await w.get((older as string).replace(/&amp;/g, "&"));
     expect(rowsOf(placeOf(second.text))).toHaveLength(10);
     expect(second.text).not.toContain("Older loads");
@@ -314,7 +316,7 @@ describe("the loads list", () => {
   it("DL47: a read that failed is an alert, never an empty table or no loads", async () => {
     const w = await make();
     w.conduit.failing.add("/loads");
-    for (const address of [LOADS, `${LOADS}&load=load-1`]) {
+    for (const address of [LOADS, REPORT("load-1")]) {
       const page = await w.get(address);
       expect(page.status).toBe(502);
       const place = placeOf(page.text);
@@ -336,7 +338,7 @@ describe("words and forms", () => {
   it("DL44: never Load now, recipe, job or a suggested order", async () => {
     const w = await make();
     putLoad(w, "load-9", finishedReport());
-    for (const address of [MAP, LOADS, `${LOADS}&load=load-9`]) {
+    for (const address of [MAP, LOADS, REPORT("load-9")]) {
       const text = textOf((await w.get(address)).text);
       expect(text).not.toMatch(/load now|recipe|\bjobs?\b|suggest/i);
     }
@@ -344,10 +346,10 @@ describe("words and forms", () => {
 
   it("DL45: a form that is not the page's is refused and nothing is sent", async () => {
     const w = await make();
-    const noToken = await w.post("/studio/dataset-load", { case: CASE, dataset: DS, expected_order_version: "0" }, false);
+    const noToken = await w.post("/studio/dataset-map", { action: "load", case: CASE, dataset: DS, expected_order_version: "0" }, false);
     expect(noToken.status).toBe(403);
     for (const fields of [{ case: CASE, dataset: DS }, { case: CASE, dataset: DS, expected_order_version: "1.5" }, { case: CASE, dataset: DS, expected_order_version: "-1" }, { case: CASE, dataset: DS, expected_order_version: "two" }]) {
-      const answer = await w.post("/studio/dataset-load", fields as Record<string, string>);
+      const answer = await w.post("/studio/dataset-map", { action: "load", ...(fields as Record<string, string>) });
       expect(answer.status).toBe(400);
       expect(textOf(answer.text)).toContain("That request was not understood. Nothing was run.");
     }
@@ -357,7 +359,7 @@ describe("words and forms", () => {
   it("DL48: no handler, no style attribute, no tab stop above 0, every control labelled", async () => {
     const w = await make();
     putLoad(w, "load-9", finishedReport());
-    for (const address of [MAP, LOADS, `${LOADS}&load=load-9`]) {
+    for (const address of [MAP, LOADS, REPORT("load-9")]) {
       const place = placeOf((await w.get(address)).text);
       expect(place).not.toMatch(/\son[a-z]+=|\sstyle=|<script|tabindex="[1-9]/i);
       for (const button of place.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)) expect(textOf(button[1] as string)).not.toBe("");
