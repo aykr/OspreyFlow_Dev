@@ -1,0 +1,21 @@
+# First pass (16 plants, each alone, the file put back after)
+RED: GW27 the expansion sent without its preview: 1 failed
+RED: GW28 the gate's threshold read as 5,000 (copied, not imported): Error: expect(locator).toBeVisible() failed / 1 failed
+RED: GW29 an unreadable count treated as 0: Error: expect(locator).toBeVisible() failed / 1 failed
+RED: GW30 the expansion sent anyway past would_breach: Error: expect(locator).toContainText(expected) failed / 1 failed
+RED: GW31 the cap's refusal read as a failure: Error: expect(locator).toHaveText(expected) failed / 1 failed
+RED: GW32 one relationship instead offered for an expansion by one type: Error: expect(locator).toHaveCount(expected) failed / 1 failed
+RED: GW33 the field's value printed: Error: expect(locator).toContainText(expected) failed / 1 failed
+GREEN (plant not caught): GW34 a 409 not the cap's read as the cap's: 1 passed (4.0s)
+RED: GW35 the links-among refusal read as no links: Error: expect(locator).toContainText(expected) failed / 1 failed
+RED: GW36 the actions offered without the level: Error: expect(locator).toBeHidden() failed / 1 failed
+RED: GW37 the refusal left over an item that is gone: Error: expect(locator).toBeHidden() failed / 1 failed
+GREEN (plant not caught): GW38 the item's id in the prompt's text: 1 passed (4.1s)
+RED: GW40 every empty type listed, not folded: 1) test/govuk/live-graph-expand.spec.ts:288:3 › expanding the live graph › GW40: the menu shows each type's link count, count unavailable where its preview failed, and folds the types with none into one line opened in place / Error: expect(locator).toBeVisible() failed / 1 failed / test/govuk/live-graph-expand.spec.ts:288:3 › expanding the live graph › GW40: the menu shows each type's link count, count unavailable where its preview failed, and folds the types with none into one line opened in place
+RED: GW41 a fixture that accepts a Viewer's expand: 1 failed
+RED: GW39 an id offered with no case (LX6's proof removed): 1 failed / 27 passed (35.1s)
+RED: LX8 the expansion moving the settled items: 1 failed
+
+# The two not caught, after the fix (GW34's plant re-shaped as the real fault; GW38's case given ids no word could hold)
+RED: GW34 a 409 not the cap's read as the cap's: 1) test/govuk/live-graph-expand.spec.ts:191:3 › expanding the live graph › GW34: a 409 that is not the cap's says Expand failed (409). Try again. / Error: expect(locator).toContainText(expected) failed / - Expand failed (409). Try again. / > 194 |     await expect(prompt(page)).toContainText("Expand failed (409). Try again."); / Error Context: ../../../../.cache/osprey-d246-run.0jSfT3/tmp/ospreyflow-pages-govuk-results/live-graph-expand-expandin-31f32-xpand-failed-409-Try-again-/error-context.md / 1 failed / test/govuk/live-graph-expand.spec.ts:191:3 › expanding the live graph › GW34: a 409 that is not the cap's says Expand failed (409). Try again.
+RED: GW38 the item's id in the prompt's text: 1 failed

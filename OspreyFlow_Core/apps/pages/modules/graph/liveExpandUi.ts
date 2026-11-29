@@ -135,7 +135,7 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
       if (nodeId !== null) choices(body, nodeId, options);
       // Save a smaller view…: the case page's save form (GR1d), which saves a filtered view.
       const save = el("a", EXPAND_WORDS.saveSmaller);
-      save.href = `/cases?case=${encodeURIComponent(ctx.caseId)}#save-view`;
+      save.href = `/cases?case=${encodeURIComponent(ctx.caseId)}#saved-views`;
       body.append(el("p"));
       body.lastElementChild?.append(save);
       if (nodeId !== null) {

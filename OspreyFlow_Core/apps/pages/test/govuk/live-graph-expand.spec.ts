@@ -45,6 +45,14 @@ const LINE = {
   ],
 };
 
+/** The same six items under ids no word on the page could hold by chance (GW38). */
+const ID = "item-7f3a-";
+const WITH_IDS = {
+  ...LINE,
+  nodes: LINE.nodes.map((n) => ({ ...n, id: `${ID}${n.id}` })),
+  edges: LINE.edges.map((e) => ({ ...e, id: `${ID}${e.id}`, source: `${ID}${e.source}`, target: `${ID}${e.target}` })),
+};
+
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
 const prompt = (page: Page): Locator => page.locator("#live-graph-prompt");
 const menu = (page: Page): Locator => page.locator("#live-graph-menu");
@@ -52,7 +60,7 @@ const notice = (page: Page): Locator => page.locator("#live-graph-notice");
 const drawn = (page: Page): Locator => page.locator("#graph");
 const paths = (writes: Recorded[]): string[] => writes.filter((w) => w.method === "POST").map((w) => w.path.replace(`/v1/investigations/${CASE}/`, ""));
 
-function run(world: ExpandWorld, body: (page: Page, server: LiveServer) => Promise<void>, level: Level = "editor") {
+function run(world: ExpandWorld, body: (page: Page, server: LiveServer) => Promise<void>, level: Level = "editor", snapshot: unknown = LINE) {
   return async ({ page }: { page: Page }) => {
     await withLive(assets, async (server) => {
       await openLive(page, server.base);
@@ -61,7 +69,7 @@ function run(world: ExpandWorld, body: (page: Page, server: LiveServer) => Promi
       // The module has read the reader's level and the link types before any key is pressed.
       await expect(canvasOf(page)).toHaveAttribute("data-level", level);
       await body(page, server);
-    }, { snapshots: [LINE], level, world });
+    }, { snapshots: [snapshot], level, world });
   };
 }
 
@@ -154,7 +162,7 @@ test.describe("expanding the live graph", () => {
     await expect(p).toContainText("Too many for the canvas: 63,210 nodes against a limit of 50,000.");
     await expect(p).toContainText("Nothing has been added.");
     await expect(p.getByRole("group", { name: "Expand by one relationship instead" })).toBeVisible();
-    await expect(p.getByRole("link", { name: "Save a smaller view…" })).toHaveAttribute("href", `/cases?case=${CASE}#save-view`);
+    await expect(p.getByRole("link", { name: "Save a smaller view…" })).toHaveAttribute("href", `/cases?case=${CASE}#saved-views`);
     await expect(p.getByRole("button", { name: "Run as a batch job" })).toBeVisible();
     await expect(p.getByRole("button", { name: "Cancel" })).toBeVisible();
     await page.waitForTimeout(300);
@@ -253,7 +261,7 @@ test.describe("expanding the live graph", () => {
     await expect(drawn(page)).toHaveAttribute("data-drawn-items", "5");
   }));
 
-  test("GW38: no internal id in the menu, the prompts or the live regions", run({ around: { a: { CALLED: 63_204, OWNS: 2 } } }, async (page) => {
+  test("GW38: no internal id in the menu, the prompts or the live regions", run({ around: { [`${ID}a`]: { CALLED: 63_204, OWNS: 2 } } }, async (page) => {
     await onFirst(page);
     await page.keyboard.press("\\");
     await expect(menu(page)).toBeVisible();
@@ -262,9 +270,10 @@ test.describe("expanding the live graph", () => {
     await page.keyboard.press("Enter");
     await expect(prompt(page)).toBeVisible();
     const said = [menuText, await prompt(page).innerText(), await notice(page).innerText(), await page.locator("#live-graph-announce").innerText()].join("\n");
-    for (const id of ["k-harbour", "x-a-", "acct-"]) expect(said).not.toContain(id);
+    for (const id of ["k-harbour", ID, "acct-"]) expect(said).not.toContain(id);
     expect(said).not.toMatch(/\bCALLED\b|\bOWNS\b/);
-  }));
+    await expect(prompt(page)).toContainText("Expanding Hale, Rowan was refused.");
+  }, "editor", WITH_IDS));
 
   test("GW39: the nine expansion ids are offered on the page, and none of them is left in the not-offered list", () => {
     const nine = [
