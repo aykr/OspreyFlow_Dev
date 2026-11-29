@@ -22,7 +22,7 @@ import type { Conduit, Reply } from "./conduit.js";
 import { context } from "./studio.js";
 import type { Frame } from "./studio.js";
 import { SCREENING_WORDS, TEMPLATES } from "./views/screeningListsWords.js";
-import { MANAGE_WORDS, MAPPED, WEEKDAYS, importBody, importFormFrom, importGaps, scheduleOf } from "./views/screeningManageWords.js";
+import { MANAGE_WORDS, importOutcomeOf, MAPPED, WEEKDAYS, importBody, importFormFrom, importGaps, scheduleOf } from "./views/screeningManageWords.js";
 import type { ImportForm } from "./views/screeningManageWords.js";
 import { refusalWords, whyNot } from "./views/studioWords.js";
 
@@ -180,11 +180,13 @@ async function importPost(req: Request, res: Response, frame: Frame, fields: Rec
   if (list !== undefined && typeof list.id === "string") {
     // React's own next step: the list's first import, at once.
     const done = await ask(conduit, { method: "POST", path: `/v1/studio/screening-lists/${encodeURIComponent(list.id)}/refresh` });
-    const words = done?.status === 200 ? (done.json as { words?: unknown } | undefined)?.words : undefined;
+    const outcome = done?.status === 200 ? importOutcomeOf(done.json) : undefined;
     const name = typeof list.name === "string" ? list.name : form["name"] ?? "";
+    // A refused or failed first import is a 200 too: said as a problem in its words, never as done (catch-up, 29 November 2026).
     req.session.screeningChanged = {
       datasetId: frame.datasetId as string,
-      words: typeof words === "string" && words.trim() !== "" ? MANAGE_WORDS.added(words.trim()) : MANAGE_WORDS.addedNotImported(name),
+      words: outcome === undefined ? MANAGE_WORDS.addedNotImported(name) : outcome.through ? MANAGE_WORDS.added(outcome.words) : MANAGE_WORDS.addedNotLoaded(name, outcome.words),
+      ...(outcome !== undefined && !outcome.through ? { problem: true as const } : {}),
     };
     res.redirect(303, pageHref(frame.caseId as string));
     return;
@@ -205,9 +207,13 @@ async function importPost(req: Request, res: Response, frame: Frame, fields: Rec
 
 async function refreshPost(req: Request, res: Response, frame: Frame, listId: string, back: (over: { problem?: string; status?: number }) => Promise<void>): Promise<void> {
   const reply = await ask(frame.conduit as Conduit, { method: "POST", path: `/v1/studio/screening-lists/${encodeURIComponent(listId)}/refresh` });
-  const words = reply?.status === 200 ? (reply.json as { words?: unknown } | undefined)?.words : undefined;
-  if (typeof words === "string") {
-    req.session.screeningChanged = { datasetId: frame.datasetId as string, words: MANAGE_WORDS.refreshed(words) };
+  const outcome = reply?.status === 200 ? importOutcomeOf(reply.json) : undefined;
+  if (outcome !== undefined && !outcome.through) {
+    await back({ problem: outcome.words, status: 200 });
+    return;
+  }
+  if (outcome !== undefined) {
+    req.session.screeningChanged = { datasetId: frame.datasetId as string, words: MANAGE_WORDS.refreshed(outcome.words) };
     res.redirect(303, pageHref(frame.caseId as string));
     return;
   }

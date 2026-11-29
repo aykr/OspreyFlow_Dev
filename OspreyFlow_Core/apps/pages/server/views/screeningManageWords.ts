@@ -76,6 +76,13 @@ export function scheduleOf(fields: Record<string, string | undefined>): { every:
   return { every, hour, weekday: every === "weekly" && weekday !== null && Number.isInteger(weekday) ? weekday : null };
 }
 
+/** An import's answer (`ListImport`): its words, and whether it went through (`refused` and `failed` did not). */
+export function importOutcomeOf(json: unknown): { words: string; through: boolean } | undefined {
+  const r = json as { words?: unknown; outcome?: unknown } | undefined;
+  if (typeof r?.words !== "string" || r.words.trim() === "") return undefined;
+  return { words: r.words.trim(), through: r.outcome !== "refused" && r.outcome !== "failed" };
+}
+
 export const MANAGE_WORDS = {
   importTitle: "Ingest Studio · Import a list",
   scheduleTitle: "Ingest Studio · Schedule a list",
@@ -110,6 +117,8 @@ export const MANAGE_WORDS = {
   addedNotImported: (name: string) => `Added ${name}, but its first import could not be carried out just now: use Refresh now.`,
   refreshNow: "Refresh now",
   refreshed: (words: string) => `Refreshed: ${words}`,
+  /** A first import the route answered `refused` or `failed`: the list was added, and the import's own words say why it did not load. */
+  addedNotLoaded: (name: string, words: string) => `Added ${name}, but its first import did not go through: ${words}`,
   schedule: "Schedule",
   scheduleHeading: (name: string) => `Schedule ${name}`,
   refresh: "Refresh",

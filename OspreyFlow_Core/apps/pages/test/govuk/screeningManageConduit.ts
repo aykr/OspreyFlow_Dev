@@ -118,6 +118,8 @@ export function answerManage(res: ServerResponse, asked: ManageAsked): boolean {
     const list = world.lists.find((l) => l["id"] === id);
     if (found[2] === "refresh") {
       if (list === undefined) return notFound(res);
+      // A refused or failed import is still a 200, with its outcome and words (`ListImportOutcome`), and nothing changed.
+      if (world.importOutcome !== undefined) return json(res, 200, { list_id: id, outcome: world.importOutcome.outcome, trigger: "manual", words: world.importOutcome.words });
       const version = (list["version"] as number) + 1;
       const entries = (world.entriesOnImport ?? 12) as number;
       list["version"] = version;
@@ -126,7 +128,7 @@ export function answerManage(res: ServerResponse, asked: ManageAsked): boolean {
       list["updated_at"] = "2026-11-29T10:00:00Z";
       return json(res, 200, {
         list_id: id,
-        outcome: "new_version",
+        outcome: "updated",
         version,
         previous_version: version - 1 || null,
         added: entries,

@@ -32,7 +32,7 @@ import { refusalWords, whyNot } from "./views/studioWords.js";
 declare module "express-session" {
   interface SessionData {
     /** A subscription just changed: the page says so once, at its next view of that dataset (slice IS5c1). */
-    screeningChanged?: { datasetId: string; words: string };
+    screeningChanged?: { datasetId: string; words: string; problem?: true };
   }
 }
 
@@ -127,8 +127,8 @@ async function show(req: Request, res: Response, frame: Frame, over: { problem?:
     res,
     frame,
     {
-      ...bare(frame, "lists", over.problem ?? null),
-      banner: held !== undefined && held.datasetId === frame.datasetId ? held.words : null,
+      ...bare(frame, "lists", over.problem ?? (held !== undefined && held.problem === true && held.datasetId === frame.datasetId ? held.words : null)),
+      banner: held !== undefined && held.problem !== true && held.datasetId === frame.datasetId ? held.words : null,
       note: managed === undefined && !refusedManaged ? SCREENING_WORDS.managedUnreadable : null,
       manage: managed !== undefined,
       rows: subs.lists.map((l) => {

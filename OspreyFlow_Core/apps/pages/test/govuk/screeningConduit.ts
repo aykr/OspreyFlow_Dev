@@ -79,6 +79,8 @@ export interface ListsWorld {
   offered?: Record<string, unknown>[];
   /** The entries a refresh reads (12 when not given). */
   entriesOnImport?: number;
+  /** An import the route answers 200 but `refused` or `failed` (`list_connector.py`'s `import_list`), in its words. */
+  importOutcome?: { outcome: "refused" | "failed"; words: string };
 }
 const WORLDS = new WeakMap<Person, ListsWorld>();
 export function seedLists(person: Person, world: ListsWorld): void {

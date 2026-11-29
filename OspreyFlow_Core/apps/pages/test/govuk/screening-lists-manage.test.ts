@@ -23,7 +23,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { MAPPED, WEEKDAYS, importGaps, importFormFrom, mappingOf } from "../../server/views/screeningManageWords.js";
 import { ALL_RIGHTS, CASE_ID, DATASET, caseRow, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
-import { LISTS, NO_SUCH_LIST, seedLists } from "./screeningConduit.js";
+import { LISTS, NO_SUCH_LIST, listsWorldOf, seedLists } from "./screeningConduit.js";
 import { NOT_OFFERED_WORDS, OUTSIDE_WORDS, WEEKLY_WORDS } from "./screeningManageConduit.js";
 import { FILES_CONNECTION, seedRegister } from "./sourceRegisterConduit.js";
 
@@ -161,6 +161,23 @@ describe("Managing the screening lists on the GOV.UK tree (Scenario SL)", () => 
     expect(res.status).toBe(303);
     expect(sent(w, "POST", "/refresh").map((c) => [c.path, c.body])).toEqual([["/v1/studio/screening-lists/list-sanctions-a/refresh", ""]]);
     expect(bannerOf((await w.get(PAGE)).text)).toBe("Refreshed: Sanctions sample A is now version 4: 12 entries; 12 added, 0 changed, 0 delisted");
+  });
+
+  it("SL16: an import the route answers refused or failed is said as a problem in its words, never as done", async () => {
+    // Catch-up, 29 November 2026: the page drew any 200's words in the success banner, as "Refreshed: …" or "Added and imported: …".
+    const missing = "there is no file at lists/sample_sanctions.csv in the ingest folder";
+    for (const outcome of ["refused", "failed"] as const) {
+      const w = await make();
+      listsWorldOf(w.me).importOutcome = { outcome, words: missing };
+      const refreshed = await post(w, { action: "refresh", list: "list-sanctions-a" });
+      const after = refreshed.status === 303 ? (await w.get(PAGE)).text : refreshed.text;
+      expect(bannerOf(after)).toBe("");
+      expect(summaryOf(after)).toBe(missing);
+      const added = await post(w, TEMPLATE_IMPORT);
+      const page = added.status === 303 ? (await w.get(PAGE)).text : added.text;
+      expect(bannerOf(page)).toBe("");
+      expect(summaryOf(page)).toBe(`Added Sanctions sample C, but its first import did not go through: ${missing}`);
+    }
   });
 
   it("SL17: a weekly schedule on Monday at 06:00 is one PUT with the schedule; by hand only is the schedule left out", async () => {
