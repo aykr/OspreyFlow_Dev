@@ -152,9 +152,15 @@ describe("Admin › System (the govuk tree)", () => {
       expect(textOf(mainOf(sent.text))).toContain(ADMIN_SYSTEM_WORDS.ownersWrong);
     }
     expect(w.conduit.calls.filter((c) => c.method === "PUT")).toEqual([]);
+    // The Conduit's own 422 (the brief: "A 422 in words") is the same words, never the 502 page (catch-up, 29 November 2026).
+    const v = await world({ answers: { save: { status: 422, body: { detail: [{ type: "literal_error", loc: ["body", "owners_may_be"] }] } } } });
+    const refused = await post(v, { action: "owners", owners_may_be: "people_only" });
+    expect(refused.status).toBe(422);
+    expect(textOf(mainOf(refused.text))).toContain(ADMIN_SYSTEM_WORDS.ownersWrong);
+    expect(textOf(mainOf(refused.text))).not.toContain(ADMIN_SYSTEM_WORDS.notDone);
   });
 
-  it("SY7: the write by a person without the right is the 404 page", async () => {
+  it("SY7:the write by a person without the right is the 404 page", async () => {
     const w = await world({ rights: ["operate_schedules"] });
     expect(notFoundProblems(await post(w, { action: "owners", owners_may_be: "people_only" }), await getAs(w, NOWHERE))).toEqual([]);
   });
