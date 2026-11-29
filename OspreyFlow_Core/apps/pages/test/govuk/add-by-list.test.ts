@@ -131,10 +131,23 @@ describe("add many from a list", () => {
     expect(ADD_WORDS.tooMany(5001)).toBe("You pasted 5,001 identifiers; at most 5,000 can be added at once. Nothing was added.");
   });
 
-  it("GW57: 5,001 identifiers cannot reach the page's own check today: the page's 16 kB form reader refuses them first (413), and nothing is sent or kept (the owner's question in the slice's report)", async () => {
+  // Changed in the merge of away/GG2g4 into away/GG4i1: GA1b raised `app.ts`'s form reader from 16 kB to 32 kB (for the Ask page's
+  // question), so a short list of 5,001 now reaches the page's own check. A list past 32 kB is still refused by the reader first; the
+  // add-by-list page's own limit (GG2f2_ADD_LIST_FORM_LIMIT.diff) stays the owner's question.
+  it("GW57: 5,001 short identifiers reach the page's own check under the 32 kB form reader: refused with the figure, nothing sent or kept", async () => {
     const w = await worldOf();
-    // 5,001 one-letter identifiers, one to a line, are 20 kB once the form encodes them: past `app.ts`'s 16 kB form reader.
+    // 5,001 one-letter identifiers, one to a line, are 20 kB once the form encodes them: within `app.ts`'s 32 kB form reader.
     const res = await postAs(w, FORM, [["step", "count"], ["identifiers", Array.from({ length: 5001 }, () => "x").join("\n")]]);
+    expect(res.status).toBe(422);
+    expect(mainText(res.text)).toContain(ADD_WORDS.tooMany(5001));
+    expect(w.fixture.calls).toEqual([]);
+    expect((await postAs(w, FORM, [["step", "add"]])).status).toBe(404);
+  });
+
+  it("GW57: a list past the page's 32 kB form reader is refused by the reader first (413), and nothing is sent or kept (the owner's question in GG2f2's report)", async () => {
+    const w = await worldOf();
+    // 5,001 eight-letter identifiers, one to a line, are about 45 kB once the form encodes them: past the 32 kB reader.
+    const res = await postAs(w, FORM, [["step", "count"], ["identifiers", Array.from({ length: 5001 }, () => "abcdefgh").join("\n")]]);
     expect(res.status).toBe(413);
     expect(w.fixture.calls).toEqual([]);
     expect((await postAs(w, FORM, [["step", "add"]])).status).toBe(404);
