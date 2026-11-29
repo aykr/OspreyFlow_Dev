@@ -659,7 +659,7 @@ PROSE = (
     ("the view's line", "the model reads only this view's documents"),
     ("the private view in the workspace's words", "private to you until you share it"),
     ("the conversations kept apart", "never the case's, and the case's page never the view's"),
-    ("one 404 for a view", "the same 404 page as a path nothing serves"),
+    ("one 404 for a view", "**the same 404 page as a path nothing serves**"),
 )
 
 

@@ -7,12 +7,15 @@
     problem with a post is the error summary under the heading, its link going to the field. For a reader who may review (slice GA1c),
     each pending proposal carries two forms, *Accept as inferred* and *Reject*, the proposal's id in a hidden field alone, with what
     each does said once above them; each answer's time carries its position (`answer-<n>`) for the way back after a review, and what a
-    review did is said once, as a status. The words are `server/views/askWords.ts`'s. -#}
+    review did is said once, as a status. In a saved view (slice GA1d) the heading is the view's name, then what the model reads, then
+    the view's own conversation; a private view is said so above the form; the page's own sentences say the view, and its links back to
+    the conversation carry the view in their address. The words are `server/views/askWords.ts`'s. -#}
 {% extends "layout.njk" %}
 {% block content %}
 <h1>{{ heading }}</h1>
 {% if banner %}<p role="status">{{ banner }}</p>
 {% endif %}{% if summary.length %}<div role="alert" tabindex="-1" aria-labelledby="problem-title"><h2 id="problem-title">{{ formWords.problem }}</h2><ul>{% for p in summary %}<li>{% if p.href %}<a href="{{ p.href }}">{{ p.text }}</a>{% else %}{{ p.text }}{% endif %}</li>{% endfor %}</ul></div>
+{% endif %}{% if inView %}<p>{{ inView.readsOnly }}</p>
 {% endif %}{% if view.kind == "conversation" %}
 <p>{{ words.lede }}</p>
 <ol>
@@ -61,6 +64,7 @@
 <p role="alert">{{ ended }}</p>
 {% else %}
 <p role="alert">{{ words.unreadable }}</p>
+{% endif %}{% if inView and inView.privateView %}<p>{{ inView.privateView }}</p>
 {% endif %}{% if offer and offer.kind == "form" %}
 <h2 id="ask">{{ formWords.heading }}</h2>
 {% if offer.will %}<h3>{{ formWords.willReadHeading }}</h3>

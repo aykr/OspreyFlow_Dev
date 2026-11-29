@@ -55,8 +55,20 @@
  *    conversation first; its own bound reached: a 504 in the shared package's words, with the way to the conversation; a check not
  *    answered: a 502 saying nothing was sent to the model.
  *
+ * **A saved view's own conversation** (slice GA1d; ADR-144 decision 4: a question asked in a view reads that view's documents alone,
+ * "and the conversation is kept with it"). `GET /cases/ask?case=<id>&view=<id>`, reached by *Ask about this view* on each row of the
+ * case's saved views (slice GR1d), is the same page for that view: the conversation is read with `GET .../questions?view_id=<id>`, never
+ * the case's own; then one `GET .../views` (the list the case's page reads, never the heavy `GET .../views/{view_id}`) for the view's name,
+ * the page's heading, and whether it is shared, said when it is not as the workspace says it; then the rights and the cases, as above.
+ * Each post sends the view's id too: an ask's and a check's body (`view_id`), a review's query (`?view_id=`); each `303`s back to the
+ * view's page. The forms have no address of their own, so they post to the view's page as they do to the case's. A view the reader may
+ * not see (another's private view, another case's, none at all) is the route's one 404, and so the page of a path nothing serves, on the
+ * read and on every post; so is a view deleted between the conversation's read and the list's (it is not in the list), never a page
+ * drawn from the earlier read; a `view` that is not a plain value named once, or longer than the routes take (64 characters), is the same
+ * page and nothing is asked. The view's id is in no words: only in the page's own address.
+ *
  * It is the GOV.UK tree's alone for now, answers GET and POST alone, and has no script. Its id is the `ask-chat` row's, whose route stays
- * empty until the function is whole (reviewing a proposal and a view's conversation are later slices').
+ * empty until the function is whole (*Save as a view* and *Show all on graph* are a later slice's).
  */
 import type { Request, Response } from "express";
 
@@ -66,8 +78,9 @@ import { ConduitDeadline, ConduitUnreachable, conduitFor, v1 } from "./conduit.j
 import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { ASK_DEADLINE_MS, ASK_FORM_WORDS, ASK_WORDS, REVIEW_WORDS, askBody, askFields, askView, conduitWords, offers, questionProblems, reviewFields, willReadLines } from "./views/askWords.js";
+import { ASK_DEADLINE_MS, ASK_FORM_WORDS, ASK_WORDS, MAX_VIEW_ID, REVIEW_WORDS, VIEW_WORDS, askBody, askFields, askView, conduitWords, offers, questionProblems, reviewFields, willReadLines } from "./views/askWords.js";
 import type { AskView, Problem } from "./views/askWords.js";
+import { viewNamed } from "./views/caseViewsWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
@@ -80,7 +93,16 @@ interface Settings {
 type Deadline = (ms: number) => AbortSignal;
 const realDeadline: Deadline = (ms) => AbortSignal.timeout(ms);
 
-const askHref = (id: string): string => `/cases/ask?case=${encodeURIComponent(id)}`;
+/** Where the page is: the case, and the saved view whose conversation it is (slice GA1d), or none for the case's own. */
+interface At {
+  caseId: string;
+  viewId: string | undefined;
+}
+
+const askHref = (at: At): string =>
+  `/cases/ask?case=${encodeURIComponent(at.caseId)}${at.viewId === undefined ? "" : `&view=${encodeURIComponent(at.viewId)}`}`;
+/** A call's query: the view's id in a view (slice GA1d), nothing on the case's own page. */
+const inView = (at: At): { query?: { view_id: string } } => (at.viewId === undefined ? {} : { query: { view_id: at.viewId } });
 
 /** What the form is drawn with: offered, with what was typed, its problems and what a check said; or not offered, and why. */
 type Offer =
@@ -103,7 +125,8 @@ type Reviewed = "accepted" | "rejected";
 
 declare module "express-session" {
   interface SessionData {
-    askReviewed?: { caseId: string; done: Reviewed };
+    /** `viewId`: the saved view the review was made in (slice GA1d), so it is said on that view's page and no other. */
+    askReviewed?: { caseId: string; viewId?: string; done: Reviewed };
   }
 }
 
@@ -115,34 +138,38 @@ interface Extra {
   /** The error summary's items: a form's problems, or a problem with the whole page. */
   summary?: Problem[];
   banner?: string;
+  /** A saved view's page (slice GA1d): what the model reads, and the private sentence when the view is not shared. */
+  inView?: { readsOnly: string; privateView: string | undefined };
 }
 
-function render(res: Response, caseId: string, status: number, heading: string, view: AskView | { kind: string }, extra: Extra = {}): void {
+function render(res: Response, at: At, status: number, heading: string, view: AskView | { kind: string }, extra: Extra = {}): void {
   // A page with problems: its title says so first (the GOV.UK pattern).
   const failed = (extra.summary ?? []).length > 0;
+  // In a saved view (slice GA1d) the page's own sentences say the view, not the case.
+  const viewed = at.viewId !== undefined;
   res.status(status).render("ask", {
     title: failed ? `${ASK_FORM_WORDS.errorPrefix} ${heading}` : heading,
     heading,
     page: "ask",
-    words: ASK_WORDS,
-    formWords: ASK_FORM_WORDS,
-    reviewWords: REVIEW_WORDS,
+    words: viewed ? { ...ASK_WORDS, lede: VIEW_WORDS.lede, noQuestions: VIEW_WORDS.noQuestions, unreadable: VIEW_WORDS.unreadable } : ASK_WORDS,
+    formWords: viewed ? { ...ASK_FORM_WORDS, about: VIEW_WORDS.about, hint: VIEW_WORDS.hint, toConversation: VIEW_WORDS.toConversation, notAsked: VIEW_WORDS.notAsked } : ASK_FORM_WORDS,
+    reviewWords: viewed ? { ...REVIEW_WORDS, notMade: VIEW_WORDS.notMade } : REVIEW_WORDS,
     summary: [],
-    caseHref: caseHref(caseId),
-    askHref: askHref(caseId),
+    caseHref: caseHref(at.caseId),
+    askHref: askHref(at),
     view,
     ...extra,
   });
 }
 
-const unreadable = (res: Response, caseId: string, status = 502): void => render(res, caseId, status, ASK_WORDS.title, { kind: "unreadable" });
-const ended = (res: Response, caseId: string): void => render(res, caseId, 401, ASK_WORDS.title, { kind: "ended" }, { ended: refusalWords(401, undefined, "") });
-const cannot = (res: Response, caseId: string): void => render(res, caseId, 403, ASK_FORM_WORDS.cannot, { kind: "cannot" });
-const notAsked = (res: Response, caseId: string): void => render(res, caseId, 502, ASK_FORM_WORDS.notAskedTitle, { kind: "not-asked" });
-const checkFailed = (res: Response, caseId: string): void => render(res, caseId, 502, ASK_FORM_WORDS.checkFailedTitle, { kind: "check-failed" });
-const deadlineReached = (res: Response, caseId: string): void => render(res, caseId, 504, ASK_FORM_WORDS.deadlineTitle, { kind: "deadline" });
-const cannotReview = (res: Response, caseId: string): void => render(res, caseId, 403, REVIEW_WORDS.cannot, { kind: "cannot-review" });
-const notReviewed = (res: Response, caseId: string): void => render(res, caseId, 502, REVIEW_WORDS.notMadeTitle, { kind: "not-reviewed" });
+const unreadable = (res: Response, at: At, status = 502): void => render(res, at, status, ASK_WORDS.title, { kind: "unreadable" });
+const ended = (res: Response, at: At): void => render(res, at, 401, ASK_WORDS.title, { kind: "ended" }, { ended: refusalWords(401, undefined, "") });
+const cannot = (res: Response, at: At): void => render(res, at, 403, ASK_FORM_WORDS.cannot, { kind: "cannot" });
+const notAsked = (res: Response, at: At): void => render(res, at, 502, ASK_FORM_WORDS.notAskedTitle, { kind: "not-asked" });
+const checkFailed = (res: Response, at: At): void => render(res, at, 502, ASK_FORM_WORDS.checkFailedTitle, { kind: "check-failed" });
+const deadlineReached = (res: Response, at: At): void => render(res, at, 504, ASK_FORM_WORDS.deadlineTitle, { kind: "deadline" });
+const cannotReview = (res: Response, at: At): void => render(res, at, 403, REVIEW_WORDS.cannot, { kind: "cannot-review" });
+const notReviewed = (res: Response, at: At): void => render(res, at, 502, REVIEW_WORDS.notMadeTitle, { kind: "not-reviewed" });
 
 /** The Conduit, asked as the person; `undefined` when the page has already answered that it cannot ask it. */
 async function conduitAs(req: Request, fail: () => void): Promise<Conduit | undefined> {
@@ -162,66 +189,85 @@ async function conduitAs(req: Request, fail: () => void): Promise<Conduit | unde
   }
 }
 
-/** The page: the conversation (the case's gate) first, then the rights and the cases, each once, to know what to offer. */
-async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: string, over: Over = {}): Promise<void> {
-  const reply = await ask(conduit, { path: v1("investigations", caseId, "questions") });
-  if (reply === undefined) return unreadable(res, caseId);
-  if (reply.status === 401) return ended(res, caseId);
+/** The page: the conversation (the case's gate, and in a view the view's) first; in a view, the views' list for its name (slice GA1d);
+ * then the rights and the cases, each once, to know what to offer. */
+async function drawPage(req: Request, res: Response, conduit: Conduit, at: At, over: Over = {}): Promise<void> {
+  const { caseId } = at;
+  const reply = await ask(conduit, { path: v1("investigations", caseId, "questions"), ...inView(at) });
+  if (reply === undefined) return unreadable(res, at);
+  if (reply.status === 401) return ended(res, at);
   if (refused(reply)) return notFound(res);
   const view = reply.status === 200 ? askView(reply.json) : undefined;
-  if (view === undefined) return unreadable(res, caseId);
+  if (view === undefined) return unreadable(res, at);
+
+  // A saved view's name and whether it is shared: from the list the case's page reads. A view not in it (deleted since the
+  // conversation was read, or never the reader's to see) is the page of a path nothing serves, never one drawn from the earlier read.
+  let named: { name: string; shared: boolean } | undefined;
+  if (at.viewId !== undefined) {
+    const listed = await ask(conduit, { path: v1("investigations", caseId, "views") });
+    if (listed === undefined) return unreadable(res, at);
+    if (listed.status === 401) return ended(res, at);
+    if (refused(listed)) return notFound(res);
+    const found = listed.status === 200 ? viewNamed(caseId, listed.json, at.viewId) : undefined;
+    if (found === undefined) return unreadable(res, at);
+    if (found === null) return notFound(res);
+    named = found;
+  }
 
   const rights = await ask(conduit, { path: v1("me", "rights") });
-  if (rights?.status === 401) return ended(res, caseId);
+  if (rights?.status === 401) return ended(res, at);
   const cases = await ask(conduit, { path: v1("investigations") });
-  if (cases?.status === 401) return ended(res, caseId);
+  if (cases?.status === 401) return ended(res, at);
   const offered = rights?.status === 200 && cases?.status === 200 ? offers(rights.json, cases.json, caseId) : undefined;
   const may = offered?.ask;
   const problems = over.problems ?? [];
   // A post's problems are said on the form: a reader who is offered none (the routes would refuse them) is told they cannot ask.
-  if (problems.length > 0 && may !== true) return cannot(res, caseId);
+  if (problems.length > 0 && may !== true) return cannot(res, at);
   const offer: Offer =
     may === undefined
       ? { kind: "unread" }
       : may
         ? { kind: "form", typed: over.typed ?? "", problems, beside: problems.length > 0 && problems[0]?.href !== undefined ? problems[0].text : undefined, will: over.will }
         : { kind: "none" };
-  // What a review did, said once: taken from the session as the page is drawn (slice GA1c).
+  // What a review did, said once: taken from the session as the page is drawn (slice GA1c), on the page it was made on alone.
   const done = req.session.askReviewed;
   let banner: string | undefined;
-  if (req.method === "GET" && done !== undefined && done.caseId === caseId) {
+  if (req.method === "GET" && done !== undefined && done.caseId === caseId && done.viewId === at.viewId) {
     banner = REVIEW_WORDS[done.done];
     delete req.session.askReviewed;
   }
   const summary = over.alert !== undefined ? [{ text: over.alert }] : problems;
-  render(res, caseId, over.status ?? 200, ASK_WORDS.title, view, { offer, review: offered?.review === true, summary, banner });
+  const inViewWords = named === undefined ? undefined : { readsOnly: VIEW_WORDS.readsOnly(named.name), privateView: named.shared ? undefined : VIEW_WORDS.privateView };
+  render(res, at, over.status ?? 200, named?.name ?? ASK_WORDS.title, view, { offer, review: offered?.review === true, summary, banner, ...(inViewWords ? { inView: inViewWords } : {}) });
 }
 
-/** A review of one proposal (slice GA1c): one call, then a `303` back to its answer, by position (never an id). */
-async function reviewPost(req: Request, res: Response, caseId: string, fields: { action: "accept" | "reject"; candidate: string; answer: number }): Promise<void> {
-  const conduit = await conduitAs(req, () => notReviewed(res, caseId));
+/** A review of one proposal (slice GA1c): one call, then a `303` back to its answer, by position (never an id). In a view, the view's
+ * id is the call's query (slice GA1d). */
+async function reviewPost(req: Request, res: Response, at: At, fields: { action: "accept" | "reject"; candidate: string; answer: number }): Promise<void> {
+  const conduit = await conduitAs(req, () => notReviewed(res, at));
   if (conduit === undefined) return;
-  const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "questions", "candidates", fields.candidate, fields.action) });
-  if (reply === undefined) return notReviewed(res, caseId);
+  const reply = await ask(conduit, { method: "POST", path: v1("investigations", at.caseId, "questions", "candidates", fields.candidate, fields.action), ...inView(at) });
+  if (reply === undefined) return notReviewed(res, at);
   if (reply.status === 200) {
-    req.session.askReviewed = { caseId, done: fields.action === "accept" ? "accepted" : "rejected" };
-    return void res.redirect(303, `${askHref(caseId)}#answer-${fields.answer}`);
+    req.session.askReviewed = { caseId: at.caseId, ...(at.viewId === undefined ? {} : { viewId: at.viewId }), done: fields.action === "accept" ? "accepted" : "rejected" };
+    return void res.redirect(303, `${askHref(at)}#answer-${fields.answer}`);
   }
-  if (reply.status === 401) return ended(res, caseId);
-  if (reply.status === 403) return cannotReview(res, caseId);
-  // Another unit's candidate is the route's same 404 as a missing one, and the page's the same as a path nothing serves.
+  if (reply.status === 401) return ended(res, at);
+  if (reply.status === 403) return cannotReview(res, at);
+  // Another unit's candidate is the route's same 404 as a missing one, and the page's the same as a path nothing serves; so is a view the
+  // reader may not see, and a view's proposal reviewed without that view named (slice GA1d).
   if (reply.status === 404) return notFound(res);
   // Reviewed meanwhile: said in the page's words, and the conversation read again to show its state now.
-  if (reply.status === 409) return drawPage(req, res, conduit, caseId, { status: 409, alert: REVIEW_WORDS.already });
+  if (reply.status === 409) return drawPage(req, res, conduit, at, { status: 409, alert: REVIEW_WORDS.already });
   const words = conduitWords(reply.json);
-  if (words !== undefined) return drawPage(req, res, conduit, caseId, { status: reply.status, alert: words });
-  notReviewed(res, caseId);
+  if (words !== undefined) return drawPage(req, res, conduit, at, { status: reply.status, alert: words });
+  notReviewed(res, at);
 }
 
 /** A post the Conduit refused, said as the page says it; `false` when it is a fault with no words, which the caller says. */
-async function saidRefusal(res: Response, reply: Reply, caseId: string, again: (over: Over) => Promise<void>, typed: string): Promise<boolean> {
-  if (reply.status === 401) ended(res, caseId);
-  else if (reply.status === 403) cannot(res, caseId);
+async function saidRefusal(res: Response, reply: Reply, at: At, again: (over: Over) => Promise<void>, typed: string): Promise<boolean> {
+  if (reply.status === 401) ended(res, at);
+  else if (reply.status === 403) cannot(res, at);
   else if (reply.status === 404) notFound(res);
   else if (conduitWords(reply.json) !== undefined) await again({ status: reply.status, typed, problems: [{ text: conduitWords(reply.json) as string }] });
   else if (refused(reply)) await again({ status: 422, typed, problems: [{ text: ASK_FORM_WORDS.notAskedAsIs }] });
@@ -229,55 +275,67 @@ async function saidRefusal(res: Response, reply: Reply, caseId: string, again: (
   return true;
 }
 
-async function askGet(req: Request, res: Response): Promise<void> {
+/** Where the address says the page is: the case, and the view when one is named (slice GA1d); `undefined` for an address that names
+ * either as anything but a plain value named once, or a view by an id longer than the routes take, which is no page's. */
+function atOf(req: Request): At | undefined {
   const wanted = req.query["case"];
-  if (!plain(wanted)) return notFound(res);
-  const conduit = await conduitAs(req, () => unreadable(res, wanted, 503));
+  if (!plain(wanted)) return undefined;
+  const view = req.query["view"];
+  if (view === undefined) return { caseId: wanted, viewId: undefined };
+  if (!plain(view) || [...view].length > MAX_VIEW_ID) return undefined;
+  return { caseId: wanted, viewId: view };
+}
+
+async function askGet(req: Request, res: Response): Promise<void> {
+  const at = atOf(req);
+  if (at === undefined) return notFound(res);
+  const conduit = await conduitAs(req, () => unreadable(res, at, 503));
   if (conduit === undefined) return;
-  await drawPage(req, res, conduit, wanted);
+  await drawPage(req, res, conduit, at);
 }
 
 async function askPost(req: Request, res: Response): Promise<void> {
-  const wanted = req.query["case"];
-  if (!plain(wanted)) return notFound(res);
+  const at = atOf(req);
+  if (at === undefined) return notFound(res);
   const reviewing = reviewFields(req.body);
-  if (reviewing !== undefined) return plain(reviewing.candidate) ? reviewPost(req, res, wanted, reviewing) : notFound(res);
+  if (reviewing !== undefined) return plain(reviewing.candidate) ? reviewPost(req, res, at, reviewing) : notFound(res);
   const fields = askFields(req.body);
   // Not the question's form nor a review's: not there, and nothing is asked.
   if (fields === undefined) return notFound(res);
   const { question, action } = fields;
-  const conduit = await conduitAs(req, () => (action === "ask" ? notAsked(res, wanted) : checkFailed(res, wanted)));
+  const conduit = await conduitAs(req, () => (action === "ask" ? notAsked(res, at) : checkFailed(res, at)));
   if (conduit === undefined) return;
-  const again = (over: Over): Promise<void> => drawPage(req, res, conduit, wanted, over);
+  const again = (over: Over): Promise<void> => drawPage(req, res, conduit, at, over);
 
   // What was typed is wrong: the page again, the problem said against the field, and nothing sent.
   const problems = questionProblems(question);
   if (problems.length > 0) return again({ status: 422, typed: question, problems });
 
+  const { caseId, viewId } = at;
   if (action === "check") {
-    const reply = await ask(conduit, { method: "POST", path: v1("investigations", wanted, "questions", "will-read"), json: askBody(question) });
-    if (reply === undefined) return checkFailed(res, wanted);
+    const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "questions", "will-read"), json: askBody(question, viewId) });
+    if (reply === undefined) return checkFailed(res, at);
     if (reply.status === 200) {
       const will = willReadLines(reply.json);
-      if (will === undefined) return checkFailed(res, wanted);
+      if (will === undefined) return checkFailed(res, at);
       return again({ typed: question, will });
     }
-    if (!(await saidRefusal(res, reply, wanted, again, question))) checkFailed(res, wanted);
+    if (!(await saidRefusal(res, reply, at, again, question))) checkFailed(res, at);
     return;
   }
 
   const deadline = (req.app.locals["askDeadline"] as Deadline | undefined) ?? realDeadline;
   let reply: Reply;
   try {
-    reply = await conduit({ method: "POST", path: v1("investigations", wanted, "questions"), json: askBody(question), deadline: deadline(ASK_DEADLINE_MS) });
+    reply = await conduit({ method: "POST", path: v1("investigations", caseId, "questions"), json: askBody(question, viewId), deadline: deadline(ASK_DEADLINE_MS) });
   } catch (error) {
-    if (error instanceof ConduitDeadline) return deadlineReached(res, wanted);
-    if (error instanceof ConduitUnreachable) return notAsked(res, wanted);
+    if (error instanceof ConduitDeadline) return deadlineReached(res, at);
+    if (error instanceof ConduitUnreachable) return notAsked(res, at);
     throw error;
   }
-  // Asked: the conversation has it. Nothing is read back on the post; the page it returns to reads the conversation.
-  if (reply.status === 200) return void res.redirect(303, askHref(wanted));
-  if (!(await saidRefusal(res, reply, wanted, again, question))) notAsked(res, wanted);
+  // Asked: the conversation has it (the view's, in a view). Nothing is read back on the post; the page it returns to reads it.
+  if (reply.status === 200) return void res.redirect(303, askHref(at));
+  if (!(await saidRefusal(res, reply, at, again, question))) notAsked(res, at);
 }
 
 export const askPage: PageModule = {
