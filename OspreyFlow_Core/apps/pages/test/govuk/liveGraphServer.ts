@@ -20,6 +20,8 @@ import type { WebSocket } from "ws";
 
 import type { Assets } from "./helpServer.js";
 import { casesConduit } from "./casesConduit.js";
+import { expandFixture } from "./expandConduit.js";
+import type { ExpandWorld, Level, Recorded } from "./expandConduit.js";
 import type { Case, View } from "./casesConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
@@ -77,23 +79,46 @@ export interface LiveServer {
   tokens: string[];
   /** Waits until `count` streams have been accepted. */
   accepted(count: number): Promise<void>;
+  /** Each call the working-set routes' fixture answered (`expandConduit.ts`, slice GG2f1a), with its body as sent. */
+  writes: Recorded[];
+  /** Sends a frame on every open stream with the next `seq` (the test's own, or a write's). */
+  push(frame: Record<string, unknown>): void;
+  /** The expansion fixture's world, which a case may change while the page is open. */
+  world: ExpandWorld;
 }
 
 export async function withLive(
   assets: Assets,
   run: (server: LiveServer) => Promise<void>,
-  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean } = {},
+  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; world?: ExpandWorld } = {},
 ): Promise<void> {
   const readers = options.readers ?? 1;
   const tokens = Array.from({ length: readers }, () => bearer());
   const cases: Case[] = [{ id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } }] as Case[];
   const http = await casesConduit({
-    readers: tokens.map((token) => ({ token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "viewer" as const } })),
+    readers: tokens.map((token) => ({ token, unit: UNIT, rights: options.rights ?? ["investigate"], levels: { [CASE]: options.level ?? ("viewer" as const) } })),
     cases,
     views: options.views ?? [{ id: "k-quay", case_id: CASE, name: "Quay sketch", created_by: "acct-reader", created_at: "2026-11-10T09:30:00Z", shared: true, items: [] }],
   });
   const snapshots = options.snapshots ?? tokens.map(() => snapshotOf(1, 40));
   const wss = new WebSocketServer({ noServer: true });
+  // The stream's sequence and the reader's item count, kept as the writes add (GG2f1a).
+  let seq = (snapshots[0] as { seq?: number } | undefined)?.seq ?? 1;
+  let order = ((snapshots[0] as { nodes?: unknown[] } | undefined)?.nodes ?? []).length;
+  const push = (frame: Record<string, unknown>): void => {
+    seq += 1;
+    order += Array.isArray(frame["nodes"]) ? (frame["nodes"] as unknown[]).length : 0;
+    if (Array.isArray(frame["node_ids"])) order -= (frame["node_ids"] as unknown[]).length;
+    for (const stream of state.streams) if (stream.socket.readyState === stream.socket.OPEN) stream.socket.send(JSON.stringify({ ...frame, seq }));
+  };
+  const world: ExpandWorld = options.world ?? { around: {} };
+  const writes = expandFixture({
+    caseId: CASE,
+    readers: tokens.map((token) => ({ token, level: options.routeLevel ?? options.level ?? "viewer", rights: options.rights ?? ["investigate"] })),
+    world,
+    order: () => order,
+    push,
+  });
   const state: LiveServer = {
     base: "",
     streams: [],
@@ -104,8 +129,18 @@ export async function withLive(
       for (let i = 0; i < 200 && state.streams.length < count; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
       if (state.streams.length < count) throw new Error(`only ${state.streams.length} streams were accepted, not ${count}`);
     },
+    writes: writes.calls,
+    push,
+    world,
   };
   const front = createServer((req, res) => {
+    // The working-set routes are the expansion fixture's (GG2f1a); every other path is the cases fixture's.
+    if (/^\/v1\/(ontology$|investigations\/[^/]+\/(expand|expand\/preview|links-among)$)/.test(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => void writes.handle(req, res, Buffer.concat(chunks).toString("utf8")));
+      return;
+    }
     const target = new URL(http.url);
     const onward = forward({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
       res.writeHead(answer.statusCode ?? 502, answer.headers);

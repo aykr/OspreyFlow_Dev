@@ -10,6 +10,8 @@ import { assertAllCovered, registerCovered } from "../../../../provedActions.js"
 import { OFFERED_LIVE_ACTIONS, OFFERED_LIVE_MATRIX_ACTIONS } from "../../../modules/graph/liveActions.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
+import { limitOf } from "../expandConduit.js";
+import type { ExpandWorld, Recorded } from "../expandConduit.js";
 import { READY, edgeOf, nodeOf, openLive, withLive } from "../liveGraphServer.js";
 
 let assets: Assets;
@@ -264,6 +266,134 @@ test.describe("the live Matrix by keyboard", () => {
     expect(asked[0]!.headers["authorization"]).toBeUndefined();
     expect((asked[0]!.body as { edge_ids: string[] }).edge_ids.sort()).toEqual(["ab", "bc", "dc", "de"]);
     registerCovered("MATRIX_ACTIONS", "sort-links-by-strength-and-rarity-by-keyboard");
+  }));
+});
+
+// The expansion's keyboard cases (slice GG2f1a; scenario GW39): each id the page now offers, proved end to end by keys alone, as an Editor,
+// against the fixture's working-set routes (`expandConduit.ts`) through the page service's real forwarder.
+const asEditor = (world: ExpandWorld, body: (page: Page, base: string, writes: Recorded[]) => Promise<void>) => async ({ page }: { page: Page }) =>
+  withLive(
+    assets,
+    async ({ base, writes }) => {
+      await live(page, base);
+      await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
+      await body(page, base, writes);
+    },
+    { snapshots: [LINE], level: "editor", world },
+  );
+const expands = (writes: Recorded[]): unknown[] => writes.filter((w) => w.path.endsWith("/expand")).map((w) => w.body);
+const prompt = (page: Page): Locator => page.locator("#live-graph-prompt");
+const noticeOf = (page: Page): Locator => page.locator("#live-graph-notice");
+
+test.describe("expanding the live graph by keyboard", () => {
+  test("LX1: Enter on the focused item expands it", asEditor({ around: { a: { OWNS: 2 } } }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "8");
+    registerCovered("CANVAS_ACTIONS", "enter-expand");
+  }));
+
+  test("LX2: backslash opens the focused item's menu, focused on its first entry; Escape gives the focus back", asEditor({ around: { a: { OWNS: 2 } } }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("\\");
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(canvasOf(page)).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "backslash-open-menu");
+  }));
+
+  test("LX3: an entry of the menu expands by that one type, by the arrows and Enter", asEditor({ around: { a: { OWNS: 2, SEEN_AT: 1 } } }, async (page, _base, writes) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("\\");
+    const owns = page.getByRole("menuitem", { name: "Expand by Owns (2)" });
+    await expect(owns).toBeVisible();
+    for (let i = 0; i < 8 && !(await owns.evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
+    await expect(owns).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "8");
+    expect(expands(writes)).toEqual([{ request: { node_ids: ["a"], depth: 1, edge_types: ["OWNS"] } }]);
+    registerCovered("CANVAS_ACTIONS", "menu-item-expand-by-edge-type");
+  }));
+
+  test("LX4: Show links among the view by Enter adds the links among every item", asEditor({ around: {}, linksAmong: { added: 2 } }, async (page, _base, writes) => {
+    await tabTo(page, page.getByRole("button", { name: "Show links among the view" }));
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-links", "6");
+    await expect(noticeOf(page)).toHaveText("2 links added among these.");
+    expect(writes.filter((w) => w.path.endsWith("/links-among")).map((w) => w.body)).toEqual([{ node_ids: null }]);
+    registerCovered("CANVAS_ACTIONS", "show-links-among-all-by-keyboard");
+  }));
+
+  test("LX5: Escape puts the large expansion's prompt away and sends nothing", asEditor({ around: { a: { OWNS: 501 } } }, async (page, _base, writes) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Enter");
+    await expect(prompt(page)).toContainText("This would add 501 nodes, more than 500.");
+    await expect(prompt(page).getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(prompt(page)).toBeHidden();
+    await expect(canvasOf(page)).toBeFocused();
+    expect(expands(writes)).toEqual([]);
+    registerCovered("CANVAS_ACTIONS", "overlay-dismiss-large-expansion");
+  }));
+
+  test("LX6: an expansion that brings nothing new says so", asEditor({ around: { a: { OWNS: 0 } } }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Enter");
+    await expect(noticeOf(page)).toHaveText("No links from this node.");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "6");
+    registerCovered("CANVAS_ACTIONS", "expand-with-nothing-new-says-so");
+  }));
+
+  test("LX7: Add all on the large expansion's prompt, by Tab and Enter, sends the expansion by every type", asEditor({ around: { a: { OWNS: 501 } } }, async (page, _base, writes) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Enter");
+    const all = prompt(page).getByRole("button", { name: "Add all 501" });
+    await expect(all).toBeVisible();
+    for (let i = 0; i < 6 && !(await all.evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+    await expect(all).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "507");
+    expect(expands(writes)).toEqual([{ request: { node_ids: ["a"], depth: 1 } }]);
+    registerCovered("CANVAS_ACTIONS", "large-expansion-add-all-by-keyboard");
+  }));
+
+  test("LX8: an expansion leaves the camera and the items already drawn where they were", asEditor({ around: { a: { OWNS: 4 } } }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("+");
+    await settled(page);
+    const camera = await canvasOf(page).getAttribute("data-camera");
+    const layout = await canvasOf(page).getAttribute("data-layout");
+    expect(layout?.split(";")).toHaveLength(6);
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "10");
+    await page.waitForTimeout(300);
+    expect(await canvasOf(page).getAttribute("data-camera")).toBe(camera);
+    expect((await canvasOf(page).getAttribute("data-layout"))?.split(";").slice(0, 6)).toEqual(layout?.split(";"));
+    registerCovered("CANVAS_ACTIONS", "an-expansion-leaves-the-view-and-the-settled-nodes-where-they-were");
+  }));
+
+  test("LX9: Escape puts an action's error away and gives the focus back to the canvas", asEditor({ around: {}, expandAnswers: [{ status: 409, body: { error: "something_else" } }] }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Enter");
+    await expect(prompt(page)).toContainText("Expand failed (409). Try again.");
+    await page.keyboard.press("Escape");
+    await expect(prompt(page)).toBeHidden();
+    await expect(canvasOf(page)).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "overlay-dismiss-action-error");
+  }));
+
+  test("LX10: the cap's refusal moves the focus into it; Escape puts it away", asEditor({ around: { a: { OWNS: 60_000 } } }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alertdialog", { name: "This expansion is too large" })).toBeVisible();
+    await expect(prompt(page)).toContainText(limitOf("nodes", 50_000, 60_006).would_be.toLocaleString("en-GB"));
+    await expect(prompt(page).getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(prompt(page)).toBeHidden();
+    await expect(canvasOf(page)).toBeFocused();
   }));
 });
 
