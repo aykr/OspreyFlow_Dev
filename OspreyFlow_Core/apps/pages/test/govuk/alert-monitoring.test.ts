@@ -27,6 +27,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { CONDUIT_DISABLED_DETAIL, DISABLED_ACCOUNT_WORDS } from "@ospreyflow/glass-shared";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
@@ -41,6 +42,7 @@ import type { FakeReportConduit, Reader, WorldAlert } from "../support/fakeRepor
 import { request, signIn } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { SESSION_ENDED_WORDS } from "../../server/views/studioWords.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -804,11 +806,21 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       expect(words(odd.text)).toContain(unreadable);
       expect(mainOf(odd.text)).not.toMatch(/<svg|<table/);
     }
-    // A refused bearer is no figure either, and the word the Conduit used is not shown.
+    // A refused bearer is no figure either, and the word the Conduit used is not shown: it is the ended-session page with its 401 and
+    // the shared words (slice SI2), never the 502 page (the frame catch-up, 29 November 2026).
     v.conduit.next = { status: 401, body: JSON.stringify({ detail: "Not authenticated" }) };
     const refused = await v.get(`/reports?case=${CASE}`);
-    expect(refused.status).toBe(502);
+    expect(refused.status).toBe(401);
     expect(refused.text).not.toContain("Not authenticated");
+    expect(words(refused.text)).toContain(SESSION_ENDED_WORDS);
+    expect(words(refused.text)).not.toContain(unreadable);
+    expect(mainOf(refused.text)).not.toMatch(/<svg|<table/);
+    expect(refused.text).toContain(`href="/session/sign-in?returnTo=${encodeURIComponent(`/reports?case=${CASE}`)}"`);
+    // A disabled account is said as one, by the Conduit's own exact words alone.
+    v.conduit.next = { status: 401, body: JSON.stringify({ detail: CONDUIT_DISABLED_DETAIL }) };
+    const disabled = await v.get(`/reports?case=${CASE}`);
+    expect(disabled.status).toBe(401);
+    expect(words(disabled.text)).toContain(DISABLED_ACCOUNT_WORDS);
     await v.conduit.stop();
     conduits.splice(conduits.indexOf(v.conduit), 1);
     const gone = await v.get(`/reports?case=${CASE}`);
