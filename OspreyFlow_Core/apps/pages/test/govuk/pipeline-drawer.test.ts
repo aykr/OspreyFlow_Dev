@@ -292,7 +292,8 @@ describe("a pipeline step's drawer on the GOV.UK tree (Scenario PD)", () => {
 
     // Another unit's pipeline is another dataset's in all but name: refused alike.
     const unit = await make(editor({ pipelines: [supplierOrders({ owning_unit: "unit-9" })] }));
-    expect(alikeProblems((await unit.get(stepUrl("join_suppliers"))).text, missing.text)).toEqual([]);
+    const unitsNone = await unit.get(`/studio/pipelines?case=${CASE_ID}&pipeline=r-none&step=join_suppliers`);
+    expect(alikeProblems((await unit.get(stepUrl("join_suppliers"))).text, unitsNone.text)).toEqual([]);
 
     // Signed out: the sign-in, with nothing of the pipeline.
     const out = await request(elsewhere.app).get(stepUrl("join_suppliers"));

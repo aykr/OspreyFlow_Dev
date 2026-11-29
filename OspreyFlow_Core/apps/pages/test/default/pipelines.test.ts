@@ -194,13 +194,17 @@ function joinsOf(html: string): Join[] {
 }
 
 /** Every fault in a drawn pipeline: the same function reads the real page and each planted one. */
-function drawingProblems(html: string, css: string = CSS): string[] {
+/** On the GOV.UK tree a step is a link to the same pipeline with that step's drawer open (slice IS4b), not to its own place. */
+const DRAWER_LINK = /^\/studio\/pipelines\?case=[^"#&]+&amp;pipeline=[^"#&]+&amp;step=[A-Za-z0-9._%-]+#drawer$/;
+
+function drawingProblems(html: string, css: string = CSS, tree: Tree = "default"): string[] {
   const found: string[] = [];
   const steps = stepsOf(html);
   if (steps.length === 0) return ["there is no ordered list of steps"];
   steps.forEach((step, i) => {
     if (step.anchor !== `step-${i + 1}`) found.push(`step ${i + 1} has the id ${step.anchor}`);
-    if (step.href !== `#${step.anchor}`) found.push(`step ${i + 1} is not a link to itself, so a keyboard has no stop on it`);
+    if (tree === "default" && step.href !== `#${step.anchor}`) found.push(`step ${i + 1} is not a link to itself, so a keyboard has no stop on it`);
+    if (tree === "govuk" && !DRAWER_LINK.test(step.href)) found.push(`step ${i + 1} is not a link to its drawer, so a keyboard has no stop on it`);
     if (step.number !== `Step ${i + 1}`) found.push(`step ${i + 1} is numbered ${JSON.stringify(step.number)}`);
     if (step.kind === "") found.push(`step ${i + 1} says no kind`);
     if (step.name === "") found.push(`step ${i + 1} says no name`);
@@ -321,7 +325,7 @@ describe("one pipeline's page", () => {
     it(`PP3: ${tree}: each join the pipeline has is one line from its step to the step it feeds, and each step says in words what feeds it`, async () => {
       const w = await make(tree, person({ pipelines: [recipe({ pipeline: GRAPH })] }));
       const place = placeOf(tree, (await w.get(one("r-visits"))).text);
-      expect(drawingProblems(place)).toEqual([]);
+      expect(drawingProblems(place, CSS, tree)).toEqual([]);
       // The six joins between steps that are there; the join from `ghost`, which is no step, is not drawn.
       expect(joinsOf(place)).toEqual([
         { from: 1, to: 4 },
@@ -372,7 +376,7 @@ describe("one pipeline's page", () => {
         ["Map", "Map"],
         ["Load", "Load"],
       ]);
-      expect(drawingProblems(placeOf(tree, chain.text))).toEqual([]);
+      expect(drawingProblems(placeOf(tree, chain.text), CSS, tree)).toEqual([]);
       const settings = await w.get(one("r-visits"));
       expect(stepsOf(placeOf(tree, settings.text)).map((s) => s.kind)).toEqual(["Source", "SQL transform", "Load"]);
       for (const res of [chain, settings]) expect(res.text).not.toContain("SENTINEL");
@@ -384,9 +388,11 @@ describe("one pipeline's page", () => {
       const res = await w.get(one("r-visits"));
       const place = placeOf(tree, res.text);
       expect(controlProblems(res.text)).toEqual([]);
-      expect(drawingProblems(place)).toEqual([]);
-      const stops = [...place.matchAll(/<a\b[^>]*\bhref="(#step-\d+)"/g)].map((m) => m[1]);
-      expect(stops).toEqual(stepsOf(place).map((_, i) => `#step-${i + 1}`));
+      expect(drawingProblems(place, CSS, tree)).toEqual([]);
+      // On the GOV.UK tree each step's stop opens its drawer (slice IS4b); on the Default tree it is the step's own place.
+      const stops = [...place.matchAll(/<a class="pipeline-step"[^>]*\bhref="([^"]+)"/g)].map((m) => m[1]);
+      expect(stops).toEqual(stepsOf(place).map((s, i) => (tree === "govuk" ? s.href : `#step-${i + 1}`)));
+      if (tree === "govuk") expect(stops.every((href) => DRAWER_LINK.test(href ?? ""))).toBe(true);
       expect(place).not.toContain("tabindex");
       expect(place).not.toMatch(/<(script|canvas|foreignObject)\b/i);
       const list = await w.get(LIST);
@@ -660,6 +666,13 @@ describe("what a person may not see", () => {
     expect(drawingProblems(plant((h) => h.replace('<a class="pipeline-step" href="#step-2">', '<a class="pipeline-step">')))).toContain(
       "step 2 is not a link to itself, so a keyboard has no stop on it",
     );
+    // On the GOV.UK tree, a step that links to its own place, not its drawer (slice IS4b), has no stop that opens the drawer.
+    const govukWorld = await make("govuk", person({ pipelines: [VISITS] }));
+    const govuk = placeOf("govuk", (await govukWorld.get(one("r-visits"))).text);
+    expect(drawingProblems(govuk, CSS, "govuk")).toEqual([]);
+    const ownPlace = govuk.replace(/(<a class="pipeline-step" href=")[^"]*(">)/, "$1#step-1$2");
+    expect(ownPlace).not.toBe(govuk);
+    expect(drawingProblems(ownPlace, CSS, "govuk")).toContain("step 1 is not a link to its drawer, so a keyboard has no stop on it");
     // A line moved to start at another step is seen from where it starts.
     expect(drawingProblems(plant((h) => h.replace(/(<path class="pipeline-join" d="M )(\d+)/, (_, a: string, x: string) => `${a}${Number(x) + CELL * 2}`))).join()).toContain(
       "the lines drawn into it come from",

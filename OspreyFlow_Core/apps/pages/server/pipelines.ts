@@ -29,11 +29,13 @@ import type { Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
-import { context, loadFrame, one } from "./studio.js";
+import { context, loadFrame, one, pagePathOf } from "./studio.js";
 import type { Frame } from "./studio.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { PIPELINES_PATH, PIPELINES_WORDS, isListed, pipelineHref, pipelineLinks, readPipeline, readRegistry } from "./views/pipelinesWords.js";
-import type { DrawnPipeline, PipelineLink } from "./views/pipelinesWords.js";
+import type { DrawnPipeline, DrawnStep, PipelineLink } from "./views/pipelinesWords.js";
+import { DRAWER_WORDS, KEY_LABELS, chosenOf, drawerOf, isWholePipeline, madeThings } from "./views/pipelineWords.js";
+import type { Chosen, DrawerView, MadeThing } from "./views/pipelineWords.js";
 import { currentDataset, studioDatasets, workspaceStudioHref } from "./views/studioWords.js";
 import type { CaseListing } from "./views/studioWords.js";
 
@@ -44,7 +46,7 @@ const PAGE = { id: "studio-pipelines-place", path: "/studio/pipelines", methods:
 type Outcome =
   | { kind: "list"; caption: string; rows: PipelineLink[] }
   | { kind: "empty" }
-  | { kind: "pipeline"; pipeline: DrawnPipeline }
+  | { kind: "pipeline"; pipeline: DrawnPipeline; body: unknown }
   | { kind: "refused" }
   | { kind: "unreadable" }
   | { kind: "ended" };
@@ -101,7 +103,8 @@ async function outcomeOf(place: Place, registry: Answer, asked: Asked): Promise<
   if (reply.status !== 200) return failed(reply.status);
   const pipeline = readPipeline(reply.json, place.datasetId, asked.id);
   if (pipeline === "refused") return { kind: "refused" };
-  return pipeline === "unreadable" ? { kind: "unreadable" } : { kind: "pipeline", pipeline };
+  // The body is kept for the GOV.UK tree's drawer (slice IS4b), which reads the chosen step from it; no template is given it.
+  return pipeline === "unreadable" ? { kind: "unreadable" } : { kind: "pipeline", pipeline, body: reply.json };
 }
 
 // ------------------------------------------------------------------------------------------------- the Default tree
@@ -120,7 +123,8 @@ function inFrame(outcome: Outcome, asked: Asked): { view: StudioView; status: nu
     return { view: { kind: "message", words, alert: true }, status: 502 };
   }
   if (outcome.kind === "ended") return { view: { kind: "message", words: PIPELINES_WORDS.ended, alert: true }, status: 401 };
-  return { view: outcome, status: 200 };
+  // The Default tree draws no drawer (its twin is owed for 0.7.5), so the pipeline's body goes no further.
+  return { view: outcome.kind === "pipeline" ? { ...outcome, body: undefined } : outcome, status: 200 };
 }
 
 async function studioView(frame: Frame, asked: Asked): Promise<{ view: StudioView; status: number }> {
@@ -170,10 +174,26 @@ interface Settings {
   log: (message: string) => void;
 }
 
+/** A step of the GOV.UK tree's page: a link to the same page with the step chosen, and whether it is the chosen one (slice IS4b). */
+type GovukStep = DrawnStep & { href: string; current: boolean };
+
+/** One pipeline on the GOV.UK tree: its steps, what it makes, and the drawer of the step chosen, or the notice that it is not there. */
+interface GovukPipeline {
+  kind: "pipeline";
+  pipeline: DrawnPipeline;
+  steps: GovukStep[];
+  made: MadeThing[];
+  drawer: DrawerView | null;
+  notice: string | null;
+  /** Whether the address asks for the chosen step's preview (`&view=preview`), which PV1 fills. */
+  previewAsked: boolean;
+}
+
 type GovukView =
-  | Extract<Outcome, { kind: "list" | "empty" | "pipeline" }>
+  | Extract<Outcome, { kind: "list" | "empty" }>
+  | GovukPipeline
   | { kind: "cases"; cases: { name: string; href: string }[] }
-  | { kind: "message"; words: string };
+  | { kind: "message"; words: string; alert?: boolean };
 
 /** A refusal of any kind: the words and the status of a path nothing serves, the same page for every reason (rule 7). */
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
@@ -184,6 +204,8 @@ function draw(res: Response, status: number, view: GovukView, caseId: string | n
     page: "pipelines",
     pv: view,
     pw: PIPELINES_WORDS,
+    dw: DRAWER_WORDS,
+    kl: KEY_LABELS,
     caseId,
     listHref: caseId === null ? null : pipelineHref(caseId),
     workspaceHref: caseId === null ? null : workspaceStudioHref(caseId),
@@ -252,11 +274,49 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
   const outcome = await outcomeOf({ conduit, caseId, datasetId, datasetName }, registry, asked);
   if (outcome.kind === "refused") return notFound(res);
   if (outcome.kind === "ended") return draw(res, 401, { kind: "message", words: PIPELINES_WORDS.ended }, caseId);
+  // A drawer asked for (slice IS4b) says a pipeline that could not be read in an alert.
+  const chosen = asked === null ? null : chosenOf(req.query);
   if (outcome.kind === "unreadable") {
     const words = asked === null ? PIPELINES_WORDS.listUnreadable : PIPELINES_WORDS.oneUnreadable;
-    return draw(res, 502, { kind: "message", words }, caseId);
+    return draw(res, 502, chosen === null ? { kind: "message", words } : { kind: "message", words, alert: true }, caseId);
   }
-  draw(res, 200, outcome, caseId);
+  if (outcome.kind !== "pipeline") return draw(res, 200, outcome, caseId);
+  // A drawer asked for reads the pipeline as a whole: an answer missing a field a pipeline must have is said, never drawn (rule 2).
+  if (chosen !== null && !isWholePipeline(outcome.body)) return draw(res, 502, { kind: "message", words: DRAWER_WORDS.unreadable, alert: true }, caseId);
+  const pipelineId = (asked as { id: string }).id;
+  const where = { caseId, pipelineId, datasetName, loadRulesPath: pagePathOf(req, "studio-checks"), preview: req.query["view"] === "preview" };
+  draw(res, 200, govukPipeline(outcome, chosen, where), caseId);
+}
+
+/** The GOV.UK tree's pipeline: each step a link to its drawer, what the pipeline makes, and the chosen one's drawer (slice IS4b). */
+function govukPipeline(
+  outcome: Extract<Outcome, { kind: "pipeline" }>,
+  chosen: Chosen | null | undefined,
+  at: { caseId: string; pipelineId: string; datasetName: string; loadRulesPath: string | undefined; preview: boolean },
+): GovukPipeline {
+  const here = pipelineHref(at.caseId, at.pipelineId);
+  const steps = (outcome.pipeline.drawing?.steps ?? []).map((step) => ({
+    ...step,
+    // A step whose id is not one plain name cannot be asked for again by its address, so it links to its own place, as IS4a's did.
+    href: identifier(step.id) === undefined ? `#step-${step.number}` : `${here}&step=${encodeURIComponent(step.id)}#drawer`,
+    current: chosen?.at === "step" && chosen.id === step.id,
+  }));
+  const made = madeThings(outcome.body, here, chosen ?? null);
+  const view: GovukPipeline = { kind: "pipeline", pipeline: outcome.pipeline, steps, made, drawer: null, notice: null, previewAsked: at.preview };
+  if (chosen === null) return view;
+  const stepAnchor = (id: string): string => `step-${steps.find((s) => s.id === id)?.number ?? ""}`;
+  const drawer =
+    chosen === undefined || !isWholePipeline(outcome.body)
+      ? null
+      : drawerOf(outcome.body, chosen, {
+          pipelineHref: here,
+          datasetName: at.datasetName,
+          loadRulesHref:
+            at.loadRulesPath === undefined ? undefined : `${at.loadRulesPath}?${new URLSearchParams({ case: at.caseId, pipeline: at.pipelineId }).toString()}`,
+          anchor: chosen.at === "step" ? stepAnchor(chosen.id) : `${chosen.at}-${chosen.n}`,
+        });
+  // One notice for every reason a drawer is not drawn: a step, item or link the pipeline does not hold, or an address naming none.
+  return drawer === null ? { ...view, notice: DRAWER_WORDS.notInPipeline } : { ...view, drawer };
 }
 
 export const studioPipelinesGovuk: PageModule = { ...PAGE, trees: ["govuk"], place: { area: "studio", id: "pipelines" }, handler: govukPipelinesGet };

@@ -137,6 +137,8 @@ function readGraph(body: unknown): Graph | undefined {
 }
 
 export interface DrawnStep {
+  /** The step's id in the pipeline, which the GOV.UK tree's drawer is asked for by (slice IS4b); never drawn as words. */
+  id: string;
   number: number;
   heading: string;
   kind: string;
@@ -200,6 +202,7 @@ function drawingOf(graph: Graph): Drawing | null {
     steps: order.map((id, at) => {
       const node = nodes.get(id) as Graph["nodes"][number];
       return {
+        id,
         number: at + 1,
         heading: PIPELINES_WORDS.step(at + 1),
         kind: Object.hasOwn(KIND_NAMES, node.kind) ? (KIND_NAMES[node.kind] as string) : node.kind,
