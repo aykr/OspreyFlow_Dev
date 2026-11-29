@@ -606,8 +606,9 @@ def _the(held: Any) -> Any:
     return provide
 
 
-def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: str) -> dict[str, Any]:
-    """Each golden's asks, sent to the app as its reader, over the stand-ins above (shared with the case list's route module)."""
+def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: str, extra: dict[Any, Any] | None = None) -> dict[str, Any]:
+    """Each golden's asks, sent to the app as its reader, over the stand-ins above (shared with the case list's route module). `extra`
+    replaces any of them with a route module's own (RM2a1's rules routes: the names it adds, the reader's own hotlists)."""
     from fastapi.testclient import TestClient
     from services.api.app import (
         app,
@@ -639,6 +640,7 @@ def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: 
         get_audit: Audit, get_principal_names: Names, get_datasets: CaseDatasets, get_hotlists_store: Hotlists,
         get_identity_admin: People, get_working_set: NoWorkingSet,
     })  # fmt: skip
+    app.dependency_overrides.update(extra or {})
     # The team reads (`_leads_today`, `_team_names`, the alert-teams route) read the app's own custom-role store.
     monkeypatch.setattr(app.state, "custom_roles", Teams(), raising=False)
     # `_team_members_in_case` asks the app's people directory itself, not through a dependency.

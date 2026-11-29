@@ -1,0 +1,36 @@
+{
+  "answers": [
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "read_alert_queue"
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rules/alert-sources",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "read_alert_queue"
+        }
+      },
+      "method": "GET",
+      "path": "/v1/screening-lists",
+      "query": {},
+      "status": 403
+    }
+  ],
+  "clearance": "SECRET",
+  "levels": {
+    "case-rules": "viewer"
+  },
+  "reader": "rules-no-right",
+  "route": "rules-routes",
+  "world": "refused",
+  "written_by": "python -m scripts.page_goldens --write rules-routes"
+}
