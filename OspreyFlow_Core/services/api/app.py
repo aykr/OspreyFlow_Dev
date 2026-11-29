@@ -232,6 +232,7 @@ from schemas.analytics import (
     Sighting,
     SightingRequest,
 )
+from schemas.appearance import AppearanceTold
 from schemas.batch_expansion import BatchExpansion, BatchExpansionInput
 from schemas.boards import (
     Board,
@@ -377,7 +378,6 @@ from schemas.list_connector import (
     OfferedList,
     SubscribableList,
 )
-from schemas.appearance import AppearanceTold
 from schemas.map_admin import (
     BuildBasemapInput,
     MapAdminHistory,
@@ -550,6 +550,7 @@ from . import (
     search_service,
     sentence_rules,
 )
+from . import appearance_admin as appearance_admin_module
 from . import audit_section as audit_section_module
 from . import compute_routes as compute_routes_module
 from . import connections as connections_module
@@ -557,7 +558,6 @@ from . import dossier as dossier_module
 from . import drawn_merge as drawn_merge_module
 from . import guides as guide_files
 from . import kyc as kyc_module
-from . import appearance_admin as appearance_admin_module
 from . import map_admin as map_admin_module
 from . import model_admin as model_admin_module
 from . import model_usage as model_usage_module
@@ -9934,7 +9934,9 @@ def get_appearance_admin(request: Request) -> appearance_admin_module.Appearance
     return admin  # type: ignore[no-any-return]
 
 
-AppearanceAdminDep = Annotated[appearance_admin_module.AppearanceAdmin, Depends(get_appearance_admin)]
+AppearanceAdminDep = Annotated[
+    appearance_admin_module.AppearanceAdmin, Depends(get_appearance_admin)
+]
 
 
 def _appearance_told(admin: appearance_admin_module.AppearanceAdmin) -> JSONResponse:
