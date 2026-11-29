@@ -28,6 +28,7 @@
 //   admin/connectionWords    a connection's kinds, where it reads and its secret's name: `CONNECTION_KINDS`, `connectionWhere`,
 //                             `connectionSecretOf` (slice AD3k1)
 //   admin/connectionForm     naming a connection: its fields, `connectionBody` and `notYet`, the secret's name only (slice AD3k2)
+//   admin/dashboardWords     a dashboard's figures' freshness and the Entra ID words: `feedFreshness`, `entraRegistered` (slice AD3g)
 //   admin/inviter             what an inviter may give: the types and `givableLevels`, `givableCodes` (the context and
 //                             `useInviter` stay in the workspace)
 //   ingest/api, ingest/sources/api, ingest/releases/releasesApi
@@ -128,6 +129,7 @@ export * from "./admin/personWords";
 export * from "./admin/layerWords";
 export * from "./admin/connectionWords";
 export * from "./admin/connectionForm";
+export * from "./admin/dashboardWords";
 export * from "./ingest/api";
 export * from "./ingest/sources/api";
 export * from "./ingest/releases/releasesApi";

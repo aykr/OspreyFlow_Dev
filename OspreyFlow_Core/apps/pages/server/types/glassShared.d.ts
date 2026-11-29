@@ -374,3 +374,18 @@ export const AUDIT_PAGE: number;
 export function actionWords(action: string): string;
 export function entryWords(entry: AuditEntryShape): string;
 export function auditQueryOf(form: AuditForm, offset: number): AuditQuery;
+
+/*
+ * Admin › Dashboard identities' words (slice AD3g): `packages/glass-shared/src/admin/dashboardWords.ts`, moved out of the React
+ * `admin/sections/Dashboards.tsx`. The identity is `DashboardIdentity`'s shape as far as `feedFreshness` reads it.
+ * `test/govuk/admin-dashboards.test.ts` holds each to the package's own type.
+ */
+export const ENTRA_DASHBOARD_ROLE: string;
+export function entraRegistered(applicationId: string): string;
+export interface DashboardFreshnessShape {
+  last_pulled?: string | null;
+  last_failure?: string | null;
+  failed_at?: string | null;
+  cases_pulled?: number;
+}
+export function feedFreshness(d: DashboardFreshnessShape): { text: string; failing: boolean };

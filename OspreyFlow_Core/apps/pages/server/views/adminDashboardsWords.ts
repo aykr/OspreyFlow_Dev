@@ -1,0 +1,92 @@
+/**
+ * Admin › Dashboard identities, its words and strict readers (slice AD3g; ADR-111 decision 7 and Amendment 2; ADR-148 Amendment 10;
+ * scenario DI): the report sync's identities, registered and removed. The words are the React Dashboards screen's
+ * (`apps/workspace/src/admin/sections/Dashboards.tsx`) where it has them; how fresh a dashboard's figures are and the Entra ID words are
+ * glass-shared's (`admin/dashboardWords.ts`, moved out of that screen); the refusals are glass-shared's admin client's own
+ * (`packages/glass-shared/src/admin/api.ts`, `failure`).
+ *
+ * **A dashboard's secret is shown once** (the owner's ruling A-O-A9 (a), as A-O-A1 (a)): on the registration's own answer, a 200, never
+ * in the session, the address, a log line or a hidden field. These words say so, and say what to do if it is lost: remove the dashboard
+ * and register it again, since nothing here keeps a copy and nothing shows it back.
+ */
+export const ADMIN_DASHBOARDS_WORDS = {
+  title: "Admin: Dashboard identities",
+  intro:
+    "A dashboard reads the reporting feed as an identity of its own. Register it here; a case's Author then gives its account Viewer on that case, as for a person. It cannot read above your own clearance.",
+  caption: "Dashboard identities",
+  columns: ["Dashboard", "Account (give this to a case's Author)", "Reads at", "Figures", "Remove"],
+  none: "No dashboard is registered.",
+  readsAt: (clearance: string | null, unit: string | null): string => `${clearance ?? "—"} · ${unit ?? "—"}`,
+  removeLink: (id: string): string => `Remove ${id}`,
+  registerLink: "Register a dashboard",
+  // Registering
+  registerTitle: "Admin: Register a dashboard",
+  name: "Name",
+  clearance: "Reads at clearance",
+  unit: "Unit",
+  applicationId: "Application id (its app registration in Entra ID)",
+  register: "Register",
+  cancel: "Cancel",
+  nameMissing: "Give the dashboard a name",
+  nameLong: "A dashboard's name is 60 characters or fewer",
+  clearanceMissing: "Choose the clearance it reads at",
+  unitMissing: "Give the unit it reads for",
+  applicationMissing: "Give its application id",
+  // The secret, shown once (A-O-A9 (a))
+  registeredTitle: "Admin: Dashboard registered",
+  secretShown: (id: string): string => `${id} is registered. Its secret is shown once — copy it into the dashboard's settings now:`,
+  secretKept:
+    "It is not kept anywhere here, and it is never shown again. If it is lost, remove this dashboard and register it again: that makes a new secret.",
+  back: "Back to Dashboard identities",
+  // Removing
+  removeTitle: (id: string): string => `Admin: Remove ${id}`,
+  removeSays: (id: string): string =>
+    `Remove ${id}? Every case grant its account holds is revoked, its figures go from the reporting mart, and it can no longer sign in. This cannot be undone: to use it again, register it again.`,
+  removeButton: (id: string): string => `Remove ${id}`,
+  removed: (id: string): string => `${id} is removed.`,
+  // Refusals, glass-shared's words
+  aboveClearance: (clearance: string): string => `A dashboard cannot read above your own clearance (${clearance} asked).`,
+  exists: "A dashboard of that name is already registered.",
+  errorTitle: "There is a problem",
+  unreadable: "The dashboard identities could not be read just now. Try again in a few minutes.",
+  kindUnread: "How this deployment signs in could not be read just now, so the form is not drawn. Try again in a few minutes.",
+  schemeUnread: "The deployment's clearances could not be read just now, so the form is not drawn. Try again in a few minutes.",
+  notDone: "That could not be done just now. Nothing was changed. Try again in a few minutes.",
+} as const;
+
+export interface Identity {
+  clientId: string;
+  accountId: string;
+  clearance: string | null;
+  unit: string | null;
+  /** The Conduit's own object, for glass-shared's `feedFreshness`. */
+  raw: Record<string, unknown>;
+}
+
+const isString = (v: unknown): v is string => typeof v === "string";
+const maybe = (v: unknown): v is string | null | undefined => v === undefined || v === null || typeof v === "string";
+
+export function identityOf(raw: unknown): Identity | undefined {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (!isString(r["client_id"]) || !isString(r["account_id"]) || !maybe(r["clearance"]) || !maybe(r["org_unit"])) return undefined;
+  if (!maybe(r["last_pulled"]) || !maybe(r["last_failure"]) || !maybe(r["failed_at"]) || (r["cases_pulled"] !== undefined && typeof r["cases_pulled"] !== "number")) return undefined;
+  return { clientId: r["client_id"], accountId: r["account_id"], clearance: (r["clearance"] as string | null) ?? null, unit: (r["org_unit"] as string | null) ?? null, raw: r };
+}
+
+/** `list[DashboardIdentity]`, whole or not at all (rule 2). */
+export function identitiesOf(raw: unknown): Identity[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const rows = raw.map(identityOf);
+  return rows.every((r): r is Identity => r !== undefined) ? rows : undefined;
+}
+
+/** `RegisteredDashboard`, strictly: the identity, and the secret (Keycloak) or none (Entra ID). */
+export function registeredOf(raw: unknown): { identity: Identity; secret: string | null } | undefined {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const identity = identityOf(r["dashboard"]);
+  const secret = r["secret"] ?? null;
+  if (identity === undefined || (secret !== null && (!isString(secret) || secret === ""))) return undefined;
+  return { identity, secret };
+}
