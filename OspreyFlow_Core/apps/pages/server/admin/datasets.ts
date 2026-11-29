@@ -3,8 +3,11 @@
  * decisions 5, 6 and 12; FUNCTIONS row `admin`; scenario DS):
  *
  *   GET   /admin?section=datasets                    every dataset as a table, each name a link to its own page
- *   GET   /admin?section=datasets&dataset=<id>       a dataset's own page: its egress and its promotion policy, and who can approve
- *   POST  /admin?section=datasets                    action=egress: one `PUT …/{id}/egress`; action=promotion-policy: one `PUT …/promotion-policy`
+ *   GET   /admin?section=datasets&dataset=<id>       a dataset's own page: its egress and its promotion policy, who can approve, and
+ *                                                    its Authors by name (slice AD3i)
+ *   GET   /admin?section=datasets&dataset=<id>&owners=1   *Change owner…*: React's one field, account ids (slice AD3i)
+ *   POST  /admin?section=datasets                    action=egress: one `PUT …/{id}/egress`; action=promotion-policy: one `PUT …/promotion-policy`;
+ *                                                    action=owners (slice AD3i): one `PUT …/{id}/owners` with exactly `{"people"}`
  *
  * It reads as the person, through the same door a script's call takes (`conduit.ts`). The Conduit authorises every read and write behind
  * the right to administer the system and, on one dataset, the administrator's own unit (SE4c): this section checks no right itself and
@@ -26,7 +29,7 @@ import type { Request } from "express";
 
 import { ConduitUnreachable, v1 } from "../conduit.js";
 import type { Call, Conduit, Reply } from "../conduit.js";
-import { ADMIN_DATASETS_WORDS as W, EGRESS, POLICY, authorName, authorsOf, datasetsOf } from "../views/adminDatasetsWords.js";
+import { ADMIN_DATASETS_WORDS as W, EGRESS, POLICY, accountsOf, authorName, authorsOf, datasetsOf, sentence } from "../views/adminDatasetsWords.js";
 import type { AdminDataset, Authors } from "../views/adminDatasetsWords.js";
 import { refusalWords } from "../views/studioWords.js";
 import { ask, refused } from "./section.js";
@@ -43,7 +46,7 @@ export const DATASETS_HREF = "/admin?section=datasets";
 export const datasetHref = (id: string): string => `${DATASETS_HREF}&dataset=${encodeURIComponent(id)}`;
 /** A dataset's id as the query and the form carry it: what the store makes (`new_id()`), never a space or a slash. */
 export const DATASET_ID = /^[A-Za-z0-9._:-]{1,128}$/;
-const QUERY_KEYS = new Set(["section", "dataset"]);
+const QUERY_KEYS = new Set(["section", "dataset", "owners"]);
 
 type Errors = { field: string; words: string }[];
 
@@ -145,6 +148,19 @@ function datasetPage(req: Request, status: number, dataset: AdminDataset, author
             // React's rule, as React draws it: the warning under the policy the dataset holds, below two approvers.
             fewer: authors !== "unread" && dataset.policy === "second_person_reviews" && approvers.length < 2 ? W.fewer(dataset.name) : null,
           },
+    // Who answers for it (slice AD3i): its Authors by name, and *Change owner…* once it is live.
+    authors:
+      authors === "unread"
+        ? { kind: "unread", words: W.authorsUnread }
+        : !authors.hasHomeCase
+          ? { kind: "not-live", words: W.notLive }
+          : {
+              kind: "list",
+              label: W.authorsList(dataset.name),
+              people: authors.people.map((p) => `${authorName(p)}${p.approves ? W.canApprove : ""}`),
+              team: authors.team === null ? null : W.team(authors.team),
+              change: { href: `${datasetHref(dataset.id)}&owners=1`, words: W.changeOwner(dataset.name) },
+            },
     errors,
     errorOn: Object.fromEntries(errors.map((e) => [e.field, e.words])),
   };
@@ -210,7 +226,69 @@ async function settingPost(req: Request, conduit: Conduit, body: Record<string, 
     return { kind: "see-other", location: datasetHref(dataset.id) };
   }
   const detail = (reply.json as { detail?: unknown } | null)?.detail;
-  if (reply.status === 409 && typeof detail === "string" && detail !== "") return again(req, conduit, 409, dataset, kept, [{ field: "form", words: detail }]);
+  if (reply.status === 409 && typeof detail === "string" && detail.trim() !== "") return again(req, conduit, 409, dataset, kept, [{ field: "form", words: sentence(detail) }]);
+  return notDone();
+}
+
+// ------------------------------------------------------------------------------------------------ who answers for it (slice AD3i)
+
+function ownersPage(status: number, dataset: AdminDataset, typed: string, errors: Errors): SectionOutcome {
+  const view = {
+    kind: "owners",
+    id: dataset.id,
+    legend: W.ownersLegend(dataset.name),
+    label: W.ownersLabel(dataset.name),
+    typed,
+    cancelHref: datasetHref(dataset.id),
+    errors,
+    errorOn: Object.fromEntries(errors.map((e) => [e.field, e.words])),
+  };
+  return page(status, W.ownersTitle(dataset.name), view, true);
+}
+
+/**
+ * The owners' form: the list, then the Authors, as the dataset's page reads them; nothing else. No list of people or roles is read, so
+ * the form widens no read (the brief's question 1 (a)): the field is React's, account ids separated by commas, filled with the present
+ * Authors' accounts as React fills it. A dataset that is not live has no home case and no form: the page of a path nothing serves.
+ */
+async function ownersGet(conduit: Conduit, id: string): Promise<SectionOutcome> {
+  const read = await listFor(conduit);
+  if (stops(read)) return read;
+  const dataset = read.datasets.find((d) => d.id === id);
+  if (!dataset) return { kind: "not-found" };
+  const authors = await authorsFor(conduit, dataset.id);
+  if (stops(authors)) return authors;
+  if (authors.authors === "refused") return otherUnitPage(dataset, false);
+  if (authors.authors === "unread") return message(502, W.authorsUnread);
+  if (!authors.authors.hasHomeCase) return { kind: "not-found" };
+  return ownersPage(200, dataset, authors.authors.people.map((p) => p.id).join(", "), []);
+}
+
+async function ownersPost(req: Request, conduit: Conduit, body: Record<string, unknown>): Promise<SectionOutcome> {
+  const id = body["dataset"];
+  if (typeof id !== "string" || !DATASET_ID.test(id)) return { kind: "not-found" };
+  // The list first, as the person: a refusal, or a dataset it does not hold, writes nothing.
+  const read = await listFor(conduit);
+  if (stops(read)) return read.kind === "page" ? notDone() : read;
+  const dataset = read.datasets.find((d) => d.id === id);
+  if (!dataset) return { kind: "not-found" };
+  const typed = typeof body["people"] === "string" ? body["people"] : "";
+  const people = accountsOf(typed);
+  if (people.length === 0) return ownersPage(422, dataset, typed, [{ field: "people", words: W.ownersMissing }]);
+  // `DatasetOwners` (`extra="forbid"`), exactly: people only, as React sends it.
+  const reply = await write(conduit, { method: "PUT", path: v1("admin", "datasets", dataset.id, "owners"), json: { people } });
+  if (reply === undefined) return notDone();
+  if (reply.status === 401) return ended();
+  if (isNoSuchDataset(reply)) return otherUnitPage(dataset, true);
+  if (reply.status === 403 || reply.status === 404) return { kind: "not-found" };
+  if (reply.status === 200) {
+    const saved = authorsOf(reply.json);
+    if (saved === undefined) return notDone();
+    req.session.datasetSaid = { id: dataset.id, words: W.ownersSaved(dataset.name, saved.people.map(authorName)) };
+    return { kind: "see-other", location: datasetHref(dataset.id) };
+  }
+  const detail = (reply.json as { detail?: unknown } | null)?.detail;
+  if (reply.status === 409 && typeof detail === "string" && detail.trim() !== "") return ownersPage(409, dataset, typed, [{ field: "form", words: sentence(detail) }]);
   return notDone();
 }
 
@@ -220,8 +298,11 @@ async function datasetsGet(req: Request, access: Access): Promise<SectionOutcome
   const keys = Object.keys(req.query);
   if (keys.some((k) => !QUERY_KEYS.has(k)) || keys.some((k) => typeof req.query[k] !== "string")) return { kind: "not-found" };
   const id = req.query["dataset"] as string | undefined;
+  const owners = req.query["owners"] as string | undefined;
   if (id !== undefined && !DATASET_ID.test(id)) return { kind: "not-found" };
+  if (owners !== undefined && (id === undefined || owners !== "1")) return { kind: "not-found" };
   if ("failed" in access) return unreadable(access.failed);
+  if (id !== undefined && owners === "1") return ownersGet(access.conduit, id);
   if (id !== undefined) return datasetGet(req, access.conduit, id);
   const read = await listFor(access.conduit);
   return stops(read) ? read : tableView(read.datasets);
@@ -231,9 +312,9 @@ async function datasetsPost(req: Request, access: Access): Promise<SectionOutcom
   if (Object.keys(req.query).some((k) => k !== "section")) return { kind: "not-found" };
   const body = (typeof req.body === "object" && req.body !== null ? req.body : {}) as Record<string, unknown>;
   const action = body["action"];
-  if (action !== "egress" && action !== "promotion-policy") return { kind: "not-found" };
+  if (action !== "egress" && action !== "promotion-policy" && action !== "owners") return { kind: "not-found" };
   if ("failed" in access) return notDone(access.failed);
-  return settingPost(req, access.conduit, body, action);
+  return action === "owners" ? ownersPost(req, access.conduit, body) : settingPost(req, access.conduit, body, action);
 }
 
 export const datasets: AdminSection = {

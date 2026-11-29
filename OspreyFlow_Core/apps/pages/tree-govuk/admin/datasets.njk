@@ -48,8 +48,29 @@
 <p>{{ view.policy.approvers }}</p>
 {% if view.policy.fewer %}<div class="warning-text" role="note"><p>{{ view.policy.fewer }}</p></div>
 {% endif %}{% else %}<p>{{ words.composite }}</p>
-{% endif %}
-<p><a href="{{ datasetsHref }}">{{ words.backToDatasets }}</a></p>
+{% endif %}<h2>{{ words.authors }}</h2>
+<p>{{ words.authorsSays }}</p>
+{% if view.authors.kind == "list" %}<ul class="list" aria-label="{{ view.authors.label }}">{% for p in view.authors.people %}<li>{{ p }}</li>{% endfor %}</ul>
+{% if view.authors.team %}<p>{{ view.authors.team }}</p>
+{% endif %}<p><a href="{{ view.authors.change.href }}">{{ view.authors.change.words }}</a></p>
+{% else %}<p>{{ view.authors.words }}</p>
+{% endif %}<p><a href="{{ datasetsHref }}">{{ words.backToDatasets }}</a></p>
+{% elif view.kind == "owners" %}
+{% if view.errors | length %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul>{% for e in view.errors %}<li>{% if e.field == "form" %}{{ e.words }}{% else %}<a href="#{{ e.field }}">{{ e.words }}</a>{% endif %}</li>{% endfor %}</ul></div>
+{% endif %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="owners">
+<input type="hidden" name="dataset" value="{{ view.id }}">
+<fieldset id="owners">
+<legend>{{ view.legend }}</legend>
+<div><label for="people">{{ view.label }}</label>
+{% if view.errorOn.people %}<p class="error-message" id="people-error">{{ view.errorOn.people }}</p>
+{% endif %}<input type="text" id="people" name="people" value="{{ view.typed }}" autocomplete="off" spellcheck="false"{% if view.errorOn.people %} aria-describedby="people-error"{% endif %}></div>
+<p class="hint">{{ words.ownersNote }}</p>
+</fieldset>
+<button type="submit" class="btn">{{ words.saveOwners }}</button>
+</form>
+<p><a href="{{ view.cancelHref }}">{{ words.cancel }}</a></p>
 {% elif view.kind == "refused" %}
 <p role="alert">{{ view.words }}{% if view.changed %} {{ view.changed }}{% endif %}</p>
 <p><a href="{{ datasetsHref }}">{{ words.backToDatasets }}</a></p>
