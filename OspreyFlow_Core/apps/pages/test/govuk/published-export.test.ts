@@ -200,6 +200,15 @@ describe("Export PDF on the GOV.UK Published page", () => {
     expect(res.status).toBe(404);
     expect(sameFor(res.text, byHand.csrf)).toBe(sameFor(nothing.text, byHand.csrf));
     expect(pagesOf(res.text)).toEqual([]);
+    // Catch-up, 29 November 2026: an override posted by hand with a field left empty is not the error summary with the override's
+    // fields (brief case 8's fault, on the 400 redraw): for a reader without export_override it is the same unknown path's page.
+    const empty = await as("export-no-override");
+    const nowhere = await empty.get(NOWHERE);
+    const redrawn = await empty.post(page("pack-consult"), { action: "export", override: "1", ...OVERRIDE, justification: "" });
+    expect(mainOf(redrawn.text)).not.toContain('name="justification"');
+    expect(redrawn.status).toBe(404);
+    expect(sameFor(redrawn.text, empty.csrf)).toBe(sameFor(nowhere.text, empty.csrf));
+    expect(writesOf(empty)).toEqual([]);
   });
 
   it("PB21: an export without the anti-forgery token is refused, and nothing is sent", async () => {

@@ -128,10 +128,7 @@ async function exportPost(req: Request, res: Response): Promise<void> {
     const value = typeof req.body === "object" && req.body !== null ? (req.body as Record<string, unknown>)["blocked"] : undefined;
     return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : typeof value === "string" ? [value] : [];
   })();
-  if (overriding) {
-    const errors = exportErrors(justification, reference);
-    if (errors.length > 0) return drawExport(res, 400, { kind: "override", action: here, blocked: blockedSent, mayOverride: true, errors, justification, reference });
-  }
+  const errors = overriding ? exportErrors(justification, reference) : [];
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
   if (!auth || !settings.forward) return unreadable(res, 503);
@@ -141,6 +138,13 @@ async function exportPost(req: Request, res: Response): Promise<void> {
   } catch (error) {
     if (error instanceof SessionEnded) throw error;
     return unreadable(res);
+  }
+  if (errors.length > 0) {
+    // Catch-up, 29 November 2026: the override's fields are redrawn only for a holder of `export_override`, as on the 422; anyone else's
+    // hand-posted override is the unknown path's page, as the route's own refusal of it is answered (PB20). Nothing is sent either way.
+    const rights = await rightsOf_(conduit);
+    if (rights?.has("export_override") !== true) return notFound(res);
+    return drawExport(res, 400, { kind: "override", action: here, blocked: blockedSent, mayOverride: true, errors, justification, reference });
   }
   const body = overriding ? { justification, originator_reference: reference } : {};
   const sent = await ask(conduit, v1("investigations", caseId, "packs", packId, "export"), body);
