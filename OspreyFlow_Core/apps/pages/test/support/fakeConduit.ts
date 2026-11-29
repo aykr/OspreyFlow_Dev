@@ -49,6 +49,7 @@ import { answerPublish } from "../govuk/publishConduit.js";
 import { answerPreview, answerSchedule } from "../govuk/scheduleConduit.js";
 import { answerPromotions } from "../govuk/promotionsConduit.js";
 import { answerDrawnMerge } from "../govuk/drawnMergeConduit.js";
+import { answerRemovedLayers } from "../govuk/removedLayersConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -401,6 +402,28 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       })
     )
       return;
+    // A dataset's removed cases' layers: the list, a merge through its grant, and a delete after its dry run (slice IS5d3b).
+    found =
+      /^\/v1\/datasets\/([^/]+)\/removed-cases(?:\/([^/]+)\/(merge-sheet|delete\/dry-run|layer))?$/.exec(path) ??
+      /^\/v1\/datasets\/([^/]+)\/(layer-merges)\/([^/]+)$/.exec(path);
+    if (found) {
+      const grant = found[2] === "layer-merges";
+      const step = grant ? "grant" : found[3] === undefined ? "list" : found[3] === "merge-sheet" ? "open" : found[3] === "layer" ? "delete" : "dry-run";
+      if (
+        answerRemovedLayers(res, {
+          method,
+          datasetId: decodeURIComponent(found[1] as string),
+          route: step,
+          caseId: grant || found[2] === undefined ? "" : decodeURIComponent(found[2]),
+          grantId: grant ? decodeURIComponent(found[3] as string) : "",
+          body,
+          person,
+          has,
+          visibleDataset,
+        })
+      )
+        return;
+    }
     // A drawn dataset's merge: its targets, its sheet, its dry run and the merge, in the real routes' order (slice IS5d4).
     found = /^\/v1\/datasets\/([^/]+)\/(merge-targets|merge-sheet|merges\/dry-run|merges)$/.exec(path);
     if (

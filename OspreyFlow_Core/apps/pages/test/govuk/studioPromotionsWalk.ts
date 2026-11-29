@@ -11,12 +11,13 @@ import type { Page } from "@playwright/test";
 import type { FakeConduit, Person } from "../support/fakeConduit.js";
 import { ALL_RIGHTS, CASE_ID, caseRow } from "../support/studioWorld.js";
 import { OWN_WORDS, promotion, seedPromotions } from "./promotionsConduit.js";
+import { DELETED_WORDS, seedRemovedLayers } from "./removedLayersConduit.js";
 import { focusedName } from "./studioDatasetMapWalk.js";
 import { openStudio } from "./studioServer.js";
 
 export const PATH = `/studio/runs/promotions?case=${CASE_ID}`;
 
-export const PROMOTIONS_PERSON: Partial<Person> = { cases: [caseRow({ domains: [] })], proposals: [], rights: [...ALL_RIGHTS, "review_promotions"] };
+export const PROMOTIONS_PERSON: Partial<Person> = { cases: [caseRow({ domains: [] })], proposals: [], rights: [...ALL_RIGHTS, "review_promotions", "investigate"] };
 
 export function seedReviews(conduit: FakeConduit): void {
   for (const person of conduit.people.values()) {
@@ -27,6 +28,16 @@ export function seedReviews(conduit: FakeConduit): void {
         promotion({ id: "p-2", load_id: "promotion-own-2", proposed_by: "analyst-1", proposed_by_name: "Analyst One", may_review: false, why_not: OWN_WORDS }),
       ],
       details: { "p-1": { items: [{ element_id: "e1", kind: "node", type: "Vehicle", label: "Blue van", marking: "OFFICIAL" }] } },
+    });
+    // A removed case's layer (slice IS5d3b).
+    seedRemovedLayers(person, {
+      author: true,
+      datasetName: "Harbour prison extract (synthetic)",
+      policy: "author_promotes",
+      cases: [{ investigation_id: "case-old", name: "Old wing review", items: 1, links: 0, size_bytes: 512, mergeable: true, why_not: null, layer: true }],
+      items: { "case-old": [{ item_id: "o1", element_id: "eo1", kind: "node", type: "Person", label: "Sam Example", marking: "OFFICIAL", follows: false, source: null, target: null, problems: [] }] },
+      grants: [],
+      deleted: [],
     });
   }
 }
@@ -96,4 +107,42 @@ export async function notOneWhoMayDecide(page: Page, base: string, conduit: Fake
   await expect(page.getByRole("button", { name: "Approve and commit" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Reject with a reason" })).toHaveCount(0);
   expect(decisions(conduit)).toEqual([]);
+}
+
+const layerWrites = (conduit: FakeConduit) => conduit.calls.filter((c) => c.method !== "GET" && /\/(removed-cases|layer-merges)\//.test(c.path)).map((c) => `${c.method} ${c.path.split("/").slice(4).join("/")}`);
+
+/** A removed case's layer merged through its sheet: the button's POST opens the grant, Merge sends the item through it (slice IS5d3b). */
+export async function mergeALayer(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  await openStudio(page, base, PATH);
+  await tabTo(page, "button: Merge into the dataset from Old wing review");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: /Merge Old wing review's layer into/ })).toBeVisible();
+  await tabTo(page, "button: Merge");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".govuk-notification-banner__content")).toHaveText("Merged from Old wing review: Committed.");
+  expect(layerWrites(conduit)).toEqual(["POST removed-cases/case-old/merge-sheet", "POST layer-merges/grant-1"]);
+}
+
+/** The layer's merge cancelled: its grant closed by the DELETE, nothing merged. */
+export async function cancelALayerMerge(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  await openStudio(page, base, PATH);
+  await tabTo(page, "button: Merge into the dataset from Old wing review");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: /Merge Old wing review's layer into/ })).toBeVisible();
+  await tabTo(page, "button: Cancel");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".govuk-notification-banner__content")).toContainText("The merge was cancelled");
+  expect(layerWrites(conduit)).toEqual(["POST removed-cases/case-old/merge-sheet", "DELETE layer-merges/grant-1"]);
+}
+
+/** The layer deleted after asking once: Delete…'s dry run, then Delete the layer. */
+export async function deleteALayer(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  await openStudio(page, base, PATH);
+  await tabTo(page, "button: Delete… Old wing review's layer");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/Delete it\? Its items are withdrawn and kept in the audit\./)).toBeVisible();
+  await tabTo(page, "button: Delete the layer");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".govuk-notification-banner__content")).toHaveText(`Old wing review: ${DELETED_WORDS}`);
+  expect(layerWrites(conduit)).toEqual(["POST removed-cases/case-old/delete/dry-run", "DELETE removed-cases/case-old/layer"]);
 }

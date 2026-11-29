@@ -3,14 +3,14 @@ decision 12, "each rebuilt screen's acceptance scenario is written first, run ag
 to pass it").
 
 `spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario RP", directly after Scenario RN) holds one row per behaviour of the React Runs tab's
-*Analyst promotions* the page rebuilds. Each row names (a) the source it was read from, by path and by words that must be in that file today, and (b) the page's test
+*Analyst promotions* the page rebuilds, and since slice IS5d3b its removed cases' layers. Each row names (a) the source it was read from, by path and by words that must be in that file today, and (b) the page's test
 that proves it, by id; every row runs on the GOV.UK tree. This file holds them in step:
 
 * a scenario with no page test, or a page test with no scenario -> `test_the_real_inputs_have_no_problem`
 * a row whose words are not in the file it cites                  -> `test_cited_words_that_are_not_in_the_source_are_caught`
 * a row on another tree                                            -> `test_a_row_on_another_tree_is_caught`
 * the section anywhere but directly after Scenario RN              -> `test_the_section_moved_to_the_end_is_caught`
-* the FUNCTIONS row without RP's ids, or with a route before IS5d3b -> `test_the_function_row_without_the_ids_or_with_a_route_is_caught`
+* the FUNCTIONS row without RP's ids, or without its route (IS5d3b) -> `test_the_function_row_without_the_ids_or_the_route_is_caught`
 * the page's own path not in the route list once                   -> `test_the_page_s_own_route_is_listed_once`
 * the module on the Default tree, or claiming the Runs place      -> `test_the_module_on_the_default_tree_or_claiming_a_place_is_caught`
 * the page's words saying "recipe" or "publish"                    -> `test_a_forbidden_word_in_the_page_is_caught`
@@ -46,6 +46,7 @@ WORDS = PAGES / "server" / "views" / "promotionsWords.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "promotions.njk"
 PAGE_TESTS = {
     "govuk/studio-promotions.test.ts": PAGES / "test" / "govuk" / "studio-promotions.test.ts",
+    "govuk/studio-removed-layers.test.ts": PAGES / "test" / "govuk" / "studio-removed-layers.test.ts",
     "govuk/keyboard/studio-promotions.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "studio-promotions.spec.ts",
     "govuk/scripts-off/studio-promotions.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "studio-promotions.spec.ts",
 }
@@ -54,12 +55,12 @@ WALK = PAGES / "test" / "govuk" / "studioPromotionsWalk.ts"
 SECTION = "## Scenario RP"
 AFTER = "Scenario RN"
 ROW = "studio-runs-promotions"
-#: The page's own path. It is not yet the row's route: a removed case's layer (IS5d3b) closes the row and writes it.
+#: The page's own path, and since a removed case's layer (IS5d3b) closed the row, the row's route.
 PATH = "/studio/runs/promotions"
 ID = re.compile(r"^RP\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(RP\d+)\b""")
 NONE_PREFIX = "none:"
-PAGE_ONLY = {"RP10", "RP12"}
+PAGE_ONLY = {"RP10", "RP12", "RP20", "RP22"}
 BRIEF: dict[str, tuple[str, ...]] = {
     "the table with React's columns; one's own without Review": ("RP1",),
     "a non-Author: what the route gives; Details refused": ("RP2",),
@@ -73,6 +74,18 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "anti-forgery": ("RP10",),
     "keyboard (rule 13)": ("RP11",),
     "scripts off": ("RP12",),
+    # Slice IS5d3b: a removed case's layer.
+    "two removed cases: counts only": ("RP13",),
+    "no grant without a press": ("RP14",),
+    "merge into the dataset, then Cancel": ("RP15",),
+    "merge the ticked items": ("RP16",),
+    "Delete…, then Delete the layer": ("RP17",),
+    "no_layer": ("RP18",),
+    "the layer's access control (rule 4)": ("RP19",),
+    "the layer's anti-forgery": ("RP20",),
+    "the layer by keyboard (rule 13)": ("RP21",),
+    "the layer with scripts off": ("RP22",),
+    "the row's route, listed once": ("RP23",),
 }
 FORBIDDEN = re.compile(r"\brecipe|\bpublish|target\s+model", re.IGNORECASE)
 
@@ -204,8 +217,8 @@ def problems(data: dict[str, Any]) -> list[str]:
         missing = sorted(set(rows) - have)
         if missing:
             found.append(f"FUNCTIONS row {ROW} does not name {missing}")
-        if row["route"] != "":
-            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, which waits for IS5d3b")
+        if row["route"] != PATH:
+            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, not {PATH!r}")
     found += route_problems(data)
     module = data["module"]
     for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'methods: ["GET", "POST"]', 'trees: ["govuk"]'):
@@ -249,7 +262,7 @@ def test_the_walks_approve_reject_and_close_by_keyboard() -> None:
     """Rule 13: React's four cases, each by Tab and Enter, with scripts and without, nothing clicked."""
     keyboard = read(PAGE_TESTS["govuk/keyboard/studio-promotions.spec.ts"])
     off = read(PAGE_TESTS["govuk/scripts-off/studio-promotions.spec.ts"])
-    steps = ("reviewAndApprove", "rejectWithAReason", "closeTheDetails", "notOneWhoMayDecide")
+    steps = ("reviewAndApprove", "rejectWithAReason", "closeTheDetails", "notOneWhoMayDecide", "mergeALayer", "cancelALayerMerge", "deleteALayer")
     for text in (keyboard, off):
         assert "withStudio(" in text
         for step in steps:
@@ -309,14 +322,14 @@ def test_the_section_moved_to_the_end_is_caught() -> None:
     assert any("Scenario RP follows" in p for p in problems(data))
 
 
-def test_the_function_row_without_the_ids_or_with_a_route_is_caught() -> None:
+def test_the_function_row_without_the_ids_or_the_route_is_caught() -> None:
     data = planted()
     for row in data["functions"]:
         if row["id"] == ROW:
-            row["route"] = PATH
+            row["route"] = ""
             row["scenario"] = ""
     found = problems(data)
-    assert any(f"{ROW} has the route '{PATH}'" in p for p in found)
+    assert any(f"{ROW} has the route ''" in p for p in found)
     assert any(f"{ROW} does not name ['RP1', 'RP10'" in p for p in found)
 
 

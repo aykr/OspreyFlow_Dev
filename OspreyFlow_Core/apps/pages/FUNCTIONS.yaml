@@ -156,8 +156,8 @@ functions:
     name: "Studio: Runs, analyst promotions"
     where: "apps/workspace/src/ingest/runs/promotions.tsx, promotionsApi.ts"
     slice: "IS5d"
-    scenario: "RP1, RP2, RP3, RP4, RP5, RP6, RP7, RP8, RP9, RP10, RP11, RP12"
-    route: ""
+    scenario: "RP1, RP2, RP3, RP4, RP5, RP6, RP7, RP8, RP9, RP10, RP11, RP12, RP13, RP14, RP15, RP16, RP17, RP18, RP19, RP20, RP21, RP22, RP23"
+    route: "/studio/runs/promotions"
     status: "planned"
   - id: studio-runs-drawn-merge
     name: "Studio: Runs, merge a drawn dataset"
