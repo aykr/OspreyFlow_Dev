@@ -67,6 +67,7 @@ async function press(page: Page, target: Locator) {
 }
 
 async function traceCrescent(page: Page) {
+  await expect(page.getByLabel("Organisation, account or person")).toBeVisible();
   await page.getByLabel("Organisation, account or person").fill("Cresc");
   await page.keyboard.press("Enter");
   await press(page, page.getByRole("button", { name: "Trace Crescent Imports Ltd" }));

@@ -53,6 +53,7 @@ async function serve(page: Page) {
 
 test("a dataset is chosen with Space and the case made with Enter, reading it", async ({ page }) => {
   const sent = await serve(page);
+  await expect(page.getByLabel("Case name")).toBeVisible();
   await page.getByLabel("Case name").focus();
   await page.keyboard.type("Shipping");
   // ADR-099 Amendment 12 item 6: the datasets sit behind "Use an existing dataset…", reached and
@@ -76,6 +77,7 @@ test("a dataset is chosen with Space and the case made with Enter, reading it", 
 test("the Author changes what the case reads by keyboard", async ({ page }) => {
   const sent = await serve(page);
   const section = page.getByRole("region", { name: "Data this case reads" });
+  await expect(section.getByRole("button", { name: "Change what this case reads" })).toBeVisible();
   await section.getByRole("button", { name: "Change what this case reads" }).focus();
   await page.keyboard.press("Enter");
   await section.getByRole("radio", { name: "Enron corpus" }).focus();
@@ -90,6 +92,7 @@ test("the Author changes what the case reads by keyboard", async ({ page }) => {
 
 test("a new case's domain models are ticked with Space and sent when it is made with Enter", async ({ page }) => {
   const sent = await serve(page);
+  await expect(page.getByLabel("Case name")).toBeVisible();
   await page.getByLabel("Case name").focus();
   await page.keyboard.type("Prison review");
   const group = page.getByRole("group", { name: "Domain models" });

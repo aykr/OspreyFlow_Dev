@@ -980,6 +980,21 @@
 .questions__question { flex: 1 1 auto; min-width: 0; }
 .questions__to-decide { flex: none; font-weight: 400; font-size: var(--fs-12); color: var(--text-secondary); }
 
+
+/* The Studio's Pipelines page (slice IS4a): a pipeline's steps in one row, left to right, with the joins drawn above them.
+   Each step's column is 12rem, the drawing's own column (`apps/pages/server/views/pipelinesWords.ts`, CELL_REM), and
+   `apps/pages/test/default/pipelines.test.ts` holds the two in step. The row scrolls and never wraps, so each line keeps
+   meeting its steps. The step an address names is shown with a heavier edge. */
+.pipeline-flow { overflow-x: auto; padding: var(--sp-4) 0 var(--sp-8); }
+.pipeline-joins { display: block; max-width: none; color: var(--border-strong); }
+.pipeline-steps { display: flex; width: max-content; margin: 0; padding: 0; list-style: none; }
+.pipeline-step-item { flex: 0 0 12rem; min-width: 0; box-sizing: border-box; padding: 0 var(--sp-6); overflow-wrap: anywhere; }
+.pipeline-step {
+  display: grid; gap: var(--sp-2); padding: var(--sp-8); border: 1px solid var(--border-strong); border-radius: var(--r-1);
+  background: var(--surface-raised); color: var(--text-primary); text-decoration: none;
+}
+.pipeline-step-item:target .pipeline-step { box-shadow: 0 0 0 2px var(--border-strong); }
+
 /* A drawing board drawn as a picture on its GOV.UK page (slice GG4e1; `apps/pages/tree-govuk/board-picture.njk`; spec/08
    BD51). The page service writes the SVG and allows no inline style, so every colour and dash is here, by class. A drawn item
    or link is dashed on --warning, as the React board draws one (`apps/workspace/src/boards/boards.css`); a loaded one is

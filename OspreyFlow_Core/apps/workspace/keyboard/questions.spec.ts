@@ -91,6 +91,7 @@ test("Ctrl+Enter in the question asks it, and the answer joins the conversation"
 
 test("Tab from the question reaches Ask, and Enter asks", async ({ page }) => {
   const { asked } = await serve(page);
+  await expect(page.getByLabel("Your question")).toBeVisible();
   await page.getByLabel("Your question").focus();
   await page.keyboard.type("Who wrote about the plant?");
   await page.keyboard.press("Tab");
@@ -103,6 +104,7 @@ test("Tab from the question reaches Ask, and Enter asks", async ({ page }) => {
 
 test("a document the answer draws on opens to read by keyboard", async ({ page }) => {
   await serve(page, [ANSWER]);
+  await expect(page.getByRole("button", { name: "Dabhol", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Dabhol", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => page.evaluate(() => window.__QUESTIONS__?.opened)).toBe("email:ev-1");
@@ -111,6 +113,7 @@ test("a document the answer draws on opens to read by keyboard", async ({ page }
 
 test("a proposal is accepted by keyboard, and its change reaches the view", async ({ page }) => {
   const { decided } = await serve(page, [ANSWER]);
+  await expect(page.getByRole("button", { name: "Accept Person · Dana Mercer" })).toBeVisible();
   await page.getByRole("button", { name: "Accept Person · Dana Mercer" }).focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => decided).toEqual(["candidates/c1/accept"]);
@@ -125,6 +128,7 @@ test("Ask & Chat's page is left by its visible Back to Graph, its first control,
   // expanded (`?form=page` opens it there, as the results' Ask line does).
   await serve(page, [ANSWER], ANSWER, "/keyboard/questions-harness.html?form=page");
   const askPage = page.getByRole("region", { name: "Ask & Chat" });
+  await expect(askPage.getByRole("heading", { name: "Ask & Chat" })).toBeVisible();
   await askPage.getByRole("heading", { name: "Ask & Chat" }).focus();
   await page.keyboard.press("Shift+Tab");
   await expect(askPage.getByRole("button", { name: "Back to Graph" })).toBeFocused();
@@ -197,6 +201,7 @@ test("a [G-n] chosen on Ask & Chat's page leaves it, selects what it stands for 
   // ADR-145 Amendment 18 decision 5 (rule 13), against the real canvas and App's own hook (harness.html?questions=page).
   await serve(page, [], GRAPH_FACTS, "/keyboard/harness.html?questions=page");
   const askPage = page.getByRole("region", { name: "Ask & Chat" });
+  await expect(page.getByLabel("Your question")).toBeVisible();
   await page.getByLabel("Your question").focus();
   await page.keyboard.type("Who is connected to n0?");
   await page.keyboard.press("Control+Enter");
@@ -212,6 +217,7 @@ test("a [G-n] chosen on Ask & Chat's page leaves it, selects what it stands for 
 
 test("a proposal is rejected by keyboard, and nothing reaches the view", async ({ page }) => {
   const { decided } = await serve(page, [ANSWER]);
+  await expect(page.getByRole("button", { name: "Reject Location · Dabhol" })).toBeVisible();
   await page.getByRole("button", { name: "Reject Location · Dabhol" }).focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => decided).toEqual(["candidates/c2/reject"]);
@@ -253,6 +259,7 @@ test("asking, then reaching a [G-n] from the answer by Tab, selects what it stan
   // fact with one drawn link selects the link; a link not drawn, or several links, select the nodes;
   // a fact with nothing in view leaves the selection as it was; a repeated marker is a button too.
   const { scopes } = await serve(page, [], GRAPH_FACTS, "/keyboard/harness.html?questions=1");
+  await expect(page.getByLabel("Your question")).toBeVisible();
   await page.getByLabel("Your question").focus();
   await page.keyboard.type("Who is connected to n0?");
   await page.keyboard.press("Control+Enter");
@@ -486,6 +493,7 @@ async function askForAll(page: Page, addAnswer: (route: import("@playwright/test
     await addAnswer(route);
   });
   await serve(page, [], SHOW_ALL, at);
+  await expect(page.getByLabel("Your question")).toBeVisible();
   await page.getByLabel("Your question").focus();
   await page.keyboard.type("Who is near n2?");
   await page.keyboard.press("Control+Enter");

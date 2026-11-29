@@ -38,6 +38,7 @@ from services.api.app import (
     get_analytics,
     get_audit,
     get_graph,
+    get_handling_scheme,
     get_investigations,
     get_ontology,
     get_principal,
@@ -157,6 +158,7 @@ def world() -> Iterator[_World]:
     app.dependency_overrides[get_ontology] = lambda: ontology
     app.dependency_overrides[get_audit] = lambda: _FakeAudit()
     app.dependency_overrides[get_analytics] = lambda: analytics
+    app.dependency_overrides[get_handling_scheme] = lambda: SCHEME
     app.dependency_overrides[get_investigations] = lambda: _UnitInvestigations()
 
     made = _World(TestClient(app), graph, sites, con, analytics)

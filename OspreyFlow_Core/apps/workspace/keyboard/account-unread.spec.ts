@@ -33,6 +33,7 @@ test("Sign out is reached by keyboard with no account read", async ({
   page,
 }) => {
   await page.goto(HARNESS);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Sign out" })).toBeFocused();

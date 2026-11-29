@@ -1,0 +1,235 @@
+SE9j: a site plan carries a marking. Proposed spec text and ADR-010 Amendment 2, for the owner's approval.
+(git apply ignores this text, down to the first "diff --git" line.)
+
+THE OWNER'S CHOICES. The diff below is written with (a), the recommendation, on each.
+
+Q1. Which record takes the amendment? The brief says "the ADR that owns markings on case records"; none names a site.
+    (a) ADR-010, which owns handling markings.  (b) ADR-143, which owns drawn items' markings.  (c) ADR-099.
+
+Q2. The marking at upload.
+    (a) Required, never assumed. The React wizard gains a Marking choice in round 2, with its keyboard case.
+    (b) Optional; left out, it is the uploader's own clearance.  (c) Optional; left out, it is OFFICIAL.
+
+Q3. What a site stored before this reads as.
+    (a) OFFICIAL, what its grid's cells already hold. PUBLIC readers lose it. A plan that should be higher stays
+        readable at OFFICIAL: no route re-marks or deletes a site.
+    (b) The scheme's highest (fail closed). Every old plan is lost to everyone below SECRET, while its cells stay OFFICIAL.
+    (c) (b), with a new operator command that marks old sites and their cells (more scope).
+
+Q4. An incident marked below the grid's cells. Placing it writes a hidden cell's id (site_cell) onto an event its
+    reader may read, which also gives them a histogram bucket for each cell (rule 3).
+    (a) Do not place it. This NARROWS A1's "incidents geocode into cells" to incidents at or above the cells' marking,
+        and so also leaves PUBLIC incidents out of an OFFICIAL grid, which places them today.
+    (b) Place every incident, and first cut a Vault security part that gives site_cell its own marking, filtered in both
+        analytics adapters. Until it merges, POST .../grid is refused for a site above OFFICIAL.
+
+Q5. Is a site's marking also held to the case's ceiling?
+    (a) Yes: its cells are written into what the case reads.  (b) No: only clearance and the deployment's highest.
+
+ROUND 2, KNOWN NOW.
+- It adds one column (ALTER TABLE sites ADD COLUMN IF NOT EXISTS marking TEXT). It rewrites and drops nothing.
+- With Q4 (a) it adds GeocodeRequest.at_least to the AnalyticsPort and to BOTH analytics adapters (DuckDB and
+  ClickHouse), conformance case first. So this Conduit part also changes a database adapter. With the migration, that
+  is the case the conductor tells the owner of before its merge (the 24 November ruling, item 6).
+- Apply this diff in the same change as test_site_marking.py: until that file exists, citation-check names it.
+- The React wizard, A1 over the wire and test_sites_routes.py's upload must then send a marking.
+
+SEEN, NOT CHANGED HERE. recipes/site_grid.yaml gives every grid cell owning_unit and originator "unit-1", whatever unit
+the site belongs to.
+
+diff --git a/OspreyFlow_Build/spec/01_DOMAIN_MODEL.md b/OspreyFlow_Build/spec/01_DOMAIN_MODEL.md
+index a999875..11b5d9f 100644
+--- a/OspreyFlow_Build/spec/01_DOMAIN_MODEL.md
++++ b/OspreyFlow_Build/spec/01_DOMAIN_MODEL.md
+@@ -2164,6 +2164,22 @@ that cell, carrying the incident's own handling. No ontology change: `PRESENT_AT
+ `Person|Device|Vehicle → Location`, and event `properties` are undeclared by design.
+ `08_ACCEPTANCE_SCENARIOS.md`'s A1 note has the full contract.
+ 
++**A site plan's marking, and what its grid writes (ADR-010 Amendment 2).** A site record
++(`services/api/sites.py`) carries `marking`, one classification of the handling scheme, given at
++upload and never changed; the store holds it in its own `WHERE` (`03_CONDUIT_MIDDLEWARE.md` §3.9).
++The grid is the plan again (its cells give the grid's shape, their polygons its footprint, their
++`site_ref` and sources the site's id), so:
++- each cell `Location` and its polygon's `GeometryRecord` are marked at the higher of the site's
++  marking and the site-grid recipe's own (where the scheme does not define the recipe's word, at
++  the site's), from their first write; their handling code and units are the recipe's, as before;
++- a cell's polygon of a site marked above the recipe's own has a `geometry_ref` that no other
++  site's polygon can have, so it never shares a row of the partition with another site's;
++- `GeocodeRequest.at_least` names a classification: only an event marked at or above it is
++  geocoded. The condition is in `geocode_events`' own query, in every adapter. The grid route
++  asks for its cells' marking. An event below it is not returned, written or cleared, and gains no
++  `PRESENT_AT` edge: `site_cell` is read at the event's marking, so on a lower event it would give
++  a hidden cell's id, and a bucket for it, to a reader who cannot see the cell (rule 3).
++
+ **`GeometryRecord`** — the analytics store's geometry reference partition, §7.1's
+ `geometry_ref`/`grid_ref` Knowledge Adapters produce the reference a `Location` node points at:
+ 
+diff --git a/OspreyFlow_Build/spec/02_GLASS_FRONTEND.md b/OspreyFlow_Build/spec/02_GLASS_FRONTEND.md
+index 854c0a0..daa0c03 100644
+--- a/OspreyFlow_Build/spec/02_GLASS_FRONTEND.md
++++ b/OspreyFlow_Build/spec/02_GLASS_FRONTEND.md
+@@ -2069,6 +2069,13 @@ wing." A platform that only does street-map geocoding cannot do prison, campus,
+ stadium analysis. Support an uploaded image with two or more control points and a drawn grid,
+ and let a `Location` entity be a grid cell.
+ 
++**A site plan is marked at upload (ADR-010 Amendment 2).** The upload step has a *Marking* choice
++of the deployment's classifications (`GET /v1/handling-scheme`), with none chosen beforehand; the
++image is not sent until one is chosen. The Conduit decides what the uploader may give, and the
++step shows its refusal in words. The choice is reachable and works by keyboard (a case in the
++keyboard suite). Every front end that uploads a site plan does the same. A site the reader is not
++cleared for is shown as a site that does not exist.
++
+ **Which tier serves a tier-1/2 local PMTiles source over HTTP — proposed, not settled spec.**
+ Neither this section's "Offline tiles"
+ row above nor `05_DEPLOYMENT.md` §2.2 names which component actually puts a tier-1/2 local
+diff --git a/OspreyFlow_Build/spec/03_CONDUIT_MIDDLEWARE.md b/OspreyFlow_Build/spec/03_CONDUIT_MIDDLEWARE.md
+index 4a092c5..0acaae4 100644
+--- a/OspreyFlow_Build/spec/03_CONDUIT_MIDDLEWARE.md
++++ b/OspreyFlow_Build/spec/03_CONDUIT_MIDDLEWARE.md
+@@ -1281,13 +1281,30 @@ entities within two hops: 409 `neighbourhood_too_large`, never a part-score.
+ ### 3.9 Sites
+ 
+ ```
+-POST   /v1/investigations/{id}/sites                          create; multipart, a label plus the image itself
++POST   /v1/investigations/{id}/sites                          create; multipart, a label, a marking and the image itself (ADR-010 Amendment 2)
+ GET    /v1/investigations/{id}/sites/{site_id}                one site's own metadata
+ GET    /v1/investigations/{id}/sites/{site_id}/image           the site's uploaded image, proxied
+ PATCH  /v1/investigations/{id}/sites/{site_id}/control-points  set the georeferencing control points
+ POST   /v1/investigations/{id}/sites/{site_id}/grid            place the grid; its cells become real location entities; 409 `composite_read_only` in a case reading a composite, before the grid is stored (ADR-099 Amendment 15)
+ ```
+ 
++**A site carries a marking (ADR-010 Amendment 2).** `POST .../sites` takes the form field
++`marking`, one classification of the deployment's handling scheme, required and never assumed. It
++is refused in words before the image or the record is stored, asked in this order: 422
++`not_a_marking` (a missing field or a word the scheme does not define); 409 `above_your_clearance`;
++422 `above_the_deployments_highest_marking`; 409 `above_the_ceiling` (the case's ceiling). The
++uploader's clearance is asked before either ceiling, so the refusal of a marking above it does not
++depend on a ceiling; a refusal names no ceiling above the uploader's clearance (GG4j's rule: they
++are told the highest marking both under the ceiling and within their clearance).
++No route changes a site's marking. Every site route reads the site with the marking in the store
++query's own `WHERE`, beside the owning unit: a reader whose clearance is below it is answered 404
++`site_not_found`, the answer and the audit record of a site that does not exist, on all four
++routes above, an Editor's writes included. They are sent no site, no image and no count. A route
++added later that reads sites uses the same clause and sends no total of what it left out. A site
++stored before the marking is read as the marking the shipped site-grid recipe gives its cells
++(`OFFICIAL`), or as the scheme's highest where the scheme does not define that word; its `marking`
++is sent as `null`, and nothing is written into it.
++
+ A **site** is A1's own mechanism (`08_ACCEPTANCE_SCENARIOS.md`): an uploaded floor plan or
+ diagram, georeferenced by a set of control points, whose grid cells become real location entities
+ once placed. `POST .../sites` is the first multipart upload in the Conduit — the image's own
+@@ -1300,7 +1317,9 @@ handed to whoever asks. Setting control points is a distinct step from creating
+ its grid — a site can exist, image and all, before it is georeferenced. `POST .../grid` runs the
+ site-grid connector and the ordinary recipe engine synchronously against the placed grid, loading
+ one geometry per cell; redrawing the grid is idempotent (`on_match: reference` in the connector's
+-own recipe) rather than creating duplicate location entities.
++own recipe) rather than creating duplicate location entities. Each cell and its polygon are marked
++at the higher of the site's marking and the recipe's own, from their first write, and an incident
++marked below its cell is not geocoded into it (ADR-010 Amendment 2; `01_DOMAIN_MODEL.md` §9).
+ 
+ ### 3.10 Ontology and map
+ 
+diff --git a/OspreyFlow_Build/spec/06_DECISIONS.md b/OspreyFlow_Build/spec/06_DECISIONS.md
+index 42fddd9..4861216 100644
+--- a/OspreyFlow_Build/spec/06_DECISIONS.md
++++ b/OspreyFlow_Build/spec/06_DECISIONS.md
+@@ -42120,3 +42120,72 @@ Tests that would fail (rule 12; each shown red against a planted fault in the sh
+ allowlist); the fonts test applied to the theme folder's list (a face not in either list); the default build's output holds no GDS Transport
+ file and no GOV.UK token or font once the move has landed, and holds them when the identity is on; the re-recorded baseline differs from the old only
+ in GOV.UK files; and a deployment with the GOV.UK brand and the switch off refuses to start.
++
++### ADR-010, Amendment 2 (27 November 2026) — a site plan carries a marking, and a reader below it is never sent the site (SE9j)
++
++Status: proposed by slice SE9j from the owner's ruling of 27 November 2026 (GG5e1's question 3: a Conduit security part, before RL2,
++gives a site a marking). It takes effect on the owner's approval line. The unnumbered amendment of 27 October 2026 is this record's
++first. This record owns handling markings; ADR-143 owns drawn items' markings and is not changed.
++
++**Context.** A site (`services/api/sites.py`) carries no marking, so every reader of its case in its unit is sent its record and its
++image. Its grid is the plan again: `recipes/site_grid.yaml` writes each cell and its polygon at a fixed `OFFICIAL`, with the site's
++id in the cell's `site_ref` and sources, the grid's shape in the cells and the plan's footprint in the polygons. The draw also writes
++`site_cell`, the cell's node id, onto each incident it places, and an incident is read at its own marking. A marking on the site's
++record alone would still send the site to a reader below it.
++
++**Decision.**
++1. **The marking.** A site has one classification of the deployment's handling scheme, kept with its record (`sites.marking`). It has
++   no handling code, action code or sanitisation code. Which units may read a site does not change: its owning unit alone.
++2. **At upload.** `POST .../sites` takes the form field `marking`, required and never assumed (a note's rule, ADR-113 Amendment 1
++   point 3). It is refused in words before the image or the record is stored, asked in this order: not a classification of the scheme,
++   or none given (422 `not_a_marking`); above the uploader's clearance (409 `above_your_clearance`; a clearance the scheme does not
++   know clears none); above the deployment's highest marking (ADR-148 decision 10, 422 `above_the_deployments_highest_marking`: a
++   site plan is an import that carries its own marking); above the case's ceiling (ADR-143 Amendment 2 decision 3, 409
++   `above_the_ceiling`), because its cells are written into what the case reads. The clearance is asked first, so the refusal of a
++   marking above the uploader's clearance does not depend on either ceiling. A refusal names no ceiling above the uploader's clearance
++   (the owner's ruling of 26 November 2026, built by GG4j: they are told the highest marking both under the ceiling and within their
++   clearance). The upload is audited with its marking.
++3. **Fixed.** No route changes or lowers a site's marking.
++4. **Who is sent a site.** `SiteStore.get_authorized`, which every site route reads through, asks the marking in its own `WHERE`
++   beside the owning unit: the site's marking, or for a site with none the reading of decision 7, is one of the classifications at or
++   below the reader's clearance. A clearance the scheme does not know reads no site. A site is never fetched and then compared (rule
++   3; ADR-041). To a reader below the marking, the record, the image, the control points and the grid are answered as for a site that
++   does not exist: 404 `site_not_found`, the same body and the same audit record, to an Editor as to a Viewer, after the case's own
++   level check, as now. The reader is sent no site, no count and no image. A route added later that reads sites, a list of a case's
++   sites included, uses the same clause in its query and sends no total of what it left out.
++5. **What the grid writes.** Each cell `Location` and its polygon (`GeometryRecord`) are marked at the higher of the site's marking
++   and the recipe's own (where the scheme does not define the recipe's word, at the site's). The run's own defaults carry that
++   marking, so no cell is written lower and raised afterwards. The handling code and units stay the recipe's. A polygon of a site
++   marked above the recipe's own has a `geometry_ref` no other site's polygon can have. Today the ref is a hash of the coordinate
++   system and the four corners alone, so two sites with the same corners share it. In the DuckDB adapter, whose partition is keyed by
++   ref and version, a lower reader's draw would then fail on a row they cannot see, which tells them it is there.
++6. **Which incidents are placed.** An incident is geocoded into a cell, with `site_cell` and the `PRESENT_AT` edge, only when its
++   classification is at or above the cell's. `GeocodeRequest.at_least` carries that, and `geocode_events` asks it in its own query in
++   every adapter, the conformance case written first (rule 1). An incident below it is not returned, written or cleared, so what a
++   lower grid recorded on it stands. The edge still carries the incident's handling (owner ruling R10). The draw's answer says nothing
++   of how many incidents were left out. This also holds for a grid at the recipe's own marking: an incident marked below `OFFICIAL`
++   is no longer placed in it, since its reader cannot see the cell.
++7. **Sites stored before this.** The column is added empty. No row is rewritten and no marking is made up. A site with none is read
++   as the marking the shipped recipe gives its cells, `OFFICIAL`, which is what an existing grid already holds in the graph and the
++   geometry store; where the scheme does not define that word, as the scheme's highest. So a reader cleared for `OFFICIAL` keeps it,
++   and a reader below that is no longer sent it. Its `marking` is sent as `null`. No route gives it one: a plan that needs a higher
++   marking is uploaded again, and the old site stays readable as before. A `site_cell` already on an incident is not removed.
++8. **The workspace.** The upload step offers a *Marking* choice, none chosen beforehand, reachable by keyboard (rule 13)
++   (`02_GLASS_FRONTEND.md` §3.5). Every front end that uploads a site plan sends one.
++
++**Not changed.** The case levels and rights of the site routes, the unit rule, who may draw a grid, and how a grid's cells are
++matched on a redraw.
++
++**Tests that would fail** (rules 1, 4, 12; each to be shown red against a planted fault at the real call site, rule 15):
++- `tests/services/api/test_site_marking.py`:
++  `test_each_site_route_answers_a_reader_below_the_marking_as_for_a_missing_site` (the four routes);
++  `test_the_marking_is_asked_in_the_stores_own_query`; `test_every_site_route_reads_its_site_through_the_gate`;
++  `test_an_upload_the_marking_rules_refuse_stores_nothing` (each refusal of decision 2, in its order);
++  `test_a_site_stored_with_no_marking_is_read_as_the_recipes_own`;
++  `test_the_grid_marks_its_cells_and_polygons_at_the_sites_marking`; `test_a_marked_sites_polygons_have_refs_of_their_own`;
++  `test_the_grid_places_no_incident_marked_below_its_cells`.
++- Beside `tests/services/api/test_sites_store.py`, against the real store:
++  `test_a_site_above_the_readers_clearance_is_not_found` and `test_a_site_table_from_before_the_marking_gains_an_empty_column`.
++- `tests/conformance/analytics_port/test_suite.py`:
++  `test_geocode_events_leaves_an_event_below_the_asked_marking_untouched`.
++- The keyboard suite: the upload step's marking, chosen and sent by keyboard.
+diff --git a/OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md b/OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md
+index 03c3eac..6522c37 100644
+--- a/OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md
++++ b/OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md
+@@ -235,6 +235,10 @@ cells", and that output is what a test has to observe.
+   every redraw would inflate them. A value this site's cells no longer cover is cleared from the
+   event. An edge to a cell an incident has since left is not removed, since edges are never
+   deleted; that is the one stale state a redraw into a *different* grid can leave.
++- **The plan's marking (ADR-010 Amendment 2).** A1's upload names the site's marking. The grid's
++  cells and polygons are marked at the higher of it and the recipe's own, and only an incident
++  marked at or above its cell is geocoded: "incidents geocode into cells" is claimed for those
++  incidents alone. A reader cleared below the plan is answered as for a site that does not exist.
+ - **The seed needed no change.** R10's "the fixture gains points" rested on a mistaken reading of
+   mine: the HMP incidents already carry one point per yard (`_YARD_COORDINATES` in
+   `tests/scenarios/fixtures/hmp.py`). The over-the-wire case places its site over those points.
+diff --git a/OspreyFlow_Build/spec/ADR_RESERVATIONS.md b/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
+index c473a81..5cc6c17 100644
+--- a/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
++++ b/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
+@@ -130,6 +130,7 @@ Status is `reserved` (the number is held; the lane has not written it) or `writt
+ | ADR-014 Amendment 2 | The revisit trigger is met: `maplibre-gl` 6.x on Sigma 3, through the binding already in the tree (the owner, 18 November 2026; slice GG6) | slice-GG6 | 2026-11-18 | written |
+ | ADR-152 Amendment 3 | The page service in a deployment is a setting, `pages.enabled`, off by default and turned on per deployment by the owner; while it is off no deployment's rendered output changes (the owner's ruling of 21 Nov on PL7a2; reference render first, slice PL7a2a) | v062 conductor | 2026-11-21 | written |
+ | ADR-152 Amendment 4 | A theme's override block, fonts entry and sign-in theme live in the theme's own folder (`OspreyFlow_Core/packages/themes/<name>/`); the shared design package names no theme; the React GOV.UK look is not moved (F7); the Default baseline is re-recorded once, in PL12d, with a diff of GOV.UK files only (the owner's rulings of 21 Nov on PL12; slice PL12a) | v062 conductor | 2026-11-21 | written |
++| ADR-010 Amendment 2 | A site plan carries a marking, given at upload up to the uploader's clearance and held in the store's own query: a reader below it is answered as for a missing site; its grid's cells and polygons take it, and an incident below its cell is not geocoded; sites stored before read as the grid recipe's OFFICIAL (SE9j; the owner's ruling of 27 November 2026) | v062 SE9j | 2026-11-27 | written |
+ 
+ ## Baseline
+ 

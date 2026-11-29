@@ -93,6 +93,7 @@ async function tabTo(page: Page, name: string, max = 20) {
 test("Ctrl+Enter in the box adds the note", async ({ page }) => {
   const server = await serve(page);
   await page.goto("/keyboard/link-notes-harness.html");
+  await expect(page.getByLabel("New note")).toBeVisible();
   await page.getByLabel("New note").focus();
   await page.keyboard.type("Added without a mouse.");
   await page.keyboard.press("Control+Enter");
@@ -104,6 +105,7 @@ test("Ctrl+Enter in the box adds the note", async ({ page }) => {
 test("Tab from the box to Add note and Enter adds the note", async ({ page }) => {
   const server = await serve(page);
   await page.goto("/keyboard/link-notes-harness.html");
+  await expect(page.getByLabel("New note")).toBeVisible();
   await page.getByLabel("New note").focus();
   await page.keyboard.type("Via the button.");
   await page.keyboard.press("Tab");
