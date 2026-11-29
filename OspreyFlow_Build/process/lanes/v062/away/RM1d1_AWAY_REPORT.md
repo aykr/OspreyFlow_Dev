@@ -158,6 +158,15 @@ its scope. The only exception is the scope's home-case Authors, and no world her
 
 So it is a recorded build choice, not the owner's question.
 
-**Findings.** None needing a change.
+**Findings and fixes.**
+
+1. **AL23's refused writes were held to the refusal's words, not to the page.** I found this while reviewing RM1e: the
+   write refusals of RM1d1, RM1d2 and RM1e all had the same gap.
+   - AL23 checked the status and one sentence.
+   - RM1c's AL7 holds a refused read to the missing alert's page byte for byte.
+   - **Fixed:** each refused write is now compared with the page the same person is shown for that alert's address,
+     except for the token and the nonce. AL7 holds that page to a missing alert's.
+   - **Red first, at the real call site:** `alertPost`'s address refusal was rendered with another title ("…: nothing
+     was changed"). That passed the words check and failed this one. After restoring, 10/10.
 
 **Still open.** Nothing on this branch.
