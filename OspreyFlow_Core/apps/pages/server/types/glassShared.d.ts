@@ -171,3 +171,27 @@ export declare namespace pipelineEdit {
   function removeLink(template: RowTemplate, index: number): RowTemplate;
   function writesSomething(template: RowTemplate): boolean;
 }
+
+/** The pipeline canvas's layout (`packages/glass-shared/src/ingest/pipelineLayout.ts`, slice IS4g1), for `views/pipelineCanvasWords.ts`. */
+export declare namespace pipelineCanvas {
+  interface LayoutGraph {
+    nodes?: { id: string; kind?: string }[];
+    edges?: { source: string; target: string }[];
+  }
+  interface CanvasBox {
+    key: string;
+    kind: "step" | "item" | "link" | "end";
+    id: string;
+    nodeKind: string;
+    column: number;
+    row: number;
+    expert: boolean;
+  }
+  interface CanvasLayout {
+    boxes: CanvasBox[];
+    lines: { from: string; to: string }[];
+    columns: number;
+    rows: number;
+  }
+  function canvasLayout(graph: LayoutGraph, template: { entities: { ref: string }[]; edges: { from: string; to: string }[] } | null): CanvasLayout;
+}

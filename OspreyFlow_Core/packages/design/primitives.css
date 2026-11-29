@@ -994,3 +994,18 @@
   background: var(--surface-raised); color: var(--text-primary); text-decoration: none;
 }
 .pipeline-step-item:target .pipeline-step { box-shadow: 0 0 0 2px var(--border-strong); }
+/* The pipeline canvas drawn by the server (slice IS4g1): boxes, lines and words take their colours from the tokens alone; the
+   SVG's attributes set position only (the CSP refuses an inline style). An expert step's edge is dashed; the chosen box outlined. */
+.pipeline-canvas { margin: 0 0 var(--sp-16); }
+.pipeline-canvas__scroll { overflow-x: auto; }
+.pipeline-canvas__drawing { display: block; max-width: none; color: var(--border-strong); }
+.pipeline-canvas__box rect { fill: var(--surface-raised); stroke: var(--border-strong); stroke-width: 1; }
+.pipeline-canvas__box--item rect, .pipeline-canvas__box--link rect { stroke-width: 2; }
+.pipeline-canvas__box--end rect { fill: var(--surface-hover); }
+.pipeline-canvas__box--expert rect { stroke-dasharray: 6 4; }
+.pipeline-canvas__box--chosen rect { stroke: var(--focus); stroke-width: 3; }
+.pipeline-canvas__box:focus rect, .pipeline-canvas__box:hover rect { stroke: var(--focus); }
+.pipeline-canvas__kind { fill: var(--text-secondary); font-size: var(--fs-12); }
+.pipeline-canvas__name { fill: var(--text-primary); font-size: var(--fs-13); }
+.pipeline-canvas__warning { fill: var(--text-primary); font-size: var(--fs-13); font-weight: 600; }
+.pipeline-canvas__head { color: var(--border-strong); }

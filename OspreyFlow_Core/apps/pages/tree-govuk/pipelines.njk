@@ -22,6 +22,7 @@
 {% endif %}{% if pv.editWords %}<p>{{ pv.editWords }}</p>
 {% endif %}
 <p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
+{% include "studio/pipeline-canvas.njk" %}
 {% set drawing = pv.pipeline.drawing %}
 {% if drawing %}
 <p>{{ pw.order }}</p>

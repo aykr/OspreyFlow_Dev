@@ -87,9 +87,9 @@ functions:
     status: "built"
   - id: studio-pipeline-canvas
     name: "Studio: pipeline editor canvas"
-    where: "apps/workspace/src/ingest/dag/PipelineCanvas.tsx (read-only, :1–4), pipelineLayout.ts, pipelineGraphEdit.ts"
+    where: "apps/workspace/src/ingest/dag/PipelineCanvas.tsx (read-only, :1–4), pipelineLayout.ts, pipelineGraphEdit.ts; pages: packages/glass-shared/src/ingest/pipelineLayout.ts, apps/pages/server/views/pipelineCanvasWords.ts and tree-govuk/studio/pipeline-canvas.njk (the canvas drawn by the server, read-only, GOV.UK tree: IS4g1)"
     slice: "IS4"
-    scenario: ""
+    scenario: "PC1, PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9, PC10, PC11, PC12, PC13"
     route: ""
     status: "planned"
   # Slice IS4a built the first part, read-only, in both trees: a dataset's pipelines, and one pipeline's steps in order (scenario PP).

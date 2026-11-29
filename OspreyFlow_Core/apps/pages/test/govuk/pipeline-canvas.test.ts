@@ -48,7 +48,7 @@ interface Box {
 }
 /** Each drawn box: its key, its link, its title, its place and its classes. */
 function boxesOf(html: string): Box[] {
-  return [...figureOf(html).matchAll(/<a class="([^"]*)" id="box-([^"]+)" href="([^"]*)"( tabindex="(-?\d+)")?[^>]*>\s*<title>([^<]*)<\/title>\s*<rect x="(\d+)" y="(\d+)"/g)].map((m) => ({
+  return [...figureOf(html).matchAll(/<a class="([^"]*)" id="box-[^"]+" data-key="([^"]+)" href="([^"]*)"( tabindex="(-?\d+)")?[^>]*>\s*<title>([^<]*)<\/title>\s*<rect x="(\d+)" y="(\d+)"/g)].map((m) => ({
     classes: m[1] as string,
     key: decode(m[2] as string),
     href: decode(m[3] as string),
@@ -76,11 +76,17 @@ function twinProblems(html: string): string[] {
     const key = b.key.startsWith("end:") ? `step:${b.key.slice(4)}` : b.key;
     if (!listed.has(key)) found.push(`${b.key} is only drawn`);
   }
-  const words = textOf(html);
-  for (const line of linesOf(html)) {
-    const [from, to] = line.split(">") as [string, string];
-    const said = new RegExp(`data-said="${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}>${to.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`).test(figureOf(html));
-    if (!said || words === "") found.push(`the line ${line} is only drawn`);
+  // Each line is said once in the figure's own words, by the names of the boxes it joins.
+  const said = [...(/<ul class="govuk-list pipeline-canvas__said">([\s\S]*?)<\/ul>/.exec(figureOf(html))?.[1] ?? "").matchAll(/<li>([^<]*)<\/li>/g)].map((m) => decode(m[1] as string));
+  const lines = linesOf(html);
+  if (said.length !== lines.length) found.push(`${lines.length} lines drawn, ${said.length} said`);
+  const nameOf = (key: string): string => {
+    const title = boxesOf(html).find((b) => b.key === key)?.title ?? "";
+    return title.slice(title.indexOf(": ") + 2);
+  };
+  for (const line of lines) {
+    const [start, end] = line.split(">") as [string, string];
+    if (!said.includes(`${nameOf(start)} feeds ${nameOf(end)}.`)) found.push(`the line ${line} is only drawn`);
   }
   return found;
 }
@@ -103,10 +109,11 @@ describe("the pipeline canvas drawn by the server (Scenario PC)", () => {
     expect(at["step:suppliers"]).toBe(0);
     expect(at["step:join_suppliers"]).toBe(1);
     expect(at["step:filter_open"]).toBe(2);
-    expect(at["step:fuzzy_names"]).toBe(9);
-    expect([at["item:1"], at["item:2"]]).toEqual([10, 10]);
-    expect(at["link:1"]).toBe(11);
-    expect(at["end:load"]).toBe(12);
+    // Then Lookup, Derive, Union, Dedupe and SQL, one column each (3 to 7): the fuzzy match last, at 8.
+    expect(at["step:fuzzy_names"]).toBe(8);
+    expect([at["item:1"], at["item:2"]]).toEqual([9, 9]);
+    expect(at["link:1"]).toBe(10);
+    expect(at["end:load"]).toBe(11);
     expect(textOf(figureOf(html))).toContain(`Loads into Supplier deliveries (synthetic)`);
   });
 

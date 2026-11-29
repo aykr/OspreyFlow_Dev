@@ -402,7 +402,7 @@ owed for 0.7.5.
 1. **A palette** of sources, transformations, and the domain model's items and links (Amendment 23 point 1). *To be built by
    IS4g2a.*
 2. **Boxes dragged onto a canvas, left to right** (point 1), the canvas drawn by the server as plain SVG, each box a link, so the
-   drawing works with scripts off (point 9). The drawing, read-only: *to be built by IS4g1*; boxes dragged on, or added by
+   drawing works with scripts off (point 9). The drawing, read-only: *as built (IS4g1)*, below; boxes dragged on, or added by
    keyboard: *to be built by IS4g2a*.
 3. **Boxes joined by their dots, by pointer, and by keyboard: press one dot, then the other** (point 1). *To be built by IS4g2b*;
    the line form that does the same job with scripts off: *as built (IS4c2)*, below.
@@ -560,6 +560,21 @@ gestures will submit the same forms:
   and the page says to save first, saving nothing for the person; while the pipeline writes nothing they are not offered and the
   finish rule's warning stands in their place. The Conduit refuses such a pipeline at Test and Deploy too (`pipeline_writes_nothing`,
   `03_CONDUIT_MIDDLEWARE.md`).
+
+**The canvas, drawn by the server** (*as built, IS4g1*; Amendment 23 points 1, 2 and 9; Scenario PC). A pipeline's GOV.UK page
+draws the pipeline above IS4a's list of steps, as plain SVG in a `<figure>`, left to right as the owner drew it. The layout is
+`packages/glass-shared/src/ingest/pipelineLayout.ts`: React's `pipelineLayout` ported with React's own cases (columns by the longest
+path that feeds a box), and `canvasLayout`, which folds out the stored nodes the drawing does not show (the domain root, each
+source's profile, the map; a line through one runs past it), stands the row template's items in a column after the last step and its
+links in a column after the items (each link drawn from its two items; the one table every item reads is the line from the last
+step into each), and draws the load as the end box, "Loads into *dataset*". Each box is an SVG link to its drawer, the list's own
+address, with a title of its kind and name; an expert step's edge is dashed and its title says it is an expert step; the chosen box
+is outlined. Each line is a path with an arrowhead, said once in the figure's own words ("Orders feeds Orders with suppliers.").
+While the pipeline writes nothing, the finish rule's words stand where its items would. **The list beside it stays the canvas's
+twin and the keyboard's way**: the drawing's links take `tabindex="-1"`, so the drawing adds no tab stop, and every box it draws is
+one of the list's steps, items or links (the list also keeps the stored nodes the drawing folds out). Colours are the stylesheet's
+classes alone, from the design tokens; no script, style attribute or handler; with scripts off the drawing shows and each box still
+opens its drawer. A pipeline of more than 60 boxes is not drawn, said in words, and the list shows it whole; never a part of it.
 
 ## 2. Stage 1 — Connect
 

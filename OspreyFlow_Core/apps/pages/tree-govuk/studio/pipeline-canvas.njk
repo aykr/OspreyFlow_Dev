@@ -1,0 +1,24 @@
+{#- The pipeline canvas drawn by the server, on the GOV.UK tree (slice IS4g1; spec/09 §1.5, item 2; Scenario PC). Included by
+    `pipelines.njk` above IS4a's list of steps. Plain SVG: each box an SVG link to its drawer (the list's own address), with a title
+    of its kind and name and `tabindex="-1"`, so that the list beside it stays the keyboard's way and the drawing adds no tab stop;
+    each line a path with its arrowhead, said once in the figure's own words. Colours are the stylesheet's classes (the tokens);
+    attributes set position alone. No script, no style attribute, no handler. Every word is `views/pipelineCanvasWords.ts`'s. -#}
+{% if pv.canvas == "tooLarge" %}<p class="govuk-body">{{ cw.tooLarge }}</p>
+{% elif pv.canvas %}{% set cv = pv.canvas %}<figure class="pipeline-canvas" aria-labelledby="canvas-caption">
+<figcaption class="govuk-body" id="canvas-caption">{{ cw.caption }}</figcaption>
+<div class="pipeline-canvas__scroll">
+<svg class="pipeline-canvas__drawing" role="group" aria-labelledby="canvas-caption" width="{{ cv.width }}" height="{{ cv.height }}" viewBox="0 0 {{ cv.width }} {{ cv.height }}">
+{% for l in cv.lines %}<path class="pipeline-canvas__line" data-from="{{ l.from }}" data-to="{{ l.to }}" d="{{ l.d }}" fill="none" stroke="currentColor"></path><path class="pipeline-canvas__head" d="{{ l.head }}" fill="currentColor"></path>
+{% endfor %}{% for b in cv.boxes %}<a class="{{ b.classes }}" id="box-{{ b.slug }}" data-key="{{ b.key }}" href="{{ b.href }}" tabindex="-1">
+<title>{{ b.title }}</title>
+<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="4"></rect>
+<text class="pipeline-canvas__kind" x="{{ b.x + 10 }}" y="{{ b.y + 20 }}">{{ b.lines[0] }}</text>
+<text class="pipeline-canvas__name" x="{{ b.x + 10 }}" y="{{ b.y + 40 }}">{{ b.lines[1] }}</text>
+</a>
+{% endfor %}{% if cv.warning %}<text class="pipeline-canvas__warning" x="{{ cv.warning.x }}" y="{{ cv.warning.y }}">{{ cv.warning.text }}</text>
+{% endif %}</svg>
+</div>
+<h3 class="govuk-visually-hidden">{{ cw.linesHeading }}</h3>
+<ul class="govuk-list pipeline-canvas__said">{% for s in cv.said %}<li>{{ s }}</li>{% endfor %}</ul>
+</figure>
+{% endif %}

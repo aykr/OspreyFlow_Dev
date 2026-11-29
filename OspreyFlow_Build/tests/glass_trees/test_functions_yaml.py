@@ -348,9 +348,9 @@ def test_a_scripts_off_line_is_never_read_as_a_full_exception() -> None:
 
 def test_a_row_with_a_route_has_a_scenario() -> None:
     functions_doc, exceptions_doc = planted()
-    # A function that has no scenario yet (the dataset map had none until slice IS3 wrote its own).
+    # A function with no scenario (the canvas had none until slice IS4g1 wrote Scenario PC, so it is emptied here).
     row = next(r for r in functions_doc["functions"] if r["id"] == "studio-pipeline-canvas")
-    assert row["scenario"] == ""
+    row["scenario"] = ""
     row["route"] = "/studio/pipeline-canvas"
     assert any("studio-pipeline-canvas has a route but no scenario" in p for p in check(functions_doc, exceptions_doc))
     row["scenario"] = "B13"

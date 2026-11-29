@@ -50,6 +50,8 @@ import { editorPage } from "./pipelineEditor.js";
 import type { EditView } from "./pipelineEditor.js";
 import { EDIT_WORDS } from "./pipelineEditing.js";
 import { ACTION_WORDS, isAction, runAction } from "./pipelineActions.js";
+import { CANVAS_WORDS, canvasOf } from "./views/pipelineCanvasWords.js";
+import type { CanvasView } from "./views/pipelineCanvasWords.js";
 import type { Action, ActionOutcome } from "./pipelineActions.js";
 import { TARGET_WORDS, templateIn, writesSomething } from "./pipelineTargets.js";
 import type { DefinitionView } from "./pipelineDefinition.js";
@@ -236,6 +238,8 @@ interface GovukPipeline {
   writesNothing: boolean;
   /** What an action from the editor came to (slice IS4e): Test's report, or the deploy's and the run's words. */
   actionOutcome: ActionOutcome | null;
+  /** The pipeline drawn by the server (slice IS4g1), or that it is too large to draw, or nothing to draw. */
+  canvas: CanvasView | "tooLarge" | null;
 }
 
 /** Whether the Conduit would let a person at this level save this pipeline: the editor's level or above, and a draft. */
@@ -262,6 +266,7 @@ function draw(res: Response, status: number, view: GovukView, caseId: string | n
     ew: EDIT_WORDS,
     tw: TARGET_WORDS,
     aw: ACTION_WORDS,
+    cw: CANVAS_WORDS,
     vw: VERIFY_WORDS,
     kl: KEY_LABELS,
     caseId,
@@ -417,7 +422,11 @@ function govukPipeline(
     current: chosen?.at === "step" && chosen.id === step.id,
   }));
   const made = madeThings(outcome.body, here, chosen ?? null);
-  const view: GovukPipeline = { kind: "pipeline", pipeline: outcome.pipeline, steps, made, drawer: null, notice: null, previewAsked: at.preview, preview: null, definition: null, definitionHref: `${here}&view=definition#definition`, pipelineId: at.pipelineId, backHref: here, editor: null, editWords: null, editHref: null, savedBanner: null, writesNothing: false, actionOutcome: null };
+  // The canvas (slice IS4g1), from the same read: the chosen step, item or link is outlined.
+  const chosenKey = chosen === null || chosen === undefined ? null : chosen.at === "step" ? `step:${chosen.id}` : `${chosen.at}:${chosen.n}`;
+  const body = outcome.body;
+  const canvas = typeof body === "object" && body !== null ? canvasOf(body as Record<string, unknown>, { here, datasetName: at.datasetName, chosen: chosenKey }) : null;
+  const view: GovukPipeline = { kind: "pipeline", pipeline: outcome.pipeline, steps, made, drawer: null, notice: null, previewAsked: at.preview, preview: null, definition: null, definitionHref: `${here}&view=definition#definition`, pipelineId: at.pipelineId, backHref: here, editor: null, editWords: null, editHref: null, savedBanner: null, writesNothing: false, actionOutcome: null, canvas };
   if (chosen === null) return view;
   const stepAnchor = (id: string): string => `step-${steps.find((s) => s.id === id)?.number ?? ""}`;
   const drawer =
