@@ -87,7 +87,7 @@ const day = (pipeline: string, d: string): string => `${PAGE}&pipeline=${pipelin
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const tableOf = (html: string): string => /<table class="govuk-table"[\s\S]*?<\/table>/.exec(html)?.[0] ?? "";
 const rowsOf = (html: string): string[][] =>
-  [...tableOf(html).matchAll(/<tr class="govuk-table__row">([\s\S]*?)<\/tr>/g)].map((m) =>
+  [...(/<tbody[\s\S]*?<\/tbody>/.exec(tableOf(html))?.[0] ?? "").matchAll(/<tr class="govuk-table__row">([\s\S]*?)<\/tr>/g)].map((m) =>
     [...(m[1] as string).matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1] as string)),
   );
 const reportOf = (html: string): string => textOf(/<section class="studio-runs-day"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "");
@@ -140,7 +140,7 @@ describe("The Runs place on the GOV.UK tree (Scenario RN)", () => {
       "needs a person: rows held, or a run failed, was refused or was blocked",
     );
     expect(placeOf(res.text)).toContain(`<a class="govuk-link" href="/studio/publish?case=${CASE_ID}&amp;pipeline=r2">Run now or schedule Subscribers (v2)</a>`);
-    expect(placeOf(res.text)).toMatch(/aria-current="page">4 Runs<\/a>/);
+    expect(res.text).toMatch(/aria-current="page">4 Runs<\/a>/);
   });
 
   it("RN2: a failed run and a held run on one day need a person", async () => {

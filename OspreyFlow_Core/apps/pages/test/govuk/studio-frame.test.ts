@@ -176,9 +176,9 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const res = await w.get(`/studio?case=${CASE_ID}&name=typed-text`);
     const tabs = tabsOf(res.text);
     expect(tabs.map((t) => t.label)).toEqual(["1 Model", "2 Sources", "3 Pipelines", "4 Runs", "5 Releases"]);
-    // Model and Releases are GOV.UK pages (slices GS1 and GS3); the other places are not yet, so no tab points at a `/studio/…` path
-    // this tree does not serve.
-    expect(tabs.map((t) => t.href)).toEqual([`/studio/model?case=${CASE_ID}`, WORKSPACE, WORKSPACE, WORKSPACE, `/studio/releases?case=${CASE_ID}`]);
+    // Model, Runs and Releases are GOV.UK pages (slices GS1, IS5d1 and GS3); the other places are not yet, so no tab points at a
+    // `/studio/…` path this tree does not serve.
+    expect(tabs.map((t) => t.href)).toEqual([`/studio/model?case=${CASE_ID}`, WORKSPACE, WORKSPACE, `/studio/runs?case=${CASE_ID}`, `/studio/releases?case=${CASE_ID}`]);
     for (const tab of tabs) {
       expect(tab.attrs).toContain('class="govuk-link"');
       expect(tab.attrs).not.toContain("tabindex");
@@ -206,7 +206,8 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
         res.render("studio/index", context(req, frame, { title: "Ingest Studio" }));
       },
     };
-    const w = await make(person(), { pages: [...PAGES, runsFixture] });
+    // The real Runs page (slice IS5d1) is left out, so that the throw-away one may take its place and its id.
+    const w = await make(person(), { pages: [...PAGES.filter((p) => p.id !== "studio-runs"), runsFixture] });
     const tabs = tabsOf((await w.get(`/_fixture/govuk-runs?case=${CASE_ID}`)).text);
     expect(tabs[3]?.href).toBe(`/_fixture/govuk-runs?case=${CASE_ID}`);
     expect(tabs[3]?.attrs).toContain('aria-current="page"');

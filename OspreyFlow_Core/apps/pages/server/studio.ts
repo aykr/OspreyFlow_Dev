@@ -108,6 +108,11 @@ export interface Frame {
    * IS3): its status, and its list when it was read (200 and a list). `null` until the strip has been read.
    */
   registry: { status: number; list: Pipeline[] | undefined } | null;
+  /**
+   * Each deployed pipeline's runs as the strip read them, kept for the Runs place (slice IS5d1), so that no page reads them twice: by
+   * recipe id, the Conduit's status and its list when it was read (200 and a list). `null` until the strip has been read.
+   */
+  runsByPipeline: Record<string, { status: number; list: unknown[] | undefined }> | null;
   /** `opensModel` is the dataset the workspace is asked to open Model on when the link is followed (the Model place only). */
   tabs: { id: string; label: string; href: string; current: boolean; opensModel: string | null }[];
   reminder: { text: string; tip: string; href: string; opensModel: string | null } | null;
@@ -193,6 +198,7 @@ export async function loadFrame(
     strip: null,
     pipelinesProblem: null,
     registry: null,
+    runsByPipeline: null,
     tabs: [],
     reminder: null,
   };
@@ -294,6 +300,7 @@ async function readStrip(frame: Frame, conduit: Conduit, caseId: string, dataset
   frame.registry = { status: registryReply.status, list: registry };
   const sources = (asList(sourcesReply.json) as Source[] | undefined) ?? "unreadable";
   const runs: Record<string, Run[]> = {};
+  const runsByPipeline: Record<string, { status: number; list: unknown[] | undefined }> = {};
   let runsUnread = false;
   let pipelines: Pipeline[] | "unreadable" = "unreadable";
   if (registry !== undefined) {
@@ -301,7 +308,9 @@ async function readStrip(frame: Frame, conduit: Conduit, caseId: string, dataset
     const deployed = pipelines.filter(isDeployed);
     await Promise.all(
       deployed.map(async (p) => {
-        const found = asList((await readWithStatus(conduit, v1("investigations", caseId, "ingest", "recipes", String(p.recipe_id), "runs"))).json);
+        const answered = await readWithStatus(conduit, v1("investigations", caseId, "ingest", "recipes", String(p.recipe_id), "runs"));
+        const found = asList(answered.json);
+        runsByPipeline[String(p.recipe_id)] = { status: answered.status, list: found };
         // A pipeline whose runs the person may not read, or that could not be read, is not shown as never run.
         if (found !== undefined) runs[String(p.recipe_id)] = found as Run[];
         else runsUnread = true;
@@ -316,6 +325,7 @@ async function readStrip(frame: Frame, conduit: Conduit, caseId: string, dataset
       : refused(registryReply.status)
         ? { words: refusalWords(registryReply.status, undefined, "Reading the pipelines"), refused: true }
         : { words: STUDIO_WORDS.pipelinesUnreadable, refused: false };
+  frame.runsByPipeline = runsByPipeline;
   frame.strip = stripItems({ packs: frame.servingCase?.domains, pipelines, sources, runs, runsUnread });
 }
 

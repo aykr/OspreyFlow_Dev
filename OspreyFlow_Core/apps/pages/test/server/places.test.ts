@@ -40,6 +40,9 @@ const answers: RequestHandler = (_req, res) => {
   res.status(200).type("text/plain").send("a throw-away place");
 };
 
+/** The real pages less the GOV.UK tree's Runs page (slice IS5d1), for a fixture that takes the Runs place and its row's id. */
+const PAGES_BUT_RUNS = PAGES.filter((p) => p.id !== "studio-runs");
+
 /** A throw-away page that names a place: a real FUNCTIONS.yaml row's id, a path no real page takes. */
 function placePage(over: Partial<PageModule> & Pick<PageModule, "place">): PageModule {
   return { id: "studio-sources", path: "/_fixture/place", methods: ["GET"], handler: answers, ...over };
@@ -113,7 +116,8 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
       ["1 Model", `/_fixture/govuk-model?case=${CASE_ID}`, false],
       ["2 Sources", WORKSPACE, false],
       ["3 Pipelines", WORKSPACE, false],
-      ["4 Runs", WORKSPACE, false],
+      // Runs is a page of the GOV.UK tree since IS5d1.
+      ["4 Runs", `/studio/runs?case=${CASE_ID}`, false],
       // Releases serves both trees since GS3.
       ["5 Releases", `/studio/releases?case=${CASE_ID}`, false],
     ]);
@@ -126,6 +130,8 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
   });
 
   it("P4: two pages of one tree claiming the Runs place stop the start, naming both pages and the place", () => {
+    // The real Runs page (slice IS5d1) is left out, so that the fixture may take its id.
+    const PAGES = PAGES_BUT_RUNS;
     const first = placePage({ id: "studio-runs", path: "/_fixture/runs-one", place: { area: "studio", id: "runs" } });
     const second = placePage({ id: "studio-runs-promotions", path: "/_fixture/runs-two", place: { area: "studio", id: "runs" } });
     const start = (): unknown => build({ pages: [...PAGES, first, second] });
@@ -150,6 +156,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
   });
 
   it("P6: a Default page and a GOV.UK page claiming the same place are allowed, one in each tree", () => {
+    const PAGES = PAGES_BUT_RUNS;
     const defaultRuns = placePage({ id: "studio-runs", path: "/_fixture/runs", place: { area: "studio", id: "runs" } });
     const govukRuns = { ...defaultRuns, trees: ["govuk"] as const };
     expect(() => build({ pages: [...PAGES, defaultRuns, govukRuns] })).not.toThrow();

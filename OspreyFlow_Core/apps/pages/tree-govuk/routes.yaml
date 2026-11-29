@@ -24,3 +24,4 @@ routes:
   - /studio/model/proposals
   - /studio/load-rules
   - /studio/publish
+  - /studio/runs
