@@ -25,7 +25,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { OPERATE_SCHEDULES, operationsConduit, runView, scheduleBody } from "./adminOperationsConduit.js";
+import { OPERATE_SCHEDULES, operationsConduit, rollupBody, runView, scheduleBody } from "./adminOperationsConduit.js";
 import type { OperationsConduit, OperationsConduitOptions } from "./adminOperationsConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import type * as Stub from "../../server/types/glassShared.js";
@@ -106,7 +106,9 @@ function tablesOf(html: string): Table[] {
 const tableNamed = (html: string, caption: string): Table | undefined => tablesOf(html).find((t) => t.caption === caption);
 
 /** A person the page must never name: who sent a promotion, who owns a schedule, who a run ran as. */
-const PEOPLE = ["Proposer Synthetic", "Another Proposer", "Owner Synthetic", "owner-synthetic"];
+// "Runner Synthetic" is the fixture's `ran_as_name`: the Conduit names a run's owner there (`operations_rollup.py`, "A run's owner is
+// named"), and a schedule's owner is "who made it" (catch-up, 29 November 2026: the list left it out, so the Ran as column passed).
+const PEOPLE = ["Proposer Synthetic", "Another Proposer", "Owner Synthetic", "owner-synthetic", "Runner Synthetic"];
 const peopleProblems = (html: string): string[] => PEOPLE.filter((p) => mainOf(html).includes(p)).map((p) => `the page names ${p}`);
 
 /** The page's controls: the window's GET form and its radios and button are the only ones the main landmark may hold (OP11). */
@@ -253,7 +255,19 @@ describe("Admin › Operations (the govuk tree)", () => {
   });
 
   it("OP12: the failure states: a 5xx, no answer, or a body the page cannot draw says it could not be read (502), with no part of the section; a 401 is the session's", async () => {
-    for (const options of [{ answers: { runs: { status: 500, body: {} } } }, { no_answer: ["schedules"] }, { answers: { ageing: { status: 200, body: { rules: "x" } } } }] as Partial<OperationsConduitOptions>[]) {
+    // A part of the runs' body that is not a list (catch-up, 29 November 2026): before, the loop over it threw, and the page was a 500.
+    const notAList = (over: Record<string, unknown>): Partial<OperationsConduitOptions> => ({ answers: { runs: { status: 200, body: rollupBody(7, over) } } });
+    const scheduler = rollupBody(7)["scheduler"] as Record<string, unknown>;
+    for (const options of [
+      { answers: { runs: { status: 500, body: {} } } },
+      { no_answer: ["schedules"] },
+      { answers: { ageing: { status: 200, body: { rules: "x" } } } },
+      notAList({ external: {} }),
+      notAList({ alerts: {} }),
+      notAList({ quotas: {} }),
+      notAList({ scheduler: { ...scheduler, refused: {} } }),
+      notAList({ scheduler: { ...scheduler, paused: {} } }),
+    ] as Partial<OperationsConduitOptions>[]) {
       const res = await getAs(await world(options), SECTION);
       expect(res.status, JSON.stringify(options)).toBe(502);
       expect(textOf(mainOf(res.text))).toContain(ADMIN_OPERATIONS_WORDS.unreadable);
