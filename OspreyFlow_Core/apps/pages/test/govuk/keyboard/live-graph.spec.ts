@@ -575,6 +575,63 @@ test.describe("arranging the live graph by keyboard", () => {
   }));
 });
 
+// The groups' keyboard cases (slice GG2g3; scenario GW89): each id this part offers, proved end to end by keys alone.
+test.describe("groups on the live graph by keyboard", () => {
+  const groupsOf = (page: Page): Locator => page.getByRole("list", { name: "Groups" }).getByRole("listitem");
+  const communities = async (page: Page): Promise<void> => {
+    await tabTo(page, canvasOf(page));
+    await tabTo(page, page.getByRole("button", { name: "Communities" }));
+    await page.keyboard.press("Enter");
+    await expect(groupsOf(page).first()).toBeVisible();
+  };
+  test("LG1: Communities by Tab and Enter finds the groups", asEditor({ around: {} }, async (page) => {
+    await communities(page);
+    await expect(page.getByRole("button", { name: "Communities" })).toHaveAttribute("aria-pressed", "true");
+    registerCovered("CANVAS_ACTIONS", "communities-button-by-keyboard");
+  }));
+
+  test("LG2: g folds the focused item's group and opens it again", asEditor({ around: {} }, async (page) => {
+    await communities(page);
+    await canvasOf(page).focus();
+    await page.keyboard.press("g");
+    await expect(canvasOf(page)).toHaveAttribute("data-folded", "1");
+    await page.keyboard.press("g");
+    await expect(canvasOf(page)).toHaveAttribute("data-folded", "0");
+    registerCovered("CANVAS_ACTIONS", "g-folds-and-opens-the-focused-nodes-group");
+  }));
+
+  test("LG3: a group's fold button by Tab and Enter", asEditor({ around: {} }, async (page) => {
+    await communities(page);
+    await tabTo(page, groupsOf(page).first().getByRole("button"));
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-folded", "1");
+    registerCovered("CANVAS_ACTIONS", "box-fold-button-by-keyboard");
+  }));
+
+  test("LG4: Collapse all and Expand all by Tab and Enter", asEditor({ around: {} }, async (page) => {
+    await communities(page);
+    await tabTo(page, page.getByRole("button", { name: "Collapse all" }));
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).not.toHaveAttribute("data-folded", "0");
+    await tabTo(page, page.getByRole("button", { name: "Expand all" }));
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-folded", "0");
+    registerCovered("CANVAS_ACTIONS", "collapse-all-and-expand-all-by-keyboard");
+  }));
+
+  test("LG5: the Layout menu chooses Clustered bubbles, and Bubbles by chooses what they group by", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    const layout = page.getByRole("combobox", { name: "Layout" });
+    await tabTo(page, layout);
+    for (let i = 0; i < 8 && (await canvasOf(page).getAttribute("data-layout-mode")) !== "bubbles"; i += 1) await page.keyboard.press("ArrowDown");
+    const by = page.getByRole("combobox", { name: "Bubbles by" });
+    await tabTo(page, by);
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("list", { name: "Bubbles" }).getByRole("listitem").first()).toContainText("Community 1");
+    registerCovered("CANVAS_ACTIONS", "layout-menu-chooses-clustered-bubbles-and-what-they-group-by");
+  }));
+});
+
 test("LK14: every action the live page offers was proved by a case above", () => {
   assertAllCovered("CANVAS_ACTIONS", OFFERED_LIVE_ACTIONS);
   assertAllCovered("MATRIX_ACTIONS", OFFERED_LIVE_MATRIX_ACTIONS);
