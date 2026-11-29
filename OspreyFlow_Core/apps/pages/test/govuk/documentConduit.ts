@@ -38,6 +38,16 @@
  * recorded with its query, its headers, its byte count and whether it arrived whole (`uploads`), and its bytes are never kept past 4 MB.
  * The add form's reads: `GET /v1/me/rights`, `GET /v1/me` (the reader's clearance, by name), `GET /v1/handling-scheme` (the scheme, lowest
  * first) and `GET /v1/investigations` (the cases the reader holds a level on, with it).
+ *
+ * **Marking words as an entity** (slice GG3f1). `POST /v1/investigations/{id}/documents/{document}/designations`
+ * (`designate_in_document_route`), refusing in the real route's order: the router (POST alone, 405); the bearer (401); the right
+ * (`require_right(Right.EXTRACT_FILES)`: 403 naming it); the case's Editor gate (404 `investigation_not_found`, 403 below Editor); the
+ * body as FastAPI reads `Designation` (`entity_type` a string; `text` 1 to 500 characters **counted as code points**, as Python counts
+ * them; `start` at least 0, `end` above 0: 422 with FastAPI's `detail`; an extra key is ignored, the model not forbidding one); then the
+ * service: a type outside `DESIGNATABLE_TYPES` 422 `designation_refused`; the Document as the reader route reads it (404); and the words
+ * not at those places **in the text this reader is sent** (`view.text[start:end]`, code points) 422 `designation_refused`. A marking
+ * kept is recorded (`designations`), drawn as a new asserted span, and answered `DesignationResult`. A document may hold a different
+ * text for a reader cleared below a level (`textBelow`), as the route's own read of it for them would.
  */
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -88,6 +98,8 @@ export interface Doc {
   has_file: boolean;
   /** The held file: absent with `has_file` true, the file is missing from the store (the route's 404). */
   file?: { bytes: Buffer; type: string };
+  /** The text a reader cleared below `clearance` is sent in place of `text` (slice GG3f1: the places are each reader's own). */
+  textBelow?: { clearance: number; text: string };
 }
 
 export interface Case {
@@ -133,14 +145,23 @@ export interface DocumentConduitOptions {
   upload_answer?: Canned;
   /** The upload is never answered: the call is held open with no byte back. */
   upload_silent?: boolean;
+  /** The designations route's answer once its right, gate and body passed (slice GG3f1), in place of its own check. */
+  designate_answer?: Canned;
   /** Answers each of the add form's reads with this, in place of its own. */
   reads_answer?: Partial<Record<"rights" | "me" | "scheme" | "list", Canned>>;
+}
+
+/** A marking the designations route kept: its document and the body it was sent. */
+export interface Marked {
+  document: string;
+  body: Record<string, unknown>;
 }
 
 export interface DocumentConduit {
   url: string;
   calls: Call[];
   uploads: Upload[];
+  designations: Marked[];
   stop(): Promise<void>;
 }
 
@@ -172,10 +193,13 @@ export const UNKNOWN_BEARER = "token is missing required claim: subject ('sub')"
 export const RIGHT_REFUSAL = { detail: { error: "right_required", right: "investigate" } };
 
 /** What the Conduit sends for a document to this reader (`DocumentReaderView`): a span whose node they may not see is left out. */
+/** The text this reader is sent. */
+export const textOf = (d: Doc, reader: Pick<Reader, "clearance">): string => (d.textBelow !== undefined && reader.clearance < d.textBelow.clearance ? d.textBelow.text : d.text);
+
 export const readerViewOf = (d: Doc, reader: Pick<Reader, "clearance">): Record<string, unknown> => ({
   document_id: d.id,
   title: d.title,
-  text: d.text,
+  text: textOf(d, reader),
   truncated: d.truncated,
   spans: d.spans
     .filter((s) => (s.marking ?? 0) <= reader.clearance)
@@ -190,10 +214,13 @@ export const readerViewOf = (d: Doc, reader: Pick<Reader, "clearance">): Record<
 });
 
 const ROUTE = /^\/v1\/investigations\/([^/]+)\/documents\/([^/]+)\/(reader|file)$/;
+const DESIGNATIONS = /^\/v1\/investigations\/([^/]+)\/documents\/([^/]+)\/designations$/;
 
 export async function documentConduit(options: DocumentConduitOptions): Promise<DocumentConduit> {
   const calls: Call[] = [];
   const uploads: Upload[] = [];
+  const designations: Marked[] = [];
+  let marked = 0;
   const scheme = options.scheme ?? SCHEME;
   const ceiling = options.ceiling ?? CEILING;
   const limit = options.max_upload_bytes ?? 512 * 1024 * 1024;
@@ -201,8 +228,9 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
     const url = req.url ?? "/";
     calls.push({ method: req.method ?? "", url, headers: req.headers });
     if (DOCUMENTS_ROUTE.test(url.split("?")[0] ?? "")) return upload(req, res, url);
-    req.on("data", () => undefined);
-    req.on("end", () => answer(req, res, url));
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => answer(req, res, url, Buffer.concat(chunks).toString("utf8")));
   });
   const json = (res: ServerResponse, status: number, body: unknown): void => {
     res.statusCode = status;
@@ -287,7 +315,7 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
       json(res, 200, { document_id: id, delta: { op: "add", nodes: [{ id, type: "Document" }], edges: [] } });
     };
   };
-  const answer = (req: IncomingMessage, res: ServerResponse, url: string): void => {
+  const answer = (req: IncomingMessage, res: ServerResponse, url: string, text = ""): void => {
     const send = (status: number, body: unknown): void => {
       res.statusCode = status;
       if (typeof body === "string") {
@@ -318,6 +346,8 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
           .map((c) => ({ id: c.id, name: `Case ${c.id}`, created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", domains: [], tab_hidden: false, datasets: [], dataset_ids: [], level: reader.levels[c.id] })),
       );
     }
+    const designating = DESIGNATIONS.exec(path);
+    if (designating) return designate(req, res, method, decodeURIComponent(designating[1] as string), decodeURIComponent(designating[2] as string), text);
     // The router answers first, as FastAPI's does.
     const match = ROUTE.exec(path);
     if (!match) {
@@ -353,12 +383,53 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
     if (options.reader_answer) return send(options.reader_answer.status, options.reader_answer.body);
     send(200, readerViewOf(doc, reader));
   };
+  /** `POST …/documents/{document}/designations`, in the route's order (the module's comment). */
+  const designate = (req: IncomingMessage, res: ServerResponse, method: string, caseId: string, documentId: string, text: string): void => {
+    if (method !== "POST") return json(res, 405, { detail: "Method Not Allowed" });
+    const reader = bearerOf(req, res);
+    if (!reader) return;
+    if (!reader.rights.includes("extract_files")) return json(res, 403, EXTRACT_REFUSAL);
+    const found = options.cases.find((c) => c.id === caseId);
+    const level = found && found.owning_unit === reader.unit ? reader.levels[found.id] : undefined;
+    if (!found || level === undefined) return json(res, 404, NOT_FOUND_CASE);
+    if (level === "viewer") return json(res, 403, { detail: LEVEL_TOO_LOW });
+    let body: Record<string, unknown>;
+    try {
+      body = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      return json(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+    }
+    const problems: Record<string, unknown>[] = [];
+    const { entity_type, text: words, start, end } = body;
+    if (typeof entity_type !== "string") problems.push({ type: "string_type", loc: ["body", "entity_type"], msg: "Input should be a valid string" });
+    const length = typeof words === "string" ? Array.from(words).length : -1;
+    if (typeof words !== "string" || length < 1 || length > 500) problems.push({ type: "string_too_long", loc: ["body", "text"], msg: "String should have 1 to 500 characters" });
+    if (!Number.isInteger(start) || (start as number) < 0) problems.push({ type: "greater_than_equal", loc: ["body", "start"], msg: "Input should be greater than or equal to 0" });
+    if (!Number.isInteger(end) || (end as number) <= 0) problems.push({ type: "greater_than", loc: ["body", "end"], msg: "Input should be greater than 0" });
+    if (problems.length > 0) return json(res, 422, { detail: problems });
+    if (options.designate_answer) return json(res, options.designate_answer.status, options.designate_answer.body);
+    if (!["Person", "Organisation", "Location", "Endpoint"].includes(entity_type as string)) {
+      return json(res, 422, { error: "designation_refused", detail: `${String(entity_type)} cannot be marked by hand` });
+    }
+    const doc = options.documents.find((d) => d.case_id === caseId && d.id === documentId);
+    if (!doc || (doc.marking ?? 0) > reader.clearance || (doc.type ?? "Document") !== "Document" || !reader.rights.includes("investigate")) return json(res, 404, NOT_FOUND_DOCUMENT);
+    // Python's slice: code points, of the text this reader is sent.
+    const points = Array.from(textOf(doc, reader));
+    if (points.slice(start as number, end as number).join("") !== words) return json(res, 422, { error: "designation_refused", detail: "the words are not at that place in the text" });
+    marked += 1;
+    designations.push({ document: documentId, body });
+    // Drawn as a span at the same places, in code points, as the dossier answers (DR2).
+    doc.spans.push({ start: start as number, end: end as number, node_id: `n-marked-${marked}`, entity_type: entity_type as string, provenance_state: "asserted" });
+    doc.spans.sort((a, b) => a.start - b.start);
+    json(res, 200, { node_id: `n-marked-${marked}`, delta: { op: "add", nodes: [{ id: `n-marked-${marked}`, type: entity_type }], edges: [] } });
+  };
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as AddressInfo).port;
   return {
     url: `http://127.0.0.1:${port}`,
     calls,
     uploads,
+    designations,
     stop: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();
