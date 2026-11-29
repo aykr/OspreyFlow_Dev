@@ -1,0 +1,12 @@
+    [90m   |[39m [31m^[39m
+    [90m 42|[39m   CENSUS,
+    [90m 43|[39m   MODULE_WORDS,
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [2mno tests[22m
+[2m   Start at [22m 02:00:39
+[2m   Duration [22m 536ms[2m (worker 96%, environment 4%)[22m
+
