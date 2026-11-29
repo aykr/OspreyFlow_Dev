@@ -3,18 +3,19 @@
 Amendment 1 says the GOV.UK tree is *complete* when every row of `FUNCTIONS.yaml` has its page, less the
 owner-agreed lines of `PARITY_EXCEPTIONS.yaml`. It names no schema; the owner accepted these columns.
 
-  FUNCTIONS.yaml            functions: one row per function, 49 in all (the 46 rows of the front-end
-                            inventory, part B, the sign-in page's GOV.UK assets, and the three rows the
+  FUNCTIONS.yaml            functions: one row per function, 50 in all (the 46 rows of the front-end
+                            inventory, part B, the sign-in page's GOV.UK assets, the three rows the
                             owner's rulings of 24 November 2026 added by splitting two: `top-bar-home-help`
                             into `top-bar-home` and `help`, and `reports` into `reports-figures` and
-                            `reports-dashboards`; slice GR2a)
+                            `reports-dashboards`; slice GR2a; and `reports-trends-shown-together`, the
+                            row of the new page of ADR-152 decision 10; slice GR4a)
                             id, name, where, slice, scenario, route, status
   PARITY_EXCEPTIONS.yaml    exceptions: id, reason, scope, agreed
 
 Which test fails if the invariant is broken (rule 12):
 
 * a function dropped from the list (the tree would be "complete" with a function never built)
-      -> `test_the_real_files_hold_49_functions` and `test_a_row_removed_is_caught` (an ordinary row, which
+      -> `test_the_real_files_hold_50_functions` and `test_a_row_removed_is_caught` (an ordinary row, which
          has no exception line, so the count in `check` is the only thing that can find it)
 * two rows with one id           -> `test_a_duplicate_id_is_caught`
 * an exception that excuses nothing real (a typo, or a function since removed)
@@ -62,11 +63,15 @@ PART = "part of a function"
 SCRIPTS_OFF = "scripts off only"
 SCOPES = (WHOLE, PART, SCRIPTS_OFF)
 
-# A scripts-off line names a class of behaviour, not a function: the three the owner agreed on 20 November.
-SCRIPTS_OFF_CLASS = ("scripts-off-resize", "scripts-off-reorder", "scripts-off-drawn-canvas")
+# A scripts-off line names a class of behaviour, not a function. The three the owner agreed on 20 November are
+# required: the file must always hold them. The fourth, `scripts-off-live-working-set`, is allowed (GG2e1, O3 (a),
+# approved by the owner on 28 November 2026) but not required, so the check is green on a tree before the owner
+# applies the line and after. A scripts-off line with any other class is a problem.
+SCRIPTS_OFF_REQUIRED = ("scripts-off-resize", "scripts-off-reorder", "scripts-off-drawn-canvas")
+SCRIPTS_OFF_CLASS = (*SCRIPTS_OFF_REQUIRED, "scripts-off-live-working-set")
 
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-EXPECTED_FUNCTIONS = 49
+EXPECTED_FUNCTIONS = 50
 
 # Functions with no spec/08 scenario today (ADR-152 decision 12: each gets one before its page is built).
 # The list may only shrink: a new function with none fails the test. A slice that writes a scenario removes
@@ -83,7 +88,6 @@ KNOWN_WITHOUT_SCENARIO = {
     "ask-chat",
     "drawing-boards",
     "matrix-ownership",
-    "reports-figures",
     "reports-dashboards",
     "needs-you",
     "top-bar-home",
@@ -113,6 +117,27 @@ def without_scenario(functions: list[dict[str, str]], exceptions: list[dict[str,
     """Functions needing a page that have no spec/08 scenario (ADR-152 decision 12)."""
     excused = full_exceptions(exceptions)
     return [row["id"] for row in functions if not row.get("scenario") and row["id"] not in excused]
+
+
+def scripts_off_problems(lines: list[Any]) -> list[str]:
+    """Every problem in the file's `scripts off only` lines: a class outside the four allowed, and any of the
+    owner's three earlier classes missing. The fourth class may be present or absent (slice CO3k proves it)."""
+    scripts_off_ids = [
+        line["id"]
+        for line in lines
+        if isinstance(line, dict) and line.get("scope") == SCRIPTS_OFF and isinstance(line.get("id"), str)
+    ]
+    problems = [
+        f"scripts-off exception {line_id} is not in the class {SCRIPTS_OFF_CLASS}"
+        for line_id in scripts_off_ids
+        if line_id not in SCRIPTS_OFF_CLASS
+    ]
+    problems.extend(
+        f"scripts-off exception {required} is missing (the owner agreed it on 20 November 2026)"
+        for required in SCRIPTS_OFF_REQUIRED
+        if required not in scripts_off_ids
+    )
+    return problems
 
 
 def check(functions_doc: Any, exceptions_doc: Any) -> list[str]:
@@ -170,11 +195,9 @@ def check(functions_doc: Any, exceptions_doc: Any) -> list[str]:
         exception_ids.add(line["id"])
         if line["scope"] not in SCOPES:
             problems.append(f"exception {line['id']} has scope {line['scope']!r}, not one of {SCOPES}")
-        elif line["scope"] == SCRIPTS_OFF:
-            if line["id"] not in SCRIPTS_OFF_CLASS:
-                problems.append(f"scripts-off exception {line['id']} is not in the class {SCRIPTS_OFF_CLASS}")
-        elif line["id"] not in seen:
+        elif line["scope"] != SCRIPTS_OFF and line["id"] not in seen:
             problems.append(f"exception {line['id']} names no function in FUNCTIONS.yaml")
+    problems.extend(scripts_off_problems(exceptions))
     for row in functions:
         if isinstance(row, dict) and row.get("status") == "parity exception" and row["id"] not in full_exceptions(exceptions):
             problems.append(f"function {row['id']} is marked `parity exception` but has no whole-function line")
@@ -197,7 +220,7 @@ def test_the_real_files_have_no_problem() -> None:
     assert check(*real_documents()) == []
 
 
-def test_the_real_files_hold_49_functions() -> None:
+def test_the_real_files_hold_50_functions() -> None:
     functions_doc, _ = real_documents()
     rows = functions_doc["functions"]
     assert len(rows) == EXPECTED_FUNCTIONS
@@ -232,9 +255,10 @@ def test_the_owners_rulings_of_20_november_are_in_the_files() -> None:
     for function_id in full_exceptions(lines):
         assert rows[function_id]["status"] == "parity exception"
 
-    # The scripts-off lines: resize, reorder and the drawn canvas, each for scripts off only.
+    # The scripts-off lines: resize, reorder and the drawn canvas are all there, each for scripts off only; the
+    # live working set's line (GG2e1) may be there, and nothing outside the four classes.
     scripts_off = {line["id"] for line in lines if line["scope"] == SCRIPTS_OFF}
-    assert scripts_off == set(SCRIPTS_OFF_CLASS)
+    assert set(SCRIPTS_OFF_REQUIRED) <= scripts_off <= set(SCRIPTS_OFF_CLASS)
 
     # Every line is the owner's, with who agreed it and why.
     assert all("owner" in line["agreed"].lower() and line["reason"].strip() for line in lines)
@@ -284,7 +308,7 @@ def test_a_whole_function_row_removed_leaves_its_exception_naming_nothing() -> N
     functions_doc["functions"] = [row for row in functions_doc["functions"] if row["id"] != "app-shell"]
     problems = check(functions_doc, exceptions_doc)
     assert any("exception app-shell names no function" in problem for problem in problems)
-    assert any("not the 49 of the inventory" in problem for problem in problems)
+    assert any("not the 50 of the inventory" in problem for problem in problems)
 
 
 def test_a_duplicate_id_is_caught() -> None:

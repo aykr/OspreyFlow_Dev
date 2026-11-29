@@ -48,7 +48,12 @@ from knowledge_adapters import ARITY
 from knowledge_adapters.datetime_adapter import DatetimeResult
 from knowledge_adapters.errors import NormalisationError
 from ontology.errors import HandlingSchemeError, OntologyError
-from ontology.handling import HandlingScheme, audience_of, merge_handling
+from ontology.handling import (
+    HandlingScheme,
+    audience_of,
+    merge_handling,
+    without_legal_basis,
+)
 from ontology.validation import validate_edge_endpoints, validate_properties
 from ports.graph import GraphPort
 from ports.media import MediaStore
@@ -94,6 +99,7 @@ from .recipe_rules import (
     RecipeRuleError,
     check_recipe_rules,
     deduplicate_list_problems,
+    document_file_problems,
     handling_bindings,
     holds_content,
     literal_handling,
@@ -1049,6 +1055,11 @@ def _resolve_row(
         if not _condition_holds(entity.when, row):
             entities.append(_ResolvedEntity(entity, None))
             continue
+        # SE9e: a Document's file is the engine's to name (`_write_entity`, `_write_held_content`).
+        # Asked here as well as of the recipe, so a binding the recipe check missed writes nothing
+        # of the row, in Test as in a load; by the binding, so an empty cell lets none through.
+        if bound := document_file_problems(entity):
+            raise RowRejected("; ".join(bound))
         properties = _resolve_properties(
             entity.properties, row, connector_defaults=connector_defaults
         )
@@ -2198,6 +2209,8 @@ def _fuzzy_same_as(
     handling = handlings[left]
     if scheme is not None:
         handling = merge_handling(handlings[left], handlings[right], scheme)
+    # A resolution link's marking takes neither element's legal basis (ADR-094 Amendment 2).
+    handling = without_legal_basis(handling)
     return _ResolvedEdge(
         plan.same_as_edge(),
         plan.same_as_properties(score),

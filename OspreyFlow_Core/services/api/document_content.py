@@ -30,7 +30,7 @@ from services.extract.profile import ExtractionProfile
 
 from adapters.media_objectstore import content_type_of, reference_for
 from conduit_common.identity import new_edge_id
-from ontology.handling import HandlingScheme, principal_may_view
+from ontology.handling import HandlingScheme, principal_may_view, without_legal_basis
 from ports.graph import GraphPort
 from ports.media import MediaNotFoundError, MediaStore
 from ports.model import ModelPort
@@ -54,6 +54,7 @@ from .link_ids import as_stored
 from .review import (
     CandidateNotPendingError,
     DocumentNotFoundError,
+    EngineOnlyPropertyError,
     ExtractionCandidateNotFoundError,
     ExtractionCandidateRecord,
     ExtractionCandidateStore,
@@ -279,7 +280,9 @@ class DocumentContentService:
     ) -> DocumentUploadResult:
         """A file added straight to a case (ADR-094 step 3, spec 09 §7): kept in the media store, a
         `Document` naming it, and, given a holder, a `HOLDS` link from it; all into the view, or
-        nothing. Every refusal comes before any write."""
+        nothing. Every refusal comes before any write. The Document keeps `handling`'s legal basis,
+        which the link does not take, and what is answered and streamed of the Document is the
+        stored one as the uploader reads it (ADR-094 Amendment 2)."""
         extension = name.rsplit(".", 1)[-1].lower() if "." in name else ""
         if extension not in _UPLOAD_TYPES:
             raise UploadRefusedError(
@@ -333,7 +336,7 @@ class DocumentContentService:
                     source=holder.id,
                     target=document_id,
                     provenance=provenance,
-                    handling=handling,
+                    handling=without_legal_basis(handling),
                     created_by=principal.id,
                     created_at=now,
                 )
@@ -350,9 +353,9 @@ class DocumentContentService:
             await self._graph.rollback_transaction(tx)
             raise
         await self._graph.commit_transaction(tx)
-        delta = await self._working_set.add_written(
+        delta = await self._working_set.add_stored_document(
             investigation_id,
-            [_node_from_write(document)],
+            _node_from_write(document),
             [_edge_from_write(e) for e in edges],
             principal,
         )
@@ -408,6 +411,8 @@ class DocumentContentService:
                         words="not a finding of this document",
                     )
                 )
+            except EngineOnlyPropertyError as error:
+                refusals.append(BulkAcceptRefusal(candidate_id=candidate_id, words=str(error)))
         return DocumentBulkAcceptResult(accepted=accepted, refusals=refusals)
 
     async def accept(

@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from conduit_common.identity import new_edge_id, now_utc
-from ontology.handling import HandlingScheme
+from ontology.handling import HandlingScheme, without_legal_basis
 from ports.graph import GraphPort, LinkCloned
 from schemas.domain import (
     Edge,
@@ -100,8 +100,8 @@ def _handling_for(
     node_b = nodes_by_id[candidate.node_b]
     rank = {classification: i for i, classification in enumerate(scheme.classification)}
     if rank[node_b.handling.classification] > rank[node_a.handling.classification]:
-        return node_b.handling
-    return node_a.handling
+        return without_legal_basis(node_b.handling)
+    return without_legal_basis(node_a.handling)
 
 
 async def record_conflicts(

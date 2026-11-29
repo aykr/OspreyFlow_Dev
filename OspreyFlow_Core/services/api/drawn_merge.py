@@ -50,7 +50,7 @@ from typing import Any, Protocol
 
 from conduit_common.identity import new_edge_id, new_id
 from ontology.errors import OntologyError
-from ontology.handling import merge_handling, sources_in_full
+from ontology.handling import merge_handling, sources_in_full, without_legal_basis
 from ontology.validation import validate_properties
 from ports.graph import NotPromotable
 from schemas.case_views import ViewAnnotation
@@ -167,7 +167,8 @@ class DrawnMerges:
             drawn_dataset_id=drawn.id, drawn_name=drawn.name,
             targets=[
                 MergeTarget(dataset_id=t.id, name=t.name,
-                            highest_marking=self.promotions.highest(t),
+                            highest_marking=self.promotions.highest_told(
+                                self.promotions.highest(t), reader),
                             policy=t.promotion_policy)
                 for t in await self.targets(drawn, reader)
             ],
@@ -505,7 +506,8 @@ class DrawnMerges:
         matches, more = await self._matches(reads, drawn, target, reader, chosen, as_types)
         return DrawnMergeSheet(
             drawn_dataset_id=drawn.id, drawn_name=drawn.name, target_dataset_id=target.id,
-            target_name=target.name, highest_marking=promotions.highest(target),
+            target_name=target.name,
+            highest_marking=promotions.highest_told(promotions.highest(target), reader),
             policy=target.promotion_policy,
             mapping=self._mapping(reads, names, chosen, target, target_types),
             target_types=target_types,
@@ -520,7 +522,7 @@ class DrawnMerges:
             ],
             more_matches=more,
             items=[promotions._sheet_item(r, problems[r.item.item_id]) for r in reads],
-            checks=promotions._checks(reads, problems, target),
+            checks=promotions._checks(reads, problems, target, reader),
             recorded_as=promotions._recorded_as(target, "drawn_merge"),
         )  # fmt: skip
 
@@ -639,7 +641,8 @@ class DrawnMerges:
                     status=422,
                 )
             d, n, score = ends[pick[0]], ends[pick[1]], offered.get(pick, 0.0)
-            stricter = merge_handling(d.handling, n.handling, scheme)
+            # Combined from the two ends, so neither's legal basis (ADR-094 Amendment 2).
+            stricter = without_legal_basis(merge_handling(d.handling, n.handling, scheme))
             if not scheme.clears(highest, stricter.classification):
                 raise PromotionRefused(
                     "check_failed",
@@ -859,7 +862,7 @@ class MergeCommit:
                 target=r.loaded,
                 properties={"score": r.score, "model_version": MATCH_MODEL_VERSION},
                 provenance=self._inferred(record, f"{r.drawn}:{r.loaded}", r.score, now),
-                handling=Handling.model_validate_json(r.handling),
+                handling=without_legal_basis(Handling.model_validate_json(r.handling)),
                 created_by=record.proposed_by,
                 created_at=now,
                 # Written with the load, so read as the load's (the lane review, item 12).
@@ -946,8 +949,10 @@ class MergeCommit:
         ceiling = deployment_ceiling(self.scheme)
         for r in rows:
             ends = (nodes[r.drawn].handling, nodes[r.loaded].handling)
-            stricter = merge_handling(*ends, self.scheme)
-            if stricter != Handling.model_validate_json(r.handling):
+            # Neither side's legal basis is part of a match's marking (ADR-094 Amendment 2), a
+            # row sent before that rule included.
+            stricter = without_legal_basis(merge_handling(*ends, self.scheme))
+            if stricter != without_legal_basis(Handling.model_validate_json(r.handling)):
                 return "changed"
             # (A loaded end read here is in the target: the read is the target and the drawing,
             # and a loaded node is in no drawing.)

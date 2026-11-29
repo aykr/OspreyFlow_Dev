@@ -113,6 +113,14 @@ def server_view(sid: str, st: dict, rec: Path, merged: dict | None) -> dict | No
             if out["state"] == "red" and spatial and not spatial.group(1).startswith("installed"):
                 out["state"], out["words"] = "no verdict", f"the server's DuckDB extension failed: {spatial.group(1)}"
                 out.pop("test", None)
+            if out["state"] == "red" and out["run_id"] and server_gate.newer_runs(sid, tip, out["run_id"]):
+                # D268: a newer green of the part at this tip supersedes the red, as the merge reads it (58); the
+                # server is asked only when the early warning's log records a newer run of it at this tip
+                rid, e = server_gate.server_result(sid, tip)
+                if e and e.get("superseded_red") == out["run_id"] and e.get("verdict") == "pass":
+                    out.update(state="green", superseded_red=out["run_id"], run_id=rid, main=e.get("main") or "")
+                    for k in ("test", "words", "written"):
+                        out.pop(k, None)
             if out.get("main"):
                 out["on_main"] = c.git(["rev-parse", "main"], c.REPO).startswith(out["main"])
     again = c.read_json(rec / "server-again.json") or {}
@@ -126,6 +134,8 @@ def server_view(sid: str, st: dict, rec: Path, merged: dict | None) -> dict | No
         if out["state"] == "no verdict" and out.get("words") else "") + (
         f" on {out['main'][:10]}, main has moved: not counted" if out["state"] == "green" and out.get("on_main") is False
         else "")
+    if out.get("superseded_red"):
+        out["said"] += f" (run {out['run_id']} supersedes the red of run {out['superseded_red']})"
     if out.get("rerun"):
         out["said"] += f"; rerun on the Mac: {out['rerun']}"
     elif out["state"] == "red":
@@ -158,7 +168,8 @@ def merge_progress(rec: Path) -> dict | None:
         except (TypeError, ValueError):
             return None
     alive = isinstance(r.get("pid"), int) and c.pid_alive(r["pid"]) and merge_slice.merging() is not None
-    quiet = ago((r.get("log") or {}).get("mtime"))
+    lg = r.get("log") or {}
+    quiet = ago(lg.get("output_at") or lg.get("mtime"))  # output_at: heartbeat lines are not output (common.heartbeat)
     stall = float(os.environ.get("OSPREY_STALL_SECONDS") or STALL_SECONDS)
     state = "no process" if not alive else ("stalled" if quiet is not None and quiet >= stall else "running")
     step_s, merge_s = ago(st.get("began")), ago(r.get("started"))
