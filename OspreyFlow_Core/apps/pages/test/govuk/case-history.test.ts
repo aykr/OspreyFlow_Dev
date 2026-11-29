@@ -336,13 +336,13 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
       expect(res.status, label).toBe(502);
       expect(mainText(res.text), label).toContain(HISTORY_WORDS.unreadable);
       expect(mainOf(res.text), label).not.toContain("<table");
-      expect(mainText(res.text), label).not.toContain(HISTORY_WORDS.none);
+      expect(mainText(res.text), label).not.toContain(HISTORY_WORDS.noSteps);
     }
     // The empty history is said in words, never an empty table.
     const empty = await world();
     const none = await getAs(empty, listOf(EMPTY));
     expect(none.status).toBe(200);
-    expect(mainText(none.text)).toContain(HISTORY_WORDS.none);
+    expect(mainText(none.text)).toContain(HISTORY_WORDS.noSteps);
     expect(mainOf(none.text)).not.toContain("<table");
     // A restore that fails or is not answered.
     for (const options of [{ restore_answer: { status: 500, body: {} } }, { restore_no_answer: true }] as Partial<CasesConduitOptions>[]) {
@@ -396,6 +396,26 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
     const moved = res.text.replace(`<p><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></p>`, "").replace('<p id="live-graph-help"', `<p><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></p><p id="live-graph-help"`);
     const region = /<div class="live-graph__graph"[\s\S]*?<p id="live-graph-scripts-off">/.exec(moved)?.[0] ?? "";
     expect([...mainOf(moved).replace(region, "").matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => m[2])).not.toContain(LIVE_WORDS.history);
+  });
+
+  it("CS121: both pages are whole with scripts off: no script but the data block, no handler or inline style, every control a native link or button (the walks are the keyboard's and scripts-off specs')", async () => {
+    const w = await world();
+    const problems = (html: string): string[] => {
+      const found: string[] = [];
+      const main = mainOf(html);
+      if (/<script(?![^>]*type="application\/json")/.test(main)) found.push("a script in the page");
+      if (/\son[a-z]+=/.test(main)) found.push("an inline handler");
+      if (/\sstyle=/.test(main)) found.push("an inline style");
+      if (/tabindex="(?!-1)/.test(main) || /role="button"/.test(main)) found.push("a control that is not a native link or button");
+      if (/<button(?![^>]*type="submit")/.test(main)) found.push("a button that is not a form's submit");
+      return found;
+    };
+    for (const path of [listOf(EDITED), askOf(EDITED, "h-seed"), listOf(VIEWED), askOf(EDITED, "h-brief")]) expect(problems((await getAs(w, path)).text), path).toEqual([]);
+    // The asking page's one form posts without a script, to this page.
+    expect(askForm((await getAs(w, askOf(EDITED, "h-seed"))).text)?.action).toBe(PATH);
+    // Planted: the Restore drawn as a button that needs a script.
+    const list = (await getAs(w, listOf(EDITED))).text;
+    expect(problems(list.replace("<td><a href=", '<td><button type="button" onclick="go()">x</button><a href='))).not.toEqual([]);
   });
 
   it("CS122: the fixture refuses as the routes do, and the page says each refusal in its words, never the Conduit's", async () => {

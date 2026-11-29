@@ -1,0 +1,24 @@
+{#- The page that asks before a step of a case's history is restored, and what a restore that was not done says (slice GR1e2; scenario
+    CS's rows CS111 to CS122). Drawn on the server, complete without a script: the step's label and time in the question, one plain form
+    posting to `/cases/history` with this session's anti-forgery token, the case and the step in hidden fields (an id is never words), and
+    *Cancel* a link back to the history, so it sends nothing. A refusal (the Editor level, a step that changed the brief, a step not in the
+    case's history) and a restore that failed are said in words, with no form. The words are `server/views/caseHistoryWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if view.kind == "ask" %}
+<h1>{{ title }}</h1>
+<p>{{ view.text }}</p>
+<form method="post" action="/cases/history" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="case" value="{{ view.caseId }}"><input type="hidden" name="step" value="{{ view.stepId }}"><button type="submit" class="btn">{{ words.restoreButton }}</button></form>
+<p><a href="{{ view.toHistory }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "refused" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ view.text }}</p>
+<p><a href="{{ view.toHistory }}">{{ words.backToHistory }}</a></p>
+<p><a href="{{ view.toGraph }}">{{ words.backToGraph }}</a></p>
+{% else %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ words.failed }}</p>
+<p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>
+<p><a href="{{ view.toHistory }}">{{ words.backToHistory }}</a></p>
+{% endif %}
+{% endblock %}

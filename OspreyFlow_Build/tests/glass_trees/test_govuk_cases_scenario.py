@@ -632,7 +632,8 @@ def module_problems(data: dict[str, Any]) -> list[str]:
     ):
         if needle not in data["history_module"]:
             found.append(f"the history page's module does not name {label}: {needle!r}")
-    if not re.search(r"\bcaseHistoryPage\b", data["page_list"]):
+    # In the list itself, not only imported: an import with no entry in `PAGES` serves nothing.
+    if not re.search(r"PAGES[^=]*=\s*\[[^\]]*\bcaseHistoryPage\b", data["page_list"]):
         found.append("the one table of pages (pageList.ts) does not hold the history page")
     return found
 

@@ -475,8 +475,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if row["name"] != ROW_NAME or row["where"] != ROW_WHERE or row["slice"] != "GG4":
         found.append(f"the {ROW} row's name, where or slice has moved: only its scenario is this slice's to fill")
     routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # The cases row carries its route since slice GR1e2 completed it.
+    if routed != ["/cases", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /cases, /help and /reports")
     return found
 
 

@@ -69,6 +69,8 @@ export const LIVE_WORDS = {
   clearSays: "This takes them off the case's graph for everyone in the case. Nothing is deleted from the data.",
   unreadable: "This case could not be read just now. Nothing is shown. Try again in a few minutes.",
   toCase: "Back to this case",
+  // GR1e2: the way to the case's history page, where a step is restored (`server/caseHistory.ts`).
+  history: "History and restore",
   back: "Back to Home",
 } as const;
 

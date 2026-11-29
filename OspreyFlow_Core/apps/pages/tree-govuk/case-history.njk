@@ -1,0 +1,39 @@
+{#- A case's history (slice GR1e2; scenario CS's rows CS111 to CS122), drawn on the server and complete without a script: the steps as the
+    route sent them, in its order, each by its label (the row's header) and its time; for a reader at Editor or above, a *Restore* link to
+    the page that asks first for each step the route sends as `restorable`, and "Cannot be restored" for the rest; for anyone else, the
+    sentence that says the level it needs, and no *Restore* column. A step's id is only in a link's address. The words are
+    `server/views/caseHistoryWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if view.kind == "steps" %}
+<h1>{{ title }}</h1>
+<p>{{ words.lede }}</p>
+{% if not view.restores %}<p>{{ words.needsEditor }}</p>
+{% endif %}
+{% if view.rows.length %}
+<table class="table">
+<caption class="caption">{{ words.caption }}</caption>
+<thead>
+<tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}{% if view.restores %}<th scope="col">{{ words.restoreColumn }}</th>{% endif %}</tr>
+</thead>
+<tbody>
+{% for row in view.rows %}<tr><th scope="row">{{ row.label }}</th><td>{{ row.when }}</td>{% if view.restores %}<td>{% if row.restoreHref %}<a href="{{ row.restoreHref }}">{{ words.restore }}<span class="visually-hidden">{{ row.which }}</span></a>{% else %}{{ words.cannotRestore }}{% endif %}</td>{% endif %}</tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p>{{ words.noSteps }}</p>
+{% endif %}
+<p><a href="{{ view.toGraph }}">{{ words.backToGraph }}</a></p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.unreadable }}</h1>
+<div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<h1>{{ words.unreadable }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}
