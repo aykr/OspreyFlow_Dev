@@ -265,3 +265,17 @@ export function unpinnedSecondaryRoots(state: PatternBuilderState): PatternNodeS
 export function conditionableProperties(schema: OntologyShape, entityType: string): ConditionableProperty[];
 export function toPatternQuery(state: PatternBuilderState, limit?: number): WirePatternQuery;
 export function fromPatternQuery(definition: WirePatternQuery): PatternBuilderState;
+
+/** An Ask & Chat answer's items and the saved view's name offered for them (`packages/glass-shared/src/questions/answerActions.ts`, moved
+ * from the workspace in slice GA1e), for the Ask & Chat page's words (`server/views/askWords.ts`), bundled with the package as
+ * `helpWords.ts` is. `test/govuk/ask-actions.test.ts` holds each to the package's own type, both ways. */
+export interface AnswerIds {
+  nodeIds: string[];
+  linkIds: string[];
+}
+export interface AnswerMarkers {
+  graph_citations?: readonly { node_ids: readonly string[]; link_ids: readonly string[] }[] | null;
+  search_citations?: readonly { node_ids: readonly string[] }[] | null;
+}
+export function answerIds(entry: AnswerMarkers): AnswerIds;
+export function answerViewName(question: string): string;

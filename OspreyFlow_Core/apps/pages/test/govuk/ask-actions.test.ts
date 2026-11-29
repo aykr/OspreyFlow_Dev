@@ -312,7 +312,7 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(writeCountProblems(writes(w.conduit), 1)).toEqual([]);
     // The choices in order: Save as a view (its form, the name filled), then Save a smaller view…, then the way back.
     const choices = stopsOf(res.text).slice(2);
-    expect(choices).toEqual(["input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, W.saveSmaller, W.toConversation, "Back to Home"]);
+    expect(choices).toEqual(["input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, W.saveSmaller, W.toConversation, "Back to the case", "Back to Home"]);
     expect(actionForms(res.text).map((f) => [f.action, f.answer, f.name])).toEqual([["save", SHOWN, shownName]]);
     expect(mainOf(res.text)).toContain(`href="/cases?case=${CASE}#saved-views"`);
     expect(itemIdProblems(res.text)).toEqual([]);
@@ -513,7 +513,7 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(read("apps", "pages", "modules", "graph", "liveAnswer.ts")).toContain("answerIds(");
     // The plant: every node of the conversation selected.
     const every = (body: Answer[]): string[] => [...new Set(body.flatMap((a) => answerIds(a).nodeIds))];
-    expect(every(sent)).not.toEqual(answerSelection(sent, SHOWN, () => true));
+    expect(every(sent)).not.toEqual(answerSelection(sent, FOUND, () => true));
   });
 
   it("AC72: the fixture refuses both writes as the routes do, in their order, and answers each the world holds as the routes answer it", async () => {

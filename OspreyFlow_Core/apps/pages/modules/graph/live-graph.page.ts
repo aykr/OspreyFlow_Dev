@@ -9,6 +9,8 @@
 // GG2e2 adds the canvas's read-only actions (`OFFERED_LIVE_ACTIONS`: zoom, fit, the legend, the focus ring, the walks, the focused item
 // announced, L through its links) and the live Matrix (`liveMatrix.ts`, GG2d's rows over the store's graph, in GG2d's grid keys), which
 // carries the selection to the canvas and back, shows a row on the graph, and sorts links by strength and rarity once a sort is asked.
+// GA1e: after *Show all on graph* under an Ask & Chat answer, the answer named in the address (`answer=`) has its nodes selected once the graph
+// is drawn, and the first brought into view, as the workspace does (`liveAnswer.ts`).
 // No inline style attribute and no markup written as a string (decision 3): text is set with `textContent`, elements made with
 // `createElement`, and the one CSSOM write is `setCanvasHeight`, the named helper.
 import { namedLabel } from "@ospreyflow/glass-shared";
@@ -31,6 +33,7 @@ import type { LayoutMode } from "@ospreyflow/glass-shared";
 import type { SelectionAction } from "./liveSelection.js";
 import type { Legend } from "./liveActions.js";
 import { startLive } from "./liveLogic.js";
+import { answerParam, answerSelection, readConversation } from "./liveAnswer.js";
 import { attachMetrics, centreOn } from "./liveMetricsUi.js";
 import { attachExplain } from "./liveExplainUi.js";
 import type { LiveWords, SocketLike } from "./liveLogic.js";
@@ -771,6 +774,28 @@ function start(): void {
     drawLegend();
   });
 
+  // ------------------------------------------------------------------------------------------ an answer's items (GA1e)
+  // After *Show all on graph* under an Ask & Chat answer: the conversation read once, as the page opens, and once the graph is first drawn
+  // the answer's nodes on it selected and the first brought into view (v0.6.0 #5). Nothing is sent; an answer not in the reader's
+  // conversation selects nothing.
+  const answerWanted = answerParam(location.search);
+  let answerRead: Promise<unknown> | undefined = answerWanted === undefined ? undefined : readConversation(data.case);
+  const selectAnswer = (): void => {
+    const reading = answerRead;
+    if (reading === undefined || answerWanted === undefined) return;
+    answerRead = undefined;
+    void reading.then((body) => {
+      const ids = answerSelection(body, answerWanted, (id) => handle?.graph.hasNode(id) === true);
+      const first = ids[0];
+      if (first === undefined) return;
+      ring = ids;
+      focused = first;
+      link = null;
+      show();
+      requestAnimationFrame(() => void centreOn(handle, first).then(() => show()));
+    });
+  };
+
   // ------------------------------------------------------------------------------------------ the drawing
   const draw = (): void => {
     const store = graph();
@@ -782,6 +807,7 @@ function start(): void {
         { labelOf: (id) => labelOfId(id) },
       );
       wire(handle);
+      selectAnswer();
     } else {
       const drawn = handle.graph;
       drawn.forEachEdge((id) => {
