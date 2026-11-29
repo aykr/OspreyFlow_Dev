@@ -162,8 +162,13 @@ describe("closing an alert on its page (the govuk tree)", () => {
     const hidden = await p.get(pageUrl("alert-wing-restricted"));
     expect(hidden.status).toBe(404);
     expect(actionsOf(hidden.text)).toEqual([]);
+    // Catch-up, 29 November 2026: each refused close is the page's one refusal byte for byte (but for the token and the nonce), the
+    // page this person is shown for that alert's address, which AL7 holds to a missing alert's.
+    const sameFor = (html: string): string => html.split(p.signed.csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
     for (const alert of ["alert-wing-restricted", "alert-that-is-not-there"]) {
-      expect((await p.post({ alert, action: "close", ...TRUE_MATCH })).status, alert).toBe(404);
+      const res = await p.post({ alert, action: "close", ...TRUE_MATCH });
+      expect(res.status, alert).toBe(404);
+      expect(sameFor(res.text), alert).toBe(sameFor((await p.get(pageUrl(alert))).text));
     }
     const q = await w.as("closer");
     expect((await q.post({ alert: "alert-words-2", action: "close", ...TRUE_MATCH }, false)).status).toBe(403);
