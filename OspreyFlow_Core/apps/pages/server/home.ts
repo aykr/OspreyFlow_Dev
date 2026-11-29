@@ -15,7 +15,7 @@
  */
 import type { Request, Response } from "express";
 
-import { HOME_CARD_WORDS, PLACE_NAME, loadHome, placesFor, summariseHome, whenLabel } from "@ospreyflow/glass-shared";
+import { HOME_CARD_WORDS, NEEDS_YOU_WORDS, PLACE_NAME, loadHome, placesFor, summariseHome, whenLabel } from "@ospreyflow/glass-shared";
 import type { HomeSummary, PlaceId } from "@ospreyflow/glass-shared";
 
 import { SessionEnded } from "./accessToken.js";
@@ -40,7 +40,63 @@ export const HOME_WORDS = {
   casesUnread: "Your cases could not be read just now.",
   columns: ["Case", "Your level", "Entities", "Created"],
   figureUnread: "Its figures could not be read just now.",
+  needsYou: "Needs your attention",
+  needsYouUnread: "What needs you could not be read.",
 } as const;
+
+/** Where a *Needs you* row opens (slice NY1), each only once the tree serves the page: Admin's Operations section (AD3l) and the
+ * Studio's Model step (its GOV.UK twin). Until then a row is its words, with no link: a link to a path nothing serves is a dead link. */
+const OPERATIONS_PAGE = "/admin";
+const MODEL_PAGE = "/studio/model";
+
+export interface NeedsYouView {
+  items: { text: string; href: string | null }[];
+  unread: boolean;
+}
+
+interface NeedsYouRead {
+  promotions: { promotion_id: string; words: string }[];
+  notices: { words: string }[];
+  total: number;
+  proposals: { dataset_id: string; dataset_name: string; to_decide: number }[];
+}
+
+/** `GET /v1/me/needs-you`'s `NeedsYou` (`packages/schemas/admin.py`), read strictly, or `undefined` when it is not one. */
+function needsYouOf(body: unknown): NeedsYouRead | undefined {
+  if (typeof body !== "object" || body === null) return undefined;
+  const { promotions_overdue, proposals, schedule_notices, schedule_notices_total } = body as Record<string, unknown>;
+  const list = (v: unknown): v is Record<string, unknown>[] => Array.isArray(v) && v.every((x) => typeof x === "object" && x !== null);
+  if (!list(promotions_overdue) || !list(proposals) || (schedule_notices !== undefined && !list(schedule_notices))) return undefined;
+  const notices = (schedule_notices ?? []) as Record<string, unknown>[];
+  if (!promotions_overdue.every((p) => typeof p["promotion_id"] === "string" && typeof p["words"] === "string")) return undefined;
+  if (!notices.every((n) => typeof n["words"] === "string")) return undefined;
+  if (!proposals.every((p) => typeof p["dataset_id"] === "string" && typeof p["dataset_name"] === "string" && Number.isInteger(p["to_decide"]))) return undefined;
+  const total = schedule_notices_total === undefined ? notices.length : schedule_notices_total;
+  if (!Number.isInteger(total)) return undefined;
+  return {
+    promotions: promotions_overdue as NeedsYouRead["promotions"],
+    notices: notices as NeedsYouRead["notices"],
+    total: total as number,
+    proposals: proposals as NeedsYouRead["proposals"],
+  };
+}
+
+/** The rows in React's order and words (`NeedsYou.tsx`): promotions overdue, schedule notices, the notices not listed (never cut
+ * silently, rule 2), proposals to decide. `null` when every list is empty, as React hides it. */
+export function needsYouView(body: unknown, served: ReadonlySet<string>): NeedsYouView | null {
+  const read = needsYouOf(body);
+  if (read === undefined) return { items: [], unread: true };
+  const operations = served.has(OPERATIONS_PAGE) ? OPERATIONS_PAGE + "?section=operations" : null;
+  const items: NeedsYouView["items"] = [
+    ...read.promotions.map((p) => ({ text: p.words, href: operations })),
+    ...read.notices.map((n) => ({ text: n.words, href: null })),
+    ...(read.total > read.notices.length ? [{ text: NEEDS_YOU_WORDS.moreNotices(read.total - read.notices.length), href: null }] : []),
+    ...read.proposals
+      .filter((p) => p.to_decide > 0)
+      .map((p) => ({ text: NEEDS_YOU_WORDS.proposals(p.to_decide, p.dataset_name), href: served.has(MODEL_PAGE) ? MODEL_PAGE + "?dataset=" + encodeURIComponent(p.dataset_id) : null })),
+  ];
+  return items.length === 0 ? null : { items, unread: false };
+}
 
 /** A fetch that is this service's own Conduit call, so `loadHome` reads with the bearer alone and nothing of the browser's. */
 function fetcherFor(conduit: Conduit): typeof fetch {
@@ -126,6 +182,14 @@ export function homeHandler(served: ReadonlySet<string>) {
     }
     const clearance = typeof me?.clearance === "string" ? me.clearance : null;
     const subject = typeof me?.id === "string" ? me.id : "";
+    // Needs your attention (slice NY1): one read, as the person; the route names no right and sends the reader's own alone.
+    let needs: unknown;
+    try {
+      const reply = await conduit({ path: v1("me", "needs-you") });
+      needs = reply.status === 200 ? reply.json : undefined;
+    } catch {
+      needs = undefined;
+    }
     const inputs = await loadHome({ apiBaseUrl: "", bearerToken: "", rights: rights ?? new Set(), me: subject, lastCaseId: null, fetcher: fetcherFor(conduit) });
     const summary = summariseHome(inputs);
     const now = inputs.now;
@@ -142,7 +206,13 @@ export function homeHandler(served: ReadonlySet<string>) {
           }));
     res.render("home", {
       ...base,
-      view: { identity: HOME_WORDS.signedIn(auth.displayName, clearance), cards: cardsFor(places, summary, served), rightsUnread: rights === null, recent },
+      view: {
+        identity: HOME_WORDS.signedIn(auth.displayName, clearance),
+        cards: cardsFor(places, summary, served),
+        rightsUnread: rights === null,
+        recent,
+        needs: needsYouView(needs, served),
+      },
     });
   };
 }

@@ -129,3 +129,5 @@ export interface HomeInputs {
 export function loadHome(args: { apiBaseUrl: string; bearerToken: string; rights: ReadonlySet<string>; me: string; lastCaseId: string | null; now?: Date; fetcher?: typeof fetch }): Promise<HomeInputs>;
 export function summariseHome(input: HomeInputs): HomeSummary;
 export function whenLabel(iso: string, now: Date): string;
+// Needs your attention on Home (slice NY1): the React control's words, `packages/glass-shared/src/admin/needsYou/needsYouApi.ts`.
+export const NEEDS_YOU_WORDS: { proposals: (n: number, dataset: string) => string; moreNotices: (n: number) => string };

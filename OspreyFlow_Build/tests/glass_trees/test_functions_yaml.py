@@ -89,7 +89,6 @@ KNOWN_WITHOUT_SCENARIO = {
     "drawing-boards",
     "matrix-ownership",
     "reports-dashboards",
-    "needs-you",
     "panel-frames",
 }
 

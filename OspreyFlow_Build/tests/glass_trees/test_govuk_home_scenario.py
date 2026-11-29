@@ -31,13 +31,15 @@ PAGES = CORE / "apps" / "pages"
 SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 KNOWN = BUILD / "tests" / "glass_trees" / "test_functions_yaml.py"
-TESTS = {"home.test.ts": PAGES / "test" / "govuk" / "home.test.ts"}
+TESTS = {"home.test.ts": PAGES / "test" / "govuk" / "home.test.ts", "home-needs-you.test.ts": PAGES / "test" / "govuk" / "home-needs-you.test.ts"}
 
 SECTION = "## Scenario HO"
 BEFORE = "## Scenario SG"
 ROW = "top-bar-home"
-#: HM1's rows. NY1 and WL1 add their own, and extend this.
+#: HM1's rows (HO1 to HO9), then NY1's (HO10 to HO16), whose row is `needs-you`. WL1 adds its own.
 HM1_IDS = [f"HO{n}" for n in range(1, 10)]
+NY1_IDS = [f"HO{n}" for n in range(10, 17)]
+NY1_ROW = "needs-you"
 TITLE_TS = re.compile(r"""\bit\(\s*(?:"|')(HO\d+)\b""")
 CITE = re.compile(r"`([^`]+\.[a-z]+)` \"([^\"]+)\"")
 
@@ -79,7 +81,7 @@ def scenario_problems(spec: str, tests: dict[str, str]) -> list[str]:
     rows = rows_of(section_of(spec))
     if not rows:
         return ["spec/08 has no Scenario HO table"]
-    problems = [f"{missing} has no row in Scenario HO" for missing in HM1_IDS if missing not in rows]
+    problems = [f"{missing} has no row in Scenario HO" for missing in HM1_IDS + NY1_IDS if missing not in rows]
     named = {name: set(TITLE_TS.findall(text)) for name, text in tests.items()}
     for ho, cells in rows.items():
         test_file = cells[2].strip("`")
@@ -121,6 +123,13 @@ def row_problems(functions: str, known: str) -> list[str]:
         problems.append(f"{ROW} is still listed in KNOWN_WITHOUT_SCENARIO")
     if row.get("route", "") != "/" or ROW not in tree_parity.BORROWED_ROUTES.get("/", frozenset()):
         problems.append(f"the {ROW} row does not borrow / as the owner's P7 (a) lets it")
+    ny1 = rows.get(NY1_ROW, {})
+    ny1_ids = [one.strip() for one in str(ny1.get("scenario", "")).split(",") if one.strip()]
+    problems += [f"the {NY1_ROW} row does not name {missing}" for missing in NY1_IDS if missing not in ny1_ids]
+    if block is not None and f'"{NY1_ROW}",' in block.group(1):
+        problems.append(f"{NY1_ROW} is still listed in KNOWN_WITHOUT_SCENARIO")
+    if ny1.get("route", "") != "/" or NY1_ROW not in tree_parity.BORROWED_ROUTES.get("/", frozenset()):
+        problems.append(f"the {NY1_ROW} row does not borrow / as the owner's P7 (a) lets it")
     return problems
 
 

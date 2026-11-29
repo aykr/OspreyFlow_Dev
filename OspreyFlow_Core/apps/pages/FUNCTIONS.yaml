@@ -343,10 +343,10 @@ functions:
   # The plan has not yet named a build for this row; the inventory counts it inside the Admin row.
   - id: needs-you
     name: "Needs you (proposals queue on Home and in the Studio)"
-    where: "apps/workspace/src/admin/needsYou/; mounted apps/workspace/src/App.tsx:1743 and apps/workspace/src/ingest/IngestStudio.tsx:8"
-    slice: "R7"
-    scenario: ""
-    route: ""
+    where: "apps/workspace/src/admin/needsYou/; mounted apps/workspace/src/App.tsx:1743 and apps/workspace/src/ingest/IngestStudio.tsx:8; GOV.UK Home apps/pages/server/home.ts"
+    slice: "R7; NY1"
+    scenario: "HO10, HO11, HO12, HO13, HO14, HO15, HO16"
+    route: "/"
     status: "planned"
   # Split from the old `top-bar-home-help` row by the owner's ruling of 24 November 2026: Help is slice GR2a's (the next row), and
   # the top bar stays R1. The plan has not yet named a build for the rest of this row; the inventory's own slice is kept.

@@ -1240,7 +1240,7 @@ in step.
 (`apps/workspace/src/home/HomePage.tsx`) is the model, and its reads are the shared package's (`loadHome` and `summariseHome`,
 `packages/glass-shared/src/home/homeData.ts`). The proof is `apps/pages/test/govuk/home.test.ts` (vitest, the real service for the
 GOV.UK tree, a fixture Conduit that serves the routes `loadHome` reads and refuses what they refuse) and the keyboard and scripts-off
-cases `keyboard/home.spec.ts` and `scripts-off/home.spec.ts`. NY1 and WL1 add their rows here.
+cases `keyboard/home.spec.ts` and `scripts-off/home.spec.ts`. NY1's rows (HO10 to HO16, Needs your attention, in `apps/pages/test/govuk/home-needs-you.test.ts`; the `needs-you` row borrows `/` too) follow; WL1 adds its own.
 
 **What Home is.** The service's own `/` on the GOV.UK tree: the person's name and clearance; a GOV.UK card for each place their rights
 open, with its words, its figures and a link to its page; and their recent cases as links. Every figure is read as the person from a
@@ -1260,6 +1260,13 @@ be read" on its card alone. The `top-bar-home` row borrows `/` (the owner's P7 (
 | HO7 | One render reads each route once overall and once per case, as the person. | `packages/glass-shared/src/home/homeData.ts` "only from routes the reader's rights open" | `home.test.ts` | GOV.UK |
 | HO8 | The Default tree's `/` is unchanged and reads nothing. | `apps/pages/server/app.ts` "the Default tree's `/` is as it was" | `home.test.ts` | Default |
 | HO9 | Every card's way in is a plain link, opened by Enter with scripts on or off; the page has no control of its own. | `apps/pages/tree-govuk/home.njk` "no control but links, no script" | `home.test.ts` | GOV.UK |
+| HO10 | Under the cards, *Needs your attention* lists the reader's overdue promotions, their schedule notices and the datasets with proposals to decide, in the React control's order and words, and says the notices not listed when the total exceeds them. | `packages/glass-shared/src/admin/needsYou/needsYouApi.ts` "more notices" | `home-needs-you.test.ts` | GOV.UK |
+| HO11 | With every list empty nothing is drawn: no heading and no list. | `apps/pages/server/home.ts` "`null` when every list is empty, as React hides it" | `home-needs-you.test.ts` | GOV.UK |
+| HO12 | **Access control:** one `GET /v1/me/needs-you` as the person, and what it sent for that reader is drawn whole; the page filters and adds nothing. | `packages/schemas/admin.py` "served only while they are still a" | `home-needs-you.test.ts` | GOV.UK |
+| HO13 | **Access control:** a reader the route sends no proposals to sees none. | `packages/schemas/admin.py` "for a holder of `accept_types`" | `home-needs-you.test.ts` | GOV.UK |
+| HO14 | The read failing says "What needs you could not be read." on its own, and the rest of Home is drawn. | `apps/pages/server/home.ts` "What needs you could not be read." | `home-needs-you.test.ts` | GOV.UK |
+| HO15 | A row whose page the tree does not serve (Admin's Operations, the Studio's Model step) is its words with no link; once served, it links there. | `apps/pages/server/home.ts` "a link to a path nothing serves is a dead link" | `home-needs-you.test.ts` | GOV.UK |
+| HO16 | The rows are plain list items and links: no control and no script. | `apps/pages/tree-govuk/home.njk` "no control but links, no script" | `home-needs-you.test.ts` | GOV.UK |
 
 ---
 
