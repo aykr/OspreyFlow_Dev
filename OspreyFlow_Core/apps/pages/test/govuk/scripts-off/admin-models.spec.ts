@@ -1,0 +1,161 @@
+// Admin › Models with scripts switched off (slice AD3o; ADR-152 decision 6 and invariant I4; `CLAUDE.md` rule 13; scenario MO8): the
+// same walk as `../keyboard/admin-models.spec.ts`, in a browser with no script, so the stops come in the same order and each link still
+// does what it says. Added by the catch-up of 29 November 2026: MO8 named scripts off and no browser case showed it.
+import { expect, test } from "@playwright/test";
+
+import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+import { MANAGE_MODELS, modelsConduit } from "../adminModelsConduit.js";
+import { MemorySessionStore } from "../../../server/sessionStore.js";
+import { main } from "../../../server/start.js";
+import type { Running } from "../../../server/start.js";
+import { generateSecret } from "../../support/secret.js";
+import { bearer } from "../../support/studioWorld.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+test.use({ javaScriptEnabled: false });
+
+async function withModels(run: (base: string) => Promise<void>): Promise<void> {
+  const token = bearer();
+  const conduit = await modelsConduit({ readers: [{ token, rights: [MANAGE_MODELS] }] });
+  const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
+  const running: Running | undefined = await main(
+    {
+      OSPREY_PAGES_PORT: "0",
+      OSPREY_PAGES_SESSION_SECRET: generateSecret(48),
+      OSPREY_PAGES_TREE: "govuk",
+      OSPREY_PAGES_CONDUIT_URL: conduit.url,
+      OSPREY_PAGES_PUBLIC_ORIGIN: "https://osprey.test",
+    },
+    io,
+    {
+      store: new MemorySessionStore(),
+      host: "127.0.0.1",
+      assets,
+      identityProvider: {
+        async signIn() {
+          return { subject: "sub-keyboard", displayName: "Alex Example", accessToken: token, refreshToken: "not-used", idpSessionExpiresAt: Date.now() + 3_600_000 };
+        },
+      },
+    },
+  );
+  if (!running) throw new Error("the pages server did not start");
+  try {
+    await run(`http://127.0.0.1:${running.port}`);
+  } finally {
+    await running.stop();
+    await conduit.stop();
+  }
+}
+
+const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+test.describe("Admin › Models with scripts switched off", () => {
+  test("MO8: Tab reaches the skip link, the sign-out, the side navigation's link and the way back, then each engine's link (AD3p1), and the tables add no other stop", async ({ page }) => {
+    await withModels(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=models`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Models");
+      await expect(page.getByRole("table", { name: "Engines", exact: true })).toHaveCount(1);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "a: Provider Alpha (pr-alpha)", "a: Provider Beta (pr-beta)", "a: Provider Gamma (pr-gamma)", "a: Bedrock London (pr-bedrock)", "a: Add an engine", "a: Change each job's default engine", "a: Back to Home"]);
+      await page.getByRole("link", { name: "Models", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models$`));
+    });
+  });
+
+  test("MO19: by keyboard alone a key is set on an engine's page, and a key removed after its own question", async ({ page }) => {
+    await withModels(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=models`);
+      await page.getByRole("link", { name: "Provider Beta (pr-beta)", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models&engine=pr-beta$`));
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "input: ", "button: Set the key", "button: Test the connection to Provider Beta", "a: Edit Provider Beta", "a: Set limits for Provider Beta", "a: Remove Provider Beta", "a: Back to Models", "a: Back to Home"]);
+      await page.locator("#key").focus();
+      await page.keyboard.type("sk-test-0000-synthetic");
+      // The button itself, by Tab and Enter: Enter in the field alone would submit a one-field form with no button at all.
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Set the key", exact: true })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Key set.");
+      await expect(page.locator("#key")).toHaveValue("");
+      await page.goto(`${base}/admin?section=models&engine=pr-alpha`);
+      await page.getByRole("link", { name: "Remove the key for Provider Alpha", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 2, name: "Remove the key for Provider Alpha?", exact: true })).toHaveCount(1);
+      await page.getByRole("button", { name: "Yes, remove the key", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Key removed.");
+      await expect(page.getByText("No key", { exact: true })).toHaveCount(1);
+    });
+  });
+
+  test("MO31: by keyboard alone a new engine is checked and added, and an engine edited", async ({ page }) => {
+    await withModels(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=models`);
+      await page.getByRole("link", { name: "Add an engine", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("link", { name: "Provider Epsilon", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models&new=1&provider=pr_epsilon$`));
+      await page.locator("#role_extraction").focus();
+      await page.keyboard.type("epsilon-model-synthetic");
+      await page.locator("#key").focus();
+      await page.keyboard.type("sk-test-0000-synthetic");
+      await page.getByRole("button", { name: "Check", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 2, name: "The check passed", exact: true })).toHaveCount(1);
+      await page.getByRole("button", { name: "Add the engine", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Provider Epsilon is added");
+      await page.goto(`${base}/admin?section=models&engine=pr-beta`);
+      await page.getByRole("link", { name: "Edit Provider Beta", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.locator("#label").focus();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" Two");
+      await page.getByRole("button", { name: "Save the engine", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Provider Beta Two is saved.");
+    });
+  });
+
+  test("MO42: by keyboard alone the defaults are saved, limits set, an engine tested and an engine removed", async ({ page }) => {
+    await withModels(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=models`);
+      await page.getByRole("link", { name: "Change each job's default engine", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("radio", { name: "Provider Beta" }).first().focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Save the defaults", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Each job's default engine is saved.");
+      await page.goto(`${base}/admin?section=models&engine=pr-alpha`);
+      await page.getByRole("link", { name: "Set limits for Provider Alpha", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.locator("#requests_per_minute").focus();
+      await page.keyboard.press("Control+A");
+      await page.keyboard.type("90");
+      await page.getByRole("button", { name: "Save the limits", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Provider Alpha: its limits are saved");
+      await page.getByRole("button", { name: "Test the connection to Provider Alpha", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Connected: the engine answered.");
+      await page.getByRole("link", { name: "Remove Provider Alpha", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Yes, remove the engine", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Provider Alpha is removed.");
+    });
+  });
+});

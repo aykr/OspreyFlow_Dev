@@ -32,6 +32,7 @@ import {
   ModelsRefused,
   type ModelsApi,
   type RefusedField,
+  KEY_WORDS,
 } from "@ospreyflow/glass-shared";
 import { LimitsForm, ModelsUsage, limitsInWords } from "../../models/ModelsUsage";
 import { engineOptionText } from "../../models/engines";
@@ -43,12 +44,6 @@ const JOBS = [
   { role: "transcription", label: "Transcription" },
 ] as const;
 const ALL_JOBS = [...JOBS, { role: "embedding", label: "Embeddings" }] as const;
-const KEY_WORDS: Record<AdminEngine["key_state"], string> = {
-  set: "Key set",
-  none: "No key",
-  lost: "Key lost: enter it again",
-  iam_role: "IAM role: no key kept",
-};
 
 // ADR-135 Amendment 4: what an engine is, and how it signs in.
 type Kind = "provider" | "gateway" | "bedrock";
