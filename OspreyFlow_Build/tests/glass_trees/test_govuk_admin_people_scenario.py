@@ -269,8 +269,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append("the help row's route is not /help")
     routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
     # slice GR3a's page (`reports-figures`, `/reports`) is the other row with a route; slice RM1a's `/alert-queue` is in the list and no row carries it
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # PL8c: the panel frames' row closes on the live graph (the owner's F2 (a) of 29 November 2026).
+    if routed != ["/cases/graph", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /cases/graph, /help and /reports")
     return found
 
 
