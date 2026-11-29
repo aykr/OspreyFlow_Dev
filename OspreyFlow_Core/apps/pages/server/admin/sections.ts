@@ -13,6 +13,7 @@ import { people } from "./people.js";
 import { operations } from "./operations.js";
 import { system } from "./system.js";
 import { models } from "./models.js";
+import { maps } from "./maps.js";
 
 // One section to a line, in any order: the menu is ordered by each section's group and place (`page.ts`, `navGroups`).
 // Keep these two lines: git joins two changes fewer than four lines apart into one conflict, which union would keep twice.
@@ -21,4 +22,5 @@ export const SECTIONS: readonly AdminSection[] = [
   operations,
   system,
   models,
+  maps,
 ];

@@ -1,0 +1,55 @@
+{#- Admin › Maps, read-only (slice AD3r; scenario MG): the providers (a tier, an attribution and licence, where a key is in words alone,
+    never a key, and a state; the one the map opens on marked), the local basemap and its fonts, the prefetch areas as boxes and zooms,
+    the schedule and the next run, and the history. Who set a key or made a change is left out for 0.7.0. No form, no control and no map.
+    The words are `server/views/adminMapsWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% block section %}
+{% if view.kind == "maps" %}
+<p>{{ words.lede }}</p>
+<h2>{{ words.providers }}</h2>
+<p>{% if view.changedHere %}{{ words.changedHere }}{% else %}{{ words.asInstalled }}{% endif %}</p>
+<table class="table">
+<caption class="caption">{{ words.providersCaption }}</caption>
+<thead><tr>{% for column in words.providerColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for p in view.providers %}<tr><th scope="row">{{ p.label }} ({{ p.id }}){% if p.isDefault %}<br><span class="caption">{{ words.isDefault }}</span>{% endif %}</th><td>{{ p.tier }}</td><td>{{ p.attribution }}<br><span class="caption">{{ p.licence }}</span></td><td>{{ p.key }}{% if p.keyNote %} <span class="caption">{{ p.keyNote }}</span>{% endif %}</td><td>{{ p.state }}</td></tr>
+{% endfor %}</tbody>
+</table>
+<h2>{{ words.basemap }}</h2>
+<table class="table">
+<caption class="caption">{{ words.basemapCaption }}</caption>
+<thead><tr>{% for column in words.basemapColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in view.basemaps %}<tr><th scope="row">{{ row[0] }}</th><td>{{ row[1] }}</td><td>{{ row[2] }}</td></tr>
+{% endfor %}<tr><th scope="row">{{ view.glyphs[0] }}</th><td>{{ view.glyphs[1] }}</td><td>{{ view.glyphs[2] }}</td></tr>
+</tbody>
+</table>
+<p>{{ view.builderState }}</p>
+<h2>{{ words.areas }}</h2>
+<p>{{ words.areasLede }}</p>
+{% if view.areas | length == 0 %}<p>{{ words.noAreas }}</p>
+{% else %}<table class="table">
+<caption class="caption">{{ words.areasCaption }}</caption>
+<thead><tr>{% for column in words.areaColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in view.areas %}<tr><th scope="row">{{ row[0] }}</th><td>{{ row[1] }}</td><td>{{ row[2] }}</td><td>{{ row[3] }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}<p>{{ words.scheduleLabel }}: {{ view.schedule }}</p>
+{% if view.nextRun %}<p>{{ view.nextRun }}</p>
+{% endif %}<h2>{{ words.history }}</h2>
+{% if view.history | length == 0 %}<p>{{ words.noHistory }}</p>
+{% else %}<table class="table">
+<caption class="caption">{{ words.historyCaption }}</caption>
+<thead><tr>{% for column in words.historyColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in view.history %}<tr><th scope="row">{{ row[0] }}</th><td>{{ row[1] }}</td><td>{{ row[2] }}</td><td>{{ row[3] }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ adminWords.back }}</a></p>
+{% endblock %}

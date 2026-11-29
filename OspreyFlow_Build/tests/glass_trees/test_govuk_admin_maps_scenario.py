@@ -225,7 +225,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a case retitled", _replace("page_test", 'it("MG4: ', 'it("MG44: '), scenario_problems, "titled MG4"),
     ("a row on the other tree", _replace("spec_08", "| `admin-maps.test.ts` | GOV.UK |", "| `admin-maps.test.ts` | Default |"), scenario_problems, "runs on"),
     ("the key's state not said as words", _replace("spec_08", "**where its key is, in words alone**", "its key"), prose_problems, "words alone"),
-    ("words a source does not hold", _replace("spec_08", '"Key from the installer\'s settings"', '"Key from the vault"'), citation_problems, "does not hold"),
+    ("words a source does not hold", _replace("spec_08", '`packages/glass-shared/src/admin/mapsWords.ts` "Key from the installer\'s settings"', '`packages/glass-shared/src/admin/mapsWords.ts` "Key from the vault"'), citation_problems, "does not hold"),
     ("the admin row without MG", _admin(scenario=", ".join(BEFORE)), function_problems, "then MG's ids"),
     ("the admin row routed", _admin(route="/admin"), function_problems, "stays empty"),
     ("Maps left out of the list", _replace("sections", "  maps,\n", ""), section_problems, "does not hold Maps"),

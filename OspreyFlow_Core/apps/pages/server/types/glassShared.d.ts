@@ -216,3 +216,11 @@ export function limitsInWords(
       }
     | undefined,
 ): string;
+
+/*
+ * Admin › Maps' words (slice AD3r): `packages/glass-shared/src/admin/mapsWords.ts`, moved out of the React `admin/sections/Maps.tsx`.
+ * `test/govuk/admin-maps.test.ts` holds each to the package's own type.
+ */
+export const MAP_KEY_WORDS: Record<"set" | "env" | "none", string>;
+export const MAP_TIER_WORDS: Record<number, string>;
+export const MAP_SCHEDULES: { hours: 0 | 6 | 24 | 168; label: string }[];
