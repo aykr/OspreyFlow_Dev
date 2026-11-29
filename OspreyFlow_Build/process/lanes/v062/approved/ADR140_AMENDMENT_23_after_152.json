@@ -1,0 +1,9 @@
+{
+ "name": "ADR140_AMENDMENT_23_after_152",
+ "file": "OspreyFlow_Build/process/lanes/v062/slice-line/proposals/ADR140_AMENDMENT_23_after_152.diff",
+ "sha256": "c3f9896bd4343680777dfada77b056a747c7e67241d4cc864b64e1af05c8768c",
+ "hash8": "c3f9896b",
+ "date": "2026-11-29",
+ "at": "2026-11-29T13:51:44Z",
+ "by": "the conductor, on the owner's word in chat: approved: ADR140_AMENDMENT_23_after_152 c3f9896b"
+}
