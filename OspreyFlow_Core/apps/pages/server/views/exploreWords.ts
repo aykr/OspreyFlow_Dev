@@ -97,8 +97,12 @@ export const EXPLORE_WORDS = {
   ranks: (heading: string, from: number, to: number, total: number, last: boolean): string =>
     `${heading} ${COUNT.format(from)} to ${COUNT.format(to)} of ${COUNT.format(total)}${last ? ": the last of them" : ""}.`,
   pastTheEnd: (total: number): string => `None past the first ${COUNT.format(total)}.`,
-  next: (n: number): string => `Show the next ${COUNT.format(n)}`,
-  first: (n: number): string => `Show the first ${COUNT.format(n)}`,
+  /** Each paging link names its block, so two links of one page never share their words: "Show the next 10 most connected". */
+  next: (n: number, noun: string): string => `Show the next ${COUNT.format(n)} ${noun}`,
+  first: (n: number, noun: string): string => `Show the first ${COUNT.format(n)} ${noun}`,
+  ofType: (type: string): string => `most connected of ${type}`,
+  busiestLinks: "busiest links",
+  busiestDays: "busiest days",
   mostConnected: "most connected",
   busiest: "busiest",
   nodeRow: (label: string, type: string, degree: number): string => `${label} · ${type} · ${plural(degree, "link", "links")}`,
@@ -369,7 +373,7 @@ export interface RankingView {
 }
 
 /** A ranking's sentence and its links, from the route's own total and offset (rule 2: a page never passes for the whole). */
-export function rankingView(read: Ranking<string>, state: ExploreState, block: Block, anchor: string, size: number, what: string, heading: string): RankingView {
+export function rankingView(read: Ranking<string>, state: ExploreState, block: Block, anchor: string, size: number, what: string, heading: string, noun: string): RankingView {
   const { rows, total, offset } = read;
   const pageAt = (at: number | null): string => exploreHref({ caseId: state.caseId, type: state.type, more: at === null ? null : block, offset: at ?? 0 }, anchor);
   const end = offset + rows.length;
@@ -384,8 +388,8 @@ export function rankingView(read: Ranking<string>, state: ExploreState, block: B
     said,
     rows,
     start: offset + 1,
-    next: rows.length > 0 && left > 0 ? { href: pageAt(end), text: EXPLORE_WORDS.next(Math.min(size, left)) } : null,
-    first: offset > 0 ? { href: pageAt(null), text: EXPLORE_WORDS.first(size) } : null,
+    next: rows.length > 0 && left > 0 ? { href: pageAt(end), text: EXPLORE_WORDS.next(Math.min(size, left), noun) } : null,
+    first: offset > 0 ? { href: pageAt(null), text: EXPLORE_WORDS.first(size, noun) } : null,
     counted: read.computed_at === null ? null : EXPLORE_WORDS.counted(read.computed_at),
   };
 }
@@ -415,15 +419,15 @@ export function exploreView(
       links: read.holds.links.map(([name, n]) => ({ name: linkTypeName(name, []), count: formatNumber(n) })),
       counted: read.holds.computed_at === null ? null : EXPLORE_WORDS.counted(read.holds.computed_at),
     },
-    top: rankingView(read.top, state, "top", "top", RANKING_PAGE, EXPLORE_WORDS.mostConnected, EXPLORE_WORDS.top),
+    top: rankingView(read.top, state, "top", "top", RANKING_PAGE, EXPLORE_WORDS.mostConnected, EXPLORE_WORDS.top, EXPLORE_WORDS.mostConnected),
     types: read.holds.entities.map(([name, n]) => ({
       name,
       text: EXPLORE_WORDS.typeRow(name, n),
       href: name === state.type ? null : exploreHref({ caseId: state.caseId, type: name }, "types"),
     })),
-    opened: state.type === null || read.type === null ? null : { name: state.type, ranking: rankingView(read.type, state, "type", "types", TYPE_PAGE, EXPLORE_WORDS.mostConnected, EXPLORE_WORDS.top) },
-    links: rankingView(read.links, state, "links", "links", RANKING_PAGE, EXPLORE_WORDS.busiest, EXPLORE_WORDS.links),
-    days: rankingView(read.days, state, "days", "days", RANKING_PAGE, EXPLORE_WORDS.busiest, EXPLORE_WORDS.days),
+    opened: state.type === null || read.type === null ? null : { name: state.type, ranking: rankingView(read.type, state, "type", "types", TYPE_PAGE, EXPLORE_WORDS.mostConnected, EXPLORE_WORDS.top, EXPLORE_WORDS.ofType(state.type)) },
+    links: rankingView(read.links, state, "links", "links", RANKING_PAGE, EXPLORE_WORDS.busiest, EXPLORE_WORDS.links, EXPLORE_WORDS.busiestLinks),
+    days: rankingView(read.days, state, "days", "days", RANKING_PAGE, EXPLORE_WORDS.busiest, EXPLORE_WORDS.days, EXPLORE_WORDS.busiestDays),
     groups: { ...read.groups, counted: read.groups.kind === "groups" && read.groups.computed_at !== null ? EXPLORE_WORDS.counted(read.groups.computed_at) : null },
     news: { ...read.news, counted: read.news.computed_at === null ? null : EXPLORE_WORDS.counted(read.news.computed_at) },
   };

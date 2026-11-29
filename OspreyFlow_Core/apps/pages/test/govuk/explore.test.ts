@@ -204,7 +204,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     const past = await getAs(w, pageOf(CASE, "&more=top&offset=5000"));
     expect(past.status).toBe(200);
     expect(paragraphsOf(sectionOf(past.text, "top"))).toContain("None past the first 3,204.");
-    expect(linksOf(`<main>${sectionOf(past.text, "top")}</main>`).map((l) => l.text)).toEqual(["Show the first 10"]);
+    expect(linksOf(`<main>${sectionOf(past.text, "top")}</main>`).map((l) => l.text)).toEqual(["Show the first 10 most connected"]);
   });
 
   it("EX4: by entity type each type is a link; one opened asks its type with limit 5, draws its five most connected, and pages the same way", async () => {
@@ -231,7 +231,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       }),
     ).toEqual([]);
     // The opened type is said, not linked; another type's link still opens it.
-    expect(linksOf(`<main>${block}</main>`).map((l) => l.text)).toEqual(["Endpoint · 2", "Site · 1", "Supplier · 1", "Show the next 5"]);
+    expect(linksOf(`<main>${block}</main>`).map((l) => l.text)).toEqual(["Endpoint · 2", "Site · 1", "Supplier · 1", "Show the next 5 most connected of Order"]);
     w.conduit.calls.splice(0);
     const paged = await getAs(w, pageOf(CASE, "&type=Order&more=type&offset=5"));
     expect(calls(w.conduit)).toEqual(READS(CASE, { type: "Order", typeOffset: 5 }));
@@ -437,13 +437,13 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     expect(focusable(res.text).map((s) => `${s.tag}: ${s.text}`)).toEqual([
       "a: Skip to main content",
       "button: Sign out",
-      "a: Show the next 10",
+      "a: Show the next 10 most connected",
       "a: Order · 3,200",
       "a: Endpoint · 2",
       "a: Site · 1",
       "a: Supplier · 1",
-      "a: Show the next 10",
-      "a: Show the next 2",
+      "a: Show the next 10 busiest links",
+      "a: Show the next 2 busiest days",
       "a: Back to the case",
       "a: Back to Home",
     ]);
@@ -527,11 +527,11 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       const want = { said: "The 10 most connected of 3,204.", rows: TOP_FIRST, start: 1, next: `${pageOf(CASE)}&more=top&offset=10#top`, first: null };
       expect(rankingProblems(top, want)).toEqual([]);
       expect(rankingProblems(top.replace("The 10 most connected of 3,204.", "All 10 shown."), want)).not.toEqual([]);
-      expect(rankingProblems(top.replace(/<p><a href="[^"]*">Show the next 10<\/a><\/p>/, ""), want)).not.toEqual([]);
+      expect(rankingProblems(top.replace(/<p><a href="[^"]*">Show the next 10 most connected<\/a><\/p>/, ""), want)).not.toEqual([]);
       const last = sectionOf((await getAs(w, pageOf(CASE, "&more=top&offset=3200"))).text, "top");
       const lastWant = { said: "Most connected 3,201 to 3,204 of 3,204: the last of them.", rows: ["Order 3193 · Order · 1 link", "Order 3195 · Order · 1 link", "Order 3197 · Order · 1 link", "Order 3199 · Order · 1 link"], start: 3201, next: null, first: `${pageOf(CASE)}#top` };
       expect(rankingProblems(last, lastWant)).toEqual([]);
-      expect(rankingProblems(last.replace("</ol>", `</ol><p><a href="${pageOf(CASE)}&amp;more=top&amp;offset=3210#top">Show the next 10</a></p>`), lastWant)).not.toEqual([]);
+      expect(rankingProblems(last.replace("</ol>", `</ol><p><a href="${pageOf(CASE)}&amp;more=top&amp;offset=3210#top">Show the next 10 most connected</a></p>`), lastWant)).not.toEqual([]);
     });
 
     it("EX21: the type's count counted on the page, an end looked up again, a first part of the groups, an id printed, each found", async () => {

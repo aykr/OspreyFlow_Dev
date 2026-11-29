@@ -14,13 +14,13 @@
 <h2 id="connections-heading">{{ words.formHeading }}</h2>
 <input type="hidden" name="case" value="{{ view.form.caseId }}">
 <p id="connections-hint" class="govuk-hint">{{ words.hint }}</p>
-<label class="govuk-label" for="connections-from">{{ words.from }}</label> <input class="govuk-input" type="text" id="connections-from" name="from_name" aria-describedby="connections-hint" value="{{ view.form.fromName }}">
-<label class="govuk-label" for="connections-to">{{ words.to }}</label> <input class="govuk-input" type="text" id="connections-to" name="to_name" aria-describedby="connections-hint" value="{{ view.form.toName }}">
+<label class="govuk-label" for="connections-from">{{ words.from }}</label> <input class="govuk-input" type="text" id="connections-from" name="from_name" aria-label="{{ words.from }}" aria-describedby="connections-hint" value="{{ view.form.fromName }}">
+<label class="govuk-label" for="connections-to">{{ words.to }}</label> <input class="govuk-input" type="text" id="connections-to" name="to_name" aria-label="{{ words.to }}" aria-describedby="connections-hint" value="{{ view.form.toName }}">
 <button type="submit" class="govuk-button" name="step" value="match">{{ words.findMatches }}</button>
 {% for end in view.ends %}<fieldset class="govuk-fieldset">
 <legend class="govuk-fieldset__legend">{{ end.legend }}</legend>
 {% if end.said %}<p>{{ end.said }}</p>
-{% endif %}{% for option in end.options %}<div class="govuk-radios__item"><input class="govuk-radios__input" type="radio" id="{{ option.id }}" name="{{ end.name }}" value="{{ option.value }}"{% if option.checked %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="{{ option.id }}">{{ option.label }}</label></div>
+{% endif %}{% for option in end.options %}<div class="govuk-radios__item"><input class="govuk-radios__input" type="radio" id="{{ option.id }}" name="{{ end.name }}" value="{{ option.value }}" aria-label="{{ option.label }}"{% if option.checked %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="{{ option.id }}">{{ option.label }}</label></div>
 {% endfor %}</fieldset>
 {% endfor %}{% if view.canFind %}<button type="submit" class="govuk-button" name="step" value="find">{{ words.find }}</button>
 {% endif %}</form>
