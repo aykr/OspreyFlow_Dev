@@ -432,3 +432,46 @@ async def test_a_held_row_is_held_at_its_rows_own_higher_marking() -> None:
 
     (row,) = held.rows
     assert row.handling.classification == "SECRET", "held below its own row's marking"
+
+
+def test_a_held_row_shows_nothing_its_reader_may_not_read() -> None:
+    """X4's first test, live against the store (Postgres): a use-it-only row held at SECRET is
+    neither listed nor counted for an OFFICIAL reader, and a decision on it is refused as not
+    found; a SECRET reader of the same case sees it with its reason. Moved here from
+    `tests/services/api/test_use_it_only_held_rows_routes.py` in the catch-up review of 29 November
+    2026: that file was wired into no CI job (`test-file-coverage-check`), and this folder is run
+    whole by the live-service job."""
+    import asyncio
+
+    from services.api.config import PostgresConfig
+    from services.api.held_rows import HeldRowNotFoundError, HeldRowStore
+
+    from conduit_common.identity import new_id
+
+    async def run() -> None:
+        store = await HeldRowStore.connect(PostgresConfig.from_env().dsn, load_uk_le_scheme())
+        case = f"case-{new_id()}"
+        try:
+            held = HeldStore()
+            await _load(HiddenGraph(ONTOLOGY), [_row("SUP-0042")], held=held, load_id="load-1")
+            (row,) = held.rows
+            secret = row.model_copy(update={
+                "investigation_id": case,
+                "handling": row.handling.model_copy(update={"classification": "SECRET"}),
+            })  # fmt: skip
+            await store.hold([secret])
+            low = Principal(id="reader-low", clearance="OFFICIAL", org_unit="unit-1")
+            high = Principal(id="reader-high", clearance="SECRET", org_unit="unit-1")
+            assert await store.list_authorized(case, low) == []
+            assert await store.left_out_for(case, low) is True, "a yes or no, never a count"
+            with pytest.raises(HeldRowNotFoundError):
+                await store.get_authorized(secret.id, case, low)
+            with pytest.raises(HeldRowNotFoundError):
+                await store.decide_for_reader([secret.id], case, low, status="rejected",
+                                              reason="no")  # fmt: skip
+            (seen,) = await store.list_authorized(case, high)
+            assert (seen.rule_id, seen.reason) == (USE_IT_ONLY_RULE_ID, secret.reason)
+        finally:
+            await store.close()
+
+    asyncio.run(run())
