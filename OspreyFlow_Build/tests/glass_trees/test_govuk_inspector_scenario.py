@@ -46,10 +46,12 @@ TESTS = {
     "inspector.test.ts": PAGES / "test" / "govuk" / "inspector.test.ts",
     "live-inspector.spec.ts": PAGES / "test" / "govuk" / "live-inspector.spec.ts",
     "inspector.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "inspector.spec.ts",
+    "inspector-write.test.ts": PAGES / "test" / "govuk" / "inspector-write.test.ts",
+    "live-inspector-write.spec.ts": PAGES / "test" / "govuk" / "live-inspector-write.spec.ts",
 }
 
 SECTION = "## Scenario IN"
-EXPECTED_IDS = [f"IN{n}" for n in range(1, 17)]
+EXPECTED_IDS = [f"IN{n}" for n in range(1, 34)]
 ROW = "inspector"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*"([^"]*)\"""")
 TOKEN = re.compile(r"\bIN\d+\b")
@@ -148,7 +150,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
     rows = rows_of(section_of(data["spec"]))
     problems: list[str] = []
     if sorted(rows, key=lambda i: int(i[2:])) != EXPECTED_IDS:
-        problems.append(f"the scenario's ids are {sorted(rows)}, not IN1 to IN16")
+        problems.append(f"the scenario's ids are {sorted(rows)}, not IN1 to IN33")
     titled: dict[str, set[str]] = {}
     for name, source in data["tests"].items():
         for title in TITLE.findall(source):
@@ -332,7 +334,7 @@ def _cited(path: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
 
 
 PLANTS: dict[str, tuple[Callable[[dict[str, Any]], None], str]] = {
-    "a row removed": (_spec("| IN16 |", "| XX16 |"), "not IN1 to IN16"),
+    "a row removed": (_spec("| IN16 |", "| XX16 |"), "not IN1 to IN33"),
     "a case removed from its page test": (_test("live-inspector.spec.ts", '"IN8: two', '"two'), "IN8 has no case in live-inspector.spec.ts"),
     "a case naming no row": (_test("inspector.test.ts", '"IN3: a history', '"IN99: a history'), "names IN99"),
     "a row naming the wrong page test": (_spec("| `live-inspector.spec.ts` | GOV.UK |\n| IN9", "| `inspector.test.ts` | GOV.UK |\n| IN9"), "IN8 has no case in inspector.test.ts"),
