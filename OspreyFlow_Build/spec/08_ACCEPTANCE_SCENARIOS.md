@@ -878,6 +878,29 @@ reasoning, are recorded as out of scope for v1, not deleted from here.
 
 **What each is read from.** A row's words are in the file it names.
 
+## Scenario GD — Admin › Grading scheme (slice AD3u, GOV.UK tree)
+
+**Status: written first, and there is no React-first proof** (29 November 2026, slice AD3u; the owner's rulings D295 and D297). The React section (`apps/workspace/src/admin/sections/GradingScheme.tsx`) is read with the Conduit's route and the decision log, and `apps/pages/test/govuk/admin-grading.test.ts` (vitest, the real service for the GOV.UK tree over a fixture Conduit that refuses what the real route refuses) is the proof. **Every row runs on the GOV.UK tree.**
+
+**What the page is.** The Grading scheme section of the Admin page, `/admin?section=grading-scheme`, read-only (ADR-145 decision 12: "*Grading scheme* (read-only, with the change command)"): the deployment's scheme, each part's grades **in the order the scheme gives them**, and the command that changes it, as text. The change is never made from the page.
+
+**Who may see it.** The route takes any signed-in person and no right (`get_grading_scheme_route`: the deployment's own reference settings, not a record's content), so the page draws what the Conduit serves to whoever reaches its address, and **adds no rule of its own** (ADR-152 decision 5); the side navigation offers the section only to a holder of the right to administer the system, as React's menu does. With no session, the sign-in redirect, and nothing is asked.
+
+**Works with scripts off.** No form, no control and no script but the data block: React's *Copy* needs a script, so the command is selectable text and no button is drawn.
+
+`tests/glass_trees/test_govuk_admin_grading_scenario.py` holds this table, the page test, the `admin` row's ids and the section's module in step. The keyboard cases are `apps/pages/test/govuk/keyboard/admin-grading.spec.ts` and `scripts-off/admin-grading.spec.ts`.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| GD1 | Each part's grades are drawn in the order the scheme sends them, never sorted, with the scheme's name. | `packages/glass-shared/src/admin/gradingWords.ts` "Intelligence" | `admin-grading.test.ts` | GOV.UK |
+| GD2 | The change command is the exact text in a `code` element, the dry run first, with no button. | `packages/glass-shared/src/admin/gradingWords.ts` "ospreyflow grading change --to <scheme> --mapping <file> --dry-run" | `admin-grading.test.ts` | GOV.UK |
+| GD3 | Any signed-in person who reaches the address gets the scheme, as the Conduit serves it; the side navigation offers the section only to a holder of the right. | `services/api/app.py` "the deployment's own reference settings" | `admin-grading.test.ts` | GOV.UK |
+| GD4 | With no session, the sign-in redirect, and nothing is asked. | `apps/pages/server/pages.ts` "sign-in" | `admin-grading.test.ts` | GOV.UK |
+| GD5 | A failed read, or a body without one of its parts, is a sentence and a 502, with no table; a refusal is the 404 page. | `apps/workspace/src/admin/sections/GradingScheme.tsx` "The grading scheme could not be read" | `admin-grading.test.ts` | GOV.UK |
+| GD6 | By keyboard and with scripts off, the stops are the skip link, the sign-out, the side navigation and the way back; no script, no handler, no inline style. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-grading.test.ts`, `keyboard/admin-grading.spec.ts`, `scripts-off/admin-grading.spec.ts` | GOV.UK |
+
+**What each is read from.** A row's words are in the file it names.
+
 ## Scenario C — Operation Ledger, preventive AML (ADR-109) — PROPOSED, recording what is proven
 
 **Status: proposed, not owner-ruled.** Scenarios A and B are the owner's definition of done. ADR-109
