@@ -188,7 +188,8 @@ describe("the live graph page (scenario GW)", () => {
     expect(data).toMatchObject({ page: "live-graph", case: CASE, words: LIVE_MODULE_WORDS });
     const nonce = /'nonce-([^']+)'/.exec(String(res.headers["content-security-policy"]))?.[1];
     expect(res.text).toContain(`<script type="module" src="/assets/pages/live-graph.page-ABCD1234.js" nonce="${nonce}"></script>`);
-    expect(res.text).toMatch(/<div class="live-graph__graph" id="live-graph" hidden>/);
+    // GG2g3 adds the groups worker's address, from the page's own asset list; the region stays hidden until the module shows it.
+    expect(res.text).toMatch(/<div class="live-graph__graph" id="live-graph" data-groups-worker="[^"]*" hidden>/);
     const { handle, sockets, states } = live();
     sockets[0]!.open();
     expect(JSON.parse(sockets[0]!.sent[0] as string)).toEqual({ last_acknowledged_seq: null });
