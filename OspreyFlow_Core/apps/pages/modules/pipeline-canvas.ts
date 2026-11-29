@@ -1,5 +1,5 @@
-// Editing on the pipeline canvas, part 1 (slice IS4g2a; ADR-140 Amendment 23 points 1 and 9; spec/09 §1.5, items 1 and 2; Scenario
-// PC, rows PC14 to PC24). Loaded in the editor alone (`&view=edit`, drawn only where the Conduit would let the person save). Plain
+// Editing on the pipeline canvas, parts 1 and 2 (slices IS4g2a and IS4g2b; ADR-140 Amendment 23 points 1 and 9; spec/09 §1.5, items
+// 1 to 3; Scenario PC, rows PC14 to PC34). Loaded in the editor alone (`&view=edit`, drawn only where the Conduit would let the person save). Plain
 // TypeScript, no framework, no inline code.
 //
 //   the palette            drawn beside the canvas from the editor's own Add form, its groups and items in its order
@@ -8,6 +8,10 @@
 //   the arrow keys         move the choice between the drawing's boxes, in the order of the editor's list
 //   Enter on a box         opens its drawer, by the list's own button
 //   Delete on a box        removes it, by the editor's own Remove
+//   a box's dots           an output and an input (a Join's two, left and right): press one, then the other, by pointer (drag
+//                          from one to the other, or press each) or by keyboard (Enter on each; Escape lets go), and the line form
+//                          joins them (IS4g2b)
+//   L on a box             says each line into it in turn; Delete then removes the line said, by its drawer's Remove this line
 //
 // **It sends no request of its own.** Each gesture fills the editor's own form and submits it as a person pressing that form's
 // button would (`requestSubmit` with the button as the submitter), so the anti-forgery field, the working copy, the gate, the rights
@@ -24,6 +28,15 @@ interface Words {
   addsAlone: string;
   cannotRemove: string;
   canvasHint: string;
+  dotOut: string;
+  dotIn: string;
+  dotLeft: string;
+  dotRight: string;
+  heldOut: string;
+  heldIn: string;
+  letGo: string;
+  lineOf: string;
+  noLines: string;
   named: Record<string, string>;
 }
 
@@ -85,6 +98,7 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
   canvas.insertBefore(hint, canvas.querySelector(".pipeline-canvas__scroll"));
 
   function choose(box: SVGElement | null): void {
+    if (box !== chosen) listing = null;
     chosen = box;
     for (const b of boxes) {
       b.setAttribute("tabindex", b === (box ?? boxes[0]) ? "0" : "-1");
@@ -117,7 +131,13 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
         openBox(b);
       } else if (event.key === "Delete" || event.key === "Backspace") {
         event.preventDefault();
-        removeBox(b);
+        if (listing !== null && listing.box === b) removeLine(listing.line);
+        else removeBox(b);
+      } else if (event.key === "l" || event.key === "L") {
+        event.preventDefault();
+        sayLine(b);
+      } else if (event.key === "Escape" && listing !== null) {
+        listing = null;
       }
     });
   }
@@ -136,18 +156,26 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
       says.textContent = fill(words.cannotRemove, { box: nameOf(box) });
       return;
     }
+    pressFor(box, value);
+  }
+
+  /**
+   * The drawer's own button with `value` when the drawer is open; else the box's form in the editor's list (which carries the
+   * working copy and nothing else), sent with that button's name and value, as the drawer's button would send them.
+   */
+  function pressFor(box: SVGElement, value: string): void {
     const inDrawer = Array.from(document.querySelectorAll<HTMLButtonElement>("aside.pipeline-drawer button[name='action']")).find((b) => b.value === value);
     if (inDrawer?.form) return void inDrawer.form.requestSubmit(inDrawer);
     const listButton = listed.find((b) => b.value === box.getAttribute("data-open"));
     const form = listButton?.form;
     if (!form) return;
-    const remove = document.createElement("button");
-    remove.type = "submit";
-    remove.name = "action";
-    remove.value = value;
-    remove.hidden = true;
-    form.appendChild(remove);
-    form.requestSubmit(remove);
+    const button = document.createElement("button");
+    button.type = "submit";
+    button.name = "action";
+    button.value = value;
+    button.hidden = true;
+    form.appendChild(button);
+    form.requestSubmit(button);
   }
 
   // ----- the palette: the Add form's groups and items, each a button that may be dragged
@@ -248,6 +276,161 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
     if (target !== null && boxes.includes(target)) add(value, target, chosen);
     else add(value, chosen, null);
   });
+
+  // ----- the lines into a box: L says each in turn, Delete removes the one said (IS4g2b)
+  let listing: { box: SVGElement; line: SVGElement } | null = null;
+  const boxByKey = (key: string | null): SVGElement | undefined => drawn.find((d) => d.getAttribute("data-key") === key);
+  function sayLine(box: SVGElement): void {
+    const lines = Array.from(canvas.querySelectorAll<SVGElement>("path[data-unline]")).filter((l) => l.getAttribute("data-to") === box.getAttribute("data-key"));
+    if (lines.length === 0) {
+      listing = null;
+      says.textContent = fill(words.noLines, { box: nameOf(box) });
+      return;
+    }
+    const at = listing !== null && listing.box === box ? (lines.indexOf(listing.line) + 1) % lines.length : 0;
+    const line = lines[at] as SVGElement;
+    listing = { box, line };
+    const from = boxByKey(line.getAttribute("data-from"));
+    says.textContent = fill(words.lineOf, { n: String(at + 1), count: String(lines.length), box: nameOf(box), from: from === undefined ? "" : nameOf(from) });
+  }
+  function removeLine(line: SVGElement): void {
+    const into = boxByKey(line.getAttribute("data-to"));
+    const value = line.getAttribute("data-unline");
+    listing = null;
+    if (into !== undefined && value !== null) pressFor(into, value);
+  }
+
+  // ----- the dots (IS4g2b): each a labelled button drawn on its box, joined by the editor's line form
+  const lineFrom = document.getElementById("line-from") as HTMLSelectElement | null;
+  const lineForm = lineFrom?.form ?? null;
+  const lineTo = lineForm?.querySelector<HTMLSelectElement>("select[name='to']") ?? null;
+  const lineSide = lineForm?.querySelector<HTMLSelectElement>("select[name='side']") ?? null;
+  const lineButton = lineForm?.querySelector<HTMLButtonElement>("button[name='action'][value='line']") ?? null;
+  if (lineFrom !== null && lineForm !== null && lineTo !== null && lineSide !== null && lineButton !== null) {
+    const SVG = "http://www.w3.org/2000/svg";
+    const number = (el: Element | null, name: string): number => Number(el?.getAttribute(name) ?? "0");
+    const dots: SVGElement[] = [];
+    function makeDot(box: SVGElement, kind: "out" | "in", label: string, y: number, side?: string): void {
+      const rect = box.querySelector("rect");
+      const g = document.createElementNS(SVG, "g") as SVGElement;
+      g.setAttribute("class", `pipeline-canvas__dot pipeline-canvas__dot--${kind}`);
+      g.setAttribute("role", "button");
+      g.setAttribute("tabindex", "0");
+      g.setAttribute("aria-label", label);
+      g.setAttribute("aria-pressed", "false");
+      g.setAttribute("data-dot", kind);
+      g.setAttribute("data-box", box.getAttribute("data-key") ?? "");
+      if (side !== undefined) g.setAttribute("data-side", side);
+      const circle = document.createElementNS(SVG, "circle");
+      circle.setAttribute("cx", String(number(rect, "x") + (kind === "out" ? number(rect, "width") : 0)));
+      circle.setAttribute("cy", String(number(rect, "y") + number(rect, "height") * y));
+      circle.setAttribute("r", "7");
+      g.appendChild(circle);
+      dots.push(g);
+    }
+    for (const box of drawn) {
+      const key = box.getAttribute("data-key") ?? "";
+      const id = idOf(box);
+      const name = nameOf(box);
+      const made = dots.length;
+      if (key.startsWith("step:")) {
+        if (box.hasAttribute("data-sides") && offers(lineTo, id)) {
+          makeDot(box, "in", fill(words.dotLeft, { box: name }), 1 / 3, "left");
+          makeDot(box, "in", fill(words.dotRight, { box: name }), 2 / 3, "right");
+        } else if (offers(lineTo, id)) makeDot(box, "in", fill(words.dotIn, { box: name }), 1 / 2);
+        if (offers(lineFrom, id)) makeDot(box, "out", fill(words.dotOut, { box: name }), 1 / 2);
+      } else if (key.startsWith("item:") && offers(lineTo, "targets")) makeDot(box, "in", fill(words.dotIn, { box: name }), 1 / 2);
+      box.after(...dots.slice(made));
+    }
+
+    let held: SVGElement | null = null;
+    const hold = (dot: SVGElement | null): void => {
+      if (held !== null) held.setAttribute("aria-pressed", "false");
+      held = dot;
+      if (dot !== null) dot.setAttribute("aria-pressed", "true");
+    };
+    const label = (dot: SVGElement): string => dot.getAttribute("aria-label") ?? "";
+    function letGo(): void {
+      if (held === null) return;
+      says.textContent = fill(words.letGo, { dot: label(held) });
+      hold(null);
+    }
+    /** Press a dot: hold it; or, with one of the other kind held, join the two; the held dot pressed again lets it go. */
+    function pressDot(dot: SVGElement): void {
+      if (held === dot) return letGo();
+      if (held === null || held.getAttribute("data-dot") === dot.getAttribute("data-dot")) {
+        hold(dot);
+        says.textContent = fill(dot.getAttribute("data-dot") === "out" ? words.heldOut : words.heldIn, { dot: label(dot) });
+        return;
+      }
+      join(held, dot);
+    }
+    /** The line form filled and sent as its own button sends it: From the output's box, To the input's, and the input's side. */
+    function join(a: SVGElement, b: SVGElement): void {
+      const out = a.getAttribute("data-dot") === "out" ? a : b;
+      const input = out === a ? b : a;
+      hold(null);
+      const fromBox = boxByKey(out.getAttribute("data-box"));
+      const toBox = boxByKey(input.getAttribute("data-box"));
+      const from = idOf(fromBox ?? null);
+      const to = (input.getAttribute("data-box") ?? "").startsWith("item:") ? "targets" : idOf(toBox ?? null);
+      (lineFrom as HTMLSelectElement).value = from;
+      (lineTo as HTMLSelectElement).value = to;
+      (lineSide as HTMLSelectElement).value = input.getAttribute("data-side") ?? "";
+      // A value the form does not offer is not sent as another.
+      if ((lineFrom as HTMLSelectElement).value !== from || (lineTo as HTMLSelectElement).value !== to) return;
+      (lineForm as HTMLFormElement).requestSubmit(lineButton);
+    }
+
+    let dragged: SVGElement | null = null;
+    let pending: SVGElement | null = null;
+    const drawing = canvas.querySelector("svg");
+    for (const dot of dots) {
+      dot.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          event.stopPropagation();
+          pressDot(dot);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          letGo();
+        }
+      });
+      dot.addEventListener("click", () => pressDot(dot));
+      dot.addEventListener("pointerdown", (event) => {
+        if ((event as MouseEvent).button !== 0) return;
+        dragged = dot;
+        const circle = dot.querySelector("circle");
+        if (drawing !== null && circle !== null) {
+          pending = document.createElementNS(SVG, "path") as SVGElement;
+          pending.setAttribute("class", "pipeline-canvas__pending");
+          pending.setAttribute("data-x", circle.getAttribute("cx") ?? "0");
+          pending.setAttribute("data-y", circle.getAttribute("cy") ?? "0");
+          drawing.appendChild(pending);
+        }
+      });
+    }
+    document.addEventListener("pointermove", (event) => {
+      if (dragged === null || pending === null || drawing === null) return;
+      const matrix = (drawing as SVGGraphicsElement).getScreenCTM?.();
+      if (!matrix) return;
+      const at = new DOMPoint((event as MouseEvent).clientX, (event as MouseEvent).clientY).matrixTransform(matrix.inverse());
+      pending.setAttribute("d", `M ${pending.getAttribute("data-x")} ${pending.getAttribute("data-y")} L ${at.x} ${at.y}`);
+    });
+    document.addEventListener("pointerup", (event) => {
+      const from = dragged;
+      dragged = null;
+      pending?.remove();
+      pending = null;
+      if (from === null) return;
+      const target = event.target instanceof Element ? event.target.closest<SVGElement>("[data-dot]") : null;
+      // Released on a dot of the other kind, the two are joined; released anywhere else, nothing happens.
+      if (target !== null && target !== from && dots.includes(target) && target.getAttribute("data-dot") !== from.getAttribute("data-dot")) join(from, target);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") letGo();
+    });
+  }
 
   choose(chosen);
   if (focusKey !== null && chosen !== null) chosen.focus();

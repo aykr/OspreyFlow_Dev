@@ -74,6 +74,8 @@ export const EDIT_WORDS = {
   added: (what: string, box: string) => `Added ${what} reading ${box}.`,
   addedAlone: (what: string) => `Added ${what}.`,
   removed: (what: string) => `Removed ${what}.`,
+  lined: (from: string, to: string) => `Joined ${from} to ${to}.`,
+  unlined: (from: string, to: string) => `Removed the line from ${from} to ${to}.`,
   removeBranch: (label: string) => `${label} is part of a source's branch: remove the source instead.`,
   notOffered: (label: string) => `${label}: that is not one the Studio offers, so the step was not changed.`,
   notInCopy: "That step is not in the pipeline you are editing.",

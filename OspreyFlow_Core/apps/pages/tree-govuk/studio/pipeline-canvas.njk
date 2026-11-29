@@ -11,8 +11,8 @@
 <figcaption class="govuk-body" id="canvas-caption">{{ cw.caption }}</figcaption>
 <div class="pipeline-canvas__scroll">
 <svg class="pipeline-canvas__drawing" role="group" aria-labelledby="canvas-caption" width="{{ cv.width }}" height="{{ cv.height }}" viewBox="0 0 {{ cv.width }} {{ cv.height }}">
-{% for l in cv.lines %}<path class="pipeline-canvas__line" data-from="{{ l.from }}" data-to="{{ l.to }}" d="{{ l.d }}" fill="none" stroke="currentColor"></path><path class="pipeline-canvas__head" d="{{ l.head }}" fill="currentColor"></path>
-{% endfor %}{% for b in cv.boxes %}<a class="{{ b.classes }}" id="box-{{ b.slug }}" data-key="{{ b.key }}"{% if b.open %} data-open="{{ b.open }}"{% endif %}{% if b.remove %} data-remove="{{ b.remove }}"{% endif %} href="{{ b.href }}" tabindex="-1">
+{% for l in cv.lines %}<path class="pipeline-canvas__line" data-from="{{ l.from }}" data-to="{{ l.to }}"{% if l.unline %} data-unline="{{ l.unline }}"{% endif %} d="{{ l.d }}" fill="none" stroke="currentColor"></path><path class="pipeline-canvas__head" d="{{ l.head }}" fill="currentColor"></path>
+{% endfor %}{% for b in cv.boxes %}<a class="{{ b.classes }}" id="box-{{ b.slug }}" data-key="{{ b.key }}"{% if b.open %} data-open="{{ b.open }}"{% endif %}{% if b.remove %} data-remove="{{ b.remove }}"{% endif %}{% if b.sides %} data-sides{% endif %} href="{{ b.href }}" tabindex="-1">
 <title>{{ b.title }}</title>
 <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="4"></rect>
 <text class="pipeline-canvas__kind" x="{{ b.x + 10 }}" y="{{ b.y + 20 }}">{{ b.lines[0] }}</text>

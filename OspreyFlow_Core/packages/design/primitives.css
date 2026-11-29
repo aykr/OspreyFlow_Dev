@@ -1016,3 +1016,10 @@
 .pipeline-palette__item { margin: 0; cursor: grab; }
 .pipeline-canvas__box:focus { outline: none; }
 .pipeline-canvas__box:focus rect { stroke-width: 3; }
+/* The boxes' dots (slice IS4g2b), each a button drawn by the module, and the line drawn while one is dragged. */
+.pipeline-canvas__dot { cursor: crosshair; }
+.pipeline-canvas__dot circle { fill: var(--surface-raised); stroke: var(--border-strong); stroke-width: 2; }
+.pipeline-canvas__dot:focus { outline: none; }
+.pipeline-canvas__dot:focus circle, .pipeline-canvas__dot:hover circle { stroke: var(--focus); stroke-width: 3; }
+.pipeline-canvas__dot[aria-pressed="true"] circle { fill: var(--focus); stroke: var(--focus); }
+.pipeline-canvas__pending { fill: none; stroke: var(--focus); stroke-width: 2; stroke-dasharray: 4 3; }

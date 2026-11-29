@@ -26,7 +26,10 @@ export async function canvasWalk(page: Page, base: string): Promise<void> {
   await expect(page).toHaveURL(/&step=join_suppliers#drawer$/);
   await expect(page.locator("figure.pipeline-canvas a.pipeline-canvas__box--chosen")).toHaveAttribute("data-key", "step:join_suppliers");
   // A box of the drawing opens its drawer too (its link, given focus and Enter).
-  await page.locator("figure.pipeline-canvas a[data-key='item:1']").focus();
+  // The box focused before Enter (under load the press could land before the focus did, and follow the page's own address).
+  const item = page.locator("figure.pipeline-canvas a[data-key='item:1']");
+  await item.focus();
+  await expect(item).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/&item=1#drawer$/);
   await expect(page.getByRole("complementary", { name: "The drawer of Organisation" })).toBeVisible();

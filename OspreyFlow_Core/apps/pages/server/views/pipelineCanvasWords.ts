@@ -51,7 +51,17 @@ export const CANVAS_EDIT_WORDS = {
   addsNothing: "Adds {what} reading nothing yet: choose a box on the canvas first",
   addsAlone: "Adds {what}",
   cannotRemove: "{box} cannot be removed here: open its drawer to see why.",
-  canvasHint: "Arrow keys choose a box, Enter opens its drawer, Delete removes it.",
+  canvasHint: "Arrow keys choose a box, Enter opens its drawer, Delete removes it, and L says each line into it. A box's dots join it to another: press an output, then an input.",
+  // The dots (slice IS4g2b).
+  dotOut: "Output of {box}",
+  dotIn: "Input of {box}",
+  dotLeft: "Left input of {box}",
+  dotRight: "Right input of {box}",
+  heldOut: "{dot} chosen: now choose an input, or press Escape.",
+  heldIn: "{dot} chosen: now choose an output, or press Escape.",
+  letGo: "{dot} let go: nothing was joined.",
+  lineOf: "Line {n} of {count} into {box}, from {from}. Press L for the next, Delete to remove it, or Escape.",
+  noLines: "No line into {box} can be removed here.",
 } as const;
 
 /** The editor's mode of the canvas: whether the person may change expert steps (the drawer offers Remove to a holder alone). */
@@ -61,6 +71,8 @@ export interface CanvasEditing {
   named: Record<string, string>;
   /** The box to give the focus once the page is drawn, after a change. */
   focus: string | null;
+  /** Each step's lines as its drawer lists them, by the box each comes from (slice IS4g2b): the lines Remove this line takes. */
+  inputs: Record<string, string[]>;
 }
 
 /** A box's size and the space between columns and rows, in the drawing's own units (one unit a CSS pixel). */
@@ -86,12 +98,16 @@ export interface DrawnBox {
   /** In the editor, the value of the list's button that opens this box's drawer; and of the button that removes it, if any. */
   open: string | null;
   remove: string | null;
+  /** In the editor, a step that reads two boxes, each on its own side (a Join, a fuzzy match): its input dots are two. */
+  sides: boolean;
 }
 export interface DrawnLine {
   from: string;
   to: string;
   d: string;
   head: string;
+  /** In the editor, the value of the drawer's Remove this line for this line, if it is one a drawer lists. */
+  unline: string | null;
 }
 export interface CanvasView {
   width: number;
@@ -188,6 +204,7 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
       classes: ["pipeline-canvas__box", `pipeline-canvas__box--${b.kind}`, b.expert ? "pipeline-canvas__box--expert" : "", chosen ? "pipeline-canvas__box--chosen" : ""].filter(Boolean).join(" "),
       open,
       remove,
+      sides: at.edit !== undefined && b.kind === "step" && (nodeKind === "join" || nodeKind === "fuzzy_match"),
     };
   });
   const placed = new Map(boxes.map((b) => [b.key, b]));
@@ -203,7 +220,9 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
     const x2 = b.x;
     const y2 = b.y + b.h / 2;
     const mid = Math.round((x1 + x2) / 2);
-    lines.push({ from: a.key, to: b.key, d: `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2 - 6} ${y2}`, head: `M ${x2 - 8} ${y2 - 5} L ${x2} ${y2} L ${x2 - 8} ${y2 + 5} Z` });
+    const [fromId, toId] = [a.key.slice(a.key.indexOf(":") + 1), b.key.slice(b.key.indexOf(":") + 1)];
+    const unline = at.edit !== undefined && b.key.startsWith("step:") && a.key.startsWith("step:") && (at.edit.inputs[toId] ?? []).includes(fromId) ? `unline:${toId}:${fromId}` : null;
+    lines.push({ from: a.key, to: b.key, d: `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2 - 6} ${y2}`, head: `M ${x2 - 8} ${y2 - 5} L ${x2} ${y2} L ${x2 - 8} ${y2 + 5} Z`, unline });
     said.push(CANVAS_WORDS.feeds(a.title.slice(a.title.indexOf(": ") + 2), b.title.slice(b.title.indexOf(": ") + 2)));
   }
   const lastStepColumn = Math.max(0, ...layout.boxes.filter((b) => b.kind === "step").map((b) => b.column));
