@@ -828,7 +828,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the row without its scenario", _row(ROW, scenario=""), function_problems, "scenario"),
     ("the row with one id short", _row(ROW, scenario=", ".join(EXPECTED_IDS[:-1])), function_problems, "scenario"),
     ("the row routed while incomplete", _row(ROW, route=PATH), function_problems, "stays empty"),
-    ("a second row given a route", _row("reports-dashboards", route="/reports/dashboards"), function_problems, "not just /help"),
+    ("a second row given a route", _row("reports-dashboards", route="/dashboards"), function_problems, "not just /help"),
     ("the row's slice moved", _row(ROW, slice="GG4a"), function_problems, "has moved"),
     ("the page's path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the boards path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),

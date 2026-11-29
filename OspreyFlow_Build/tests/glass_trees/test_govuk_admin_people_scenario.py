@@ -515,7 +515,7 @@ PLANTS: list[
         "needs-you",
     ),
     ("the help row unrouted", _row("help", route=""), function_problems, "help row"),
-    ("a second row given a route", _row("reports-dashboards", route="/reports/dashboards"), function_problems, "not just /help"),
+    ("a second row given a route", _row("reports-dashboards", route="/dashboards"), function_problems, "not just /help"),
     (
         "the page's path listed twice",
         lambda d: d["routes"].append(PATH),
