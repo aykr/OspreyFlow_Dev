@@ -53,14 +53,14 @@ test.describe("the alert queue page with scripts", () => {
       await openQueue(page, s.base, `/alert-queue?case=${mine.id}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alert queue");
       await expect(page.getByRole("row")).toHaveCount(3); // the header row and the two alerts the Conduit sent
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     });
   });
 
   test("QK2: with no case, Tab reaches a link to each case, and Enter on one opens its queue", async ({ page }) => {
     await withService(async (s) => {
       await openQueue(page, s.base, "/alert-queue");
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Wing review", "a: Harbour case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", "a: Wing review", "a: Harbour case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
       await page.getByRole("link", { name: "Wing review" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/alert-queue\\?case=${mine.id}$`));

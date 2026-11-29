@@ -787,9 +787,9 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     expect(one.text).toContain('<h2 id="saved-views">Saved views</h2>');
     expect(structureProblems(withoutViews(one.text))).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
-    expect(hrefs(list.text)).toEqual(["#main", "Sign out", ...MINE.map(pageOf), "/", ...FOOTER_HREFS]);
-    expect(hrefs(withoutViews(one.text))).toEqual(["#main", "Sign out", ...CONTENTS, "/cases/boards?case=c-harbour", PATH, "/", ...FOOTER_HREFS]);
-    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(2)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.toCases, CASES_WORDS.back, ...FOOTER_TEXTS]);
+    expect(hrefs(list.text)).toEqual(["#main", "Sign out", "/account", ...MINE.map(pageOf), "/", ...FOOTER_HREFS]);
+    expect(hrefs(withoutViews(one.text))).toEqual(["#main", "Sign out", "/account", ...CONTENTS, "/cases/boards?case=c-harbour", PATH, "/", ...FOOTER_HREFS]);
+    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(3)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.toCases, CASES_WORDS.back, ...FOOTER_TEXTS]);
     expect(headings(mainOf(withoutViews(one.text))).map((h) => h.level)).toEqual([1, 2, 2, 2, 3, 3, 2]);
     // The cut takes the views' part alone: the page without it is still the page, and the cut is not empty.
     expect(withoutViews(one.text)).not.toBe(one.text);
@@ -1057,7 +1057,9 @@ const idProblems = (html: string): string[] => STEP_IDS.filter((id) => html.incl
 
 /** The contents (CS25): the stops after the sign-out are the four parts' links, each to an element of the main landmark. */
 function contentsProblems(html: string): string[] {
-  const stops = focusable(html).slice(2, 2 + CONTENTS.length);
+  // After the sign-out and the account link (slice SI1).
+  const after = focusable(html).findIndex((s) => s.text === "Your account") + 1;
+  const stops = focusable(html).slice(after, after + CONTENTS.length);
   const found: string[] = [];
   if (JSON.stringify(stops.map((s) => s.href)) !== JSON.stringify(CONTENTS)) found.push(`the stops after the sign-out are ${JSON.stringify(stops.map((s) => s.href))}, not the contents`);
   if (JSON.stringify(stops.map((s) => s.text)) !== JSON.stringify(CONTENTS_TEXT)) found.push(`the contents say ${JSON.stringify(stops.map((s) => s.text))}`);

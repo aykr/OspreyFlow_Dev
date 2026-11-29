@@ -16,7 +16,7 @@ import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
 
 /** The stops of the People page, in the page's own order: the skip link, the layout's sign-out, the link to Help, the way back. */
-const PEOPLE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: What each role and right lets a person do", "a: Back to Home", ...FOOTER_TAB_STOPS];
+const PEOPLE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Your account", "a: What each role and right lets a person do", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 let assets: Assets;
 test.beforeAll(async () => {

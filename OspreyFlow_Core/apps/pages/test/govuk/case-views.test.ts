@@ -416,6 +416,7 @@ const boardsProblems = (html: string, caseId: string): string[] => {
 const STOPS = [
   "#main",
   "Sign out",
+  "/account",
   // The page's contents (slice GR1e, the saved views among them) and the drawing boards link with the case's facts (slice GG4a).
   "#about",
   "#brief",
@@ -921,6 +922,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
     expect(STOPS).toEqual([
       "#main",
       "Sign out",
+      "/account",
       "#about",
       "#brief",
       "#history",

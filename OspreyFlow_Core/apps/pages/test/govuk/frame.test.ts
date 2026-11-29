@@ -183,11 +183,11 @@ describe("the header's names", () => {
 
   it("FR2: with no names set, the header says OspreyFlow alone and the title ends with it", async () => {
     const html = await page(appWith(undefined), "/help");
-    expect(textOf(headerOf(html)).replace("Sign out", "").trim()).toBe("OspreyFlow");
+    expect(textOf(headerOf(html)).replace("Sign out", "").replace("Your account", "").trim()).toBe("OspreyFlow");
     expect(titleOf(html)).toBe("Help · OspreyFlow");
     // Planted: the name left out, an empty header.
     const planted = plantedTree("layout.njk", (t) => t.replace("{{ frame.name }}", ""));
-    expect(textOf(headerOf(await plantedPage(planted, undefined))).replace("Sign out", "").trim()).toBe("");
+    expect(textOf(headerOf(await plantedPage(planted, undefined))).replace("Sign out", "").replace("Your account", "").trim()).toBe("");
   });
 
   it("FR1 end to end: the four settings, read by config.ts from the environment, reach the page through start.ts", async () => {
@@ -351,7 +351,7 @@ describe("the frame on every page", () => {
   it("FR12: every GOV.UK page's stops end with the footer's two links, after the page's own", async () => {
     const html = await page(appWith(NAMED), "/help");
     const all = stops(html);
-    expect(all.slice(0, 2)).toEqual(["a: Skip to main content", "button: Sign out"]);
+    expect(all.slice(0, 3)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account"]);
     expect(all.slice(-2)).toEqual(["a: Accessibility statement", "a: Cookies"]);
     // The 404 page, which every refused read answers with, ends the same way.
     const app = appWith(NAMED);

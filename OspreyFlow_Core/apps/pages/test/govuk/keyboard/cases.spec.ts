@@ -24,6 +24,23 @@ test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
 
+test.describe("the account link in the header, by keyboard (slice SI1; scenario SG7)", () => {
+  test("AK1: Your account is the stop after the sign-out, and Enter on it opens the account page, whose sign-out works by Enter", async ({ page }) => {
+    await withCases(assets, async (base) => {
+      await openCases(page, base);
+      await page.getByRole("button", { name: "Sign out" }).focus();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("link", { name: "Your account" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/account$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your account");
+      await page.getByRole("button", { name: "Sign out" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).not.toHaveURL(new RegExp(`^${base}/account$`));
+    });
+  });
+});
+
 test.describe("the cases page with scripts", () => {
   test("CK1: Tab reaches the skip link, the sign-out, each case's link and the way back, in the page's order; the table adds no stop", async ({ page }) => {
     await withCases(assets, async (base) => {
@@ -127,6 +144,7 @@ test.describe("New case by keyboard", () => {
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("New case");
         await tabTo(page, "a: Skip to main content");
         await tabTo(page, "button: Sign out");
+        await tabTo(page, "a: Your account");
         await tabTo(page, "input: Case name");
         await page.keyboard.type("Keyboard watch");
         // The data question is one stop, its checked radio; the arrow keys choose within it, and back again.
@@ -184,6 +202,7 @@ test.describe("New case by keyboard", () => {
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Untitled case");
         await tabTo(page, "a: Skip to main content");
         await tabTo(page, "button: Sign out");
+        await tabTo(page, "a: Your account");
         await tabTo(page, "a: Open the Ingest Studio");
         await tabTo(page, "a: About this case");
         await tabTo(page, "a: Brief");

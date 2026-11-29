@@ -19,7 +19,7 @@ export const PACK = "pack-estuary";
 export const ADDRESS = `/packs/trends?case=${CASE}&pack=${PACK}`;
 
 /** The stops of the page, in its own order: the skip link, the layout's sign-out and the way back. A chart and a table add none. */
-export const TRENDS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const TRENDS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Your account", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withTrends(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();

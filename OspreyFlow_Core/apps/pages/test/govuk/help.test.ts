@@ -355,10 +355,10 @@ describe("the tree's own Help page (the govuk tree)", () => {
     expect(res.headers["content-security-policy"]).not.toMatch(/unsafe-inline|unsafe-eval/);
     const stops = focusable(res.text);
     const sections = headings(mainOf(res.text)).filter((h) => h.level === 2);
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", ...sections.map((s) => s.text), "Back to Home", ...FOOTER_TEXTS]);
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Your account", ...sections.map((s) => s.text), "Back to Home", ...FOOTER_TEXTS]);
     expect(stops[0]?.href).toBe("#main");
     expect(stops.at(-3)?.href).toBe("/");
-    expect(stops.slice(2, -3).map((s) => s.href)).toEqual(sections.map((s) => `#${s.id}`));
+    expect(stops.slice(3, -3).map((s) => s.href)).toEqual(sections.map((s) => `#${s.id}`));
   });
 
   it("HP6: the page's own words are British English and its own: nothing roles.ts says is written again in server/ or tree-govuk/", () => {

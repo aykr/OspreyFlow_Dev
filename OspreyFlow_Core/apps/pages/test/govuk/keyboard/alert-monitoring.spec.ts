@@ -26,7 +26,7 @@ test.beforeEach(async ({ context }) => {
 /** The page's own stops, in its own order: the skip link, the layout's sign-out, the periods but the one shown (12), the way back. */
 const TAB_ORDER = [
   "a: Skip to main content",
-  "button: Sign out",
+  "button: Sign out", "a: Your account",
   "a: Last 4 weeks",
   "a: Last 26 weeks",
   "a: Last 52 weeks",

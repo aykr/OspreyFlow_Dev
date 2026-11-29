@@ -821,6 +821,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(stops).toEqual([
       "#main Skip to main content",
       "button Sign out",
+      "/account Your account",
       `/reports?case=${CASE}&weeks=4 Last 4 weeks`,
       `/reports?case=${CASE}&weeks=26 Last 26 weeks`,
       `/reports?case=${CASE}&weeks=52 Last 52 weeks`,

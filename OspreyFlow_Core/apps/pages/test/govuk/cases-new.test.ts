@@ -416,6 +416,7 @@ const onePostProblems = (made: string[]): string[] => {
 const FORM_STOPS = [
   "Skip to main content",
   "Sign out",
+  "Your account",
   SAID.caseName,
   SAID.makeNew,
   SAID.datasetName,

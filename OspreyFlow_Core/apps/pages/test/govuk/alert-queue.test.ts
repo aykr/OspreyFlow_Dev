@@ -679,9 +679,9 @@ describe("the alert queue page (the govuk tree)", () => {
       expect(page.headers["content-security-policy"], name).not.toMatch(/unsafe-inline/);
     }
     const order = (html: string): string[] => focusable(html).map((s) => `${s.tag}: ${s.text}`);
-    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
-    expect(order(list.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Wing review", "a: Harbour case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
-    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, "/alert-queue", "/", ...FOOTER_HREFS]);
+    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(order(list.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", "a: Wing review", "a: Harbour case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, "/account", "/alert-queue", "/", ...FOOTER_HREFS]);
   });
 
   it("AQ10: the route is in the tree's list and in its table of pages, the govuk tree serves it and the default tree does not", async () => {

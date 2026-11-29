@@ -964,8 +964,8 @@ describe("trends shown together (the govuk tree)", () => {
       const res = await trendsPage(await world(options));
       expect(structureProblems(res.text), JSON.stringify(options)).toEqual([]);
       const stops = focusable(res.text);
-      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Back to Home", ...FOOTER_TEXTS]);
-      expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/", ...FOOTER_HREFS]);
+      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Your account", "Back to Home", ...FOOTER_TEXTS]);
+      expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/account", "/", ...FOOTER_HREFS]);
     }
     const res = await trendsPage(await world());
     expect(headings(mainOf(res.text))).toEqual([
