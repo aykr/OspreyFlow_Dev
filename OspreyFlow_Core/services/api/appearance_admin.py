@@ -53,7 +53,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequenc
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Any, Final, Literal, Protocol
 
 import yaml
 from pydantic import ValidationError
@@ -83,7 +83,7 @@ LOGO_FILES: dict[Literal["png", "svg"], str] = {
     "svg": "appearance-logo.svg",
 }
 #: The logo's one address, on the deployment's own origin (point 5).
-LOGO_ADDRESS = "/v1/appearance/logo"
+LOGO_ADDRESS: Final = "/v1/appearance/logo"
 DEFAULT_SETTINGS_DIR = "/run/osprey/appearance-settings"
 #: How long a change waits for the appearance file's lock, as *Models* waits for its own
 #: (`model_admin.LOCK_WAIT_SECONDS`). A holder keeps it only for a read, a write and a row.
