@@ -105,7 +105,7 @@ describe("Admin › Maps, prefetch areas, the schedule, prefetch and verify (the
       { name: " leading space" },
       { name: "" },
       { provider_id: "local-streets" },
-    ]) {
+    ] as Record<string, string>[]) {
       const w = await world();
       const res = await postAs(w, NEW_AREA, newArea(over));
       expect(res.status, JSON.stringify(over)).toBe(422);

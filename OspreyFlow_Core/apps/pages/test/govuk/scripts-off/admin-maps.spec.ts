@@ -63,7 +63,7 @@ test.describe("Admin › Maps with scripts switched off", () => {
       await page.goto(`${base}/admin?section=maps`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Maps");
       await expect(page.getByRole("table", { name: "Map providers", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Maps", "a: Local streets (local-streets)", "a: Hosted tiles (synthetic) (hosted-synthetic)", "a: OGC service (synthetic) (ogc-synthetic)", "a: Add a provider", "a: Back to Home"]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Maps", "a: Local streets (local-streets)", "a: Hosted tiles (synthetic) (hosted-synthetic)", "a: OGC service (synthetic) (ogc-synthetic)", "a: Add a provider", "a: Verify the providers", "a: Add a prefetch area", "a: Remove the area Depot north", "a: Remove the area Supplier yard", "a: Change the schedule", "a: Fetch every area now", "a: Back to Home"]);
       await page.getByRole("link", { name: "Maps", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps$`));
@@ -101,6 +101,43 @@ test.describe("Admin › Maps with scripts switched off", () => {
       await page.getByRole("button", { name: "Yes, remove the key", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("status")).toContainText("the key is removed");
+    });
+  });
+
+  test("MG32: by keyboard alone an area is added and removed, the schedule changed, every area fetched and the providers verified", async ({ page }) => {
+    await withMaps(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=maps`);
+      await page.getByRole("link", { name: "Add a prefetch area", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      for (const [id, value] of [["#name", "Warehouse east"], ["#west", "0.1"], ["#south", "51.5"], ["#east", "0.15"], ["#north", "51.55"]] as const) {
+        await page.locator(id).focus();
+        await page.keyboard.type(value);
+      }
+      await page.getByRole("button", { name: "Add the area", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("The area Warehouse east is added.");
+      await page.getByRole("link", { name: "Remove the area Warehouse east", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Yes, remove the area", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("The area Warehouse east is removed.");
+      await page.getByRole("link", { name: "Change the schedule", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("radio", { name: "Every week", exact: true }).focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Save the schedule", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("The prefetch schedule is saved.");
+      await page.getByRole("link", { name: "Fetch every area now", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Fetch every area now", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Every area is fetched.");
+      await page.goto(`${base}/admin?section=maps&verify=1`);
+      await page.getByRole("button", { name: "Verify the providers", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Verify passed");
     });
   });
 });

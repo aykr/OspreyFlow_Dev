@@ -138,7 +138,114 @@ export const ADMIN_MAPS_WORDS = {
   notKnown: "The Conduit could not be reached, so it is not known whether the change was made. Read Maps again before trying.",
   backToMaps: "Back to Maps",
   backToProvider: "Back to the provider",
+  // Prefetch areas, the schedule, prefetch, verify and the basemap's build (slice AD3t): React's words where it has them (`Maps.tsx`).
+  addArea: "Add a prefetch area",
+  areaNameLabel: "Area name",
+  areaProviderLabel: "Provider",
+  boxLabels: [
+    { name: "west", label: "West (degrees of longitude)" },
+    { name: "south", label: "South (degrees of latitude)" },
+    { name: "east", label: "East (degrees of longitude)" },
+    { name: "north", label: "North (degrees of latitude)" },
+    { name: "zoom_min", label: "Lowest zoom" },
+    { name: "zoom_max", label: "Highest zoom" },
+  ],
+  addTheArea: "Add the area",
+  areaAdded: (name: string): string => `The area ${name} is added.`,
+  areaWrong:
+    "An area needs a name of letters, digits, spaces, dots, dashes and underscores, beginning with a letter or digit, of at most 80; one of the providers listed; its west below its east (each from -180 to 180) and its south below its north (each from -85.0511 to 85.0511); and zooms from 0 to 22, the lowest not above the highest. Nothing was sent.",
+  removeAreaLabel: (name: string): string => `Remove the area ${name}`,
+  removeAreaTitle: (name: string): string => `Remove the area ${name}?`,
+  removeAreaLede: "Its tiles are no longer fetched ahead of use. The tiles already kept stay until they age out.",
+  removeAreaConfirm: "Yes, remove the area",
+  keepArea: "No, keep the area",
+  areaRemoved: (name: string): string => `The area ${name} is removed.`,
+  areaChanged: (done: "added" | "removed", name: string): string => `The area ${name} is ${done}.`,
+  wholeList: "Every area is sent together: the list as it stands now, with this one change.",
+  changeSchedule: "Change the schedule",
+  saveSchedule: "Save the schedule",
+  scheduleSaved: "The prefetch schedule is saved.",
+  scheduleWrong: "Choose how often every area is fetched. Nothing was sent.",
+  prefetchLink: "Fetch every area now",
+  prefetchLede: "Every area's tiles are fetched now, through the Conduit, and kept. Counts only are shown.",
+  prefetchDone: "Every area is fetched.",
+  prefetchSome: "Some areas did not finish.",
+  runLine: (area: string, fetched: string, kept: string, failed: string | null): string => `${area}: ${fetched} fetched, ${kept} already kept${failed ? `. ${failed}` : ""}`,
+  verifyLink: "Verify the providers",
+  verifyLede: "Each provider's attribution is checked, and a tier-4 service's projection and zooms are asked of it.",
+  verifyPassed: "Verify passed: every provider is attributed and reachable as declared.",
+  verifyFound: "Verify found issues.",
+  /** A check's name in words; a projection's exception text is never shown (as O-A6 (a) keeps a component's failure text back). */
+  checkWords: (check: string): string =>
+    check === "crs" ? "its service's projection or zooms are not ones the map can use; the Conduit's log has the reason" : check === "attribution" ? "its attribution" : `the ${check} check`,
+  buildByCommand:
+    "The local basemap is built on the server, by its own command, since a build runs for a long while and a page cannot follow it. For each region the map can be built for:",
+  buildCommand: (region: string): string => `ospreyflow map build ${region} --unit <unit>`,
 } as const;
+
+/** A prefetch area as `PrefetchArea` holds it: its named fields alone, for the whole-list write (slice AD3t). */
+export interface AreaInput {
+  name: string;
+  provider_id: string;
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+  zoom_min: number;
+  zoom_max: number;
+}
+
+/** The areas the view holds, as the write sends them back, or `undefined` for a body that is not a view. */
+export function areasOf(body: unknown): AreaInput[] | undefined {
+  if (mapsView(body) === undefined) return undefined;
+  return ((body as Record<string, unknown>)["areas"] as Record<string, unknown>[]).map((a) => {
+    const area = a["area"] as Record<string, unknown>;
+    return {
+      name: area["name"] as string,
+      provider_id: area["provider_id"] as string,
+      west: area["west"] as number,
+      south: area["south"] as number,
+      east: area["east"] as number,
+      north: area["north"] as number,
+      zoom_min: area["zoom_min"] as number,
+      zoom_max: area["zoom_max"] as number,
+    };
+  });
+}
+
+/** The providers an area may name: those the Conduit fetches and keeps (React's `fetchable`), by id and label. */
+export function fetchableOf(body: unknown): { id: string; label: string }[] | undefined {
+  if (mapsView(body) === undefined) return undefined;
+  return ((body as Record<string, unknown>)["providers"] as Record<string, unknown>[])
+    .map((r) => r["provider"] as Record<string, unknown>)
+    .filter((p) => (p["proxy"] ?? "none") !== "none" && isObject(p["cache"]))
+    .map((p) => ({ id: p["id"] as string, label: p["label"] as string }));
+}
+
+/** Prefetch's answer: each area's counts in words, and whether every one finished; `undefined` for a body that is not one. */
+export function prefetchRunsView(body: unknown): { lines: string[]; done: boolean } | undefined {
+  if (!Array.isArray(body)) return undefined;
+  const lines: string[] = [];
+  let done = true;
+  for (const r of body) {
+    if (!isObject(r) || !isString(r["area"]) || !isNumber(r["tiles_fetched"]) || !isNumber(r["tiles_already_cached"]) || !optionalString(r["failed"])) return undefined;
+    if (isString(r["failed"])) done = false;
+    lines.push(ADMIN_MAPS_WORDS.runLine(r["area"], formatNumber(r["tiles_fetched"]), formatNumber(r["tiles_already_cached"]), isString(r["failed"]) ? r["failed"] : null));
+  }
+  return { lines, done };
+}
+
+/** Verify's answer: passed or not, and each issue as its provider and the check in words; an attribution's fixed words are shown. */
+export function verifyView(body: unknown): { passed: boolean; lines: string[] } | undefined {
+  if (!isObject(body) || typeof body["passed"] !== "boolean" || !Array.isArray(body["issues"])) return undefined;
+  const lines: string[] = [];
+  for (const i of body["issues"]) {
+    if (!isObject(i) || !isString(i["provider_id"]) || !isString(i["check"]) || !isString(i["detail"])) return undefined;
+    // `scripts/verify_map.py`'s attribution issues are its own fixed words; any other check's detail is an exception's text, kept back.
+    lines.push(`${i["provider_id"]}: ${i["check"] === "attribution" ? i["detail"] : ADMIN_MAPS_WORDS.checkWords(i["check"])}`);
+  }
+  return { passed: body["passed"], lines };
+}
 
 /** One provider, for its own page and its forms (slice AD3s): the row's words, and what the Conduit holds, never anything typed. */
 export interface ProviderView extends ProviderRow {
@@ -229,6 +336,10 @@ export interface MapsView {
   areas: string[][];
   schedule: string;
   nextRun: string | null;
+  /** For the write parts (AD3t): each area's name, the regions the map can be built for, and whether any provider can have an area. */
+  areaNames: string[];
+  regions: string[];
+  fetchable: boolean;
 }
 
 export function mapsView(body: unknown): MapsView | undefined {
@@ -281,6 +392,11 @@ export function mapsView(body: unknown): MapsView | undefined {
     }
     areas.push([area["name"], area["provider_id"], ADMIN_MAPS_WORDS.box(west as number, south as number, east as number, north as number, from as number, to as number, formatNumber(a["tiles"])), last]);
   }
+  const regions = Array.isArray(basemap["regions"]) ? basemap["regions"].filter(isString) : [];
+  const fetchable = (body["providers"] as Record<string, unknown>[]).some((r) => {
+    const p = r["provider"] as Record<string, unknown>;
+    return (p["proxy"] ?? "none") !== "none" && isObject(p["cache"]);
+  });
   const every = body["schedule"]["every_hours"] ?? 0;
   const schedule = MAP_SCHEDULES.find((s) => s.hours === every);
   if (schedule === undefined) return undefined;
@@ -293,6 +409,9 @@ export function mapsView(body: unknown): MapsView | undefined {
     areas,
     schedule: schedule.label,
     nextRun: isString(body["next_run_at"]) ? ADMIN_MAPS_WORDS.nextRun(utcStampOf(body["next_run_at"])) : null,
+    areaNames: areas.map((a) => a[0] as string),
+    regions,
+    fetchable,
   };
 }
 
