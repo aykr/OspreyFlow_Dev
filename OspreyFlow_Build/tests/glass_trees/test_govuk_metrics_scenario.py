@@ -100,7 +100,7 @@ SHARED = CORE / "packages" / "glass-shared" / "src"
 RANKING_TEST = SHARED / "metrics" / "ranking.test.ts"
 SHARED_WORDS = SHARED / "strength" / "words.ts"
 SHARED_INDEX = SHARED / "index.ts"
-REGISTRY = SHARED / "keyboard" / "actionRegistry.ts"
+REGISTRY = CORE / "packages" / "glass-shared" / "src" / "keyboard" / "actionRegistry.ts"
 OLD_WORDS = CORE / "apps" / "workspace" / "src" / "strength" / "words.ts"
 WORDS_IMPORTERS = [
     CORE / "apps" / "workspace" / "src" / part
