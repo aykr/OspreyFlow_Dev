@@ -103,8 +103,15 @@ function pageData(): PageData | undefined {
 }
 
 /** A token's value from the page's own stylesheet (`packages/design/tokens.css`, bundled into `pages.css`). */
+const tokens = new Map<string, string>();
 function tokenValue(token: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(`--${token}`).trim();
+  // Read once a token: a view of thousands of places asks for the same few, and each read asks the browser for the page's style.
+  let value = tokens.get(token);
+  if (value === undefined) {
+    value = getComputedStyle(document.documentElement).getPropertyValue(`--${token}`).trim();
+    tokens.set(token, value);
+  }
+  return value;
 }
 
 /** Whether this browser can draw with WebGL 2, which MapLibre 6 and Sigma 4 both need. */
@@ -225,8 +232,11 @@ function offsetOf(drawn: Drawn): number {
   return offset;
 }
 
-/** Everything else the module reports of what it drew, measured inside a Sigma frame (and the offset again, when `offset` is set). */
-function measure(drawn: Drawn, container: HTMLElement, offset: boolean): void {
+/**
+ * Everything else the module reports of what it drew: the offset again when `offset` is set, and the pixel Sigma painted at the first
+ * place when `paint` is (read only inside a Sigma frame, where the canvas still holds what it drew).
+ */
+function measure(drawn: Drawn, container: HTMLElement, offset: boolean, paint: boolean): void {
   const { renderer, graph, map } = drawn;
   const { width, height } = renderer.getDimensions();
   const stage = [...container.querySelectorAll<HTMLCanvasElement>(":scope > canvas")];
@@ -237,7 +247,7 @@ function measure(drawn: Drawn, container: HTMLElement, offset: boolean): void {
     const mapAt = map.project([attrs["lng"] as number, attrs["lat"] as number]);
     const shown = renderer.getNodeDisplayData(node)?.visibility !== "hidden" && sigmaAt.x >= 0 && sigmaAt.y >= 0 && sigmaAt.x <= width && sigmaAt.y <= height;
     if (shown) inside += 1;
-    if (shown && painted === undefined) {
+    if (paint && shown && painted === undefined) {
       for (const canvas of stage) {
         painted = pixelAt(canvas, mapAt.x, mapAt.y);
         if (painted !== undefined) break;
@@ -331,11 +341,12 @@ function draw(region: HTMLElement, container: HTMLElement, status: HTMLElement, 
     if (mapIdle && sigmaDrawn) container.setAttribute(GRAPH_ATTRIBUTE, READY_VALUE);
   };
   map.once("load", () => {
-    // Every later frame is measured again, so a test reads the size and offset after a zoom from the frames themselves. Registered
-    // here, after the layer's own `load` handler has added its sync to Sigma's `afterRender`, so the map has followed each frame
-    // before it is measured (registered earlier, the map lags a frame behind every move: measured, 8.65 px mid-zoom, MP78).
-    renderer.on("afterRender", () => {
-      if (sigmaDrawn) measure(drawn, container, true);
+    // Each later move is measured again once the map has followed it and gone idle, so a test reads the size and the offset after
+    // a zoom (MP78). Not on every Sigma frame: measured that way, a view of 2,000 places took 1.3 s from an arrow to the map's first
+    // move, and a frame measured before the layer's sync lags the map by a frame (8.65 px mid-zoom).
+    map.on("idle", () => {
+      // The map can go idle between two frames of Sigma's camera animation, a frame behind it: measured only once the camera stops.
+      if (sigmaDrawn && !renderer.getCamera().isAnimating()) measure(drawn, container, true, false);
     });
     placeCamera(drawn, data, archive);
     // The map is idle only once it has followed Sigma: after Sigma's first frame since `load` (the layer syncs the map inside it), and
@@ -354,7 +365,7 @@ function draw(region: HTMLElement, container: HTMLElement, status: HTMLElement, 
     record(container, map);
     container.setAttribute("data-graph-offset", offsetOf(drawn).toFixed(2));
     renderer.once("afterRender", () => {
-      measure(drawn, container, false);
+      measure(drawn, container, false, true);
       sigmaDrawn = true;
       container.setAttribute("data-sigma-drawn", "true");
       say(status, shows(data, data.places.length), false);
