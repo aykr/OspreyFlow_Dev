@@ -597,10 +597,10 @@ describe("the People list (the govuk tree)", () => {
     expect(scriptsOffProblems(res.text)).toEqual([]);
     expect(res.headers["content-security-policy"]).not.toMatch(/unsafe-inline|unsafe-eval/);
     const stops = focusable(res.text);
-    // The Admin side navigation's link comes after the sign-out (slice AD3c, scenario AX14).
+    // The Admin side navigation's links come after the sign-out (slice AD3c, scenario AX14): People, then Roles (slice AD3f1).
     // Each person's name is a link to their page since slice AD3e1, in the table's order.
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "Invite a person", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home"]);
-    expect(stops.map((s) => s.href)).toEqual(["#main", undefined, PATH, "/admin?section=people&amp;invite=1", ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/"]);
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "Roles", "Invite a person", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home"]);
+    expect(stops.map((s) => s.href)).toEqual(["#main", undefined, PATH, "/admin?section=roles", "/admin?section=people&amp;invite=1", ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/"]);
     // The same for an empty list and for a failure: no control, in the main landmark, in either.
     for (const options of [{ people: [] }, { people_answer: { status: 503, body: {} } }] as WorldOptions[]) {
       const other = await people(await world(options));

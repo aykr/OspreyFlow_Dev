@@ -209,7 +209,7 @@ describe("the Admin index (the govuk tree)", () => {
     const res = await getAs(w, INDEX);
     expect(res.status).toBe(200);
     const nav = navOf(res.text);
-    expect(nav?.groups).toEqual([{ heading: "People", items: [{ label: "People and roles", href: PEOPLE, current: false }] }]);
+    expect(nav?.groups).toEqual([{ heading: "People", items: [{ label: "People and roles", href: PEOPLE, current: false }, { label: "Roles", href: "/admin?section=roles", current: false }] }]);
     expect(nav?.groups).toEqual(expectedNav([MANAGE_PEOPLE], BUILT));
     expect(calls(w.conduit)).toEqual(["GET /v1/me/rights"]);
     // Planted: every section listed whatever the rights. The same comparison finds it.
@@ -356,11 +356,12 @@ describe("People inside the side navigation", () => {
     const backwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], "people", [...SECTIONS].reverse());
     expect(backwards).toEqual(forwards);
     // Planted: the order taken from the file's lines (a section appended out of order lands last) is caught by the same comparison.
-    const appended = [...SECTIONS, { ...(SECTIONS[0] as (typeof SECTIONS)[number]), id: "roles", label: "Roles", order: 2 }];
+    // (Since slice AD3f1 Roles is a real section at place 2, so the plant is a section at place 3.)
+    const appended = [...SECTIONS, { ...(SECTIONS[0] as (typeof SECTIONS)[number]), id: "later", label: "Later", order: 3 }];
     const inLineOrder = appended.map((s) => s.id);
     const drawn = navGroups([MANAGE_PEOPLE], undefined, [...appended].reverse()).flatMap((g) => g.items.map((i) => i.label));
-    expect(drawn).toEqual(["People and roles", "Roles"]);
-    expect(inLineOrder.reverse()).not.toEqual(["people", "roles"]);
+    expect(drawn).toEqual(["People and roles", "Roles", "Later"]);
+    expect(inLineOrder.reverse()).not.toEqual(["people", "roles", "later"]);
   });
 
   it("AX13: one heading of the first level, no skipped level, no script, handler or inline style, links only", async () => {
@@ -383,9 +384,9 @@ describe("People inside the side navigation", () => {
   it("AX14: the stops are the skip link, the sign-out, each side-navigation link in order, then the section's own", async () => {
     const w = await world({ rights: [MANAGE_PEOPLE] });
     const index = await getAs(w, INDEX);
-    expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", undefined, PEOPLE, "/"]);
+    expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", undefined, PEOPLE, "/admin?section=roles", "/"]);
     const people = await getAs(w, PEOPLE);
-    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home"]);
+    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "Roles", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home"]);
   });
 });
 

@@ -228,9 +228,9 @@ describe("Admin › Roles (the govuk tree)", () => {
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Versions of Northern desk");
     const rows = [...mainOf(res.text).matchAll(/<tr><th scope="row">([\s\S]*?)<\/tr>/g)].map((m) => textOf(m[1] as string));
     expect(rows).toEqual([
-      "v1 North desk Create case 2026-11-01 09:00 UTC",
-      "v2 Northern desk Create case, Run pipelines 2026-11-10 09:00 UTC",
-      "v3 Northern desk Create case, Read reports 2026-11-20 09:00 UTC",
+      "v1 North desk Create case 1 Nov 2026 09:00 UTC",
+      "v2 Northern desk Create case, Run pipelines 10 Nov 2026 09:00 UTC",
+      "v3 Northern desk Create case, Read reports 20 Nov 2026 09:00 UTC",
     ]);
     expect(res.text).not.toContain(CHANGED_BY);
     expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/roles/role-north/versions", "/v1/me/rights"]);
@@ -238,12 +238,14 @@ describe("Admin › Roles (the govuk tree)", () => {
 
   it("AR10: access control: a write by a reader without the right is the 404 page, and nothing is written", async () => {
     const w = await world({ rights: ["administer_system"] });
-    for (const fields of [{ action: "save", name: "Southern desk", rights: ["read_reports"] }, { action: "save", role: "role-north", name: "Northern desk", rights: ["read_reports"] }]) {
+    const tries: Record<string, string | string[]>[] = [{ action: "save", name: "Southern desk", rights: ["read_reports"] }, { action: "save", role: "role-north", name: "Northern desk", rights: ["read_reports"] }];
+    for (const fields of tries) {
       expect(await isNotFound(w, await post(w, fields))).toBe(true);
     }
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();
-    for (const fields of [{ action: "save", role: "role-nowhere", name: "X", rights: ["read_reports"] }, { action: "delete", role: "role-north" }]) {
+    const odd: Record<string, string | string[]>[] = [{ action: "save", role: "role-nowhere", name: "X", rights: ["read_reports"] }, { action: "delete", role: "role-north" }];
+    for (const fields of odd) {
       expect(await isNotFound(holder, await post(holder, fields))).toBe(true);
     }
     expect(writes(holder.conduit)).toEqual([]);
