@@ -123,7 +123,7 @@ const sheetHref = (caseId: string, grant: string): string => `${PATH}?${new URLS
 const oneHref = (caseId: string, id: string, extra: Record<string, string> = {}): string =>
   `${PATH}?${new URLSearchParams({ case: caseId, promotion: id, ...extra }).toString()}`;
 const plainId = (value: string | undefined): string | null =>
-  value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) ? value : null;
+  value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
 
 async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Reply | undefined> {
   try {

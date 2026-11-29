@@ -41,7 +41,7 @@ interface View {
 const pageHref = (caseId: string, pipeline?: string): string =>
   `${PATH}?${new URLSearchParams(pipeline === undefined ? { case: caseId } : { case: caseId, pipeline }).toString()}`;
 const plainId = (value: string | undefined): string | null =>
-  value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) ? value : null;
+  value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
 
 function bare(frame: Frame, kind: View["kind"], problem: string | null = null): View {
   return { kind, problem, links: [], pipelineId: null, label: "", why: null, report: null, back: pageHref(frame.caseId ?? ""), action: PATH };

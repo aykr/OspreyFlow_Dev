@@ -100,7 +100,7 @@ interface View {
 }
 
 const plainId = (value: string | undefined): string | null =>
-  value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) ? value : null;
+  value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
 const pageHref = (caseId: string, recipeId?: string): string =>
   `${PATH}?${new URLSearchParams(recipeId === undefined ? { case: caseId } : { case: caseId, pipeline: recipeId }).toString()}`;
 

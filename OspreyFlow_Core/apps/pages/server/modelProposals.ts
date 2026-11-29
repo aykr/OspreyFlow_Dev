@@ -202,7 +202,7 @@ async function show(
 const asDecision = (value: string | undefined): Decision | null => (value === "accept" || value === "decline" ? value : null);
 const asBasis = (value: string | undefined): Basis | "" => (value === "direct" || value === "probabilistic" ? value : "");
 const plainId = (value: string | undefined): string | null =>
-  value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) ? value : null;
+  value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
 
 async function proposalsGet(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, {

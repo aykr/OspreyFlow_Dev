@@ -231,6 +231,14 @@ describe("Connect on the GOV.UK tree (Scenario CN)", () => {
     expect(other.text).not.toContain("Other unit");
     const odd = await w.get(`${PAGE}&pipeline=../x`);
     expect([odd.status, placeOf(odd.text)]).toEqual([404, placeOf(unknown.text)]);
+    // Catch-up, 29 November 2026 (kind 2): an id of dots alone passed the id check, and `v1()` leaves dots as they are, so
+    // `…/ingest/recipes/..` was asked, which a URL resolves to `…/ingest/`, a path outside the pipeline's own. It is an unknown id.
+    for (const dots of ["..", "."]) {
+      const before = w.conduit.calls.length;
+      const res = await w.get(`${PAGE}&pipeline=${dots}`);
+      expect([res.status, placeOf(res.text)], dots).toEqual([404, placeOf(unknown.text)]);
+      expect(w.conduit.calls.slice(before).filter((c) => /\/recipes\/\.{1,2}(\/|$)/.test(c.path) || /\/ingest\/?$/.test(c.path)), dots).toEqual([]);
+    }
     // A case not theirs: the listing's gate refuses, and no file of it is named.
     const notTheirs = await make({ cases: [caseRow({ id: "case-other" })] });
     const res = await notTheirs.get(PAGE);

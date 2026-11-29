@@ -31,7 +31,7 @@ const OWN_NEEDS = ["add_ingest_files", "edit_pipelines"] as const;
 const MAX_ID_CHARS = 200;
 
 export const plainListId = (value: string | undefined): string | null =>
-  value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) ? value : null;
+  value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
 
 interface ManageView {
   kind: "refused" | "unreadable" | "stopped" | "import" | "schedule" | "own";
