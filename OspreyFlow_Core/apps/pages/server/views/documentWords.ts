@@ -222,3 +222,149 @@ export function documentView(caseId: string, documentId: string, body: unknown):
     caseHref: caseHref(caseId),
   };
 }
+
+// ------------------------------------------------------------------------------------------------ adding a file (slice GG3e)
+
+/**
+ * Adding a file to the case (slice GG3e; Scenario DR, rows DR21 to DR36; the owner's word of 29 November 2026: every proposal (a)).
+ * One file a post, with its marking and its legal basis, no holder. The markings offered are the scheme's at or below the reader's own
+ * clearance, in the scheme's order, none chosen; `handling_code` is not offered (the route's default, as the React form). The legal basis
+ * is required and free text, with no limit of the page's own. Each refusal of the route is said here in plain words, above the form,
+ * with the marking and the legal basis kept; where the route's own words are for a person (a name refused, a file too large), they are
+ * said as sent.
+ */
+export const ADD_WORDS = {
+  title: "Add a file to the case",
+  /** Before the title when the form is drawn again with a problem (GOV.UK's pattern). */
+  errorPrefix: "Error:",
+  /** The case page's link to the form. */
+  link: "Add a file",
+  intro: "Add one file at a time. It is kept as a document of the case, which you can then read.",
+  markingLegend: "Its marking",
+  markingHint: "The markings you may read yourself.",
+  legalLabel: "Legal basis",
+  legalHint: "The power or consent the file is held under",
+  fileLabel: "The file",
+  fileHint: "An image, a film or a .txt file.",
+  send: "Add the file",
+  added: "The file was added to the case.",
+  problemTitle: "There is a problem",
+  needMarking: "Choose the file's marking",
+  needLegal: "Say the power or consent the file is held under",
+  needFile: "Choose a file",
+  kind: "Add an image, a film or a .txt file",
+  marking: "You may not use that marking: choose one at or below your own clearance.",
+  ceiling: "That marking is above the highest marking this deployment holds.",
+  composite: "This case reads a combined dataset: files are not added to it.",
+  drawn: "This case reads a drawn dataset: files are not added to it.",
+  limit:
+    "The case's working set is full, so the file was not added. Save what you need as a case view, narrow what is in it with a filter, or move the work to a batch, then try again.",
+  notWritable: "The file could not be kept. Try again later.",
+  nothingAdded: "The file could not be added just now. Nothing was added. Try again in a few minutes.",
+  noMarkings: "None of this deployment's markings is one you may use, so no file can be added here.",
+  stalled: "The file stopped arriving, so nothing was added. Go back and send it again.",
+  unreadable: "The form could not be drawn just now. Nothing has changed. Try again in a few minutes.",
+} as const;
+
+/** The right the route asks for (`Right.EXTRACT_FILES`) and the levels that may add a file (the route's Editor gate). */
+export const ADD_RIGHT = "extract_files";
+const ADDING_LEVELS = ["editor", "author"];
+
+/** The address of the form, for a case. */
+export const addHref = (caseId: string): string => `/cases/document?case=${encodeURIComponent(caseId)}&add=1`;
+/** Where the form is posted. */
+export const addAction = (caseId: string): string => `/cases/document?case=${encodeURIComponent(caseId)}`;
+
+/** Whether `GET /v1/me/rights` holds the right to add a file; `undefined` when the body is not the route's. */
+export function mayAddFiles(body: unknown): boolean | undefined {
+  if (!isObject(body) || !Array.isArray(body["rights"]) || !(body["rights"] as unknown[]).every(isText)) return undefined;
+  return (body["rights"] as string[]).includes(ADD_RIGHT);
+}
+
+/** Whether the reader's level on the case, in `GET /v1/investigations`'s list, may add a file; `undefined` when the body is not a list of
+ * rows each with an id and a level. A case not in the list is one the reader holds no level on. */
+export function levelAdds(body: unknown, caseId: string): boolean | undefined {
+  if (!Array.isArray(body)) return undefined;
+  let adds = false;
+  for (const row of body as unknown[]) {
+    if (!isObject(row) || !isText(row["id"]) || !isText(row["level"])) return undefined;
+    if (row["id"] === caseId) adds = ADDING_LEVELS.includes(row["level"]);
+  }
+  return adds;
+}
+
+/** The markings offered: the scheme's (`GET /v1/handling-scheme`'s `classification`, lowest first) up to and with the reader's own
+ * clearance (`GET /v1/me`'s `clearance`), in the scheme's order. None when the clearance is not one the scheme knows (default-deny, as the
+ * scheme's own `clears`). `undefined` when either body is not the route's. */
+export function markingsOffered(scheme: unknown, me: unknown): string[] | undefined {
+  if (!isObject(scheme) || !Array.isArray(scheme["classification"]) || !(scheme["classification"] as unknown[]).every(isText)) return undefined;
+  if (!isObject(me) || !isText(me["clearance"])) return undefined;
+  const order = scheme["classification"] as string[];
+  const at = order.indexOf(me["clearance"]);
+  const offered: string[] = [];
+  for (let i = 0; i <= at; i += 1) offered.push(order[i] as string);
+  return offered;
+}
+
+export interface AddProblem {
+  text: string;
+  href: string;
+}
+
+export interface AddFormView {
+  kind: "add";
+  action: string;
+  markings: { value: string; id: string; checked: boolean }[];
+  legal: string;
+  problems: AddProblem[];
+  caseHref: string;
+}
+
+/** The form's view: the markings offered (the one kept checked, if any), the legal basis kept, the problems above it. */
+export function addFormView(caseId: string, offered: readonly string[], kept: { classification?: string; legal?: string }, problems: AddProblem[]): AddFormView {
+  return {
+    kind: "add",
+    action: addAction(caseId),
+    markings: offered.map((value, i) => ({ value, id: `marking-${i + 1}`, checked: value === kept.classification })),
+    legal: kept.legal ?? "",
+    problems,
+    caseHref: caseHref(caseId),
+  };
+}
+
+/** The problems with the form's own fields, before anything is sent: each linked to its field. */
+export function fieldProblems(fields: URLSearchParams, filename: string): AddProblem[] {
+  const problems: AddProblem[] = [];
+  if ((fields.get("classification") ?? "") === "") problems.push({ text: ADD_WORDS.needMarking, href: "#marking-1" });
+  if ((fields.get("legal_basis") ?? "").trim() === "") problems.push({ text: ADD_WORDS.needLegal, href: "#legal-basis" });
+  if (filename === "") problems.push({ text: ADD_WORDS.needFile, href: "#file-to-add" });
+  return problems;
+}
+
+/** The words for a refusal of the route, from its status and body: `undefined` for an answer that is no refusal of the file (a failure,
+ * said as nothing added). The route's own `detail` is said only where it is written for a person and names no marking. */
+export function refusalOf(status: number, body: unknown): AddProblem | undefined {
+  const error = isObject(body) && isText(body["error"]) ? body["error"] : undefined;
+  const detail = isObject(body) && isText(body["detail"]) ? body["detail"] : undefined;
+  const at = (text: string, href = "#file-to-add"): AddProblem => ({ text, href });
+  if (status === 409) {
+    if (error === "composite_read_only") return at(ADD_WORDS.composite);
+    if (error === "drawn_not_loaded") return at(ADD_WORDS.drawn);
+    if (error === "limit_exceeded") return at(ADD_WORDS.limit);
+    return error === undefined && detail !== undefined ? at(detail) : undefined;
+  }
+  if (status === 413) return at(detail ?? ADD_WORDS.nothingAdded);
+  if (status === 400) return detail === undefined ? undefined : at(detail);
+  if (status === 415) return at(ADD_WORDS.kind);
+  if (status === 422 && error === "above_the_deployments_highest_marking") return at(ADD_WORDS.ceiling, "#marking-1");
+  // The service's two refusals share a code: a kind it cannot show ("… is not a kind of file the reader can show …"), or a marking the
+  // uploader could not read themselves (`services/api/document_content.py`).
+  if (status === 422 && error === "upload_refused") return detail?.includes("is not a kind of file the reader can show") ? at(ADD_WORDS.kind) : at(ADD_WORDS.marking, "#marking-1");
+  if (status === 503) return at(ADD_WORDS.notWritable);
+  return undefined;
+}
+
+/** The new document's id from `DocumentUploadResult`, read strictly; `undefined` when the body is not one. */
+export function addedId(body: unknown): string | undefined {
+  return isObject(body) && isText(body["document_id"]) && body["document_id"] !== "" && isObject(body["delta"]) ? body["document_id"] : undefined;
+}
