@@ -1,0 +1,4138 @@
+{
+ "case_id": "c-northgate",
+ "case_name": "Northgate deliveries",
+ "unit": "northgate-unit",
+ "readers": {
+  "analyst": {
+   "id": "acct-analyst",
+   "unit": "northgate-unit",
+   "clearance": "OFFICIAL",
+   "roles": [
+    "analyst"
+   ],
+   "level": "editor"
+  },
+  "cleared": {
+   "id": "acct-cleared",
+   "unit": "northgate-unit",
+   "clearance": "SECRET",
+   "roles": [
+    "analyst"
+   ],
+   "level": "editor"
+  },
+  "viewer": {
+   "id": "acct-viewer",
+   "unit": "northgate-unit",
+   "clearance": "OFFICIAL",
+   "roles": [
+    "analyst"
+   ],
+   "level": "viewer"
+  },
+  "no-right": {
+   "id": "acct-no-right",
+   "unit": "northgate-unit",
+   "clearance": "OFFICIAL",
+   "roles": [
+    "reports_viewer"
+   ],
+   "level": "editor"
+  },
+  "unshared": {
+   "id": "acct-unshared",
+   "unit": "northgate-unit",
+   "clearance": "OFFICIAL",
+   "roles": [
+    "analyst"
+   ],
+   "level": null
+  },
+  "elsewhere": {
+   "id": "acct-elsewhere",
+   "unit": "harbour-unit",
+   "clearance": "OFFICIAL",
+   "roles": [
+    "analyst"
+   ],
+   "level": "editor"
+  }
+ },
+ "ontology": {
+  "version": 1,
+  "entity_types": [
+   {
+    "name": "Endpoint",
+    "pole_class": "object",
+    "channel": "comms",
+    "shape": "circle",
+    "properties": [
+     {
+      "name": "name",
+      "type": "string",
+      "indexed": true
+     },
+     {
+      "name": "e164",
+      "type": "string",
+      "indexed": true,
+      "sensitivity": "high"
+     },
+     {
+      "name": "notes",
+      "type": "string",
+      "indexed": false
+     }
+    ]
+   },
+   {
+    "name": "Person",
+    "pole_class": "person",
+    "channel": "people",
+    "shape": "circle",
+    "properties": [
+     {
+      "name": "family_name",
+      "type": "string",
+      "indexed": true
+     },
+     {
+      "name": "given_names",
+      "type": "string",
+      "indexed": true
+     }
+    ]
+   },
+   {
+    "name": "Order",
+    "pole_class": "event",
+    "channel": "events",
+    "shape": "square",
+    "properties": [
+     {
+      "name": "name",
+      "type": "string",
+      "indexed": true
+     },
+     {
+      "name": "status",
+      "type": "enum",
+      "indexed": true,
+      "values": [
+       "open",
+       "closed"
+      ]
+     },
+     {
+      "name": "value",
+      "type": "integer",
+      "indexed": true
+     }
+    ]
+   }
+  ],
+  "edge_types": [
+   {
+    "name": "COMMUNICATED_WITH",
+    "from": [
+     "Endpoint"
+    ],
+    "to": [
+     "Endpoint"
+    ],
+    "label": "Communicated with"
+   },
+   {
+    "name": "PLACED",
+    "from": [
+     "Person"
+    ],
+    "to": [
+     "Order"
+    ],
+    "label": "Placed"
+   }
+  ]
+ },
+ "nodes": [
+  {
+   "id": "n-desk-a",
+   "type": "Endpoint",
+   "classification": "OFFICIAL",
+   "properties": {
+    "name": "Northgate depot desk",
+    "e164": "+440000000001"
+   }
+  },
+  {
+   "id": "n-desk-b",
+   "type": "Endpoint",
+   "classification": "OFFICIAL",
+   "properties": {
+    "name": "Harbour supplies desk"
+   }
+  },
+  {
+   "id": "n-dock",
+   "type": "Endpoint",
+   "classification": "OFFICIAL",
+   "properties": {
+    "name": "Dock office line"
+   }
+  },
+  {
+   "id": "n-haulage",
+   "type": "Endpoint",
+   "classification": "OFFICIAL",
+   "properties": {
+    "name": "Haulage dispatch"
+   }
+  },
+  {
+   "id": "n-pallet",
+   "type": "Endpoint",
+   "classification": "OFFICIAL",
+   "properties": {
+    "name": "Pallet yard phone"
+   }
+  },
+  {
+   "id": "n-bonded",
+   "type": "Endpoint",
+   "classification": "SECRET",
+   "properties": {
+    "name": "Bonded store line"
+   }
+  },
+  {
+   "id": "n-canteen",
+   "type": "Endpoint",
+   "classification": "OFFICIAL",
+   "properties": {
+    "name": "Canteen line"
+   }
+  },
+  {
+   "id": "n-buyer",
+   "type": "Person",
+   "classification": "OFFICIAL",
+   "properties": {
+    "family_name": "Reed",
+    "given_names": "Dana"
+   }
+  }
+ ],
+ "links": [
+  {
+   "id": "l-a-dock",
+   "type": "COMMUNICATED_WITH",
+   "source": "n-desk-a",
+   "target": "n-dock",
+   "classification": "OFFICIAL"
+  },
+  {
+   "id": "l-a-haulage",
+   "type": "COMMUNICATED_WITH",
+   "source": "n-desk-a",
+   "target": "n-haulage",
+   "classification": "OFFICIAL"
+  },
+  {
+   "id": "l-a-pallet",
+   "type": "COMMUNICATED_WITH",
+   "source": "n-desk-a",
+   "target": "n-pallet",
+   "classification": "OFFICIAL"
+  },
+  {
+   "id": "l-a-bonded",
+   "type": "COMMUNICATED_WITH",
+   "source": "n-desk-a",
+   "target": "n-bonded",
+   "classification": "OFFICIAL"
+  },
+  {
+   "id": "l-a-canteen",
+   "type": "COMMUNICATED_WITH",
+   "source": "n-desk-a",
+   "target": "n-canteen",
+   "classification": "OFFICIAL"
+  },
+  {
+   "id": "l-b-dock",
+   "type": "COMMUNICATED_WITH",
+   "source": "n-desk-b",
+   "target": "n-dock",
+   "classification": "OFFICIAL"
+  },
+  {
+   "id": "l-b-haulage",
+   "type": "COMMUNICATED_WITH",
+   "source": "n-desk-b",
+   "target": "n-haulage",
+   "classification": "OFFICIAL"
+  },
+  {
+   "id": "l-b-pallet",
+   "type": "COMMUNICATED_WITH",
+   "source": "n-desk-b",
+   "target": "n-pallet",
+   "classification": "OFFICIAL"
+  },
+  {
+   "id": "l-b-bonded",
+   "type": "COMMUNICATED_WITH",
+   "source": "n-desk-b",
+   "target": "n-bonded",
+   "classification": "OFFICIAL"
+  },
+  {
+   "id": "l-buyer-first",
+   "type": "PLACED",
+   "source": "n-buyer",
+   "target": "n-order-00001",
+   "classification": "OFFICIAL"
+  }
+ ],
+ "sprawl": {
+  "type": "Order",
+  "count": 10000,
+  "open": 1200
+ },
+ "patterns": {
+  "b19": {
+   "nodes": [
+    {
+     "var": "a",
+     "entity_type": "Endpoint",
+     "node_id": "n-desk-a"
+    },
+    {
+     "var": "b",
+     "entity_type": "Endpoint",
+     "node_id": "n-desk-b"
+    },
+    {
+     "var": "c",
+     "entity_type": "Endpoint",
+     "node_id": null
+    }
+   ],
+   "edges": [
+    {
+     "edge_type": "COMMUNICATED_WITH",
+     "from_var": "a",
+     "to_var": "c"
+    },
+    {
+     "edge_type": "COMMUNICATED_WITH",
+     "from_var": "b",
+     "to_var": "c"
+    }
+   ],
+   "limit": 1000
+  },
+  "pin-a": {
+   "nodes": [
+    {
+     "var": "a",
+     "entity_type": "Endpoint",
+     "node_id": "n-desk-a"
+    }
+   ],
+   "edges": [],
+   "limit": 1000
+  },
+  "pin-b": {
+   "nodes": [
+    {
+     "var": "b",
+     "entity_type": "Endpoint",
+     "node_id": "n-desk-b"
+    }
+   ],
+   "edges": [],
+   "limit": 1000
+  },
+  "orders": {
+   "nodes": [
+    {
+     "var": "a",
+     "entity_type": "Order",
+     "node_id": null
+    }
+   ],
+   "edges": [],
+   "limit": 1000
+  },
+  "open-orders": {
+   "nodes": [
+    {
+     "var": "a",
+     "entity_type": "Order",
+     "node_id": null,
+     "where": {
+      "status": "open"
+     }
+    }
+   ],
+   "edges": [],
+   "limit": 1000
+  },
+  "person-orders": {
+   "nodes": [
+    {
+     "var": "a",
+     "entity_type": "Person",
+     "node_id": null
+    },
+    {
+     "var": "b",
+     "entity_type": "Order",
+     "node_id": null
+    }
+   ],
+   "edges": [
+    {
+     "edge_type": "PLACED",
+     "from_var": "a",
+     "to_var": "b"
+    }
+   ],
+   "limit": 1000
+  },
+  "sensitive": {
+   "nodes": [
+    {
+     "var": "a",
+     "entity_type": "Endpoint",
+     "node_id": null,
+     "where": {
+      "e164": "+440000000001"
+     }
+    }
+   ],
+   "edges": [],
+   "limit": 1000
+  },
+  "not-indexed": {
+   "nodes": [
+    {
+     "var": "a",
+     "entity_type": "Endpoint",
+     "node_id": null,
+     "where": {
+      "notes": "night calls"
+     }
+    }
+   ],
+   "edges": [],
+   "limit": 1000
+  },
+  "four-conditions": {
+   "nodes": [
+    {
+     "var": "a",
+     "entity_type": "Order",
+     "node_id": null,
+     "where": {
+      "name": "Order 00001",
+      "status": "open",
+      "value": "10",
+      "colour": "red"
+     }
+    }
+   ],
+   "edges": [],
+   "limit": 1000
+  },
+  "unpinned-root": {
+   "nodes": [
+    {
+     "var": "a",
+     "entity_type": "Endpoint",
+     "node_id": null
+    },
+    {
+     "var": "b",
+     "entity_type": "Endpoint",
+     "node_id": null
+    }
+   ],
+   "edges": [],
+   "limit": 1000
+  }
+ },
+ "saved": [
+  {
+   "id": "sp-common-1",
+   "pattern_id": "pat-common",
+   "version": 1,
+   "name": "Common contacts",
+   "owner": "analyst",
+   "created_at": "2026-11-20T09:00:00Z",
+   "definition": "b19"
+  },
+  {
+   "id": "sp-bonded-1",
+   "pattern_id": "pat-bonded",
+   "version": 1,
+   "name": "Bonded watch",
+   "owner": "cleared",
+   "created_at": "2026-11-21T09:00:00Z",
+   "definition": "pin-a"
+  }
+ ],
+ "asked": {
+  "preview": [
+   [
+    "analyst",
+    "b19"
+   ],
+   [
+    "cleared",
+    "b19"
+   ],
+   [
+    "viewer",
+    "b19"
+   ],
+   [
+    "analyst",
+    "orders"
+   ],
+   [
+    "analyst",
+    "open-orders"
+   ],
+   [
+    "analyst",
+    "person-orders"
+   ]
+  ],
+  "run": [
+   [
+    "analyst",
+    "b19"
+   ],
+   [
+    "cleared",
+    "b19"
+   ],
+   [
+    "viewer",
+    "b19"
+   ],
+   [
+    "analyst",
+    "pin-a"
+   ],
+   [
+    "analyst",
+    "pin-b"
+   ],
+   [
+    "cleared",
+    "pin-a"
+   ],
+   [
+    "cleared",
+    "pin-b"
+   ],
+   [
+    "viewer",
+    "pin-a"
+   ],
+   [
+    "viewer",
+    "pin-b"
+   ],
+   [
+    "analyst",
+    "open-orders"
+   ],
+   [
+    "analyst",
+    "person-orders"
+   ]
+  ],
+  "search": [
+   [
+    "analyst",
+    "desk"
+   ],
+   [
+    "viewer",
+    "desk"
+   ],
+   [
+    "cleared",
+    "desk"
+   ],
+   [
+    "analyst",
+    "Bonded"
+   ],
+   [
+    "cleared",
+    "Bonded"
+   ],
+   [
+    "analyst",
+    "Northgate depot desk"
+   ],
+   [
+    "analyst",
+    "Harbour supplies desk"
+   ]
+  ],
+  "add": [
+   [
+    "analyst",
+    [
+     "n-desk-a",
+     "n-dock",
+     "n-haulage",
+     "n-pallet"
+    ],
+    []
+   ],
+   [
+    "analyst",
+    [
+     "n-desk-a",
+     "n-dock",
+     "n-haulage",
+     "n-pallet"
+    ],
+    [
+     "n-pallet"
+    ]
+   ],
+   [
+    "cleared",
+    [
+     "n-desk-a",
+     "n-dock",
+     "n-haulage",
+     "n-pallet",
+     "n-bonded"
+    ],
+    []
+   ]
+  ],
+  "save": [
+   [
+    "analyst",
+    "b19"
+   ]
+  ]
+ },
+ "answers": {
+  "case": {
+   "analyst": {
+    "id": "c-northgate",
+    "name": "Northgate deliveries",
+    "created_at": "2026-11-01T09:00:00Z",
+    "created_by": "acct-analyst",
+    "owning_unit": "northgate-unit",
+    "domains": []
+   }
+  },
+  "listing": {
+   "analyst": [
+    {
+     "id": "c-northgate",
+     "name": "Northgate deliveries",
+     "level": "editor",
+     "created_at": "2026-11-01T09:00:00Z",
+     "created_by": "acct-analyst",
+     "domains": [],
+     "tab_hidden": false,
+     "datasets": [],
+     "dataset_ids": []
+    }
+   ],
+   "cleared": [
+    {
+     "id": "c-northgate",
+     "name": "Northgate deliveries",
+     "level": "editor",
+     "created_at": "2026-11-01T09:00:00Z",
+     "created_by": "acct-analyst",
+     "domains": [],
+     "tab_hidden": false,
+     "datasets": [],
+     "dataset_ids": []
+    }
+   ],
+   "viewer": [
+    {
+     "id": "c-northgate",
+     "name": "Northgate deliveries",
+     "level": "viewer",
+     "created_at": "2026-11-01T09:00:00Z",
+     "created_by": "acct-analyst",
+     "domains": [],
+     "tab_hidden": false,
+     "datasets": [],
+     "dataset_ids": []
+    }
+   ],
+   "no-right": [
+    {
+     "id": "c-northgate",
+     "name": "Northgate deliveries",
+     "level": "editor",
+     "created_at": "2026-11-01T09:00:00Z",
+     "created_by": "acct-analyst",
+     "domains": [],
+     "tab_hidden": false,
+     "datasets": [],
+     "dataset_ids": []
+    }
+   ],
+   "unshared": [],
+   "elsewhere": []
+  },
+  "ontology": {
+   "analyst": {
+    "version": 1,
+    "entity_types": [
+     {
+      "name": "Endpoint",
+      "pole_class": "object",
+      "channel": "comms",
+      "shape": "circle",
+      "icon": null,
+      "icon_by_value": null,
+      "identifiers": [],
+      "properties": [
+       {
+        "name": "name",
+        "type": "string",
+        "indexed": true,
+        "required": false,
+        "sensitivity": null,
+        "values": null
+       },
+       {
+        "name": "e164",
+        "type": "string",
+        "indexed": true,
+        "required": false,
+        "sensitivity": "high",
+        "values": null
+       },
+       {
+        "name": "notes",
+        "type": "string",
+        "indexed": false,
+        "required": false,
+        "sensitivity": null,
+        "values": null
+       }
+      ],
+      "resolution": null
+     },
+     {
+      "name": "Person",
+      "pole_class": "person",
+      "channel": "people",
+      "shape": "circle",
+      "icon": null,
+      "icon_by_value": null,
+      "identifiers": [],
+      "properties": [
+       {
+        "name": "family_name",
+        "type": "string",
+        "indexed": true,
+        "required": false,
+        "sensitivity": null,
+        "values": null
+       },
+       {
+        "name": "given_names",
+        "type": "string",
+        "indexed": true,
+        "required": false,
+        "sensitivity": null,
+        "values": null
+       }
+      ],
+      "resolution": null
+     },
+     {
+      "name": "Order",
+      "pole_class": "event",
+      "channel": "events",
+      "shape": "square",
+      "icon": null,
+      "icon_by_value": null,
+      "identifiers": [],
+      "properties": [
+       {
+        "name": "name",
+        "type": "string",
+        "indexed": true,
+        "required": false,
+        "sensitivity": null,
+        "values": null
+       },
+       {
+        "name": "status",
+        "type": "enum",
+        "indexed": true,
+        "required": false,
+        "sensitivity": null,
+        "values": [
+         "open",
+         "closed"
+        ]
+       },
+       {
+        "name": "value",
+        "type": "integer",
+        "indexed": true,
+        "required": false,
+        "sensitivity": null,
+        "values": null
+       }
+      ],
+      "resolution": null
+     }
+    ],
+    "edge_types": [
+     {
+      "name": "COMMUNICATED_WITH",
+      "from": [
+       "Endpoint"
+      ],
+      "to": [
+       "Endpoint"
+      ],
+      "directed": true,
+      "temporal": false,
+      "system": false,
+      "basis": null,
+      "colour": null,
+      "thickness": null,
+      "label": "Communicated with",
+      "aliases": [],
+      "direct_since": null,
+      "analyst_defined": false,
+      "hidden": false,
+      "properties": []
+     },
+     {
+      "name": "PLACED",
+      "from": [
+       "Person"
+      ],
+      "to": [
+       "Order"
+      ],
+      "directed": true,
+      "temporal": false,
+      "system": false,
+      "basis": null,
+      "colour": null,
+      "thickness": null,
+      "label": "Placed",
+      "aliases": [],
+      "direct_since": null,
+      "analyst_defined": false,
+      "hidden": false,
+      "properties": []
+     }
+    ],
+    "storage_aliases": {},
+    "overlay_revision": 0,
+    "packs": {},
+    "type_packs": {}
+   }
+  },
+  "preview": {
+   "analyst|b19": {
+    "estimated_count": 4,
+    "is_floor": false
+   },
+   "cleared|b19": {
+    "estimated_count": 5,
+    "is_floor": false
+   },
+   "viewer|b19": {
+    "estimated_count": 4,
+    "is_floor": false
+   },
+   "analyst|orders": {
+    "estimated_count": 10000,
+    "is_floor": true
+   },
+   "analyst|open-orders": {
+    "estimated_count": 1200,
+    "is_floor": false
+   },
+   "analyst|person-orders": {
+    "estimated_count": 2,
+    "is_floor": false
+   }
+  },
+  "run": {
+   "analyst|b19": {
+    "mode": "sync",
+    "subgraph": {
+     "nodes": [
+      {
+       "id": "n-desk-a",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Northgate depot desk",
+        "e164": "+440000000001"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      },
+      {
+       "id": "n-dock",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Dock office line"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      },
+      {
+       "id": "n-haulage",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Haulage dispatch"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      },
+      {
+       "id": "n-pallet",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Pallet yard phone"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      }
+     ],
+     "edges": []
+    },
+    "matched_count": 4,
+    "job_id": null
+   },
+   "cleared|b19": {
+    "mode": "sync",
+    "subgraph": {
+     "nodes": [
+      {
+       "id": "n-desk-a",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Northgate depot desk",
+        "e164": "+440000000001"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      },
+      {
+       "id": "n-dock",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Dock office line"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      },
+      {
+       "id": "n-haulage",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Haulage dispatch"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      },
+      {
+       "id": "n-pallet",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Pallet yard phone"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      },
+      {
+       "id": "n-bonded",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Bonded store line"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "SECRET",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      }
+     ],
+     "edges": []
+    },
+    "matched_count": 5,
+    "job_id": null
+   },
+   "viewer|b19": {
+    "mode": "sync",
+    "subgraph": {
+     "nodes": [
+      {
+       "id": "n-desk-a",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Northgate depot desk",
+        "e164": "+440000000001"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      },
+      {
+       "id": "n-dock",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Dock office line"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      },
+      {
+       "id": "n-haulage",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Haulage dispatch"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      },
+      {
+       "id": "n-pallet",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Pallet yard phone"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      }
+     ],
+     "edges": []
+    },
+    "matched_count": 4,
+    "job_id": null
+   },
+   "analyst|pin-a": {
+    "mode": "sync",
+    "subgraph": {
+     "nodes": [
+      {
+       "id": "n-desk-a",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Northgate depot desk",
+        "e164": "+440000000001"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      }
+     ],
+     "edges": []
+    },
+    "matched_count": 1,
+    "job_id": null
+   },
+   "analyst|pin-b": {
+    "mode": "sync",
+    "subgraph": {
+     "nodes": [
+      {
+       "id": "n-desk-b",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Harbour supplies desk"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      }
+     ],
+     "edges": []
+    },
+    "matched_count": 1,
+    "job_id": null
+   },
+   "cleared|pin-a": {
+    "mode": "sync",
+    "subgraph": {
+     "nodes": [
+      {
+       "id": "n-desk-a",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Northgate depot desk",
+        "e164": "+440000000001"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      }
+     ],
+     "edges": []
+    },
+    "matched_count": 1,
+    "job_id": null
+   },
+   "cleared|pin-b": {
+    "mode": "sync",
+    "subgraph": {
+     "nodes": [
+      {
+       "id": "n-desk-b",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Harbour supplies desk"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      }
+     ],
+     "edges": []
+    },
+    "matched_count": 1,
+    "job_id": null
+   },
+   "viewer|pin-a": {
+    "mode": "sync",
+    "subgraph": {
+     "nodes": [
+      {
+       "id": "n-desk-a",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Northgate depot desk",
+        "e164": "+440000000001"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      }
+     ],
+     "edges": []
+    },
+    "matched_count": 1,
+    "job_id": null
+   },
+   "viewer|pin-b": {
+    "mode": "sync",
+    "subgraph": {
+     "nodes": [
+      {
+       "id": "n-desk-b",
+       "type": "Endpoint",
+       "properties": {
+        "name": "Harbour supplies desk"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      }
+     ],
+     "edges": []
+    },
+    "matched_count": 1,
+    "job_id": null
+   },
+   "analyst|open-orders": {
+    "mode": "job",
+    "subgraph": null,
+    "matched_count": null,
+    "job_id": "job-1"
+   },
+   "analyst|person-orders": {
+    "mode": "sync",
+    "subgraph": {
+     "nodes": [
+      {
+       "id": "n-buyer",
+       "type": "Person",
+       "properties": {
+        "family_name": "Reed",
+        "given_names": "Dana"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      },
+      {
+       "id": "n-order-00001",
+       "type": "Order",
+       "properties": {
+        "name": "Order 00001",
+        "status": "open"
+       },
+       "provenance": {
+        "state": "asserted",
+        "sources": [
+         {
+          "document_id": "doc-order-book",
+          "locator": "p.1",
+          "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+         }
+        ],
+        "sources_withheld": false,
+        "extracted_by": null,
+        "extraction_confidence": null,
+        "first_seen": "2026-01-01T00:00:00Z",
+        "last_confirmed": null,
+        "confirmed_by": null
+       },
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "northgate-unit",
+        "owning_unit": "northgate-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "resolution": {
+        "cluster_id": null,
+        "cluster_score": null,
+        "resolution_run": null,
+        "manually_linked": [],
+        "manually_split": []
+       },
+       "audit": {
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture",
+        "revision": 1,
+        "superseded_by": null,
+        "load_id": null,
+        "recipe_id": null,
+        "recipe_version": null,
+        "reverted": false,
+        "withdrawn_by_load": null
+       },
+       "datasets": []
+      }
+     ],
+     "edges": []
+    },
+    "matched_count": 2,
+    "job_id": null
+   }
+  },
+  "search": {
+   "analyst|desk": {
+    "nodes": [
+     {
+      "id": "n-desk-a",
+      "type": "Endpoint",
+      "properties": {
+       "name": "Northgate depot desk",
+       "e164": "+440000000001"
+      },
+      "provenance": {
+       "state": "asserted",
+       "sources": [
+        {
+         "document_id": "doc-order-book",
+         "locator": "p.1",
+         "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+       ],
+       "sources_withheld": false,
+       "extracted_by": null,
+       "extraction_confidence": null,
+       "first_seen": "2026-01-01T00:00:00Z",
+       "last_confirmed": null,
+       "confirmed_by": null
+      },
+      "handling": {
+       "classification": "OFFICIAL",
+       "handling_code": "P",
+       "action_code": null,
+       "sanitisation_code": null,
+       "originator": "northgate-unit",
+       "owning_unit": "northgate-unit",
+       "review_date": null,
+       "legal_basis": null
+      },
+      "resolution": {
+       "cluster_id": null,
+       "cluster_score": null,
+       "resolution_run": null,
+       "manually_linked": [],
+       "manually_split": []
+      },
+      "audit": {
+       "created_at": "2026-01-01T00:00:00Z",
+       "created_by": "fixture",
+       "revision": 1,
+       "superseded_by": null,
+       "load_id": null,
+       "recipe_id": null,
+       "recipe_version": null,
+       "reverted": false,
+       "withdrawn_by_load": null
+      },
+      "datasets": []
+     },
+     {
+      "id": "n-desk-b",
+      "type": "Endpoint",
+      "properties": {
+       "name": "Harbour supplies desk"
+      },
+      "provenance": {
+       "state": "asserted",
+       "sources": [
+        {
+         "document_id": "doc-order-book",
+         "locator": "p.1",
+         "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+       ],
+       "sources_withheld": false,
+       "extracted_by": null,
+       "extraction_confidence": null,
+       "first_seen": "2026-01-01T00:00:00Z",
+       "last_confirmed": null,
+       "confirmed_by": null
+      },
+      "handling": {
+       "classification": "OFFICIAL",
+       "handling_code": "P",
+       "action_code": null,
+       "sanitisation_code": null,
+       "originator": "northgate-unit",
+       "owning_unit": "northgate-unit",
+       "review_date": null,
+       "legal_basis": null
+      },
+      "resolution": {
+       "cluster_id": null,
+       "cluster_score": null,
+       "resolution_run": null,
+       "manually_linked": [],
+       "manually_split": []
+      },
+      "audit": {
+       "created_at": "2026-01-01T00:00:00Z",
+       "created_by": "fixture",
+       "revision": 1,
+       "superseded_by": null,
+       "load_id": null,
+       "recipe_id": null,
+       "recipe_version": null,
+       "reverted": false,
+       "withdrawn_by_load": null
+      },
+      "datasets": []
+     }
+    ],
+    "query": "desk",
+    "source": "fallback",
+    "limited": true,
+    "limited_reason": "Search is limited to exact identifiers: this deployment has no search index.",
+    "total": 2,
+    "counts_exact": false,
+    "groups": [
+     {
+      "key": "Endpoint",
+      "label": "Endpoints",
+      "count": 2
+     }
+    ],
+    "filters": {
+     "datasets": [],
+     "dates": null
+    },
+    "page": 1,
+    "page_size": 20,
+    "more": false,
+    "results": [
+     {
+      "node_ids": [
+       "n-desk-a"
+      ],
+      "type": "Endpoint",
+      "match": {
+       "band": "identifier",
+       "why": "Exact identifier",
+       "field": null
+      },
+      "passage": [],
+      "date": null,
+      "datasets": [],
+      "is_document": false
+     },
+     {
+      "node_ids": [
+       "n-desk-b"
+      ],
+      "type": "Endpoint",
+      "match": {
+       "band": "identifier",
+       "why": "Exact identifier",
+       "field": null
+      },
+      "passage": [],
+      "date": null,
+      "datasets": [],
+      "is_document": false
+     }
+    ]
+   },
+   "viewer|desk": {
+    "nodes": [
+     {
+      "id": "n-desk-a",
+      "type": "Endpoint",
+      "properties": {
+       "name": "Northgate depot desk",
+       "e164": "+440000000001"
+      },
+      "provenance": {
+       "state": "asserted",
+       "sources": [
+        {
+         "document_id": "doc-order-book",
+         "locator": "p.1",
+         "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+       ],
+       "sources_withheld": false,
+       "extracted_by": null,
+       "extraction_confidence": null,
+       "first_seen": "2026-01-01T00:00:00Z",
+       "last_confirmed": null,
+       "confirmed_by": null
+      },
+      "handling": {
+       "classification": "OFFICIAL",
+       "handling_code": "P",
+       "action_code": null,
+       "sanitisation_code": null,
+       "originator": "northgate-unit",
+       "owning_unit": "northgate-unit",
+       "review_date": null,
+       "legal_basis": null
+      },
+      "resolution": {
+       "cluster_id": null,
+       "cluster_score": null,
+       "resolution_run": null,
+       "manually_linked": [],
+       "manually_split": []
+      },
+      "audit": {
+       "created_at": "2026-01-01T00:00:00Z",
+       "created_by": "fixture",
+       "revision": 1,
+       "superseded_by": null,
+       "load_id": null,
+       "recipe_id": null,
+       "recipe_version": null,
+       "reverted": false,
+       "withdrawn_by_load": null
+      },
+      "datasets": []
+     },
+     {
+      "id": "n-desk-b",
+      "type": "Endpoint",
+      "properties": {
+       "name": "Harbour supplies desk"
+      },
+      "provenance": {
+       "state": "asserted",
+       "sources": [
+        {
+         "document_id": "doc-order-book",
+         "locator": "p.1",
+         "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+       ],
+       "sources_withheld": false,
+       "extracted_by": null,
+       "extraction_confidence": null,
+       "first_seen": "2026-01-01T00:00:00Z",
+       "last_confirmed": null,
+       "confirmed_by": null
+      },
+      "handling": {
+       "classification": "OFFICIAL",
+       "handling_code": "P",
+       "action_code": null,
+       "sanitisation_code": null,
+       "originator": "northgate-unit",
+       "owning_unit": "northgate-unit",
+       "review_date": null,
+       "legal_basis": null
+      },
+      "resolution": {
+       "cluster_id": null,
+       "cluster_score": null,
+       "resolution_run": null,
+       "manually_linked": [],
+       "manually_split": []
+      },
+      "audit": {
+       "created_at": "2026-01-01T00:00:00Z",
+       "created_by": "fixture",
+       "revision": 1,
+       "superseded_by": null,
+       "load_id": null,
+       "recipe_id": null,
+       "recipe_version": null,
+       "reverted": false,
+       "withdrawn_by_load": null
+      },
+      "datasets": []
+     }
+    ],
+    "query": "desk",
+    "source": "fallback",
+    "limited": true,
+    "limited_reason": "Search is limited to exact identifiers: this deployment has no search index.",
+    "total": 2,
+    "counts_exact": false,
+    "groups": [
+     {
+      "key": "Endpoint",
+      "label": "Endpoints",
+      "count": 2
+     }
+    ],
+    "filters": {
+     "datasets": [],
+     "dates": null
+    },
+    "page": 1,
+    "page_size": 20,
+    "more": false,
+    "results": [
+     {
+      "node_ids": [
+       "n-desk-a"
+      ],
+      "type": "Endpoint",
+      "match": {
+       "band": "identifier",
+       "why": "Exact identifier",
+       "field": null
+      },
+      "passage": [],
+      "date": null,
+      "datasets": [],
+      "is_document": false
+     },
+     {
+      "node_ids": [
+       "n-desk-b"
+      ],
+      "type": "Endpoint",
+      "match": {
+       "band": "identifier",
+       "why": "Exact identifier",
+       "field": null
+      },
+      "passage": [],
+      "date": null,
+      "datasets": [],
+      "is_document": false
+     }
+    ]
+   },
+   "cleared|desk": {
+    "nodes": [
+     {
+      "id": "n-desk-a",
+      "type": "Endpoint",
+      "properties": {
+       "name": "Northgate depot desk",
+       "e164": "+440000000001"
+      },
+      "provenance": {
+       "state": "asserted",
+       "sources": [
+        {
+         "document_id": "doc-order-book",
+         "locator": "p.1",
+         "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+       ],
+       "sources_withheld": false,
+       "extracted_by": null,
+       "extraction_confidence": null,
+       "first_seen": "2026-01-01T00:00:00Z",
+       "last_confirmed": null,
+       "confirmed_by": null
+      },
+      "handling": {
+       "classification": "OFFICIAL",
+       "handling_code": "P",
+       "action_code": null,
+       "sanitisation_code": null,
+       "originator": "northgate-unit",
+       "owning_unit": "northgate-unit",
+       "review_date": null,
+       "legal_basis": null
+      },
+      "resolution": {
+       "cluster_id": null,
+       "cluster_score": null,
+       "resolution_run": null,
+       "manually_linked": [],
+       "manually_split": []
+      },
+      "audit": {
+       "created_at": "2026-01-01T00:00:00Z",
+       "created_by": "fixture",
+       "revision": 1,
+       "superseded_by": null,
+       "load_id": null,
+       "recipe_id": null,
+       "recipe_version": null,
+       "reverted": false,
+       "withdrawn_by_load": null
+      },
+      "datasets": []
+     },
+     {
+      "id": "n-desk-b",
+      "type": "Endpoint",
+      "properties": {
+       "name": "Harbour supplies desk"
+      },
+      "provenance": {
+       "state": "asserted",
+       "sources": [
+        {
+         "document_id": "doc-order-book",
+         "locator": "p.1",
+         "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+       ],
+       "sources_withheld": false,
+       "extracted_by": null,
+       "extraction_confidence": null,
+       "first_seen": "2026-01-01T00:00:00Z",
+       "last_confirmed": null,
+       "confirmed_by": null
+      },
+      "handling": {
+       "classification": "OFFICIAL",
+       "handling_code": "P",
+       "action_code": null,
+       "sanitisation_code": null,
+       "originator": "northgate-unit",
+       "owning_unit": "northgate-unit",
+       "review_date": null,
+       "legal_basis": null
+      },
+      "resolution": {
+       "cluster_id": null,
+       "cluster_score": null,
+       "resolution_run": null,
+       "manually_linked": [],
+       "manually_split": []
+      },
+      "audit": {
+       "created_at": "2026-01-01T00:00:00Z",
+       "created_by": "fixture",
+       "revision": 1,
+       "superseded_by": null,
+       "load_id": null,
+       "recipe_id": null,
+       "recipe_version": null,
+       "reverted": false,
+       "withdrawn_by_load": null
+      },
+      "datasets": []
+     }
+    ],
+    "query": "desk",
+    "source": "fallback",
+    "limited": true,
+    "limited_reason": "Search is limited to exact identifiers: this deployment has no search index.",
+    "total": 2,
+    "counts_exact": false,
+    "groups": [
+     {
+      "key": "Endpoint",
+      "label": "Endpoints",
+      "count": 2
+     }
+    ],
+    "filters": {
+     "datasets": [],
+     "dates": null
+    },
+    "page": 1,
+    "page_size": 20,
+    "more": false,
+    "results": [
+     {
+      "node_ids": [
+       "n-desk-a"
+      ],
+      "type": "Endpoint",
+      "match": {
+       "band": "identifier",
+       "why": "Exact identifier",
+       "field": null
+      },
+      "passage": [],
+      "date": null,
+      "datasets": [],
+      "is_document": false
+     },
+     {
+      "node_ids": [
+       "n-desk-b"
+      ],
+      "type": "Endpoint",
+      "match": {
+       "band": "identifier",
+       "why": "Exact identifier",
+       "field": null
+      },
+      "passage": [],
+      "date": null,
+      "datasets": [],
+      "is_document": false
+     }
+    ]
+   },
+   "analyst|Bonded": {
+    "nodes": [],
+    "query": "Bonded",
+    "source": "fallback",
+    "limited": true,
+    "limited_reason": "Search is limited to exact identifiers: this deployment has no search index.",
+    "total": 0,
+    "counts_exact": false,
+    "groups": [],
+    "filters": {
+     "datasets": [],
+     "dates": null
+    },
+    "page": 1,
+    "page_size": 20,
+    "more": false,
+    "results": []
+   },
+   "cleared|Bonded": {
+    "nodes": [
+     {
+      "id": "n-bonded",
+      "type": "Endpoint",
+      "properties": {
+       "name": "Bonded store line"
+      },
+      "provenance": {
+       "state": "asserted",
+       "sources": [
+        {
+         "document_id": "doc-order-book",
+         "locator": "p.1",
+         "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+       ],
+       "sources_withheld": false,
+       "extracted_by": null,
+       "extraction_confidence": null,
+       "first_seen": "2026-01-01T00:00:00Z",
+       "last_confirmed": null,
+       "confirmed_by": null
+      },
+      "handling": {
+       "classification": "SECRET",
+       "handling_code": "P",
+       "action_code": null,
+       "sanitisation_code": null,
+       "originator": "northgate-unit",
+       "owning_unit": "northgate-unit",
+       "review_date": null,
+       "legal_basis": null
+      },
+      "resolution": {
+       "cluster_id": null,
+       "cluster_score": null,
+       "resolution_run": null,
+       "manually_linked": [],
+       "manually_split": []
+      },
+      "audit": {
+       "created_at": "2026-01-01T00:00:00Z",
+       "created_by": "fixture",
+       "revision": 1,
+       "superseded_by": null,
+       "load_id": null,
+       "recipe_id": null,
+       "recipe_version": null,
+       "reverted": false,
+       "withdrawn_by_load": null
+      },
+      "datasets": []
+     }
+    ],
+    "query": "Bonded",
+    "source": "fallback",
+    "limited": true,
+    "limited_reason": "Search is limited to exact identifiers: this deployment has no search index.",
+    "total": 1,
+    "counts_exact": false,
+    "groups": [
+     {
+      "key": "Endpoint",
+      "label": "Endpoints",
+      "count": 1
+     }
+    ],
+    "filters": {
+     "datasets": [],
+     "dates": null
+    },
+    "page": 1,
+    "page_size": 20,
+    "more": false,
+    "results": [
+     {
+      "node_ids": [
+       "n-bonded"
+      ],
+      "type": "Endpoint",
+      "match": {
+       "band": "identifier",
+       "why": "Exact identifier",
+       "field": null
+      },
+      "passage": [],
+      "date": null,
+      "datasets": [],
+      "is_document": false
+     }
+    ]
+   },
+   "analyst|Northgate depot desk": {
+    "nodes": [
+     {
+      "id": "n-desk-a",
+      "type": "Endpoint",
+      "properties": {
+       "name": "Northgate depot desk",
+       "e164": "+440000000001"
+      },
+      "provenance": {
+       "state": "asserted",
+       "sources": [
+        {
+         "document_id": "doc-order-book",
+         "locator": "p.1",
+         "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+       ],
+       "sources_withheld": false,
+       "extracted_by": null,
+       "extraction_confidence": null,
+       "first_seen": "2026-01-01T00:00:00Z",
+       "last_confirmed": null,
+       "confirmed_by": null
+      },
+      "handling": {
+       "classification": "OFFICIAL",
+       "handling_code": "P",
+       "action_code": null,
+       "sanitisation_code": null,
+       "originator": "northgate-unit",
+       "owning_unit": "northgate-unit",
+       "review_date": null,
+       "legal_basis": null
+      },
+      "resolution": {
+       "cluster_id": null,
+       "cluster_score": null,
+       "resolution_run": null,
+       "manually_linked": [],
+       "manually_split": []
+      },
+      "audit": {
+       "created_at": "2026-01-01T00:00:00Z",
+       "created_by": "fixture",
+       "revision": 1,
+       "superseded_by": null,
+       "load_id": null,
+       "recipe_id": null,
+       "recipe_version": null,
+       "reverted": false,
+       "withdrawn_by_load": null
+      },
+      "datasets": []
+     }
+    ],
+    "query": "Northgate depot desk",
+    "source": "fallback",
+    "limited": true,
+    "limited_reason": "Search is limited to exact identifiers: this deployment has no search index.",
+    "total": 1,
+    "counts_exact": false,
+    "groups": [
+     {
+      "key": "Endpoint",
+      "label": "Endpoints",
+      "count": 1
+     }
+    ],
+    "filters": {
+     "datasets": [],
+     "dates": null
+    },
+    "page": 1,
+    "page_size": 20,
+    "more": false,
+    "results": [
+     {
+      "node_ids": [
+       "n-desk-a"
+      ],
+      "type": "Endpoint",
+      "match": {
+       "band": "identifier",
+       "why": "Exact identifier",
+       "field": "Name"
+      },
+      "passage": [],
+      "date": null,
+      "datasets": [],
+      "is_document": false
+     }
+    ]
+   },
+   "analyst|Harbour supplies desk": {
+    "nodes": [
+     {
+      "id": "n-desk-b",
+      "type": "Endpoint",
+      "properties": {
+       "name": "Harbour supplies desk"
+      },
+      "provenance": {
+       "state": "asserted",
+       "sources": [
+        {
+         "document_id": "doc-order-book",
+         "locator": "p.1",
+         "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+       ],
+       "sources_withheld": false,
+       "extracted_by": null,
+       "extraction_confidence": null,
+       "first_seen": "2026-01-01T00:00:00Z",
+       "last_confirmed": null,
+       "confirmed_by": null
+      },
+      "handling": {
+       "classification": "OFFICIAL",
+       "handling_code": "P",
+       "action_code": null,
+       "sanitisation_code": null,
+       "originator": "northgate-unit",
+       "owning_unit": "northgate-unit",
+       "review_date": null,
+       "legal_basis": null
+      },
+      "resolution": {
+       "cluster_id": null,
+       "cluster_score": null,
+       "resolution_run": null,
+       "manually_linked": [],
+       "manually_split": []
+      },
+      "audit": {
+       "created_at": "2026-01-01T00:00:00Z",
+       "created_by": "fixture",
+       "revision": 1,
+       "superseded_by": null,
+       "load_id": null,
+       "recipe_id": null,
+       "recipe_version": null,
+       "reverted": false,
+       "withdrawn_by_load": null
+      },
+      "datasets": []
+     }
+    ],
+    "query": "Harbour supplies desk",
+    "source": "fallback",
+    "limited": true,
+    "limited_reason": "Search is limited to exact identifiers: this deployment has no search index.",
+    "total": 1,
+    "counts_exact": false,
+    "groups": [
+     {
+      "key": "Endpoint",
+      "label": "Endpoints",
+      "count": 1
+     }
+    ],
+    "filters": {
+     "datasets": [],
+     "dates": null
+    },
+    "page": 1,
+    "page_size": 20,
+    "more": false,
+    "results": [
+     {
+      "node_ids": [
+       "n-desk-b"
+      ],
+      "type": "Endpoint",
+      "match": {
+       "band": "identifier",
+       "why": "Exact identifier",
+       "field": "Name"
+      },
+      "passage": [],
+      "date": null,
+      "datasets": [],
+      "is_document": false
+     }
+    ]
+   }
+  },
+  "add": {
+   "analyst|n-desk-a,n-dock,n-haulage,n-pallet|": {
+    "outcome": {
+     "delta": {
+      "seq": 1,
+      "op": "add",
+      "nodes": [
+       {
+        "id": "n-desk-a",
+        "type": "Endpoint",
+        "properties": {
+         "name": "Northgate depot desk",
+         "e164": "+440000000001"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-order-book",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "northgate-unit",
+         "owning_unit": "northgate-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       },
+       {
+        "id": "n-dock",
+        "type": "Endpoint",
+        "properties": {
+         "name": "Dock office line"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-order-book",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "northgate-unit",
+         "owning_unit": "northgate-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       },
+       {
+        "id": "n-haulage",
+        "type": "Endpoint",
+        "properties": {
+         "name": "Haulage dispatch"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-order-book",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "northgate-unit",
+         "owning_unit": "northgate-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       },
+       {
+        "id": "n-pallet",
+        "type": "Endpoint",
+        "properties": {
+         "name": "Pallet yard phone"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-order-book",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "northgate-unit",
+         "owning_unit": "northgate-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       }
+      ],
+      "edges": []
+     },
+     "links_among": "not_asked",
+     "clusters": null
+    },
+    "not_shown": 0
+   },
+   "analyst|n-desk-a,n-dock,n-haulage,n-pallet|n-pallet": {
+    "outcome": {
+     "delta": {
+      "seq": 1,
+      "op": "add",
+      "nodes": [
+       {
+        "id": "n-desk-a",
+        "type": "Endpoint",
+        "properties": {
+         "name": "Northgate depot desk",
+         "e164": "+440000000001"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-order-book",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "northgate-unit",
+         "owning_unit": "northgate-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       },
+       {
+        "id": "n-dock",
+        "type": "Endpoint",
+        "properties": {
+         "name": "Dock office line"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-order-book",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "northgate-unit",
+         "owning_unit": "northgate-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       },
+       {
+        "id": "n-haulage",
+        "type": "Endpoint",
+        "properties": {
+         "name": "Haulage dispatch"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-order-book",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "northgate-unit",
+         "owning_unit": "northgate-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       }
+      ],
+      "edges": []
+     },
+     "links_among": "not_asked",
+     "clusters": null
+    },
+    "not_shown": 1
+   },
+   "cleared|n-desk-a,n-dock,n-haulage,n-pallet,n-bonded|": {
+    "outcome": {
+     "delta": {
+      "seq": 1,
+      "op": "add",
+      "nodes": [
+       {
+        "id": "n-desk-a",
+        "type": "Endpoint",
+        "properties": {
+         "name": "Northgate depot desk",
+         "e164": "+440000000001"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-order-book",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "northgate-unit",
+         "owning_unit": "northgate-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       },
+       {
+        "id": "n-dock",
+        "type": "Endpoint",
+        "properties": {
+         "name": "Dock office line"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-order-book",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "northgate-unit",
+         "owning_unit": "northgate-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       },
+       {
+        "id": "n-haulage",
+        "type": "Endpoint",
+        "properties": {
+         "name": "Haulage dispatch"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-order-book",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "northgate-unit",
+         "owning_unit": "northgate-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       },
+       {
+        "id": "n-pallet",
+        "type": "Endpoint",
+        "properties": {
+         "name": "Pallet yard phone"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-order-book",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "northgate-unit",
+         "owning_unit": "northgate-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       },
+       {
+        "id": "n-bonded",
+        "type": "Endpoint",
+        "properties": {
+         "name": "Bonded store line"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-order-book",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "SECRET",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "northgate-unit",
+         "owning_unit": "northgate-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       }
+      ],
+      "edges": []
+     },
+     "links_among": "not_asked",
+     "clusters": null
+    },
+    "not_shown": 0
+   }
+  },
+  "list": {
+   "analyst": {
+    "patterns": [
+     {
+      "id": "sp-common-1",
+      "pattern_id": "pat-common",
+      "version": 1,
+      "name": "Common contacts",
+      "owner_id": "acct-analyst",
+      "created_at": "2026-11-20T09:00:00Z",
+      "definition": {
+       "nodes": [
+        {
+         "var": "a",
+         "entity_type": "Endpoint",
+         "node_id": "n-desk-a",
+         "where": {}
+        },
+        {
+         "var": "b",
+         "entity_type": "Endpoint",
+         "node_id": "n-desk-b",
+         "where": {}
+        },
+        {
+         "var": "c",
+         "entity_type": "Endpoint",
+         "node_id": null,
+         "where": {}
+        }
+       ],
+       "edges": [
+        {
+         "edge_type": "COMMUNICATED_WITH",
+         "from_var": "a",
+         "to_var": "c"
+        },
+        {
+         "edge_type": "COMMUNICATED_WITH",
+         "from_var": "b",
+         "to_var": "c"
+        }
+       ],
+       "limit": 1000
+      },
+      "dataset_id": null
+     }
+    ]
+   },
+   "cleared": {
+    "patterns": [
+     {
+      "id": "sp-bonded-1",
+      "pattern_id": "pat-bonded",
+      "version": 1,
+      "name": "Bonded watch",
+      "owner_id": "acct-cleared",
+      "created_at": "2026-11-21T09:00:00Z",
+      "definition": {
+       "nodes": [
+        {
+         "var": "a",
+         "entity_type": "Endpoint",
+         "node_id": "n-desk-a",
+         "where": {}
+        }
+       ],
+       "edges": [],
+       "limit": 1000
+      },
+      "dataset_id": null
+     }
+    ]
+   },
+   "viewer": {
+    "patterns": []
+   }
+  },
+  "load": {
+   "analyst|pat-common": {
+    "id": "sp-common-1",
+    "pattern_id": "pat-common",
+    "version": 1,
+    "name": "Common contacts",
+    "owner_id": "acct-analyst",
+    "created_at": "2026-11-20T09:00:00Z",
+    "definition": {
+     "nodes": [
+      {
+       "var": "a",
+       "entity_type": "Endpoint",
+       "node_id": "n-desk-a",
+       "where": {}
+      },
+      {
+       "var": "b",
+       "entity_type": "Endpoint",
+       "node_id": "n-desk-b",
+       "where": {}
+      },
+      {
+       "var": "c",
+       "entity_type": "Endpoint",
+       "node_id": null,
+       "where": {}
+      }
+     ],
+     "edges": [
+      {
+       "edge_type": "COMMUNICATED_WITH",
+       "from_var": "a",
+       "to_var": "c"
+      },
+      {
+       "edge_type": "COMMUNICATED_WITH",
+       "from_var": "b",
+       "to_var": "c"
+      }
+     ],
+     "limit": 1000
+    },
+    "dataset_id": null
+   },
+   "cleared|pat-bonded": {
+    "id": "sp-bonded-1",
+    "pattern_id": "pat-bonded",
+    "version": 1,
+    "name": "Bonded watch",
+    "owner_id": "acct-cleared",
+    "created_at": "2026-11-21T09:00:00Z",
+    "definition": {
+     "nodes": [
+      {
+       "var": "a",
+       "entity_type": "Endpoint",
+       "node_id": "n-desk-a",
+       "where": {}
+      }
+     ],
+     "edges": [],
+     "limit": 1000
+    },
+    "dataset_id": null
+   }
+  },
+  "save": {
+   "analyst|b19": {
+    "version": 1,
+    "name": "Common contacts",
+    "owner_id": "acct-analyst",
+    "definition": {
+     "nodes": [
+      {
+       "var": "a",
+       "entity_type": "Endpoint",
+       "node_id": "n-desk-a",
+       "where": {}
+      },
+      {
+       "var": "b",
+       "entity_type": "Endpoint",
+       "node_id": "n-desk-b",
+       "where": {}
+      },
+      {
+       "var": "c",
+       "entity_type": "Endpoint",
+       "node_id": null,
+       "where": {}
+      }
+     ],
+     "edges": [
+      {
+       "edge_type": "COMMUNICATED_WITH",
+       "from_var": "a",
+       "to_var": "c"
+      },
+      {
+       "edge_type": "COMMUNICATED_WITH",
+       "from_var": "b",
+       "to_var": "c"
+      }
+     ],
+     "limit": 1000
+    },
+    "dataset_id": null
+   }
+  }
+ },
+ "refusals": {
+  "case": {
+   "unshared": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "elsewhere": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "no_case": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   }
+  },
+  "preview": {
+   "no_right": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "no_right_no_case": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "no_right_four_conditions": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "unshared": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "elsewhere": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "no_case": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "sensitive": {
+    "status": 422,
+    "body": {
+     "error": "pattern_condition_refused",
+     "detail": "Endpoint.e164 is marked sensitivity: high, so a pattern cannot match on it",
+     "var": "a",
+     "property": "e164",
+     "reason": "sensitive"
+    }
+   },
+   "not_indexed": {
+    "status": 422,
+    "body": {
+     "error": "pattern_condition_refused",
+     "detail": "Endpoint.notes is not an indexed property, so a pattern cannot match on it",
+     "var": "a",
+     "property": "notes",
+     "reason": "not_indexed"
+    }
+   },
+   "four_conditions": {
+    "status": 422,
+    "body": {
+     "detail": [
+      {
+       "type": "value_error",
+       "loc": [
+        "body",
+        "nodes",
+        0,
+        "where"
+       ],
+       "msg": "Value error, a pattern node may carry at most 3 conditions, got 4",
+       "input": {
+        "name": "Order 00001",
+        "status": "open",
+        "value": "10",
+        "colour": "red"
+       },
+       "ctx": {
+        "error": {}
+       }
+      }
+     ]
+    }
+   },
+   "unpinned_root": {
+    "status": 500,
+    "body": "Internal Server Error"
+   }
+  },
+  "run": {
+   "no_right": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "no_right_no_case": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "no_right_four_conditions": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "unshared": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "elsewhere": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "no_case": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "sensitive": {
+    "status": 422,
+    "body": {
+     "error": "pattern_condition_refused",
+     "detail": "Endpoint.e164 is marked sensitivity: high, so a pattern cannot match on it",
+     "var": "a",
+     "property": "e164",
+     "reason": "sensitive"
+    }
+   },
+   "not_indexed": {
+    "status": 422,
+    "body": {
+     "error": "pattern_condition_refused",
+     "detail": "Endpoint.notes is not an indexed property, so a pattern cannot match on it",
+     "var": "a",
+     "property": "notes",
+     "reason": "not_indexed"
+    }
+   },
+   "four_conditions": {
+    "status": 422,
+    "body": {
+     "detail": [
+      {
+       "type": "value_error",
+       "loc": [
+        "body",
+        "nodes",
+        0,
+        "where"
+       ],
+       "msg": "Value error, a pattern node may carry at most 3 conditions, got 4",
+       "input": {
+        "name": "Order 00001",
+        "status": "open",
+        "value": "10",
+        "colour": "red"
+       },
+       "ctx": {
+        "error": {}
+       }
+      }
+     ]
+    }
+   },
+   "unpinned_root": {
+    "status": 500,
+    "body": "Internal Server Error"
+   }
+  },
+  "search": {
+   "no_right": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "no_case": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "unshared": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "too_long": {
+    "status": 422,
+    "body": {
+     "detail": [
+      {
+       "type": "string_too_long",
+       "loc": [
+        "body",
+        "query"
+       ],
+       "msg": "String should have at most 200 characters",
+       "input": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+       "ctx": {
+        "max_length": 200
+       }
+      }
+     ]
+    }
+   },
+   "empty": {
+    "status": 422,
+    "body": {
+     "detail": [
+      {
+       "type": "string_too_short",
+       "loc": [
+        "body",
+        "query"
+       ],
+       "msg": "String should have at least 1 character",
+       "input": "",
+       "ctx": {
+        "min_length": 1
+       }
+      }
+     ]
+    }
+   }
+  },
+  "save": {
+   "no_right": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "viewer": {
+    "status": 403,
+    "body": {
+     "detail": "editor needed"
+    }
+   },
+   "no_case": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "others": {
+    "status": 404,
+    "body": {
+     "error": "pattern_not_found"
+    }
+   },
+   "missing": {
+    "status": 404,
+    "body": {
+     "error": "pattern_not_found"
+    }
+   },
+   "sensitive": {
+    "status": 422,
+    "body": {
+     "error": "pattern_condition_refused",
+     "detail": "Endpoint.e164 is marked sensitivity: high, so a pattern cannot match on it",
+     "var": "a",
+     "property": "e164",
+     "reason": "sensitive"
+    }
+   }
+  },
+  "load": {
+   "no_right": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "no_case": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "others": {
+    "status": 404,
+    "body": {
+     "error": "pattern_not_found"
+    }
+   },
+   "missing": {
+    "status": 404,
+    "body": {
+     "error": "pattern_not_found"
+    }
+   }
+  },
+  "list": {
+   "no_right": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "no_case": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   }
+  },
+  "add": {
+   "no_right": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "viewer": {
+    "status": 403,
+    "body": {
+     "detail": "editor needed"
+    }
+   },
+   "no_case": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "cap": {
+    "status": 409,
+    "body": {
+     "error": "limit_exceeded",
+     "cap_kind": "nodes",
+     "cap": 3,
+     "would_be": 4,
+     "options": [
+      "save_as_view",
+      "filter",
+      "promote_to_batch"
+     ]
+    }
+   }
+  }
+ }
+}
