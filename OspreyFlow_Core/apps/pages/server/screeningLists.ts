@@ -4,6 +4,8 @@
  *
  *   GET  /studio/screening-lists?case=<case>    the deployment's lists as this dataset sees them, and whether it reads each
  *   POST /studio/screening-lists                `case`, `list` and `action` (subscribe or unsubscribe): the `PUT` or the `DELETE`
+ *   GET  …&import=1, …&schedule=<id>, …&own=1  and the actions import, refresh, schedule, schedule-off and own-import: managing the
+ *                                                lists (slice IS5c2, `screeningManage.ts`)
  *
  * In the Studio's frame, with Sources as the open place (it is a part of Sources, linked from its page). Every read and write is made
  * as the person (`conduit.ts`) and the Conduit authorises each (rules 3 and 4). The table is drawn from the dataset's subscriptions
@@ -23,6 +25,8 @@ import type { PageModule } from "./pages.js";
 import { context, loadFrame, one } from "./studio.js";
 import type { Frame } from "./studio.js";
 import { SCREENING_WORDS, lastImport, readManaged, readSubscriptions, templateLabel } from "./views/screeningListsWords.js";
+import { MANAGE_WORDS } from "./views/screeningManageWords.js";
+import { manageGet, managePost } from "./screeningManage.js";
 import { refusalWords, whyNot } from "./views/studioWords.js";
 
 declare module "express-session" {
@@ -42,8 +46,6 @@ interface Row {
   name: string;
   cells: string[];
   subscribed: boolean;
-  /** The list's failure, in its own words, for whoever may load lists; a cell of the Manage column. */
-  manage: string | null;
 }
 
 interface View {
@@ -55,6 +57,10 @@ interface View {
   manage: boolean;
   why: string | null;
   sourcesHref: string;
+  /** Import a list (for whoever's deployment read answered 200) and a dataset's own rows (slice IS5c2). */
+  importHref: string;
+  ownHref: string;
+  scheduleHref: string;
 }
 
 const plainId = (value: string | undefined): string | null =>
@@ -71,11 +77,24 @@ async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Repl
 }
 
 function render(req: Request, res: Response, frame: Frame, view: View, status = 200): void {
-  res.status(status).render("studio/screening-lists", context(req, frame, { title: SCREENING_WORDS.title, lv: view, lw: SCREENING_WORDS }));
+  res.status(status).render("studio/screening-lists", context(req, frame, { title: SCREENING_WORDS.title, lv: view, lw: SCREENING_WORDS, mw: MANAGE_WORDS }));
 }
 
 function bare(frame: Frame, kind: View["kind"], problem: string | null): View {
-  return { kind, problem, banner: null, note: null, rows: [], manage: false, why: null, sourcesHref: `/studio/sources?case=${encodeURIComponent(frame.caseId ?? "")}` };
+  const caseId = frame.caseId ?? "";
+  return {
+    kind,
+    problem,
+    banner: null,
+    note: null,
+    rows: [],
+    manage: false,
+    why: null,
+    sourcesHref: `/studio/sources?case=${encodeURIComponent(caseId)}`,
+    importHref: `${PATH}?${new URLSearchParams({ case: caseId, import: "1" }).toString()}`,
+    ownHref: `${PATH}?${new URLSearchParams({ case: caseId, own: "1" }).toString()}`,
+    scheduleHref: `${PATH}?${new URLSearchParams({ case: caseId }).toString()}&schedule=`,
+  };
 }
 
 /** Reads the subscriptions and the deployment's lists (side by side) and draws the table; `over` is a problem said above it. */
@@ -119,7 +138,6 @@ async function show(req: Request, res: Response, frame: Frame, over: { problem?:
           name: l.name,
           cells: [templateLabel(l.template), l.version ? String(l.version) : SCREENING_WORDS.noVersion, String(l.entries), lastImport(l, failure), l.schedule_words ?? SCREENING_WORDS.byHand],
           subscribed: subscribed.has(l.id),
-          manage: managed === undefined ? null : "",
         };
       }),
       why: whyNot(frame.rights, CHANGE_NEEDS),
@@ -140,6 +158,11 @@ function fieldsOf(req: Request): Record<string, string> {
 async function screeningGet(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, { path: PATH, place: "sources", caseId: one(req.query["case"]) });
   if (frame === "sent") return;
+  if (frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
+    const query: Record<string, string | undefined> = {};
+    for (const [key, value] of Object.entries(req.query)) if (typeof value === "string") query[key] = value;
+    if (await manageGet(req, res, frame, query, (over) => show(req, res, frame, over))) return;
+  }
   await show(req, res, frame);
 }
 
@@ -151,6 +174,8 @@ async function screeningPost(req: Request, res: Response): Promise<void> {
     await show(req, res, frame);
     return;
   }
+  // Managing the lists (slice IS5c2): posted whatever the page guesses, and said.
+  if (await managePost(req, res, frame, fields, (over) => show(req, res, frame, over))) return;
   const action = fields["action"];
   const listId = plainId(fields["list"]);
   if (action !== "subscribe" && action !== "unsubscribe") {

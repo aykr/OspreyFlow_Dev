@@ -108,7 +108,7 @@ describe("Managing the screening lists on the GOV.UK tree (Scenario SL)", () => 
     expect(reactText).toContain(`const WEEKDAYS = [${WEEKDAYS.map((d) => `"${d}"`).join(", ")}];`);
     const w = await make();
     const fields = placeOf((await w.get(`${PAGE}&import=1&template=blank`)).text);
-    expect(fields).toContain("The list's own columns, one for each screening field");
+    expect(textOf(fields)).toContain("The list's own columns, one for each screening field");
     expect(fields).toMatch(/<label class="govuk-label" for="import-col-aliases">Aliases column \(optional\)<\/label>/);
     const short = await post(w, { ...BLANK, col_ref: "", col_primary_name: "", party_column: "" });
     expect(short.status).toBe(400);
@@ -182,16 +182,16 @@ describe("Managing the screening lists on the GOV.UK tree (Scenario SL)", () => 
     expect(res.status).toBe(422);
     expect(summaryOf(res.text)).toBe(WEEKLY_WORDS);
     expect(res.text).toMatch(/id="schedule-weekly" name="every" type="radio" value="weekly" checked/);
-    expect(textOf(placeOf((await w.get(PAGE)).text))).not.toContain("every Monday");
+    expect(textOf(placeOf((await w.get(PAGE)).text))).not.toContain("(Europe/London)");
   });
 
   it("SL19: an own list's first import is one POST of exactly location, name and key_column; the lists it reads are React's lines", async () => {
     const w = await make();
-    expect(placeOf((await w.get(PAGE)).text)).toContain(`<a class="govuk-link" href="/studio/screening-lists?case=${CASE_ID}&amp;own=1">Import rows for one of this dataset's lists</a>`);
+    expect(placeOf((await w.get(PAGE)).text)).toContain(`<a class="govuk-link" href="/studio/screening-lists?case=${CASE_ID}&amp;own=1">Import rows for one of this dataset&#39;s lists</a>`);
     const form = placeOf((await w.get(`${PAGE}&own=1`)).text);
     expect(textOf(form)).toContain("Establishments, version 2 (this dataset's own)");
     expect(textOf(form)).toContain("Sanctions sample A, version 3 (deployment-wide, subscribed)");
-    expect(form).toMatch(/<label class="govuk-label" for="own-list-id">The list's id, as the domain model names it<\/label>/);
+    expect(form).toMatch(/<label class="govuk-label" for="own-list-id">The list&#39;s id, as the domain model names it<\/label>/);
     const res = await post(w, { action: "own-import", list_id: "establishments", location: "ingest/own_establishments.csv", name: "Establishments", key_column: "code" });
     expect(res.status).toBe(303);
     expect(sent(w, "POST", "/reference-lists/").map((c) => [c.path, JSON.parse(c.body)])).toEqual([
@@ -217,7 +217,7 @@ describe("Managing the screening lists on the GOV.UK tree (Scenario SL)", () => 
       expect(res.status).toBe(403);
       expect(placeOf(res.text)).not.toContain("<form");
     }
-    for (const forged of [TEMPLATE_IMPORT, { action: "refresh", list: "list-sanctions-a" }, { action: "schedule", list: "list-sanctions-a", every: "daily", hour: "5" }]) {
+    for (const forged of <Record<string, string>[]>[TEMPLATE_IMPORT, { action: "refresh", list: "list-sanctions-a" }, { action: "schedule", list: "list-sanctions-a", every: "daily", hour: "5" }]) {
       const res = await post(author, forged);
       expect(res.status).toBe(403);
       expect(textOf(placeOf(res.text))).toMatch(/is not available to you: it needs rights you do not hold, or the dataset is not one of yours\.$/);
@@ -247,7 +247,7 @@ describe("Managing the screening lists on the GOV.UK tree (Scenario SL)", () => 
 
   it("SL21: an unknown list's refresh or schedule is the words for a list that does not exist, never its id", async () => {
     const w = await make();
-    for (const fields of [{ action: "refresh", list: "list-made-up" }, { action: "schedule", list: "list-made-up", every: "daily", hour: "5" }]) {
+    for (const fields of <Record<string, string>[]>[{ action: "refresh", list: "list-made-up" }, { action: "schedule", list: "list-made-up", every: "daily", hour: "5" }]) {
       const res = await post(w, fields);
       expect(res.status).toBe(404);
       expect(summaryOf(res.text)).toBe(NO_SUCH_LIST);
@@ -259,7 +259,7 @@ describe("Managing the screening lists on the GOV.UK tree (Scenario SL)", () => 
 
   it("SL22: each form without its anti-forgery token is refused, and nothing is sent", async () => {
     const w = await make();
-    for (const fields of [TEMPLATE_IMPORT, { action: "refresh", list: "list-sanctions-a" }, { action: "schedule-off", list: "list-sanctions-a" }, { action: "own-import", list_id: "establishments", location: "ingest/own_establishments.csv" }]) {
+    for (const fields of <Record<string, string>[]>[TEMPLATE_IMPORT, { action: "refresh", list: "list-sanctions-a" }, { action: "schedule-off", list: "list-sanctions-a" }, { action: "own-import", list_id: "establishments", location: "ingest/own_establishments.csv" }]) {
       expect((await post(w, fields, false)).status).toBe(403);
     }
     expect(w.conduit.calls.filter((c) => c.method !== "GET")).toHaveLength(0);

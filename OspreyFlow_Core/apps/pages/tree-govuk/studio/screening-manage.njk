@@ -1,0 +1,96 @@
+{#- Studio › 2 Sources › Screening lists, managed on the GOV.UK tree (slice IS5c2; scenario SL13 to SL25; React's `ScreeningLists.tsx`
+    forms): Import a list (the template as radios first, then its fields, the blank template's mapping with it), a list's schedule, and
+    Import rows for one of this dataset's lists. Each form is posted with the anti-forgery token, the case and the action. A problem is an
+    error summary, in the route's words or React's "Still to give: …". Complete without a script: the template is chosen, then Continue
+    draws its fields. The words are `server/views/screeningManageWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% from "studio/rights.njk" import gated %}
+{% macro field(id, name, label, value, hint = "") %}<div class="govuk-form-group"><label class="govuk-label" for="{{ id }}">{{ label }}</label>
+{% if hint %}<div id="{{ id }}-hint" class="govuk-hint">{{ hint }}</div>{% endif %}<input class="govuk-input" id="{{ id }}" name="{{ name }}" type="text" spellcheck="false" value="{{ value }}"{% if hint %} aria-describedby="{{ id }}-hint"{% endif %}></div>
+{% endmacro %}
+{% macro choose(id, name, label, options, chosen, hint = "") %}<div class="govuk-form-group"><label class="govuk-label" for="{{ id }}">{{ label }}</label>
+{% if hint %}<div id="{{ id }}-hint" class="govuk-hint">{{ hint }}</div>{% endif %}<select class="govuk-select" id="{{ id }}" name="{{ name }}"{% if hint %} aria-describedby="{{ id }}-hint"{% endif %}>{% for o in options %}<option value="{{ o.value }}"{% if o.value == chosen %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+{% endmacro %}
+{% block place %}
+{% if mv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ mv.problem[0] }}</p>
+{% elif mv.kind == "unreadable" or mv.kind == "stopped" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ mv.problem[0] }}</p></div></div>
+<p class="govuk-body"><a class="govuk-link" href="{{ mv.back }}">{{ mw.cancel }}</a></p>
+{% else %}
+<p class="govuk-body"><a class="govuk-link" href="{{ mv.back }}">{{ mw.cancel }}</a></p>
+{% if mv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list">{% for p in mv.problem %}<li>{{ p }}</li>{% endfor %}</ul></div></div>
+{% endif %}
+{% if mv.kind == "import" %}
+<h2 class="govuk-heading-l">{{ mw.importList }}</h2>
+{% if not mv.templateChosen %}
+<form method="get" action="/studio/screening-lists" novalidate>
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="import" value="1">
+<div class="govuk-form-group"><fieldset class="govuk-fieldset" aria-describedby="import-template-hint"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ mw.template }}</legend>
+<div id="import-template-hint" class="govuk-hint">{{ mw.chooseTemplate }}</div>
+<div class="govuk-radios govuk-radios--small">{% for t in mv.templates %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ t.id }}" name="template" type="radio" value="{{ t.value }}"{% if t.checked %} checked{% endif %}>
+<label class="govuk-label govuk-radios__label" for="{{ t.id }}">{{ t.label }}</label></div>
+{% endfor %}</div></fieldset></div>
+<button type="submit" class="govuk-button">{{ mw.continue }}</button>
+</form>
+{% else %}
+<form method="post" action="/studio/screening-lists" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ mw.template }}</legend>
+<div class="govuk-radios govuk-radios--small">{% for t in mv.templates %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ t.id }}" name="template" type="radio" value="{{ t.value }}"{% if t.checked %} checked{% endif %}>
+<label class="govuk-label govuk-radios__label" for="{{ t.id }}">{{ t.label }}</label></div>
+{% endfor %}</div></fieldset></div>
+{{ field("import-name", "name", mw.listName, mv.form.name) }}
+{{ field("import-location", "location", mw.file, mv.form.location, mw.fileHint) }}
+{% if mv.blank %}<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ mw.mappingLegend }}</legend>
+{% for m in mv.mapped %}{{ field(m.id, "col_" + m.key, m.label, m.value) }}{% endfor %}
+{{ choose("import-separator", "separator", mw.separator, mw.separators, mv.form.separator) }}
+{{ choose("import-party", "party", mw.party, mw.parties, mv.form.party) }}
+{{ field("import-party-column", "party_column", mw.partyColumn, mv.form.party_column, mw.partyColumnHint) }}
+</fieldset></div>
+{% endif %}
+<div class="govuk-button-group"><button type="submit" class="govuk-button" name="action" value="import">{{ mw.addAndImport }}</button></div>
+</form>
+{% endif %}
+{% elif mv.kind == "schedule" %}
+<h2 class="govuk-heading-l">{{ mw.scheduleHeading(mv.listName) }}</h2>
+<form method="post" action="/studio/screening-lists" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="list" value="{{ mv.listId }}">
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ mw.refresh }}</legend>
+<div class="govuk-radios govuk-radios--small govuk-radios--inline">
+<div class="govuk-radios__item"><input class="govuk-radios__input" id="schedule-daily" name="every" type="radio" value="daily"{% if mv.every != "weekly" %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="schedule-daily">{{ mw.daily }}</label></div>
+<div class="govuk-radios__item"><input class="govuk-radios__input" id="schedule-weekly" name="every" type="radio" value="weekly"{% if mv.every == "weekly" %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="schedule-weekly">{{ mw.weekly }}</label></div>
+</div></fieldset></div>
+{{ choose("schedule-weekday", "weekday", mw.on, mv.weekdays, mv.weekday, mw.onHint) }}
+{{ choose("schedule-hour", "hour", mw.at, mv.hours, mv.hour) }}
+<div class="govuk-button-group"><button type="submit" class="govuk-button" name="action" value="schedule">{{ mw.saveSchedule }}</button>
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="schedule-off">{{ mw.byHandOnly }}</button></div>
+</form>
+{% elif mv.kind == "own" %}
+<h2 class="govuk-heading-l">{{ mw.own }}</h2>
+<h3 class="govuk-heading-s">{{ mw.reads }}</h3>
+{% if not mv.offeredRead %}<p class="govuk-body">{{ mw.readsUnreadable }}</p>
+{% elif mv.offered | length == 0 %}<p class="govuk-body">{{ mw.readsNone }}</p>
+{% else %}<ul class="govuk-list govuk-list--bullet" aria-label="{{ mw.reads }}">{% for o in mv.offered %}<li>{{ o }}</li>{% endfor %}</ul>
+{% endif %}
+<form method="post" action="/studio/screening-lists" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+{{ field("own-list-id", "list_id", mw.ownListId, mv.form.list_id) }}
+{% if mv.files | length %}<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ mw.ownFile }}</legend>
+<div class="govuk-radios govuk-radios--small">{% for fl in mv.files %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="own-file-{{ loop.index }}" name="location" type="radio" value="{{ fl.value }}"{% if fl.value == mv.form.location %} checked{% endif %}>
+<label class="govuk-label govuk-radios__label" for="own-file-{{ loop.index }}">{{ fl.label }}</label></div>
+{% endfor %}</div></fieldset></div>
+{% else %}<p class="govuk-body">{{ mw.ownNoFiles }}</p>
+{% endif %}
+{{ field("own-name", "name", mw.ownName, mv.form.name) }}
+{{ field("own-key", "key_column", mw.ownKey, mv.form.key_column) }}
+{{ gated(mw.importRows, mv.why, "own-import", "action", "own-import") }}
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}
