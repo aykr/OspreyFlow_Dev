@@ -85,6 +85,8 @@ export interface SignInParts {
   people: { id: string; label: string }[];
   guests: { admitted: boolean } | null;
   addByObjectId: boolean;
+  /** Each read that failed, in words (the list is still drawn). */
+  unread: string[];
 }
 
 /** What the People list adds (each an offer: a read that cannot be made offers nothing, and the list is still drawn). */
@@ -93,12 +95,15 @@ export async function listParts(conduit: Conduit, kind: "keycloak" | "entra" | u
   if (arrivalsReply?.status === 401) return ended(arrivalsReply.json);
   if (arrivalsReply !== undefined && refused(arrivalsReply)) return { kind: "not-found" };
   const arrivals = arrivalsReply?.status === 200 ? arrivalsOf(arrivalsReply.json) : undefined;
+  // A read that fails is said, never left out silently (rule 2): React's "could not be read".
+  const unread: string[] = arrivals === undefined ? [ADMIN_SIGN_IN_WORDS.arrivalsUnread] : [];
   let guests: { admitted: boolean } | null = null;
   if (kind === "entra") {
     const reply = await ask(conduit, v1("admin", "sign-in", "guests"));
     if (reply?.status === 401) return ended(reply.json);
     if (reply !== undefined && reply.status === 403) return { kind: "not-found" };
     guests = reply?.status === 200 ? (guestsOf(reply.json) ?? null) : null;
+    if (guests === null) unread.push(ADMIN_SIGN_IN_WORDS.guestsUnread);
   }
   const rows = Array.isArray(people) ? (people as Record<string, unknown>[]) : [];
   const choices = rows
@@ -109,6 +114,7 @@ export async function listParts(conduit: Conduit, kind: "keycloak" | "entra" | u
     people: choices,
     guests,
     addByObjectId: kind === "entra",
+    unread,
   };
 }
 

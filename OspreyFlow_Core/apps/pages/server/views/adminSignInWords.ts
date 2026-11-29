@@ -40,6 +40,8 @@ export const ADMIN_SIGN_IN_WORDS = {
   objectIdWrong: "Enter the Entra object id in lower case, as 8, 4, 4, 4 and 12 characters of a to f and 0 to 9, joined by hyphens.",
   add: "Add",
   added: (who: string): string => `${who} is added. Give them roles before they first sign in.`,
+  arrivalsUnread: "Refused organisation sign-ins could not be read just now. Try again in a few minutes.",
+  guestsUnread: "Whether guest accounts are admitted could not be read just now. Try again in a few minutes.",
   notDone: "That could not be done just now. Nothing was changed. Try again in a few minutes.",
   errorTitle: "There is a problem",
 } as const;

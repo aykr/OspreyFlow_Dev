@@ -18,7 +18,8 @@
 <button type="submit" class="btn">{{ lifecycleWords.nameAnAuthor(c.name) }}</button>
 </form>
 {% endfor %}</div>
-{% endif %}{% if signIn and signIn.arrivals %}<section aria-labelledby="arrivals">
+{% endif %}{% if signIn %}{% for words in signIn.unread %}<p role="alert">{{ words }}</p>
+{% endfor %}{% endif %}{% if signIn and signIn.arrivals %}<section aria-labelledby="arrivals">
 <h2 id="arrivals">{{ signInWords.arrivals }}</h2>
 <p>{{ signInWords.arrivalsSays }}</p>
 <table class="table">

@@ -112,6 +112,16 @@ describe("who can sign in, on Admin › People (the govuk tree)", () => {
     expect(refused.conduit.calls.map((c) => c.url)).not.toContain("/v1/admin/organisation-arrivals");
   });
 
+  it("AP51: a failed read of the arrivals, or of the guests' setting, is said in words, and the People table is still drawn", async () => {
+    const w = await world({ sign_in_kind: "entra", sign_in_reads_fail: true });
+    const res = await getAs(w, PEOPLE_PAGE);
+    expect(res.status).toBe(200);
+    const main = textOf(mainOf(res.text));
+    expect(main).toContain(ADMIN_SIGN_IN_WORDS.arrivalsUnread);
+    expect(main).toContain(ADMIN_SIGN_IN_WORDS.guestsUnread);
+    expect(main).toContain("Blake Sample");
+  });
+
   it("AP52: access control: on Entra ID the guests' setting is read behind the right; a reader without it gets the 404 page", async () => {
     const w = await world({ sign_in_kind: "entra", guests_admitted: true });
     const res = await getAs(w, PEOPLE_PAGE);

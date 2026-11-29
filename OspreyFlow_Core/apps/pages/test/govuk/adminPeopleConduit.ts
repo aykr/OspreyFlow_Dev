@@ -152,6 +152,8 @@ export interface AdminConduitOptions {
   /** Whether guest accounts are admitted (Entra ID), and whether turning them off would leave no people manager (409). */
   guests_admitted?: boolean;
   guests_lock_out?: boolean;
+  /** The arrivals' and the guests' reads answer 500 (a failed read, said and not left out). */
+  sign_in_reads_fail?: boolean;
   /** The reset's delivery on Keycloak: by email when the person has an address and there is a mail server, else a code. */
 }
 
@@ -281,6 +283,7 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
           return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0] }] });
         }
       }
+      if (req.method === "GET" && options.sign_in_reads_fail === true) return send(500, { detail: "Internal Server Error" });
       if (path === "/v1/admin/organisation-arrivals") return send(200, entra ? [] : (options.arrivals ?? []));
       if (path === "/v1/admin/sign-in/guests") {
         if (!entra) return send(409, { detail: { error: "not_entra", detail: "guests are admitted only where people sign in with Entra ID; this deployment signs in with Keycloak" } });
