@@ -349,14 +349,16 @@ describe("the frame on every page", () => {
     conduits.push(conduit);
     const app = appWith(NAMED, { forward: { conduitUrl: conduit.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 } });
     const who = await signIn(app);
+    // The sign-in's own home render reads Home's figures (slice HM1): not these pages'.
+    conduit.calls.splice(0);
     for (const path of ["/help", "/accessibility-statement"]) {
       const res = await request(app).get(path).set("Cookie", who.cookie);
       expect(res.status, path).toBe(200);
       expect(textOf(headerOf(res.text)), path).toContain("A department");
     }
     // The frame's settings read nothing and the two pages ask nothing; the one read per render is the places' rights (slice HM2, FR25):
-    // the sign-in's own home render, then each of the two pages.
-    expect(asLines(conduit.calls)).toEqual([...FRAME_READS, ...FRAME_READS, ...FRAME_READS]);
+    // each of the two pages.
+    expect(asLines(conduit.calls)).toEqual([...FRAME_READS, ...FRAME_READS]);
   });
 
   it("FR12: every GOV.UK page's stops end with the footer's two links, after the page's own", async () => {

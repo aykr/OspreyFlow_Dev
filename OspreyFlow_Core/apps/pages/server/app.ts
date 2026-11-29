@@ -49,6 +49,7 @@ import type { FrameSettings } from "./config.js";
 import { IDENTITY_PREFIX, frameView, govukIdentityFiles } from "./frame.js";
 import { SIGNIN_ASSETS_PREFIX, signinAssetsHandler } from "./signinAssets.js";
 import { markingInFrame } from "./markingStrip.js";
+import { homeHandler } from "./home.js";
 import { placesInFrame, servedRoutes } from "./places.js";
 
 export interface AppDeps {
@@ -464,7 +465,13 @@ export function createApp(deps: AppDeps): Express {
   }
   app.use(csrfProtection({ uploadPaths: deps.pages ? uploadPathsOf(deps.pages.filter((page) => servedBy(page, tree))) : new Set<string>() }));
 
-  app.get("/", (req, res) => {
+  // The GOV.UK tree's Home (slice HM1) reads the person's places and figures; the Default tree's `/` is as it was.
+  const govukHome = tree === "govuk" ? homeHandler(servedRoutes(deps.treeDir ?? treeFolder(tree))) : undefined;
+  app.get("/", (req, res, next) => {
+    if (govukHome) {
+      govukHome(req, res).catch(next);
+      return;
+    }
     const auth = req.session.auth;
     if (!auth) {
       res.redirect(302, "/session/sign-in");

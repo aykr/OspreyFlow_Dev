@@ -334,11 +334,12 @@ describe("the tree's own Help page (the govuk tree)", () => {
       forward: { conduitUrl: conduit.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
     });
     const who = await signIn(app);
+    // The sign-in's own home render reads Home's figures (slice HM1): not this page's.
+    conduit.calls.splice(0);
     const page = await request(app).get("/help").set("Cookie", who.cookie);
     expect(page.status).toBe(200);
-    // The page asks nothing; the frame's one rights read for the places in its header is the only call (slice HM2).
-    // The sign-in's own home render, then the Help page: one each.
-    expect(asLines(conduit.calls)).toEqual([...FRAME_READS, ...FRAME_READS]);
+    // The page asks nothing; the frame's own reads (the places' rights, HM2; the marking scheme, SB2) are the only calls.
+    expect(asLines(conduit.calls)).toEqual([...FRAME_READS]);
     // The one form the page has is the layout's sign-out, which posts to the service's own route.
     const forms = [...strip(page.text).matchAll(/<form\b([^>]*)>/g)].map((f) => [attr(f[1] as string, "method"), attr(f[1] as string, "action")]);
     expect(forms).toEqual([["post", "/session/sign-out"]]);
@@ -349,7 +350,7 @@ describe("the tree's own Help page (the govuk tree)", () => {
     }
     expect(help.methods).toEqual(["GET"]);
     // The writes, each a 404 page, asked nothing more: the frame reads no rights for a 404 (slice HM2, FR27).
-    expect(asLines(conduit.calls)).toEqual([...FRAME_READS, ...FRAME_READS]);
+    expect(asLines(conduit.calls)).toEqual([...FRAME_READS]);
   });
 
   it("HP5: is complete with scripts off: no script, handler, inline style or tab stop above 0, and the stops come in the page's order", async () => {

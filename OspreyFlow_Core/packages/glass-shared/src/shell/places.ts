@@ -53,3 +53,16 @@ export const YOU_ARE_IN: Record<PlaceId, string> = {
   rules: `You are in ${PLACE_NAME.rules}`,
   admin: `You are in ${PLACE_NAME.admin}`,
 };
+
+/** What Home's card says of each place, below its name (`apps/workspace/src/home/HomePage.tsx`'s, moved here by slice HM1 so both
+ * front ends' Home say it alike). */
+export const HOME_CARD_WORDS: Record<PlaceId, { who: string; what: string }> = {
+  glass: { who: "For analysts",
+           what: "Work a case on the graph, map and timeline. Record assessments with their evidence, and build trends and report packs." },
+  ingest: { who: "For data engineers",
+            what: "Draw pipelines from source to load over the domain model. Each transform is tested, and nothing is scripted." },
+  rules: { who: "For analysts and rule authors",
+           what: "Work the alerts that rules and watches raise, in one queue, and see what raises them." },
+  admin: { who: "For administrators",
+           what: "Manage people, roles and dashboard identities, and watch the services. The console never reads case content." },
+}; // prettier-ignore

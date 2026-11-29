@@ -108,3 +108,24 @@ export type PlaceId = PlaceKey;
 export const PLACE_NAME: Record<PlaceId, string>;
 export const YOU_ARE_IN: Record<PlaceId, string>;
 export function placesFor(rights: ReadonlySet<string> | null): PlaceId[];
+// Home (slice HM1): the React Home's reads and summary, `packages/glass-shared/src/home/homeData.ts`, and the cards' words.
+// `test/govuk/home.test.ts` holds each to the package's own type.
+export const HOME_CARD_WORDS: Record<PlaceId, { who: string; what: string }>;
+export interface HomeSummaryFact {
+  tone: "ok" | "warn" | "error" | "info";
+  text: string;
+}
+export interface HomeSummary {
+  glass: HomeSummaryFact[];
+  rules: HomeSummaryFact[];
+  studio: HomeSummaryFact[];
+  admin: HomeSummaryFact[];
+  recent: { id: string; name: string; level: string; entities: number | null; created: string }[];
+}
+export interface HomeInputs {
+  now: Date;
+  cases: unknown[] | "unreadable";
+}
+export function loadHome(args: { apiBaseUrl: string; bearerToken: string; rights: ReadonlySet<string>; me: string; lastCaseId: string | null; now?: Date; fetcher?: typeof fetch }): Promise<HomeInputs>;
+export function summariseHome(input: HomeInputs): HomeSummary;
+export function whenLabel(iso: string, now: Date): string;
