@@ -201,6 +201,23 @@ functions:
     scenario: "GW1, GW2, GW3, GW4, GW5, GW6, GW7, GW8, GW9, GW10, GW11, GW12, GW13, GW14, GW15, GW16, GW17, GW18, GW19, GW20, GW21, GW22, GW23, GW24, GW25, GW26, GW27, GW28, GW29, GW30, GW31, GW32, GW33, GW34, GW35, GW36, GW37, GW38, GW39, GW40, GW41"
     route: ""
     status: "planned"
+  # Slice GG2f2: the cap's third choice, a batch expansion started, followed and opened at /cases/graph/batch?case=…&job=…, a row of its
+  # own as GR4a's board page got one (one id is one page in a tree). Its route stays empty until I8.
+  - id: working-set-batch
+    name: "A batch expansion, started from the cap's refusal, followed and opened"
+    where: "apps/workspace/src/workingset/BatchExpansion.tsx; GOV.UK page apps/pages/server/batchExpansion.ts"
+    slice: "GG2f2"
+    scenario: "GW42, GW43, GW44, GW45, GW46, GW47, GW48, GW49, GW50, GW51, GW52, GW53, GW60, GW61, GW62"
+    route: ""
+    status: "planned"
+  # Slice GG2f2: adding many to the case's graph from a pasted list, counted first, at /cases/graph/add?case=…. Its route stays empty until I8.
+  - id: working-set-add
+    name: "Add many to the graph from a list of identifiers"
+    where: "apps/workspace/src/search/AddFromList.tsx; GOV.UK page apps/pages/server/addByList.ts"
+    slice: "GG2f2"
+    scenario: "GW54, GW55, GW56, GW57, GW58, GW59"
+    route: ""
+    status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
   - id: cases-and-views
     name: "Cases, case brief, saved views, history (also access, settings, datasets, domains, new case)"

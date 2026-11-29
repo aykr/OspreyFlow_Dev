@@ -20,6 +20,8 @@ import type { WebSocket } from "ws";
 
 import type { Assets } from "./helpServer.js";
 import { casesConduit } from "./casesConduit.js";
+import { batchFixture, isBatchPath } from "./batchConduit.js";
+import type { BatchWorld, Recorded as BatchRecorded } from "./batchConduit.js";
 import { expandFixture } from "./expandConduit.js";
 import type { ExpandWorld, Level, Recorded } from "./expandConduit.js";
 import type { Case, View } from "./casesConduit.js";
@@ -85,12 +87,15 @@ export interface LiveServer {
   push(frame: Record<string, unknown>): void;
   /** The expansion fixture's world, which a case may change while the page is open. */
   world: ExpandWorld;
+  /** The batch routes' fixture (`batchConduit.ts`, slice GG2f2): its calls, and its jobs, which a case moves on as the worker would. */
+  batchCalls: BatchRecorded[];
+  batchWorld: BatchWorld;
 }
 
 export async function withLive(
   assets: Assets,
   run: (server: LiveServer) => Promise<void>,
-  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; world?: ExpandWorld } = {},
+  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; world?: ExpandWorld; batch?: BatchWorld } = {},
 ): Promise<void> {
   const readers = options.readers ?? 1;
   const tokens = Array.from({ length: readers }, () => bearer());
@@ -119,6 +124,12 @@ export async function withLive(
     order: () => order,
     push,
   });
+  const batchWorld: BatchWorld = options.batch ?? { jobs: [] };
+  const batch = batchFixture({
+    caseId: CASE,
+    readers: tokens.map((token) => ({ token, level: options.routeLevel ?? options.level ?? "viewer", rights: options.rights ?? ["investigate"] })),
+    world: batchWorld,
+  });
   const state: LiveServer = {
     base: "",
     streams: [],
@@ -132,8 +143,17 @@ export async function withLive(
     writes: writes.calls,
     push,
     world,
+    batchCalls: batch.calls,
+    batchWorld,
   };
   const front = createServer((req, res) => {
+    // The batch and add-by-identifiers routes are the batch fixture's (GG2f2).
+    if (isBatchPath(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => void batch.handle(req, res, Buffer.concat(chunks).toString("utf8")));
+      return;
+    }
     // The working-set routes are the expansion fixture's (GG2f1a); every other path is the cases fixture's.
     if (/^\/v1\/(ontology$|investigations\/[^/]+\/(expand|expand\/preview|links-among)$)/.test(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
       const chunks: Buffer[] = [];

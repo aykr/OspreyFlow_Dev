@@ -45,11 +45,15 @@ EXCEPTIONS = PAGES / "PARITY_EXCEPTIONS.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "live-graph.test.ts"
 ACTIONS_TEST = PAGES / "test" / "govuk" / "live-graph-actions.test.ts"
 EXPAND_TEST = PAGES / "test" / "govuk" / "live-graph-expand.spec.ts"
+BATCH_TEST = PAGES / "test" / "govuk" / "batch-expansion.test.ts"
+ADD_TEST = PAGES / "test" / "govuk" / "add-by-list.test.ts"
+BATCH_SPEC = PAGES / "test" / "govuk" / "batch-expansion.spec.ts"
 BROWSER_TESTS = [
     PAGES / "test" / "govuk" / "live-graph.spec.ts",
     PAGES / "test" / "govuk" / "scripts-off" / "live-graph.spec.ts",
     PAGES / "test" / "govuk" / "keyboard" / "live-graph.spec.ts",
     PAGES / "test" / "govuk" / "live-graph-expand.spec.ts",
+    PAGES / "test" / "govuk" / "batch-expansion.spec.ts",
     PAGES / "test" / "csp" / "live-graph.spec.ts",
     PAGES / "test" / "perf" / "live-graph.spec.ts",
 ]
@@ -62,13 +66,24 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|'|`)(GW\d+): """)
 PAGE_TEST_NAME = "live-graph.test.ts"
 ACTIONS_TEST_NAME = "live-graph-actions.test.ts"
 EXPAND_TEST_NAME = "live-graph-expand.spec.ts"
+BATCH_TEST_NAME = "batch-expansion.test.ts"
+ADD_TEST_NAME = "add-by-list.test.ts"
+BATCH_SPEC_NAME = "batch-expansion.spec.ts"
 PATH = "/cases/graph"
 #: GG2e1's rows, then GG2e2's (the read-only actions and the live Matrix), then GG2f1a's (the expansion), each naming its own slice's
 #: page test.
 PAGE_IDS = [f"GW{n}" for n in range(1, 15)]
 ACTION_IDS = [f"GW{n}" for n in range(15, 27)]
 EXPAND_IDS = [f"GW{n}" for n in range(27, 42)]
-EXPECTED_IDS = PAGE_IDS + ACTION_IDS + EXPAND_IDS
+#: GG2f2's: the batch page's server cases, the add-by-list page's, and the batch page in a browser.
+BATCH_IDS = [f"GW{n}" for n in range(42, 54)]
+ADD_IDS = [f"GW{n}" for n in range(54, 60)]
+BATCH_SPEC_IDS = [f"GW{n}" for n in range(60, 63)]
+EXPECTED_IDS = PAGE_IDS + ACTION_IDS + EXPAND_IDS + BATCH_IDS + ADD_IDS + BATCH_SPEC_IDS
+#: The ids each row of FUNCTIONS.yaml carries: one page, one row (GG2f2's two pages have rows of their own).
+ROW_IDS = {"working-set": PAGE_IDS + ACTION_IDS + EXPAND_IDS, "working-set-batch": BATCH_IDS + BATCH_SPEC_IDS, "working-set-add": ADD_IDS}
+#: GG2f2's two pages: their paths and their modules.
+GG2F2_PAGES = {"/cases/graph/batch": ("working-set-batch", "batchExpansion.ts", "batchExpansionPage", '["GET", "POST"]'), "/cases/graph/add": ("working-set-add", "addByList.ts", "addByListPage", '["GET", "POST"]')}
 ROW = "working-set"
 ROW_NAME = 'Working set, delta stream, cap refusal, batch expansion ("large sets")'
 
@@ -114,6 +129,27 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the nine keyboard ids": ("GW39",),
     "the menu's counts, unavailable, folded": ("GW40",),
     "the fixture refuses as the routes do": ("GW41",),
+    "Run as a batch job: the request exactly, 303": ("GW42",),
+    "the name sent; 201 characters refused": ("GW43",),
+    "one already running: its page, its words once": ("GW44",),
+    "queued and running: the route's words, Check again": ("GW45",),
+    "done: Open the view, what it holds": ("GW46",),
+    "refused: the figures, Nothing was saved once": ("GW47",),
+    "failed: ADR-151's words, Start it again": ("GW48",),
+    "another's job: the 404 page": ("GW49",),
+    "a job body missing a field: could not be read": ("GW50",),
+    "the module only while not final, no reload": ("GW51",),
+    "a Viewer's start: the 403 in words": ("GW52",),
+    "no anti-forgery token: nothing sent": ("GW53",),
+    "the add form": ("GW54",),
+    "counted: countSentence's words": ("GW55",),
+    "added: the session's copy, no identifier in the HTML": ("GW56",),
+    "5,001: refused with the figure, nothing kept": ("GW57",),
+    "the add past the cap": ("GW58",),
+    "the add's 403 and 404": ("GW59",),
+    "from the refusal to the job, by keys": ("GW60",),
+    "followed in place, reads stop": ("GW61",),
+    "scripts off: whole, Check again, no reload": ("GW62",),
 }
 
 
@@ -167,6 +203,10 @@ def inputs() -> dict[str, Any]:
         "page_test": read(PAGE_TEST),
         "actions_test": read(ACTIONS_TEST),
         "expand_test": read(EXPAND_TEST),
+        "batch_test": read(BATCH_TEST),
+        "add_test": read(ADD_TEST),
+        "batch_spec": read(BATCH_SPEC),
+        "pages": {path: read(PAGES / "server" / module) for path, (_, module, _, _) in GG2F2_PAGES.items()},
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
     }
@@ -185,7 +225,14 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} says no behaviour, or nothing of what it was read from")
         if tree != "GOV.UK":
             found.append(f"{row_id} runs on {tree!r}: the live graph page is the GOV.UK tree's")
-        own = ACTIONS_TEST_NAME if row_id in ACTION_IDS else EXPAND_TEST_NAME if row_id in EXPAND_IDS else PAGE_TEST_NAME
+        own = (
+            ACTIONS_TEST_NAME if row_id in ACTION_IDS
+            else EXPAND_TEST_NAME if row_id in EXPAND_IDS
+            else BATCH_TEST_NAME if row_id in BATCH_IDS
+            else ADD_TEST_NAME if row_id in ADD_IDS
+            else BATCH_SPEC_NAME if row_id in BATCH_SPEC_IDS
+            else PAGE_TEST_NAME
+        )
         if own not in page_test:
             found.append(f"{row_id} names no page test ({own})")
     if list(rows) != EXPECTED_IDS:
@@ -194,7 +241,14 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    for name, key, ids in ((PAGE_TEST_NAME, "page_test", PAGE_IDS), (ACTIONS_TEST_NAME, "actions_test", ACTION_IDS), (EXPAND_TEST_NAME, "expand_test", EXPAND_IDS)):
+    for name, key, ids in (
+        (PAGE_TEST_NAME, "page_test", PAGE_IDS),
+        (ACTIONS_TEST_NAME, "actions_test", ACTION_IDS),
+        (EXPAND_TEST_NAME, "expand_test", EXPAND_IDS),
+        (BATCH_TEST_NAME, "batch_test", BATCH_IDS),
+        (ADD_TEST_NAME, "add_test", ADD_IDS),
+        (BATCH_SPEC_NAME, "batch_spec", BATCH_SPEC_IDS),
+    ):
         named = set(TITLE.findall(data[key]))
         for row_id in sorted(set(ids) & set(rows) - named):
             found.append(f"{row_id} names {name} but no case of it is titled {row_id}")
@@ -224,6 +278,9 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("GG2f1a's paragraph", "**Expanding the live graph (slice GG2f1a).**"),
         ("the 500 gate", "previews its size first"),
         ("the stream draws it", "never from the answer's own delta"),
+        ("GG2f2's paragraph", "**The cap's third choice and adding many (slice GG2f2).**"),
+        ("no automatic reload", "no automatic reload with scripts off"),
+        ("the list never in the page", "never in the page"),
     ):
         if text not in section:
             found.append(f"the scenario does not say {label}: {text!r}")
@@ -249,8 +306,20 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         return [f"the {ROW} row is missing"]
     found: list[str] = []
     ids = [item.strip() for item in str(row.get("scenario", "")).split(",") if item.strip()]
-    if ids != EXPECTED_IDS or ids != list(rows_of(section_of(data["spec_08"]))):  # GG2e1's and GG2e2's: one row, one page
+    section_ids = list(rows_of(section_of(data["spec_08"])))
+    if ids != ROW_IDS[ROW] or section_ids != EXPECTED_IDS:  # GG2e1's, GG2e2's and GG2f1a's: one row, one page
         found.append(f"the {ROW} row's scenario is {row.get('scenario')!r}, not the section's ids")
+    # GG2f2's two pages: a row each, carrying its own ids, with no route until I8.
+    for path, (row_id, _, _, _) in GG2F2_PAGES.items():
+        own = next((r for r in data["functions"] if r.get("id") == row_id), None)
+        if own is None:
+            found.append(f"the {row_id} row is missing")
+            continue
+        own_ids = [item.strip() for item in str(own.get("scenario", "")).split(",") if item.strip()]
+        if own_ids != ROW_IDS[row_id]:
+            found.append(f"the {row_id} row's scenario is {own.get('scenario')!r}, not {ROW_IDS[row_id]}")
+        if str(own.get("slice")) != "GG2f2" or own.get("route") != "":
+            found.append(f"the {row_id} row is not GG2f2's, or has a route before I8")
     if str(row.get("slice")) != "GG2e1":
         found.append(f"the {ROW} row's slice is {row.get('slice')!r}, not GG2e1")
     if row.get("route") != "":
@@ -261,8 +330,12 @@ def function_problems(data: dict[str, Any]) -> list[str]:
 
 
 def route_problems(data: dict[str, Any]) -> list[str]:
-    count = data["routes"].count(PATH)
-    return [] if count == 1 else [f"the route list holds {PATH} {count} times, not once"]
+    found: list[str] = []
+    for path in (PATH, *GG2F2_PAGES):
+        count = data["routes"].count(path)
+        if count != 1:
+            found.append(f"the route list holds {path} {count} times, not once")
+    return found
 
 
 def module_problems(data: dict[str, Any]) -> list[str]:
@@ -277,6 +350,13 @@ def module_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"the page module does not name {label}: {needle!r}")
     if not re.search(r"\bliveGraphPage\b", data["page_list"]):
         found.append("the one table of pages (pageList.ts) does not hold the live graph page")
+    for path, (row_id, _, name, methods) in GG2F2_PAGES.items():
+        source = data["pages"][path]
+        for label, needle in (("its id", f'id: "{row_id}"'), ("its path", f'PATH = "{path}"'), ("the GOV.UK tree alone", 'trees: ["govuk"]'), ("its methods", f"methods: {methods}")):
+            if needle not in source:
+                found.append(f"the page at {path} does not name {label}: {needle!r}")
+        if not re.search(rf"\b{name}\b", data["page_list"]):
+            found.append(f"the one table of pages (pageList.ts) does not hold {name}")
     return found
 
 
@@ -369,6 +449,11 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a case retitled", _replace("page_test", 'it("GW3: ', 'it("GW33: '), scenario_problems, "titled GW3"),
     ("an actions case retitled", _replace("actions_test", 'it("GW22: ', 'it("GW222: '), scenario_problems, "titled GW22"),
     ("an expansion case retitled", _replace("expand_test", 'test("GW30: ', 'test("GW300: '), scenario_problems, "titled GW30"),
+    ("a batch case retitled", _replace("batch_test", 'it("GW45: ', 'it("GW450: '), scenario_problems, "titled GW45"),
+    ("an add case retitled", _replace("add_test", 'it("GW55: ', 'it("GW550: '), scenario_problems, "titled GW55"),
+    ("the batch row without its ids", lambda d: next(r for r in d["functions"] if r.get("id") == "working-set-batch").update(scenario="GW42"), function_problems, "working-set-batch row's scenario"),
+    ("the add page's path listed twice", lambda d: d["routes"].append("/cases/graph/add"), route_problems, "/cases/graph/add 2 times"),
+    ("the batch page for both trees", lambda d: d["pages"].update({"/cases/graph/batch": d["pages"]["/cases/graph/batch"].replace('trees: ["govuk"]', 'trees: ["default", "govuk"]')}), module_problems, "GOV.UK tree alone"),
     ("GG2f1a's paragraph left out", _in_section("**Expanding the live graph (slice GG2f1a).**", "**Expanding.**"), prose_problems, "GG2f1a's paragraph"),
     ("GG2e2's paragraph left out", _in_section("**The read-only actions and the live Matrix (slice GG2e2).**", "**Actions.**"), prose_problems, "GG2e2's paragraph"),
     ("the refusal left out", _in_section("**the same 404 page, words and status, as a path nothing serves**", "a refusal"), prose_problems, "the refusal"),
