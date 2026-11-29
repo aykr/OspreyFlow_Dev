@@ -1,8 +1,8 @@
 // The GOV.UK tree's query builder by keyboard alone, with scripts on (slice GG4i1; `CLAUDE.md` rule 13; ADR-152 decision 6 and I4;
 // scenario PQ17). One case for each `QUERY_BUILDER_ACTIONS` id the page offers (`OFFERED_PATTERN_ACTIONS`), each end to end: the control
 // reached by Tab, a select chosen by typing its option's first letter, a field typed into, a form sent by Enter, and the page's next state
-// checked. The ask ids are GA1f's and the fold has no counterpart here (`NOT_OFFERED_PATTERN_ACTIONS`); the last case checks every offered
-// id was proved (`assertAllCovered`). No `page.mouse`, no `.click()`. The service is started in the case for the `govuk` tree against a
+// checked. The ask's two ids are GA1f's own (PK9, PK10); choosing the ask's engine is a later part's and the fold has no counterpart here
+// (`NOT_OFFERED_PATTERN_ACTIONS`); the last case checks every offered id was proved (`assertAllCovered`). No `page.mouse`, no `.click()`. The service is started in the case for the `govuk` tree against a
 // fixture Conduit that refuses what the real routes refuse.
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
@@ -11,7 +11,7 @@ import { assertAllCovered, registerCovered } from "../../../../provedActions.js"
 import { OFFERED_PATTERN_ACTIONS } from "../../../server/views/patternsWords.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { EMPTY_TAB_ORDER, openBuilder, withPatterns } from "../patternsServer.js";
+import { ASKED, EMPTY_TAB_ORDER, openBuilder, withPatterns } from "../patternsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -170,6 +170,44 @@ test.describe("the query builder with scripts", () => {
       await press(page, page.getByRole("link", { name: "Load Common contacts" }));
       await expect(page.locator("#pattern-parts dd.govuk-summary-list__value").nth(1)).toHaveText("the Endpoint “Harbour supplies desk”, pinned");
       registerCovered("QUERY_BUILDER_ACTIONS", "load-saved-pattern");
+    });
+  });
+
+  // *Ask to search* (slice GA1f, the part GG4i1's brief called GG4i1b, retired; scenario PQ35): the form reached and sent by keys alone,
+  // the page then opening at the pattern's heading, so the next stop is the drawn pattern's first control.
+  test("PK9: a question is asked by keys alone, the proposal drawn, and the next stop is the pattern's first control", async ({ page }) => {
+    await withPatterns(assets, async (base) => {
+      await openBuilder(page, base);
+      await tabTo(page, page.getByRole("textbox", { name: "Your question" }));
+      await page.keyboard.type(ASKED);
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Propose a pattern" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#pattern-proposed")).toContainText("Proposed by this deployment's own model, local-model, from your question. Check it before you run it.");
+      await expect(parts(page)).toHaveText(["a", "b", "c"]);
+      await expect(page).toHaveURL(/#pattern-heading$/);
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Remove the condition on name of part a" })).toBeFocused();
+      await expect(page.getByRole("button", { name: "Run the pattern" })).toHaveCount(0);
+      registerCovered("QUERY_BUILDER_ACTIONS", "ask-to-search-propose-pattern");
+    });
+  });
+
+  test("PK10: the pattern a proposal replaced is restored by keys alone", async ({ page }) => {
+    await withPatterns(assets, async (base) => {
+      await openBuilder(page, base);
+      await addPart(page, "P");
+      await tabTo(page, page.getByRole("textbox", { name: "Your question" }));
+      await page.keyboard.type(ASKED);
+      await page.keyboard.press("Enter");
+      await expect(parts(page)).toHaveText(["a", "b", "c"]);
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Restore the previous pattern" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(parts(page)).toHaveText(["a"]);
+      await expect(page.locator("#pattern-parts dd.govuk-summary-list__value").first()).toHaveText("a Person");
+      await expect(page.getByRole("button", { name: "Restore the previous pattern" })).toHaveCount(0);
+      registerCovered("QUERY_BUILDER_ACTIONS", "restore-the-previous-pattern-after-ask");
     });
   });
 });

@@ -148,8 +148,12 @@ FIRST_REVIEW_ROW = 34
 VIEW_TEST_NAME = "ask-view.test.ts"
 VIEW_TEST = PAGES / "test" / "govuk" / VIEW_TEST_NAME
 FIRST_VIEW_ROW = 46
+#: GA1f's page test: the row pointing at *Ask to search* on the query builder's page (AC58) names it.
+SEARCH_TEST_NAME = "patterns-ask.test.ts"
+SEARCH_TEST = PAGES / "test" / "govuk" / SEARCH_TEST_NAME
+FIRST_SEARCH_ROW = 58
 PATH = "/cases/ask"
-EXPECTED_IDS = [f"AC{n}" for n in range(1, 58)]
+EXPECTED_IDS = [f"AC{n}" for n in range(1, 59)]
 ROW = "ask-chat"
 ROW_NAME = "Ask & Chat"
 ROW_WHERE = "apps/workspace/src/questions/ (also uses apps/workspace/src/models/engines.tsx, counted under Admin)"
@@ -234,6 +238,8 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the view's id in no words": ("AC55",),
     "keyboard and scripts off in a view": ("AC56",),
     "the fixture refuses with a view as the routes do": ("AC57",),
+    # Slice GA1f: *Ask to search* is on the query builder's page (Scenario PQ's PQ24 to PQ37); this row points a reader of AC at it.
+    "ask to search is the query builder's, not this page's": ("AC58",),
 }
 
 
@@ -543,6 +549,7 @@ def inputs() -> dict[str, Any]:
         "post_test": read_if_there(POST_TEST),
         "review_test": read_if_there(REVIEW_TEST),
         "view_test": read_if_there(VIEW_TEST),
+        "search_test": read_if_there(SEARCH_TEST),
         "page_module": read_if_there(PAGE_MODULE),
         "page_list": read_if_there(PAGE_LIST),
         "words": read_if_there(WORDS),
@@ -597,7 +604,8 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} says nothing of what it was read from")
         number = int(row_id[2:] or 0)
         named = (
-            VIEW_TEST_NAME if number >= FIRST_VIEW_ROW
+            SEARCH_TEST_NAME if number >= FIRST_SEARCH_ROW
+            else VIEW_TEST_NAME if number >= FIRST_VIEW_ROW
             else REVIEW_TEST_NAME if number >= FIRST_REVIEW_ROW
             else POST_TEST_NAME if number >= FIRST_ASKING_ROW
             else PAGE_TEST_NAME
@@ -615,6 +623,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         | set(TITLE.findall(data["post_test"]))
         | set(TITLE.findall(data["review_test"]))
         | set(TITLE.findall(data["view_test"]))
+        | set(TITLE.findall(data["search_test"]))
     )
     for row_id in sorted(set(rows) - named_in_tests):
         found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")

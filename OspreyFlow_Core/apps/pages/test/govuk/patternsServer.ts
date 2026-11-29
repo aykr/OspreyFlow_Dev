@@ -17,11 +17,17 @@ const WORLD = patternsWorld();
 export const CASE_ID = WORLD.case_id;
 export const BUILDER = `/cases/patterns?case=${CASE_ID}`;
 
-/** The empty builder's stops: the skip link, the layout's sign-out, the part's type and its button, the find's words and its button, each
- * saved pattern's *Load*, the way to start again, the way back to the case and the way back to Home. */
+/** The question the keyboard and scripts-off cases ask (slice GA1f): the world's own, whose proposal the real route made. */
+export const ASKED = (WORLD.asks["lines"] as { question: string }).question;
+
+/** The empty builder's stops: the skip link, the layout's sign-out, the ask's question and its button (slice GA1f: the analyst holds
+ * `ask_model`, so the form is offered above the pattern; GG4i1's list gained these two), the part's type and its button, the find's words
+ * and its button, each saved pattern's *Load*, the way to start again, the way back to the case and the way back to Home. */
 export const EMPTY_TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
+  "input: ",
+  "button: Propose a pattern",
   "select: EndpointPersonOrder",
   "button: Add the part",
   "input: ",
