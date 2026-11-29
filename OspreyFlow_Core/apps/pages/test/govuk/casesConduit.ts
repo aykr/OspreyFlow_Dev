@@ -19,8 +19,14 @@
  *  - then the case's gate (`_authorized_at`): a case that does not exist, one of another unit and one the reader holds no level on are
  *    the same 404 `{"error": "investigation_not_found"}`; a level too low for the route is 403 (a rename and a removal need Author, a
  *    restore Editor; every read Viewer);
- *  - a rename, a removal or a restore that passes all of these is NOT modelled (no page makes one yet): 500, recorded, so a later write
- *    slice has to teach it the real answers and cannot lean on a made-up one.
+ *  - a rename or a removal that passes all of these is NOT modelled (no page makes one yet): 500, recorded, so a later write
+ *    slice has to teach it the real answers and cannot lean on a made-up one;
+ *  - a restore that passes them (slice GR1e2; `restore_history_step`): the step looked up in the case's own history
+ *    (`history.get_step(investigation.id, step_id)`), so another case's step or one gone is 404 `{"error": "history_step_not_found"}`;
+ *    a step whose label the route shows as one of `NOT_RESTORABLE` is 409 `{"detail": {"error": "step_not_restorable"}}`; otherwise
+ *    200 with a `DeltaSnapshot` (`seq`, `op` "snapshot", the nodes and links, `withheld` null), whose bodies the fixture leaves empty
+ *    (the page reads none of them). The route takes no body, so one sent is ignored, as FastAPI ignores it: the page's test checks the
+ *    body it sent, not the fixture. `restore_answer`/`restore_no_answer` replace the answer once every gate has passed.
  *
  * The saved views (slice GR1d; `services/api/app.py`'s views routes, `services/api/case_views.py`'s store, `packages/schemas/case_views.py`):
  *  - the router: `/v1/investigations/{id}/views` GET and POST, `.../views/{view_id}` GET (opening: NOT modelled, 500) and DELETE,
@@ -207,6 +213,9 @@ export interface CasesConduitOptions {
   history_answer?: Canned;
   list_no_answer?: boolean;
   history_no_answer?: boolean;
+  /** A restore that passes every gate and finds its step (slice GR1e2), in place of the route's snapshot. */
+  restore_answer?: Canned;
+  restore_no_answer?: boolean;
   case_no_answer?: boolean;
   brief_no_answer?: boolean;
   /** The store's datasets: those a new case may name, and the names a new dataset may not take. */
@@ -692,6 +701,12 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
     if (!found || found.owning_unit !== reader.unit || level === undefined) return send(404, NOT_FOUND_CASE);
     const needed: Level = method === "GET" ? "viewer" : route === "restore" ? "editor" : "author";
     if (RANK[level] < RANK[needed]) return send(403, { detail: `this needs the ${needed} level on the case` });
+    if (route === "restore") {
+      const step = historyOf(found).find((s) => s.id === match[3]?.slice(1));
+      if (step === undefined) return send(404, { error: "history_step_not_found" });
+      if (step["restorable"] !== true) return send(409, { detail: { error: "step_not_restorable" } });
+      return canned(options.restore_answer, options.restore_no_answer, () => send(200, { seq: (found.history ?? []).length + 1, op: "snapshot", nodes: [], edges: [], withheld: null }));
+    }
     if (method !== "GET") return send(500, { detail: "the fixture Conduit does not model a successful write" });
     if (route === "case") return canned(options.case_answer, options.case_no_answer, () => send(200, investigationOf(found)));
     if (route === "history") return canned(options.history_answer, options.history_no_answer, () => send(200, historyOf(found)));

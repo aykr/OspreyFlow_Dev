@@ -1318,7 +1318,8 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
       const as2 = { headers: { Authorization: `Bearer ${w2.reader.token}` } };
       for (const id of ["c-unshared", "c-elsewhere", "c-no-such-case"]) expect(await ask(w2.conduit.url, `/v1/investigations/${id}/history`, as2), id).toEqual({ status: 404, body: NOT_FOUND_CASE });
       expect((await ask(w2.conduit.url, "/v1/investigations/c-ferry/history/h-x", { method: "POST", ...as2 })).status).toBe(403); // a Viewer: a restore needs Editor
-      expect((await ask(w2.conduit.url, "/v1/investigations/c-toll/history/h-toll", { method: "POST", ...as2 })).status).toBe(500); // an Editor: not modelled
+      // An Editor: the restore, modelled since slice GR1e2 (`case-history.test.ts`, CS122, has its refusals).
+      expect(await ask(w2.conduit.url, "/v1/investigations/c-toll/history/h-toll", { method: "POST", ...as2 })).toEqual({ status: 200, body: { seq: 2, op: "snapshot", nodes: [], edges: [], withheld: null } });
       const sent = (await ask(w2.conduit.url, H, as2)).body as Record<string, unknown>[];
       expect(sent.map((s) => [s["label"], s["restorable"]])).toEqual([["Seeded", true], ["Expanded", true], ["Edited the brief", false], ["Changed", true], ["Showed links among the view", true]]);
       expect(sent.map((s) => Object.keys(s).sort())).toEqual(sent.map(() => ["created_at", "id", "label", "restorable"]));
