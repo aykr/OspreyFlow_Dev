@@ -48,12 +48,14 @@ EXPAND_TEST = PAGES / "test" / "govuk" / "live-graph-expand.spec.ts"
 BATCH_TEST = PAGES / "test" / "govuk" / "batch-expansion.test.ts"
 ADD_TEST = PAGES / "test" / "govuk" / "add-by-list.test.ts"
 BATCH_SPEC = PAGES / "test" / "govuk" / "batch-expansion.spec.ts"
+SELECT_SPEC = PAGES / "test" / "govuk" / "live-graph-select.spec.ts"
 BROWSER_TESTS = [
     PAGES / "test" / "govuk" / "live-graph.spec.ts",
     PAGES / "test" / "govuk" / "scripts-off" / "live-graph.spec.ts",
     PAGES / "test" / "govuk" / "keyboard" / "live-graph.spec.ts",
     PAGES / "test" / "govuk" / "live-graph-expand.spec.ts",
     PAGES / "test" / "govuk" / "batch-expansion.spec.ts",
+    PAGES / "test" / "govuk" / "live-graph-select.spec.ts",
     PAGES / "test" / "csp" / "live-graph.spec.ts",
     PAGES / "test" / "perf" / "live-graph.spec.ts",
 ]
@@ -69,6 +71,7 @@ EXPAND_TEST_NAME = "live-graph-expand.spec.ts"
 BATCH_TEST_NAME = "batch-expansion.test.ts"
 ADD_TEST_NAME = "add-by-list.test.ts"
 BATCH_SPEC_NAME = "batch-expansion.spec.ts"
+SELECT_NAME = "live-graph-select.spec.ts"
 PATH = "/cases/graph"
 #: GG2e1's rows, then GG2e2's (the read-only actions and the live Matrix), then GG2f1a's (the expansion), each naming its own slice's
 #: page test.
@@ -79,9 +82,10 @@ EXPAND_IDS = [f"GW{n}" for n in range(27, 42)]
 BATCH_IDS = [f"GW{n}" for n in range(42, 54)]
 ADD_IDS = [f"GW{n}" for n in range(54, 60)]
 BATCH_SPEC_IDS = [f"GW{n}" for n in range(60, 63)]
-EXPECTED_IDS = PAGE_IDS + ACTION_IDS + EXPAND_IDS + BATCH_IDS + ADD_IDS + BATCH_SPEC_IDS
+SELECT_IDS = [f"GW{n}" for n in range(63, 74)]
+EXPECTED_IDS = PAGE_IDS + ACTION_IDS + EXPAND_IDS + BATCH_IDS + ADD_IDS + BATCH_SPEC_IDS + SELECT_IDS
 #: The ids each row of FUNCTIONS.yaml carries: one page, one row (GG2f2's two pages have rows of their own).
-ROW_IDS = {"working-set": PAGE_IDS + ACTION_IDS + EXPAND_IDS, "working-set-batch": BATCH_IDS + BATCH_SPEC_IDS, "working-set-add": ADD_IDS}
+ROW_IDS = {"working-set": PAGE_IDS + ACTION_IDS + EXPAND_IDS + SELECT_IDS, "working-set-batch": BATCH_IDS + BATCH_SPEC_IDS, "working-set-add": ADD_IDS}
 #: GG2f2's two pages: their paths and their modules.
 GG2F2_PAGES = {"/cases/graph/batch": ("working-set-batch", "batchExpansion.ts", "batchExpansionPage", '["GET", "POST"]'), "/cases/graph/add": ("working-set-add", "addByList.ts", "addByListPage", '["GET", "POST"]')}
 ROW = "working-set"
@@ -150,6 +154,17 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "from the refusal to the job, by keys": ("GW60",),
     "followed in place, reads stop": ("GW61",),
     "scripts off: whole, Check again, no reload": ("GW62",),
+    "Space selects, the bar counts": ("GW63",),
+    "Ctrl and an arrow cycle the selection": ("GW64",),
+    "the menu by three keys": ("GW65",),
+    "the menu in the bar's words": ("GW66",),
+    "the empty types folded": ("GW67",),
+    "a link hidden and shown, nothing sent": ("GW68",),
+    "save the selection as a view": ("GW69",),
+    "10,001 refused": ("GW70",),
+    "no id in the bar": ("GW71",),
+    "the Viewer's actions": ("GW72",),
+    "the selection's keyboard ids": ("GW73",),
 }
 
 
@@ -206,6 +221,7 @@ def inputs() -> dict[str, Any]:
         "batch_test": read(BATCH_TEST),
         "add_test": read(ADD_TEST),
         "batch_spec": read(BATCH_SPEC),
+        "select_spec": read(SELECT_SPEC),
         "pages": {path: read(PAGES / "server" / module) for path, (_, module, _, _) in GG2F2_PAGES.items()},
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
@@ -231,6 +247,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             else BATCH_TEST_NAME if row_id in BATCH_IDS
             else ADD_TEST_NAME if row_id in ADD_IDS
             else BATCH_SPEC_NAME if row_id in BATCH_SPEC_IDS
+            else SELECT_NAME if row_id in SELECT_IDS
             else PAGE_TEST_NAME
         )
         if own not in page_test:
@@ -248,6 +265,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         (BATCH_TEST_NAME, "batch_test", BATCH_IDS),
         (ADD_TEST_NAME, "add_test", ADD_IDS),
         (BATCH_SPEC_NAME, "batch_spec", BATCH_SPEC_IDS),
+        (SELECT_NAME, "select_spec", SELECT_IDS),
     ):
         named = set(TITLE.findall(data[key]))
         for row_id in sorted(set(ids) & set(rows) - named):
@@ -279,6 +297,7 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the 500 gate", "previews its size first"),
         ("the stream draws it", "never from the answer's own delta"),
         ("GG2f2's paragraph", "**The cap's third choice and adding many (slice GG2f2).**"),
+        ("GG2g1's paragraph", "**The selection (slice GG2g1).**"),
         ("no automatic reload", "no automatic reload with scripts off"),
         ("the list never in the page", "never in the page"),
     ):
@@ -449,6 +468,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a case retitled", _replace("page_test", 'it("GW3: ', 'it("GW33: '), scenario_problems, "titled GW3"),
     ("an actions case retitled", _replace("actions_test", 'it("GW22: ', 'it("GW222: '), scenario_problems, "titled GW22"),
     ("an expansion case retitled", _replace("expand_test", 'test("GW30: ', 'test("GW300: '), scenario_problems, "titled GW30"),
+    ("a GG2g1 case retitled", _replace("select_spec", 'test("GW66: ', 'test("GW660: '), scenario_problems, "titled GW66"),
     ("a batch case retitled", _replace("batch_test", 'it("GW45: ', 'it("GW450: '), scenario_problems, "titled GW45"),
     ("an add case retitled", _replace("add_test", 'it("GW55: ', 'it("GW550: '), scenario_problems, "titled GW55"),
     ("the batch row without its ids", lambda d: next(r for r in d["functions"] if r.get("id") == "working-set-batch").update(scenario="GW42"), function_problems, "working-set-batch row's scenario"),
