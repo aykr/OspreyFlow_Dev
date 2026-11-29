@@ -214,6 +214,8 @@ describe("the GOV.UK Home", () => {
     const w = await world(["investigate", "manage_people"]);
     const main = mainOf((await home(w)).text);
     expect(main).not.toMatch(/<script|<form|<button|\son[a-z]+=/i);
-    expect(cardsOf(`<main>${main}</main>`).every((c) => c.href !== undefined)).toBe(true);
+    const cards = cardsOf(`<main>${main}</main>`);
+    expect(cards.length).toBe(2);
+    expect(cards.every((c) => c.href !== undefined)).toBe(true);
   });
 });

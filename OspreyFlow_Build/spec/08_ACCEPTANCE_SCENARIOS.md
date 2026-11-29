@@ -1234,6 +1234,35 @@ in step.
 
 ---
 
+## Scenario HO — The GOV.UK Home page (slices HM1, NY1 and WL1, GOV.UK tree)
+
+**Status: written first (29 November 2026, slice HM1), with no React-first proof of its own.** The React Home
+(`apps/workspace/src/home/HomePage.tsx`) is the model, and its reads are the shared package's (`loadHome` and `summariseHome`,
+`packages/glass-shared/src/home/homeData.ts`). The proof is `apps/pages/test/govuk/home.test.ts` (vitest, the real service for the
+GOV.UK tree, a fixture Conduit that serves the routes `loadHome` reads and refuses what they refuse) and the keyboard and scripts-off
+cases `keyboard/home.spec.ts` and `scripts-off/home.spec.ts`. NY1 and WL1 add their rows here.
+
+**What Home is.** The service's own `/` on the GOV.UK tree: the person's name and clearance; a GOV.UK card for each place their rights
+open, with its words, its figures and a link to its page; and their recent cases as links. Every figure is read as the person from a
+route the Conduit already has, each only for the right that reads it; a 403 leaves that figure out, any other failure says "could not
+be read" on its card alone. The `top-bar-home` row borrows `/` (the owner's P7 (a), 28 November 2026).
+
+`tests/glass_trees/test_govuk_home_scenario.py` holds this table, the page test, the `top-bar-home` row and the section's place in step.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| HO1 | A card for each place the person's rights open, in the places' table's order, each with its words, its figures and a link to its GOV.UK page; no card for any other place. | `packages/glass-shared/src/shell/places.ts` "so both front ends' Home say it alike" | `home.test.ts` | GOV.UK |
+| HO2 | **Access control:** a figure's read the Conduit refuses (403) leaves that figure out; it is never drawn as zero or as could not be read, and the rest is drawn. | `packages/glass-shared/src/home/homeData.ts` "A route that refuses this case" | `home.test.ts` | GOV.UK |
+| HO3 | **Access control:** with no rights there is no card, said in words; the identity line and the recent cases are still drawn as the cases list allows. | `apps/pages/server/home.ts` "Your account opens no place yet. Ask an administrator to give you a role." | `home.test.ts` | GOV.UK |
+| HO4 | **Access control:** a request with no session for `/` is sent to sign-in and asks nothing. | `apps/pages/server/pages.ts` "an unsigned request is sent to sign-in" | `home.test.ts` | GOV.UK |
+| HO5 | A figure's read that fails says it could not be read, on that card alone; the page is drawn. | `packages/glass-shared/src/home/homeData.ts` "any other failure is said" | `home.test.ts` | GOV.UK |
+| HO6 | The recent cases are links to each case's page, in the shared summary's order, with no case id in the visible text. | `apps/pages/server/home.ts` "the recent cases" | `home.test.ts` | GOV.UK |
+| HO7 | One render reads each route once overall and once per case, as the person. | `packages/glass-shared/src/home/homeData.ts` "only from routes the reader's rights open" | `home.test.ts` | GOV.UK |
+| HO8 | The Default tree's `/` is unchanged and reads nothing. | `apps/pages/server/app.ts` "the Default tree's `/` is as it was" | `home.test.ts` | Default |
+| HO9 | Every card's way in is a plain link, opened by Enter with scripts on or off; the page has no control of its own. | `apps/pages/tree-govuk/home.njk` "no control but links, no script" | `home.test.ts` | GOV.UK |
+
+---
+
 ## Scenario S — The Ingest Studio's frame and Releases as server-rendered pages (slice IS5a, Default tree)
 
 **Status: written first, against today's React screen, as ADR-152 decision 12 asks** (21 November 2026, slice IS5a; the first batch of the owner's answer 9

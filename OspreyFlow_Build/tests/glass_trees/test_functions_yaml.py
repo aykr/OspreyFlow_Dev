@@ -90,7 +90,6 @@ KNOWN_WITHOUT_SCENARIO = {
     "matrix-ownership",
     "reports-dashboards",
     "needs-you",
-    "top-bar-home",
     "panel-frames",
 }
 
