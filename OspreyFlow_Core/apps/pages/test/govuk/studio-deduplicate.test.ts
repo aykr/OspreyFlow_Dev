@@ -154,6 +154,24 @@ describe("The deduplication key on Connect's form (Scenario CN)", () => {
     expect([...form.matchAll(/name="key_0_transform">([\s\S]*?)<\/select>/g)][0]?.[1]).toBe('<option value="">No transform</option>');
   });
 
+  it("CN29: a stored transform the page cannot offer (the transforms unreadable, or not a one-column one) is kept on an untouched save", async () => {
+    // Catch-up, 29 November 2026: the select drew no option for the stored transform, so the browser posted "" (its first option)
+    // and an untouched save changed the key to a bare column. The post below is what a browser sends from the drawn form.
+    const browserPost = (form: string): Record<string, string> => {
+      const select = /name="key_0_transform">([\s\S]*?)<\/select>/.exec(form)?.[1] ?? "";
+      const chosen = /<option value="([^"]*)" selected>/.exec(select)?.[1] ?? /<option value="([^"]*)"/.exec(select)?.[1] ?? "";
+      return { op: "save", key_0_field: /name="key_0_field" type="text" spellcheck="false" value="([^"]*)"/.exec(form)?.[1] ?? "", key_0_transform: chosen };
+    };
+    for (const [stored, unreadable] of [["uk_phone", true], ["not_offered_here", false]] as const) {
+      const w = await make({}, draft({ deduplicate: { key: [{ field: "msisdn", transform: stored }] } }));
+      if (unreadable) w.conduit.failing.add("/v1/ingest/transforms");
+      const form = placeOf((await w.get(CONNECT)).text);
+      await post(w, browserPost(form));
+      expect(patches(w)).toHaveLength(1);
+      expect(patches(w)[0]?.["deduplicate"]).toBeUndefined();
+    }
+  });
+
   it("CN32: the row's route is the page's own path, listed once on the GOV.UK tree", async () => {
     const functions = readFileSync(new URL("../../FUNCTIONS.yaml", import.meta.url), "utf8");
     const row = /- id: studio-connect\n([\s\S]*?)\n {2}(?:- id: |# )/.exec(functions)?.[1] ?? "";

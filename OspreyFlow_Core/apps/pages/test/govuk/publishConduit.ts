@@ -153,6 +153,9 @@ export function answerPublish(res: ServerResponse, asked: PublishAsked): boolean
   const route =
     method === "GET" && action === "" ? "read" : method === "POST" && (action === "publish" || action === "run" || action === "versions") ? action : null;
   if (route === null) return false;
+  // The draft read is Connect's too (IS5f1's fake, `connectConduit.ts`): a person this fake was not seeded for is passed on to it
+  // (STU2's merge of the two streams, 29 November 2026).
+  if (route === "read" && !HELD.has(person)) return false;
   const right = route === "read" || route === "versions" ? "edit_pipelines" : route === "publish" ? "publish_pipelines" : "run_pipelines";
   // 1. the right.
   if (!asked.has(right)) return json(res, 403, { detail: `Missing right: ${right}` });

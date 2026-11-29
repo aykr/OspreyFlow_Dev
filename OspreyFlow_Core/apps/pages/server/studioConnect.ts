@@ -279,7 +279,19 @@ async function show(
       keyRows: drawn.map((r, i) =>
         r.kind === "kept"
           ? { n: i, kind: "kept", field: "", kept: JSON.stringify(r.binding), keptWords: DEDUP_WORDS.kept(describeBinding(r.binding)), options: [] }
-          : { n: i, kind: "column", field: r.field, kept: "", keptWords: "", options: options.map((o) => ({ ...o, selected: o.value === r.transform })) },
+          : {
+              n: i,
+              kind: "column",
+              field: r.field,
+              kept: "",
+              keptWords: "",
+              // A stored transform the catalogue does not offer (unreadable, or not a one-column one) stays chosen, so an untouched save
+              // keeps it, as React keeps `part.transform` (catch-up, 29 November 2026).
+              options: [
+                ...options.map((o) => ({ ...o, selected: o.value === r.transform })),
+                ...(r.transform !== "" && !options.some((o) => o.value === r.transform) ? [{ value: r.transform, label: r.transform, selected: true }] : []),
+              ],
+            },
       ),
       transformsNote: listedTransforms === null ? DEDUP_WORDS.transformsUnreadable : null,
       newVersion: draft !== null && typeof draft["version"] === "number" && draft["version"] > 1,
