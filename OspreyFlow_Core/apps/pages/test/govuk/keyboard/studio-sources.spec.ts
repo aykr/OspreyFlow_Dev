@@ -7,7 +7,17 @@ import { test } from "@playwright/test";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { withStudio } from "../studioServer.js";
-import { SOURCES_PERSON, opensSourcesByKeyboard, pausesWithWhyAndResumes, readsAgain, reprofilesAndOpensInAPipeline, sourcePagePerson } from "../studioSourcesWalk.js";
+import {
+  SOURCES_PERSON,
+  declaresTheDefaultMarking,
+  editsTheGovernance,
+  governancePerson,
+  opensSourcesByKeyboard,
+  pausesWithWhyAndResumes,
+  readsAgain,
+  reprofilesAndOpensInAPipeline,
+  sourcePagePerson,
+} from "../studioSourcesWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -26,4 +36,12 @@ test.describe("the Studio's Sources on the GOV.UK tree by keyboard", () => {
     withStudio(assets, (base, conduit) => pausesWithWhyAndResumes(page, base, conduit), sourcePagePerson()));
   test("SN21: a connection's source is read again by keyboard", async ({ page }) =>
     withStudio(assets, (base, conduit) => readsAgain(page, base, conduit), sourcePagePerson()));
+});
+
+// A source's governance and default marking (slice IS5b3; scenario SN31): React's two cases (`apps/workspace/keyboard/ingest-studio.spec.ts`).
+test.describe("A source's governance and default marking on the GOV.UK tree by keyboard", () => {
+  test("SN31: a source's governance is edited by keyboard, and says which pipelines need attention", async ({ page }) =>
+    withStudio(assets, (base, conduit) => editsTheGovernance(page, base, conduit), governancePerson()));
+  test("SN31: a source's default marking is declared by keyboard, and says who declared it", async ({ page }) =>
+    withStudio(assets, (base, conduit) => declaresTheDefaultMarking(page, base, conduit), governancePerson()));
 });

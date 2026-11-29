@@ -11,6 +11,7 @@ import type { Page } from "@playwright/test";
 import type { FakeConduit, Person } from "../support/fakeConduit.js";
 import { ALL_RIGHTS, CASE_ID, DATASET, caseRow } from "../support/studioWorld.js";
 import { focusedName, mapTabOrder } from "./studioDatasetMapWalk.js";
+import { seedGovernance } from "./sourceGovernanceConduit.js";
 import { openStudio } from "./studioServer.js";
 import { SOURCES, seed, source } from "./studioSourcesConduit.js";
 
@@ -130,4 +131,49 @@ export async function readsAgain(page: Page, base: string, conduit: FakeConduit)
   await page.keyboard.press("Enter");
   await expect(banner(page)).toHaveText("Read again: 4 rows read into exchange_calls.csv.");
   expect(conduit.calls.filter((c) => c.method === "POST" && c.path === `/v1/datasets/${DATASET}/sources/src-sql/read`)).toHaveLength(1);
+}
+
+/** The same case with a marked source and two pipelines that will need attention, for the two edits (slice IS5b3). */
+export function governancePerson(): Partial<Person> {
+  return {
+    cases: [caseRow({ domains: [] })],
+    proposals: [],
+    rights: [...ALL_RIGHTS],
+    clearance: "SECRET",
+    sources: [source({ handling: { classification: "OFFICIAL", handling_code: "HC-1", originator: "Harbour team", owning_unit: "unit-1" } })],
+  };
+}
+
+/** Edit governance by keyboard: the legal basis typed, Save the governance, and the pipelines needing attention said (slice IS5b3). */
+export async function editsTheGovernance(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  for (const person of conduit.people.values()) seedGovernance(person, { needsAttention: ["Calls into events"] });
+  await openStudio(page, base, `${PATH}&source=src-calls`);
+  await tabTo(page, "a: Edit governance");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: /Edit governance/ })).toBeVisible();
+  await tabTo(page, "textarea: Legal basis");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("A new synthetic basis");
+  await tabTo(page, "button: Save the governance");
+  await page.keyboard.press("Enter");
+  await expect(banner(page)).toHaveText("Saved as version 3. These deployed pipelines now need attention until deployed again: Calls into events.");
+  const sent = conduit.calls.filter((c) => c.method === "PATCH").map((c) => (JSON.parse(c.body) as { legal_basis: string }).legal_basis);
+  expect(sent).toEqual(["A new synthetic basis"]);
+}
+
+/** The default marking declared by keyboard: its radio by Space, Save the default marking, and who declared it said (slice IS5b3). */
+export async function declaresTheDefaultMarking(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  for (const person of conduit.people.values()) seedGovernance(person, { needsAttention: [] });
+  await openStudio(page, base, `${PATH}&source=src-calls`);
+  await tabTo(page, "a: Change the default marking");
+  await page.keyboard.press("Enter");
+  await tabTo(page, "input: No default marking");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator("#default-marking-OFFICIAL-SENSITIVE")).toBeChecked();
+  await tabTo(page, "button: Save the default marking");
+  await page.keyboard.press("Enter");
+  await expect(banner(page)).toHaveText("Saved as version 3. No deployed pipeline needed attention.");
+  await expect(page.getByText(/OFFICIAL-SENSITIVE, declared by/)).toBeVisible();
+  expect(conduit.calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([JSON.stringify({ default_marking: "OFFICIAL-SENSITIVE" })]);
 }

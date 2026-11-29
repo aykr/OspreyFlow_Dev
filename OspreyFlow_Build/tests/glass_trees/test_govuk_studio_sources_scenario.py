@@ -47,6 +47,7 @@ TEMPLATE = PAGES / "tree-govuk" / "studio" / "sources.njk"
 PAGE_TESTS = {
     "govuk/studio-sources.test.ts": PAGES / "test" / "govuk" / "studio-sources.test.ts",
     "govuk/studio-source.test.ts": PAGES / "test" / "govuk" / "studio-source.test.ts",
+    "govuk/studio-source-governance.test.ts": PAGES / "test" / "govuk" / "studio-source-governance.test.ts",
     "govuk/keyboard/studio-sources.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "studio-sources.spec.ts",
     "govuk/scripts-off/studio-sources.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "studio-sources.spec.ts",
 }
@@ -59,7 +60,7 @@ ID = re.compile(r"^SN\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(SN\d+)\b""")
 NONE_PREFIX = "none:"
 #: The rows that are a duty of the page with no counterpart in the React screen; no other row may cite none.
-PAGE_ONLY = {"SN10", "SN19", "SN22"}
+PAGE_ONLY = {"SN10", "SN19", "SN22", "SN30", "SN32"}
 #: What the brief asks of the page, each line with its rows: a line with no row is a behaviour nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
     "the registered sources as a table with five columns": ("SN1",),
@@ -85,6 +86,17 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "a failure of any read": ("SN20",),
     "the source's page by keyboard (rule 13)": ("SN21",),
     "the source's page with scripts off": ("SN22",),
+    # IS5b3: a source's governance and default marking, by form.
+    "edit governance: exactly SourceGovernanceInput; 303; the pipelines needing attention": ("SN23",),
+    "a marking lowered: the route's problems, the form kept": ("SN24",),
+    "markings offered at or below the reader's clearance": ("SN25",),
+    "the default marking cleared: null": ("SN26",),
+    "the rights words: the route's, all of them": ("SN27",),
+    "source_changed: the race said, the form read again": ("SN28",),
+    "the edits' access control (rule 4)": ("SN29",),
+    "the edits' anti-forgery": ("SN30",),
+    "the edits by keyboard (rule 13)": ("SN31",),
+    "the edits with scripts off": ("SN32",),
 }
 FORBIDDEN = re.compile(r"\brecipe|target\s+model", re.IGNORECASE)
 
@@ -252,7 +264,7 @@ def test_the_walks_open_the_place_by_keyboard_with_scripts_and_without() -> None
     """Rule 13: the Sources tab is reached and opened by keyboard, with scripts and without, and nothing is clicked."""
     keyboard = read(PAGE_TESTS["govuk/keyboard/studio-sources.spec.ts"])
     off = read(PAGE_TESTS["govuk/scripts-off/studio-sources.spec.ts"])
-    steps = ("opensSourcesByKeyboard", "reprofilesAndOpensInAPipeline", "pausesWithWhyAndResumes", "readsAgain")
+    steps = ("opensSourcesByKeyboard", "reprofilesAndOpensInAPipeline", "pausesWithWhyAndResumes", "readsAgain", "editsTheGovernance", "declaresTheDefaultMarking")
     for text in (keyboard, off):
         assert "withStudio(" in text
         for step in steps:

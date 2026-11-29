@@ -6,7 +6,17 @@ import { test } from "@playwright/test";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { withStudio } from "../studioServer.js";
-import { SOURCES_PERSON, opensSourcesByKeyboard, pausesWithWhyAndResumes, readsAgain, reprofilesAndOpensInAPipeline, sourcePagePerson } from "../studioSourcesWalk.js";
+import {
+  SOURCES_PERSON,
+  declaresTheDefaultMarking,
+  editsTheGovernance,
+  governancePerson,
+  opensSourcesByKeyboard,
+  pausesWithWhyAndResumes,
+  readsAgain,
+  reprofilesAndOpensInAPipeline,
+  sourcePagePerson,
+} from "../studioSourcesWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -26,4 +36,12 @@ test.describe("the Studio's Sources on the GOV.UK tree with scripts switched off
     withStudio(assets, (base, conduit) => pausesWithWhyAndResumes(page, base, conduit), sourcePagePerson()));
   test("SN22: a connection's source is read again by posting the form", async ({ page }) =>
     withStudio(assets, (base, conduit) => readsAgain(page, base, conduit), sourcePagePerson()));
+});
+
+// A source's governance and default marking (slice IS5b3; scenario SN32): React's two cases (`apps/workspace/keyboard/ingest-studio.spec.ts`).
+test.describe("A source's governance and default marking on the GOV.UK tree by posting the form", () => {
+  test("SN32: a source's governance is edited by posting the form, and says which pipelines need attention", async ({ page }) =>
+    withStudio(assets, (base, conduit) => editsTheGovernance(page, base, conduit), governancePerson()));
+  test("SN32: a source's default marking is declared by posting the form, and says who declared it", async ({ page }) =>
+    withStudio(assets, (base, conduit) => declaresTheDefaultMarking(page, base, conduit), governancePerson()));
 });

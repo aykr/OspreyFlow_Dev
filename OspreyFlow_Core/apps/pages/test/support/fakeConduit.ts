@@ -45,6 +45,7 @@ import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } fro
 import type { AddressInfo } from "node:net";
 
 import { answerSources } from "../govuk/studioSourcesConduit.js";
+import { SCHEME, answerGovernance } from "../govuk/sourceGovernanceConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -100,6 +101,8 @@ export interface Person {
    * dataset's own gate and the rights (`refuse_loading_a_composite`, `services/api/app.py`).
    */
   datasetKind?: "composite" | "drawn";
+  /** The person's clearance as `GET /v1/me` answers it (slice IS5b3); OFFICIAL when not given. */
+  clearance?: string;
 }
 
 /** The words the real Conduit sends with those 409s, as `dataset_scope.py` and `app.py` word them (the composite named: past the gate). */
@@ -315,7 +318,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     const has = (...rights: string[]): boolean => rights.every((r) => person.rights.includes(r));
 
     if (path === "/v1/me" && method === "GET") {
-      return json(res, 200, { id: person.id ?? "analyst-1", clearance: "OFFICIAL", org_unit: "unit-1", roles: person.roles ?? [], receivable_handling_codes: [] });
+      return json(res, 200, { id: person.id ?? "analyst-1", clearance: person.clearance ?? "OFFICIAL", org_unit: "unit-1", roles: person.roles ?? [], receivable_handling_codes: [] });
     }
     if (path === "/v1/me/rights" && method === "GET") return json(res, 200, { rights: [...person.rights].sort() });
     if (path === "/v1/investigations" && method === "GET") return json(res, 200, person.cases);
@@ -349,6 +352,25 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       if (!visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
       return json(res, 200, person.runs?.[decodeURIComponent(found[2] as string)] ?? []);
     }
+    // The handling scheme (any signed-in person), and a source's governance edit and default marking, in the real routes' order (IS5b3).
+    if (path === "/v1/handling-scheme" && method === "GET") return json(res, 200, SCHEME);
+    found = /^\/v1\/datasets\/([^/]+)\/sources\/([^/]+)\/(governance|default-marking)$/.exec(path);
+    if (
+      found &&
+      answerGovernance(res, {
+        method,
+        dataset: decodeURIComponent(found[1] as string),
+        sourceId: decodeURIComponent(found[2] as string),
+        route: found[3] as string,
+        body,
+        person,
+        clearance: person.clearance ?? "OFFICIAL",
+        has,
+        visibleDataset,
+        compositeWords: COMPOSITE_WORDS,
+      })
+    )
+      return;
     found = /^\/v1\/datasets\/([^/]+)\/sources((?:\/[^/]+)*)$/.exec(path);
     // A dataset's sources and one source's reads and refresh, in the real routes' order (slices IS5b1 and IS5b2).
     if (
