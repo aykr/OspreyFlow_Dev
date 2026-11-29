@@ -354,3 +354,6 @@ export * from "./canvas/valueIcons";
 export * from "./color/nodeVisual";
 export * from "./ontology/schema";
 export * from "./perf/fixture";
+// The pipeline editor's pure edits (slice IS4c1), ported from the workspace's `ingest/dag/` and shared by the GOV.UK tree's forms
+// and its drawn canvas: one namespace, so that none of its names meets another of this package's.
+export * as pipelineEdit from "./ingest/pipelineEdit";

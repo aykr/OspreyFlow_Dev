@@ -1,0 +1,236 @@
+/**
+ * The pipeline editor's page on the GOV.UK tree (slice IS4c1): what the editing forms draw, and what each POST does with the
+ * working copy (`pipelineEditing.ts` holds the edits, the reads and the save). `pipelines.ts` calls `editorPage` for
+ * `&view=edit` and for a POST that carries `working`.
+ */
+import type { Request } from "express";
+
+import type { Conduit } from "./conduit.js";
+import {
+  DERIVE_SETTINGS,
+  EDIT_WORDS,
+  FILTER_CHOICES,
+  ONE_INPUT,
+  TEXT_ADAPTERS,
+  addTo,
+  applyTo,
+  canonical,
+  gateOf,
+  offeredOf,
+  readWorking,
+  removeFrom,
+  rightsOf,
+  savePipeline,
+  sourcesOf,
+} from "./pipelineEditing.js";
+import type { Edited, Gate, OfferedList, Source } from "./pipelineEditing.js";
+import { KIND_NAMES } from "./views/datasetMapWords.js";
+import { DERIVE_OPERATIONS, KEY_LABELS, SETTING_LABELS } from "./views/pipelineWords.js";
+import { readPipeline } from "./views/pipelinesWords.js";
+import type { DrawnStep } from "./views/pipelinesWords.js";
+
+type Graph = { nodes?: { id: string; kind: string; label: string; config?: Record<string, unknown> }[]; edges?: { source: string; target: string }[] };
+
+export type Field =
+  | { kind: "text"; name: string; label: string; value: string; hint?: string }
+  | { kind: "select"; name: string; label: string; value: string; options: { value: string; label: string }[] }
+  | { kind: "legend"; text: string };
+
+export interface EditView {
+  heading: string;
+  notSaved: string;
+  working: string;
+  base: string;
+  changes: number;
+  gate: Gate;
+  /** An edit refused, in words. */
+  notice: string | null;
+  /** A save refused, each line one of the Conduit's words. */
+  problems: string[];
+  steps: (DrawnStep & { action: string })[];
+  add: { sources: { value: string; label: string }[] | null; sourcesWords: string | null; steps: { value: string; label: string }[] };
+  reads: { value: string; label: string }[];
+  open: { id: string; heading: string; fields: Field[]; settable: boolean; words: string | null } | null;
+  discardHref: string;
+}
+
+export type EditorAnswer = { kind: "page"; status: number; view: EditView } | { kind: "saved"; location: string } | { kind: "tampered" };
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const str = (value: unknown): string => (typeof value === "string" ? value : typeof value === "number" ? String(value) : "");
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+/** The fields of an open step's settings form, its stored values filled in, each repeating group with one blank row more. */
+function fieldsOf(node: NonNullable<Graph["nodes"]>[number], graph: Graph, lists: OfferedList[] | null): { fields: Field[]; words: string | null } {
+  const L = KEY_LABELS;
+  const c = node.config ?? {};
+  const tables = (graph.nodes ?? [])
+    .filter((n) => n.id !== node.id && (n.kind === "source" || Object.hasOwn(KIND_NAMES, n.kind)) && n.kind !== "domain_model" && n.kind !== "profile" && n.kind !== "map" && n.kind !== "load")
+    .map((n) => ({ value: n.id, label: `${n.label || n.id} (${KIND_NAMES[n.kind] ?? n.kind})` }));
+  const head: Field[] = [
+    { kind: "text", name: "s_label", label: L.stepName, value: node.label },
+    { kind: "select", name: "s_input", label: L.reads, value: str(c["input"]), options: tables },
+  ];
+  const columnRows = (prefix: string, values: string[], legend: string): Field[] => [
+    { kind: "legend", text: legend },
+    ...[...values, ""].map((v, i): Field => ({ kind: "text", name: `${prefix}${i + 1}_column`, label: EDIT_WORDS.column(i + 1), value: v })),
+  ];
+  switch (node.kind) {
+    case "lookup": {
+      const added = list(c["add"]).filter(isObject);
+      return {
+        words: lists === null ? EDIT_WORDS.listsUnreadable : null,
+        fields: [
+          ...head,
+          { kind: "select", name: "s_list", label: L.referenceList, value: str(c["list"]), options: [{ value: "", label: EDIT_WORDS.noneChosen }, ...(lists ?? []).map((l) => ({ value: l.id, label: l.name }))] },
+          { kind: "text", name: "s_on", label: L.matchOnColumn, value: str(c["on"]) },
+          { kind: "select", name: "s_normalise", label: L.normaliseKey, value: str(c["normalise"]), options: [{ value: "", label: EDIT_WORDS.noneChosen }, ...TEXT_ADAPTERS.map((a) => ({ value: a, label: a }))] },
+          { kind: "legend", text: L.bringAcross },
+          ...[...added, {}].flatMap((a, i): Field[] => [
+            { kind: "text", name: `a${i + 1}_column`, label: EDIT_WORDS.column(i + 1), value: str((a as Record<string, unknown>)["column"]) },
+            { kind: "text", name: `a${i + 1}_as`, label: EDIT_WORDS.nameIt(i + 1), value: str((a as Record<string, unknown>)["as"]) },
+          ]),
+        ],
+      };
+    }
+    case "filter": {
+      const keep = list(c["keep"]).filter(isObject);
+      return {
+        words: null,
+        fields: [
+          ...head,
+          ...[...keep, {}].flatMap((k, i): Field[] => {
+            const cond = k as Record<string, unknown>;
+            const test = cond["is"] !== undefined ? str(cond["is"]) : cond["in"] !== undefined ? "in" : cond["equals"] !== undefined ? "equals" : "equals";
+            const value = cond["in"] !== undefined ? list(cond["in"]).map(str).join("|") : str(cond["equals"]);
+            return [
+              { kind: "legend", text: EDIT_WORDS.condition(i + 1) },
+              { kind: "text", name: `c${i + 1}_field`, label: EDIT_WORDS.column(i + 1), value: str(cond["field"]) },
+              { kind: "select", name: `c${i + 1}_test`, label: EDIT_WORDS.test(i + 1), value: test, options: FILTER_CHOICES.map((f) => ({ value: f.value, label: f.words })) },
+              { kind: "text", name: `c${i + 1}_value`, label: EDIT_WORDS.value(i + 1), value, hint: EDIT_WORDS.valueHint },
+            ];
+          }),
+        ],
+      };
+    }
+    case "derive": {
+      const operation = str(c["operation"]) || "concat";
+      const settings = isObject(c["settings"]) ? c["settings"] : {};
+      const typed: Field[] = (DERIVE_SETTINGS[operation] ?? []).map((key): Field => {
+        const label = SETTING_LABELS[key] ?? key;
+        if (key === "date_order") return { kind: "select", name: `d_${key}`, label, value: str(settings[key]), options: [{ value: "", label: "ISO 8601 (year first)" }, { value: "dmy", label: "Day, month, year" }, { value: "mdy", label: "Month, day, year" }] };
+        if (key === "op") return { kind: "select", name: `d_${key}`, label, value: str(settings[key]) || "add", options: ["add", "subtract", "multiply", "divide"].map((v) => ({ value: v, label: v[0]?.toUpperCase() + v.slice(1) })) };
+        if (key === "adapter") return { kind: "select", name: `d_${key}`, label, value: str(settings[key]), options: TEXT_ADAPTERS.map((a) => ({ value: a, label: a })) };
+        return { kind: "text", name: `d_${key}`, label, value: str(settings[key]) };
+      });
+      const cases = operation === "case_when" ? [...list(settings["cases"]).filter(isObject), {}].flatMap((w, i): Field[] => [
+        { kind: "text", name: `w${i + 1}_equals`, label: `When the value is ${i + 1}`, value: str((w as Record<string, unknown>)["equals"]) },
+        { kind: "text", name: `w${i + 1}_then`, label: `Write ${i + 1}`, value: str((w as Record<string, unknown>)["then"]) },
+      ]) : [];
+      return {
+        words: null,
+        fields: [
+          ...head,
+          { kind: "text", name: "s_column", label: L.newColumn, value: str(c["column"]) },
+          { kind: "select", name: "s_operation", label: L.operation, value: operation, options: (Object.keys(DERIVE_OPERATIONS) as string[]).map((o) => ({ value: o, label: DERIVE_OPERATIONS[o] as string })) },
+          ...columnRows("k", list(c["columns"]).map(str), L.columnsItReads),
+          ...(typed.length > 0 ? [{ kind: "legend", text: L.operationSettings } as Field, ...typed] : []),
+          ...cases,
+        ],
+      };
+    }
+    case "dedupe":
+      return { words: null, fields: [...head, ...columnRows("k", list(c["on"]).map(str), L.sameRowWhen)] };
+    default:
+      return { words: EDIT_WORDS.noSettings, fields: [] };
+  }
+}
+
+interface At {
+  conduit: Conduit;
+  caseId: string;
+  pipelineId: string;
+  datasetId: string;
+  /** The pipeline as the Conduit's own read answered it: its name, status and graph. */
+  body: Record<string, unknown>;
+  name: string;
+  here: string;
+}
+
+/** The editor: the working copy read back, the action applied, the gate asked, the page drawn; or the save, or a refusal. */
+export async function editorPage(req: Request, at: At, posted: boolean): Promise<EditorAnswer> {
+  const form = (posted ? req.body : {}) as Record<string, unknown>;
+  const stored = JSON.stringify(at.body["pipeline"] ?? { nodes: [], edges: [] });
+  const working = posted ? readWorking(form["working"]) : readWorking(stored);
+  const baseOk = posted ? readWorking(form["base"]) !== undefined : true;
+  if (working === undefined || !baseOk) return { kind: "tampered" };
+  const base = posted ? (form["base"] as string) : stored;
+  const changesIn = posted ? Number(str(form["changes"])) : 0;
+  const changes = Number.isInteger(changesIn) && changesIn >= 0 && changesIn < 100_000 ? changesIn : 0;
+  const action = posted ? str(form["action"]) : "";
+  const where = { caseId: at.caseId, pipelineId: at.pipelineId };
+
+  const rights = (await rightsOf(at.conduit)) ?? [];
+  const sourcesRead = await sourcesOf(at.conduit, at.datasetId, rights);
+  const sources: Source[] | null = Array.isArray(sourcesRead) ? sourcesRead : null;
+
+  let edited: Edited = { graph: working, changed: false, notice: null, open: null, refused: false };
+  let problems: string[] = [];
+  let lists: OfferedList[] | null = null;
+  const openedLookup = (id: string): boolean => (working.nodes ?? []).find((n) => n.id === id)?.kind === "lookup";
+  if (action === "save") {
+    const said = await savePipeline(at.conduit, where, working, base);
+    if (said === null) return { kind: "saved", location: `${at.here}&saved=1` };
+    problems = said;
+  } else if (action === "add") {
+    edited = addTo(working, form["add"], form["reads"], sources);
+  } else if (action.startsWith("open:")) {
+    const id = action.slice(5);
+    edited = (working.nodes ?? []).some((n) => n.id === id) ? { ...edited, open: id } : { ...edited, notice: EDIT_WORDS.notInCopy, refused: true };
+  } else if (action.startsWith("apply:")) {
+    const id = action.slice(6);
+    if (openedLookup(id)) lists = await offeredOf(at.conduit, at.datasetId);
+    edited = applyTo(working, id, form, lists);
+  } else if (action.startsWith("remove:")) {
+    edited = removeFrom(working, action.slice(7));
+  } else if (posted) {
+    edited = { ...edited, notice: EDIT_WORDS.notOffered(EDIT_WORDS.addLabel), refused: true };
+  }
+  const graph = edited.graph as Graph;
+  const open = edited.open === null ? null : (graph.nodes ?? []).find((n) => n.id === edited.open) ?? null;
+  if (open?.kind === "lookup" && lists === null) lists = await offeredOf(at.conduit, at.datasetId);
+  const gate = await gateOf(at.conduit, where, edited.graph);
+  const total = changes + (edited.changed ? 1 : 0);
+
+  const drawn = readPipeline({ ...at.body, pipeline: graph }, at.datasetId, at.pipelineId);
+  const steps = drawn === "refused" || drawn === "unreadable" ? [] : (drawn.drawing?.steps ?? []).map((s) => ({ ...s, action: `open:${s.id}` }));
+  // The boxes a new step may read: a source, or a step (React's `addStagingStep` reads one of these and nothing else).
+  const boxes = (graph.nodes ?? []).filter((n) => n.kind === "source" || ["lookup", "join", "filter", "derive", "union", "dedupe", "sql", "fuzzy_match"].includes(n.kind));
+  const fields = open === null ? null : fieldsOf(open, graph, lists);
+  const view: EditView = {
+    heading: EDIT_WORDS.heading(at.name),
+    notSaved: EDIT_WORDS.notSaved(total),
+    working: JSON.stringify(edited.graph),
+    base,
+    changes: total,
+    gate,
+    notice: edited.notice,
+    problems,
+    steps,
+    add: {
+      sources: sources === null ? null : sources.map((s) => ({ value: `source:${s.id}`, label: s.name })),
+      sourcesWords: sourcesRead === null ? EDIT_WORDS.sourcesNeedRight : sourcesRead === "failed" ? EDIT_WORDS.sourcesUnreadable : null,
+      steps: ONE_INPUT.map((k) => ({ value: `step:${k}`, label: KIND_NAMES[k] ?? k })),
+    },
+    reads: boxes.map((n) => ({ value: n.id, label: `${n.label || n.id} (${KIND_NAMES[n.kind] ?? n.kind})` })),
+    open:
+      open === null || fields === null
+        ? null
+        : { id: open.id, heading: EDIT_WORDS.settingsHeading(open.label || open.id), fields: fields.fields, settable: ONE_INPUT.includes(open.kind as (typeof ONE_INPUT)[number]), words: fields.words },
+    discardHref: at.here,
+  };
+  return { kind: "page", status: edited.refused || problems.length > 0 ? 422 : 200, view };
+}
+
+/** Whether two graphs are one: for the tests and for a caller that compares a copy with what is stored. */
+export const sameGraph = (a: unknown, b: unknown): boolean => canonical(a) === canonical(b);

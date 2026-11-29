@@ -253,9 +253,11 @@ describe("editing a pipeline by form on the GOV.UK tree (Scenario PE)", () => {
   it("PE12: an editing form without the anti-forgery token is refused, and nothing is sent", async () => {
     const w = await make();
     const page = (await w.get(EDIT)).text;
+    // The editor's page asks the gate itself (a POST that writes nothing); what matters is that the refused form sends nothing.
+    w.conduit.calls.splice(0);
     const res = await w.post("/studio/pipelines", { ...carried(page), action: "save" }, false);
     expect(res.status).toBe(403);
-    expect(w.conduit.calls.filter((c) => c.method !== "GET")).toEqual([]);
+    expect(w.conduit.calls).toEqual([]);
   });
 
   it("PE13: a gate that could not be asked is said in an alert, never as nothing to fix", async () => {

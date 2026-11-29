@@ -8,7 +8,10 @@
 {% if pv.kind == "pipeline" %}
 <h1>{{ pv.pipeline.name }}</h1>
 <p>{{ pv.pipeline.facts }}</p>
-<p><a href="{{ pv.definitionHref }}">{{ dfw.link }}</a></p>
+{% if pv.savedBanner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="saved-title"><div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="saved-title">{{ ew.link }}</h2></div><div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ pv.savedBanner }}</p></div></div>
+{% endif %}<p><a href="{{ pv.definitionHref }}">{{ dfw.link }}</a>{% if pv.editHref %} · <a href="{{ pv.editHref }}">{{ ew.link }}</a>{% endif %}</p>
+{% if pv.editWords %}<p>{{ pv.editWords }}</p>
+{% endif %}
 <p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
 {% set drawing = pv.pipeline.drawing %}
 {% if drawing %}
@@ -29,6 +32,7 @@
 {% endif %}
 {% include "studio/pipeline-drawer.njk" %}
 {% if pv.definition %}{% include "studio/pipeline-definition.njk" %}{% endif %}
+{% if pv.editor %}{% include "studio/pipeline-editor.njk" %}{% endif %}
 <p><a href="{{ listHref }}">{{ pw.allPipelines }}</a></p>
 {% else %}
 <h1>{{ pw.heading }}</h1>

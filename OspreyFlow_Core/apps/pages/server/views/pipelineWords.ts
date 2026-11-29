@@ -292,7 +292,7 @@ function filterConditions(value: unknown): string {
 }
 
 /** A Derive's settings, each by its React label (`StagingDrawer.tsx`, `OperationSettings`). */
-const SETTING_LABELS: Record<string, string> = {
+export const SETTING_LABELS: Record<string, string> = {
   separator: "Separator",
   delimiter: "Delimiter",
   part: "Part (0 is the first)",

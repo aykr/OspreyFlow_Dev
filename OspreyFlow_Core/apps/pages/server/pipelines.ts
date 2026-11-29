@@ -46,6 +46,9 @@ import { VERIFY_WORDS } from "./views/verifyWords.js";
 import { PIPELINES_PATH, PIPELINES_WORDS, isListed, pipelineHref, pipelineLinks, readPipeline, readRegistry } from "./views/pipelinesWords.js";
 import type { DrawnPipeline, DrawnStep, PipelineLink } from "./views/pipelinesWords.js";
 import { DEFINITION_WORDS, definitionOf, saveDefinition } from "./pipelineDefinition.js";
+import { editorPage } from "./pipelineEditor.js";
+import type { EditView } from "./pipelineEditor.js";
+import { EDIT_WORDS } from "./pipelineEditing.js";
 import type { DefinitionView } from "./pipelineDefinition.js";
 import { PREVIEW_WORDS, previewOf } from "./pipelinePreview.js";
 import type { PreviewView } from "./pipelinePreview.js";
@@ -75,7 +78,8 @@ const askedIn = (q: Record<string, unknown>): Asked => (q["pipeline"] === undefi
 /** What a POST of the GOV.UK tree's page asks (slice IS4d): its form's case and pipeline, on the definition's view. */
 function postedQuery(req: Request): Record<string, unknown> {
   const body = (req.body ?? {}) as Record<string, unknown>;
-  return { case: body["case"], pipeline: body["pipeline"], view: "definition" };
+  // A form that carries a working copy is the editor's (slice IS4c1); any other is the definition's save (slice IS4d).
+  return { case: body["case"], pipeline: body["pipeline"], view: body["working"] === undefined ? "definition" : "edit" };
 }
 
 interface Answer {
@@ -218,7 +222,15 @@ interface GovukPipeline {
   /** The pipeline's id and its page, for the definition's form and its way back. */
   pipelineId: string;
   backHref: string;
+  /** The editor (slice IS4c1), on `&view=edit`; or the words for why there is none; and its link, where the person may edit. */
+  editor: EditView | null;
+  editWords: string | null;
+  editHref: string | null;
+  savedBanner: string | null;
 }
+
+/** Whether the Conduit would let a person at this level save this pipeline: the editor's level or above, and a draft. */
+const may = (level: string | undefined, status: unknown): boolean => level !== undefined && level !== "viewer" && status === "draft";
 
 type GovukView =
   | Extract<Outcome, { kind: "list" | "empty" }>
@@ -238,6 +250,7 @@ function draw(res: Response, status: number, view: GovukView, caseId: string | n
     dw: DRAWER_WORDS,
     prw: PREVIEW_WORDS,
     dfw: DEFINITION_WORDS,
+    ew: EDIT_WORDS,
     vw: VERIFY_WORDS,
     kl: KEY_LABELS,
     caseId,
@@ -325,6 +338,25 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
   const pipelineId = (asked as { id: string }).id;
   const where = { caseId, pipelineId, datasetName, loadRulesPath: pagePathOf(req, "studio-checks"), preview: q["view"] === "preview" };
   const view = govukPipeline(outcome, chosen, where);
+  const level = cases.find((c) => c.id === caseId)?.level;
+  const status = (outcome.body as Record<string, unknown>)["status"];
+  // The editor (slice IS4c1): drawn only where the Conduit would let the person save; a form carrying a working copy is always
+  // taken, so that a forged save is sent and its refusal said, never guessed.
+  if (q["view"] === "edit" && chosen === null) {
+    if (!posted && !may(level, status)) {
+      view.editWords = level === "viewer" || level === undefined ? EDIT_WORDS.viewer : EDIT_WORDS.deployed;
+      return draw(res, 200, view, caseId);
+    }
+    const here = pipelineHref(caseId, pipelineId);
+    const recipe = outcome.body as Record<string, unknown>;
+    const answer = await editorPage(req, { conduit, caseId, pipelineId, datasetId, body: recipe, name: outcome.pipeline.name, here }, posted);
+    if (answer.kind === "tampered") return draw(res, 400, { kind: "message", words: EDIT_WORDS.tampered, alert: true }, caseId);
+    if (answer.kind === "saved") return void res.redirect(303, answer.location);
+    view.editor = answer.view;
+    return draw(res, answer.status, view, caseId);
+  }
+  if (q["saved"] === "1" && q["view"] === undefined) view.savedBanner = EDIT_WORDS.saved;
+  if (may(level, status)) view.editHref = `${pipelineHref(caseId, pipelineId)}&view=edit#editor`;
   // The definition (slice IS4d): read, or saved and then read again; a refused save keeps what was typed.
   if (q["view"] === "definition" && chosen === null) {
     const recipe = outcome.body as Record<string, unknown>;
@@ -366,7 +398,7 @@ function govukPipeline(
     current: chosen?.at === "step" && chosen.id === step.id,
   }));
   const made = madeThings(outcome.body, here, chosen ?? null);
-  const view: GovukPipeline = { kind: "pipeline", pipeline: outcome.pipeline, steps, made, drawer: null, notice: null, previewAsked: at.preview, preview: null, definition: null, definitionHref: `${here}&view=definition#definition`, pipelineId: at.pipelineId, backHref: here };
+  const view: GovukPipeline = { kind: "pipeline", pipeline: outcome.pipeline, steps, made, drawer: null, notice: null, previewAsked: at.preview, preview: null, definition: null, definitionHref: `${here}&view=definition#definition`, pipelineId: at.pipelineId, backHref: here, editor: null, editWords: null, editHref: null, savedBanner: null };
   if (chosen === null) return view;
   const stepAnchor = (id: string): string => `step-${steps.find((s) => s.id === id)?.number ?? ""}`;
   const drawer =

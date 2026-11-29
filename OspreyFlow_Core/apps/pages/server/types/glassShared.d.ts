@@ -104,3 +104,36 @@ export interface EmailCandidate {
 }
 export function candidateLabel(candidate: EmailCandidate): string;
 export function candidateSource(candidate: EmailCandidate): string;
+
+/**
+ * The pipeline editor's pure edits (`packages/glass-shared/src/ingest/pipelineEdit.ts`, slice IS4c1), for `server/pipelineEditing.ts`,
+ * which is bundled with the package as `helpWords.ts` is. Only what the service uses is declared; `test/govuk/pipeline-editing.test.ts`
+ * holds each declaration to the package's own type.
+ */
+export declare namespace pipelineEdit {
+  interface PipelineNode {
+    id: string;
+    kind: string;
+    label: string;
+    config?: Record<string, unknown>;
+  }
+  interface PipelineEdge {
+    source: string;
+    target: string;
+  }
+  interface PipelineGraph {
+    nodes?: PipelineNode[];
+    edges?: PipelineEdge[];
+  }
+  type StagingKind = "lookup" | "join" | "filter" | "derive" | "union" | "dedupe" | "sql" | "fuzzy_match";
+  const STAGING_KIND_NAMES: Record<StagingKind, string>;
+  const DERIVE_OPERATIONS: readonly ["concat", "split", "substring", "date_parse", "arithmetic", "case_when", "normalise"];
+  function addSourceChain(graph: PipelineGraph, label: string): PipelineGraph;
+  function addStagingStep(graph: PipelineGraph, kind: StagingKind, afterId: string | null): { graph: PipelineGraph; id: string };
+  function removeNode(graph: PipelineGraph, nodeId: string): PipelineGraph;
+  function removeStagingStep(graph: PipelineGraph, stepId: string): PipelineGraph;
+  function rewireStaging(graph: PipelineGraph): PipelineGraph;
+  function stepInputs(node: PipelineNode): string[];
+  function withNodeConfig(graph: PipelineGraph, nodeId: string, config: Record<string, unknown>): PipelineGraph;
+  function withStepRecord(graph: PipelineGraph, stepId: string, config: Record<string, unknown>, label?: string): PipelineGraph;
+}
