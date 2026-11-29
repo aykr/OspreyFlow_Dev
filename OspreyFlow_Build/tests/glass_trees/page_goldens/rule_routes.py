@@ -228,6 +228,16 @@ class Lists(rules_routes.Lists):
         return {}
 
 
+def _ledger_of(kept: list[Any]) -> Any:
+    """The ledger dependency for one golden: a function of no parameters (FastAPI reads a parameter of an override as a query parameter,
+    and would answer a copy of its default list, so a `lambda kept=kept:` records into a list nobody holds)."""
+
+    def ledger() -> Ledger:
+        return Ledger(kept)
+
+    return ledger
+
+
 class Ledger:
     def __init__(self, kept: list[Any]) -> None:
         self.kept = kept
@@ -293,7 +303,7 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         kept.clear()
         app.dependency_overrides.update({
             get_typology_rules: Rules, get_optional_screening_lists: Lists, get_screening_lists: Lists,
-            get_export_ledger: lambda kept=kept: Ledger(kept), get_monitors_store: lambda: rules_routes.Watches("monitor"),
+            get_export_ledger: _ledger_of(kept), get_monitors_store: lambda: rules_routes.Watches("monitor"),
             get_patterns_store: rules_routes.Patterns, get_handling_scheme: load_uk_le_scheme,
         })  # fmt: skip
         extra = {get_principal_names: Names, get_audit: Audit, get_hotlists_store: lambda: rules_routes.Watches("hotlist")}

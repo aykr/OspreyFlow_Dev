@@ -848,3 +848,124 @@ def test_a_rules_refusal_hand_written_is_found() -> None:
     planted = {**disk, name: page_goldens.render(edited)}
     assert any("place_required" in p for p in rules_refusal_problems(planted))
     assert any(name in p for p in page_goldens.drift(RULES, page_goldens.compute(RULES, only={name}), {name: planted[name]}))
+
+
+# ------------------------------------------------------------------------------------------------ one rule's page and Changes (slice RM2a2)
+#
+# * a rule golden that is not what its routes answer now                                        -> `test_the_rule_goldens_are_what_the_routes_answer_now`
+# * the OFFICIAL Author sent or counted the audit entry only the SECRET Author may read; a rule of a
+#   dataset out of the reader's reach listed; the alert hidden from the reader answered unlike a
+#   missing one (rule 4)                                                                           -> `test_each_rule_reader_is_sent_only_what_they_may_see`
+#   (each red at its real call site: the evidence read as one identity, `alert_queue_route.readable`, which
+#   `readable_rule_audit` reaches through the cleared graph; the rule store ignoring the reach, `rule_routes._in_reach`)
+# * a download not recorded in the export ledger, once per file, by the rule's id               -> `test_each_rule_file_download_is_recorded_in_the_export_ledger`
+# * a refusal golden that is not the route's own (the place, the level, the right)              -> `test_the_rule_refusals_are_the_routes_own`
+
+from tests.glass_trees.page_goldens import rule_routes  # noqa: E402
+
+RULE = rule_routes.ROUTE_ID
+_RULE_LEAK_GOLDENS = {"changes.rule-author.json", "changes.rule-author-secret.json", "rule.rule-author.json"}
+
+
+def test_the_rule_goldens_are_what_the_routes_answer_now() -> None:
+    now, disk = page_goldens.compute(RULE), page_goldens.on_disk(RULE)
+    assert page_goldens.drift(RULE, now, disk) == [], f"the goldens have drifted: run `python -m scripts.page_goldens --write {RULE}`"
+    assert set(now) == set(disk) and len(disk) >= 7
+
+
+def rule_leaks(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+    audit = f"/v1/investigations/{rule_routes.CASE}/rules/audit"
+    official = json.loads(answers["changes.rule-author.json"])["answers"]
+    secret = json.loads(answers["changes.rule-author-secret.json"])["answers"]
+    if any(a["body"]["total"] != rule_routes.AUDIT_ENTRIES for a in official if a["path"] == audit):
+        found.append("the official Author is counted the audit entry only the secret Author may read")
+    if any(row in json.dumps(official) for row in rule_routes.SECRET_ENTRY_ROWS):
+        found.append("the official Author is sent the audit entry only the secret Author may read")
+    if secret[0]["body"]["total"] != rule_routes.AUDIT_ENTRIES + 1 or not any(r in json.dumps(secret) for r in rule_routes.SECRET_ENTRY_ROWS):
+        found.append("the secret Author is not sent the entry they may read")
+    rule = json.loads(answers["rule.rule-author.json"])["answers"]
+    listed = next(a for a in rule if a["path"] == f"/v1/investigations/{rule_routes.CASE}/rules")
+    if rule_routes.OUT_OF_REACH in [r["id"] for r in listed["body"]]:
+        found.append("a rule of a dataset out of the reader's reach is listed")
+    explained = {a["path"].rsplit("/", 1)[1]: (a["status"], a["body"]) for a in rule if "/alert-queue/" in a["path"]}
+    if explained[rule_routes.HIDDEN_RAISED] != explained[rule_routes.NO_ALERT]:
+        found.append("the alert hidden from the reader is answered unlike one that is not there")
+    return found
+
+
+def test_each_rule_reader_is_sent_only_what_they_may_see() -> None:
+    assert rule_leaks(page_goldens.on_disk(RULE)) == []
+    assert rule_leaks(page_goldens.compute(RULE, only=_RULE_LEAK_GOLDENS)) == []
+
+
+@pytest.mark.parametrize("plant", ["evidence read as one identity", "rules read without the reach"])
+def test_the_rule_leak_check_fails_for_each_store_that_forgets_the_reader(plant: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: each stand-in's own access step removed, at the call site the route reaches."""
+    from tests.glass_trees.page_goldens import alert_queue_route
+
+    if plant == "evidence read as one identity":
+        monkeypatch.setattr(alert_queue_route, "readable", lambda element_id, reader: True)
+        expected = "counted the audit entry"
+    else:
+        monkeypatch.setattr(rule_routes, "_in_reach", lambda rule, principal: True)
+        expected = "out of the reader's reach"
+    planted = page_goldens.compute(RULE, only=_RULE_LEAK_GOLDENS)
+    assert any(expected in m for m in rule_leaks(planted)), rule_leaks(planted)
+
+
+def rule_ledger_problems(kept: list[Any]) -> list[str]:
+    files = [(e.artefact_kind, e.subject_kind, e.subject_id, e.item_count) for e in kept]
+    expected = [("rule_file", "rule", rule_routes.SENTENCE, 1)] * 2
+    return [] if files == expected else [f"the downloads recorded {files}, not one entry per file by the rule's id ({expected})"]
+
+
+def test_each_rule_file_download_is_recorded_in_the_export_ledger() -> None:
+    page_goldens.compute(RULE, only={"rule.rule-author.json"})
+    assert rule_ledger_problems(rule_routes.LEDGERS["rule.rule-author.json"]) == []
+
+
+def test_the_ledger_check_fails_for_a_download_not_recorded(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the ledger's `record` writing nothing, at the call site the route reaches."""
+
+    async def forget(self: Any, entry: Any) -> None:
+        return None
+
+    monkeypatch.setattr(rule_routes.Ledger, "record", forget)
+    page_goldens.compute(RULE, only={"rule.rule-author.json"})
+    assert rule_ledger_problems(rule_routes.LEDGERS["rule.rule-author.json"])
+
+
+def rule_refusal_problems(answers: dict[str, str]) -> list[str]:
+    rules = f"/v1/investigations/{rule_routes.CASE}/rules"
+    expected = {
+        ("refused.rule-no-place.json", rules): (403, "place_required"),
+        ("refused.rule-no-place.json", f"{rules}/{rule_routes.SENTENCE}/export.bpmn"): (403, "place_required"),
+        ("refused.rule-no-place.json", f"{rules}/audit"): (403, "place_required"),
+        ("refused.rule-author.json", f"{rules}/{rule_routes.OUT_OF_REACH}/versions"): (404, "rule_not_found"),
+        ("refused.rule-author.json", f"{rules}/{rule_routes.OUT_OF_REACH}/export.bpmn"): (404, "rule_not_found"),
+        ("rule.rule-viewer.json", f"{rules}/audit"): (403, "author access is needed"),
+        ("rule.rule-writer.json", f"{rules}/audit"): (403, "right_required"),
+    }
+    found: list[str] = []
+    for (name, path), (status, words) in expected.items():
+        got = _answer(answers, name, path)
+        if got[0] != status or words not in json.dumps(got[1]):
+            found.append(f"{name} {path}: {got!r} is not the route's own {status} ({words})")
+    return found
+
+
+def test_the_rule_refusals_are_the_routes_own() -> None:
+    assert rule_refusal_problems(page_goldens.on_disk(RULE)) == []
+
+
+def test_a_rule_refusal_hand_written_is_found() -> None:
+    """Rule 15: the level's refusal hand-written as a bare 404 (the shape a fixture that knew one refusal would leave)."""
+    disk = page_goldens.on_disk(RULE)
+    name = "rule.rule-viewer.json"
+    edited = json.loads(disk[name])
+    for answer in edited["answers"]:
+        if answer["path"].endswith("/rules/audit"):
+            answer["status"], answer["body"] = 404, {"detail": "Not Found"}
+    planted = {**disk, name: page_goldens.render(edited)}
+    assert any("author access is needed" in p for p in rule_refusal_problems(planted))
