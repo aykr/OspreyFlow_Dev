@@ -77,3 +77,55 @@ No security rule was added or loosened. "The lead" is the route's answer, never 
 2. **`formsFor`'s `suppress`.** It reads `w.lead` from the explanation and nothing else.
 3. **`alertPost`'s `suppress` branch.** It sends exactly `{until, reason}`, and the 422 is matched by `suppressProblem` (no
    pass-through).
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**Owner's questions:** none for RM1e. **O5, which held this merge through RM1c, is ruled R-O5 (a).** RM1d2's catch-up
+holds one question for the owner, about the banner after a close, which this branch carries.
+
+**Level with main at `ac0fb1d5e`.**
+- **The worktree.** `away/RM1e` was checked out in `~/away-alerts`. Its status was clean and no session was working
+  there, so I freed it with `git switch --detach`.
+- **The merges.** I merged `away/RM1d2`, which holds main, GR3b1, RM1b, RM1c, RM1d1 and RM1d2 with their catch-ups. I
+  merged it again after the AL23 and AL32 fixes below.
+- **Conflicts, in `page_goldens/alert_queue_route.py` and `alert_work_route.py`.** Both sides had added readers, names
+  and alert ids: this part's `suppressor` and `desk-member`, and RM1d2's catch-up `harbour-closer`. I kept all of them.
+  Every golden is as the routes answer now.
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| vitest `alert-suppress`, `alert-close`, `alert-work`, `alert`, `alert-queue` and `alert-monitoring` | 181/181 |
+| Playwright `keyboard/alert.spec.ts` and `alert-queue` | 12/12 |
+| `pytest` on `test_page_goldens.py`, the alert and alert-queue scenario files, `test_functions_yaml.py`, the two word tests, `test_doc_citations_check.py` and `test_pages_setting.py` | 687 passed |
+| `scripts.page_goldens --check` | all seven routes as they answer now |
+| citation-check | every cited path exists |
+| ui-words-check | exit 0 |
+| design-check | exit 0 |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | no new drift |
+
+**Findings and fixes.**
+
+1. **The write refusals were held to their words or status, not to the page.** This affected RM1d1's AL23, RM1d2's
+   AL32 and this part's AL38. RM1c's AL7 holds a refused *read* to the missing alert's page byte for byte, but a refused
+   *write* (an alert hidden from the reader, another team's, another case's, a missing one) was checked only by its
+   status and one sentence.
+   - **Fixed where each case was born.** AL23 was fixed on RM1d1, AL32 on RM1d2, and AL38 here, each merged forward.
+   - Each refused write is now compared with the page the same person is shown for that alert's address, except for
+     the token and the nonce. AL7 holds that page to a missing alert's.
+   - **Red first, at the real call site, on each branch:** `alertPost`'s address refusal was rendered under another
+     title. That passed every earlier check and failed the new one. After restoring, all green.
+
+**Reviewed and found right:**
+- Brief case 5 ("`lead` from the route") is AL35: a member who reads the alert has no form. AL38 goes further, because a
+  routed alert is unreadable to another team's lead.
+- Case 7 is AL37.
+- Case 8 is AL38's no-token write.
+- The date is checked as a real date only, and the window is left to the route (question 1 (a)).
+- `QueueStore.set_suppression` checks scope and leaves the status unchanged.
+
+**Still open.** RM1d2's banner question, which is the owner's.
