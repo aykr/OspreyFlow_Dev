@@ -12,6 +12,7 @@
 //   map/contrast              the WCAG contrast ratio of two colours
 //   map/conduitRequest        which of MapLibre's tile reads carry the bearer token (a request transform: it
 //                             imports nothing from the map library)
+//   map/mapSigmaSettings      the one set of Sigma settings a graph drawn over a map is made with (GG5f: WS4b's values)
 //   theme/theme, brand/brand  light and dark, and the deployment's brand (ADR-070, ADR-132): the choice, its cookie,
 //                             what a canvas asks to draw again (PL4 slice D1; the toggle button stays in the workspace)
 //   color/palette, tokens, oklab, nodeGlyphs
@@ -95,6 +96,7 @@ export * from "./workingset/deltaClient";
 export * from "./color/textContrast";
 export * from "./map/contrast";
 export * from "./map/conduitRequest";
+export * from "./map/mapSigmaSettings";
 export * from "./theme/theme";
 export * from "./brand/brand";
 export * from "./welcome/statement";

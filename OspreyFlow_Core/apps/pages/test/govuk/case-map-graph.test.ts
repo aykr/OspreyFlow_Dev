@@ -161,8 +161,10 @@ describe("the graph over the case map (scenario MP)", () => {
   }, 120_000);
 
   it("MP84: the page service pins @sigma/layer-maplibre 4.0.1 exactly, and I20's check holds the package", () => {
-    const pkg = JSON.parse(read(PAGES_DIR, "package.json")) as { dependencies: Record<string, string> };
-    expect(pkg.dependencies["@sigma/layer-maplibre"]).toBe("4.0.1");
+    // Bundled, never served: pinned beside `sigma` and `maplibre-gl`, in the build's own dependencies.
+    const pkg = JSON.parse(read(PAGES_DIR, "package.json")) as { devDependencies: Record<string, string> };
+    expect(pkg.devDependencies["@sigma/layer-maplibre"]).toBe("4.0.1");
+    expect(pkg.devDependencies["sigma"]).toBe("4.0.6");
     expect(read(CORE, "scripts", "same_drawing_versions_check.mjs")).toContain('"@sigma/layer-maplibre"');
   });
 
@@ -179,7 +181,7 @@ describe("the graph over the case map (scenario MP)", () => {
     const res = await page(w);
     expect(mainOf(res.text)).toMatch(/<caption[^>]*>Links between places<\/caption>/);
     expect(linkRows(res.text)[0]).toEqual(["Depot A", "Depot B", "Supplies", "Drawn on the map"]);
-    expect(mainOf(res.text)).toContain(`href="/cases/views?case=${CASE}&amp;view=v-ring#matrix"`);
+    expect(mainOf(res.text)).toContain(`href="/cases/views?case=${CASE}&amp;view=v-ring#matrix-heading"`);
     expect(mainOf(res.text)).toMatch(/<caption[^>]*>[^<]*places?[^<]*<\/caption>/i);
   });
 

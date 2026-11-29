@@ -296,6 +296,27 @@ def test_a_nested_duplicate_under_a_plugin_fails(tmp_path: Path) -> None:
     assert "3.1.0 (node_modules/@sigma/node-border/node_modules/sigma)" in output
 
 
+def test_the_map_layer_bound_to_a_copy_of_sigma_of_its_own_fails(tmp_path: Path) -> None:
+    """Slice GG5f: `@sigma/layer-maplibre` given a private copy of Sigma at **the same version** as the page service's own,
+    as npm nests one when a range moves under it. No version differs, so only `BOUND`'s check can see it: the map's
+    bundle would hold two renderers, and the layer would bind to the one the page never made. Planted in the real
+    lockfile, beside the real window, at the key npm writes."""
+    planted = copy.deepcopy(REAL_LOCK)
+    packages = planted["packages"]
+    layer = "apps/pages/node_modules/@sigma/layer-maplibre"
+    assert layer in packages, "the page service pins the map layer (slice GG5f)"
+    own = packages["apps/pages/node_modules/sigma"]["version"]
+    packages[f"{layer}/node_modules/sigma"] = {"version": own, "dev": True, "license": "MIT"}
+    window = (CORE / WINDOW).read_text(encoding="utf-8")
+    code, output = run_check(scratch(tmp_path, planted, window))
+    assert code == 1, output
+    assert f"apps/pages's @sigma/layer-maplibre binds to sigma at {layer}/node_modules/sigma, not apps/pages's own apps/pages/node_modules/sigma" in output
+    assert "two versions" not in output
+    # The same tree without the plant passes: the plant is the only fault.
+    code, output = run_check(scratch(tmp_path, REAL_LOCK, window))
+    assert code == 0, output
+
+
 def test_a_nested_duplicate_is_not_excused_by_the_window(tmp_path: Path) -> None:
     """`pages` on Sigma 4 with a Sigma plugin hoisted to the root, so its peer `sigma` resolves to the root's Sigma 3:
     a window entry for the difference between the front ends does not excuse two renderers inside one."""
