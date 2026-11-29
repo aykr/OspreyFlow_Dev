@@ -176,3 +176,38 @@ export interface ConnectionShape {
 }
 export function connectionWhere(c: ConnectionShape): string;
 export function connectionSecretOf(c: ConnectionShape): string;
+
+/*
+ * Naming a connection (slice AD3k2): `packages/glass-shared/src/admin/connectionForm.ts`, moved out of the React
+ * `admin/sections/Connections.tsx`. The body is `ConnectionInput`'s shape as far as the service sends it. `test/govuk/admin-connections-new.test.ts`
+ * holds each to the package's own type.
+ */
+export const CLOUD_ROLE_TIP: string;
+export const SECRET_NAME: RegExp;
+export const SECRET_TIP: string;
+export const REACH_TIP: string;
+export interface ConnectionFields {
+  host: string;
+  port: string;
+  database: string;
+  user: string;
+  secret: string;
+  tls: "verify-full" | "require";
+  schemas: string;
+  ca: string;
+  baseUrl: string;
+  auth: "none" | "bearer";
+  pagination: "none" | "page" | "next_link";
+  pageParam: string;
+  nextAt: string;
+  region: string;
+  bucket: string;
+  prefix: string;
+  workgroup: string;
+  catalog: string;
+  databases: string;
+  resultsLocation: string;
+}
+export const EMPTY_CONNECTION_FIELDS: ConnectionFields;
+export function connectionBody(kind: ConnectionKind, name: string, datasets: string[], f: ConnectionFields): { kind?: string; name: string; datasets?: string[]; settings?: unknown };
+export function notYet(kind: ConnectionKind, name: string, datasets: string[], f: ConnectionFields): string | null;

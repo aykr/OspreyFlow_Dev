@@ -1,7 +1,10 @@
-{#- Admin › Connections (slice AD3k1; scenario CX): every connection as a table with a caption: its name, its kind in words, where it reads,
-    its secret's name (a name only, never a value), its datasets by name, and for each but Files a *Test connection: {name}* form, the
-    result of a test said on its row as "Connected" or "Not connected" and the Conduit's words. Who named a connection is not drawn.
-    Plain forms only: no script. The words are `server/views/adminConnectionsWords.ts`'s. -#}
+{#- Admin › Connections (slices AD3k1 and AD3k2; scenario CX): every connection as a table with a caption: its name, its kind in words,
+    where it reads, its secret's name (a name only, never a value), its datasets by name, and for each but Files a *Test connection:
+    {name}* form, the result of a test said on its row as "Connected" or "Not connected" and the Conduit's words. Who named a connection is
+    not drawn. Naming a connection (slice AD3k2) is two plain steps: the kind as radios in a GET form, then that kind's own form, every
+    field labelled and drawn (no script shows or hides one), each choice radios in a fieldset with its legend. No field takes a secret's
+    value: a secret's field takes its name, and says so. Plain forms only: no script. The words are
+    `server/views/adminConnectionsWords.ts`'s. -#}
 {% extends "admin/frame.njk" %}
 {% block section %}
 {% if view.kind == "table" %}
@@ -20,7 +23,48 @@
 {% endfor %}</tbody>
 </table>
 {% else %}<p>{{ words.noConnections }}</p>
-{% endif %}
+{% endif %}<p><a href="{{ view.newHref }}">{{ newWords.link }}</a></p>
+{% elif view.kind == "new-kind" %}
+<form method="get" action="/admin">
+<input type="hidden" name="section" value="connections">
+<input type="hidden" name="new" value="1">
+<fieldset id="kind" aria-describedby="kind-hint">
+<legend>{{ newWords.kindLegend }}</legend>
+<p class="hint" id="kind-hint">{{ newWords.kindHint }}</p>
+{% for o in view.options %}<div><input type="radio" id="kind-{{ loop.index }}" name="kind" value="{{ o.value }}"{% if o.checked %} checked{% endif %}> <label for="kind-{{ loop.index }}">{{ o.label }}</label></div>
+{% endfor %}</fieldset>
+<button type="submit" class="btn">{{ newWords.continue }}</button>
+</form>
+<p><a href="{{ action }}">{{ newWords.cancel }}</a></p>
+{% elif view.kind == "new-form" %}
+{% if view.errors | length %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul>{% for e in view.errors %}<li>{% if e.field == "form" %}{{ e.words }}{% else %}<a href="#{{ e.field }}">{{ e.words }}</a>{% endif %}</li>{% endfor %}</ul></div>
+{% endif %}{% if view.says %}<p>{{ view.says }}</p>
+{% endif %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="create">
+<input type="hidden" name="kind" value="{{ view.connectionKind }}">
+<div><label for="f-name">{{ newWords.name }}</label>
+{% if view.nameError %}<p class="error-message" id="f-name-error">{{ view.nameError }}</p>
+{% endif %}<input type="text" id="f-name" name="name" value="{{ view.name }}" maxlength="200" autocomplete="off"{% if view.nameError %} aria-describedby="f-name-error"{% endif %}></div>
+{% if view.binds %}<fieldset id="datasets">
+<legend>{{ newWords.datasets }}</legend>
+{% if view.datasetsError %}<p class="error-message" id="datasets-error">{{ view.datasetsError }}</p>
+{% endif %}{% for d in view.datasets %}<div><input type="checkbox" id="dataset-{{ loop.index }}" name="datasets" value="{{ d.id }}"{% if d.checked %} checked{% endif %}> <label for="dataset-{{ loop.index }}">{{ d.name }}</label></div>
+{% else %}<p class="hint">{{ newWords.noDatasets }}</p>
+{% endfor %}</fieldset>
+{% endif %}{% for f in view.fields %}{% if f.options %}<fieldset id="{{ f.id }}"{% if f.hint %} aria-describedby="{{ f.id }}-hint"{% endif %}>
+<legend>{{ f.label }}</legend>
+{% if f.hint %}<p class="hint" id="{{ f.id }}-hint">{{ f.hint }}</p>
+{% endif %}{% if f.error %}<p class="error-message" id="{{ f.id }}-error">{{ f.error }}</p>
+{% endif %}{% for o in f.options %}<div><input type="radio" id="{{ f.id }}-{{ loop.index }}" name="{{ f.key }}" value="{{ o.value }}"{% if o.checked %} checked{% endif %}> <label for="{{ f.id }}-{{ loop.index }}">{{ o.label }}</label></div>
+{% endfor %}</fieldset>
+{% else %}<div><label for="{{ f.id }}">{{ f.label }}</label>
+{% if f.hint %}<p class="hint" id="{{ f.id }}-hint">{{ f.hint }}</p>
+{% endif %}{% if f.error %}<p class="error-message" id="{{ f.id }}-error">{{ f.error }}</p>
+{% endif %}{% if f.input == "textarea" %}<textarea id="{{ f.id }}" name="{{ f.key }}" rows="3" spellcheck="false"{% if f.hint or f.error %} aria-describedby="{% if f.hint %}{{ f.id }}-hint{% endif %}{% if f.hint and f.error %} {% endif %}{% if f.error %}{{ f.id }}-error{% endif %}"{% endif %}>{{ f.value }}</textarea>{% else %}<input type="text" id="{{ f.id }}" name="{{ f.key }}" value="{{ f.value }}"{% if f.input == "numeric" %} inputmode="numeric"{% endif %} autocomplete="off" spellcheck="false"{% if f.hint or f.error %} aria-describedby="{% if f.hint %}{{ f.id }}-hint{% endif %}{% if f.hint and f.error %} {% endif %}{% if f.error %}{{ f.id }}-error{% endif %}"{% endif %}>{% endif %}</div>
+{% endif %}{% endfor %}<button type="submit" class="btn">{{ newWords.submit }}</button>
+</form>
+<p><a href="{{ view.cancelHref }}">{{ newWords.cancel }}</a></p>
 {% else %}
 <p role="alert">{{ view.words }}</p>
 {% endif %}

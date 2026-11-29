@@ -27,6 +27,7 @@
 //   admin/layerWords         a layer's size in words and where its merge or delete is done: `sizeWords`, `doneWhere` (slice AD3j)
 //   admin/connectionWords    a connection's kinds, where it reads and its secret's name: `CONNECTION_KINDS`, `connectionWhere`,
 //                             `connectionSecretOf` (slice AD3k1)
+//   admin/connectionForm     naming a connection: its fields, `connectionBody` and `notYet`, the secret's name only (slice AD3k2)
 //   admin/inviter             what an inviter may give: the types and `givableLevels`, `givableCodes` (the context and
 //                             `useInviter` stay in the workspace)
 //   ingest/api, ingest/sources/api, ingest/releases/releasesApi
@@ -120,6 +121,7 @@ export * from "./admin/roleGroups";
 export * from "./admin/personWords";
 export * from "./admin/layerWords";
 export * from "./admin/connectionWords";
+export * from "./admin/connectionForm";
 export * from "./ingest/api";
 export * from "./ingest/sources/api";
 export * from "./ingest/releases/releasesApi";
