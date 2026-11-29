@@ -120,3 +120,24 @@ GG3j can then be built as its brief has it, unchanged.
 ## Built to (a), for the owner to confirm
 
 None. The part stopped before any question arose.
+
+## Catch-up, 29 November 2026
+
+Away review session (unit DOC1, `DOC1_UNIT_REPORT.md`). Level with `origin/main` at `7a256e323`.
+Tested on `catchup/docs`: `origin/main` + the three drafts branches + `away/GR1e2`, `away/GG3j`, `away/IS5g2` + `catchup/graph`
+(GRAPH1's reviewed GG2 stack). Through `~/osprey-d246/d246_ns.sh` at nice 19:
+
+- `OspreyFlow_Build/tests/glass_trees`: 2,185 passed, 24 skipped, 6 failed. The six are the ones GRAPH1 left: the five
+  glass-shared guards of Q-GRAPH1-4 (the owner's) and `test_the_real_trees_hold_the_window` (I20, red until WS4b shuts the window).
+- `npm test --workspace apps/pages`: 1,787 of 1,792. The five: the two asset-traversal probes, which fail on bare `origin/main` here
+  too, and CS61, GV3 and GV19, 5-second timeouts under load that pass alone (51 of 51).
+- The GOV.UK Playwright config, every part's keyboard and scripts-off specs (assessment, cases, case brief, document, case history,
+  Studio Verify): 44 of 44. `npm run typecheck`, `npm run lint` and the pages build: clean.
+
+Fixed on `catchup/docs`: the merge of `away/IS5g2` (eight glass_trees tests took GS3's general route check, with the cases
+history-row check and 54 rows kept; `glassShared.d.ts` kept both sides). The merge of `catchup/graph` (every row-count pin is 54,
+`foundation.test.ts`'s included). GW57 now expects the 422 with the figure, since GA1b's 32 kB form reader lets 5,001 lines through
+(`a3603639c`).
+
+Nothing of GG3j is built: its branch holds two merges, the type-check fix and this report. It waits for the dossier route's
+access fix (the security finding above, under the unit report's Access list), and then for WS4b, since it sits on the GG2 stack.

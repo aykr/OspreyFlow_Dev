@@ -121,3 +121,18 @@ or page-list line (the same page).
   need the live stores; run here, **88 passed, 8 failed, 15 errors**, every failure a refused connection to the closed store ports (`Connect call failed ('127.0.0.1', 59992)`, httpx `ConnectError`). No Conduit file was changed.
 - The keyboard specs ran in Chromium only, and a download was checked by its suggested file name, not its bytes (the vitest cases check
   the bytes).
+
+## Catch-up, 29 November 2026
+
+Away review session (unit DOC1, `DOC1_UNIT_REPORT.md`). Level with `origin/main` at `7a256e323`.
+Tested on `catchup/docs-a` (`origin/main` + the three drafts branches + `away/GG3f2`, which holds this part), and again on
+`catchup/docs` (all nine parts, with `catchup/graph`). Through `~/osprey-d246/d246_ns.sh` at nice 19:
+
+- `OspreyFlow_Build/tests/glass_trees` on `catchup/docs-a`: 1,943 passed, 24 skipped, none failed.
+- `npm test --workspace apps/pages` on `catchup/docs-a`: 1,477 of 1,480. The three: the two asset-traversal probes
+  (`assetsTraversal.test.ts`, `foundation.test.ts`), which fail on bare `origin/main` in this namespace too, and CS61, a 5-second
+  timeout at a load average of 17 that passes alone (23 of 23).
+- The GOV.UK Playwright config, the keyboard and scripts-off specs for assessment, cases, case brief and document: 30 of 30.
+- `apps/workspace` `vitest run src/export`: 34 of 34. `npm run typecheck`, `npm run lint` and the pages build: clean.
+
+Fixed: nothing in this part. It does not need WS4b: no page of it mounts a Sigma module.
