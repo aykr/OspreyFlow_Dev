@@ -1,0 +1,50 @@
+// The GOV.UK tree's Pipelines page with scripts switched off (slice IS4a; ADR-152 decision 6 and invariant I4; `CLAUDE.md` rule 13;
+// scenario PPO2): the same page, the same steps as stops in the order drawn, and each link still does what it says, because the page
+// needs no script. `../keyboard/pipelines.spec.ts` is the same walk with scripts on.
+import { expect, test } from "@playwright/test";
+
+import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+import { CASE, startPipelinesService } from "../pipelinesServer.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+test.use({ javaScriptEnabled: false });
+
+test.describe("the Pipelines page with scripts switched off", () => {
+  test("PPO2: a pipeline is complete, its steps are stops in the order drawn, and a step and the way back work by Enter", async ({ page }) => {
+    const s = await startPipelinesService(assets);
+    try {
+      await page.goto(`${s.base}/session/sign-in`);
+      await page.goto(`${s.base}/studio/pipelines?case=${CASE}&pipeline=r1`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Visits");
+      await expect(page.getByText("Fed by: step 1, Gate log; step 2, Officer list.")).toBeVisible();
+      expect(await tabOrder(page)).toEqual([
+        "a: Skip to main content",
+        "button: Sign out",
+        "a: To change one, open the Studio in the workspace",
+        "a: Step 1 Source Gate log",
+        "a: Step 2 Source Officer list",
+        "a: Step 3 Join Visits with officers",
+        "a: Step 4 Load Load",
+        "a: All pipelines of this dataset",
+        "a: All cases",
+        "a: Back to Home",
+      ]);
+      await page.getByRole("link", { name: "Step 4 Load Load" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/#step-4$/);
+      await page.getByRole("link", { name: "All pipelines of this dataset" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`/studio/pipelines\\?case=${CASE}$`));
+      await expect(page.getByRole("table")).toBeVisible();
+    } finally {
+      await s.stop();
+    }
+  });
+});
