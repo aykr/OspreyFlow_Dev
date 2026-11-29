@@ -52,6 +52,7 @@ afterEach(async () => {
 interface Visit {
   conduit: GoldenConduit;
   token: string;
+  csrf: string;
   get(path: string): ReturnType<ReturnType<typeof request>["get"]>;
 }
 
@@ -71,7 +72,7 @@ async function visit(reader: GoldenReader, conduit?: GoldenConduit): Promise<Vis
     log: () => undefined,
   });
   const signed = await signIn(app);
-  return { conduit, token, get: (path) => request(app).get(path).set("Cookie", signed.cookie) };
+  return { conduit, token, csrf: signed.csrf, get: (path) => request(app).get(path).set("Cookie", signed.cookie) };
 }
 
 const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
@@ -204,6 +205,11 @@ describe("data feeds (the govuk tree)", () => {
       expect(res.text).not.toContain(MISSING);
     }
     expect(new Set(answers.map((res) => words(res.text))).size).toBe(1);
+    // Catch-up, 29 November 2026: one page byte for byte (but for each session's token and the nonce), not only the main landmark's
+    // words, as AM6 holds the Figures' refusals.
+    const sameFor = (html: string, csrf: string): string => html.split(csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
+    const who = [editor, noRight, outsider, editor];
+    expect(new Set(answers.map((res, i) => sameFor(res.text, (who[i] as Visit).csrf))).size).toBe(1);
   });
 
   it("DF6: a body that is not the route's is a page of words with 502, never a part of a table", async () => {
