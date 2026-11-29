@@ -69,7 +69,8 @@ describe("the dataset map's detail panel (Scenario DM, rows DM39 to DM49)", () =
     const w = await make(actor());
     const html = (await w.get(`${MAP}&chosen=type:Delivery`)).text;
     const facts = factsOf(html);
-    expect(facts).toMatchObject({ Class: "Event", "Written by": "Depot visits, Supplier orders" });
+    // Exactly these facts: nothing counted besides.
+    expect(facts).toEqual({ Class: "Event", "Written by": "Depot visits, Supplier orders" });
     expect(html).not.toContain("Hidden returns");
   });
 
