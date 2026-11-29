@@ -59,6 +59,9 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TESTS = {
     "explore.test.ts": PAGES / "test" / "govuk" / "explore.test.ts",
     "connections.test.ts": PAGES / "test" / "govuk" / "connections.test.ts",
+    # GG4g2: the pathfinder's page, and the live graph's lit half's own logic (its keyboard cases are `keyboard/live-graph.spec.ts`'s).
+    "paths.test.ts": PAGES / "test" / "govuk" / "paths.test.ts",
+    "live-paths.test.ts": PAGES / "test" / "govuk" / "live-paths.test.ts",
 }
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "explore.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "explore.spec.ts"
@@ -71,7 +74,7 @@ SEARCH = CORE / "services" / "api" / "search.py"
 SECTION = "## Scenario EX"
 ID = re.compile(r"^EX\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(EX\d+): """)
-EXPECTED_IDS = [f"EX{n}" for n in range(1, 23)]
+EXPECTED_IDS = [f"EX{n}" for n in range(1, 37)]
 
 #: Each page: its module, its path, its FUNCTIONS row, the row's journeys kept before the scenario's ids, and the ids it carries.
 SHARED = [f"EX{n}" for n in range(15, 23)]
@@ -81,7 +84,8 @@ PAGES_OF: dict[str, dict[str, Any]] = {
         "export": "explorePage",
         "path": "/cases/explore",
         "row": "graph-extras",
-        "journeys": ["A9", "B21"],
+        # B21 is the pathfinder's (GG4g's correction), so it moved to the `pathfinder` row with GG4g2.
+        "journeys": ["A9"],
         "ids": [f"EX{n}" for n in range(1, 10)] + SHARED,
     },
     "connections": {
@@ -92,14 +96,21 @@ PAGES_OF: dict[str, dict[str, Any]] = {
         "journeys": [],
         "ids": [f"EX{n}" for n in range(10, 15)] + SHARED,
     },
+    "paths": {
+        "module": PAGES / "server" / "paths.ts",
+        "export": "pathsPage",
+        "path": "/cases/paths",
+        "row": "pathfinder",
+        "journeys": ["B21"],
+        "ids": [f"EX{n}" for n in range(23, 37)],
+    },
 }
-#: The new row's own cells (GG4g question 2 (a)): Find connections, its own function, as GR4a's board page was given its own row.
-NEW_ROW = {
-    "id": "find-connections",
-    "name": "Find connections",
-    "where": "apps/workspace/src/connections/",
-    "slice": "GG4g",
-}
+#: The new rows' own cells: Find connections (GG4g question 2 (a)), and the pathfinder (GG4g2: one page is one row), each its own
+#: function, as GR4a's board page was given its own row.
+NEW_ROWS = [
+    {"id": "find-connections", "name": "Find connections", "where": "apps/workspace/src/connections/", "slice": "GG4g"},
+    {"id": "pathfinder", "name": "The pathfinder: the shortest routes between two items", "where": "apps/workspace/src/canvas/PathfinderOverlay.tsx, apps/workspace/src/canvas/PathfinderErrorOverlay.tsx", "slice": "GG4g2"},
+]
 
 #: Each model the pages read, and the file it is defined in.
 MODELS: dict[str, Path] = {
@@ -141,6 +152,21 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "15 the strict reader": ("EX16",),
     "16 the Conduit fails, or 401": ("EX17",),
     "17 keyboard and scripts off": ("EX18",),
+    # GG4g2's table.
+    "paths 1 the routes as a table, the body exact": ("EX23",),
+    "paths 2 no route": ("EX24",),
+    "paths 3 past the ceilings, nothing sent": ("EX25",),
+    "paths 4 the same item twice": ("EX26",),
+    "paths 5 the hidden hop (rule 4)": ("EX27",),
+    "paths 6 a hidden end as an unknown one": ("EX28",),
+    "paths 7 the case's refusals": ("EX29",),
+    "paths 8 no right to investigate": ("EX30",),
+    "paths 9 Find paths… lit, Next route": ("EX33",),
+    "paths 10 an item not on the graph": ("EX34",),
+    "paths 11 Escape on the result and the error": ("EX35",),
+    "paths 12 no internal id": ("EX31",),
+    "paths 13 keyboard": ("EX32",),
+    "paths B21 on the GOV.UK tree": ("EX36",),
 }
 
 PROSE: tuple[tuple[str, str], ...] = (
@@ -272,11 +298,12 @@ def function_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"the {page['row']} row's status is {row['status']!r}, not planned")
         if page["path"] in [r.get("route") for r in data["functions"]]:
             found.append(f"a row has the route {page['path']}: the function is not complete")
-    new = rows.get(NEW_ROW["id"])
-    if new is not None:
-        for key, value in NEW_ROW.items():
-            if new.get(key) != value:
-                found.append(f"the {NEW_ROW['id']} row's {key} is {new.get(key)!r}, not {value!r}")
+    for expected in NEW_ROWS:
+        new = rows.get(expected["id"])
+        if new is not None:
+            for key, value in expected.items():
+                if new.get(key) != value:
+                    found.append(f"the {expected['id']} row's {key} is {new.get(key)!r}, not {value!r}")
     if "apps/workspace/src/connections/" in rows.get("graph-extras", {}).get("where", ""):
         found.append("the graph-extras row still names apps/workspace/src/connections/, which the find-connections row now holds")
     return found
@@ -521,6 +548,9 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the connections row's where moved", _row("find-connections", where="apps/workspace/src/explore/"), function_problems, "find-connections row's where"),
     ("the old row still naming Find connections", _row("graph-extras", where="apps/workspace/src/explore/, apps/workspace/src/connections/"), function_problems, "still names"),
     ("the connections row removed", lambda d: d.update(functions=[r for r in d["functions"] if r["id"] != "find-connections"]), function_problems, "row is missing"),
+    ("the pathfinder row without B21", _row("pathfinder", scenario=", ".join(PAGES_OF["paths"]["ids"])), function_problems, "pathfinder row's scenario"),
+    ("the pathfinder page under the Explore row", _module("paths", 'id: "pathfinder"', 'id: "graph-extras"'), module_problems, "its id"),
+    ("a live case titled as a page case", _page_test("live-paths.test.ts", 'it("EX34: ', 'it("EX24: '), scenario_problems, "the row does not name live-paths.test.ts"),
     ("the Explore path listed twice", lambda d: d["routes"].append("/cases/explore"), route_problems, "not once"),
     ("the connections path left out", lambda d: d["routes"].remove("/cases/connections"), route_problems, "not once"),
     ("the Explore page at another path", _module("explore", 'path: "/cases/explore"', 'path: "/explore"'), module_problems, "its path"),
