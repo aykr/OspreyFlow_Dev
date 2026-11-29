@@ -161,6 +161,13 @@ catch-ups. The merge was clean: no conflicts. O5, which held this merge, is rule
    - AL33 now also holds the one write that was sent and that the last read was the queue.
    - **Red first:** the rewritten case failed while there was no such reader or golden.
 
+2. **AL32's refused closes were held to a status only.** This is the same gap as RM1d1's AL23, found while reviewing
+   RM1e.
+   - **Fixed after merging RM1d1's fix:** each refused close is compared with the page the same person is shown for that
+     alert's address, except for the token and the nonce.
+   - **Red first, at the real call site:** with `alertPost`'s address refusal rendered under another title, AL32 and the
+     merged AL23 were both red. After restoring, 18/18.
+
 **Reviewed and found right:**
 - The brief's cases 9 to 11 are in AL32: a hidden alert with no form, a close posted by hand writing nothing, and no
   token meaning no write.
