@@ -131,26 +131,28 @@ function start(): void {
   const itemAt = (point: Place): number =>
     places.findIndex((p) => Math.abs(point.x - p.x) <= width / 2 && Math.abs(point.y - p.y) <= height / 2);
   const drag: { now: { i: number; dx: number; dy: number } | null } = { now: null };
-  boxes.forEach((box, i) => {
-    box.addEventListener("pointerdown", (event) => {
-      const at = pointOf(event);
-      drag.now = { i, dx: (places[i] as Place).x - at.x, dy: (places[i] as Place).y - at.y };
-      box.setPointerCapture(event.pointerId);
-      svg.classList.add("board-picture--dragging");
-    });
-    box.addEventListener("pointermove", (event) => {
-      const now = drag.now;
-      if (now?.i !== i) return;
-      const at = pointOf(event);
-      draw(i, { x: Math.min(data.surface.width, Math.max(0, at.x + now.dx)), y: Math.min(data.surface.height, Math.max(0, at.y + now.dy)) });
-    });
-    box.addEventListener("pointerup", () => {
-      if (drag.now?.i !== i) return;
-      drag.now = null;
-      svg.classList.remove("board-picture--dragging");
-      const id = data.items[i]?.id;
-      if (id !== undefined) queue.dropped(id, fractionOf(places[i] as Place, data.surface));
-    });
+  // On the picture as a whole, so a press on an item's label moves the item too: the item under the point is the one dragged.
+  svg.addEventListener("pointerdown", (event) => {
+    const at = pointOf(event);
+    const i = itemAt(at);
+    if (i === -1) return;
+    drag.now = { i, dx: (places[i] as Place).x - at.x, dy: (places[i] as Place).y - at.y };
+    svg.setPointerCapture(event.pointerId);
+    svg.classList.add("board-picture--dragging");
+  });
+  svg.addEventListener("pointermove", (event) => {
+    const now = drag.now;
+    if (now === null) return;
+    const at = pointOf(event);
+    draw(now.i, { x: Math.min(data.surface.width, Math.max(0, at.x + now.dx)), y: Math.min(data.surface.height, Math.max(0, at.y + now.dy)) });
+  });
+  svg.addEventListener("pointerup", () => {
+    const now = drag.now;
+    if (now === null) return;
+    drag.now = null;
+    svg.classList.remove("board-picture--dragging");
+    const id = data.items[now.i]?.id;
+    if (id !== undefined) queue.dropped(id, fractionOf(places[now.i] as Place, data.surface));
   });
   if (data.linkForm !== null) {
     places.forEach((place, i) => {
