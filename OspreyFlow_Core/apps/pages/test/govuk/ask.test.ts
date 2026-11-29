@@ -211,18 +211,23 @@ function structureProblems(html: string): string[] {
     const before = h[i - 1]?.level ?? 0;
     if (x.level > before + 1) found.push(`the heading ${JSON.stringify(x.text)} skips from level ${before} to ${x.level}`);
   });
-  const forms = [...page.matchAll(/<form\b([^>]*)>/g)].map((f) => `${attr(f[1] as string, "method") ?? ""} ${attr(f[1] as string, "action") ?? ""}`);
+  // An answer's actions (slice GA1e: a Viewer's *Save as a view*) are AC70's, not this read-only page's controls.
+  const actionless = page.replace(/<form\b[^>]*>(?:(?!<\/form>)[\s\S])*name="answer_id"[\s\S]*?<\/form>/g, "");
+  const forms = [...actionless.matchAll(/<form\b([^>]*)>/g)].map((f) => `${attr(f[1] as string, "method") ?? ""} ${attr(f[1] as string, "action") ?? ""}`);
   if (forms.some((f) => f !== "post /session/sign-out")) found.push(`a form that is not the sign-out: ${forms.join("; ")}`);
-  if (/<(form|button|input|select|textarea)\b/.test(mainOf(page))) found.push("the main landmark holds a control or a form");
+  if (/<(form|button|input|select|textarea)\b/.test(mainOf(actionless))) found.push("the main landmark holds a control or a form");
   if (/<(ol|ul)\b[^>]*>\s*<\/\1>/.test(mainOf(page))) found.push("the page draws an empty list");
   return found;
 }
 
 /** The page's stops, in order: the skip link, the layout's sign-out, the way back to the case, the way back to Home (AC13). */
 const STOPS = ["#main", "Sign out", `/cases?case=${CASE}`, "/"];
-const stopProblems = (html: string): string[] => {
+/** The Viewer's stops on the world's conversation (slice GA1e): each answer with items carries *Save as a view*, its name and its button,
+ * between the sign-out and the way back. A pin added to, not rewritten (the owner's rule 5 widening). */
+const VIEWER_STOPS = ["#main", "Sign out", "", "Save as a view for “Who is Vance linked to?”", "", "Save as a view for “Where is the Kestrel mentioned?”", `/cases?case=${CASE}`, "/"];
+const stopProblems = (html: string, want: string[] = STOPS): string[] => {
   const made = focusable(html).map((s) => s.href ?? s.text);
-  return JSON.stringify(made) === JSON.stringify(STOPS) ? [] : [`the page's stops are ${JSON.stringify(made)}, not ${JSON.stringify(STOPS)}`];
+  return JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page's stops are ${JSON.stringify(made)}, not ${JSON.stringify(want)}`];
 };
 
 /** Every thing in a page that needs a script, an inline rule or a tab stop out of order (AC14). */
@@ -385,7 +390,8 @@ function identifiers(world: World): string[] {
 }
 const idProblems = (html: string): string[] => {
   // A proposal's id is a review form's hidden value (slice GA1c, AC43), never the page's words.
-  const page = strip(html).replace(/<input type="hidden" name="candidate" value="[^"]*">/g, "");
+  // An answer's id is its actions' hidden value (slice GA1e, AC67), never the page's words.
+  const page = strip(html).replace(/<input type="hidden" name="candidate" value="[^"]*">/g, "").replace(/<input type="hidden" name="answer_id" value="[^"]*">/g, "");
   const found = identifiers(WORLD).filter((id) => page.includes(id)).map((id) => `the page holds ${JSON.stringify(id)}`);
   const caseElsewhere = page.split(`href="/cases?case=${CASE}"`).join("");
   if (caseElsewhere.includes(CASE)) found.push("the case's id is on the page outside the link back to it");
@@ -749,8 +755,9 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     // A Viewer's page, to whom it is still read-only: an Editor's form is AC30's (slice GA1b).
     const res = await pageAs("junior");
     expect(structureProblems(res.text)).toEqual([]);
-    expect(stopProblems(res.text)).toEqual([]);
-    expect(focusable(res.text).map((s) => s.text).slice(2)).toEqual(["Back to the case", "Back to Home"]);
+    // Slice GA1e: the Viewer's *Save as a view* forms come before the ways back (AC70).
+    expect(stopProblems(res.text, VIEWER_STOPS)).toEqual([]);
+    expect(focusable(res.text).map((s) => s.text).slice(-2)).toEqual(["Back to the case", "Back to Home"]);
   });
 
   it("AC14: with scripts off the page is whole: no script but the data block, no handler, no inline style, nothing folded away", async () => {
@@ -855,8 +862,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
       const html = (await pageAs("junior")).text;
       expect(structureProblems(planted(html, "</h1>", '</h1><form method="post" action="/cases/ask"><button>Ask</button></form>'))).not.toEqual([]);
       expect(structureProblems(planted(html, "<h2>", "<h4>").replace("</h2>", "</h4>"))).not.toEqual([]);
-      expect(stopProblems(planted(html, `<a href="/cases?case=${CASE}"`, `<a tabindex="-1" href="/cases?case=${CASE}"`))).not.toEqual([]);
-      expect(stopProblems(planted(html, "</h1>", '</h1><a href="/elsewhere">Elsewhere</a>'))).not.toEqual([]);
+      expect(stopProblems(planted(html, `<a href="/cases?case=${CASE}"`, `<a tabindex="-1" href="/cases?case=${CASE}"`), VIEWER_STOPS)).not.toEqual([]);
+      expect(stopProblems(planted(html, "</h1>", '</h1><a href="/elsewhere">Elsewhere</a>'), VIEWER_STOPS)).not.toEqual([]);
       expect(scriptsOffProblems(planted(html, "</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
       expect(scriptsOffProblems(planted(html, "<h2>", "<h2 hidden>"))).not.toEqual([]);
       expect(scriptsOffProblems(planted(html, "<ol>", '<ol style="list-style: none">'))).not.toEqual([]);

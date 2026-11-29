@@ -37,6 +37,12 @@ comment and the fixture Conduit's answers in step:
 * the routes' order with a view, a view the reader may not see told
   apart from none, a view's proposal found without the view          -> `test_the_view_routes_refuse_in_the_fixtures_order`
 * a view's conversation mixed with the case's                        -> `test_the_conversations_are_kept_apart`
+* (slice GA1e) the fixture answering an add or a save of an answer's
+  items that the real routes do not (`POST .../working-set/add-by-ids`
+  and `POST .../views`, each refusal in their order, the cap, items the
+  Vault no longer holds)                                             -> `test_the_fixtures_actions_are_the_real_routes`
+* the two routes' order: the right before the case, the level before
+  the body; a Viewer saving a view                                   -> `test_the_action_routes_refuse_in_the_fixtures_order`
 
 **The last two run the real route** (`GET /v1/investigations/{id}/questions`, the real app, the real `QuestionsService.history`
 and the real `WorkingSetService`) in this process over the synthetic world of `apps/pages/test/govuk/askWorld.json` (rule 9), with
@@ -49,9 +55,10 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none of its own. It 
 fault in an in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
 `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,02_GLASS_FRONTEND,03_CONDUIT_MIDDLEWARE,06_DECISIONS}.md`, and under
 `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/{ask.test.ts,
-ask-post.test.ts,ask-review.test.ts,ask-view.test.ts,askConduit.ts,askWorld.json,keyboard/ask.spec.ts,scripts-off/ask.spec.ts}`, `apps/pages/server/{ask,pageList,pages,conduit}.ts`,
+ask-post.test.ts,ask-review.test.ts,ask-view.test.ts,ask-actions.test.ts,askConduit.ts,askWorld.json,keyboard/ask.spec.ts,scripts-off/ask.spec.ts}`, `apps/pages/server/{ask,pageList,pages,conduit}.ts`,
 `apps/pages/server/views/{askWords,notFoundWords}.ts`, `apps/workspace/src/questions/QuestionsPanel.tsx`,
-`apps/workspace/src/models/engines.tsx`, `packages/glass-shared/src/inspector/linkEventsApi.ts`,
+`apps/workspace/src/models/engines.tsx`, `apps/workspace/src/questions/AnswerActions.tsx`, `apps/workspace/src/App.tsx`,
+`packages/glass-shared/src/inspector/linkEventsApi.ts`, `packages/schemas/case_views.py`,
 `packages/schemas/rights.py` and `services/api/{app,questions}.py`. It imports the real app and the test fakes
 `tests/services/api/{test_email_extraction.py,working_set/fakes.py}`.
 
@@ -93,6 +100,7 @@ from services.api.questions import (
     WillReadRequest,
 )
 from services.api.review import CandidateStatus, ExtractionCandidateRecord
+from services.api.working_set import service as service_module
 from services.api.working_set.service import WorkingSetService
 
 from ontology.handling import load_uk_le_scheme
@@ -107,6 +115,7 @@ from schemas.domain import (
     SourceRef,
     Subgraph,
 )
+from schemas.case_views import CaseViewInput
 from schemas.questions import ReadSummary, UnusableEngine, WillRead
 from tests.services.api.test_email_extraction import InMemoryCandidates
 from tests.services.api.working_set.fakes import FakeGraphPort, FakeWorkingSetStore
@@ -131,6 +140,8 @@ APP = CORE / "services" / "api" / "app.py"
 RIGHTS = CORE / "packages" / "schemas" / "rights.py"
 PANEL = CORE / "apps" / "workspace" / "src" / "questions" / "QuestionsPanel.tsx"
 ENGINES = CORE / "apps" / "workspace" / "src" / "models" / "engines.tsx"
+ANSWER_ACTIONS = CORE / "apps" / "workspace" / "src" / "questions" / "AnswerActions.tsx"
+WORKSPACE_APP = CORE / "apps" / "workspace" / "src" / "App.tsx"
 
 SECTION = "## Scenario AC "
 ID = re.compile(r"^AC\d+$")
@@ -152,8 +163,12 @@ FIRST_VIEW_ROW = 46
 SEARCH_TEST_NAME = "patterns-ask.test.ts"
 SEARCH_TEST = PAGES / "test" / "govuk" / SEARCH_TEST_NAME
 FIRST_SEARCH_ROW = 58
+#: Slice GA1e: the answer's actions, *Show all on graph* and *Save as a view*.
+ACTION_TEST_NAME = "ask-actions.test.ts"
+ACTION_TEST = PAGES / "test" / "govuk" / ACTION_TEST_NAME
+FIRST_ACTION_ROW = 59
 PATH = "/cases/ask"
-EXPECTED_IDS = [f"AC{n}" for n in range(1, 59)]
+EXPECTED_IDS = [f"AC{n}" for n in range(1, 73)]
 ROW = "ask-chat"
 ROW_NAME = "Ask & Chat"
 ROW_WHERE = "apps/workspace/src/questions/ (also uses apps/workspace/src/models/engines.tsx, counted under Admin)"
@@ -175,6 +190,12 @@ WILL_MODELS = {"WillRead": WillRead, "UnusableEngine": UnusableEngine}
 #: saved view's conversation alone (slice GA1d), and never on the case's own page.
 SENT_FIELDS = ["question", "read_from", "view_id"]
 LEFT_OUT_OF_A_POST = ["engine", "selected_link_ids", "selected_node_ids", "window"]
+#: GA1e: what each of the answer's two writes sends of its request model, and what it leaves out (`ACTION_SENT` in askWords.ts).
+ACTION_MODELS = {"AddByIdsRequest": conduit.AddByIdsRequest, "CaseViewInput": CaseViewInput}
+ACTION_FIELDS: dict[str, tuple[list[str], list[str]]] = {
+    "AddByIdsRequest": (["link_ids", "node_ids"], []),
+    "CaseViewInput": (["name", "node_ids"], ["filter", "layout", "threshold", "window"]),
+}
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
@@ -240,6 +261,21 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the fixture refuses with a view as the routes do": ("AC57",),
     # Slice GA1f: *Ask to search* is on the query builder's page (Scenario PQ's PQ24 to PQ37); this row points a reader of AC at it.
     "ask to search is the query builder's, not this page's": ("AC58",),
+    # GA1e: Show all on graph and Save as a view under an answer.
+    "who is offered which action, under which answer": ("AC59",),
+    "show all: one add of answerIds, a 303 to the live graph": ("AC60",),
+    "not shown said as a count, never which": ("AC61",),
+    "past the cap: three choices, save first, nothing cut": ("AC62",),
+    "save as a view: the name and the nodes alone": ("AC63",),
+    "too many nodes or a wrong name, nothing sent": ("AC64",),
+    "an answer not in the conversation, or a view named: one 404": ("AC65",),
+    "a Viewer's show all, and the other refusals, in words": ("AC66",),
+    "no node or link id on the page": ("AC67",),
+    "the actions' anti-forgery": ("AC68",),
+    "the two functions moved to the shared package (I11)": ("AC69",),
+    "keyboard and scripts off with the actions": ("AC70",),
+    "the live page selects the answer's nodes": ("AC71",),
+    "the fixture refuses both writes as the routes do": ("AC72",),
 }
 
 
@@ -550,11 +586,13 @@ def inputs() -> dict[str, Any]:
         "review_test": read_if_there(REVIEW_TEST),
         "view_test": read_if_there(VIEW_TEST),
         "search_test": read_if_there(SEARCH_TEST),
+        "action_test": read_if_there(ACTION_TEST),
         "page_module": read_if_there(PAGE_MODULE),
         "page_list": read_if_there(PAGE_LIST),
         "words": read_if_there(WORDS),
         "models": {name: list(model.model_fields) for name, model in MODELS.items()},
         "sent_models": {name: list(model.model_fields) for name, model in SENT_MODELS.items()},
+        "action_models": {name: list(model.model_fields) for name, model in ACTION_MODELS.items()},
         "will_models": {name: list(model.model_fields) for name, model in WILL_MODELS.items()},
         "excluded": sorted(
             f"{name}.{field}"
@@ -578,6 +616,8 @@ def inputs() -> dict[str, Any]:
         "rights": read(RIGHTS),
         "panel": read(PANEL),
         "engines": read(ENGINES),
+        "answer_actions": read(ANSWER_ACTIONS),
+        "workspace_app": read(WORKSPACE_APP),
     }
 
 
@@ -604,7 +644,8 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} says nothing of what it was read from")
         number = int(row_id[2:] or 0)
         named = (
-            SEARCH_TEST_NAME if number >= FIRST_SEARCH_ROW
+            ACTION_TEST_NAME if number >= FIRST_ACTION_ROW
+            else SEARCH_TEST_NAME if number >= FIRST_SEARCH_ROW
             else VIEW_TEST_NAME if number >= FIRST_VIEW_ROW
             else REVIEW_TEST_NAME if number >= FIRST_REVIEW_ROW
             else POST_TEST_NAME if number >= FIRST_ASKING_ROW
@@ -624,6 +665,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         | set(TITLE.findall(data["review_test"]))
         | set(TITLE.findall(data["view_test"]))
         | set(TITLE.findall(data["search_test"]))
+        | set(TITLE.findall(data["action_test"]))
     )
     for row_id in sorted(set(rows) - named_in_tests):
         found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
@@ -675,6 +717,16 @@ PROSE = (
     ("the private view in the workspace's words", "private to you until you share it"),
     ("the conversations kept apart", "never the case's, and the case's page never the view's"),
     ("one 404 for a view", "**the same 404 page as a path nothing serves**"),
+    # GA1e: Show all on graph and Save as a view under an answer.
+    ("what the actions are", "**What the actions are.**"),
+    ("who is offered which action", "**Who is offered what.**"),
+    ("what the actions send", "**Sent, by field name.**"),
+    ("the answer's id alone", "the answer's own id in a hidden field"),
+    ("no node or link id on the page", "no node's or link's id is ever on the page (rule 7)"),
+    ("save keeps them all", "*Save as a view* first, \"the way to keep them all\" (rule 2)"),
+    ("never cut", "refused on the page with its figure, never cut (rule 2)"),
+    ("the merge order", "**It merges after GG2e**"),
+    ("not in a view", "A saved view's own conversation (slice GA1d) offers neither"),
 )
 
 
@@ -825,6 +877,29 @@ def sent_census_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+def action_sent_problems(data: dict[str, Any]) -> list[str]:
+    """GA1e: what the answer's two writes send of `AddByIdsRequest` and `CaseViewInput` (`ACTION_SENT` in askWords.ts) is exactly
+    `ACTION_FIELDS`' sent fields, the rest named as left out, and the scenario's "Sent, by field name" sentence names each."""
+    found: list[str] = []
+    sentence = _sentence_of(section_of(data["spec_08"]), "**Sent, by field name.**")
+    sent = {m.group(1): (names(m.group(2)), names(m.group(3))) for m in SENT_LINE.finditer(_block(data["words"], "ACTION_SENT"))}
+    for model, fields in data["action_models"].items():
+        if model not in sent:
+            found.append(f"the page's ACTION_SENT has no line for {model}")
+            continue
+        posted, left = sent[model]
+        want_sent, want_left = ACTION_FIELDS[model]
+        if sorted(posted) != want_sent:
+            found.append(f"the page sends {posted} of {model}, not {want_sent}")
+        if sorted(left) != want_left:
+            found.append(f"the page leaves out {left} of {model}, not {want_left}")
+        if sorted(posted + left) != sorted(fields):
+            found.append(f"{model}'s fields are {sorted(fields)}, the page names {sorted(posted + left)}")
+        if f"`{model}`" not in sentence or any(f"`{field}`" not in sentence for field in posted + left):
+            found.append(f"the scenario's sent sentence does not name {model} and each of its fields")
+    return found
+
+
 def values_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for listed, model_values in data["values"].items():
@@ -949,6 +1024,11 @@ WORKSPACE_WORDS: tuple[tuple[str, str, str], ...] = (
     ("panel", "{`${engine.label}: ${engine.reason}`}", "`${label}: ${reason}`"),
     # GA1d: a private view is said in the workspace's words.
     ("panel", ", private to you until you share it.", 'privateView: "This view is private to you until you share it.",'),
+    # GA1e: the two actions and the saved sentence, in the workspace's words.
+    ("answer_actions", "            Show all on graph\n", 'showAll: "Show all on graph",'),
+    ("answer_actions", "            Save as a view\n", 'saveAsView: "Save as a view",'),
+    ("answer_actions", 'aria-label="This answer\'s items"', 'items: "This answer\'s items",'),
+    ("workspace_app", "`Saved as a view: ${saved.view.name}.", "`Saved as a view: ${name}.`"),
 )
 
 
@@ -972,6 +1052,7 @@ CHECKS = (
     census_problems,
     values_problems,
     sent_census_problems,
+    action_sent_problems,
     nullable_problems,
     workspace_words_problems,
     rights_problems,
@@ -1755,6 +1836,290 @@ def test_the_view_fixture_check_fails_for_each_planted_fault() -> None:
     assert real_view_answers(data)["view_refusals"]["hidden"]["status"] == 200
 
 
+# ---------------------------------------------------------------------------------------------------- an answer's actions (slice GA1e)
+
+#: The answers whose items the page puts on the graph and saves as a view: a graph fact's two nodes and its link, and one record
+#: the search found. Both are on the senior's and the junior's conversation (`sent`).
+SHOWN, FOUND = "q-graph-in", "q-case"
+#: Where a real answer holds what the store made (a view's id, when it was saved), the world file holds this mark in its place.
+MADE = "<made>"
+#: What the Vault no longer holds when the add is made, for the route's `not_shown`: one of the fact's nodes and its link.
+GONE = ("n-marchbank", "l-assoc")
+#: A working set's cap the world's five items are over, for the route's `limit_exceeded`.
+SMALL_CAP = 4
+#: More than each route takes, by one: `AddByIdsRequest.node_ids` (50,000) and `CaseViewInput.node_ids` (10,000).
+TOO_MANY_TO_ADD = [f"n-many-{i}" for i in range(50_001)]
+TOO_MANY_TO_SAVE = [f"n-many-{i}" for i in range(10_001)]
+
+
+def answer_ids(data: dict[str, Any], answer_id: str) -> tuple[list[str], list[str]]:
+    """`answerIds` as the shared package works it out (its graph facts' nodes and links, then its search's records' nodes, each
+    once, in that order), from the answer as the real route sends it to the senior."""
+    entry = next(a for a in data["sent"]["senior"] if a["id"] == answer_id)
+    nodes: dict[str, None] = {}
+    links: dict[str, None] = {}
+    for fact in entry["graph_citations"]:
+        nodes.update(dict.fromkeys(fact["node_ids"]))
+        links.update(dict.fromkeys(fact["link_ids"]))
+    for source in entry["search_citations"]:
+        nodes.update(dict.fromkeys(source["node_ids"]))
+    return list(nodes), list(links)
+
+
+def _add_body(data: dict[str, Any], answer_id: str) -> dict[str, Any]:
+    nodes, links = answer_ids(data, answer_id)
+    return {"node_ids": nodes, "link_ids": links}
+
+
+def _save_body(data: dict[str, Any], answer_id: str, name: str = "Answer: Who is Vance linked to?") -> dict[str, Any]:
+    return {"name": name, "node_ids": answer_ids(data, answer_id)[0]}
+
+
+class _History:
+    """The case's history, as an add records a step in it: kept nowhere."""
+
+    async def record_step(self, *args: object, **kwargs: object) -> None:
+        return None
+
+
+def write_answer(
+    data: dict[str, Any],
+    key: str,
+    route: str,
+    body: Any,
+    *,
+    case: str | None = None,
+    gone: tuple[str, ...] = (),
+    cap: int | None = None,
+) -> tuple[int, Any]:
+    """What the real app answers the reader `key` posting `body` to `route` of the case (`working-set/add-by-ids` or `views`): the
+    route's right, the case's gate and level, the body's validation, then the real `WorkingSetService.add_by_ids` over the world's
+    working set and graph (the access step reading each id for this reader, the cap), or the real view store's save and `wired`'s
+    count of what this reader may see. `gone` are items the Vault no longer holds; `cap` the working set's cap."""
+    who = data["readers"][key]
+    principal = Principal(
+        id=who["id"], clearance=who["clearance"], org_unit=who["unit"], roles=who["roles"]
+    )
+    unit = data["unit"]
+    in_view = [_node(unit, spec) for spec in data["view"]["nodes"]]
+    outside = [_node(unit, spec) for spec in data["outside_the_view"]]
+    links = [_link(unit, spec) for spec in data["view"]["links"]]
+    graph = FakeGraphPort(
+        Subgraph(nodes=[], edges=[]),
+        graph_nodes=[n for n in [*in_view, *outside] if n.id not in gone],
+        graph_edges=[e for e in links if e.id not in gone],
+    )
+    working = FakeWorkingSetStore()
+    asyncio.run(working.add_nodes(data["case_id"], in_view))
+    asyncio.run(working.add_edges(data["case_id"], links))
+    working_set = WorkingSetService(graph, working, load_uk_le_scheme())
+    views = view_store(data)
+    overrides: dict[Callable[..., Any], Callable[[], Any]] = {
+        conduit.get_principal: lambda: principal,
+        conduit.get_investigations: lambda: _Investigations(data, who["level"], unit),
+        conduit.get_audit: lambda: _Audit(),
+        conduit.get_working_set: lambda: working_set,
+        conduit.get_history: lambda: _History(),
+        conduit.get_valkey: lambda: _Valkey(),
+        conduit.get_graph: lambda: graph,
+        conduit.get_case_views: lambda: views,
+    }
+    before = dict(conduit.app.dependency_overrides)
+    cap_before = service_module.MAX_NODES
+    conduit.app.dependency_overrides.update(overrides)
+    if cap is not None:
+        service_module.MAX_NODES = cap
+    try:
+        response = TestClient(conduit.app, raise_server_exceptions=False).post(
+            f"/v1/investigations/{case or data['case_id']}/{route}", json=body
+        )
+    finally:
+        service_module.MAX_NODES = cap_before
+        conduit.app.dependency_overrides.clear()
+        conduit.app.dependency_overrides.update(before)
+    try:
+        return response.status_code, response.json()
+    except ValueError:
+        return response.status_code, response.text
+
+
+def _as_sent_whole(value: Any, sent: Any) -> Any:
+    """A real body with what was sent put back as `AS_SENT` wherever it is echoed whole (a list of ids, a name), as the world file
+    holds it; compared before it is walked, so a list echoed whole is one mark."""
+    if value == sent:
+        return AS_SENT
+    if isinstance(value, dict):
+        return {k: _as_sent_whole(v, sent) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_as_sent_whole(v, sent) for v in value]
+    return value
+
+
+#: Each refusal of an add the fixture models, in the route's order (the right, the case's gate and level, then the body): the reader,
+#: the case (None: the world's) and what is posted (`SHOWN`'s ids, or a body of its own).
+ADD_REFUSED: dict[str, tuple[str, str | None, Any]] = {
+    "no_right": ("no-right", None, SHOWN),
+    "no_right_no_case": ("no-right", "c-no-such-case", SHOWN),
+    "unshared": ("unshared", None, SHOWN),
+    "elsewhere": ("elsewhere", None, SHOWN),
+    "no_case": ("senior", "c-no-such-case", SHOWN),
+    "viewer": ("junior", None, SHOWN),
+    # The level before the body: a Viewer's body of too many ids is the level's refusal.
+    "viewer_bad_body": ("junior", None, {"node_ids": TOO_MANY_TO_ADD, "link_ids": []}),
+    "too_many": ("senior", None, {"node_ids": TOO_MANY_TO_ADD, "link_ids": []}),
+}
+#: Each refusal of a save, in the route's order (the right, the case's gate at the Viewer's level, then the body).
+SAVE_REFUSED: dict[str, tuple[str, str | None, Any]] = {
+    "no_right": ("no-right", None, SHOWN),
+    "no_right_no_case": ("no-right", "c-no-such-case", SHOWN),
+    "unshared": ("unshared", None, SHOWN),
+    "elsewhere": ("elsewhere", None, SHOWN),
+    "no_case": ("senior", "c-no-such-case", SHOWN),
+    "empty_name": ("senior", None, {"name": "", "node_ids": ["n-vance"]}),
+    "long_name": ("senior", None, {"name": "x" * 201, "node_ids": ["n-vance"]}),
+    "too_many": ("senior", None, {"name": "Answer: Who is Vance linked to?", "node_ids": TOO_MANY_TO_SAVE}),
+}
+#: Each add and save that passes, by reader and answer: the senior adds (an Editor); both readers save (the Viewer's gate).
+ADDED = (("senior", SHOWN), ("senior", FOUND))
+SAVED = (("senior", SHOWN), ("senior", FOUND), ("junior", SHOWN), ("junior", FOUND))
+
+
+def _posted(data: dict[str, Any], given: Any, body: Callable[[dict[str, Any], str], dict[str, Any]]) -> Any:
+    return body(data, given) if isinstance(given, str) else given
+
+
+def _held_refusal(status: int, body: Any, posted: Any) -> dict[str, Any]:
+    """A refusal as the world file holds it: an echo of the ids or the name posted, whole, as `AS_SENT`."""
+    if status == 422 and isinstance(posted, dict):
+        for field in ("node_ids", "name"):
+            if field in posted and (field == "name" or len(posted[field]) > 10_000):
+                body = _as_sent_whole(body, posted[field])
+    return {"status": status, "body": body}
+
+
+def _made(body: Any) -> Any:
+    """A saved view's answer with what the store made (`id`, `created_at`) as `MADE`, and its name as `AS_SENT`."""
+    if not isinstance(body, dict):
+        return body
+    return {**body, "id": MADE, "created_at": MADE, "name": AS_SENT}
+
+
+def real_action_answers(data: dict[str, Any]) -> dict[str, Any]:
+    """Everything the real routes answer the page's two writes, in the shape the world file holds it (`adding`, `saving`)."""
+    adding: dict[str, Any] = {"answers": [], "refusals": {}}
+    for key, answer in ADDED:
+        body = _add_body(data, answer)
+        status, said = write_answer(data, key, "working-set/add-by-ids", body)
+        adding["answers"].append({"reader": key, **body, "status": status, "body": said})
+    status, said = write_answer(data, "senior", "working-set/add-by-ids", _add_body(data, SHOWN), gone=GONE)
+    adding["gone"] = {"status": status, "body": said}
+    status, said = write_answer(data, "senior", "working-set/add-by-ids", _add_body(data, SHOWN), cap=SMALL_CAP)
+    adding["cap"] = {"status": status, "body": said}
+    for name, (key, case, given) in ADD_REFUSED.items():
+        posted = _posted(data, given, _add_body)
+        status, said = write_answer(data, key, "working-set/add-by-ids", posted, case=case)
+        adding["refusals"][name] = _held_refusal(status, said, posted)
+    saving: dict[str, Any] = {"answers": [], "refusals": {}}
+    for key, answer in SAVED:
+        body = _save_body(data, answer)
+        status, said = write_answer(data, key, "views", body)
+        saving["answers"].append({"reader": key, "node_ids": body["node_ids"], "status": status, "body": _made(said)})
+    for name, (key, case, given) in SAVE_REFUSED.items():
+        posted = _posted(data, given, _save_body)
+        status, said = write_answer(data, key, "views", posted, case=case)
+        saving["refusals"][name] = _held_refusal(status, said, posted)
+    return {"adding": adding, "saving": saving}
+
+
+def action_fixture_problems(data: dict[str, Any]) -> list[str]:
+    """Where what the world file holds for the two writes, which the fixture Conduit serves, differs from the real routes."""
+    real = real_action_answers(data)
+    found: list[str] = []
+    for part, said in real.items():
+        held = data.get(part, {})
+        for name, value in said.items():
+            if name == "refusals":
+                for refusal, answer in value.items():
+                    if held.get("refusals", {}).get(refusal) != answer:
+                        found.append(f"the fixture's {part} refusal {refusal} is not the route's: {answer}")
+            elif held.get(name) != value:
+                found.append(f"the fixture's {part} {name} is not the route's: {value}")
+    return found
+
+
+def test_the_fixtures_actions_are_the_real_routes() -> None:
+    """GA1e (AC72): the fixture answers an add of an answer's items and a save of its nodes as the real routes do over the same
+    world, the cap's refusal and items the Vault no longer holds included, and refuses each as they do, in their order."""
+    assert action_fixture_problems(world()) == []
+
+
+def test_the_action_routes_refuse_in_the_fixtures_order() -> None:
+    """The order itself, read from the real routes: the right before the case, the case's gate before the level, the level before
+    the body; a Viewer may save a view but not add to the graph; past the cap nothing is added and the three choices are named,
+    *Save as a view* first; an item the Vault no longer holds is counted, never named."""
+    data = world()
+    real = real_action_answers(data)
+    add = real["adding"]["refusals"]
+    assert add["no_right"] == add["no_right_no_case"] and add["no_right"]["status"] == 403
+    assert add["no_right"]["body"]["detail"]["error"] == "right_required"
+    assert add["unshared"] == add["elsewhere"] == add["no_case"] and add["no_case"]["status"] == 404
+    assert add["viewer"]["status"] == 403 and add["viewer_bad_body"] == add["viewer"]
+    assert add["too_many"]["status"] == 422
+    save = real["saving"]["refusals"]
+    assert save["no_right"] == save["no_right_no_case"] == add["no_right"]
+    assert save["unshared"] == save["elsewhere"] == save["no_case"] == add["no_case"]
+    assert {save[k]["status"] for k in ("empty_name", "long_name", "too_many")} == {422}
+    assert [a["status"] for a in real["saving"]["answers"]] == [201, 201, 201, 201]
+    assert [(a["reader"], a["body"]["chosen"]) for a in real["saving"]["answers"]] == [("senior", 2), ("senior", 1), ("junior", 2), ("junior", 1)]
+    assert [a["status"] for a in real["adding"]["answers"]] == [200, 200]
+    assert [a["body"]["not_shown"] for a in real["adding"]["answers"]] == [0, 0]
+    gone = real["adding"]["gone"]
+    assert gone["status"] == 200 and gone["body"]["not_shown"] == 2
+    assert not set(GONE) & set(json.dumps(gone["body"]).split('"'))
+    cap = real["adding"]["cap"]
+    assert cap["status"] == 409 and cap["body"]["error"] == "limit_exceeded"
+    assert cap["body"]["options"][0] == "save_as_view" and len(cap["body"]["options"]) == 3
+    # The store is what refuses: with the cap lifted the same add passes.
+    assert write_answer(data, "senior", "working-set/add-by-ids", _add_body(data, SHOWN), cap=50)[0] == 200
+
+
+def test_the_action_fixture_check_fails_for_each_planted_fault() -> None:
+    """Rule 15: the world's `adding` and `saving` changed one way at a time, as a hand edit would change them."""
+    real = world()
+    assert action_fixture_problems(real) == []
+
+    def viewer_added(data: dict[str, Any]) -> None:
+        data["adding"]["refusals"]["viewer"] = {"status": 200, "body": data["adding"]["answers"][0]["body"]}
+
+    def body_before_level(data: dict[str, Any]) -> None:
+        data["adding"]["refusals"]["viewer_bad_body"] = data["adding"]["refusals"]["too_many"]
+
+    def gone_said_shown(data: dict[str, Any]) -> None:
+        data["adding"]["gone"]["body"]["not_shown"] = 0
+
+    def cap_let_through(data: dict[str, Any]) -> None:
+        data["adding"]["cap"] = {"status": 200, "body": data["adding"]["answers"][0]["body"]}
+
+    def viewer_save_refused(data: dict[str, Any]) -> None:
+        data["saving"]["answers"][2] = {**data["saving"]["answers"][2], "status": 403, "body": data["adding"]["refusals"]["viewer"]["body"]}
+
+    def hidden_counted(data: dict[str, Any]) -> None:
+        data["saving"]["answers"][0]["body"]["chosen"] = 5
+
+    for plant, expected in (
+        (viewer_added, "adding refusal viewer"),
+        (body_before_level, "adding refusal viewer_bad_body"),
+        (gone_said_shown, "adding gone"),
+        (cap_let_through, "adding cap"),
+        (viewer_save_refused, "saving answers"),
+        (hidden_counted, "saving answers"),
+    ):
+        data = copy.deepcopy(real)
+        plant(data)
+        found = action_fixture_problems(data)
+        assert any(expected in message for message in found), (plant.__name__, found)
+
+
 # ---------------------------------------------------------------------------------------------------- planted faults (rule 15)
 
 
@@ -2036,6 +2401,43 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
         prose_problems,
         "the conversations kept apart",
     )
+    # GA1e: Show all on graph and Save as a view under an answer.
+    yield (
+        "an action row naming the view page's test",
+        _page_test_of_row("AC63", "`ask-view.test.ts`"),
+        scenario_problems,
+        "AC63 names no page test",
+    )
+    yield (
+        "a save that sends a layout",
+        _replace("words", 'CaseViewInput: { sent: ["name", "node_ids"], left: ["filter", "layout", "threshold", "window"] }', 'CaseViewInput: { sent: ["name", "node_ids", "layout"], left: ["filter", "threshold", "window"] }'),
+        action_sent_problems,
+        "the page sends",
+    )
+    yield (
+        "a field the save sends not said",
+        _in_section("it sends `name` and `node_ids`", "it sends the name and the nodes"),
+        action_sent_problems,
+        "does not name CaseViewInput",
+    )
+    yield (
+        "the cap's three choices without save first",
+        _in_section('*Save as a view* first, "the way to keep them all" (rule 2)', "a choice of what to do"),
+        prose_problems,
+        "save keeps them all",
+    )
+    yield (
+        "the merge order not said",
+        _in_section("**It merges after GG2e**", "It merges when ready"),
+        prose_problems,
+        "the merge order",
+    )
+    yield (
+        "the workspace's action word changed on the page",
+        _replace("words", 'showAll: "Show all on graph",', 'showAll: "Show everything on the graph",'),
+        workspace_words_problems,
+        "does not say the workspace's words",
+    )
 
 
 PLANT_NAMES = [
@@ -2079,6 +2481,12 @@ PLANT_NAMES = [
     "the private view said in the page's own words",
     "a view the reader may not see said apart",
     "the conversations not said to be kept apart",
+    "an action row naming the view page's test",
+    "a save that sends a layout",
+    "a field the save sends not said",
+    "the cap's three choices without save first",
+    "the merge order not said",
+    "the workspace's action word changed on the page",
 ]
 
 
