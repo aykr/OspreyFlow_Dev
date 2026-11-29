@@ -827,6 +827,31 @@ reasoning, are recorded as out of scope for v1, not deleted from here.
 
 **What each is read from.** A row's words are in the file it names.
 
+## Scenario MG — Admin › Maps (slices AD3r, AD3s and AD3t, GOV.UK tree)
+
+**Status: written first, and there is no React-first proof** (29 November 2026, slice AD3r; the owner's rulings D295 and D297, and his key rules: write-only, replace and remove and never reveal). The React section (`apps/workspace/src/admin/sections/Maps.tsx`) has no scenario of its own, so each row is read from it, from the Conduit's routes and from the decision log, and `apps/pages/test/govuk/admin-maps.test.ts` (vitest, the real service started for the GOV.UK tree, a fixture Conduit that refuses what the real routes refuse and holds no key) is the proof. **Every row runs on the GOV.UK tree.** Rows MG1 to MG8 are AD3r's, read-only; the writes are AD3s's and AD3t's. Map data here is synthetic, and no provider is reached (rule 9).
+
+**What the page is.** The Maps section of the Admin page, `/admin?section=maps`, in the React section's order: the providers, each with its tier in words, its attribution and licence, **where its key is, in words alone** ("Key set", "Key from the installer's settings", "No key", or "No key needed"), and its state, the one the map opens on marked; the local basemap and its place-name fonts; the prefetch areas as boxes and zooms, the schedule in words and the next run; and the history of changes. No map is drawn: an area is numbers in a table. Who set a key and who made a change are left out for 0.7.0, as "who made it" is; Admin › Audit says who.
+
+**Who may see it.** Only holders of the right to manage geospatial settings; the Conduit decides on each of its two reads, as the person, and a refusal of either is **a 404 with the very same page as a path nothing serves**, with nothing more asked.
+
+**Works with scripts off.** The section is read-only: no form or control in the main landmark, no script but the data block, no handler, no inline style.
+
+`tests/glass_trees/test_govuk_admin_maps_scenario.py` holds this table, the page test, the `admin` row's ids and the section's module in step. The keyboard cases are `apps/pages/test/govuk/keyboard/admin-maps.spec.ts` and `scripts-off/admin-maps.spec.ts`.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| MG1 | Each provider's tier and where its key is are said in the React section's words, never an identifier and never a key; the provider the map opens on is marked. | `packages/glass-shared/src/admin/mapsWords.ts` "Key from the installer's settings"; `apps/workspace/src/admin/sections/Maps.tsx` "The map opens on this one" | `admin-maps.test.ts` | GOV.UK |
+| MG2 | A person without the right to manage geospatial settings: the view's read is refused, the 404 page, and the history is not asked. | `services/api/app.py` "_MANAGE_GEOSPATIAL" | `admin-maps.test.ts` | GOV.UK |
+| MG3 | The history's read refused after the view was served: the 404 page, nothing of the section drawn and nothing more asked. | `services/api/app.py` "/v1/admin/maps/history" | `admin-maps.test.ts` | GOV.UK |
+| MG4 | A provider is drawn from its named fields alone: a field the page does not name (a key planted in the answer) is nowhere, nor the provider's address or the installer's variable name. | `packages/schemas/map_admin.py` "No response model here has a field that could hold one." | `admin-maps.test.ts` | GOV.UK |
+| MG5 | The local basemap and its fonts, the prefetch areas as boxes and zooms with their tiles and last run, the schedule in words and the next run. | `apps/workspace/src/admin/sections/Maps.tsx` "Not built yet"; `packages/glass-shared/src/admin/mapsWords.ts` "Every 6 hours" | `admin-maps.test.ts` | GOV.UK |
+| MG6 | The history says when, what, which provider and the outcome; never who. | `packages/schemas/map_admin.py` "Never a key, a fragment, a hash or a length." | `admin-maps.test.ts` | GOV.UK |
+| MG7 | No form or control in the main landmark, and no map drawn. | `apps/workspace/src/admin/sections/Maps.tsx` "Prefetch areas" | `admin-maps.test.ts` | GOV.UK |
+| MG8 | The reads are the view then the history, once each; by keyboard and with scripts off, the stops are the skip link, the sign-out, the side navigation and the way back, in order. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-maps.test.ts`, `keyboard/admin-maps.spec.ts`, `scripts-off/admin-maps.spec.ts` | GOV.UK |
+
+**What each is read from.** A row's words are in the file it names.
+
 ## Scenario C — Operation Ledger, preventive AML (ADR-109) — PROPOSED, recording what is proven
 
 **Status: proposed, not owner-ruled.** Scenarios A and B are the owner's definition of done. ADR-109
