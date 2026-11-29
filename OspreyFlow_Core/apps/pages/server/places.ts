@@ -112,7 +112,7 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
     const render = res.render.bind(res);
     res.render = ((view: string, options?: object | ((err: Error, html: string) => void), callback?: (err: Error, html: string) => void) => {
       const opts = typeof options === "function" ? {} : (options ?? {});
-      const cb = typeof options === "function" ? options : callback;
+      const cb = (typeof options === "function" ? options : callback) as ((err: Error, html: string) => void) | undefined;
       const auth = req.session?.auth;
       if (view === "error" || res.statusCode >= 400 || !auth || !settings.forward) {
         render(view, opts as object, cb);

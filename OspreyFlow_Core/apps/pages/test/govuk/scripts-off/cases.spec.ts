@@ -18,6 +18,18 @@ test.beforeEach(async ({ context }) => {
 });
 test.use({ javaScriptEnabled: false });
 
+test.describe("the places in the header with scripts switched off (slice HM2; scenario FR33)", () => {
+  test("PO1: Enter on the Glass in the header opens the cases list from a case's page, with no script", async ({ page }) => {
+    await withCases(assets, async (base) => {
+      await openCases(page, base, "/cases?case=k-harbour");
+      await expect(page.getByRole("region", { name: "Where you are" })).toHaveText("You are in the Glass · Harbour watch");
+      await page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "The Glass" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases$`));
+    });
+  });
+});
+
 test.describe("the cases page with scripts switched off", () => {
   test("CO1: both pages are complete and their stops come in the same order", async ({ page }) => {
     await withCases(assets, async (base) => {
