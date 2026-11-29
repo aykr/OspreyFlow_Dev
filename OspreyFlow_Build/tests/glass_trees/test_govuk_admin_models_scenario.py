@@ -42,6 +42,7 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "admin-models.test.ts"
 KEYS_TEST = PAGES / "test" / "govuk" / "admin-models-keys.test.ts"
 ENGINES_TEST = PAGES / "test" / "govuk" / "admin-models-engines.test.ts"
+SETTINGS_TEST = PAGES / "test" / "govuk" / "admin-models-settings.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "admin-models.spec.ts"
 SECTIONS = PAGES / "server" / "admin" / "sections.ts"
 MODULE = PAGES / "server" / "admin" / "models.ts"
@@ -52,10 +53,12 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(MO\d+): """)
 PAGE_TEST_NAME = "admin-models.test.ts"
 KEYS_TEST_NAME = "admin-models-keys.test.ts"
 ENGINES_TEST_NAME = "admin-models-engines.test.ts"
-EXPECTED_IDS = [f"MO{n}" for n in range(1, 32)]
+SETTINGS_TEST_NAME = "admin-models-settings.test.ts"
+EXPECTED_IDS = [f"MO{n}" for n in range(1, 43)]
 #: Each part's rows and its page test: AD3o's read-only rows, AD3p1's key rows, AD3p2's engine rows.
 KEY_IDS = [f"MO{n}" for n in range(9, 20)]
 ENGINE_IDS = [f"MO{n}" for n in range(20, 32)]
+SETTINGS_IDS = [f"MO{n}" for n in range(32, 43)]
 BEFORE = [f"AP{n}" for n in range(1, 12)] + [f"AX{n}" for n in range(1, 16)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)]
 
 
@@ -96,6 +99,7 @@ def inputs() -> dict[str, Any]:
         "page_test": read(PAGE_TEST),
         "keys_test": read(KEYS_TEST),
         "engines_test": read(ENGINES_TEST),
+        "settings_test": read(SETTINGS_TEST),
         "sections": read(SECTIONS),
         "module": read(MODULE),
         "words": read(WORDS),
@@ -112,13 +116,14 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} says no behaviour or nothing of what it was read from")
         if tree != "GOV.UK":
             found.append(f"{row_id} runs on {tree!r}: the section is the GOV.UK tree's")
-        expected = KEYS_TEST_NAME if row_id in KEY_IDS else ENGINES_TEST_NAME if row_id in ENGINE_IDS else PAGE_TEST_NAME
+        expected = KEYS_TEST_NAME if row_id in KEY_IDS else ENGINES_TEST_NAME if row_id in ENGINE_IDS else SETTINGS_TEST_NAME if row_id in SETTINGS_IDS else PAGE_TEST_NAME
         if f"`{expected}`" not in page_test:
             found.append(f"{row_id} names no page test, or not {expected}")
     for name, key, ids in (
-        (PAGE_TEST_NAME, "page_test", [r for r in rows if r not in KEY_IDS + ENGINE_IDS]),
+        (PAGE_TEST_NAME, "page_test", [r for r in rows if r not in KEY_IDS + ENGINE_IDS + SETTINGS_IDS]),
         (KEYS_TEST_NAME, "keys_test", [r for r in rows if r in KEY_IDS]),
         (ENGINES_TEST_NAME, "engines_test", [r for r in rows if r in ENGINE_IDS]),
+        (SETTINGS_TEST_NAME, "settings_test", [r for r in rows if r in SETTINGS_IDS]),
     ):
         named = set(TITLE.findall(data[key]))
         found += [f"{r} names {name} but no case of it is titled {r}" for r in sorted(set(ids) - named)]
@@ -143,6 +148,7 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
             ("the second route", "stays a second route"),
             ("that a changed address carries its key", "**a changed address goes with the key typed for it**"),
             ("that nothing typed is drawn back", "never from what was typed"),
+            ("that the settings carry no key", "**with no key typed or sent**"),
         )
         if text not in section
     ]

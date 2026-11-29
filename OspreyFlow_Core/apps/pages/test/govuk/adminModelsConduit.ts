@@ -52,6 +52,8 @@ export interface ModelsConduitOptions {
   checkAnswer?: Canned | { outcome: string; words: string };
   /** The next Add's reply: 410 for a check past its 15 minutes (slice AD3p2). */
   addAnswer?: Canned;
+  /** The next defaults, limits, removal or test reply, after the route's own refusals (slice AD3q). */
+  settingsAnswer?: Canned;
 }
 export interface ModelsConduit {
   url: string;
@@ -129,6 +131,10 @@ const LOCAL_ONLY_KEY = "This deployment's osprey.yaml declares local_only: true,
 export const refusedBy = (status: number, words: string): Canned => ({ status, body: { detail: { error: "model_admin_refused", detail: words } } });
 const KEY_PATH = /^\/v1\/admin\/models\/engines\/([^/]+)\/key$/;
 const ENGINE_PATH = /^\/v1\/admin\/models\/engines\/([^/]+)$/;
+const LIMITS_PATH = /^\/v1\/admin\/models\/engines\/([^/]+)\/limits$/;
+const TEST_PATH = /^\/v1\/admin\/models\/engines\/([^/]+)\/test$/;
+const ROLES = ["extraction", "vision", "transcription", "embedding"];
+export const TEST_CONNECTED = "Connected: the engine answered.";
 const CHECK_PATH = /^\/v1\/admin\/models\/checks\/([^/]+)(\/add)?$/;
 export const EDIT_BODY_REFUSED =
   'Send the engine as JSON, {"provider": {…}}, with "key": "…" where its address or key changes, the key at most 4096 characters. Nothing was changed.';
@@ -182,6 +188,7 @@ export async function modelsConduit(options: ModelsConduitOptions): Promise<Mode
   let editAnswer = options.editAnswer;
   let checkAnswer = options.checkAnswer;
   let addAnswer = options.addAnswer;
+  let settingsAnswer = options.settingsAnswer;
   // A passed check's engine, held for Add (as `PendingCheck`); its key is never kept here, only whether it has one.
   const held = new Map<string, { provider: Record<string, unknown>; keyless: boolean }>();
   let checkCount = 0;
@@ -241,6 +248,93 @@ export async function modelsConduit(options: ModelsConduitOptions): Promise<Mode
       engine["key_set_by"] = set ? "Keyholder Synthetic" : null;
       return send(200, view);
     }
+    // Defaults, limits, removing an engine and testing it (slice AD3q), as `set_defaults`, `set_limits`, `remove_engine` and `test` refuse.
+    const limitsPath = LIMITS_PATH.exec(path);
+    const testPath = TEST_PATH.exec(path);
+    const removePath = req.method === "DELETE" ? ENGINE_PATH.exec(path) : null;
+    if (path === "/v1/admin/models/defaults" || limitsPath || testPath || removePath) {
+      const allowed = path === "/v1/admin/models/defaults" || limitsPath ? "PUT" : testPath ? "POST" : "DELETE";
+      if (req.method !== allowed) return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: "Not authenticated" });
+      if (!reader.rights.includes(MANAGE_MODELS)) return send(403, { detail: { error: "right_required", right: MANAGE_MODELS } });
+      const engines = view["engines"] as Record<string, unknown>[];
+      const refuse = (canned: Canned): void => send(canned.status, canned.body);
+      const named = (n: string): Record<string, unknown> | undefined => engines.find((e) => (e["provider"] as Record<string, unknown>)["name"] === n);
+      const canned = settingsAnswer;
+      settingsAnswer = undefined;
+      if (path === "/v1/admin/models/defaults") {
+        // `_model_admin_body(DefaultsInput)`: `{"defaults": {<job>: <engine>}}` and nothing else; then `ModelsConfig`'s own rules.
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(body);
+        } catch {
+          parsed = undefined;
+        }
+        const top = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
+        const chosen = top?.["defaults"];
+        if (!top || Object.keys(top).some((k) => k !== "defaults") || typeof chosen !== "object" || chosen === null || Array.isArray(chosen)) return refuse(refusedBy(422, "defaults: Field required"));
+        for (const [role, engine] of Object.entries(chosen as Record<string, unknown>)) {
+          if (!ROLES.includes(role) || typeof engine !== "string") return refuse(refusedBy(422, "defaults: Input should be 'extraction', 'vision', 'transcription' or 'embedding'"));
+          if (engine === "local") continue;
+          const held = named(engine);
+          if (!held) return refuse(refusedBy(422, `models.defaults names ${engine} for ${role}, which is not an enabled engine (local, or one of: ${engines.map((e) => (e["provider"] as Record<string, unknown>)["name"]).join(", ")})`));
+          if (!(role in ((held["provider"] as Record<string, unknown>)["roles"] as Record<string, unknown>))) return refuse(refusedBy(422, `models.defaults names ${engine} for ${role}, but ${engine} takes no ${role} model`));
+        }
+        if (canned) return refuse(canned);
+        view["defaults"] = chosen;
+        for (const e of engines) e["default_for"] = Object.entries(chosen as Record<string, string>).filter(([, n]) => n === (e["provider"] as Record<string, unknown>)["name"]).map(([r]) => r);
+        return send(200, view);
+      }
+      const name = decodeURIComponent(((limitsPath ?? testPath ?? removePath) as RegExpExecArray)[1] as string);
+      if (limitsPath) {
+        // `_model_admin_body(LimitsInput)`: `{"limits": EngineLimits}`, each a whole number in its bounds, a budget with its period.
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(body);
+        } catch {
+          parsed = undefined;
+        }
+        const top = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
+        const limits = top?.["limits"] as Record<string, unknown> | undefined;
+        const bounds: Record<string, number> = { requests_per_minute: 1_000_000, tokens_per_minute: 1_000_000_000, budget_tokens: 1_000_000_000_000 };
+        if (!top || Object.keys(top).some((k) => k !== "limits") || typeof limits !== "object" || limits === null || Object.keys(limits).some((k) => !(k in bounds) && k !== "budget_period")) return refuse(refusedBy(422, "limits: Field required"));
+        for (const [k, most] of Object.entries(bounds)) {
+          const v = limits[k];
+          if (v !== undefined && v !== null && !(Number.isInteger(v) && (v as number) >= 1 && (v as number) <= most)) return refuse(refusedBy(422, `limits.${k}: Input should be a valid whole number in its bounds`));
+        }
+        const period = limits["budget_period"];
+        if (period !== undefined && period !== null && period !== "day" && period !== "month") return refuse(refusedBy(422, "limits.budget_period: Input should be 'day' or 'month'"));
+        if ((limits["budget_tokens"] ?? null) === null !== ((period ?? null) === null)) return refuse(refusedBy(422, "limits: a budget needs both its tokens and its period (day or month)"));
+        const held = named(name);
+        if (!held) return refuse(refusedBy(404, NO_SUCH_ENGINE));
+        if (view["local_only"] === true) return refuse(refusedBy(422, "This deployment's osprey.yaml declares local_only: true, so no engine outside it is asked anything and there is nothing to limit."));
+        if (canned) return refuse(canned);
+        held["limits"] = limits;
+        return send(200, view);
+      }
+      if (removePath) {
+        const held = named(name);
+        if (!held) return refuse(refusedBy(404, NO_SUCH_ENGINE));
+        const roles = Object.entries(view["defaults"] as Record<string, string>).filter(([, n]) => n === name).map(([r]) => r).sort();
+        if (roles.length > 0) return refuse(refusedBy(422, `${name} is the default engine for ${roles.join(", ")}; choose another default first.`));
+        if (canned) return refuse(canned);
+        engines.splice(engines.indexOf(held), 1);
+        return send(200, view);
+      }
+      // The test: one call to the engine's first model with the key the gateway holds; its answer in fixed words.
+      const held = named(name);
+      if (!held) return refuse(refusedBy(404, `There is no engine ${name} on this deployment.`));
+      if (canned) return refuse(canned);
+      const state = held["key_state"];
+      if (state !== "set" && state !== "iam_role") {
+        const words = state === "lost" ? "The gateway no longer holds this engine's key. Enter it again first." : "This engine has no key on this deployment. Enter one first.";
+        return send(200, { engine: name, outcome: "key_refused", ok: false, words });
+      }
+      return send(200, { engine: name, outcome: "ok", ok: true, words: TEST_CONNECTED });
+    }
     const enginePath = ENGINE_PATH.exec(path);
     const checkPath = path === "/v1/admin/models/checks" ? [path] : null;
     const heldPath = CHECK_PATH.exec(path);
@@ -255,7 +349,6 @@ export async function modelsConduit(options: ModelsConduitOptions): Promise<Mode
       const engines = view["engines"] as Record<string, unknown>[];
       const checks = view["checks"] as Record<string, unknown>[];
       const refuse = (canned: Canned): void => send(canned.status, canned.body);
-      if (enginePath && req.method === "DELETE") return send(405, { detail: "Method Not Allowed" }); // AD3q's: not served here yet
       if (enginePath || checkPath) {
         // `_no_query`, then the body read by hand (`EngineInput` / `EngineCheckInput`, extra fields forbidden).
         const error = enginePath ? "model_admin_refused" : "check_refused";
