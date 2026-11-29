@@ -179,20 +179,21 @@ describe("Make live on the GOV.UK Model page (Scenario ML)", () => {
     expect(text).toContain("Version 1 becomes the dataset's first live domain model.");
     const form = formOf(view.text);
     expect(form).toContain("Who answers for this dataset");
+    expect(form).toContain('<input type="hidden" name="owners_asked" value="1">');
     expect(form).toMatch(/<input class="govuk-checkboxes__input" id="owner-me" name="owner_me" type="checkbox" value="alice-1" checked>/);
     expect(form).toMatch(/<label class="govuk-label" for="owner-team">/);
-    expect((await makeLive(w, { version: "1", owner_me: ME })).status).toBe(303);
+    expect((await makeLive(w, { version: "1", owners_asked: "1", owner_me: ME })).status).toBe(303);
     expect(JSON.parse(makes(w)[0]?.body ?? "{}")).toEqual({ version: 1, owners: { people: [ME] } });
 
     const team = await make({ live: null, draft: version({ version: 1, created_by: ME }), owned: false });
     team.conduit.makeLive.teams.push("Supplier analysts");
-    expect((await makeLive(team, { version: "1", owner_team: "Supplier analysts" })).status).toBe(303);
+    expect((await makeLive(team, { version: "1", owners_asked: "1", owner_team: "Supplier analysts" })).status).toBe(303);
     expect(JSON.parse(makes(team)[0]?.body ?? "{}")).toEqual({ version: 1, owners: { people: [], team: "Supplier analysts" } });
   });
 
   it("ML4: a first Make live that names no one is refused in words and nothing is sent", async () => {
     const w = await make({ live: null, draft: version({ version: 1 }), owned: false });
-    const res = await makeLive(w, { version: "1", owner_team: "  " });
+    const res = await makeLive(w, { version: "1", owners_asked: "1", owner_team: "  " });
     expect(res.status).toBe(422);
     expect(summaryOf(res.text)).toContain(NO_OWNER);
     expect(makes(w)).toEqual([]);
@@ -203,12 +204,12 @@ describe("Make live on the GOV.UK Model page (Scenario ML)", () => {
 
   it("ML5: a draft saved since it was read is refused in the Conduit's words, the impact read again and what was entered kept", async () => {
     const w = await make({ live: null, draft: version({ version: 5 }), owned: false });
-    const res = await makeLive(w, { version: "4", owner_team: "Supplier analysts" });
+    const res = await makeLive(w, { version: "4", owners_asked: "1", owner_team: "Supplier analysts" });
     // The owners are judged before the version: the team there is not is said first, in the Conduit's words.
     expect(res.status).toBe(409);
     expect(summaryOf(res.text)).toContain(LIVE_WORDS.noTeam("Supplier analysts"));
     w.conduit.makeLive.teams.push("Supplier analysts");
-    const stale = await makeLive(w, { version: "4", owner_team: "Supplier analysts" });
+    const stale = await makeLive(w, { version: "4", owners_asked: "1", owner_team: "Supplier analysts" });
     expect(stale.status).toBe(409);
     expect(summaryOf(stale.text)).toContain(LIVE_WORDS.stale(5, 4));
     expect(textOf(placeOf(stale.text))).toContain("Make version 5 live");

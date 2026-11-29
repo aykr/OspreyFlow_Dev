@@ -23,6 +23,18 @@
  * own id, as words about who may act), and the Conduit refuses anyone else's request all the same.
  *
  * A read or a write that failed is said in an alert and never drawn as an empty model (rule 2).
+ *
+ * **Make live, the GOV.UK tree's alone** (slice IS2b; scenario ML; the Default twin is owed for 0.7.5):
+ *
+ *   GET  /studio/model?case=<case>&view=make-live   the draft's impact, read before anything changes, and the Make live form
+ *   POST /studio/model  action=make-live            `version` (the one read), and at a first Make live the owners
+ *
+ * The impact is read as the person (`GET …/model/impact`) and drawn in words: the versions, what changes, the pipelines that will
+ * need attention (the impact's, never the registry's), the cases and the composites by name, never counted (rule 7). The form
+ * sends exactly `{version}`, or at the dataset's first Make live `{version, owners}`; a first Make live naming no one is refused on
+ * the page and nothing is sent. Who may make it live is the Conduit's rule (the owner's O8 (a)): the page offers the form to anyone
+ * who can read the impact and posts every request, so the Conduit refuses what it refuses, in its words. A Make live carried out
+ * is said once, in a banner held in the session for the Model page's next view, never in the address.
  */
 import type { Request, Response } from "express";
 
@@ -32,8 +44,20 @@ import type { PageModule } from "./pages.js";
 import { context, loadFrame, one } from "./studio.js";
 import type { Frame } from "./studio.js";
 import { refusalWords } from "./views/studioWords.js";
+import { readImpact } from "./views/modelImpact.js";
+import { LIVE_WORDS } from "./views/modelLiveWords.js";
 import { MODEL_WORDS, PACK_FIELDS, packsFrom, pinsOf, readModel, revisionOf, storeWords, typeRows, versionOf, whenWords } from "./views/modelWords.js";
 import type { ModelRead, ModelVersion, TypeRow } from "./views/modelWords.js";
+
+declare module "express-session" {
+  interface SessionData {
+    /** A Make live just carried out: the Model page says so once, at its next view of that dataset (slice IS2b). */
+    modelMadeLive?: { datasetId: string; words: string };
+  }
+}
+
+/** Whether this app serves the GOV.UK tree, whose Model page alone has Make live (slice IS2b). */
+const onGovuk = (req: Request): boolean => req.app.locals["tree"] === "govuk";
 
 interface DraftView {
   version: number;
@@ -153,12 +177,23 @@ async function showModel(frame: Frame, typed?: Record<string, string>): Promise<
   };
 }
 
-function render(req: Request, res: Response, frame: Frame, shown: Shown, extra: { problem?: string | null; notice?: string | null; status?: number }): void {
+function render(req: Request, res: Response, frame: Frame, shown: Shown, extra: { problem?: string | null; notice?: string | null; status?: number; madeLive?: string | null }): void {
   // The frame's own note about a pipelines read that did not work belongs to the pipelines' pages; this page says what it read.
   frame.pipelinesProblem = null;
   res.status(shown.view.kind === "model" ? (extra.status ?? shown.status) : shown.status).render(
     "studio/model",
-    context(req, frame, { title: MODEL_WORDS.title, mv: shown.view, modelWords: MODEL_WORDS, problem: extra.problem ?? null, notice: extra.notice ?? null }),
+    context(req, frame, {
+      title: MODEL_WORDS.title,
+      mv: shown.view,
+      modelWords: MODEL_WORDS,
+      liveWords: LIVE_WORDS,
+      makeLiveHref: frame.caseId === null ? null : `/studio/model?${new URLSearchParams({ case: frame.caseId, view: "make-live" }).toString()}`,
+      // Make live is the GOV.UK tree's alone: the Default tree's template draws none of it.
+      offerMakeLive: onGovuk(req),
+      madeLive: extra.madeLive ?? null,
+      problem: extra.problem ?? null,
+      notice: extra.notice ?? null,
+    }),
   );
 }
 
@@ -171,8 +206,174 @@ async function modelGet(req: Request, res: Response): Promise<void> {
     ...(wanted === undefined ? {} : { wantsDataset: wanted }),
   });
   if (frame === "sent") return;
-  render(req, res, frame, await showModel(frame), {});
+  if (onGovuk(req) && one(req.query["view"]) === "make-live") {
+    await showMakeLive(req, res, frame);
+    return;
+  }
+  // The banner of a Make live just carried out is the session's, once, and only for the dataset it was made in.
+  const held = req.session.modelMadeLive;
+  if (held !== undefined) delete req.session.modelMadeLive;
+  render(req, res, frame, await showModel(frame), { madeLive: held !== undefined && held.datasetId === frame.datasetId ? held.words : null });
 }
+
+// ------------------------------------------------------------------------------------------------------------ Make live
+
+/** Who the person named to answer for the dataset, as the form held it. */
+interface Owners {
+  me: boolean;
+  team: string;
+}
+
+export type MakeLiveView =
+  | { kind: "none" }
+  | { kind: "refused"; words: string }
+  | { kind: "unreadable" }
+  | { kind: "nodraft" }
+  | {
+      kind: "impact";
+      heading: string;
+      versions: string;
+      whose: string;
+      changes: { key: string; value: string }[];
+      pipelines: { label: string; writes: string; what: string }[];
+      cases: string[];
+      composites: string[];
+      version: number;
+      askOwners: boolean;
+      meId: string | null;
+      owners: Owners;
+      readOnly: boolean;
+    };
+
+interface MakeLiveOver {
+  problem?: string | null;
+  status?: number;
+  owners?: Owners;
+  /** The Conduit asked for owners the page did not know to ask for. */
+  askOwners?: boolean;
+  /** A composite's model: no form after its refusal. */
+  readOnly?: boolean;
+}
+
+const impactPath = (datasetId: string): string => v1("datasets", datasetId, "model", "impact");
+const makeLivePath = (datasetId: string): string => v1("datasets", datasetId, "model", "make-live");
+
+/** The words for a read the Conduit refused: one sentence for the right and the dataset's gate, alike (rule 3). */
+const refusedWords = (status: number): string => (status === 401 ? refusalWords(401, undefined, "") : MODEL_WORDS.refused);
+
+/** The impact and the draft, read as the person, and what the page draws of them. */
+async function makeLiveView(frame: Frame, over: MakeLiveOver): Promise<{ view: MakeLiveView; status: number }> {
+  if (frame.caseId === null || frame.casesProblem !== null) return { view: { kind: "none" }, status: 200 };
+  if (frame.switchProblem !== null || frame.datasetId === null || frame.conduit === undefined) {
+    return { view: { kind: "refused", words: MODEL_WORDS.refused }, status: 403 };
+  }
+  const reply = await ask(frame.conduit, { path: impactPath(frame.datasetId) });
+  if (reply !== undefined && [401, 403, 404].includes(reply.status)) return { view: { kind: "refused", words: refusedWords(reply.status) }, status: reply.status };
+  if (reply?.status === 409) return { view: { kind: "nodraft" }, status: 200 };
+  const impact = reply?.status === 200 ? readImpact(reply.json) : undefined;
+  if (impact === undefined) return { view: { kind: "unreadable" }, status: 502 };
+  // The draft itself, for whose it is and whether this is the dataset's first Make live (no live version yet).
+  const modelReply = await ask(frame.conduit, { path: modelPath(frame.datasetId) });
+  if (modelReply !== undefined && [401, 403, 404].includes(modelReply.status)) {
+    return { view: { kind: "refused", words: refusedWords(modelReply.status) }, status: modelReply.status };
+  }
+  const read = modelReply?.status === 200 ? readModel(modelReply.json) : undefined;
+  if (read === undefined) return { view: { kind: "unreadable" }, status: 502 };
+  if (read.draft === null) return { view: { kind: "nodraft" }, status: 200 };
+  const version = impact.draft_version;
+  return {
+    view: {
+      kind: "impact",
+      heading: LIVE_WORDS.heading(version),
+      versions: LIVE_WORDS.versions(version, impact.live_version),
+      whose: LIVE_WORDS.whose(read.draft.version, read.draft.created_by, whenWords(read.draft.created_at)),
+      changes: LIVE_WORDS.changes(impact),
+      pipelines: impact.pipelines.map((p) => ({ label: p.label, writes: p.writes.join(", "), what: LIVE_WORDS.whatHappens(LIVE_WORDS.flagReason(version, p.writes)) })),
+      cases: impact.cases.map((c) => LIVE_WORDS.caseName(c.name)),
+      // Names only, never a count (rule 7): the Conduit has left out every composite the person may not read.
+      composites: impact.composites,
+      version,
+      askOwners: read.live === null || over.askOwners === true,
+      meId: frame.meId,
+      owners: over.owners ?? { me: frame.meId !== null, team: "" },
+      readOnly: over.readOnly === true,
+    },
+    status: 200,
+  };
+}
+
+async function showMakeLive(req: Request, res: Response, frame: Frame, over: MakeLiveOver = {}): Promise<void> {
+  frame.pipelinesProblem = null;
+  const shown = await makeLiveView(frame, over);
+  const status = shown.view.kind === "impact" || shown.view.kind === "nodraft" ? (over.status ?? shown.status) : shown.status;
+  const caseId = frame.caseId;
+  res.status(status).render(
+    "studio/model-make-live",
+    context(req, frame, {
+      title: MODEL_WORDS.title,
+      lv: shown.view,
+      liveWords: LIVE_WORDS,
+      problem: shown.view.kind === "refused" ? null : (over.problem ?? null),
+      back: caseId === null ? null : `/studio/model?${new URLSearchParams({ case: caseId }).toString()}`,
+    }),
+  );
+}
+
+/** The owners the form names: the box "Me" only as the person's own id, a team by its name. */
+function ownersOf(fields: Record<string, string>, meId: string | null): Owners {
+  return { me: meId !== null && fields["owner_me"] === meId, team: (fields["owner_team"] ?? "").trim().slice(0, 200) };
+}
+
+async function makeLivePost(req: Request, res: Response, frame: Frame, fields: Record<string, string>): Promise<void> {
+  const conduit = frame.conduit as Conduit;
+  const datasetId = frame.datasetId as string;
+  const caseId = frame.caseId as string;
+  const version = versionOf(fields["version"]);
+  if (version === undefined) {
+    await showMakeLive(req, res, frame, { status: 400, problem: MODEL_WORDS.notUnderstood });
+    return;
+  }
+  const askOwners = fields["owners_asked"] === "1";
+  const owners = ownersOf(fields, frame.meId);
+  if (askOwners && !owners.me && owners.team === "") {
+    await showMakeLive(req, res, frame, { status: 422, problem: LIVE_WORDS.noOwner, owners, askOwners: true });
+    return;
+  }
+  const json: Record<string, unknown> = { version };
+  if (askOwners) json["owners"] = { people: owners.me ? [frame.meId] : [], ...(owners.team === "" ? {} : { team: owners.team }) };
+  const reply = await ask(conduit, { method: "POST", path: makeLivePath(datasetId), json });
+  const said = reply?.json as { error?: unknown; detail?: unknown; live?: { version?: unknown }; flagged?: unknown } | undefined;
+  if (reply?.status === 200) {
+    const live = typeof said?.live?.version === "number" ? said.live.version : version;
+    const flagged = Array.isArray(said?.flagged) ? said.flagged.length : 0;
+    req.session.modelMadeLive = { datasetId, words: LIVE_WORDS.banner(live, flagged) };
+    res.redirect(303, `/studio/model?${new URLSearchParams({ case: caseId }).toString()}`);
+    return;
+  }
+  if (reply !== undefined && [401, 403, 404].includes(reply.status)) {
+    // The right or the dataset's gate: one sentence, and nothing of the impact.
+    res.status(reply.status).render(
+      "studio/model-make-live",
+      context(req, frame, { title: MODEL_WORDS.title, lv: { kind: "refused", words: refusedWords(reply.status) }, liveWords: LIVE_WORDS, problem: null, back: `/studio/model?${new URLSearchParams({ case: caseId }).toString()}` }),
+    );
+    return;
+  }
+  const detail = typeof said?.detail === "string" && said.detail.trim() !== "" ? said.detail : null;
+  if (reply?.status === 409 && detail !== null) {
+    const error = said?.error;
+    if (error === "composite_read_only") await showMakeLive(req, res, frame, { status: 409, problem: detail, readOnly: true });
+    else if (error === "owner_needed") await showMakeLive(req, res, frame, { status: 409, problem: detail, owners, askOwners: true });
+    else if (error === "model_refused" || error === "no_model_yet") await showMakeLive(req, res, frame, { status: 409, problem: detail, owners, askOwners });
+    else await showMakeLive(req, res, frame, { status: 409, problem: LIVE_WORDS.refusedWith(409), owners, askOwners });
+    return;
+  }
+  if (reply !== undefined && reply.status >= 400 && reply.status < 500) {
+    await showMakeLive(req, res, frame, { status: reply.status, problem: LIVE_WORDS.refusedWith(reply.status), owners, askOwners });
+    return;
+  }
+  await showMakeLive(req, res, frame, { status: 502, problem: LIVE_WORDS.failed, owners, askOwners });
+}
+
 
 // -------------------------------------------------------------------------------------------------------------- writing
 
@@ -259,6 +460,10 @@ async function modelPost(req: Request, res: Response): Promise<void> {
   const datasetId = frame.datasetId;
   if (frame.switchProblem !== null || datasetId === null || conduit === undefined) {
     refused(req, res, frame);
+    return;
+  }
+  if (fields["action"] === "make-live" && onGovuk(req)) {
+    await makeLivePost(req, res, frame, fields);
     return;
   }
   const action = ACTIONS.find((a) => a === fields["action"]) as Action | undefined;

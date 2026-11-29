@@ -207,6 +207,8 @@ export function createApp(deps: AppDeps): Express {
   const places: Places = { studio: placesOf(deps.pages ?? [], tree, "studio"), admin: placesOf(deps.pages ?? [], tree, "admin") };
   app.locals["places"] = places;
   // IS2d: each page this tree serves, by its FUNCTIONS id, with its path, so a page links to another only where the tree has it.
+  // IS2b: the tree this app serves, for a page module both trees share whose view one tree alone draws (the Model page's Make live).
+  app.locals["tree"] = tree;
   app.locals["pagePaths"] = new Map((deps.pages ?? []).filter((page) => servedBy(page, tree)).map((page) => [page.id, page.path]));
   app.disable("x-powered-by");
   app.disable("etag");

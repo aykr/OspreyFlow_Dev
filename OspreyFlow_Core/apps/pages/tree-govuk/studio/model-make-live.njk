@@ -1,0 +1,76 @@
+{#- Studio › 1 Model › Make live, on the GOV.UK tree (slice IS2b; scenario ML): the draft's impact, read before anything changes, in
+    words: the versions, what changes (a GOV.UK summary list), the pipelines that will need attention (a GOV.UK table with a caption,
+    column headers and a row header per pipeline), the cases and the composites by name, never counted; then the Make live form,
+    posted with the anti-forgery token, the case and the version read, and at a first Make live who answers for the dataset (the
+    person proposed and ticked, and a team). A problem is an error summary; a refusal is one sentence. Complete without a script. The
+    words are `server/views/modelLiveWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% macro names(items, empty) %}{% if items | length %}<ul class="govuk-list govuk-list--bullet">
+{% for item in items %}<li>{{ item }}</li>
+{% endfor %}</ul>
+{% else %}<p class="govuk-body">{{ empty }}</p>
+{% endif %}{% endmacro %}
+{% block place %}
+{% if problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list"><li>{% if lv.kind == "impact" and lv.askOwners and not lv.readOnly %}<a href="#owners">{{ problem }}</a>{% else %}{{ problem }}{% endif %}</li></ul></div></div>
+{% endif %}
+{% if lv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ lv.words }}</p>
+{% elif lv.kind == "unreadable" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ liveWords.unreadable }}</p></div></div>
+{% elif lv.kind == "nodraft" %}
+<p class="govuk-body">{{ liveWords.noDraft }}</p>
+{% elif lv.kind == "impact" %}
+<section aria-labelledby="make-live-heading">
+<h2 class="govuk-heading-m" id="make-live-heading">{{ lv.heading }}</h2>
+<p class="govuk-body">{{ lv.versions }}</p>
+<p class="govuk-body">{{ lv.whose }}</p>
+<h3 class="govuk-heading-s">{{ liveWords.changesHeading }}</h3>
+<dl class="govuk-summary-list">
+{% for row in lv.changes %}<div class="govuk-summary-list__row">
+<dt class="govuk-summary-list__key">{{ row.key }}</dt>
+<dd class="govuk-summary-list__value">{{ row.value }}</dd>
+</div>
+{% endfor %}</dl>
+{% if lv.pipelines | length %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--s">{{ liveWords.pipelinesCaption }}</caption>
+<thead class="govuk-table__head">
+<tr class="govuk-table__row">{% for column in liveWords.pipelineColumns %}<th scope="col" class="govuk-table__header">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody class="govuk-table__body">
+{% for p in lv.pipelines %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ p.label }}</th><td class="govuk-table__cell">{{ p.writes }}</td><td class="govuk-table__cell">{{ p.what }}</td>
+</tr>
+{% endfor %}</tbody>
+</table>
+{% else %}<p class="govuk-body">{{ liveWords.noPipelines }}</p>
+{% endif %}
+<h3 class="govuk-heading-s">{{ liveWords.casesHeading }}</h3>
+{{ names(lv.cases, liveWords.noCases) }}
+<h3 class="govuk-heading-s">{{ liveWords.compositesHeading }}</h3>
+{{ names(lv.composites, liveWords.noComposites) }}
+<p class="govuk-body">{{ liveWords.never }}</p>
+{% if not lv.readOnly %}<form method="post" action="/studio/model" id="make-live" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="action" value="make-live">
+<input type="hidden" name="version" value="{{ lv.version }}">
+{% if lv.askOwners %}<input type="hidden" name="owners_asked" value="1">
+<div class="govuk-form-group" id="owners">
+<fieldset class="govuk-fieldset" aria-describedby="owners-hint">
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ liveWords.ownersLegend }}</legend>
+<div id="owners-hint" class="govuk-hint">{{ liveWords.ownersHint }}</div>
+{% if lv.meId %}<div class="govuk-checkboxes govuk-checkboxes--small">
+<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="owner-me" name="owner_me" type="checkbox" value="{{ lv.meId }}"{% if lv.owners.me %} checked{% endif %}><label class="govuk-label govuk-checkboxes__label" for="owner-me">{{ liveWords.me(lv.meId) }}</label></div>
+</div>
+{% endif %}<div class="govuk-form-group">
+<label class="govuk-label" for="owner-team">{{ liveWords.teamLabel }}</label>
+<input class="govuk-input govuk-!-width-one-half" type="text" id="owner-team" name="owner_team" value="{{ lv.owners.team }}">
+</div>
+</fieldset>
+</div>
+{% endif %}<button type="submit" class="govuk-button">{{ liveWords.button }}</button>
+</form>
+{% endif %}</section>
+{% endif %}
+{% if back %}<p class="govuk-body"><a class="govuk-link" href="{{ back }}">{{ liveWords.back }}</a></p>{% endif %}
+{% endblock %}
