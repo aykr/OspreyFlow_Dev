@@ -406,7 +406,8 @@ describe("the fixture Conduit refuses what the real routes refuse", () => {
     const deleteRows = await fetch(`${w.conduit.url}/v1/admin/people/rows`, { ...as, method: "DELETE" });
     expect([deleteRows.status, await deleteRows.json()]).toEqual([502, { error: "identity_provider_refused", detail: "no such person" }]);
     const unprivileged = await world({ rights: [] });
-    expect(await ask("/v1/admin/people/rows", { headers: { authorization: `Bearer ${unprivileged.token}` }, method: "DELETE" })).toBe(403);
+    const asUnprivileged = await fetch(`${unprivileged.conduit.url}/v1/admin/people/rows`, { headers: { authorization: `Bearer ${unprivileged.token}` }, method: "DELETE" });
+    expect(asUnprivileged.status).toBe(403);
     expect(await ask("/v1/admin/people/rows", { method: "DELETE" })).toBe(401);
     // A GET on a person's own address is a method that address does not serve (it serves DELETE), as the real router answers.
     expect(await ask("/v1/admin/people/p-0000-synthetic", as)).toBe(405);
