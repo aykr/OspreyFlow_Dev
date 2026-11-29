@@ -63,6 +63,7 @@ interface World {
   cookie: string;
   csrf: string;
   logs: string[];
+  store: MemorySessionStore;
 }
 
 async function world(options: Partial<Omit<AdminConduitOptions, "readers">> & { reader?: Partial<Reader> } = {}): Promise<World> {
@@ -71,8 +72,9 @@ async function world(options: Partial<Omit<AdminConduitOptions, "readers">> & { 
   const conduit = await adminConduit({ readers: [{ token, rights: [MANAGE_PEOPLE], clearance: "SECRET", codes: ["OPEN"], ...reader }], people: people(), arrivals: ARRIVALS, ...rest });
   conduits.push(conduit);
   const logs: string[] = [];
+  const store = new MemorySessionStore({ clock: testClock() });
   const app = createApp({
-    store: new MemorySessionStore({ clock: testClock() }),
+    store,
     identityProvider: providerFor(token),
     sessionSecret: generateSecret(48),
     pages: PAGES,
@@ -83,7 +85,7 @@ async function world(options: Partial<Omit<AdminConduitOptions, "readers">> & { 
   const cookie = cookieFrom(await request(app).get("/session/sign-in"));
   const home = await request(app).get("/").set("Cookie", cookie);
   conduit.calls.splice(0);
-  return { app, conduit, cookie, csrf: csrfFromPage(home.text), logs };
+  return { app, conduit, cookie, csrf: csrfFromPage(home.text), logs, store };
 }
 
 const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
@@ -149,6 +151,10 @@ describe("who can sign in, on Admin › People (the govuk tree)", () => {
     expect(textOf(mainOf(res.text)).split(ONE_TIME_CODE).length - 1).toBe(1);
     expect(res.text).not.toMatch(new RegExp(`<input[^>]*value="${ONE_TIME_CODE}"`));
     expect(w.logs.join("\n")).not.toContain(ONE_TIME_CODE);
+    // The session store, read entry by entry: no session holds it.
+    const held = await Promise.all(w.store.keys().map((k) => w.store.get(k)));
+    expect(held.length).toBeGreaterThan(0);
+    for (const value of held) expect(value ?? "").not.toContain(ONE_TIME_CODE);
     // The next pages say nothing of it: it was this answer's alone.
     for (const path of [BLAKE, PEOPLE_PAGE]) expect((await getAs(w, path)).text, path).not.toContain(ONE_TIME_CODE);
   });

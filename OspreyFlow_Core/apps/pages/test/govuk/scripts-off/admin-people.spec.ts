@@ -1,7 +1,7 @@
 // Admin › People with scripts switched off (slices AD3a and AD3d; ADR-152 decision 6 and invariant I4; `CLAUDE.md` rule 13; scenario AP,
 // AP23): the same walk as `../keyboard/admin-people.spec.ts`, in a browser with no script, so the list's links work, the invitation
 // posts and draws its answer, a person's roles and access are saved (AP36, slice AD3e1),
-// and a person is disabled with Transfer to…, enabled, removed and named an Author (AP50, slice AD3e2). AD3d's brief named this file (its case 13) and it was not written; added by the catch-up of 29 November 2026.
+// and a person is disabled with Transfer to…, enabled, removed and named an Author (AP50, slice AD3e2). Who can sign in, the reset, the join, the guests and the add, is AP64 (slice AD3e3). AD3d's brief named this file (its case 13) and it was not written; added by the catch-up of 29 November 2026.
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -240,5 +240,74 @@ test.describe("the Admin People page with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("status").filter({ hasText: "Alex Example's account is removed." })).toHaveCount(1);
     }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
+  });
+
+  // Who can sign in (slice AD3e3, AP64; rule 13): one case for each action, by keyboard alone.
+  test("AP64: Reset sign-in by keyboard: the link, the confirmation by Enter, and the one-time code's own page", async ({ page }) => {
+    await withPeople(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=people&person=k-alex`);
+      await page.getByRole("link", { name: "Reset sign-in…" }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Reset sign-in" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("this one-time code, by a way you trust.")).toHaveCount(1);
+    }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
+  });
+
+  test("AP64: Join a refused organisation sign-in by keyboard: the account chosen by the arrow keys, Join and Join the accounts by Enter, said once", async ({ page }) => {
+    await withPeople(
+      async (base) => {
+        await page.goto(`${base}/session/sign-in`);
+        await page.goto(`${base}/admin?section=people`);
+        const select = page.getByRole("combobox", { name: "Join to" });
+        await select.focus();
+        await page.keyboard.press("ArrowDown");
+        await expect(select).not.toHaveValue("");
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Join", exact: true })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await page.getByRole("button", { name: "Join the accounts" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("status").filter({ hasText: "is joined to" })).toHaveCount(1);
+      },
+      [],
+      { arrivals: [{ subject: "org-subject-0000-synthetic", provider_username: "alex.e@organisation.example", last_refused: "2026-11-28T10:15:00Z", attempts: 2 }] },
+    );
+  });
+
+  test("AP64: Admit guest accounts by keyboard (Entra ID): the box by Space, Save by Enter, said once", async ({ page }) => {
+    await withPeople(
+      async (base) => {
+        await page.goto(`${base}/session/sign-in`);
+        await page.goto(`${base}/admin?section=people`);
+        await page.getByRole("checkbox", { name: "Admit guest accounts" }).focus();
+        await page.keyboard.press("Space");
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Save" })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveCount(1);
+        await expect(page.getByRole("checkbox", { name: "Admit guest accounts" })).toBeChecked();
+      },
+      [],
+      { sign_in_kind: "entra" },
+    );
+  });
+
+  test("AP64: Add a person by their Entra object id by keyboard: the id typed, Add by Enter, said once", async ({ page }) => {
+    await withPeople(
+      async (base) => {
+        await page.goto(`${base}/session/sign-in`);
+        await page.goto(`${base}/admin?section=people`);
+        await page.getByRole("textbox", { name: "Entra object id" }).focus();
+        await page.keyboard.type("0f8e2a1c-1b2c-4d3e-8f90-123456789abc");
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Add", exact: true })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("status").filter({ hasText: "is added. Give them roles before they first sign in." })).toHaveCount(1);
+      },
+      [],
+      { sign_in_kind: "entra" },
+    );
   });
 });

@@ -67,12 +67,14 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AP\d+): """)
 PAGE_TEST_NAME = "admin-people.test.ts"
 PATH = "/admin"
 #: AP1 to AP11 (slice AD3a), then the invite's AP12 to AP24 (slice AD3d), proved by its own page test.
-EXPECTED_IDS = [f"AP{n}" for n in range(1, 51)]
+EXPECTED_IDS = [f"AP{n}" for n in range(1, 65)]
 INVITE_TEST = PAGES / "test" / "govuk" / "admin-people-invite.test.ts"
 #: A person's page, their roles and access (slice AD3e1: AP25 to AP37), proved by its own page test.
 PERSON_TEST = PAGES / "test" / "govuk" / "admin-person.test.ts"
 #: Disable, enable, remove and naming an Author (slice AD3e2: AP38 to AP50), proved by their own page test.
 LIFECYCLE_TEST = PAGES / "test" / "govuk" / "admin-person-lifecycle.test.ts"
+#: Who can sign in: the reset, the arrivals and their join, the guests and the add by object id (slice AD3e3: AP51 to AP64).
+SIGN_IN_TEST = PAGES / "test" / "govuk" / "admin-person-sign-in.test.ts"
 EXPECTED_FUNCTIONS = 50
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
@@ -106,6 +108,9 @@ BRIEF: dict[str, tuple[str, ...]] = {
     ),
     "disabling with Transfer to, enabling, removing, naming an Author": (
         "AP38", "AP39", "AP40", "AP41", "AP42", "AP43", "AP44", "AP45", "AP46", "AP47", "AP48", "AP49", "AP50",
+    ),
+    "who can sign in: a reset, a one-time code once, the arrivals joined, guests admitted, a person added by object id": (
+        "AP51", "AP52", "AP53", "AP54", "AP55", "AP56", "AP57", "AP58", "AP59", "AP60", "AP61", "AP62", "AP63", "AP64",
     ),
 }
 
@@ -166,7 +171,7 @@ def inputs() -> dict[str, Any]:
         "spec_08": read(SPEC_08),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
-        "page_test": read(PAGE_TEST) + "\n" + read(INVITE_TEST) + "\n" + read(PERSON_TEST) + "\n" + read(LIFECYCLE_TEST),
+        "page_test": read(PAGE_TEST) + "\n" + read(INVITE_TEST) + "\n" + read(PERSON_TEST) + "\n" + read(LIFECYCLE_TEST) + "\n" + read(SIGN_IN_TEST),
         "page_module": read(PAGE_MODULE),
         "section_module": read(SECTION_MODULE),
         "section_list": read(SECTION_LIST),
@@ -198,7 +203,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             )
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        if PAGE_TEST_NAME not in page_test and "admin-people-invite.test.ts" not in page_test and "admin-person.test.ts" not in page_test and "admin-person-lifecycle.test.ts" not in page_test:
+        if PAGE_TEST_NAME not in page_test and "admin-people-invite.test.ts" not in page_test and "admin-person.test.ts" not in page_test and "admin-person-lifecycle.test.ts" not in page_test and "admin-person-sign-in.test.ts" not in page_test:
             found.append(f"{row_id} names no page test")
     if list(rows) != EXPECTED_IDS:
         found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")
