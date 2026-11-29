@@ -1,5 +1,5 @@
 // Admin › Datasets by keyboard alone, with scripts on (slice AD3h; `CLAUDE.md` rule 13; scenario DS11): each action reached and carried
-// out by Tab, the arrow keys and Enter alone: a dataset's page opened from the table, its egress saved, and its promotion policy saved. No
+// out by Tab, the arrow keys and Enter alone: a dataset's page opened from the table, its egress saved, its promotion policy saved, and its owners changed (slice AD3i). No
 // `page.mouse`, no `.click()`. The service is started in the case for the `govuk` tree, against a fixture Conduit that refuses what the
 // real routes refuse (`../adminDatasetsConduit.ts`).
 import { expect, test } from "@playwright/test";
@@ -29,6 +29,8 @@ async function withDatasets(run: (base: string) => Promise<void>): Promise<void>
       { id: "ds-suppliers", name: "Suppliers", owning_unit: "North unit", egress: "none", kind: "source", authors: [{ id: "acct-ash", name: "Ash Example", approves: true }] },
       { id: "ds-orders", name: "Orders", owning_unit: "North unit", egress: "any", kind: "drawn" },
     ],
+    // Who the directory says is a person (slice AD3i).
+    directory: [{ id: "acct-ash", name: "Ash Example", approves: true }, { id: "acct-bo", name: "Bo Sample" }],
   });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
@@ -93,6 +95,23 @@ test.describe("Admin › Datasets with scripts", () => {
       await page.getByRole("button", { name: "Save promotion policy" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("status").filter({ hasText: "Suppliers: Second person reviews." })).toHaveCount(1);
+    });
+  });
+
+  // Who answers for a dataset (slice AD3i, DS21; rule 13).
+  test("DS21: Change owner by keyboard: the link by Enter, an account typed, Save owners by Enter, the new Authors said once", async ({ page }) => {
+    await withDatasets(async (base) => {
+      await openSuppliers(page, base);
+      await page.getByRole("link", { name: "Change owner of Suppliers" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Change owner of Suppliers");
+      await page.getByRole("textbox", { name: "New owners of Suppliers: people's account ids, separated by commas" }).focus();
+      await page.keyboard.press("End");
+      await page.keyboard.type(", acct-bo");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Save owners" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Suppliers's Authors are now Ash Example, Bo Sample." })).toHaveCount(1);
     });
   });
 });
