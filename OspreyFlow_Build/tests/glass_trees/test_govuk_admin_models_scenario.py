@@ -1,5 +1,6 @@
-"""Scenario MO: Admin › Models, a section of the GOV.UK tree's Admin page (slice AD3o, read-only; ADR-135 and its amendments; ADR-152
-decisions 5 and 12; the owner's rulings D295 and D297, and his key rules: write-only, replace and remove and never reveal).
+"""Scenario MO: Admin › Models, a section of the GOV.UK tree's Admin page (slice AD3o, read-only, and slice AD3p1, an engine's key set,
+rotated and removed; ADR-135 and its amendments; ADR-152 decisions 5 and 12; the owner's rulings D295 and D297, his O-A7 (a), and his key
+rules: write-only, sent once and never shown back, replace and remove and never reveal, only a holder of the right).
 
 This file holds the document, the page test, the `admin` function row, the route list and the section's module in step:
 
@@ -8,12 +9,14 @@ This file holds the document, the page test, the `admin` function row, the route
 * a scenario that does not say what the page is, who may see it, that
   it works with scripts off, or that a key's state is words alone    -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
 * the `admin` row without MO's ids after SY's, or given a route       -> `test_the_admin_row_carries_the_ids_and_no_route`
-* the section not listed, not the React place's, given a write, or
-  its words reading an engine by a field they do not name            -> `test_the_section_is_listed_and_reads_no_failure_text`
+* the section not listed, not the React place's, without its write,
+  or its words reading an engine by a field they do not name         -> `test_the_section_is_listed_and_reads_no_failure_text`
+* the key read from the form more than once, sent as anything but
+  `{"key": key}`, put in the session, logged, or put in an address    -> `test_the_key_is_read_once_sent_once_and_kept_nowhere`
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only: `OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md`
 and the files its rows cite, and under `OspreyFlow_Core/apps/pages`: `FUNCTIONS.yaml`, `tree-govuk/routes.yaml`,
-`test/govuk/admin-models.test.ts`, `test/govuk/keyboard/admin-models.spec.ts`, `server/admin/{sections,models}.ts`,
+`test/govuk/admin-models.test.ts`, `test/govuk/admin-models-keys.test.ts`, `test/govuk/keyboard/admin-models.spec.ts`, `server/admin/{sections,models}.ts`,
 `server/views/adminModelsWords.ts`. Every planted fault is the real inputs with one thing changed (rule 15).
 """
 
@@ -37,6 +40,7 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "admin-models.test.ts"
+KEYS_TEST = PAGES / "test" / "govuk" / "admin-models-keys.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "admin-models.spec.ts"
 SECTIONS = PAGES / "server" / "admin" / "sections.ts"
 MODULE = PAGES / "server" / "admin" / "models.ts"
@@ -45,7 +49,10 @@ WORDS = PAGES / "server" / "views" / "adminModelsWords.ts"
 SECTION = "## Scenario MO"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(MO\d+): """)
 PAGE_TEST_NAME = "admin-models.test.ts"
-EXPECTED_IDS = [f"MO{n}" for n in range(1, 9)]
+KEYS_TEST_NAME = "admin-models-keys.test.ts"
+EXPECTED_IDS = [f"MO{n}" for n in range(1, 20)]
+#: The rows AD3p1 added, whose page test is the key test (the rest are AD3o's, in the read-only test).
+KEY_IDS = [f"MO{n}" for n in range(9, 20)]
 BEFORE = [f"AP{n}" for n in range(1, 12)] + [f"AX{n}" for n in range(1, 16)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)]
 
 
@@ -84,6 +91,7 @@ def inputs() -> dict[str, Any]:
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
+        "keys_test": read(KEYS_TEST),
         "sections": read(SECTIONS),
         "module": read(MODULE),
         "words": read(WORDS),
@@ -100,11 +108,16 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} says no behaviour or nothing of what it was read from")
         if tree != "GOV.UK":
             found.append(f"{row_id} runs on {tree!r}: the section is the GOV.UK tree's")
-        if PAGE_TEST_NAME not in page_test:
-            found.append(f"{row_id} names no page test")
-    named = set(TITLE.findall(data["page_test"]))
-    found += [f"{r} names a page test but no case of it is titled {r}" for r in sorted(set(rows) - named)]
-    found += [f"{PAGE_TEST_NAME} has a case titled {r}, which is no scenario" for r in sorted(named - set(rows))]
+        expected = KEYS_TEST_NAME if row_id in KEY_IDS else PAGE_TEST_NAME
+        if f"`{expected}`" not in page_test:
+            found.append(f"{row_id} names no page test, or not {expected}")
+    for name, key, ids in (
+        (PAGE_TEST_NAME, "page_test", [r for r in rows if r not in KEY_IDS]),
+        (KEYS_TEST_NAME, "keys_test", [r for r in rows if r in KEY_IDS]),
+    ):
+        named = set(TITLE.findall(data[key]))
+        found += [f"{r} names {name} but no case of it is titled {r}" for r in sorted(set(ids) - named)]
+        found += [f"{name} has a case titled {r}, which is no scenario of its own" for r in sorted(named - set(ids))]
     return found
 
 
@@ -119,6 +132,10 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
             ("the refusal", "a 404 with the very same page as a path nothing serves"),
             ("a key's state in words alone", "**its key's state in words alone**"),
             ("who made it", "left out for 0.7.0"),
+            ("how a key crosses the page service", "**How a key crosses the page service**"),
+            ("that the key is sent once", "**once**"),
+            ("that a refused person is sent nothing", "**nothing sent**"),
+            ("the second route", "stays a second route"),
         )
         if text not in section
     ]
@@ -163,8 +180,8 @@ def section_problems(data: dict[str, Any]) -> list[str]:
     for label, needle in (("its id", 'id: "models"'), ("its label", 'label: "Models"'), ("its group", 'group: "Running"'), ("its order", "order: 3"), ("its right", 'right: "manage_models"')):
         if needle not in data["module"]:
             found.append(f"the Models section does not name {label}: {needle!r}")
-    if re.search(r"^\s*post\b", data["module"], flags=re.MULTILINE):
-        found.append("the Models section has a write: this slice is read-only")
+    if not re.search(r"^  post: modelsPost,$", data["module"], flags=re.MULTILINE):
+        found.append("the Models section has no write: AD3p1 sets, rotates and removes a key")
     # The key rules: no field that could hold a key is read, and no engine is drawn by a generic walk of its properties.
     code = re.sub(r"//.*|/\*[\s\S]*?\*/", "", data["words"])
     if re.search(r"""\[\s*["'](?:key|api_key|secret|token)["']\s*\]|\.(?:api_key|secret)\b|Object\.(?:entries|keys|values)\(\s*(?:e|p|engine|provider)\s*\)""", code):
@@ -172,7 +189,26 @@ def section_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
-CHECKS = (scenario_problems, prose_problems, citation_problems, function_problems, section_problems)
+def key_path_problems(data: dict[str, Any]) -> list[str]:
+    """The new key path (AD3p1, O-A7 (a)), read in the module that carries it: the key is read from the form in one place, sent once as
+    `{"key": key}` and nowhere else, never put in the session (only fixed words are), never logged, and never put in an address."""
+    code = re.sub(r"//.*|/\*[\s\S]*?\*/", "", data["module"])
+    found: list[str] = []
+    if len(re.findall(r"""field\(\s*req\.body\s*,\s*"key"\s*\)""", code)) != 1 or re.search(r"""req\.body\s*(?:\?\.)?\s*\[\s*["']key["']\s*\]|req\.body\.key\b""", code):
+        found.append("the key is not read from the form in exactly one place")
+    if len(re.findall(r"\bjson:\s*\{\s*key\s*\}", code)) != 1 or re.search(r"\bjson:\s*(?:req\.body|body)\b", code):
+        found.append('the key is not sent exactly once, as {"key": key}, or the form is passed on')
+    for assignment in re.findall(r"req\.session\.\w+\s*=\s*([^;]+);", code):
+        if not assignment.strip().startswith("ADMIN_MODELS_WORDS.keySaid("):
+            found.append(f"the session is given something other than fixed words: {assignment.strip()!r}")
+    if re.search(r"\b(?:console\.\w+|log)\s*\(", code):
+        found.append("the module that carries a key logs")
+    if re.search(r"""location:\s*(?!engineHref\()""", code):
+        found.append("a redirect's address is made from something other than the engine's name")
+    return found
+
+
+CHECKS = (scenario_problems, prose_problems, citation_problems, function_problems, section_problems, key_path_problems)
 
 
 def test_the_real_inputs_have_no_problem() -> None:
@@ -202,6 +238,10 @@ def test_the_section_is_listed_and_reads_no_failure_text() -> None:
     assert section_problems(inputs()) == []
 
 
+def test_the_key_is_read_once_sent_once_and_kept_nowhere() -> None:
+    assert key_path_problems(inputs()) == []
+
+
 def _replace(key: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
     def plant(data: dict[str, Any]) -> None:
         assert old in data[key], f"the plant's anchor {old!r} is not in {key}"
@@ -229,7 +269,15 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the admin row without MO", _admin(scenario=", ".join(BEFORE)), function_problems, "then MO's ids"),
     ("the admin row routed", _admin(route="/admin"), function_problems, "stays empty"),
     ("Models left out of the list", _replace("sections", "  models,\n", ""), section_problems, "does not hold Models"),
-    ("Models given a write", _replace("module", "  get: modelsGet,", "  get: modelsGet,\n  post: modelsGet,"), section_problems, "has a write"),
+    ("Models without its write", _replace("module", "  post: modelsPost,\n", ""), section_problems, "has no write"),
+    ("a key case in the read-only test", _replace("page_test", 'it("MO8: ', 'it("MO9: '), scenario_problems, "no scenario of its own"),
+    ("a key row naming the read-only test", _replace("spec_08", "| `admin-models-keys.test.ts` | GOV.UK |", "| `admin-models.test.ts` | GOV.UK |"), scenario_problems, "not admin-models-keys.test.ts"),
+    ("the key path not described", _replace("spec_08", "**How a key crosses the page service**", "How keys go"), prose_problems, "how a key crosses"),
+    ("the key read twice", _replace("module", 'const key = field(req.body, "key");', 'const key = field(req.body, "key") ?? field(req.body, "key");'), key_path_problems, "exactly one place"),
+    ("the form passed on", _replace("module", "json: { key }", "json: req.body"), key_path_problems, "form is passed on"),
+    ("the key put in the session", _replace("module", "req.session.modelsSaid = ADMIN_MODELS_WORDS.keySaid(", "req.session.modelsSaid = key + ADMIN_MODELS_WORDS.keySaid("), key_path_problems, "other than fixed words"),
+    ("the key logged", _replace("module", 'const key = field(req.body, "key");', 'const key = field(req.body, "key");\n  console.info(key);'), key_path_problems, "logs"),
+    ("the key in a redirect", _replace("module", "location: engineHref(", "location: `/admin?k=${key}` + engineHref("), key_path_problems, "other than the engine's name"),
     ("a key field read", _replace("words", 'const name = p["name"];', 'const name = p["name"];\n    const held = p["api_key"];'), section_problems, "do not name"),
     ("an engine walked", _replace("words", 'const roles = Object.entries(p["roles"]);', 'const roles = Object.entries(p);'), section_problems, "walk of its properties"),
 ]
