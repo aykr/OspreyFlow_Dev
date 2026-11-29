@@ -229,7 +229,7 @@ describe("a working pack's items moved, refreshed and removed (the govuk tree)",
       { _csrf: v.csrf, action: "move", item: "item-items-viewer-note", seen: ids("items-viewer", "trend", "note", "entity", "alert", "assessment").join(" "), move: "down" },
       { _csrf: v.csrf, action: "refresh", item: "item-items-viewer-trend" },
       { _csrf: v.csrf, action: "remove", item: "item-items-viewer-note" },
-    ]) {
+    ] as Record<string, string>[]) {
       const res = await v.post(packPage("pack-items-viewer"), form);
       expect(res.status, form.action).toBe(403);
       expect(words(res.text)).toContain(PACK_ITEMS_WORDS.editorOnly);
