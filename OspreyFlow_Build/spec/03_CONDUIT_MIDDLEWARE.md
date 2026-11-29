@@ -784,7 +784,8 @@ override produces.
 reference` element's lookup against the existing graph still goes through the ordinary,
 principal-scoped `GraphPort.find_node` — an access-filtered miss reads as "would create" exactly
 like a genuine miss would, so a dry run cannot be used to discover that a higher-classification
-match exists. The lookup reads with the case's principal, so a value already held only by another
+match exists. An `on_match: reference_only` element's miss, access-filtered or genuine alike,
+reads as "would hold" (`VerifyReport.would_hold`), never as "would create" (IS4f). The lookup reads with the case's principal, so a value already held only by another
 dataset is not found and a new node is made for it in this one: one address loaded into two
 datasets by two loads is two nodes, joined only by resolution, unless the loads write the same node
 id (ADR-099 Amendment 1 decision 5). A completed run, rejections included, marks the recipe verified; publishing checks
@@ -993,9 +994,9 @@ GET    /v1/investigations/{id}/rules   the case's typology rules, retired ones i
 POST   /v1/investigations/{id}/rules   deploy one: a typology, its parameters, its trigger point and budget, Author
 POST   /v1/investigations/{id}/rules/{rule_id}/retire   retire one (never deleted), Author
 GET    /v1/investigations/{id}/rules/audit   the rule audit, newest first, paged, Author or the unit's admin
-GET    /v1/investigations/{id}/held-rows   rows a failing pre-commit rule held, at or below the reader's marking, Editor
+GET    /v1/investigations/{id}/held-rows   rows a failing pre-commit rule held, or a "use it only" item not found held (IS4f), at or below the reader's marking, Editor
 POST   /v1/investigations/{id}/held-rows/reject   reject named held rows, with a reason; 409 `composite_read_only` in a case reading a composite (ADR-099 Amendment 15), Author
-POST   /v1/investigations/{id}/ingest/recipes/{recipe_id}/held-rows/release   load named held rows of one load, Author and Loader
+POST   /v1/investigations/{id}/ingest/recipes/{recipe_id}/held-rows/release   load named held rows of one load (a "use it only" row run again as its held run's principal), Author and Loader
 POST   /v1/investigations/{id}/rules/sentence/compile   a rule sentence checked against the ontology and compiled to its drawn pattern, Viewer
 POST   /v1/investigations/{id}/rules/sentence/read   a drawn pattern read back as the sentence, its other blanks kept, Viewer
 POST   /v1/investigations/{id}/rules/preview   "Preview on the last 90 days": run as the caller, raises and writes nothing, Viewer
@@ -1207,7 +1208,12 @@ keep one is logged, never fails the alert itself.
 decision names rows by id and decides all or none (an id not held, or not readable, refuses the
 whole decision as not found). A release loads the rows under a new load id with their original row
 numbers, judged again by the case's rules, but a failure no longer holds them: the release is the
-human judgement. A recipe published again since the rows were held is refused in words.
+human judgement. A recipe published again since the rows were held is refused in words. A row held
+because its "use it only" item was not found (`rule_id` `use_it_only`; `09_INGEST_STUDIO.md` §4,
+"Three choices"; IS4f) is released differently: it is run again as the principal the held run ran
+as (`RecipeRunStore.run_as_of_load`, resolved afresh; the owner's O4 (a)), never as the releaser,
+its case's rules judging it failing closed; a row still not found stays held and is said in the
+answer's `release_notes`.
 
 ### 3.8b Ultimate beneficial ownership (ADR-109 phase C)
 
