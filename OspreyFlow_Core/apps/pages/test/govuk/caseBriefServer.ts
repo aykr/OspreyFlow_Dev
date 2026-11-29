@@ -98,6 +98,25 @@ export async function walkBrief(page: Page, base: string): Promise<void> {
   await page.keyboard.press("Enter");
   await expect(page.getByText("The requirement is removed.")).toBeVisible();
   await expect(page.getByText("Who signs the night manifest?")).toHaveCount(0);
+  // Attach (slice GR1g2): the kind by Space and Continue, then the trend by Space and Attach it; then Take off.
+  await tabTo(page, page.getByRole("link", { name: "Attach to requirement 1" }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Attach to a requirement");
+  await tabTo(page, page.locator("#attach-kind-1"));
+  await page.keyboard.press("Space");
+  await tabTo(page, page.getByRole("button", { name: "Continue" }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Night arrivals")).toBeVisible();
+  await tabTo(page, page.locator("#attach-thing-1"));
+  await page.keyboard.press("Space");
+  await tabTo(page, page.getByRole("button", { name: "Attach it" }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The attachment is added.")).toBeVisible();
+  await expect(page.getByText("A saved trend: Night arrivals")).toBeVisible();
+  await tabTo(page, page.getByRole("button", { name: /^Take off\s*: Night arrivals$/ }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The attachment is taken off.")).toBeVisible();
+  await expect(page.getByText("A saved trend: Night arrivals")).toHaveCount(0);
   // A refusal: the summary's link takes the keyboard to the field.
   await tabTo(page, page.getByRole("button", { name: "Add the requirement" }));
   await page.keyboard.press("Enter");

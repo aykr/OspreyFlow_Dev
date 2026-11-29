@@ -16,7 +16,7 @@ test.beforeEach(async ({ context }) => {
 test.use({ javaScriptEnabled: false });
 
 test.describe("the brief page with scripts switched off", () => {
-  test("BRO1 (CS98): every form of the brief works with no script, by keyboard alone", async ({ page }) => {
+  test("BRO1 (CS98, CS110): every form of the brief, its attach and take off among them, works with no script, by keyboard alone", async ({ page }) => {
     await withBrief(assets, (base) => walkBrief(page, base));
   });
 });

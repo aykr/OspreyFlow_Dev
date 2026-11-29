@@ -17,7 +17,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 test.describe("the brief page with scripts", () => {
-  test("BRK1 (CS99): every form of the brief reached and sent by keyboard alone, each ending at its banner", async ({ page }) => {
+  test("BRK1 (CS99, CS110): every form of the brief, its attach and take off among them, reached and sent by keyboard alone, each ending at its banner", async ({ page }) => {
     await withBrief(assets, (base) => walkBrief(page, base));
   });
 });
