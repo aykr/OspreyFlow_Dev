@@ -18,7 +18,8 @@ export const LIVE_ACTION_WORDS = {
   leftOut: "left out",
 } as const;
 
-/** The read-only `CANVAS_ACTIONS` ids the live page offers (the brief's item 4), each with its case in `keyboard/live-graph.spec.ts`. */
+/** The `CANVAS_ACTIONS` ids the live page offers: GG2e2's read-only ones (its brief's item 4), then GG2f1a's expansion, each with its case
+ * in `keyboard/live-graph.spec.ts`. */
 export const OFFERED_LIVE_ACTIONS = [
   "zoom-in-and-out-by-keyboard",
   "fit-to-view-by-keyboard",
@@ -33,6 +34,16 @@ export const OFFERED_LIVE_ACTIONS = [
   "arrow-walk-backward",
   "focused-node-is-announced",
   "l-steps-through-the-focused-nodes-links",
+  // GG2f1a: the expansion, each with its case in `keyboard/live-graph.spec.ts` (LX1 to LX9).
+  "enter-expand",
+  "backslash-open-menu",
+  "menu-item-expand-by-edge-type",
+  "show-links-among-all-by-keyboard",
+  "overlay-dismiss-large-expansion",
+  "expand-with-nothing-new-says-so",
+  "large-expansion-add-all-by-keyboard",
+  "an-expansion-leaves-the-view-and-the-settled-nodes-where-they-were",
+  "overlay-dismiss-action-error",
 ] as const;
 
 /** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
@@ -42,12 +53,8 @@ export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "
 export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "show-previous-positions-by-keyboard": "later",
   "grid-toggles-by-keyboard": "later",
-  "show-links-among-all-by-keyboard": "GG2f1",
   "move-the-selection-with-shift-and-arrows": "GG2g1",
   "space-toggle-ring-membership": "GG2g1",
-  "enter-expand": "GG2f1",
-  "backslash-open-menu": "GG2f1",
-  "menu-item-expand-by-edge-type": "GG2f1",
   "menu-item-manual-link": "GG2g2",
   "menu-item-manual-split": "GG2g2",
   "menu-item-explain-cluster": "GG2g2",
@@ -59,7 +66,6 @@ export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "path-selector-cycles-highlighted-path": "GG2f1",
   "overlay-dismiss-pathfinder-result": "GG2f1",
   "overlay-dismiss-pathfinder-error": "GG2f1",
-  "overlay-dismiss-action-error": "GG2g1",
   "delete-removes-selected-nodes": "GG2g3",
   "clear-view-by-keyboard": "GG2g3",
   "save-selected-as-a-view-from-the-selection-bar": "GG2g4",
@@ -77,12 +83,9 @@ export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "layout-menu-chooses-clustered-bubbles-and-what-they-group-by": "later",
   "delete-hides-selected-link": "GG2g3",
   "show-hidden-links-by-keyboard": "GG2g3",
-  "overlay-dismiss-large-expansion": "GG2f2",
-  "expand-with-nothing-new-says-so": "GG2f1",
   "icons-menu-by-keyboard": "GG3d1",
   "icon-picture-from-file": "GG3d1",
   "legend-says-which-value-icon-means-what-by-keyboard": "GG3d1",
-  "large-expansion-add-all-by-keyboard": "GG2f2",
   "communities-button-by-keyboard": "GG4i2",
   "g-folds-and-opens-the-focused-nodes-group": "GG4i2",
   "box-fold-button-by-keyboard": "GG4i2",
@@ -91,7 +94,6 @@ export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "match-strictness-by-keyboard": "GG4i3",
   "hide-and-show-the-toolbar-by-keyboard": "later",
   "t-on-the-canvas-hides-and-shows-the-toolbar": "later",
-  "an-expansion-leaves-the-view-and-the-settled-nodes-where-they-were": "GG2f1",
 };
 
 interface ItemLike {

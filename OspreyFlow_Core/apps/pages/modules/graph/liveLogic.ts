@@ -7,7 +7,7 @@
 // refused handshake at all (`apps/pages/server/stream.ts`). So the close itself never says whether the session has ended. On any end the
 // module asks the page service once (`sessionStands`): only a session that has ended is told to sign in again; otherwise the live graph
 // could not be reached, and it tries once more, never in a loop.
-import { connectDeltaClient, createWorkingSet } from "@ospreyflow/glass-shared";
+import { capSentence, connectDeltaClient, createWorkingSet } from "@ospreyflow/glass-shared";
 import type { DeltaClient, LimitExceeded, SocketLike, WorkingSet } from "@ospreyflow/glass-shared";
 
 export type { SocketLike };
@@ -42,14 +42,12 @@ export interface LiveHandle {
   stop(): void;
 }
 
-const COUNT = new Intl.NumberFormat("en-GB");
 
-/** The cap's refusal in the canvas's words (`ViewOverCapDialog.tsx`'s `figure`), and that the graph is as it was. */
+/** The cap's refusal in the one sentence both front ends say (`capSentence`, GG2f1a), and that the graph is as it was. */
 export function tooLarge(wouldBe: LimitExceeded, words: LiveWords): { kind: "too-large"; says: string; options: string[] } {
-  const kind = wouldBe.cap_kind === "nodes" ? words.kinds.nodes : words.kinds.edges;
   return {
     kind: "too-large",
-    says: `Too many for the canvas: ${COUNT.format(wouldBe.would_be)} ${kind} against a limit of ${COUNT.format(wouldBe.cap)}. ${words.nothingChanged}`,
+    says: `${capSentence(wouldBe)} ${words.nothingChanged}`,
     options: wouldBe.options.map((option) => words.options[option]),
   };
 }

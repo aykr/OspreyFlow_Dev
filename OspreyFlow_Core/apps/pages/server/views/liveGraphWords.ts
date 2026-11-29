@@ -35,6 +35,8 @@ export const LIVE_WORDS = {
     "Each table is a grid: Tab reaches it once. The arrow keys move between cells; Home and End go to the ends of a row, and with Ctrl to the first and last cell; Page Down and Page Up turn the page; Enter selects a row on the graph too, and Space adds it to the selection or takes it out; Show puts the graph's focus on that item.",
   sortStrength: "Sort links by connection strength",
   sortRarity: "Sort links by rarity",
+  // GG2f1a: the expansion's one control drawn by the server (the menu and the prompts are the module's, `modules/graph/liveExpand.ts`).
+  showLinksAmong: "Show links among the view",
   unreadable: "This case could not be read just now. Nothing is shown. Try again in a few minutes.",
   toCase: "Back to this case",
   back: "Back to Home",

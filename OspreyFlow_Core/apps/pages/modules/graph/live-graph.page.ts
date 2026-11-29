@@ -18,6 +18,7 @@ import { attachGrid } from "../matrix/grid.js";
 import { mountGraph } from "./index.js";
 import type { GraphHandle } from "./index.js";
 import { LIVE_ACTION_WORDS, legendOf, linkSaid, linkStep, nodeSaid } from "./liveActions.js";
+import { attachExpansion } from "./liveExpandUi.js";
 import type { Legend } from "./liveActions.js";
 import { startLive } from "./liveLogic.js";
 import type { LiveWords, SocketLike } from "./liveLogic.js";
@@ -100,7 +101,20 @@ function start(): void {
     if (!handle) return;
     canvas.setAttribute("data-drawn-items", String(handle.graph.order));
     canvas.setAttribute("data-drawn-links", String(handle.graph.size));
+    // Where the first items drawn sit (GG2f1a: an expansion leaves them where they were), by place alone, never by id (rule 7).
+    const drawnGraph = handle.graph;
+    canvas.setAttribute("data-layout", drawnGraph.nodes().slice(0, 50).map((id) => `${Number(drawnGraph.getNodeAttribute(id, "x")).toFixed(1)},${Number(drawnGraph.getNodeAttribute(id, "y")).toFixed(1)}`).join(";"));
   };
+  // The expansion (GG2f1a): Enter, the item's menu, Show links among the view, and the prompts.
+  const expansion = attachExpansion({
+    caseId: data.case,
+    csrf,
+    canvas,
+    region,
+    graph: () => graph(),
+    focused: () => focused,
+    nameOf: (id) => labelOfId(id) ?? "",
+  });
   const typeOfEdge = (id: string): string | undefined => (graph()?.hasEdge(id) ? graph()?.getEdgeAttribute(id, "data").type : undefined);
   const applyLegend = (): void => {
     if (!handle) return;
@@ -301,13 +315,17 @@ function start(): void {
     applyLegend();
     counts();
     redraw();
+    expansion.changed();
   };
 
   // ------------------------------------------------------------------------------------------ the canvas's keys
   const wire = (h: GraphHandle): void => {
     if (!canvas) return;
     const camera = h.renderer.getCamera();
-    const showCamera = (): void => canvas.setAttribute("data-camera-ratio", camera.ratio.toFixed(3));
+    const showCamera = (): void => {
+      canvas.setAttribute("data-camera-ratio", camera.ratio.toFixed(3));
+      canvas.setAttribute("data-camera", `${camera.x.toFixed(3)},${camera.y.toFixed(3)},${camera.ratio.toFixed(3)}`);
+    };
     camera.on("updated", showCamera);
     showCamera();
     const ZOOM_STEP = 1.5;
@@ -340,7 +358,9 @@ function start(): void {
       const across = event.key === "ArrowRight" || event.key === "ArrowLeft";
       const back = event.key === "ArrowLeft" || event.key === "ArrowUp";
       const neighbours = (id: string): string[] => [...new Set(g.edges(id).map((e) => (g.source(e) === id ? g.target(e) : g.source(e))).filter((other) => other !== id))];
-      if ((event.key === "+" || event.key === "=") && !ctrl) zoomIn();
+      if (expansion.key(event)) {
+        // Enter or the backslash: the expansion's (GG2f1a).
+      } else if ((event.key === "+" || event.key === "=") && !ctrl) zoomIn();
       else if (event.key === "-" && !ctrl) zoomOut();
       else if ((event.key === "f" || event.key === "F") && !ctrl && !event.altKey) fit();
       else if ((event.key === "l" || event.key === "L") && !ctrl && focused !== null) {
