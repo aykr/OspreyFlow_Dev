@@ -25,6 +25,8 @@ import type { BatchWorld, Recorded as BatchRecorded } from "./batchConduit.js";
 import { expandFixture } from "./expandConduit.js";
 import { isMetricsPath, metricsFixture } from "./metricsConduit.js";
 import type { MetricsCall, MetricsOptions, Membership } from "./metricsConduit.js";
+import { isResolutionPath, resolutionFixture } from "./resolutionConduit.js";
+import type { ResolutionCall, ResolutionOptions } from "./resolutionConduit.js";
 import type { ExpandWorld, Level, Recorded } from "./expandConduit.js";
 import type { Case, View } from "./casesConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
@@ -103,18 +105,21 @@ export interface LiveServer {
   /** The metric routes' fixture (`metricsConduit.ts`, slice GG4i2): its calls, and what the case's working set holds now. */
   metricsCalls: MetricsCall[];
   metrics: { membership: Membership };
+  /** The resolution routes' fixture (`resolutionConduit.ts`, slice GG4i3): its calls, and the case's threshold now. */
+  resolutionCalls: ResolutionCall[];
+  resolution: { stored: number | null };
 }
 
 export async function withLive(
   assets: Assets,
   run: (server: LiveServer) => Promise<void>,
-  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; rightsByReader?: string[][]; world?: ExpandWorld; batch?: BatchWorld; metrics?: MetricsOptions } = {},
+  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; rightsByReader?: string[][]; levelsByReader?: Level[]; world?: ExpandWorld; batch?: BatchWorld; metrics?: MetricsOptions; resolution?: ResolutionOptions } = {},
 ): Promise<void> {
   const readers = options.readers ?? 1;
   const tokens = Array.from({ length: readers }, () => bearer());
   const cases: Case[] = [{ id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } }] as Case[];
   const http = await casesConduit({
-    readers: tokens.map((token, i) => ({ token, unit: UNIT, rights: options.rightsByReader?.[i] ?? options.rights ?? ["investigate"], levels: { [CASE]: options.level ?? ("viewer" as const) } })),
+    readers: tokens.map((token, i) => ({ token, unit: UNIT, rights: options.rightsByReader?.[i] ?? options.rights ?? ["investigate"], levels: { [CASE]: options.levelsByReader?.[i] ?? options.level ?? ("viewer" as const) } })),
     cases,
     views: options.views ?? [{ id: "k-quay", case_id: CASE, name: "Quay sketch", created_by: "acct-reader", created_at: "2026-11-10T09:30:00Z", shared: true, items: [] }],
   });
@@ -145,6 +150,9 @@ export async function withLive(
   });
   // The metric routes (GG4i2), only where a case asks for them: the other cases' calls go on as before.
   const metrics = options.metrics ? metricsFixture({ caseId: CASE, tokens, metrics: options.metrics }) : undefined;
+  // The resolution routes (GG4i3), only where a case asks for them; a change sends every open stream the real live push's marker, and
+  // each reader's snapshot is theirs at the case's threshold now, on the first frame and on a resync with no last sequence.
+  const resolution = options.resolution ? resolutionFixture({ caseId: CASE, tokens, resolution: options.resolution, push }) : undefined;
   const state: LiveServer = {
     base: "",
     streams: [],
@@ -163,6 +171,8 @@ export async function withLive(
     batchWorld,
     metricsCalls: metrics?.calls ?? [],
     metrics: metrics?.state ?? { membership: "main" },
+    resolutionCalls: resolution?.calls ?? [],
+    resolution: resolution?.state ?? { stored: null },
   };
   const front = createServer((req, res) => {
     // The batch and add-by-identifiers routes are the batch fixture's (GG2f2).
@@ -177,6 +187,13 @@ export async function withLive(
       const chunks: Buffer[] = [];
       req.on("data", (chunk: Buffer) => chunks.push(chunk));
       req.on("end", () => void metrics.handle(req, res, Buffer.concat(chunks).toString("utf8")));
+      return;
+    }
+    // The resolution routes are the resolution fixture's (GG4i3), when the case gave it a world.
+    if (resolution && isResolutionPath(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => void resolution.handle(req, res, Buffer.concat(chunks).toString("utf8")));
       return;
     }
     // The working-set routes are the expansion fixture's (GG2f1a); every other path is the cases fixture's.
@@ -212,6 +229,19 @@ export async function withLive(
         const text = data.toString("utf8");
         stream.sent.push(text);
         // The first frame of a connection asks to sync: the person's own snapshot answers it, as `WorkingSetService.sync` does.
+        if (resolution) {
+          // GG4i3: the reader's own snapshot at the case's threshold now, numbered as the stream stands, on the first frame and on a
+          // resync with no last sequence (`requestResync(null)`), as `sync` answers both.
+          let asked: unknown;
+          try {
+            asked = JSON.parse(text);
+          } catch {
+            asked = undefined;
+          }
+          const fresh = stream.sent.length === 1 || (typeof asked === "object" && asked !== null && (asked as Record<string, unknown>)["last_acknowledged_seq"] === null);
+          if (fresh) ws.send(JSON.stringify({ ...resolution.snapshotFor(tokens.indexOf(token)), seq }));
+          return;
+        }
         if (stream.sent.length === 1 && options.snapshotOnOpen !== false) ws.send(JSON.stringify(snapshots[tokens.indexOf(token)]));
       });
     });

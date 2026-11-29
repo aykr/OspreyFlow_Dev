@@ -13,6 +13,7 @@ import type { Assets } from "../helpServer.js";
 import { limitOf } from "../expandConduit.js";
 import type { ExpandWorld, Recorded } from "../expandConduit.js";
 import { READY, edgeOf, nodeOf, openLive, withLive } from "../liveGraphServer.js";
+import { RESOLUTION_WORLD } from "../resolutionConduit.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -652,6 +653,80 @@ test("LM5: Mark for suppression from the item's menu by End and Enter, the reaso
       registerCovered("CANVAS_ACTIONS", "menu-item-mark-for-suppression");
     },
     { snapshots: [LINE], level: "editor", rights: ["investigate", "edit_graph"], world: { around: {} } },
+  );
+});
+
+// Match strictness and its explanation by keys alone (slice GG4i3; scenario RS16): the form, the item's menu entry and the panel's close,
+// over the resolution fixture (`resolutionConduit.ts`), whose snapshot is the reader's own at the case's threshold, as `sync` sends it.
+const RESOLUTION_RIGHTS = RESOLUTION_WORLD.answers.rights["analyst"]?.rights ?? [];
+const resolutionOptions = { level: "editor" as const, rightsByReader: [RESOLUTION_RIGHTS], rights: RESOLUTION_RIGHTS, resolution: { readers: ["analyst"] } };
+
+test("RS16a: the strictness form by keys alone: Tab to the setting, an arrow to Strict, Tab to the button and Enter", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, resolutionCalls }) => {
+      await live(page, base);
+      const balanced = page.getByRole("radio", { name: "Balanced" });
+      await tabTo(page, balanced);
+      await page.keyboard.press("ArrowUp");
+      await expect(page.getByRole("radio", { name: "Strict" })).toBeChecked();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Change match strictness" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Match strictness is now Strict." })).toContainText("0 groups were shown as one, 1 was split, 3 items were affected.");
+      expect(resolutionCalls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([{ threshold: 0.99 }]);
+      registerCovered("CANVAS_ACTIONS", "match-strictness-by-keyboard");
+    },
+    resolutionOptions,
+  );
+});
+
+/** On the canvas, its first item (Dana Whitlock, in a group shown as one) focused, then the item's menu by `\` and its last entry by End. */
+async function explainByMenu(page: Page): Promise<void> {
+  await tabTo(page, canvasOf(page));
+  await expect(label(page)).toHaveText("Dana Whitlock");
+  await page.keyboard.press("\\");
+  await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: "Why are these shown as one?" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#live-explain")).toBeVisible();
+  await expect(page.locator("#live-explain-heading")).toBeFocused();
+  await expect(page.locator("#live-explain table.live-explain__pairs > tbody > tr")).toHaveCount(2);
+}
+
+test("RS16b: Why are these shown as one? from the item's menu by the backslash, End and Enter", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await explainByMenu(page);
+      registerCovered("CANVAS_ACTIONS", "menu-item-explain-cluster");
+    },
+    resolutionOptions,
+  );
+});
+
+test("RS16c: the explanation closed by Escape, and by Tab to its Close and Enter, the focus back on the canvas each time", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await explainByMenu(page);
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#live-explain")).toBeHidden();
+      await expect(canvasOf(page)).toBeFocused();
+      await page.keyboard.press("\\");
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#live-explain-heading")).toBeFocused();
+      await tabTo(page, page.locator("#live-explain").getByRole("button", { name: "Close" }));
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#live-explain")).toBeHidden();
+      await expect(canvasOf(page)).toBeFocused();
+      registerCovered("CANVAS_ACTIONS", "overlay-dismiss-cluster-explain");
+    },
+    resolutionOptions,
   );
 });
 
