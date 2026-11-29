@@ -95,3 +95,9 @@ export function datasetChoiceLabel(dataset: { id: string; name: string; owning_u
 // The GOV.UK frame (slice GF2): whether the service's own public host is on gov.uk, the one thing the crown is decided by.
 // `test/govuk/frame.test.ts` holds it to the package's own type.
 export function isGovUkHost(hostname: string): boolean;
+// The places (slice HM2): the shared table the React switcher reads, `packages/glass-shared/src/shell/places.ts`, for the GOV.UK
+// header's navigation and the context banner. `test/govuk/frame-places.test.ts` holds each to the package's own type.
+export type PlaceId = PlaceKey;
+export const PLACE_NAME: Record<PlaceId, string>;
+export const YOU_ARE_IN: Record<PlaceId, string>;
+export function placesFor(rights: ReadonlySet<string> | null): PlaceId[];

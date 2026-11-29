@@ -24,7 +24,7 @@ const READER = ["read_alert_queue", "read_reports", "read_report_feed", "read_da
 
 describe("what the Glass offers each role", () => {
   it("offers an analyst the investigation and no administration", () => {
-    // ADR-146 decision 2: Monitoring is a place of its own (`shell/places.ts`), not the rail's;
+    // ADR-146 decision 2: Monitoring is a place of its own (`packages/glass-shared/src/shell/places.ts`), not the rail's;
     // Connection strength, which is not alerts, stays in the Glass.
     expect(railEntries(new Set(ANALYST))).toEqual(["cases", "ownership", "history", "explore", "questions", "dashboards", "strength"]);
     expect(viewsFor(new Set(ANALYST))).toEqual(["graph", "map", "matrix", "reports"]);
@@ -93,7 +93,7 @@ describe("what the Reports place offers each role (ADR-113)", () => {
 // ADR-114 Amendment 5 point 9: Start — the places a person may go after signing in, with no case open.
 describe("Start", () => {
   it("offers each place the person's rights open, Admin only once an administration right is known", () => {
-    // ADR-145 N6, from `shell/places.json` (the table `test_place_routes.py` checks the routes against).
+    // ADR-145 N6, from `packages/glass-shared/src/shell/places.json` (the table `test_place_routes.py` checks the routes against).
     expect(startPlaces(new Set(ANALYST.filter((r) => r !== "add_ingest_files")))).toEqual(["glass"]);
     expect(startPlaces(new Set(ENGINEER))).toEqual(["glass", "ingest"]);
     expect(startPlaces(new Set([...ENGINEER, "operate_schedules"]))).toEqual(["glass", "ingest", "admin"]);

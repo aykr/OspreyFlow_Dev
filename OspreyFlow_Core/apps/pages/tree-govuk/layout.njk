@@ -6,7 +6,9 @@
     with `frame.identity` (the deployment's switch on, and a build that holds the identity's files) the logotype is
     `identity-header.njk`; with `frame.crown` as well (the service's own public origin on gov.uk) the crown is in it, the GOV.UK typeface's
     stylesheet is linked and the footer is `identity-footer.njk`, with Crown copyright and the licence line. Both templates are in a
-    switch-on build alone (`apps/pages/scripts/identity.mjs`). The stylesheet is `packages/design`'s, built, as the Default tree's is. -#}
+    switch-on build alone (`apps/pages/scripts/identity.mjs`). The stylesheet is `packages/design`'s, built, as the Default tree's is.
+    The places and the context banner (ADR-145 decisions 1 to 3, slice HM2) are what `server/places.ts` hands a page's own
+    render (as `framePlaces`) after the page has decided, and never the 404 page or a refusal. -#}
 <!doctype html>
 <html lang="en-GB" data-tree="govuk">
 <head>
@@ -23,13 +25,19 @@
 {% if frame.identity %}{% include "identity-header.njk" %}{% if frame.identityServiceName %}<span class="app-header__service">{{ frame.identityServiceName }}</span>
 {% endif %}{% else %}<span class="brand-mark__name">{{ frame.name }}</span>
 {% if frame.serviceName %}<span class="app-header__service">{{ frame.serviceName }}</span>
-{% endif %}{% endif %}{% if csrfToken %}<div class="app-header__account"><form method="post" action="/session/sign-out">
+{% endif %}{% endif %}{% if framePlaces and framePlaces.links.length %}<nav class="govuk-places" aria-label="Places"><ul class="govuk-places__list">
+{% for place in framePlaces.links %}<li><a class="govuk-places__item" href="{{ place.href }}"{% if place.current %} aria-current="page"{% endif %}>{{ place.name }}</a></li>
+{% endfor %}</ul></nav>
+{% endif %}{% if csrfToken %}<div class="app-header__account"><form method="post" action="/session/sign-out">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <button type="submit" class="btn">Sign out</button>
 </form></div>
 {% endif %}</header>
 {% if frame.bannerWords %}<div class="phase-banner" role="region" aria-label="Service phase">
 <p>{% if frame.phaseTag %}<strong class="phase-banner__tag">{{ frame.phaseTag }}</strong> {% endif %}<span>{{ frame.bannerWords }}</span></p>
+</div>
+{% endif %}{% if framePlaces and framePlaces.banner %}<div class="govuk-notification-banner context-banner--govuk" role="region" aria-label="Where you are">
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ framePlaces.banner }}</p></div>
 </div>
 {% endif %}<main id="main" tabindex="-1">
 {% block content %}{% endblock %}

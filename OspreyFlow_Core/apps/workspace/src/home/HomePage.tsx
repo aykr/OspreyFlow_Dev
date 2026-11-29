@@ -21,7 +21,7 @@ import {
 } from "@ospreyflow/glass-shared";
 import { MeshMark } from "../shell/BrandMark";
 import { ClassificationStrip } from "../shell/ClassificationStrip";
-import { PLACE_KEY, PLACE_NAME } from "../shell/places";
+import { PLACE_KEY, PLACE_NAME } from "@ospreyflow/glass-shared";
 import { startPlaces } from "../rights/visibility";
 import type { StartPlace } from "../rights/visibility";
 import { TIPS, TipPicture } from "./tips";
@@ -67,7 +67,7 @@ export interface HomePageProps {
   apiBaseUrl?: string;
 }
 
-// The cards' names and keys are the places' table's (`shell/places.json`); what each holds is Home's.
+// The cards' names and keys are the places' table's (`packages/glass-shared/src/shell/places.json`); what each holds is Home's.
 const WORDS: Record<StartPlace, { who: string; what: string }> = {
   glass: { who: "For analysts",
            what: "Work a case on the graph, map and timeline. Record assessments with their evidence, and build trends and report packs." },

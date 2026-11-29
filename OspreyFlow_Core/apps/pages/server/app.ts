@@ -47,6 +47,7 @@ import { SIGNED_OUT_WORDS, isV1Path, rawPathOf, refuseJson } from "./v1.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import type { FrameSettings } from "./config.js";
 import { IDENTITY_PREFIX, frameView, govukIdentityFiles } from "./frame.js";
+import { placesInFrame, servedRoutes } from "./places.js";
 
 export interface AppDeps {
   store: SessionStore;
@@ -431,6 +432,11 @@ export function createApp(deps: AppDeps): Express {
     res.locals["csrfToken"] = req.session?.auth?.csrfToken;
     next();
   });
+  // The places in the GOV.UK header and the context banner (slice HM2): read inside a page's own render, after it has decided, and
+  // never for the 404 page or any refusal. The Default tree reads and draws none.
+  if (tree === "govuk") {
+    app.use(placesInFrame({ forward: deps.forward, served: servedRoutes(deps.treeDir ?? treeFolder(tree)), log: deps.log ?? ((): void => undefined) }));
+  }
   app.use(csrfProtection({ uploadPaths: deps.pages ? uploadPathsOf(deps.pages.filter((page) => servedBy(page, tree))) : new Set<string>() }));
 
   app.get("/", (req, res) => {

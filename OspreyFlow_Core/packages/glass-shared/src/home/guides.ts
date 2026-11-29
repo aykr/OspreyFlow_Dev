@@ -12,7 +12,7 @@
 // (`ospreyflow-user-guide.pdf`), since a tab sent to a blob would only download it under a random one.
 import type { PLACE_WORDS } from "../help/roles";
 
-/** The four places: the keys of `PLACE_WORDS`, the same union as the workspace's `PlaceId` (`shell/places.ts`), which
+/** The four places: the keys of `PLACE_WORDS`, the same union as the workspace's `PlaceId` (`packages/glass-shared/src/shell/places.ts`), which
  * the package may not import. */
 type PlaceId = keyof typeof PLACE_WORDS;
 
