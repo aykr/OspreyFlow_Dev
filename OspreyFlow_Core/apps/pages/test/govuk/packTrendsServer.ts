@@ -103,7 +103,7 @@ export async function withOrderTrends(assets: Assets, run: (base: string) => Pro
 /** The pages service for the GOV.UK tree over the pack routes' goldens, signed in as one golden reader (the Packs page's cases, slice
  * GR5a1, share it). A request no golden answers fails the case. */
 export async function withPackGoldens(assets: Assets, reader: string, run: (base: string) => Promise<void>): Promise<void> {
-  const readers = ["official-editor", "secret-editor", "official-viewer", "reports-reader", "outsider"] as const;
+  const readers = ["official-editor", "secret-editor", "official-viewer", "reports-reader", "outsider", "no-right"] as const;
   const conduit = await goldenConduit("pack-routes", Object.fromEntries(readers.map((r) => [r, bearer()])));
   const token = conduit.tokens[reader] as string;
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };

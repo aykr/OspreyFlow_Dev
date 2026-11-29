@@ -47,7 +47,7 @@ const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8"
 
 const CASE = "case-estuary";
 const ROUTE = "pack-routes";
-const READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "reports-reader", "outsider"];
+const READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "reports-reader", "outsider", "no-right"];
 const packPage = (pack: string): string => `/packs?case=${CASE}&pack=${pack}`;
 const packPath = (pack: string): string => `/v1/investigations/${CASE}/packs/${pack}`;
 const REASON = "Superseded by the quarterly pack.";
@@ -215,7 +215,7 @@ describe("a pack published, withdrawn and its history (the govuk tree)", () => {
   });
 
   it("PK55: access control, the history: a reader without the right, or with no level, gets the unknown path's page", async () => {
-    for (const reader of ["reports-reader", "outsider"] as GoldenReader[]) {
+    for (const reader of ["reports-reader", "outsider", "no-right"] as GoldenReader[]) {
       const v = await visit(reader);
       const res = await v.get(`${packPage("pack-history")}&history=1`);
       expect(res.status).toBe(404);

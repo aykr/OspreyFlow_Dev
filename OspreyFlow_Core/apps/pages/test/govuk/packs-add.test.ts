@@ -45,7 +45,7 @@ const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8"
 
 const CASE = "case-estuary";
 const ROUTE = "pack-routes";
-const READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "reports-reader", "outsider"];
+const READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "reports-reader", "outsider", "no-right"];
 const packPage = (pack: string, caseId = CASE): string => `/packs?case=${caseId}&pack=${pack}`;
 const step = (pack: string, kind: string, caseId = CASE): string => `${packPage(pack, caseId)}&add=${kind}`;
 const itemsPath = (pack: string): string => `/v1/investigations/${CASE}/packs/${pack}/items`;

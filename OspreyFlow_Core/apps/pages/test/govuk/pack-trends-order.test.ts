@@ -55,7 +55,7 @@ const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8"
 
 const CASE = "case-estuary";
 const ROUTE = "pack-routes";
-const READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "reports-reader", "outsider"];
+const READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "reports-reader", "outsider", "no-right"];
 const PACK = { order: "pack-order", withheld: "pack-withheld", changed: "pack-changed", race: "pack-race", viewer: "pack-viewer", published: "pack-published", missing: "pack-that-is-not-there" } as const;
 const page = (pack: string): string => `/packs/trends?case=${CASE}&pack=${pack}`;
 const readPath = (pack: string): string => `/v1/investigations/${CASE}/packs/${pack}`;

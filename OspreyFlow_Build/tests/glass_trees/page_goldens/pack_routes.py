@@ -71,6 +71,12 @@ holds nothing (422); `versions` holds two versions, the first withdrawn by someo
 withdraws the second with a reason, reads, withdraws it again (the route's 404) and reads; `history` holds two earlier snapshots, one
 only a SECRET reader may see, read by both editors, by a reader of reports alone (refused for the right) and by the outsider (no level);
 `publish-viewer` is a Viewer refused the publish and the withdrawal (403).
+
+**Published packs** (slice GR6a1), read with the right to read reports: `published-list` is the case's two published packs (one
+published by someone the directory does not name), read by a reader of reports, by an analyst, by a reader without the right and by the
+outsider; `published-empty` is a case with none; `published-read` is a published version of four kinds of item with a note only a
+SECRET reader may see in the middle, read by the reader of reports, the SECRET editor, a reader without the right, the outsider, under
+a case the reader holds no level on, and a pack never published.
 """
 
 from __future__ import annotations
@@ -123,6 +129,10 @@ PACKS = {
     "versions": "pack-versions",
     "history": "pack-history",
     "publish-viewer": "pack-publish-viewer",
+    "pub-a": "pack-pub-a",
+    "pub-b": "pack-pub-b",
+    "published-read": "pack-pub-read",
+    "never-published": "pack-never-published",
 }
 #: The worlds of GR5b.
 PUBLISH_WORLDS = ("publish", "publish-withheld", "publish-empty", "versions", "history", "publish-viewer")
@@ -160,6 +170,8 @@ READERS: dict[str, Reader] = {
     "reports-reader": _reader("reports-reader", "OFFICIAL", "viewer", roles=("reports_viewer",)),
     # Holds the right and no level on the case.
     "outsider": _reader("outsider", "OFFICIAL", None),
+    # A Viewer of the case whose role holds neither the right to record assessments nor to read reports (GR6a1).
+    "no-right": _reader("no-right", "SECRET", "viewer", roles=("viewer",)),
 }
 
 
@@ -315,6 +327,21 @@ def _publish_goldens() -> list[Golden]:
     ]  # fmt: skip
 
 
+def _published_goldens() -> list[Golden]:
+    """Published packs (GR6a1)."""
+    listing = Ask(path=f"/v1/investigations/{CASE}/published")
+    reading = Ask(path=_pack_path("published-read", "published"))
+    return [
+        *(Golden("published-list", r, [listing]) for r in ("reports-reader", "official-editor", "no-right", "outsider")),
+        Golden("published-empty", "reports-reader", [Ask(path=f"/v1/investigations/{QUIET_CASE}/published")]),
+        *(Golden("published-read", r, [reading]) for r in ("reports-reader", "secret-editor", "no-right", "outsider")),
+        Golden("published-read", "official-editor", [
+            Ask(path=f"/v1/investigations/{OTHER_CASE}/packs/{PACKS['published-read']}/published"),
+            Ask(path=_pack_path("never-published", "published")),
+        ]),
+    ]  # fmt: skip
+
+
 def _page_goldens() -> list[Golden]:
     """The Packs page's worlds (GR5a1), adding an item (GR5a2), the items moved, refreshed and removed (GR5a3), and publishing (GR5b)."""
     kinds = Ask(path=_pack_path("kinds"))
@@ -339,6 +366,7 @@ def _page_goldens() -> list[Golden]:
         *_add_goldens(),
         *_item_goldens(),
         *_publish_goldens(),
+        *_published_goldens(),
     ]  # fmt: skip
 
 
@@ -658,6 +686,15 @@ class MemoryPacks:
         pack.items = [by_id[i] for i in order]
         pack.updated_at = datetime.now(UTC)
 
+    async def published_for_case(self, case_id: str) -> list[tuple[Any, Any]]:
+        """Each pack's newest version not withdrawn, the packs in the order they were made."""
+        out = []
+        for pack in sorted(self.packs.values(), key=lambda p: p.created_at):
+            live = [v for v in pack.versions if v.withdrawn_at is None]
+            if live and self.cases.get(pack.id, CASE) == case_id:
+                out.append((await self.get(case_id, pack.id), live[-1]))
+        return out
+
     async def readable_version(self, pack_id: str, reader: Principal, scheme: Any) -> Any:
         pack = self.packs[pack_id]
         live = [v for v in pack.versions if v.withdrawn_at is None]
@@ -692,6 +729,26 @@ def _world(world: str) -> MemoryPacks:
         packs[PACKS[world]] = Pack(PACKS[world], "Quayside review", _five(world))
     if world in PUBLISH_WORLDS:
         packs[PACKS[world]] = _publish_world(world)
+    if world == "published-list":
+        a = Pack(PACKS["pub-a"], "Estuary movements", [], created_at=datetime(2026, 11, 1, 9, 0, tzinfo=UTC))
+        a.versions = [_version(a.id, 1, [], day=3, withdrawn=True), _version(a.id, 2, [], day=10)]
+        b = Pack(PACKS["pub-b"], "Quayside review", [], created_at=datetime(2026, 11, 2, 9, 0, tzinfo=UTC))
+        b.versions = [_version(b.id, 1, [], day=12).model_copy(update={"published_by": UNNAMED})]
+        unpublished = Pack(PACKS["never-published"], "A draft", [], created_at=datetime(2026, 11, 4, 9, 0, tzinfo=UTC))
+        packs.update({a.id: a, b.id: b, unpublished.id: unpublished})
+    if world == "published-read":
+        p = "item-published-read-"
+        items = [
+            _note(f"{p}note", "Seen from the quay on the Tuesday.", minute=1),
+            _alert_item(f"{p}alert", minute=2),
+            _note(f"{p}secret-note", "A note only a SECRET reader may see.", "SECRET", minute=3),
+            _trend(f"{p}trend", "Harbour meetings", [("2026-10-05", 3)], minute=4),
+            _entity_item(f"{p}entity", "n-ferry-company", "The ferry company the payments came from.", minute=5),
+        ]
+        read = Pack(PACKS["published-read"], "Quayside review", list(items))
+        read.versions = [_version(read.id, 3, items, day=20)]
+        packs[read.id] = read
+        packs[PACKS["never-published"]] = Pack(PACKS["never-published"], "A draft", [])
     if world == "gone":
         # The ids the official editor posts by hand are another pack's: that pack is in the case, and the ids are not in this one.
         packs[PACKS["items"]] = Pack(PACKS["items"], "Estuary movements", _five("items"))

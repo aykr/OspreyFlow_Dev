@@ -56,7 +56,7 @@ const CASE = "case-estuary";
 const QUIET = "case-quiet";
 const OTHER = "case-moorland";
 const ROUTE = "pack-routes";
-const READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "reports-reader", "outsider"];
+const READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "reports-reader", "outsider", "no-right"];
 const list = (caseId = CASE): string => `/packs?case=${caseId}`;
 const packPage = (pack: string, caseId = CASE): string => `/packs?case=${caseId}&pack=${pack}`;
 const listPath = (caseId = CASE): string => `/v1/investigations/${caseId}/packs`;
