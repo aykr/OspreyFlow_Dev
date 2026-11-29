@@ -36,6 +36,24 @@ export const ALERT_QUEUE_WORDS = {
   /** A refusal of any kind is the words of a path nothing serves (rule 7: nothing says what was refused, or why). */
   notFound: { title: "Page not found", message: "That page could not be found." },
   unavailable: { title: "The alert queue is not available", message: "The alert queue cannot reach the service just now. Nothing has changed. Try again in a few minutes." },
+  /** RM1f: the queue's five filters, in React's words and values (`AlertQueue.tsx`), each the queue route's own parameter. */
+  filters: {
+    title: "Filter the queue",
+    show: { label: "Whose alerts", options: [["all", "All, suppressed included"], ["mine", "Mine"], ["team", "My teams'"], ["unassigned", "Unassigned"]] },
+    older: { label: "Older than, in days", hint: "A whole number from 1 to 3,650. Leave it empty for any age." },
+    status: { label: "Show which alerts", options: [["active", "Open, claimed and closing"], ["closed", "Closed"], ["all", "All"]] },
+    kind: {
+      label: "Kind of alert",
+      options: [["all", "Every kind"], ["typology", "Rules"], ["hotlist", "Hotlists"], ["monitor", "Watched patterns"], ["analyst", "Raised by an analyst"], ["drawn_watch", "Drawn items"]],
+    },
+    severity: { label: "Severity", options: [["all", "Any"], ["high", "High"], ["medium", "Medium"], ["low", "Low"]] },
+    button: "Filter",
+    none: "No alerts here.",
+    errorTitle: "There is a problem",
+    olderWrong: "Older than, in days, is a whole number from 1 to 3,650",
+  },
+  /** The caption by which alerts are shown (`status`). */
+  captions: { active: "Open, claimed and closing alerts in", closed: "Closed alerts in", all: "All alerts in" } as Record<string, string>,
   kinds: {
     hotlist: "Hotlist",
     monitor: "Watched pattern",
@@ -197,4 +215,70 @@ export function alertHref(id: string): string {
 /** A link to a case's queue: the case's id as one encoded piece. */
 export function caseLinks(cases: { id: string; name: string }[]): CaseLink[] {
   return cases.map((item) => ({ name: item.name, href: `${QUEUE_PATH}?case=${encodeURIComponent(item.id)}` }));
+}
+
+// ------------------------------------------------------------------------------------------------ the queue's filters (slice RM1f)
+
+/** One select of the filter form: its field name (the route's own parameter), its label, and its options with the chosen one marked. */
+export interface FilterSelect {
+  name: string;
+  label: string;
+  options: { value: string; label: string; selected: boolean }[];
+}
+
+/** The filters read from the address: what each field shows, what is sent to the route (none for a default), and the typed error. */
+export interface Filters {
+  selects: FilterSelect[];
+  olderThan: string;
+  status: string;
+  /** The parameters the route is asked with, each the value the address held when it is one the route takes and is not its default. */
+  sent: Record<string, string>;
+  filtered: boolean;
+  /** A day count typed in the form out of range: the error summary, and no read (Q1 (a)). */
+  wrong: boolean;
+}
+
+const one = (value: unknown): string => (typeof value === "string" ? value : "");
+/** A value the field offers, else its default: an unknown value in the address is the default, never sent. */
+function chosen(value: unknown, options: readonly (readonly [string, string])[]): string {
+  const asked = one(value);
+  for (const [option] of options) if (option === asked) return option;
+  return (options[0] as readonly [string, string])[0];
+}
+const DAYS = /^[0-9]{1,4}$/;
+
+export function readFilters(query: Record<string, unknown>): Filters {
+  const words = ALERT_QUEUE_WORDS.filters;
+  const fields = [
+    ["show", words.show],
+    ["status", words.status],
+    ["kind", words.kind],
+    ["severity", words.severity],
+  ] as const;
+  const sent: Record<string, string> = {};
+  const values: Record<string, string> = {};
+  for (const [name, field] of fields) {
+    const value = chosen(query[name], field.options);
+    values[name] = value;
+    if (value !== (field.options[0] as readonly [string, string])[0]) sent[name] = value;
+  }
+  const typed = one(query["older_than_days"]).trim();
+  const days = DAYS.test(typed) ? Number(typed) : 0;
+  const inRange = days >= 1 && days <= 3650;
+  const olderThan = inRange ? String(days) : "";
+  if (inRange) sent["older_than_days"] = olderThan;
+  const selects = fields.map(([name, field]) => ({
+    name,
+    label: field.label,
+    options: field.options.map(([value, label]) => ({ value, label, selected: value === values[name] })),
+  }));
+  // The day count sits second, as in React; the selects keep React's order around it in the template.
+  return {
+    selects,
+    olderThan,
+    status: values["status"] as string,
+    sent,
+    filtered: Object.keys(sent).length > 0,
+    wrong: one(query["from"]) === "form" && typed !== "" && !inRange,
+  };
 }

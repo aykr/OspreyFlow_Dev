@@ -163,11 +163,11 @@ describe("the alert queue's filters on the GOV.UK tree", () => {
     const secret = await as("filter-secret");
     const theirs = await secret.get(`${PAGE}&status=closed`);
     expect(drawn(theirs.text)).toEqual(summariesOf("filter-secret", "status=closed"));
-    expect(drawn(theirs.text)).toContain("Money went round through n-restricted");
+    expect(drawn(theirs.text)).toContain("Money went round through Restricted Holdings");
     const official = await as("filter-official");
     const mine = await official.get(`${PAGE}&status=closed`);
     expect(drawn(mine.text)).toEqual(summariesOf("filter-official", "status=closed"));
-    expect(mine.text).not.toContain("n-restricted");
+    expect(mine.text).not.toContain("Restricted Holdings");
     expect(words(mine.text)).not.toMatch(/\b\d+\s+(?:alerts?|results?|rows?)\b/);
     // Each reader's page is their own read, as themselves: never another reader's answer.
     expect(reads(official)).toEqual([{ status: "closed" }]);

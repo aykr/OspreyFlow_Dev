@@ -4,7 +4,32 @@
     here, and no field of an alert beyond the five the view model carries. The only form is the layout's sign-out. -#}
 {% extends "layout.njk" %}
 {% block content %}
-<h1>{{ words.title }}</h1>
+{% if q.filters and q.filters.errors.length > 0 %}<div class="govuk-error-summary" role="alert" tabindex="-1">
+<h2 class="govuk-error-summary__title">{{ words.filters.errorTitle }}</h2>
+<ul class="govuk-error-summary__list">{% for e in q.filters.errors %}<li><a href="#filter-older_than_days">{{ e }}</a></li>{% endfor %}</ul>
+</div>
+{% endif %}<h1>{{ words.title }}</h1>
+{% if q.filters %}<form method="get" action="/alert-queue" novalidate>
+<input type="hidden" name="case" value="{{ q.filters.caseId }}">
+<input type="hidden" name="from" value="form">
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.filters.title }}</legend>
+{% set lead = q.filters.selects[0] %}<div class="govuk-form-group">
+<label class="govuk-label" for="filter-{{ lead.name }}">{{ lead.label }}</label>
+<select class="govuk-select" id="filter-{{ lead.name }}" name="{{ lead.name }}">{% for o in lead.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select>
+</div>
+<div class="govuk-form-group">
+<label class="govuk-label" for="filter-older_than_days">{{ words.filters.older.label }}</label>
+<div class="govuk-hint" id="filter-older_than_days-hint">{{ words.filters.older.hint }}</div>
+<input class="govuk-input govuk-input--width-4" id="filter-older_than_days" name="older_than_days" type="text" inputmode="numeric" aria-describedby="filter-older_than_days-hint" value="{{ q.filters.olderThan }}">
+</div>
+{% for s in q.filters.selects %}{% if not loop.first %}<div class="govuk-form-group">
+<label class="govuk-label" for="filter-{{ s.name }}">{{ s.label }}</label>
+<select class="govuk-select" id="filter-{{ s.name }}" name="{{ s.name }}">{% for o in s.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select>
+</div>
+{% endif %}{% endfor %}</fieldset>
+<button type="submit" class="govuk-button">{{ words.filters.button }}</button>
+</form>
+{% endif %}
 {% if q.kind == "table" %}
 <p>{{ words.queueLede }}</p>
 <table class="table">
@@ -23,10 +48,10 @@
 <ul>
 {% for item in q.cases %}<li><a href="{{ item.href }}">{{ item.name }}</a></li>
 {% endfor %}</ul>
-{% else %}
+{% elif q.kind != "wrong" %}
 <p>{{ q.message }}</p>
 {% endif %}
-{% if q.kind == "table" or q.kind == "empty" or q.kind == "unreadable" %}
+{% if q.kind == "table" or q.kind == "empty" or q.kind == "unreadable" or q.kind == "wrong" %}
 <p><a href="/alert-queue">{{ words.allCases }}</a></p>
 {% endif %}
 <p><a href="/">{{ words.back }}</a></p>
