@@ -35,6 +35,9 @@ const FIND = (from: string, to: string, extra: Record<string, string> = {}): Rec
 const PATHS = (caseId: string, body: Record<string, unknown>): string => `POST /v1/investigations/${caseId}/paths ${JSON.stringify(body)}`;
 const SUGGEST = (caseId: string, query: string): string => `POST /v1/investigations/${caseId}/suggest ${JSON.stringify({ query, limit: 10, mode: "contains", ignore_case: true })}`;
 
+/** The routes section's own sentences, without the page's ways back after it. */
+const saidOf = (html: string): string[] => paragraphsOf(sectionOf(html, "routes")).filter((p) => p !== PATHS_WORDS.toCase && p !== PATHS_WORDS.back);
+
 /** The routes table's rows, and each route's steps under it (EX23). */
 function routesOf(html: string): { rows: string[][]; steps: { heading: string; steps: string[] }[] } {
   const block = sectionOf(html, "routes");
@@ -76,8 +79,8 @@ describe("the pathfinder page on the GOV.UK tree (scenario EX)", () => {
     expect(matched.status).toBe(200);
     expect(calls(w.conduit)).toEqual([SUGGEST(ROUTE_CASE, "halloran"), SUGGEST(ROUTE_CASE, "clearwater")]);
     // The figures typed are kept in the form, and the matches are radios.
-    expect(mainOf(matched.text)).toContain('name="links" value="6"');
-    expect(mainOf(matched.text)).toContain('name="routes" value="3"');
+    expect(mainOf(matched.text)).toMatch(/name="links"[^>]*value="6"/);
+    expect(mainOf(matched.text)).toMatch(/name="routes"[^>]*value="3"/);
     expect(mainOf(matched.text)).toMatch(/<input\b[^>]*type="radio"[^>]*name="from"[^>]*value="r-halloran"/);
     w.conduit.calls.splice(0);
     const found = await getAs(w, q(ROUTE_CASE, { from_name: "halloran", to_name: "clearwater", links: "6", routes: "3", ...FIND("r-halloran", "r-clearwater") }));
@@ -97,7 +100,7 @@ describe("the pathfinder page on the GOV.UK tree (scenario EX)", () => {
     const w = await world();
     const res = await getAs(w, q(ROUTE_CASE, FIND("r-halloran", "r-lonely", { links: "4" })));
     expect(res.status).toBe(200);
-    expect(paragraphsOf(sectionOf(res.text, "routes"))).toEqual(["No route of at most 4 links between them."]);
+    expect(saidOf(res.text)).toEqual(["No route of at most 4 links between them."]);
     expect(sectionOf(res.text, "routes")).not.toMatch(/<(table|ol)\b/);
   });
 
@@ -150,7 +153,7 @@ describe("the pathfinder page on the GOV.UK tree (scenario EX)", () => {
     const missing = await getAs(w, q("c-hop", FIND("h-ada", "h-nothing")));
     expect(hidden.status).toBe(missing.status);
     expect(mainOf(hidden.text).replace(/h-yard/g, "X")).toBe(mainOf(missing.text).replace(/h-nothing/g, "X"));
-    expect(paragraphsOf(sectionOf(hidden.text, "routes"))).toEqual(["No route of at most 6 links between them."]);
+    expect(saidOf(hidden.text)).toEqual(["No route of at most 6 links between them."]);
   });
 
   it("EX29: no level, another unit, no such case: the very page of a path nothing serves, after one call; a bad query asks nothing", async () => {

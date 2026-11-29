@@ -35,6 +35,7 @@
 {% endif %}</div>
 {% endfor %}{% if view.further %}<p><a href="{{ view.further.href }}">{{ view.further.text }}</a></p>
 {% endif %}{% endif %}
+<p><a href="{{ view.pathsHref }}">{{ words.toPaths }}</a></p>
 <p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "ended" %}

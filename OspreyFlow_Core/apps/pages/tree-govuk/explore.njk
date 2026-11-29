@@ -74,6 +74,7 @@
 <p>{{ view.news.marked.said }}</p>
 {% if view.news.marked.rows.length %}<ol>{% for row in view.news.marked.rows %}<li>{{ row }}</li>{% endfor %}</ol>
 {% endif %}
+<p><a href="{{ view.pathsHref }}">{{ words.toPaths }}</a></p>
 <p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "ended" %}

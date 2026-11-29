@@ -38,7 +38,7 @@ export const CENSUS = {
   ConfirmedNode: { drawn: ["node", "confirmed_at"], left: ["confirmed_by"] },
   MarkedNode: { drawn: ["node", "marked_at", "reason"], left: ["marked_by"] },
   Connections: { drawn: ["degree", "paths", "more", "searched_to"], left: [] },
-  Path: { drawn: ["nodes", "edges"], left: ["length"] },
+  Path: { drawn: ["nodes", "edges", "length"], left: [] },
   SuggestResponse: { drawn: ["nodes", "more"], left: ["source", "limited", "limited_why"] },
 } as const;
 
@@ -129,6 +129,8 @@ export const EXPLORE_WORDS = {
   confirmedRow: (label: string, type: string, at: string): string => `${label} · ${type} · confirmed on ${whenWords(at)}`,
   markedRow: (label: string, type: string, at: string, reason: string): string => `${label} · ${type} · marked for suppression on ${whenWords(at)} · “${reason}” · hides nothing yet`,
   unnamed: (type: string): string => `${/^[AEIOU]/i.test(type) ? "An" : "A"} ${type} with no name`,
+  /** GG4g2: the pathfinder's page, linked from each of these pages. */
+  toPaths: "Find paths",
   unreadable: `The case's figures could not be read just now. ${UNREADABLE_TAIL}`,
   toCase: "Back to the case",
   back: "Back to Home",
@@ -159,6 +161,7 @@ export const CONNECTIONS_WORDS = {
   noneUpTo: (reach: number): string => `No route was found up to ${plural(reach, "degree", "degrees")}.`,
   widen: (degree: number): string => `Show routes at ${plural(degree, "degree", "degrees")}`,
   lookFurther: (degree: number): string => `Look for routes at ${plural(degree, "degree", "degrees")}`,
+  toPaths: "Find paths",
   unreadable: `The connections could not be read just now. ${UNREADABLE_TAIL}`,
   toCase: "Back to the case",
   back: "Back to Home",
@@ -353,6 +356,8 @@ export interface ExploreState {
 }
 
 export const caseHref = (caseId: string): string => `/cases?case=${encodeURIComponent(caseId)}`;
+/** The pathfinder's page of the case (slice GG4g2). */
+export const pathsPageHref = (caseId: string): string => `/cases/paths?case=${encodeURIComponent(caseId)}`;
 export const exploreHref = (state: { caseId: string; type: string | null; more?: Block | null; offset?: number }, anchor: string): string => {
   const params = new URLSearchParams({ case: state.caseId });
   if (state.type !== null) params.set("type", state.type);
@@ -397,6 +402,7 @@ export function rankingView(read: Ranking<string>, state: ExploreState, block: B
 export interface ExploreView {
   kind: "explore";
   caseHref: string;
+  pathsHref: string;
   holds: { entities: { name: string; count: string }[]; links: { name: string; count: string }[]; counted: string | null };
   top: RankingView;
   types: { name: string; text: string; href: string | null }[];
@@ -414,6 +420,7 @@ export function exploreView(
   return {
     kind: "explore",
     caseHref: caseHref(state.caseId),
+    pathsHref: pathsPageHref(state.caseId),
     holds: {
       entities: read.holds.entities.map(([name, n]) => ({ name, count: formatNumber(n) })),
       links: read.holds.links.map(([name, n]) => ({ name: linkTypeName(name, []), count: formatNumber(n) })),
@@ -460,6 +467,8 @@ export function foundOf(body: unknown, source: string, target: string, asked: nu
   if (asked !== null && degree !== asked) return undefined;
   const routes = listOf(body["paths"], (item) => {
     if (!isObject(item) || !has(item, "Path") || !isCount(item["length"])) return undefined;
+    // A route's `length` is its own count of links (`GraphPath`), which the pathfinder page draws (GG4g2).
+    if (Array.isArray(item["edges"]) && item["length"] !== item["edges"].length) return undefined;
     const nodes = listOf(item["nodes"], nodeOf);
     const edges = listOf(item["edges"], edgeOf);
     if (!nodes || !edges || nodes.length !== edges.length + 1 || edges.length !== degree) return undefined;

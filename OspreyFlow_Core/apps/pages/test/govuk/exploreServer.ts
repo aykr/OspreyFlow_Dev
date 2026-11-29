@@ -37,11 +37,12 @@ export const EXPLORE_TAB_ORDER = [
   "a: Supplier · 1",
   "a: Show the next 10 busiest links",
   "a: Show the next 2 busiest days",
+  "a: Find paths",
   "a: Back to the case",
   "a: Back to Home",
 ];
 /** Find connections' first step: the two names and Find matches, then the ways back. */
-export const CONNECTIONS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "input: From", "input: To", "button: Find matches", "a: Back to the case", "a: Back to Home"];
+export const CONNECTIONS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "input: From", "input: To", "button: Find matches", "a: Find paths", "a: Back to the case", "a: Back to Home"];
 
 export async function withExplore(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();

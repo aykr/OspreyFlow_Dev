@@ -1,0 +1,60 @@
+{#- The pathfinder (slice GG4g2; scenario EX23 to EX32; FUNCTIONS row `pathfinder`; ADR-033; B21), read-only, drawn on the server and
+    complete without a script. The title is the one heading of the first level; then any problem in the error summary; then one GET form
+    of this page's own path: a name for From and for To, how many links at most and how many routes, and Find matches; once matched, each
+    end's matches as radios in a fieldset with its legend, and Find paths; then the routes: what was asked and how many were found, a table
+    of one row a route (shortest first, as the route sent them), and under it each route's steps in order. A node id is only a radio's
+    value or a link's query, never text. The words are `server/views/pathsWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if view.kind == "form" or view.kind == "found" %}
+{% if view.problems.length %}<div class="govuk-error-summary" role="alert" tabindex="-1" autofocus><h2 class="govuk-error-summary__title">{{ words.problem }}</h2><ul>{% for p in view.problems %}<li><a href="{{ p.href }}">{{ p.text }}</a></li>{% endfor %}</ul></div>
+{% endif %}<p>{{ words.lead }}</p>
+<form method="get" action="/cases/paths" aria-labelledby="paths-heading">
+<h2 id="paths-heading">{{ words.formHeading }}</h2>
+<input type="hidden" name="case" value="{{ view.form.caseId }}">
+<p id="paths-hint" class="govuk-hint">{{ words.hint }}</p>
+<label class="govuk-label" for="paths-from">{{ words.from }}</label> <input class="govuk-input" type="text" id="paths-from" name="from_name" aria-label="{{ words.from }}" aria-describedby="paths-hint" value="{{ view.form.fromName }}">
+<label class="govuk-label" for="paths-to">{{ words.to }}</label> <input class="govuk-input" type="text" id="paths-to" name="to_name" aria-label="{{ words.to }}" aria-describedby="paths-hint" value="{{ view.form.toName }}">
+<label class="govuk-label" for="paths-links">{{ words.links }}</label> <input class="govuk-input" type="text" inputmode="numeric" id="paths-links" name="links" aria-label="{{ words.links }}" aria-describedby="paths-links-hint" value="{{ view.form.links }}">
+<p id="paths-links-hint" class="govuk-hint">{{ words.linksHint }}</p>
+<label class="govuk-label" for="paths-routes">{{ words.routes }}</label> <input class="govuk-input" type="text" inputmode="numeric" id="paths-routes" name="routes" aria-label="{{ words.routes }}" aria-describedby="paths-routes-hint" value="{{ view.form.routes }}">
+<p id="paths-routes-hint" class="govuk-hint">{{ words.routesHint }}</p>
+<button type="submit" class="govuk-button" name="step" value="match">{{ words.findMatches }}</button>
+{% for end in view.ends %}<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend">{{ end.legend }}</legend>
+{% if end.said %}<p>{{ end.said }}</p>
+{% endif %}{% for option in end.options %}<div class="govuk-radios__item"><input class="govuk-radios__input" type="radio" id="{{ option.id }}" name="{{ end.name }}" value="{{ option.value }}" aria-label="{{ option.label }}"{% if option.checked %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="{{ option.id }}">{{ option.label }}</label></div>
+{% endfor %}</fieldset>
+{% endfor %}{% if view.canFind %}<button type="submit" class="govuk-button" name="step" value="find">{{ words.find }}</button>
+{% endif %}</form>
+{% if view.kind == "found" %}
+<h2 id="routes">{{ words.routesHeading }}</h2>
+<p>{{ view.said }}</p>
+{% if view.routes.length %}<table class="table">
+<caption class="caption">{{ view.caption }}</caption>
+<thead>
+<tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for r in view.routes %}<tr><th scope="row">{{ r.name }}</th><td>{{ r.links }}</td><td>{{ r.from }}</td><td>{{ r.to }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% for r in view.routes %}<h3>{{ r.heading }}</h3>
+<ol>{% for step in r.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+{% endfor %}{% endif %}{% endif %}
+<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "no right" %}
+<p>{{ words.noRight }}</p>
+<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}

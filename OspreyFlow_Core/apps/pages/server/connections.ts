@@ -31,7 +31,7 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { refusalWords } from "./views/studioWords.js";
-import { CONNECTIONS_CEILING, CONNECTIONS_WORDS, SUGGEST_LIMIT, SUGGEST_MIN_CHARS, caseHref, connectionsHref, foundOf, matchesOf } from "./views/exploreWords.js";
+import { CONNECTIONS_CEILING, CONNECTIONS_WORDS, SUGGEST_LIMIT, SUGGEST_MIN_CHARS, caseHref, connectionsHref, foundOf, matchesOf, pathsPageHref } from "./views/exploreWords.js";
 import type { Found, Matches } from "./views/exploreWords.js";
 
 interface Settings {
@@ -112,7 +112,7 @@ async function connectionsGet(req: Request, res: Response): Promise<void> {
   const { caseId } = q;
   const form = { caseId, fromName: q.fromName, toName: q.toName };
   const context = (view: Record<string, unknown>, status = 200): void =>
-    void res.status(status).render("connections", { title: CONNECTIONS_WORDS.title, page: "connections", words: CONNECTIONS_WORDS, view: { caseHref: caseHref(caseId), form, ...view } });
+    void res.status(status).render("connections", { title: CONNECTIONS_WORDS.title, page: "connections", words: CONNECTIONS_WORDS, view: { caseHref: caseHref(caseId), pathsHref: pathsPageHref(caseId), form, ...view } });
   const unreadable = (status = 502): void => context({ kind: "unreadable" }, status);
   const ended = (): void => void res.status(401).render("connections", { title: CONNECTIONS_WORDS.title, page: "connections", words: CONNECTIONS_WORDS, view: { kind: "ended" }, ended: refusalWords(401, undefined, "") });
 

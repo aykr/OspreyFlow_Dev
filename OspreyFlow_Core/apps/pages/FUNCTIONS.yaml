@@ -281,11 +281,20 @@ functions:
     name: "Graph extras: Explore panel, find connections (layouts, menus, icons, labels, zoom are inside `W/canvas/`)"
     where: "apps/workspace/src/explore/"
     slice: "R6"
-    scenario: "A9, B21, EX1, EX2, EX3, EX4, EX5, EX6, EX7, EX8, EX9, EX15, EX16, EX17, EX18, EX19, EX20, EX21, EX22"
+    scenario: "A9, EX1, EX2, EX3, EX4, EX5, EX6, EX7, EX8, EX9, EX15, EX16, EX17, EX18, EX19, EX20, EX21, EX22"
     route: ""
     status: "planned"
   # GG4g question 2 (a): Find connections is its own page, so its own row, as GR4a's board page was given its own; split from
   # graph-extras, which keeps the Explore panel. Its route stays empty until the function is whole (a route put on the graph, later).
+  # Slice GG4g2: the pathfinder (B21) as a page of its own at /cases/paths?case=…, one page one row (as GG2f2's pages). The live graph's
+  # Find paths… is its other half. Its route stays empty until the function is whole (a route's items put on the graph, later).
+  - id: pathfinder
+    name: "The pathfinder: the shortest routes between two items"
+    where: "apps/workspace/src/canvas/PathfinderOverlay.tsx, apps/workspace/src/canvas/PathfinderErrorOverlay.tsx"
+    slice: "GG4g2"
+    scenario: "B21, EX23, EX24, EX25, EX26, EX27, EX28, EX29, EX30, EX31, EX32, EX33, EX34, EX35, EX36"
+    route: ""
+    status: "planned"
   - id: find-connections
     name: "Find connections"
     where: "apps/workspace/src/connections/"

@@ -114,7 +114,7 @@ describe("Find connections on the GOV.UK tree (scenario EX)", () => {
     expect(blank.status).toBe(200);
     // The page's first render asks only for the case itself (its gate), and draws the form.
     expect(calls(w.conduit)).toEqual([GATE(ROUTE_CASE)]);
-    expect(focusable(blank.text).map((s) => `${s.tag}: ${s.text}`).slice(2)).toEqual(["input: ", "input: ", "button: Find matches", "a: Back to the case", "a: Back to Home"]);
+    expect(focusable(blank.text).map((s) => `${s.tag}: ${s.text}`).slice(2)).toEqual(["input: ", "input: ", "button: Find matches", "a: Find paths", "a: Back to the case", "a: Back to Home"]);
     w.conduit.calls.splice(0);
     const matched = await getAs(w, q(ROUTE_CASE, { from_name: "halloran", to_name: "clearwater", step: "match" }));
     expect(matched.status).toBe(200);
@@ -127,7 +127,7 @@ describe("Find connections on the GOV.UK tree (scenario EX)", () => {
     // One match is chosen for the reader; two are not.
     expect(mainOf(matched.text)).toMatch(/<input\b[^>]*value="r-clearwater"[^>]*checked/);
     expect(mainOf(matched.text)).not.toMatch(/<input\b[^>]*value="r-halloran"[^>]*checked/);
-    expect(focusable(matched.text).map((s) => `${s.tag}: ${s.text}`).at(-3)).toBe("button: Find connections");
+    expect(focusable(matched.text).map((s) => `${s.tag}: ${s.text}`).at(-4)).toBe("button: Find connections");
     w.conduit.calls.splice(0);
     const found = await getAs(w, q(ROUTE_CASE, FIND("r-halloran", "r-clearwater")));
     expect(found.status).toBe(200);
@@ -337,11 +337,12 @@ describe("Find connections on the GOV.UK tree (scenario EX)", () => {
       "input: ",
       "input: ",
       "button: Find connections",
+      "a: Find paths",
       "a: Back to the case",
       "a: Back to Home",
     ]);
     const found = await getAs(w, q(ROUTE_CASE, FIND("r-halloran", "r-clearwater")));
-    expect(focusable(found.text).map((s) => `${s.tag}: ${s.text}`).slice(2)).toEqual(["input: ", "input: ", "button: Find matches", "a: Show routes at 3 degrees", "a: Back to the case", "a: Back to Home"]);
+    expect(focusable(found.text).map((s) => `${s.tag}: ${s.text}`).slice(2)).toEqual(["input: ", "input: ", "button: Find matches", "a: Show routes at 3 degrees", "a: Find paths", "a: Back to the case", "a: Back to Home"]);
   });
 
   it("EX19: the GOV.UK tree serves the page and the Default tree does not; the lists and the case page name it", async () => {
