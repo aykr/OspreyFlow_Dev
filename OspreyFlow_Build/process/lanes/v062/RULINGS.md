@@ -3,6 +3,16 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 17:15 UTC: WS4b and CO3c, a load red, rerun (the night rule; for both builders, this binds their round)
+
+The train of WS4b, CO3c and CO3g was refused because `MatrixView.budget.test.tsx` (budget 2,500 ms) took 4,967 ms and 10,854 ms in WS4b's and CO3c's checks, at a load of 72 on 12 cores. Neither part changes a Matrix file. CO3g merged alone (`28979a5d`).
+- **Both are sent back as a load red:** rerun the frozen checks on the branch merged with main, and change nothing.
+- **If the Matrix budget test is red on a quiet Mac (load under 4),** stop and report its figures. That is a finding, not load.
+- **WS4b's table** is `slices/WS4b_ROUND5_TABLE.md`.
+- **Then the verifier, then one train together, with the pre-flight in front.**
+
+**Also from 17:05:** the analytics end leak (SE9m) is for 0.7.1, built now on the server. GG5c and GG5d2 move to 0.7.1. GG3h and GG3i are released to 0.7.0 under the known issue: they draw and print only their own visible items' ids. GR3d and the rules stream's alert pages are released: an alert's transaction ends are its referents, and a hidden referent refuses the whole alert.
+
 ## 29 November 2026, about 17:00 UTC: the analytics end leak (the owner, in chat; a security finding)
 
 **The finding:** GG5c's conformance case is red on DuckDB. A read-only trace found the leak live on main: the workspace map's `HotspotHistogram` (`POST /v1/analytics/cross-filter`, with a `target_id` dimension) shows a hidden end's id and count. Also exposed:
