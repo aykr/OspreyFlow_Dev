@@ -1,4 +1,4 @@
-# Slice FRM1 · GF1 · The GOV.UK frame as one server-reviewed unit: 14 parts on `catchup/frame` (the owner's night rule, 29 November 2026)
+# Slice FRM1 · AD3 · The GOV.UK frame as one server-reviewed unit: 14 parts on `catchup/frame` (the owner's night rule, 29 November 2026)
 
 The review session that did not build it made `catchup/frame` from `7a256e32` + `catchup/admin` (the morning's reviewed Admin unit) + `away/AD3f2` + `away/NY1`, and wrote `process/lanes/v062/away/FRM1_UNIT_REPORT.md` on that branch. **Read it whole.** Its report says it waits for nothing.
 
