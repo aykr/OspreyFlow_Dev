@@ -54,6 +54,7 @@ def queue_of(alert_id: str) -> Ask:
 
 def goldens() -> list[Golden]:
     w1, w3, w2, d1 = "alert-wing-1", "alert-wing-3", "alert-wing-2", "alert-words-1"
+    h1 = "alert-harbour-1"
     d2, d4, d7, d12, d13, d14 = "alert-words-2", "alert-words-4", "alert-words-7", "alert-words-12", "alert-words-13", "alert-words-14"
     return [
         # Claim, then release, an open alert; claim one someone else has claimed (409); give a team-shared alert to another (422).
@@ -93,6 +94,11 @@ def goldens() -> list[Golden]:
         Golden("close", "approver", [
             *view(d7, "assignees"), *act(d7, "approve-close"), queue_of(d7), *view(d12, "assignees"),
             *view(d14, "assignees"), *act(d14, "send-back", {"reason": "Look at the second account first"}), *view(d14, "assignees"),
+        ]),
+        # Catch-up, 29 November 2026: the harbour case's one alert closed, so the queue read after it holds no open alert (AL33).
+        Golden("close", "harbour-closer", [
+            *view(h1, "assignees"), *act(h1, "disposition", {"disposition": "true_positive", "reason": "Matched the bank's own record"}),
+            queue_of(h1),
         ]),
     ]
 

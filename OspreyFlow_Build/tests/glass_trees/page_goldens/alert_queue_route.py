@@ -111,10 +111,13 @@ READERS: dict[str, Reader] = {
     # RM1d2's: a member of the words case who closes, and a second who decides a proposed close.
     "closer": _reader("analyst-closer", "OFFICIAL", ["analyst"], ["words"], "editor"),
     "approver": _reader("analyst-approver", "OFFICIAL", ["analyst"], ["words"], "editor"),
+    # Catch-up, 29 November 2026: an Editor of the harbour case, whose one alert closed leaves no open alert in the queue (AL33).
+    "harbour-closer": _reader("analyst-harbour-closer", "OFFICIAL", ["analyst"], ["harbour"], "editor"),
 }
 #: The people a claimed alert is held by, by the name the identity provider gives them (`principal_names`); `who` has none.
 PEOPLE = {"sam": "Sam Example", "analyst-claimer": "Casey Claimer", "analyst-assigner": "Ash Assigner", "analyst-lead": "Lee Lead",
-          "analyst-member": "Morgan Member", "analyst-closer": "Cam Closer", "analyst-approver": "Avi Approver"}  # fmt: skip
+          "analyst-member": "Morgan Member", "analyst-closer": "Cam Closer", "analyst-approver": "Avi Approver",
+          "analyst-harbour-closer": "Hal Harbour"}  # fmt: skip
 #: A case's grants beyond the readers' own levels: Sam holds the words case at Editor, so an alert there may be given to Sam.
 EXTRA_GRANTS = {"case-words": {"sam": "editor"}}
 
