@@ -18,9 +18,8 @@ export const LIVE_ACTION_WORDS = {
   leftOut: "left out",
 } as const;
 
-/** The `CANVAS_ACTIONS` ids the live page offers: GG2e2's read-only ones (its brief's item 4), then GG2f1a's expansion, each with its case
- * in `keyboard/live-graph.spec.ts`. */
-export const OFFERED_LIVE_ACTIONS = [
+/** GG2e2's read-only `CANVAS_ACTIONS` ids (its brief's item 4), each with its case in `keyboard/live-graph.spec.ts`. */
+export const READ_ONLY_LIVE_ACTIONS = [
   "zoom-in-and-out-by-keyboard",
   "fit-to-view-by-keyboard",
   "legend-folds-by-keyboard",
@@ -34,7 +33,10 @@ export const OFFERED_LIVE_ACTIONS = [
   "arrow-walk-backward",
   "focused-node-is-announced",
   "l-steps-through-the-focused-nodes-links",
-  // GG2f1a: the expansion, each with its case in `keyboard/live-graph.spec.ts` (LX1 to LX9).
+] as const;
+
+/** GG2f1a's expansion ids, each with its case in `keyboard/live-graph.spec.ts` (LX1 to LX9): writes, offered to an Editor. */
+export const EXPANSION_LIVE_ACTIONS = [
   "enter-expand",
   "backslash-open-menu",
   "menu-item-expand-by-edge-type",
@@ -45,6 +47,9 @@ export const OFFERED_LIVE_ACTIONS = [
   "an-expansion-leaves-the-view-and-the-settled-nodes-where-they-were",
   "overlay-dismiss-action-error",
 ] as const;
+
+/** Every `CANVAS_ACTIONS` id the live page offers. */
+export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS] as const;
 
 /** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
 export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"] as const;

@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { CANVAS_ACTIONS, MATRIX_ACTIONS, createWorkingSet } from "@ospreyflow/glass-shared";
 
-import { LIVE_ACTION_WORDS, NOT_OFFERED_LIVE_ACTIONS, OFFERED_LIVE_ACTIONS, OFFERED_LIVE_MATRIX_ACTIONS, legendOf, linkStep, linkSaid, nodeSaid } from "../../modules/graph/liveActions.js";
+import { LIVE_ACTION_WORDS, NOT_OFFERED_LIVE_ACTIONS, OFFERED_LIVE_ACTIONS, READ_ONLY_LIVE_ACTIONS, OFFERED_LIVE_MATRIX_ACTIONS, legendOf, linkStep, linkSaid, nodeSaid } from "../../modules/graph/liveActions.js";
 import { matrixOf, selectionOf, sortController } from "../../modules/graph/liveMatrix.js";
 import { askSort } from "../../modules/graph/sortClient.js";
 
@@ -88,9 +88,10 @@ function forwarder(options: { right?: boolean; caseGone?: boolean; rarityCap?: n
 
 describe("the live graph's read-only actions and live Matrix (scenario GW, GG2e2)", () => {
   it("GW15: the offered actions are CANVAS_ACTIONS ids, read-only; the legend folds, leaves out a type and moves; L steps through the focused item's links", () => {
-    expect(OFFERED_LIVE_ACTIONS.length).toBe(13);
+    // GG2e2's own thirteen stay read-only; the writes the page offers since are GG2f1a's (`EXPANSION_LIVE_ACTIONS`).
+    expect(READ_ONLY_LIVE_ACTIONS.length).toBe(13);
     for (const id of OFFERED_LIVE_ACTIONS) expect(CANVAS_ACTIONS as readonly string[], id).toContain(id);
-    for (const write of ["enter-expand", "menu-item-manual-link", "delete-hides-selected-link", "space-toggle-ring-membership"]) expect(OFFERED_LIVE_ACTIONS as readonly string[]).not.toContain(write);
+    for (const write of ["enter-expand", "menu-item-manual-link", "delete-hides-selected-link", "space-toggle-ring-membership"]) expect(READ_ONLY_LIVE_ACTIONS as readonly string[]).not.toContain(write);
     let legend = legendOf(["OWNS", "KNOWS", "KNOWS"]);
     expect(legend.types).toEqual([{ type: "KNOWS", label: "Knows", shown: true }, { type: "OWNS", label: "Owns", shown: true }]);
     legend = legend.fold();
