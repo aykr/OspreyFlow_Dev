@@ -327,8 +327,21 @@ screen.
   - **The audit.** The start, a refusal (with its reason) and the finish (with how many ran, failed and were not run, all of them the
     starter's) are recorded under Admin › Audit's *Datasets* kind, whose words only a holder of Administer system reads: a unit's
     administrator sees that a start was refused, never why. Each pipeline's run is audited as Run now's is.
+  - **The report** (slice IS6b2; ADR-141 Amendment 2 point 2 and Amendment 4 item 8). Every load is read back through the dataset's
+    own routes: the dataset's loads, newest first, paged, 50 at most a page with a cursor for the next (never a bare slice: rule 2), and
+    one load's report. Both are read through the dataset's own gate with Edit pipelines, the dataset map's right, and **a load is shown
+    only to a reader who can see every pipeline the load ran** (read through their own listing, as the map reads it); to any other
+    reader it is as a load that does not exist: not in the list, not counted, not moving a cursor, and its identifier answered 404 in
+    the words for one that does not exist. A load with no step is shown only to readers of its starter's unit. The report says who
+    started the load and when, the order's number (or that no order was stored, and the pipelines ran by name), its state (running,
+    finished, or "did not finish" for a running load whose heartbeat is past its bound, never shown as running), a summary of how many
+    ran, failed and were not run (all of them pipelines the reader can see), "Where it stopped" (each failure or refusal and the
+    pipelines it stopped), and each step in the order it ran or was planned: its name in the reader's listing, its version, its outcome
+    in words, with the step under way said as running, and in a load that did not finish as "stopped part way". A step's counts are its
+    run's, withheld as the ledger withholds them (never drawn as 0) where the run wrote at a marking the reader may not view; a step
+    whose run cannot be read says its counts could not be read. The words are the Studio's words, never recipe or job.
   - **Not in 0.7.0:** stopping a running load, resuming one, re-running only what failed, running pipelines side by side, a schedule, and
-    the suggestion of an order (rule 5). Reading the load back is the report (slice IS6b2); the page's action is slice IS6b3's.
+    the suggestion of an order (rule 5). The page's action is slice IS6b3's.
 - **The release carries it.** A dataset's release export carries the order among the pipelines the release carries (a link to a pipeline it
   does not carry, such as one not deployed or marked above the exporter's view, is left out and never named) with its number, and an
   import writes it as a new version of the receiving dataset's order, its pipelines being the drafts the import makes, joined to the links
