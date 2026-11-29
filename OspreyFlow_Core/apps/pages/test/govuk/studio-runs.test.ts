@@ -215,6 +215,8 @@ describe("The Runs place on the GOV.UK tree (Scenario RN)", () => {
       expect(plain(res.text), forged).toBe(plain(unknown.text));
     }
     expect(plain(unknown.text)).toBe(plain((await w.get(PAGE)).text));
+    // Catch-up, 29 November 2026 (rule 4): nor is a forged id ever sent to the Conduit; only the case's own pipelines' runs are read.
+    for (const forged of ["r-elsewhere", "r1", "r-none"]) expect(runsCalls(w).map((c) => c.path).join(" "), forged).not.toContain(`/recipes/${forged}/runs`);
     // A day that is no day, or off the grid, is the same as none.
     expect(reportOf((await w.get(day("r2", "2026-13-40"))).text)).toBe("");
     expect(reportOf((await w.get(day("r2", "2026-10-01"))).text)).toBe("");

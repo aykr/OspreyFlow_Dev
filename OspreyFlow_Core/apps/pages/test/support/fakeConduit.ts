@@ -361,8 +361,12 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/runs$/.exec(path);
     if (found && method === "GET") {
       if (!has("run_pipelines")) return json(res, 403, { detail: "Missing right: run_pipelines" });
-      if (!visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
-      return json(res, 200, person.runs?.[decodeURIComponent(found[2] as string)] ?? []);
+      const opened = visibleCase(decodeURIComponent(found[1] as string));
+      if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
+      // The pipeline's own gate (`get_authorized_studio_recipe`): none, or another unit's, is refused alike (catch-up, 29 November 2026).
+      const pipeline = decodeURIComponent(found[2] as string);
+      if (!(person.pipelines ?? []).some((r) => r["recipe_id"] === pipeline)) return json(res, 404, { error: "studio_recipe_not_found" });
+      return json(res, 200, person.runs?.[pipeline] ?? []);
     }
     found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/checks$/.exec(path);
     // A pipeline's load rules, read and saved, in the real routes' order (slice CK1).
