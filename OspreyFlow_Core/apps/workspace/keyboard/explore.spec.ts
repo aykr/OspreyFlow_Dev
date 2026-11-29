@@ -12,6 +12,7 @@ const REGISTRY = "EXPLORE_ACTIONS";
 /** ADR-100 Amendment 9: the blocks fold, so each walkthrough opens its fold by keyboard first. */
 async function openFold(page: Page, name: string) {
   const header = page.getByRole("button", { name, exact: true });
+  await expect(header).toBeVisible();
   await header.focus();
   await page.keyboard.press("Enter");
 }

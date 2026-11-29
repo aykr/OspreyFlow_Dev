@@ -56,6 +56,7 @@ async function tabToButtonNamed(page: Page, name: string, maxTabs = 20): Promise
 async function openPart(page: Page, name: string): Promise<void> {
   const header = page.getByRole("button", { name, exact: true });
   if ((await header.getAttribute("aria-expanded")) === "true") return;
+  await expect(header).toBeVisible();
   await header.focus();
   await page.keyboard.press("Enter");
   await expect(header).toHaveAttribute("aria-expanded", "true");
@@ -351,6 +352,7 @@ test("Ask to search: type the question, move to the proposed pattern, preview it
 
   await page.goto("/keyboard/query-builder-harness.html");
   const box = page.getByRole("textbox", { name: "Ask to search" });
+  await expect(box).toBeVisible();
   await box.focus();
   await page.keyboard.type("Who uses the selected number?");
   await page.keyboard.press("Enter");

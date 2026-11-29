@@ -50,6 +50,7 @@ async function serveIdentityProvider(page: Page) {
 async function tabTo(page: Page, name: string) {
   const target = page.getByRole("button", { name, exact: true });
   await target.waitFor();
+  await expect(target).toBeVisible();
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press("Tab");
     if (await target.evaluate((el) => el === document.activeElement)) return;
