@@ -5,7 +5,17 @@ import { test } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { listsPerson, opensTheListsByKeyboard, stopsReadingByKeyboard, subscribesByKeyboard } from "../screeningListsWalk.js";
+import {
+  importsABlankList,
+  importsATemplateList,
+  importsOwnRows,
+  listsPerson,
+  managerPerson,
+  opensTheListsByKeyboard,
+  stopsReadingByKeyboard,
+  stopsTheSchedule,
+  subscribesByKeyboard,
+} from "../screeningListsWalk.js";
 import { withStudio } from "../studioServer.js";
 
 let assets: Assets;
@@ -24,4 +34,17 @@ test.describe("the Studio's screening lists on the GOV.UK tree with scripts swit
     withStudio(assets, (base, conduit) => subscribesByKeyboard(page, base, conduit), listsPerson()));
   test("SL12: a dataset stops reading a list, with scripts switched off", async ({ page }) =>
     withStudio(assets, (base, conduit) => stopsReadingByKeyboard(page, base, conduit), listsPerson()));
+});
+
+// Managing the lists (slice IS5c2; scenario SL24): React's four cases (`apps/workspace/keyboard/sources-connectors.spec.ts`), by Tab,
+// Space and Enter, the arrow keys on a radio.
+test.describe("Managing the screening lists on the GOV.UK tree with scripts switched off", () => {
+  test("SL24: a list is imported through a format's template, refreshed now, and scheduled, with scripts switched off", async ({ page }) =>
+    withStudio(assets, (base, conduit) => importsATemplateList(page, base, conduit), managerPerson()));
+  test("SL24: a list is imported through the blank template's column picks, with scripts switched off", async ({ page }) =>
+    withStudio(assets, (base, conduit) => importsABlankList(page, base, conduit), managerPerson()));
+  test("SL24: a dataset's own list's rows are imported from one of its files, with scripts switched off", async ({ page }) =>
+    withStudio(assets, (base, conduit) => importsOwnRows(page, base, conduit), managerPerson()));
+  test("SL24: a list's schedule is stopped, so it is refreshed by hand only, with scripts switched off", async ({ page }) =>
+    withStudio(assets, (base, conduit) => stopsTheSchedule(page, base, conduit), managerPerson()));
 });
