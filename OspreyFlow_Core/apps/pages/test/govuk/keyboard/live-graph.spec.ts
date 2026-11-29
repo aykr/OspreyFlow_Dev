@@ -655,6 +655,64 @@ test("LM5: Mark for suppression from the item's menu by End and Enter, the reaso
   );
 });
 
+// The Labels menu and the legend's value icons by keyboard (slice GG2h2; scenario GW108): Tab to Labels, Enter opens it, Tab reaches a
+// type's native picker and an arrow key chooses, the canvas's names change and Escape closes it; the legend's value-icon lines reached by
+// Tab, folded and opened by Enter, and the focused item's icon said.
+const LABEL_TYPES = [{ name: "Person", pole_class: "person", identifiers: [], properties: [{ name: "family_name", type: "string" }, { name: "given_names", type: "string" }] }];
+test("LL1: Labels by Tab and Enter, a type's picker by Tab, an arrow key chooses, the names change, Escape closes", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      const button = page.getByRole("button", { name: "Labels" });
+      await tabTo(page, button);
+      await page.keyboard.press("Enter");
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      const person = page.getByRole("combobox", { name: "Name each Person by" });
+      await tabTo(page, person);
+      await page.keyboard.press("ArrowDown");
+      await expect(person).toHaveValue("family_name");
+      await expect(page.locator("#live-matrix-entities-grid tbody th").filter({ hasText: /^Hale$/ })).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#live-graph-labels")).toBeHidden();
+      await expect(button).toBeFocused();
+      await tabTo(page, canvasOf(page));
+      await expect(label(page)).toHaveText("Hale");
+      registerCovered("CANVAS_ACTIONS", "labels-menu-by-keyboard");
+    },
+    { snapshots: [LINE], world: { around: {}, entityTypes: LABEL_TYPES } },
+  );
+});
+
+const ICON_WORLD = {
+  seq: 1,
+  op: "snapshot",
+  withheld: false,
+  nodes: [nodeOf("v", "Delivery", { name: "Order 7 delivery", status: "late" }), nodeOf("w", "Delivery", { name: "Order 8 delivery", status: "booked" })],
+  edges: [edgeOf("vw", "v", "w")],
+};
+const ICON_TYPES = [{ name: "Delivery", pole_class: "event", identifiers: [], properties: [{ name: "status", type: "enum", values: ["booked", "late"] }], icon_by_value: { property: "status", icons: { late: "flag" } } }];
+test("LL2: the legend's value-icon line reached by Tab, folded and opened by Enter, and the focused item's icon said", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      const fold = page.getByRole("button", { name: "Legend", exact: true });
+      await tabTo(page, fold);
+      const icons = page.getByRole("list", { name: "Icons by value" });
+      await expect(icons.getByRole("listitem")).toHaveText(["Flag: Delivery, status late"]);
+      await page.keyboard.press("Enter");
+      await expect(icons).toBeHidden();
+      await page.keyboard.press("Enter");
+      await expect(icons.getByRole("listitem")).toHaveText(["Flag: Delivery, status late"]);
+      await tabTo(page, canvasOf(page));
+      await expect(said(page)).toHaveText("Order 7 delivery, Delivery, 1 link, Flag (status late)");
+      registerCovered("CANVAS_ACTIONS", "legend-says-which-value-icon-means-what-by-keyboard");
+    },
+    { snapshots: [ICON_WORLD], world: { around: {}, entityTypes: ICON_TYPES } },
+  );
+});
+
 test("LK14: every action the live page offers was proved by a case above", () => {
   assertAllCovered("CANVAS_ACTIONS", OFFERED_LIVE_ACTIONS);
   assertAllCovered("MATRIX_ACTIONS", OFFERED_LIVE_MATRIX_ACTIONS);

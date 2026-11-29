@@ -19,8 +19,17 @@
 <section class="live-graph__legend" id="live-graph-legend" data-position="top-right" aria-labelledby="live-graph-legend-heading">
 <h2 id="live-graph-legend-heading"><button type="button" class="btn" data-action="legend-fold" aria-expanded="true">{{ words.legend }}</button></h2>
 <ul class="live-graph__legend-types" id="live-graph-legend-types"></ul>
+<h3 id="live-graph-legend-icons-heading" hidden>{{ words.legendIcons }}</h3>
+<ul class="live-graph__legend-icons" id="live-graph-legend-icons" aria-labelledby="live-graph-legend-icons-heading" hidden></ul>
 <button type="button" class="btn" data-action="legend-move">{{ words.moveLegend }}</button>
 </section>
+<p><button type="button" class="btn" data-action="labels" aria-expanded="false" aria-controls="live-graph-labels">{{ words.labels }}</button></p>
+<div class="live-graph__labels" id="live-graph-labels" role="group" aria-labelledby="live-graph-labels-heading" hidden>
+<h2 id="live-graph-labels-heading">{{ words.labelsTitle }}</h2>
+<p>{{ words.labelsKept }}</p>
+<div id="live-graph-labels-pickers"></div>
+<button type="button" class="btn" data-action="labels-close">{{ words.labelsClose }}</button>
+</div>
 <p><button type="button" class="btn" data-action="links-among" hidden>{{ words.showLinksAmong }}</button></p>
 <div class="live-graph__canvas network-canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help"></div>
 <p class="live-graph__announce" id="live-graph-announce" role="status" aria-live="polite"></p>

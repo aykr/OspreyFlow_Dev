@@ -358,4 +358,6 @@ export * from "./ontology/schema";
 export * from "./perf/fixture";
 // The Matrix's rows and the default label (slice GG2d, moved from the workspace: I11).
 export * from "./canvas/defaultLabel";
+// The label choice's plain half (slice GG2h2, moved from the workspace: I11); each tree keeps its own browser store.
+export * from "./canvas/labelChoice";
 export * from "./matrix/matrixRows";

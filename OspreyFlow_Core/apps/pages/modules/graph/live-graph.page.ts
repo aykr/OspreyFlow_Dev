@@ -9,15 +9,18 @@
 // GG2e2 adds the canvas's read-only actions (`OFFERED_LIVE_ACTIONS`: zoom, fit, the legend, the focus ring, the walks, the focused item
 // announced, L through its links) and the live Matrix (`liveMatrix.ts`, GG2d's rows over the store's graph, in GG2d's grid keys), which
 // carries the selection to the canvas and back, shows a row on the graph, and sorts links by strength and rarity once a sort is asked.
+// GG2h2 adds *Labels* (one picker for each type on the canvas, kept in this browser only: `liveLabels.ts`) and the legend's value icons.
 // No inline style attribute and no markup written as a string (decision 3): text is set with `textContent`, elements made with
 // `createElement`, and the one CSSOM write is `setCanvasHeight`, the named helper.
-import { namedLabel } from "@ospreyflow/glass-shared";
+import { chosenLabelFrom, glyphImageUri } from "@ospreyflow/glass-shared";
 import type { WorkingSet, WorkingSetGraph } from "@ospreyflow/glass-shared";
 
 import { attachGrid } from "../matrix/grid.js";
 import { mountGraph } from "./index.js";
 import type { GraphHandle } from "./index.js";
-import { LIVE_ACTION_WORDS, legendOf, linkSaid, linkStep, nodeSaid } from "./liveActions.js";
+import { LIVE_ACTION_WORDS, itemLabel, legendOf, linkSaid, linkStep, nodeSaid, useChosenLabels } from "./liveActions.js";
+import { LABEL_WORDS, entityTypesOf, iconSaid, labelStore, legendIconsOf, ownIconTypes, pickersOf } from "./liveLabels.js";
+import type { EntityTypeLike, StorageLike } from "./liveLabels.js";
 import { attachExpansion } from "./liveExpandUi.js";
 import { SELECTION_WORDS, SELECT_WORDS, saveRequestOf, saveView, selectionActionsOf } from "./liveSelection.js";
 import { ARRANGE_WORDS, LAYOUT_CHOICES, isDrawn, layoutOf, removeNodes } from "./liveArrange.js";
@@ -90,6 +93,18 @@ function start(): void {
   // The panel's own words for no selection, as the server drew them.
   const noneSelected = panelLabel?.textContent ?? "";
   const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? "";
+  // GG2h2: the reader's label choice, kept in this browser only (or for this page, where its storage is refused), and their own icons.
+  const storage = (): StorageLike | undefined => {
+    try {
+      return window.localStorage;
+    } catch {
+      return undefined;
+    }
+  };
+  const labels = labelStore(storage);
+  useChosenLabels((node) => chosenLabelFrom(labels.choices(), node as never));
+  const ownIcons = ownIconTypes(storage);
+  let entityTypes: EntityTypeLike[] = [];
 
   let handle: GraphHandle | undefined;
   let working: WorkingSet | undefined;
@@ -105,7 +120,7 @@ function start(): void {
 
   const labelOfId = (id: string): string | undefined => {
     const node = graph()?.hasNode(id) ? graph()?.getNodeAttribute(id, "data") : undefined;
-    return node ? (namedLabel(node) ?? LIVE_ACTION_WORDS.noName(node.type)) : undefined;
+    return node ? itemLabel(node) : undefined;
   };
   const counts = (): void => {
     if (!handle) return;
@@ -255,7 +270,7 @@ function start(): void {
         panelDrawn.append(document.createTextNode(" "), link);
       }
     }
-    if (announce) announce.textContent = node ? nodeSaid(node, g?.edges(focused as string).length ?? 0, LIVE_ACTION_WORDS) : "";
+    if (announce) announce.textContent = node ? [nodeSaid(node, g?.edges(focused as string).length ?? 0, LIVE_ACTION_WORDS), iconSaid(node, entityTypes, ownIcons)].filter((said) => said !== null).join(", ") : "";
     canvas.setAttribute("data-selected", String(ring.length));
     if (handle && focused !== null && handle.graph.hasNode(focused)) {
       const at = handle.renderer.graphToViewport({ x: Number(handle.graph.getNodeAttribute(focused, "x")), y: Number(handle.graph.getNodeAttribute(focused, "y")) });
@@ -727,14 +742,125 @@ function start(): void {
       legendList.append(li);
     }
   };
+  // The legend's value icons (GG2h2; ADR-128 decision 4): one line for each value now shown, its icon and what it means.
+  const iconsList = byId("live-graph-legend-icons");
+  const iconsHeading = byId("live-graph-legend-icons-heading");
+  const drawLegendIcons = (): void => {
+    if (!iconsList || !iconsHeading) return;
+    const g = graph();
+    const lines = g ? legendIconsOf(g.mapNodes((_id, a) => a.data), entityTypes, ownIcons) : [];
+    const ink = getComputedStyle(canvas).getPropertyValue("--text-primary").trim();
+    iconsList.replaceChildren(
+      ...lines.map((line) => {
+        const li = el("li");
+        const uri = ink ? glyphImageUri(line.glyph, ink) : null;
+        if (uri) {
+          const img = el("img");
+          img.src = uri;
+          img.alt = "";
+          img.width = 16;
+          img.height = 16;
+          li.append(img, document.createTextNode(" "));
+        }
+        li.append(document.createTextNode(line.says));
+        return li;
+      }),
+    );
+    iconsList.hidden = legend.folded || lines.length === 0;
+    iconsHeading.hidden = iconsList.hidden;
+    canvas.setAttribute("data-value-icons", String(lines.length));
+  };
   legendBox?.querySelector('button[data-action="legend-fold"]')?.addEventListener("click", () => {
     legend = legend.fold();
     drawLegend();
+    drawLegendIcons();
   });
   legendBox?.querySelector('button[data-action="legend-move"]')?.addEventListener("click", () => {
     legend = legend.move();
     drawLegend();
   });
+
+  // ------------------------------------------------------------------------------------------ Labels (GG2h2)
+  const labelsButton = region.querySelector<HTMLButtonElement>('button[data-action="labels"]');
+  const labelsBox = byId("live-graph-labels");
+  const pickersBox = byId("live-graph-labels-pickers");
+  /** Names every drawn item again by the choice now in force, then the folded groups' stand-ins, the Matrix and the region. */
+  const relabel = (): void => {
+    const h = handle;
+    if (h) {
+      h.graph.forEachNode((id) => h.graph.setNodeAttribute(id, "label", labelOfId(id) ?? ""));
+      labelsBefore.clear();
+      applyFolds();
+    }
+    redraw();
+    show();
+  };
+  const drawPickers = (): void => {
+    if (!pickersBox) return;
+    const g = graph();
+    // The types now on this reader's canvas (the stream's projection for them), never the ontology's whole list (rule 3).
+    const pickers = pickersOf(g ? g.mapNodes((_id, a) => a.data.type) : [], entityTypes, labels.choices());
+    if (pickers.length === 0) {
+      pickersBox.replaceChildren(el("p", LABEL_WORDS.noTypes));
+      return;
+    }
+    const focusedPicker = document.activeElement instanceof HTMLSelectElement && pickersBox.contains(document.activeElement) ? document.activeElement.getAttribute("data-type") : null;
+    pickersBox.replaceChildren(
+      ...pickers.map((picker, i) => {
+        const row = el("p");
+        const id = `live-graph-label-${i}`;
+        const label = el("label", LABEL_WORDS.nameBy(picker.type));
+        label.className = "label";
+        label.htmlFor = id;
+        const select = el("select");
+        select.id = id;
+        select.setAttribute("data-type", picker.type);
+        for (const option of picker.options) {
+          const made = el("option", option.label);
+          made.value = option.value;
+          select.append(made);
+        }
+        select.value = picker.chosen;
+        select.addEventListener("change", () => {
+          labels.set(picker.type, select.value === "" ? null : select.value);
+          relabel();
+        });
+        row.append(label, document.createTextNode(" "), select);
+        return row;
+      }),
+    );
+    if (focusedPicker !== null) pickersBox.querySelector<HTMLSelectElement>(`select[data-type="${CSS.escape(focusedPicker)}"]`)?.focus();
+  };
+  const closeLabels = (): void => {
+    if (!labelsBox || !labelsButton) return;
+    labelsBox.hidden = true;
+    labelsButton.setAttribute("aria-expanded", "false");
+    labelsButton.focus();
+  };
+  labelsButton?.addEventListener("click", () => {
+    if (!labelsBox) return;
+    if (!labelsBox.hidden) return closeLabels();
+    drawPickers();
+    labelsBox.hidden = false;
+    labelsButton.setAttribute("aria-expanded", "true");
+    pickersBox?.querySelector<HTMLSelectElement>("select")?.focus();
+  });
+  labelsBox?.querySelector('button[data-action="labels-close"]')?.addEventListener("click", closeLabels);
+  labelsBox?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    closeLabels();
+  });
+  // The ontology's entity types (their properties and value icons), read once as the person through the page service; never the items.
+  void fetch("/v1/ontology", { credentials: "same-origin", headers: { Accept: "application/json" } })
+    .then((answer) => (answer.ok ? answer.json() : undefined))
+    .then((body: unknown) => {
+      entityTypes = entityTypesOf(body);
+      if (labelsBox && !labelsBox.hidden) drawPickers();
+      drawLegendIcons();
+      show();
+    })
+    .catch(() => undefined);
 
   // ------------------------------------------------------------------------------------------ the drawing
   const draw = (): void => {
@@ -764,6 +890,8 @@ function start(): void {
     }
     legend = legendOf(store.mapEdges((_id, a) => a.data.type), legend.folded, legend.position, legend.hidden());
     drawLegend();
+    drawLegendIcons();
+    if (labelsBox && !labelsBox.hidden) drawPickers();
     applyLegend();
     counts();
     redraw();

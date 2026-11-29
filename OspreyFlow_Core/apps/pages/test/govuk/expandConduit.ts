@@ -62,6 +62,8 @@ export interface ExpandWorld {
   expandAnswers?: ({ status: number; body: unknown } | null)[];
   /** `GET /v1/ontology` fails. */
   ontologyFails?: boolean;
+  /** The entity types `GET /v1/ontology` answers (GG2h2's labels and value icons); none unless a case gives them. */
+  entityTypes?: unknown[];
   /** The items marked for suppression on this case (GG2g4); a mark and an unmark change it. */
   marked?: string[];
   /** A mark answers 404 `node_not_found`, as for an item the reader may no longer see (GG2g4). */
@@ -161,7 +163,7 @@ export function expandFixture(options: {
       if (token === "") return send(401, { detail: "Not authenticated" });
       const reader = options.readers.find((r) => r.token === token);
       if (!reader) return send(401, { detail: "token is missing required claim: subject ('sub')" });
-      if (isOntology) return world.ontologyFails ? send(500, { detail: "Internal Server Error" }) : send(200, { version: 1, entity_types: [], edge_types: EDGE_TYPES });
+      if (isOntology) return world.ontologyFails ? send(500, { detail: "Internal Server Error" }) : send(200, { version: 1, entity_types: world.entityTypes ?? [], edge_types: EDGE_TYPES });
       if (!(reader.rights ?? ["investigate"]).includes("investigate")) return send(403, RIGHT_REQUIRED);
       const [, caseId, route] = at as RegExpExecArray;
       if (caseId !== options.caseId || reader.level === undefined) return send(404, NOT_FOUND_CASE);
