@@ -10,7 +10,7 @@ file holds them in step:
 * a row whose words are not in the file it cites                  -> `test_cited_words_that_are_not_in_the_source_are_caught`
 * a row on another tree                                            -> `test_a_row_on_another_tree_is_caught`
 * the section anywhere but directly after SN                       -> `test_the_section_moved_to_the_end_is_caught`
-* the FUNCTIONS row without SL's ids, or with a route before IS5c2 -> `test_the_function_row_without_the_ids_or_with_a_route_is_caught`
+* the FUNCTIONS row without SL's ids, or without its route         -> `test_the_function_row_without_the_ids_or_its_route_is_caught`
 * the page's own path not in the route list once                   -> `test_the_page_s_own_route_is_listed_once`
 * the page's words saying "recipe" or "target model"               -> `test_a_forbidden_word_in_the_page_is_caught`
 * the module on the wrong tree, or claiming Sources' place         -> `test_the_module_on_the_default_tree_or_with_a_place_is_caught`
@@ -46,6 +46,7 @@ TEMPLATE = PAGES / "tree-govuk" / "studio" / "screening-lists.njk"
 WALK = PAGES / "test" / "govuk" / "screeningListsWalk.ts"
 PAGE_TESTS = {
     "govuk/screening-lists.test.ts": PAGES / "test" / "govuk" / "screening-lists.test.ts",
+    "govuk/screening-lists-manage.test.ts": PAGES / "test" / "govuk" / "screening-lists-manage.test.ts",
     "govuk/keyboard/screening-lists.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "screening-lists.spec.ts",
     "govuk/scripts-off/screening-lists.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "screening-lists.spec.ts",
 }
@@ -53,13 +54,13 @@ PAGE_TESTS = {
 SECTION = "## Scenario SL"
 AFTER = "Scenario SN"
 ROW = "studio-screening-lists"
-#: The page's own path. It is not yet the row's route: the row's route is written by IS5c2, when the lists are managed here too.
+#: The page's own path, and the row's route since IS5c2 made managing the lists a part of the page.
 PATH = "/studio/screening-lists"
 ID = re.compile(r"^SL\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(SL\d+)\b""")
 NONE_PREFIX = "none:"
 #: The rows that are a duty of the page with no counterpart in the React screen; no other row may cite none.
-PAGE_ONLY = {"SL9", "SL12"}
+PAGE_ONLY = {"SL9", "SL12", "SL22", "SL24", "SL25"}
 #: What the brief asks of the page, each line with its rows: a line with no row is a behaviour nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
     "two deployment lists, one subscribed: React's seven columns, a row each": ("SL1",),
@@ -74,6 +75,20 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "a failure of either read: an alert, never the empty sentence": ("SL10",),
     "keyboard (rule 13): React's subscribe, list and unsubscribe cases": ("SL11",),
     "scripts off": ("SL12",),
+    # IS5c2: managing the lists.
+    "import a template list: one POST of exactly name, template, location; the banner names it": ("SL13",),
+    "the blank template with no mapping: React's Still to give, nothing sent": ("SL14",),
+    "list_refused: its detail, the form kept": ("SL15",),
+    "refresh: one POST; 303; the outcome in words": ("SL16",),
+    "schedule weekly, then by hand only": ("SL17",),
+    "schedule_refused: its words, nothing changed": ("SL18",),
+    "own list rows, first import": ("SL19",),
+    "the management's access control, every read and write (rule 4)": ("SL20",),
+    "an unknown list's refresh or schedule": ("SL21",),
+    "_csrf missing on each form": ("SL22",),
+    "keyboard (rule 13): React's four management cases": ("SL23",),
+    "the management with scripts off": ("SL24",),
+    "the row: route /studio/screening-lists, listed once": ("SL25",),
 }
 FORBIDDEN = re.compile(r"\brecipe|target\s+model", re.IGNORECASE)
 
@@ -192,8 +207,8 @@ def problems(data: dict[str, Any]) -> list[str]:
         missing = sorted(set(rows) - have)
         if missing:
             found.append(f"FUNCTIONS row {ROW} does not name {missing}")
-        if row["route"] != "":
-            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, which waits for IS5c2")
+        if row["route"] != PATH:
+            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, not {PATH!r}")
     found += route_problems(data)
     module = data["module"]
     for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'methods: ["GET", "POST"]', 'trees: ["govuk"]', 'place: "sources"'):
@@ -240,7 +255,8 @@ def test_the_walks_subscribe_and_stop_by_keyboard_with_scripts_and_without() -> 
     """Rule 13: React's three cases, by keyboard, with scripts and without, and nothing is clicked."""
     keyboard = read(PAGE_TESTS["govuk/keyboard/screening-lists.spec.ts"])
     off = read(PAGE_TESTS["govuk/scripts-off/screening-lists.spec.ts"])
-    steps = ("opensTheListsByKeyboard", "subscribesByKeyboard", "stopsReadingByKeyboard")
+    steps = ("opensTheListsByKeyboard", "subscribesByKeyboard", "stopsReadingByKeyboard",
+             "importsATemplateList", "importsABlankList", "importsOwnRows", "stopsTheSchedule")
     for text in (keyboard, off):
         assert "withStudio(" in text
         for step in steps:
@@ -299,14 +315,14 @@ def test_the_section_moved_to_the_end_is_caught() -> None:
     assert any("Scenario SL follows" in p for p in problems(data))
 
 
-def test_the_function_row_without_the_ids_or_with_a_route_is_caught() -> None:
+def test_the_function_row_without_the_ids_or_its_route_is_caught() -> None:
     data = planted()
     for row in data["functions"]:
         if row["id"] == ROW:
-            row["route"] = PATH
+            row["route"] = ""
             row["scenario"] = ""
     found = problems(data)
-    assert any(f"{ROW} has the route '{PATH}'" in p for p in found)
+    assert any(f"{ROW} has the route '', not '{PATH}'" in p for p in found)
     assert any(f"{ROW} does not name ['SL1', 'SL10', 'SL11'" in p for p in found)
 
 

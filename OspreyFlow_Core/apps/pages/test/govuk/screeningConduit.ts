@@ -71,9 +71,26 @@ export function LISTS(): Record<string, unknown>[] {
   ];
 }
 
-const WORLDS = new WeakMap<Person, { lists: Record<string, unknown>[]; subscribed: Record<string, string[]> }>();
-export function seedLists(person: Person, world: { lists: Record<string, unknown>[]; subscribed: Record<string, string[]> }): void {
+/** The deployment's lists and each dataset's subscriptions; for managing them (IS5c2), the folder's files and the lists offered. */
+export interface ListsWorld {
+  lists: Record<string, unknown>[];
+  subscribed: Record<string, string[]>;
+  files?: Record<string, { name: string; source_location: string }[]>;
+  offered?: Record<string, unknown>[];
+  /** The entries a refresh reads (12 when not given). */
+  entriesOnImport?: number;
+}
+const WORLDS = new WeakMap<Person, ListsWorld>();
+export function seedLists(person: Person, world: ListsWorld): void {
   WORLDS.set(person, world);
+}
+export function listsWorldOf(person: Person): ListsWorld {
+  let world = WORLDS.get(person);
+  if (world === undefined) {
+    world = { lists: [], subscribed: {} };
+    WORLDS.set(person, world);
+  }
+  return world;
 }
 
 const json = (res: ServerResponse, status: number, body: unknown): true => {
@@ -109,7 +126,7 @@ export interface ListsAsked {
 /** Answers the four routes in their order; false for any other path or method. */
 export function answerLists(res: ServerResponse, asked: ListsAsked): boolean {
   const { method, path, person } = asked;
-  const world = WORLDS.get(person) ?? { lists: [], subscribed: {} };
+  const world = listsWorldOf(person);
   if (path === "/v1/studio/screening-lists" && method === "GET") {
     if (!asked.has("load_screening_lists")) return json(res, 403, rightRequired("load_screening_lists"));
     return json(res, 200, world.lists);
