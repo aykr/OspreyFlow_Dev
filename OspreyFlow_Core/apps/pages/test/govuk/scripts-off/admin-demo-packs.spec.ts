@@ -65,6 +65,8 @@ test.describe("Admin › Demo packs with scripts switched off", () => {
       expect(await tabOrder(page)).toEqual([
         "a: Skip to main content",
         "button: Sign out",
+        "a: Datasets",
+        "a: Connections",
         "a: System",
         "a: Grading scheme",
         "a: Demo packs",
