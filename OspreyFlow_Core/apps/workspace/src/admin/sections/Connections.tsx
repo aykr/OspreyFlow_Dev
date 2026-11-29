@@ -16,23 +16,22 @@ import { Button } from "../../design/primitives/Button";
 import { Input } from "../../design/primitives/Input";
 import { Select } from "../../design/primitives/Select";
 import {
+  CONNECTION_KINDS,
   addConnection,
+  connectionSecretOf,
+  connectionWhere,
   type AdminApi,
+  type ConnectionKind,
   listAdminConnections,
   listAdminDatasets as listDatasets,
   testAdminConnection as testConnection,
 } from "@ospreyflow/glass-shared";
 
-type Kind = "files" | "sql" | "api" | "json" | "s3" | "athena";
-
-const KINDS: { id: Kind; label: string }[] = [
-  { id: "files", label: "Files" },
-  { id: "sql", label: "SQL database" },
-  { id: "api", label: "HTTP API" },
-  { id: "json", label: "JSON files" },
-  { id: "s3", label: "Amazon S3 bucket" },
-  { id: "athena", label: "Amazon Athena" },
-];
+// The kinds, where a connection reads and its secret's name: moved to glass-shared (slice AD3k1), imported back.
+type Kind = ConnectionKind;
+const KINDS = CONNECTION_KINDS;
+const where = connectionWhere;
+const secretOf = connectionSecretOf;
 
 /** L1.9 (ADR-148): an S3 or Athena connection signs in as the deployment's own cloud role, so it has no
  * field for a key or a secret, and says so. */
@@ -138,22 +137,6 @@ export function notYet(kind: Kind, name: string, datasets: string[], f: Fields):
   if (kind === "athena" && !ATHENA_NAME.test(f.catalog.trim())) return "Give the catalog's name as Athena shows it, such as AwsDataCatalog.";
   if (kind === "athena" && list(f.databases).length === 0) return "Name the databases a source may read.";
   return null;
-}
-
-function where(c: Connection): string {
-  const s = c.settings;
-  if (!s) return c.kind === "files" ? "the ingest root" : "";
-  if (s.kind === "sql") return `${s.host}:${s.port}/${s.database}`;
-  if (s.kind === "api") return s.base_url ?? "";
-  if (s.kind === "s3") return `s3://${s.bucket}/${s.prefix ?? ""} (${s.region})`;
-  if (s.kind === "athena") return `workgroup ${s.workgroup ?? "primary"}, catalog ${s.catalog ?? "AwsDataCatalog"}: ${s.databases.join(", ")} (${s.region})`;
-  return "JSON files in the ingest root";
-}
-
-function secretOf(c: Connection): string {
-  if (c.kind === "s3" || c.kind === "athena") return "none: the deployment's own cloud role";
-  const s = c.settings as { secret?: string | null } | null | undefined;
-  return s?.secret ? s.secret : "none";
 }
 
 export function Connections({ api }: { api: AdminApi }) {

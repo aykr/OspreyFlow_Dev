@@ -156,3 +156,23 @@ export function groupsFor(all: string[]): { label: string; rights: string[] }[];
  */
 export function sizeWords(bytes: number): string;
 export function doneWhere(action: "merge" | "delete"): string;
+
+/*
+ * Admin › Connections' words (slice AD3k1): `packages/glass-shared/src/admin/connectionWords.ts`, moved out of the React
+ * `admin/sections/Connections.tsx`. The connection is `Connection`'s shape as far as these read it. `test/govuk/admin-connections.test.ts`
+ * holds each to the package's own type.
+ */
+export type ConnectionKind = "files" | "sql" | "api" | "json" | "s3" | "athena";
+export const CONNECTION_KINDS: { id: ConnectionKind; label: string }[];
+export interface ConnectionShape {
+  kind: ConnectionKind;
+  settings?:
+    | { kind: "sql"; host: string; port?: number; database: string; secret: string }
+    | { kind: "api"; base_url: string; secret?: string | null }
+    | { kind: "json" }
+    | { kind: "s3"; region: string; bucket: string; prefix?: string }
+    | { kind: "athena"; region: string; workgroup?: string; catalog?: string; databases: string[] }
+    | null;
+}
+export function connectionWhere(c: ConnectionShape): string;
+export function connectionSecretOf(c: ConnectionShape): string;
