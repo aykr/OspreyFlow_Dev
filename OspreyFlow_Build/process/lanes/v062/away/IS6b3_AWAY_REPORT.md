@@ -166,3 +166,65 @@ The commands are run from the worktree's `OspreyFlow_Core` through `~/osprey-d24
     case waits for a write that gets no answer, so it is sensitive to timing, and the machine was shared with other sessions at
     the time. This part does not touch boards. It is a flaky case for the conductor, not this part's.
 - **`npm run lint` and `npm run typecheck`** are clean.
+
+## Catch-up, 29 November 2026
+
+A review session, alone, on branch `catchup/load` (worktree `~/away-rv-load`), made from `origin/main` at `28979a5de`, on the
+owner's word of 29 November 2026.
+- It merged `away/IS6b3` (`1e69e3208`), which holds IS6b1, IS6b2 and IS6b3 and, through IS6b3, `away/GS2`.
+- It then merged `origin/main` again, when main moved during the session.
+- **Level with `origin/main` at `7a256e323`.** No merge had a conflict.
+- The stream has one tip: `away/IS6b1` is in `away/IS6b2`, and `away/IS6b2` is in `away/IS6b3`.
+
+**Tests run for the unit.** All through `~/osprey-d246/d246_ns.sh` at nice 19, from `OspreyFlow_Core`, with
+`REPO=~/away-rv-load`.
+- **pytest** (`-n 6 --dist loadgroup --tb=line`) over:
+  - `test_dataset_load`, `test_dataset_load_report`, `test_recipe_runs`, `test_route_rights` and `test_place_routes`;
+  - `test_dataset_run_order`, `test_recipe_run_path`, `test_recipe_run_module` and `test_external_run_routes`;
+  - `test_doc_citations_check`, `test_ui_words_check`, `test_copy_says_no_client` and `tests/schemas`;
+  - all of `tests/glass_trees`.
+
+  The result was 2401 passed, 5 failed and 47 errors. Every failure and error is a store connection refused (Postgres
+  59992), in `test_recipe_runs.py`'s live cases and three of `test_route_rights.py`. I read every final `E` line.
+- **After the merge with `7a256e323`:**
+  - `test_dataset_load`, `test_dataset_load_report`, `glass_trees/test_dataset_load_scenario`,
+    `test_dataset_map_scenario` and `test_page_lists_merge`: **138 passed**;
+  - `vitest run test/govuk/dataset-load.test.ts test/govuk/dataset-map.test.ts`: **45 passed**.
+- **`npm test --workspace apps/pages`:** 1388 passed and 4 failed.
+  - `ask.test.ts` AC9 passed when run alone (load).
+  - CS61 and the two traversal probes fail the same way on a clean `origin/main` checkout.
+- **`playwright test --config test/govuk/playwright.config.ts keyboard/studio-dataset-load.spec.ts scripts-off/studio-dataset-load.spec.ts keyboard/studio-dataset-map.spec.ts`:**
+  7 passed.
+- **The five Makefile checks** (`citation-check`, `ui-words-check`, `design-check`, `route-coverage-check`,
+  `test-file-coverage-check`): green.
+- **`schemas_check`:** 640 types match.
+- **`ruff check .`:** clean, after my own comment line was wrapped.
+
+**Event ends and analytics:** none. No part of this unit draws, counts or groups by an event's end, or reads cross-filter,
+histogram or first-seen. I searched each part's own diff from its merge base.
+
+**IS6b3's own findings.**
+1. **Kind 1: FIXED** (`a22529b48`, red first). The real start route also refuses through `NoLoadingInACompositeCase`, with
+   409 `composite_read_only` or `drawn_not_loaded`.
+   - The page's `START_REFUSALS` did not hold those codes, so it said "That request was not understood. Nothing was run."
+   - The fake did not model either refusal (rule 15). It now refuses as the route does, after the right.
+   - The new case in `dataset-load.test.ts` was red with the page's words, and is green with the Conduit's.
+2. **Kind 1: OPEN (minor, plausible).** `countsWords` draws a missing `rows_rejected` or `rows_held` as `0` when the view is
+   not withheld (`datasetLoadWords.ts`). No real answer has been shown to carry a null there.
+3. **Kind 1: OPEN, for the conductor (the brief contradicts itself).**
+   - The map's load section, with its heading and sentence, is drawn to every reader of the map. The form is offered by
+     right only.
+   - When the rights read fails, the form is offered anyway, as `studio.ts` already does.
+   - The brief says to draw the section for a person who may run pipelines, but DL36 asks for the link "still there".
+4. **Kind 3, backlog:**
+   - No page case covers a load that did not finish.
+   - DL43 compares only the `studio-place` fragment, not the whole body.
+   - DL43's plant turns both a hidden and a missing load into "unreadable". It is red because the sentence changed, not
+     because the two were told apart.
+   - There is no keyboard case for "Older loads" or "Back to the dataset map" (rule 13). Only one walk plant was made.
+   - No axe scan is recorded.
+   - `test_dataset_map_scenario.py` now skips every id starting `DL`, and the new scenario test checks only that DL35 to DL50
+     are present.
+5. **Kind 4, the owner's:** Q-A in `LOAD1_UNIT_REPORT.md`, the page's path.
+6. **Shared files outside the INDEX's list:** `server/app.ts` (one line). GS2's `dataset-map.test.ts` (DM10 and DM12) was
+   loosened for the new section.

@@ -131,3 +131,63 @@ The commands are run as in IS6b1's report, from the worktree's `OspreyFlow_Core`
 ## The schema drift check
 
 `python -m tools.schemas_check`, run from `OspreyFlow_Build`: "schemas-check: 640 generated types match committed output."
+
+## Catch-up, 29 November 2026
+
+A review session, alone, on branch `catchup/load` (worktree `~/away-rv-load`), made from `origin/main` at `28979a5de`, on the
+owner's word of 29 November 2026.
+- It merged `away/IS6b3` (`1e69e3208`), which holds IS6b1, IS6b2 and IS6b3 and, through IS6b3, `away/GS2`.
+- It then merged `origin/main` again, when main moved during the session.
+- **Level with `origin/main` at `7a256e323`.** No merge had a conflict.
+- The stream has one tip: `away/IS6b1` is in `away/IS6b2`, and `away/IS6b2` is in `away/IS6b3`.
+
+**Tests run for the unit.** All through `~/osprey-d246/d246_ns.sh` at nice 19, from `OspreyFlow_Core`, with
+`REPO=~/away-rv-load`.
+- **pytest** (`-n 6 --dist loadgroup --tb=line`) over:
+  - `test_dataset_load`, `test_dataset_load_report`, `test_recipe_runs`, `test_route_rights` and `test_place_routes`;
+  - `test_dataset_run_order`, `test_recipe_run_path`, `test_recipe_run_module` and `test_external_run_routes`;
+  - `test_doc_citations_check`, `test_ui_words_check`, `test_copy_says_no_client` and `tests/schemas`;
+  - all of `tests/glass_trees`.
+
+  The result was 2401 passed, 5 failed and 47 errors. Every failure and error is a store connection refused (Postgres
+  59992), in `test_recipe_runs.py`'s live cases and three of `test_route_rights.py`. I read every final `E` line.
+- **After the merge with `7a256e323`:**
+  - `test_dataset_load`, `test_dataset_load_report`, `glass_trees/test_dataset_load_scenario`,
+    `test_dataset_map_scenario` and `test_page_lists_merge`: **138 passed**;
+  - `vitest run test/govuk/dataset-load.test.ts test/govuk/dataset-map.test.ts`: **45 passed**.
+- **`npm test --workspace apps/pages`:** 1388 passed and 4 failed.
+  - `ask.test.ts` AC9 passed when run alone (load).
+  - CS61 and the two traversal probes fail the same way on a clean `origin/main` checkout.
+- **`playwright test --config test/govuk/playwright.config.ts keyboard/studio-dataset-load.spec.ts scripts-off/studio-dataset-load.spec.ts keyboard/studio-dataset-map.spec.ts`:**
+  7 passed.
+- **The five Makefile checks** (`citation-check`, `ui-words-check`, `design-check`, `route-coverage-check`,
+  `test-file-coverage-check`): green.
+- **`schemas_check`:** 640 types match.
+- **`ruff check .`:** clean, after my own comment line was wrapped.
+
+**Event ends and analytics:** none. No part of this unit draws, counts or groups by an event's end, or reads cross-filter,
+histogram or first-seen. I searched each part's own diff from its merge base.
+
+**IS6b2's own findings.**
+1. **Kind 2, security: FIXED** (`e240e33ee`, red first).
+   - A step not run because its files changed since Test kept Run now's words, which name the files
+     (`run_source.changed_since_verify`).
+   - The report gave them to every reader of the load. The ledger gives a run's `file` only to a reader who may view its
+     source (`_schedule_run_view`).
+   - So a reader of the unit cleared below the source read a file name the ledger would withhold.
+   - **Now** the names are said to the load's starter alone. The plan has already checked the starter against the source,
+     since a step above their clearance never reaches the file check. Anyone else reads `FILES_CHANGED_FOR_OTHERS`: "not run:
+     its files have changed since Test checked them. Nothing of it was loaded."
+   - The new case is `test_a_files_changed_steps_file_names_are_said_to_its_starter_alone`, and DL34's expectation changed
+     with it. `spec/09` §1.2 "The report" says so.
+2. **Kind 1, outside the part: FIXED** (`a22529b48`). The diff changed `build_basemap_route`'s two
+   `HTTP_422_UNPROCESSABLE_CONTENT` to `…_ENTITY`. That route is not this part's, and the brief does not name it. Both are
+   restored to main's, so the response is still 422.
+3. **Kind 3, backlog:**
+   - One plant script (`plants_is6b2.py`, "the chain named by its direct wait alone") no longer matches the committed code,
+     which is split over three lines. That plant cannot be re-run as recorded.
+   - The gate plant removes the right and the dataset gate together, and on the single read only. DL28's cases do exercise
+     both routes.
+   - `spec/03` and the report say a cursor the route did not give is refused with 422. Any well-formed cursor is in fact
+     accepted. It leaks nothing, but the words overstate it.
+4. **Kind 4, the owner's:** Q-B in `LOAD1_UNIT_REPORT.md`, the empty load, built narrower than item 8's words.

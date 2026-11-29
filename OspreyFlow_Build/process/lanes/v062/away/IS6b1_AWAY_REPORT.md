@@ -193,3 +193,81 @@ All commands are run from the worktree's `OspreyFlow_Core` through the wrapper, 
   and `test_run_ledger_read_side.py`, run with `-n 6 --dist loadgroup`: **846 passed** in 275.58 s.
 - **The schema drift check.** `python -m tools.schemas_check`, run from `OspreyFlow_Build`: "schemas-check: 636 generated types
   match committed output."
+
+## Catch-up, 29 November 2026
+
+A review session, alone, on branch `catchup/load` (worktree `~/away-rv-load`), made from `origin/main` at `28979a5de`, on the
+owner's word of 29 November 2026.
+- It merged `away/IS6b3` (`1e69e3208`), which holds IS6b1, IS6b2 and IS6b3 and, through IS6b3, `away/GS2`.
+- It then merged `origin/main` again, when main moved during the session.
+- **Level with `origin/main` at `7a256e323`.** No merge had a conflict.
+- The stream has one tip: `away/IS6b1` is in `away/IS6b2`, and `away/IS6b2` is in `away/IS6b3`.
+
+**Tests run for the unit.** All through `~/osprey-d246/d246_ns.sh` at nice 19, from `OspreyFlow_Core`, with
+`REPO=~/away-rv-load`.
+- **pytest** (`-n 6 --dist loadgroup --tb=line`) over:
+  - `test_dataset_load`, `test_dataset_load_report`, `test_recipe_runs`, `test_route_rights` and `test_place_routes`;
+  - `test_dataset_run_order`, `test_recipe_run_path`, `test_recipe_run_module` and `test_external_run_routes`;
+  - `test_doc_citations_check`, `test_ui_words_check`, `test_copy_says_no_client` and `tests/schemas`;
+  - all of `tests/glass_trees`.
+
+  The result was 2401 passed, 5 failed and 47 errors. Every failure and error is a store connection refused (Postgres
+  59992), in `test_recipe_runs.py`'s live cases and three of `test_route_rights.py`. I read every final `E` line.
+- **After the merge with `7a256e323`:**
+  - `test_dataset_load`, `test_dataset_load_report`, `glass_trees/test_dataset_load_scenario`,
+    `test_dataset_map_scenario` and `test_page_lists_merge`: **138 passed**;
+  - `vitest run test/govuk/dataset-load.test.ts test/govuk/dataset-map.test.ts`: **45 passed**.
+- **`npm test --workspace apps/pages`:** 1388 passed and 4 failed.
+  - `ask.test.ts` AC9 passed when run alone (load).
+  - CS61 and the two traversal probes fail the same way on a clean `origin/main` checkout.
+- **`playwright test --config test/govuk/playwright.config.ts keyboard/studio-dataset-load.spec.ts scripts-off/studio-dataset-load.spec.ts keyboard/studio-dataset-map.spec.ts`:**
+  7 passed.
+- **The five Makefile checks** (`citation-check`, `ui-words-check`, `design-check`, `route-coverage-check`,
+  `test-file-coverage-check`): green.
+- **`schemas_check`:** 640 types match.
+- **`ruff check .`:** clean, after my own comment line was wrapped.
+
+**Event ends and analytics:** none. No part of this unit draws, counts or groups by an event's end, or reads cross-filter,
+histogram or first-seen. I searched each part's own diff from its merge base.
+
+**The security check the owner asked for, IS6b1 (L4 (a), Amendment 4 item 6).** An order through a pipeline the starter
+cannot see must be refused before anything runs, in one sentence that names and counts nothing, with the same status, count
+and timing whatever is hidden. **It holds, as read and as tested.**
+- **Where it is judged.** `plan_a_load` calls `judge_the_order` on the stored links and the starter's listing alone, before
+  any `deployed()` read, any `begin_run` or any write.
+- **The rule.** `refuse_an_order_through_hidden` refuses any link from a pipeline in the plan to an id not in it. That covers
+  a hidden pipeline, a chain through one, and a link to an id no pipeline has any longer.
+- **What is answered.** 409 `dataset_load_refused`, the one sentence, with no load recorded and no ledger row. The audit's
+  `refuse_dataset_load` holds only the reason code `order_through_hidden`, with `result_cardinality` 0.
+- **The 404 is alike.** A dataset the case does not read and one that does not exist give the same 404, and the principal is
+  the case-scoped one (`scope_to_case` by the path).
+- **My own faults**, planted at `dataset_loads.py` and each run alone:
+  - **A count in the sentence:** DL10 and all five DL11 cases red.
+  - **The hidden pipelines read for their versions before the judgement** (timing): DL12 red.
+  - **A dead link told apart from a hidden one** (refusing only links to ids the store still holds): DL10, four DL11 cases,
+    DL12 and DL19 red.
+
+**DL1 against Amendment 4 item 4 (the conductor's report).** The contradiction is in the brief on `drafts/dataset-load`, not
+on this branch.
+- **The brief's DL1** expects "Suppliers, Orders, Deliveries, then Depot visits".
+- **Item 4 decides otherwise.** It says "among the pipelines that are ready, the first by name as the Studio shows it (case
+  ignored)". At the start, Depot visits and Suppliers are both ready, and "Depot visits" comes first by name.
+- **Item 4 is right by the owner's answers.** L2 (a) approves the amendment as drafted, L7 (a) runs an unordered dataset by
+  name, and L3 (a) holds what a failure stops.
+- **This branch already follows item 4.** IS6b1's commit `15d9dd841` rewrote `spec/08` DL1 to "Depot visits, Suppliers,
+  Orders, then Deliveries", and DL6 to match. `test_dl1_every_pipeline_runs_in_the_stored_order_as_the_starter` asserts that
+  order. `order_of_running` builds it, and its tie rule is tested alone.
+- **Nothing on this branch needed changing.** The brief file on `drafts/dataset-load` still carries the old text; that is the
+  drafts branch's, and I did not edit it.
+
+**IS6b1's own findings.**
+- **Kind 1 and 2:** none found in this part's code. One security finding about its stored words, the files-changed words,
+  shows in IS6b2's report and is fixed there.
+- **Kind 3, backlog:**
+  - The load store's live cases in `test_recipe_runs.py` (two starts at once, the JSONB round trip, a planted crash) were not
+    run here: there are no stores.
+  - `PostgresDatasetLoadStore.of_dataset` reads a dataset's loads with no bound. IS6b2's list pages them after the read, so a
+    dataset with very many loads is read whole.
+- **Kind 4, the owner's** (in `LOAD1_UNIT_REPORT.md`):
+  - Q-C: the "above your clearance" step words are read by others of the unit.
+  - Q-D: the stale-order words name who saved the order, who may be of another unit, as IS6a's read already does.
