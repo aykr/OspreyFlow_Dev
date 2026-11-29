@@ -18,6 +18,23 @@ export const LIVE_WORDS = {
   noViews: "This case has no saved views.",
   canvasLabel: "The case's live graph",
   connecting: "Opening the live graph…",
+  // GG2e2: the read-only actions, the legend and the live Matrix.
+  canvasHelp:
+    "Tab to the graph to start at its first item. Arrow keys follow a link; L steps through the focused item's links; Ctrl and an arrow key moves within the selection; Ctrl, Shift and an arrow key walks every item. Plus and minus zoom, and F fits the graph to the view.",
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  fit: "Fit to view",
+  legend: "Legend",
+  moveLegend: "Move the legend",
+  panelTitle: "Selected item",
+  panelItem: "Item",
+  panelType: "Type",
+  nothingSelected: "None selected",
+  matrix: "Matrix",
+  matrixKeys:
+    "Each table is a grid: Tab reaches it once. The arrow keys move between cells; Home and End go to the ends of a row, and with Ctrl to the first and last cell; Page Down and Page Up turn the page; Enter selects a row on the graph too, and Space adds it to the selection or takes it out; Show puts the graph's focus on that item.",
+  sortStrength: "Sort links by connection strength",
+  sortRarity: "Sort links by rarity",
   unreadable: "This case could not be read just now. Nothing is shown. Try again in a few minutes.",
   toCase: "Back to this case",
   back: "Back to Home",

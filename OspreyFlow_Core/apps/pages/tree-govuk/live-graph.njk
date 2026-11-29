@@ -9,7 +9,34 @@
 <p>{{ words.lede }}</p>
 <div class="live-graph__graph" id="live-graph" hidden>
 <p class="live-graph__status" id="live-graph-status" role="status" aria-live="polite">{{ words.connecting }}</p>
-<div class="live-graph__canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}"></div>
+<p id="live-graph-help" class="govuk-hint">{{ words.canvasHelp }}</p>
+<div class="live-graph__zoom" role="group" aria-label="Zoom">
+<button type="button" class="btn" data-action="zoom-in">{{ words.zoomIn }}</button>
+<button type="button" class="btn" data-action="zoom-out">{{ words.zoomOut }}</button>
+<button type="button" class="btn" data-action="fit">{{ words.fit }}</button>
+</div>
+<section class="live-graph__legend" id="live-graph-legend" data-position="top-right" aria-labelledby="live-graph-legend-heading">
+<h2 id="live-graph-legend-heading"><button type="button" class="btn" data-action="legend-fold" aria-expanded="true">{{ words.legend }}</button></h2>
+<ul class="live-graph__legend-types" id="live-graph-legend-types"></ul>
+<button type="button" class="btn" data-action="legend-move">{{ words.moveLegend }}</button>
+</section>
+<div class="live-graph__canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help"></div>
+<p class="live-graph__announce" id="live-graph-announce" role="status" aria-live="polite"></p>
+<div class="live-graph__panel">
+<h2>{{ words.panelTitle }}</h2>
+<dl>
+<dt>{{ words.panelItem }}</dt><dd id="live-graph-panel-label">{{ words.nothingSelected }}</dd>
+<dt>{{ words.panelType }}</dt><dd id="live-graph-panel-type"></dd>
+</dl>
+</div>
+<section class="matrix-view" id="live-matrix" aria-labelledby="live-matrix-heading">
+<h2 id="live-matrix-heading">{{ words.matrix }}</h2>
+<p id="live-matrix-keys" class="govuk-hint">{{ words.matrixKeys }}</p>
+<p><button type="button" class="btn" data-action="sort-strength">{{ words.sortStrength }}</button> <button type="button" class="btn" data-action="sort-rarity">{{ words.sortRarity }}</button></p>
+<p id="live-matrix-sort-status" role="status" aria-live="polite"></p>
+<div id="live-matrix-entities"></div>
+<div id="live-matrix-links"></div>
+</section>
 </div>
 <p id="live-graph-scripts-off">{{ words.needsScripts }}</p>
 <h2>{{ words.viewsCaption }}</h2>

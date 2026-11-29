@@ -236,7 +236,9 @@ describe("the live graph page (scenario GW)", () => {
   it("GW5: the module opens its socket on the page's own origin alone; the proxy refuses another origin before any upgrade (CO3's X2 test)", () => {
     const source = read(PAGES_DIR, "modules", "graph", "live-graph.page.ts");
     expect(source).toMatch(/new WebSocket\(`\$\{location\.protocol === "https:" \? "wss" : "ws"\}:\/\/\$\{location\.host\}\/v1\/investigations\/\$\{encodeURIComponent\(data\.case\)\}\/stream`\)/);
-    expect(source).not.toMatch(/ticket|token|8000|conduit/i);
+    // No credential and no address of its own: no ticket, no bearer or access token, no host written in (the page's anti-forgery token,
+    // which GG2e2's sort sends on its POST, is the page service's own and no credential to the Conduit).
+    expect(source).not.toMatch(/\bticket\b|bearer|access_?token|127\.0\.0\.1|localhost|conduit/i);
     expect(read(PAGES_DIR, "test", "server", "stream.test.ts")).toContain("test_an_upgrade_from_another_origin_is_refused_by_pages");
   });
 
