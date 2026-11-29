@@ -18,7 +18,7 @@
  * The GOV.UK identity (slice GF2; ADR-152 decision 14, invariant I9; ADR-132 decision 9 and Amendment 7) is drawn only when all three
  * hold: the deployment's switch is on (`settings.govukIdentity`), the tree is GOV.UK's, and the build holds the identity's files (a
  * switch-on build, `scripts/identity.mjs`). Then the logotype takes the first name's place; and only on a gov.uk address, decided by
- * the service's own public origin and never by a request's `Host`, the crown, GDS Transport's stylesheet and the full footer with
+ * the service's own public origin and never by a request's `Host`, the crown, the GOV.UK typeface's stylesheet and the full footer with
  * Crown copyright and the Open Government Licence line.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -87,11 +87,11 @@ export interface FrameView {
   cookiesPath: string;
   /** The GOV.UK logotype in the first name's place (slice GF2): the switch on, the GOV.UK tree, a switch-on build. */
   identity: boolean;
-  /** The crown, GDS Transport and the full footer: `identity`, and the service's own public origin on gov.uk. */
+  /** The crown, the GOV.UK typeface and the full footer: `identity`, and the service's own public origin on gov.uk. */
   crown: boolean;
   /** The name after the logotype when `identity`: the service's, else the organisation's (the logotype is in the first name's place). */
   identityServiceName: string | null;
-  /** GDS Transport's stylesheet, only when `crown`. */
+  /** the GOV.UK typeface's stylesheet, only when `crown`. */
   identityStylesheet: string | null;
 }
 

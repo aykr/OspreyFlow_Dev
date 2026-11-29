@@ -4,7 +4,7 @@
     names, the phase and the banner's words are the deployment's settings (`server/frame.ts`, handed to every render as `frame` by one
     middleware), the same for every reader, so the frame reads nothing. The GOV.UK identity (decision 14, slice GF2) is not in this file:
     with `frame.identity` (the deployment's switch on, and a build that holds the identity's files) the logotype is
-    `identity-header.njk`; with `frame.crown` as well (the service's own public origin on gov.uk) the crown is in it, GDS Transport's
+    `identity-header.njk`; with `frame.crown` as well (the service's own public origin on gov.uk) the crown is in it, the GOV.UK typeface's
     stylesheet is linked and the footer is `identity-footer.njk`, with Crown copyright and the licence line. Both templates are in a
     switch-on build alone (`scripts/identity.mjs`). The stylesheet is `packages/design`'s, built, as the Default tree's is. -#}
 <!doctype html>
