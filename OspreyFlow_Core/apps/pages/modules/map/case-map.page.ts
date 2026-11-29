@@ -263,14 +263,15 @@ function measure(drawn: Drawn, container: HTMLElement, offset: boolean): void {
   if (first) container.setAttribute("data-node-colour", first.color);
   if (firstLink) container.setAttribute("data-link-colour", firstLink.color);
   if (painted !== undefined) container.setAttribute("data-place-colours", painted);
-  container.setAttribute("data-bearing", String(map.getBearing()));
-  container.setAttribute("data-pitch", String(map.getPitch()));
 }
 
 function record(container: HTMLElement, map: MapLibreMap): void {
   const centre = map.getCenter();
   container.setAttribute("data-zoom", map.getZoom().toFixed(3));
   container.setAttribute("data-centre", `${Number(centre.lng.toFixed(5))},${Number(centre.lat.toFixed(5))}`);
+  // The map's own turn and tilt, after every move of it, whatever moved it: a map turned by anything is reported turned (MP87).
+  container.setAttribute("data-bearing", String(map.getBearing()));
+  container.setAttribute("data-pitch", String(map.getPitch()));
 }
 
 /** The buttons and keys: each moves Sigma's camera, which the layer's map follows. */

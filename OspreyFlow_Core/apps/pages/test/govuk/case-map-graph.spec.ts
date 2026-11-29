@@ -70,10 +70,23 @@ test("MP80: the link to the driver, who has no map position, is not drawn", asyn
 });
 
 test("MP81: the graph is ready only once both the map is idle and Sigma has drawn", async ({ page }) => {
+  // The two marks as they stand at the moment readiness is given, recorded in the page by an observer: read afterwards, a mark set
+  // a frame later would pass for one set before.
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { readyMarks: string[] }).readyMarks = seen;
+    new MutationObserver((changes) => {
+      for (const change of changes) {
+        const target = change.target as HTMLElement;
+        if (change.attributeName === "data-graph-state" && target.getAttribute("data-graph-state") === "ready") {
+          seen.push(`${target.getAttribute("data-map-idle")},${target.getAttribute("data-sigma-drawn")}`);
+        }
+      }
+    }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-graph-state"] });
+  });
   await withCaseMap(assets, async ({ base }) => {
     await drawn(page, base);
-    expect(await attr(page, "data-map-idle")).toBe("true");
-    expect(await attr(page, "data-sigma-drawn")).toBe("true");
+    expect(await page.evaluate(() => (window as unknown as { readyMarks: string[] }).readyMarks)).toEqual(["true,true"]);
   }, over);
 });
 
@@ -103,9 +116,12 @@ test("MP85: no policy violation, and no request but the page's own", async ({ pa
     page.on("request", (r) => {
       if (!r.url().startsWith(base) && !r.url().startsWith("data:") && !r.url().startsWith("blob:")) outside.push(r.url());
     });
-    await drawn(page, base);
-    expect(refused).toEqual([]);
+    await openMap(page, base, TWELVE_PATH);
+    // The requests are held first: a map asking another origin for its style may never become ready, and that is not the finding.
+    await page.locator(GRAPH_READY).waitFor({ timeout: 30_000 }).catch(() => undefined);
     expect(outside).toEqual([]);
+    expect(refused).toEqual([]);
+    await expect(page.locator(GRAPH_READY)).toHaveCount(1);
   }, over);
 });
 
