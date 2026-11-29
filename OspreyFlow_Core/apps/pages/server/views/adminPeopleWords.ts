@@ -33,6 +33,8 @@ export const ADMIN_PEOPLE_WORDS = {
 } as const;
 
 export interface PersonRow {
+  /** The person's id, for the link to their page (slice AD3e1): only ever in an address, never in the page's text. */
+  id: string;
   name: string;
   roles: string[];
   state: string[];
@@ -87,6 +89,7 @@ export function peopleView(people: unknown, roles: unknown): PeopleView | undefi
     if (!Array.isArray(held) || !(held as unknown[]).every(isText)) return undefined;
     const roleList = held as string[];
     rows.push({
+      id: isText(person["id"]) ? person["id"] : "",
       name: person["name"].trim() === "" ? person["username"] : person["name"],
       roles: roleList.length === 0 ? [ADMIN_PEOPLE_WORDS.noRoles] : roleList.map((role) => roleWords(role, catalogue)),
       state: stateWords(person["enabled"], person["must_set_password"] === true, person["organisation_linked"] === true, person["guest"] === true),

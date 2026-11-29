@@ -246,7 +246,10 @@ function scriptsOffProblems(html: string): string[] {
 
 /** Identifiers the page must never show: a role's, a right's, a person's own id, and the Conduit's refusal. */
 const IDENTIFIERS = ["osprey-admin", "data_engineer", "analyst", "role:", "right:", "night-desk", "create_case", "source_author", "p-alex", "p-blake", "right_required", MANAGE_PEOPLE];
-const identifierProblems = (html: string): string[] => IDENTIFIERS.filter((id) => strip(html).includes(id)).map((id) => `the page shows ${JSON.stringify(id)}`);
+/** Since slice AD3e1 a person's id is in one place only, the address of their page's link (the 27 November convention: ids appear
+ * only where the reader cannot see them); everywhere else in the page, as before, no identifier at all. */
+const withoutAddresses = (html: string): string => strip(html).replace(/\shref="\/admin\?section=people&amp;person=[^"]*"/g, "");
+const identifierProblems = (html: string): string[] => IDENTIFIERS.filter((id) => withoutAddresses(html).includes(id)).map((id) => `the page shows ${JSON.stringify(id)}`);
 
 /** A number in the main landmark's text: a count of people (the fixture's names, roles and words have no digit). */
 const countProblems = (html: string): string[] => (/\d/.test(textOf(mainOf(html))) ? [`the main landmark's text holds a number: ${textOf(mainOf(html))}`] : []);
@@ -559,7 +562,9 @@ describe("the People list (the govuk tree)", () => {
       .set("X-Forwarded-For", "203.0.113.7");
     expect(res.status).toBe(200);
     // Then the Admin side navigation's one read (scenario AX10).
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/me/rights"]);
+    // Since slice AD3d the sign-in kind is read too, for whether the invite is offered (Keycloak only).
+    // Slice AD3e3 reads the refused organisation arrivals after the rows (on Entra ID the guests' setting too).
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/admin/organisation-arrivals", "GET /v1/me/rights"]);
     const allowed = new Set(["authorization", "accept", "host", "connection", "user-agent", "accept-language", "accept-encoding", "sec-fetch-mode"]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);
@@ -592,9 +597,10 @@ describe("the People list (the govuk tree)", () => {
     expect(scriptsOffProblems(res.text)).toEqual([]);
     expect(res.headers["content-security-policy"]).not.toMatch(/unsafe-inline|unsafe-eval/);
     const stops = focusable(res.text);
-    // The Admin side navigation's link comes after the sign-out (slice AD3c, scenario AX14).
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "What each role and right lets a person do", "Back to Home"]);
-    expect(stops.map((s) => s.href)).toEqual(["#main", undefined, PATH, "/help", "/"]);
+    // The Admin side navigation's links come after the sign-out (slice AD3c, scenario AX14): People, then Roles (slice AD3f1).
+    // Each person's name is a link to their page since slice AD3e1, in the table's order.
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "Roles", "Invite a person", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home"]);
+    expect(stops.map((s) => s.href)).toEqual(["#main", undefined, PATH, "/admin?section=roles", "/admin?section=people&amp;invite=1", ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/"]);
     // The same for an empty list and for a failure: no control, in the main landmark, in either.
     for (const options of [{ people: [] }, { people_answer: { status: 503, body: {} } }] as WorldOptions[]) {
       const other = await people(await world(options));

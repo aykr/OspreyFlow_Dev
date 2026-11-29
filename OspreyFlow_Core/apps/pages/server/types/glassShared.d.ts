@@ -114,6 +114,105 @@ export function candidateLabel(candidate: EmailCandidate): string;
 export function candidateSource(candidate: EmailCandidate): string;
 
 /*
+ * The invite's offer (slice AD3d): `packages/glass-shared/src/admin/roleOffer.ts`, moved out of the React `admin/sections/People.tsx`,
+ * and `admin/inviter.ts`'s two functions. `test/govuk/admin-people-invite.test.ts` holds each to the package's own type.
+ */
+export const ROLES: { id: string; label: string }[];
+/** The Super user preset (slice AD3e1): three roles given together, never one. */
+export const SUPER_USER: string[];
+export const WITHHELD_RULE: string;
+export interface RoleOfferContext {
+  custom: readonly { id: string; rights: readonly string[] }[];
+  builtIn: Record<string, readonly string[]>;
+  giver?: ReadonlySet<string> | null;
+}
+export function withheldRights(roles: Iterable<string>, held: Iterable<string>, ctx: RoleOfferContext): string[];
+export function withheldWords(label: string, rights: string[]): string;
+export interface Inviter {
+  clearance: string;
+  codes: string[];
+}
+export function givableLevels(levels: string[], inviter: Inviter): string[];
+export function givableCodes(codes: string[], inviter: Inviter): string[];
+
+/*
+ * A person's account in words (slice AD3e2): `packages/glass-shared/src/admin/personWords.ts`, moved out of the React
+ * `admin/sections/People.tsx`. `test/govuk/admin-person-lifecycle.test.ts` holds each to the package's own type.
+ */
+export function removalWords(person: { name?: string | null; username: string }): string;
+export function clearsMarking(levels: string[], clearance: string | null | undefined, marking: string): boolean;
+
+/*
+ * Admin › Roles (slice AD3f1): the administration rights only their holder may give (`admin/roleOffer.ts`) and the rights grouped by the
+ * places they work in (`admin/roleGroups.ts`, moved out of the React `admin/sections/Roles.tsx`). `test/govuk/admin-roles.test.ts`
+ * holds each to the package's own type.
+ */
+export const ADMINISTRATION_RIGHTS: readonly string[];
+export function groupsFor(all: string[]): { label: string; rights: string[] }[];
+
+/*
+ * Admin › Datasets' layer words (slice AD3j): `packages/glass-shared/src/admin/layerWords.ts`, moved out of the React
+ * `admin/sections/Datasets.tsx`. `test/govuk/admin-dataset-cases.test.ts` holds each to the package's own type.
+ */
+export function sizeWords(bytes: number): string;
+export function doneWhere(action: "merge" | "delete"): string;
+
+/*
+ * Admin › Connections' words (slice AD3k1): `packages/glass-shared/src/admin/connectionWords.ts`, moved out of the React
+ * `admin/sections/Connections.tsx`. The connection is `Connection`'s shape as far as these read it. `test/govuk/admin-connections.test.ts`
+ * holds each to the package's own type.
+ */
+export type ConnectionKind = "files" | "sql" | "api" | "json" | "s3" | "athena";
+export const CONNECTION_KINDS: { id: ConnectionKind; label: string }[];
+export interface ConnectionShape {
+  kind: ConnectionKind;
+  settings?:
+    | { kind: "sql"; host: string; port?: number; database: string; secret: string }
+    | { kind: "api"; base_url: string; secret?: string | null }
+    | { kind: "json" }
+    | { kind: "s3"; region: string; bucket: string; prefix?: string }
+    | { kind: "athena"; region: string; workgroup?: string; catalog?: string; databases: string[] }
+    | null;
+}
+export function connectionWhere(c: ConnectionShape): string;
+export function connectionSecretOf(c: ConnectionShape): string;
+
+/*
+ * Naming a connection (slice AD3k2): `packages/glass-shared/src/admin/connectionForm.ts`, moved out of the React
+ * `admin/sections/Connections.tsx`. The body is `ConnectionInput`'s shape as far as the service sends it. `test/govuk/admin-connections-new.test.ts`
+ * holds each to the package's own type.
+ */
+export const CLOUD_ROLE_TIP: string;
+export const SECRET_NAME: RegExp;
+export const SECRET_TIP: string;
+export const REACH_TIP: string;
+export interface ConnectionFields {
+  host: string;
+  port: string;
+  database: string;
+  user: string;
+  secret: string;
+  tls: "verify-full" | "require";
+  schemas: string;
+  ca: string;
+  baseUrl: string;
+  auth: "none" | "bearer";
+  pagination: "none" | "page" | "next_link";
+  pageParam: string;
+  nextAt: string;
+  region: string;
+  bucket: string;
+  prefix: string;
+  workgroup: string;
+  catalog: string;
+  databases: string;
+  resultsLocation: string;
+}
+export const EMPTY_CONNECTION_FIELDS: ConnectionFields;
+export function connectionBody(kind: ConnectionKind, name: string, datasets: string[], f: ConnectionFields): { kind?: string; name: string; datasets?: string[]; settings?: unknown };
+export function notYet(kind: ConnectionKind, name: string, datasets: string[], f: ConnectionFields): string | null;
+
+/*
  * Admin › Operations' words (slice AD3l): `packages/glass-shared/src/admin/operationsWords.ts`, the run ledger's words moved out of the
  * React `admin/Schedules.tsx` and `admin/OperationsFigures.tsx`. `ScheduleRunView` is the fields of the generated type the words read.
  * `test/govuk/admin-operations.test.ts` holds each to the package's own type.

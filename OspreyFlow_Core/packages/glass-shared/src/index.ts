@@ -21,6 +21,13 @@
 //                             the sizes, the panel order and the side panel's mode, kept in this browser: the plain
 //                             halves (the React hooks over them stay in the workspace's files of the same names); the
 //                             store that holds them with the fold and the ten panel actions, and its attach point
+//   admin/personWords        `removalWords` and `clearsMarking`, a person's account in words (slice AD3e2)
+//   admin/roleOffer          the role-offer rule: `ROLES`, `rightsOf`, `withheldRights`, `withheldWords` (slice AD3d)
+//   admin/roleGroups         the rights grouped by the places they work in: `RIGHT_GROUPS`, `groupsFor` (slice AD3f1)
+//   admin/layerWords         a layer's size in words and where its merge or delete is done: `sizeWords`, `doneWhere` (slice AD3j)
+//   admin/connectionWords    a connection's kinds, where it reads and its secret's name: `CONNECTION_KINDS`, `connectionWhere`,
+//                             `connectionSecretOf` (slice AD3k1)
+//   admin/connectionForm     naming a connection: its fields, `connectionBody` and `notYet`, the secret's name only (slice AD3k2)
 //   admin/inviter             what an inviter may give: the types and `givableLevels`, `givableCodes` (the context and
 //                             `useInviter` stay in the workspace)
 //   ingest/api, ingest/sources/api, ingest/releases/releasesApi
@@ -115,6 +122,12 @@ export * from "./layout/sidePanelState";
 export * from "./layout/panelFrameStore";
 export * from "./layout/panelFrameAttach";
 export * from "./admin/inviter";
+export * from "./admin/roleOffer";
+export * from "./admin/roleGroups";
+export * from "./admin/personWords";
+export * from "./admin/layerWords";
+export * from "./admin/connectionWords";
+export * from "./admin/connectionForm";
 export * from "./ingest/api";
 export * from "./ingest/sources/api";
 export * from "./ingest/releases/releasesApi";

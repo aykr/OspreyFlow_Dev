@@ -63,7 +63,8 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AX\d+): """)
 PAGE_TEST_NAME = "admin-index.test.ts"
 PATH = "/admin"
 EXPECTED_IDS = [f"AX{n}" for n in range(1, 16)]
-AP_IDS = [f"AP{n}" for n in range(1, 12)]
+#: Scenario AP's ids: AP1 to AP11, the invite's AP12 to AP24 (slice AD3d), and AD3e1 to AD3e3's AP25 to AP64.
+AP_IDS = [f"AP{n}" for n in range(1, 65)]
 GROUPS = ["People", "Data", "Running", "Policies", "Audit", "Demo packs"]
 
 
@@ -189,7 +190,7 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         return ["the admin row is missing"]
     ids = [i.strip() for i in admin["scenario"].split(",") if i.strip()]
     found: list[str] = []
-    # AP's ids, then AX's; each later section's scenario follows (AD3l's OP on).
+    # AP's ids, then AX's; each later section's scenario follows (Roles' AR since slice AD3f1, AD3l's OP on), each held in step by its own test.
     if ids[: len(AP_IDS) + len(EXPECTED_IDS)] != AP_IDS + EXPECTED_IDS:
         found.append(f"the admin row's scenario is {admin['scenario']!r}, not AP's ids then AX's")
     if admin["route"] != "":
