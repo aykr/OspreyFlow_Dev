@@ -13,3 +13,6 @@
 [64/65] test/govuk/scripts-off/live-graph.spec.ts:19:1 › GL1: the sentence and the saved views as links; no canvas and no stream; a view's link opens its own page
 [65/65] test/govuk/scripts-off/live-graph.spec.ts:31:1 › GL2: a case with no saved views says so
   65 passed (1.7m)
+[1/2] test/govuk/keyboard/case-history.spec.ts:19:3 › a case's history with scripts › HK1 (CS121): History and restore, Restore, Cancel and Restore the graph, each by Tab and Enter, ending on the live graph
+[2/2] test/govuk/scripts-off/case-history.spec.ts:20:3 › a case's history with scripts switched off › HO1 (CS121): every step of the restore works with no script, by keyboard alone
+  2 passed (10.9s)

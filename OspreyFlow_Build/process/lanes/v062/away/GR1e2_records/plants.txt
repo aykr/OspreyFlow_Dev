@@ -1,0 +1,21 @@
+RED   CS111 the form passed on as the restore's body
+RED   CS111 the 303 back to the history, not the live graph
+RED   CS113 Restore offered whatever the route's restorable
+RED   CS113 the asking page offering a brief step's button
+RED   CS114 Restore offered below Editor
+RED   CS114 a Viewer read as one who restores
+RED   CS115 the right's 403 said as the level's, not the 404 page
+RED   CS115 the case's refusal drawn as could not be read
+RED   CS116 the list read before the history
+RED   CS117 the step's 404 said as the case's
+RED   CS118 the cap's refusal read as any other 409
+GREEN CS118 (control: a no-op change, expected to stay green)
+RED   CS118 a failed read drawn as an empty history
+RED   CS118 an unknown 409 hidden as the 404 page
+RED   CS119 an id in the page's words
+RED   CS120 the live page's link left out
+RED   CS121 the button made a script's
+RED   CS122 a fixture that restores a brief step
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m12 passed[39m[22m[90m (12)[39m
+0
