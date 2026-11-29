@@ -240,6 +240,23 @@ describe("Analyst promotions on the GOV.UK tree (Scenario RP)", () => {
     const no = await denied.get(LIST);
     expect(textOf(placeOf(no.text))).toContain("Reading the analyst promotions is not available to you: it needs rights you do not hold, or the dataset is not one of yours.");
     expect(no.text).not.toContain("promotion-wing-1");
+    // Catch-up, 29 November 2026 (rule 4): a promotion's Details, read without the right and on a dataset not theirs, and a decision
+    // forged on a dataset not theirs: each asked, refused, and one sentence with nothing of the promotion.
+    for (const [w, words] of [
+      [noRight, "Reading the analyst promotions is not available to you: it needs rights you do not hold, or the dataset is not one of yours."],
+      [denied, "Reading the analyst promotions is not available to you: it needs rights you do not hold, or the dataset is not one of yours."],
+    ] as const) {
+      const page = await w.get(one("p-1"));
+      expect([403, 404]).toContain(page.status);
+      expect(textOf(placeOf(page.text))).toContain(words);
+      expect(page.text).not.toContain("promotion-wing-1");
+      expect(placeOf(page.text)).not.toContain("govuk-summary-list");
+      expect(w.conduit.calls.some((c) => c.method === "GET" && c.path.endsWith("/promotions/p-1"))).toBe(true);
+    }
+    const forgedElsewhere = await decide(denied, "p-1", "approve");
+    expect(decisions(denied)).toHaveLength(1);
+    expect(forgedElsewhere.status).toBe(404);
+    expect(textOf(placeOf(forgedElsewhere.text))).toBe("Deciding this promotion is not available to you: it needs rights you do not hold, or the dataset is not one of yours.");
     // A decision forged by a non-Author: posted, refused, said in its words.
     const seed = SEED();
     seed.author = false;
