@@ -145,6 +145,7 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
           "a: Download as DMN",
           "a: Show its alerts",
           "a: Changes to this case's rules",
+          "a: Held rows",
           "a: Back to what raises alerts",
         ]);
         await page.getByRole("link", { name: "Changes to this case's rules" }).focus();
@@ -158,6 +159,41 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
       },
       "rule-author",
       ["rule-routes"],
+    );
+  });
+});
+
+test.describe("held rows with scripts (RM6)", () => {
+  test("RUK6: Tab reaches each load's reason, Release and load and Reject in the page's order; Enter asks first, and Enter on the answer releases", async ({ page }) => {
+    await withService(
+      async ({ base }) => {
+        await page.goto(`${base}/session/sign-in`);
+        await page.goto(`${base}/rules?case=case-held&held=1`);
+        const order = await stops(page);
+        // Each load's controls say which load they decide (to a screen reader, after the visible words), so no two stops share a name.
+        const first = "2 rows of harbour-payments.csv, held 22 November 2026, 07:30 UTC";
+        const second = "1 row of harbour-payments-week-2.csv, held 22 November 2026, 08:15 UTC";
+        expect(order.slice(0, 8)).toEqual([
+          "a: Skip to main content",
+          "button: Sign out",
+          `textarea: Reason (required to reject): ${first}`,
+          `button: Release and load: ${first}`,
+          `button: Reject: ${first}`,
+          `textarea: Reason (required to reject): ${second}`,
+          `button: Release and load: ${second}`,
+          `button: Reject: ${second}`,
+        ]);
+        expect(order.at(-1)).toBe("a: Back to what raises alerts");
+        await page.locator("section.held__load").first().getByRole("button", { name: /^Release and load/ }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Release and load 2 rows of harbour-payments.csv, held 22 November 2026, 07:30 UTC?");
+        await page.getByRole("button", { name: "Yes, release and load" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/done=released&links=2$/);
+        await expect(page.getByText("Released and loaded: 2 link(s) made.")).toBeVisible();
+      },
+      "held-author",
+      ["held-routes"],
     );
   });
 });

@@ -56,4 +56,29 @@ test.describe("what raises alerts with scripts switched off", () => {
       await conduit.stop();
     }
   });
+
+  test("RUO3: held rows are whole, and a rejection is asked and sent as plain forms without a script (RM6)", async ({ page }) => {
+    const routes = ["held-routes"];
+    const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r, n) => [r, `tok-held-off-${n}-${r}`])));
+    const service = await startQueueService(assets, conduit.url, conduit.tokens["held-author"] as string);
+    try {
+      await page.goto(`${service.base}/session/sign-in`);
+      await page.goto(`${service.base}/rules?case=case-held&held=1`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Held rows");
+      await expect(page.locator("section.held__load")).toHaveCount(4);
+      // Release load A first, as this world's golden does, so each read after a write is the route's own.
+      await page.locator("section.held__load").nth(0).getByRole("button", { name: /^Release and load/ }).press("Enter");
+      await page.getByRole("button", { name: "Yes, release and load" }).press("Enter");
+      await expect(page.getByText("Released and loaded: 2 link(s) made.")).toBeVisible();
+      const second = page.locator("section.held__load").nth(0);
+      await second.getByLabel(/^Reason \(required to reject\)/).fill("Checked with the bank: the payments are a payroll run");
+      await second.getByRole("button", { name: /^Reject/ }).press("Enter");
+      await page.getByRole("button", { name: "Yes, reject" }).press("Enter");
+      await expect(page.getByText("Rejected 1 row(s); they will not be loaded.")).toBeVisible();
+      expect(conduit.misses).toEqual([]);
+    } finally {
+      await service.stop();
+      await conduit.stop();
+    }
+  });
 });

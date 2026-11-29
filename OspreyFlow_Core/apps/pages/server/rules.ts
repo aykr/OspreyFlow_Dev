@@ -28,6 +28,7 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 import { FILTERED, RULES_PATH, RULES_WORDS, filtered, readLists, readSources, rulesHref } from "./views/rulesWords.js";
 import type { FilterKey } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { heldGet, heldPost } from "./heldRows.js";
 import { changesGet, ruleGet, ruleHref } from "./rule.js";
 
 interface Settings {
@@ -70,6 +71,12 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
   const settings = req.app.locals["studio"] as Settings;
   const caseId = identifier(req.query["case"]);
   if (caseId === undefined) return notFound(res);
+  // RM6: held rows, the one view that writes.
+  if (req.query["held"] !== undefined) {
+    if (req.query["held"] !== "1") return notFound(res);
+    return req.method === "POST" ? heldPost(req, res, caseId) : heldGet(req, res, caseId);
+  }
+  if (req.method !== "GET") return notFound(res);
   // RM2a2: one rule, its file, or the case's Changes, on the same page.
   if (req.query["rule"] !== undefined) return ruleGet(req, res, caseId);
   if (req.query["changes"] !== undefined) return req.query["changes"] === "1" ? changesGet(req, res, caseId) : notFound(res);
@@ -116,7 +123,7 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
 export const rulesPage: PageModule = {
   id: "alert-rules",
   path: "/rules",
-  methods: ["GET"],
+  methods: ["GET", "POST"],
   trees: ["govuk"],
   handler: rulesGet,
 };

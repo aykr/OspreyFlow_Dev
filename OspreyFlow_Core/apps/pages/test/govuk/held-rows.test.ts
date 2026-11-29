@@ -110,7 +110,8 @@ const loadsOf = (html: string): { heading: string; why: string; rows: string[]; 
       heading: plain((/<h2>([\s\S]*?)<\/h2>/.exec(body)?.[1] as string | undefined) ?? ""),
       why: plain((/<p class="held__why">([\s\S]*?)<\/p>/.exec(body)?.[1] as string | undefined) ?? ""),
       rows: [...((/<ul class="held__rows">([\s\S]*?)<\/ul>/.exec(body)?.[1] as string | undefined) ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((r) => plain(r[1] as string)),
-      buttons: [...body.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)].map((b) => plain(b[1] as string)),
+      // Each button's visible words (each also says, to a screen reader alone, which load it decides).
+      buttons: [...body.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)].map((b) => plain((b[1] as string).replace(/<span class="visually-hidden">[\s\S]*?<\/span>/g, ""))),
     };
   });
 const hiddenOf = (html: string, name: string): string[] =>
@@ -131,12 +132,12 @@ function fieldsOf(file: string, name: string): { field: string; required: boolea
 
 /** The scenario's "Left out of held rows, by field name" sentence, held here too: `test_govuk_rules_scenario.py` holds them equal. */
 const LEFT_OUT = [
-  "HeldRow.investigation_id", "HeldRow.recipe_id", "HeldRow.recipe_version", "HeldRow.rule_id", "HeldRow.handling", "HeldRow.status",
+  "HeldRow.id", "HeldRow.investigation_id", "HeldRow.recipe_id", "HeldRow.recipe_version", "HeldRow.rule_id", "HeldRow.handling", "HeldRow.status",
   "HeldRow.decided_by", "HeldRow.decided_at", "HeldRow.decision_reason", "HeldRow.dataset_id",
 ];
-/** How each drawn field is changed, on the first row. */
+/** How each drawn field is changed, on the first row. (A row's id is not on the list: it is carried in the question's hidden fields alone,
+ * which RU29 and RU32 prove are the rows shown.) */
 const DRAWN: Record<string, (r: Body) => void> = {
-  "HeldRow.id": (r) => void (r["id"] = "held-another"),
   "HeldRow.load_id": (r) => void (r["load_id"] = "load-another"),
   "HeldRow.source": (r) => void (r["source"] = "/var/lib/osprey/ingest/uploaded/another.csv"),
   "HeldRow.row_index": (r) => void (r["row_index"] = 40),
@@ -160,7 +161,8 @@ describe("held rows on the GOV.UK rules page", () => {
     ]);
     expect(loads[0]?.why).toBe("Why: the rule overran its budget");
     expect(loads[1]?.why).toBe("Why: the rule could not read the amount");
-    expect(loads[0]?.rows).toEqual(["Row 12: payer Jordan Reed · amount 9500", "Row 13: payer Jordan Reed · amount 9400"]);
+    // A row's fields in the order the route sent them (the goldens' one JSON form sorts a row's keys).
+    expect(loads[0]?.rows).toEqual(["Row 12: amount 9500 · payer Jordan Reed", "Row 13: amount 9400 · payer Jordan Reed"]);
     const text = words(res.text);
     for (const id of ["load-held-a", "recipe-held-a", "rule-held-structuring", "held-a-1", "/var/lib/osprey"]) expect(text, id).not.toContain(id);
     // Rule 15: a load's id as a heading is seen.
@@ -273,7 +275,7 @@ describe("held rows on the GOV.UK rules page", () => {
     const editor = await visit("held-editor");
     expect(loadsOf((await editor.get(PAGE)).text).every((l) => l.buttons.length === 0)).toBe(true);
     for (const action of ["release", "reject"]) {
-      const res = await editor.post({ action, load: action === "release" ? "load-held-a" : "load-held-b", reason: REASON, confirm: "1", id: action === "release" ? A_IDS : ["held-b-1"] });
+      const res = await editor.post({ action, load: action === "release" ? "load-held-a" : "load-held-b", reason: action === "release" ? "" : REASON, confirm: "1", id: action === "release" ? A_IDS : ["held-b-1"] });
       expect(res.headers["location"], action).toBe(`${PAGE}&problem=${action === "release" ? "releaseLevel" : "rejectLevel"}`);
     }
     const page = words((await editor.get(`${PAGE}&problem=releaseLevel`)).text);
@@ -309,7 +311,7 @@ describe("held rows on the GOV.UK rules page", () => {
       const page = async (body: unknown): Promise<string> => {
         const v = await visit();
         v.conduit.fault = { path: HELD, status: 200, body };
-        return mainOf((await v.get(PAGE)).text);
+        return sameFor(v.csrf, mainOf((await v.get(PAGE)).text));
       };
       const [a, b] = [await page(before), await page(after)];
       if (DRAWN[key] && a === b) found.push(`${key} is not drawn`);

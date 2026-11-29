@@ -22,9 +22,9 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
 `OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md` and the files its rows cite, and under `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`,
 `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/rules.test.ts`, `apps/pages/test/govuk/keyboard/rules.spec.ts`,
-`apps/pages/test/govuk/scripts-off/rules.spec.ts`, `apps/pages/test/govuk/rule.test.ts` (RM2a2), `apps/pages/server/{rules,pageList}.ts`
+`apps/pages/test/govuk/scripts-off/rules.spec.ts`, `apps/pages/test/govuk/rule.test.ts` (RM2a2), `apps/pages/test/govuk/held-rows.test.ts` (RM6), `apps/pages/server/{rules,pageList}.ts`
 and `packages/schemas/generated/{AlertSource,SuppressedAlert,ScreeningListsOverview,TypologyRule,RuleVersion,RuleScheduleView,RuleRun,
-RuleAuditPage,RuleAuditEntry}.ts`.
+RuleAuditPage,RuleAuditEntry,HeldRow}.ts`.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same checks the real inputs pass.
 """
@@ -49,7 +49,7 @@ FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "rules.test.ts"
 #: Each later part's page test and the first row it writes (RM2a2: one rule's page and Changes, from RU14).
-PART_TESTS: list[tuple[int, Path]] = [(14, PAGES / "test" / "govuk" / "rule.test.ts")]
+PART_TESTS: list[tuple[int, Path]] = [(14, PAGES / "test" / "govuk" / "rule.test.ts"), (27, PAGES / "test" / "govuk" / "held-rows.test.ts")]
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "rules.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "rules.spec.ts"
 PAGE_MODULE = PAGES / "server" / "rules.ts"
@@ -63,22 +63,23 @@ PAGE_TEST_NAME = "rules.test.ts"
 PATH = "/rules"
 ROW = "alert-rules"
 #: The rows of each part, in order: RM2a1's, then each later part's after them.
-EXPECTED_IDS = [f"RU{n}" for n in range(1, 27)]
+EXPECTED_IDS = [f"RU{n}" for n in range(1, 39)]
 ROW_NAME = "Rules and Monitoring: what raises alerts, the rules, their editor, tests, changes and screening lists"
 ROW_SLICE = "RM1"
 #: The types the census walks.
 CENSUS_TYPES = ("AlertSource", "SuppressedAlert", "ScreeningListStatus", "ScreeningListsOverview",
-                "TypologyRule", "RuleVersion", "RuleScheduleView", "RuleRun", "RuleAuditPage", "RuleAuditEntry")  # fmt: skip
+                "TypologyRule", "RuleVersion", "RuleScheduleView", "RuleRun", "RuleAuditPage", "RuleAuditEntry", "HeldRow")  # fmt: skip
 #: The generated file each census type is declared in.
 GENERATED_FILE = {"AlertSource": "AlertSource", "SuppressedAlert": "SuppressedAlert", "ScreeningListStatus": "ScreeningListsOverview",
                   "ScreeningListsOverview": "ScreeningListsOverview", "TypologyRule": "TypologyRule", "RuleVersion": "RuleVersion",
                   "RuleScheduleView": "RuleScheduleView", "RuleRun": "RuleRun", "RuleAuditPage": "RuleAuditPage",
-                  "RuleAuditEntry": "RuleAuditEntry"}  # fmt: skip
+                  "RuleAuditEntry": "RuleAuditEntry", "HeldRow": "HeldRow"}  # fmt: skip
 #: Each census sentence, the page test whose LEFT_OUT list holds it equal, and the types it may name (RM2a1's, then RM2a2's).
 CENSUS_SENTENCES = (
     ("**Left out, by field name**", PAGE_TEST_NAME, ("AlertSource", "SuppressedAlert", "ScreeningListStatus", "ScreeningListsOverview")),
     ("**Left out of a rule's page, by field name**", "rule.test.ts",
      ("TypologyRule", "RuleVersion", "RuleScheduleView", "RuleRun", "RuleAuditPage", "RuleAuditEntry")),
+    ("**Left out of held rows, by field name**", "held-rows.test.ts", ("HeldRow",)),
 )  # fmt: skip
 
 
@@ -271,7 +272,7 @@ def route_problems(data: dict[str, Any]) -> list[str]:
 def module_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for label, needle in (("its id", f'id: "{ROW}"'), ("its path", f'path: "{PATH}"'), ("the GOV.UK tree alone", 'trees: ["govuk"]'),
-                          ("GET alone", 'methods: ["GET"]')):  # fmt: skip
+                          ("GET and the held rows' POST alone", 'methods: ["GET", "POST"]')):  # fmt: skip
         if needle not in data["page_module"]:
             found.append(f"the page module does not name {label}: {needle!r}")
     if not re.search(r"^  rulesPage,$", data["page_list"], flags=re.MULTILINE) or 'import { rulesPage } from "./rules.js";' not in data["page_list"]:
@@ -408,7 +409,11 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/rules-and-monitoring"'), module_problems, "its path"),
     ("the page for both trees", _replace("page_module", 'trees: ["govuk"]', 'trees: ["default", "govuk"]'), module_problems, "GOV.UK tree alone"),
-    ("the page answering POST", _replace("page_module", 'methods: ["GET"]', 'methods: ["GET", "POST"]'), module_problems, "GET alone"),
+    ("the page answering PUT", _replace("page_module", 'methods: ["GET", "POST"]', 'methods: ["GET", "POST", "PUT"]'), module_problems, "POST alone"),
+    # RM6: held rows' own census and rows.
+    ("a held rows field the type does not have", _in_section("`HeldRow.rule_id`", "`HeldRow.colour`"), census_problems, "no field colour"),
+    ("the held rows test's list not the scenario's", _part("held-rows.test.ts", "const LEFT_OUT = [", 'const LEFT_OUT = ["HeldRow.reason", '), census_problems, "held-rows.test.ts's LEFT_OUT"),
+    ("a held rows case retitled", _part("held-rows.test.ts", 'it("RU33: ', 'it("RU93: '), scenario_problems, "titled RU33"),
     ("the page under another row", _replace("page_module", f'id: "{ROW}"', 'id: "alerts-rules-watches"'), module_problems, "its id"),
     ("the page left out of the table of pages", _replace("page_list", "  rulesPage,\n", ""), module_problems, "does not hold the page"),
 ]
