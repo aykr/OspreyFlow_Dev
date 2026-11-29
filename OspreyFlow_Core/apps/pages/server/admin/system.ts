@@ -83,6 +83,8 @@ async function systemPost(req: Request, access: Access): Promise<SectionOutcome>
   if (reply === undefined) return message(502, ADMIN_SYSTEM_WORDS.notDone);
   if (reply.status === 401) return ended();
   if (reply.status === 403 || reply.status === 404) return { kind: "not-found" };
+  // The Conduit's own refusal of the value is said in the same words as the page's (the brief: "A 422 in words").
+  if (reply.status === 422) return page(422, { kind: "owners-error" }, false, { errorTitle: true });
   if (reply.status !== 200) return message(502, ADMIN_SYSTEM_WORDS.notDone);
   const saved = OWNER_CHOICES.find((o) => o.value === ownerSettingOf(reply.json)) ?? choice;
   req.session.systemSaid = ADMIN_SYSTEM_WORDS.ownersSaved(saved.label);
