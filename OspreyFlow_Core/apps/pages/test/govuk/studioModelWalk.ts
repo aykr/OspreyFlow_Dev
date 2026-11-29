@@ -96,6 +96,8 @@ export const MODEL_TAB_ORDER: string[] = [
   PIN("Cyber threat analytics (STIX 2.1)"),
   "button: Save draft",
   "button: Discard draft",
+  // Slice IS2c1: under the live model's table, the link to the version history.
+  "a: See the version history",
 ];
 
 export async function openModel(page: Page, base: string): Promise<void> {

@@ -35,6 +35,15 @@
  * the page and nothing is sent. Who may make it live is the Conduit's rule (the owner's O8 (a)): the page offers the form to anyone
  * who can read the impact and posts every request, so the Conduit refuses what it refuses, in its words. A Make live carried out
  * is said once, in a banner held in the session for the Model page's next view, never in the address.
+ *
+ * **The version history, the GOV.UK tree's alone too** (slice IS2c1; scenario ML14 to ML21; ADR-152 X6):
+ *
+ *   GET  /studio/model?case=<case>&view=versions   the versions made live, newest first, as a GOV.UK table
+ *   POST /studio/model  action=revert              `version`: the row's own, a draft opened as a copy of it
+ *
+ * Read as the person (`GET …/model/versions`, then `GET …/model` for an open draft). Each previous version's row has the form
+ * *Open a draft from this version*, sending exactly `{version}` of that row, unless a draft is open, which a sentence says. The
+ * Conduit's refusals are said in its words; a draft opened is said once in the Model page's banner.
  */
 import type { Request, Response } from "express";
 
@@ -44,15 +53,18 @@ import type { PageModule } from "./pages.js";
 import { context, loadFrame, one } from "./studio.js";
 import type { Frame } from "./studio.js";
 import { refusalWords } from "./views/studioWords.js";
-import { readImpact } from "./views/modelImpact.js";
+import { readImpact, readVersions } from "./views/modelImpact.js";
 import { LIVE_WORDS } from "./views/modelLiveWords.js";
 import { MODEL_WORDS, PACK_FIELDS, packsFrom, pinsOf, readModel, revisionOf, storeWords, typeRows, versionOf, whenWords } from "./views/modelWords.js";
 import type { ModelRead, ModelVersion, TypeRow } from "./views/modelWords.js";
 
 declare module "express-session" {
   interface SessionData {
-    /** A Make live just carried out: the Model page says so once, at its next view of that dataset (slice IS2b). */
-    modelMadeLive?: { datasetId: string; words: string };
+    /**
+     * A Make live (slice IS2b) or a draft opened from a version (slice IS2c1) just carried out: the Model page says so once, at
+     * its next view of that dataset.
+     */
+    modelBanner?: { datasetId: string; words: string };
   }
 }
 
@@ -188,6 +200,7 @@ function render(req: Request, res: Response, frame: Frame, shown: Shown, extra: 
       modelWords: MODEL_WORDS,
       liveWords: LIVE_WORDS,
       makeLiveHref: frame.caseId === null ? null : `/studio/model?${new URLSearchParams({ case: frame.caseId, view: "make-live" }).toString()}`,
+      versionsHref: frame.caseId === null ? null : `/studio/model?${new URLSearchParams({ case: frame.caseId, view: "versions" }).toString()}`,
       // Make live is the GOV.UK tree's alone: the Default tree's template draws none of it.
       offerMakeLive: onGovuk(req),
       madeLive: extra.madeLive ?? null,
@@ -210,9 +223,13 @@ async function modelGet(req: Request, res: Response): Promise<void> {
     await showMakeLive(req, res, frame);
     return;
   }
+  if (onGovuk(req) && one(req.query["view"]) === "versions") {
+    await showVersions(req, res, frame);
+    return;
+  }
   // The banner of a Make live just carried out is the session's, once, and only for the dataset it was made in.
-  const held = req.session.modelMadeLive;
-  if (held !== undefined) delete req.session.modelMadeLive;
+  const held = req.session.modelBanner;
+  if (held !== undefined) delete req.session.modelBanner;
   render(req, res, frame, await showModel(frame), { madeLive: held !== undefined && held.datasetId === frame.datasetId ? held.words : null });
 }
 
@@ -347,7 +364,7 @@ async function makeLivePost(req: Request, res: Response, frame: Frame, fields: R
   if (reply?.status === 200) {
     const live = typeof said?.live?.version === "number" ? said.live.version : version;
     const flagged = Array.isArray(said?.flagged) ? said.flagged.length : 0;
-    req.session.modelMadeLive = { datasetId, words: LIVE_WORDS.banner(live, flagged) };
+    req.session.modelBanner = { datasetId, words: LIVE_WORDS.banner(live, flagged) };
     res.redirect(303, `/studio/model?${new URLSearchParams({ case: caseId }).toString()}`);
     return;
   }
@@ -380,6 +397,112 @@ async function makeLivePost(req: Request, res: Response, frame: Frame, fields: R
   await showMakeLive(req, res, frame, { status: 502, problem: LIVE_WORDS.failed, owners, askOwners });
 }
 
+
+// ------------------------------------------------------------------------------------------------------------ the versions
+
+export type VersionsView =
+  | { kind: "none" }
+  | { kind: "refused"; words: string }
+  | { kind: "unreadable" }
+  | {
+      kind: "versions";
+      rows: { name: string; state: string; by: string; when: string; holds: string; version: number; previous: boolean }[];
+      /** The open draft's version, when there is one: no draft may be opened from a version while it is. */
+      draftOpen: number | null;
+      readOnly: boolean;
+    };
+
+const versionsPath = (datasetId: string): string => v1("datasets", datasetId, "model", "versions");
+const revertPath = (datasetId: string): string => v1("datasets", datasetId, "model", "revert");
+
+/** The versions and the open draft, read as the person (slice IS2c1), and what the page draws of them. */
+async function versionsView(frame: Frame, readOnly: boolean): Promise<{ view: VersionsView; status: number }> {
+  if (frame.caseId === null || frame.casesProblem !== null) return { view: { kind: "none" }, status: 200 };
+  if (frame.switchProblem !== null || frame.datasetId === null || frame.conduit === undefined) {
+    return { view: { kind: "refused", words: MODEL_WORDS.refused }, status: 403 };
+  }
+  const reply = await ask(frame.conduit, { path: versionsPath(frame.datasetId) });
+  if (reply !== undefined && [401, 403, 404].includes(reply.status)) return { view: { kind: "refused", words: refusedWords(reply.status) }, status: reply.status };
+  const versions = reply?.status === 200 ? readVersions(reply.json) : undefined;
+  if (versions === undefined) return { view: { kind: "unreadable" }, status: 502 };
+  const modelReply = await ask(frame.conduit, { path: modelPath(frame.datasetId) });
+  if (modelReply !== undefined && [401, 403, 404].includes(modelReply.status)) {
+    return { view: { kind: "refused", words: refusedWords(modelReply.status) }, status: modelReply.status };
+  }
+  const read = modelReply?.status === 200 ? readModel(modelReply.json) : undefined;
+  if (read === undefined) return { view: { kind: "unreadable" }, status: 502 };
+  return {
+    view: {
+      kind: "versions",
+      rows: versions.map((v) => ({
+        name: LIVE_WORDS.versionName(v.version),
+        state: LIVE_WORDS.stateWords(v.state),
+        by: v.made_live_by ?? "",
+        when: v.made_live_at === null ? "" : whenWords(v.made_live_at),
+        holds: LIVE_WORDS.holds(v.packs, v.extensions, v.reverted_from),
+        version: v.version,
+        previous: v.state === "previous",
+      })),
+      draftOpen: read.draft === null ? null : read.draft.version,
+      readOnly,
+    },
+    status: 200,
+  };
+}
+
+async function showVersions(req: Request, res: Response, frame: Frame, over: { problem?: string | null; status?: number; readOnly?: boolean } = {}): Promise<void> {
+  frame.pipelinesProblem = null;
+  const shown = await versionsView(frame, over.readOnly === true);
+  const status = shown.view.kind === "versions" ? (over.status ?? shown.status) : shown.status;
+  const caseId = frame.caseId;
+  res.status(status).render(
+    "studio/model-versions",
+    context(req, frame, {
+      title: MODEL_WORDS.title,
+      vv: shown.view,
+      liveWords: LIVE_WORDS,
+      problem: shown.view.kind === "refused" ? null : (over.problem ?? null),
+      back: caseId === null ? null : `/studio/model?${new URLSearchParams({ case: caseId }).toString()}`,
+    }),
+  );
+}
+
+async function revertPost(req: Request, res: Response, frame: Frame, fields: Record<string, string>): Promise<void> {
+  const conduit = frame.conduit as Conduit;
+  const datasetId = frame.datasetId as string;
+  const caseId = frame.caseId as string;
+  // The row's own version, as its form carries it: never one the page picks.
+  const version = versionOf(fields["version"]);
+  if (version === undefined) {
+    await showVersions(req, res, frame, { status: 400, problem: MODEL_WORDS.notUnderstood });
+    return;
+  }
+  const reply = await ask(conduit, { method: "POST", path: revertPath(datasetId), json: { version } });
+  const said = reply?.json as { error?: unknown; detail?: unknown; version?: unknown } | undefined;
+  if (reply?.status === 201 || reply?.status === 200) {
+    const draft = typeof said?.version === "number" ? said.version : null;
+    req.session.modelBanner = { datasetId, words: LIVE_WORDS.reverted(version, draft) };
+    res.redirect(303, `/studio/model?${new URLSearchParams({ case: caseId }).toString()}`);
+    return;
+  }
+  if (reply !== undefined && [401, 403, 404].includes(reply.status)) {
+    res.status(reply.status).render(
+      "studio/model-versions",
+      context(req, frame, { title: MODEL_WORDS.title, vv: { kind: "refused", words: refusedWords(reply.status) }, liveWords: LIVE_WORDS, problem: null, back: `/studio/model?${new URLSearchParams({ case: caseId }).toString()}` }),
+    );
+    return;
+  }
+  const detail = typeof said?.detail === "string" && said.detail.trim() !== "" ? said.detail : null;
+  if (reply?.status === 409 && detail !== null) {
+    await showVersions(req, res, frame, { status: 409, problem: detail, readOnly: said?.error === "composite_read_only" });
+    return;
+  }
+  if (reply !== undefined && reply.status >= 400 && reply.status < 500) {
+    await showVersions(req, res, frame, { status: reply.status, problem: LIVE_WORDS.revertRefusedWith(reply.status) });
+    return;
+  }
+  await showVersions(req, res, frame, { status: 502, problem: LIVE_WORDS.revertFailed });
+}
 
 // -------------------------------------------------------------------------------------------------------------- writing
 
@@ -470,6 +593,10 @@ async function modelPost(req: Request, res: Response): Promise<void> {
   }
   if (fields["action"] === "make-live" && onGovuk(req)) {
     await makeLivePost(req, res, frame, fields);
+    return;
+  }
+  if (fields["action"] === "revert" && onGovuk(req)) {
+    await revertPost(req, res, frame, fields);
     return;
   }
   const action = ACTIONS.find((a) => a === fields["action"]) as Action | undefined;

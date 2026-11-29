@@ -723,11 +723,13 @@ describe("the Model step (Scenario MS)", () => {
       expect(controlProblems((await w.get(path)).text), path).toEqual([]);
     }
     const res = await w.get(PATH);
-    // Beyond the frame's own controls the place adds only forms, their labelled inputs and their buttons, and (slice IS2b) the one
-    // link to make the draft live: no other link, no select or script.
+    // Beyond the frame's own controls the place adds only forms, their labelled inputs and their buttons, the one link to make the
+    // draft live (slice IS2b) and the one to the version history (slice IS2c1): no other link, no select or script.
     const makeLive = /<a class="govuk-link" href="\/studio\/model\?case=[^"&]*&amp;view=make-live">Make this draft live<\/a>/;
+    const history = /<a class="govuk-link" href="\/studio\/model\?case=[^"&]*&amp;view=versions">See the version history<\/a>/;
     expect(placeOf(res.text)).toMatch(makeLive);
-    expect(placeOf(res.text).replace(makeLive, "")).not.toMatch(/<(?:select|textarea|a)\b/i);
+    expect(placeOf(res.text)).toMatch(history);
+    expect(placeOf(res.text).replace(makeLive, "").replace(history, "")).not.toMatch(/<(?:select|textarea|a)\b/i);
     expect(placeOf(res.text)).not.toMatch(/<input\b(?![^>]*type="hidden")(?![^>]*type="text")/i);
     expect(res.text).toMatch(/<form method="get" action="\/studio\/model"/);
     expect(res.text).not.toMatch(/Content-Security-Policy[^>]*unsafe-inline/i);

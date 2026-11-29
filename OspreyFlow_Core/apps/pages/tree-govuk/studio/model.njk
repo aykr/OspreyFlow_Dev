@@ -97,6 +97,8 @@
 <p class="govuk-body">{{ mv.live.version }}</p>
 <p class="govuk-body">{{ mv.live.builtOn }}</p>
 {{ types(mv.live.caption, mv.live.rows, modelWords.noTypes, modelWords.columns) }}
+{% if offerMakeLive and versionsHref %}<p class="govuk-body"><a class="govuk-link" href="{{ versionsHref }}">{{ liveWords.historyLink }}</a></p>
+{% endif %}
 {% else %}
 <p class="govuk-body">{{ modelWords.noLive }}</p>
 {% endif %}

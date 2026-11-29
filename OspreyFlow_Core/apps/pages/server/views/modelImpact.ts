@@ -25,6 +25,46 @@ export interface ModelImpact {
   composites: string[];
 }
 
+export interface VersionRow {
+  version: number;
+  state: "live" | "previous";
+  packs: Record<string, number>;
+  extensions: string[];
+  made_live_by: string | null;
+  made_live_at: string | null;
+  reverted_from: number | null;
+}
+
+/** `GET …/model/versions` as the Conduit answers it (IS2c1, `ModelVersions`), each version whole, or `undefined` (rule 2). */
+export function readVersions(json: unknown): VersionRow[] | undefined {
+  const list = (json as { versions?: unknown } | null)?.versions;
+  if (!Array.isArray(list)) return undefined;
+  const rows: VersionRow[] = [];
+  for (const item of list as unknown[]) {
+    const v = item as Record<string, unknown> | null;
+    if (v === null || typeof v !== "object") return undefined;
+    const packs = v["packs"];
+    const extensions = strings(v["extensions"]);
+    const okPacks = typeof packs === "object" && packs !== null && !Array.isArray(packs) && Object.values(packs).every((n) => typeof n === "number");
+    const nullableString = (x: unknown): boolean => x === null || x === undefined || typeof x === "string";
+    if (
+      typeof v["version"] !== "number" || (v["state"] !== "live" && v["state"] !== "previous") || !okPacks || extensions === undefined ||
+      !nullableString(v["made_live_by"]) || !nullableString(v["made_live_at"]) ||
+      (v["reverted_from"] !== null && v["reverted_from"] !== undefined && typeof v["reverted_from"] !== "number")
+    ) return undefined;
+    rows.push({
+      version: v["version"],
+      state: v["state"],
+      packs: packs as Record<string, number>,
+      extensions,
+      made_live_by: typeof v["made_live_by"] === "string" ? v["made_live_by"] : null,
+      made_live_at: typeof v["made_live_at"] === "string" ? v["made_live_at"] : null,
+      reverted_from: typeof v["reverted_from"] === "number" ? v["reverted_from"] : null,
+    });
+  }
+  return rows;
+}
+
 const strings = (value: unknown): string[] | undefined =>
   Array.isArray(value) && value.every((v) => typeof v === "string") ? (value as string[]) : undefined;
 

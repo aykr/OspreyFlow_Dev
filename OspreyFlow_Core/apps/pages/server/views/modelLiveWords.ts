@@ -51,6 +51,29 @@ export const LIVE_WORDS = {
   banner: (version: number, flagged: number) =>
     `Version ${version} is live; ${flagged === 0 ? "no pipeline needs" : flagged === 1 ? "1 pipeline needs" : `${flagged} pipelines need`} attention.`,
   noDraft: "There is no draft to make live.",
+  // --- the version history (slice IS2c1)
+  historyLink: "See the version history",
+  historyHeading: "Version history",
+  historyIntro:
+    "Each version of this domain model that was made live, newest first. Opening a draft from an earlier version copies it into a new draft; nothing that runs changes until that draft is made live.",
+  historyCaption: "Versions of the domain model, newest first",
+  historyColumns: ["Version", "State", "Made live by", "When", "What it holds"],
+  versionName: (version: number) => `Version ${version}`,
+  stateWords: (state: "live" | "previous") => (state === "live" ? "Live" : "Previous version"),
+  holds: (packs: Record<string, number>, extensions: readonly string[], from: number | null) => {
+    const pinned = Object.entries(packs).sort(([a], [b]) => a.localeCompare(b)).map(([pack, v]) => `${pack} ${v}`);
+    const packWords = pinned.length === 0 ? "Packs: none, the POLE core alone." : `Packs: ${pinned.join(", ")}.`;
+    const typeWords = extensions.length === 0 ? "Types: none of its own." : `Types: ${extensions.join(", ")}.`;
+    return `${packWords} ${typeWords}${from === null ? "" : ` Copied from version ${from}.`}`;
+  },
+  openFrom: (version: number) => `Open a draft from version ${version}`,
+  draftOpen: (version: number) => `A draft is open (version ${version}): make it live or discard it before opening a draft from an earlier version.`,
+  noVersions: "No version of this domain model has been made live yet.",
+  versionsUnreadable: "The version history could not be read just now. Try again in a few minutes.",
+  reverted: (from: number, draft: number | null) =>
+    draft === null ? `A draft was opened from version ${from}.` : `A draft was opened from version ${from}. It goes live as version ${draft} when made live.`,
+  revertFailed: "No draft could be opened just now. Nothing was changed. Try again in a few minutes.",
+  revertRefusedWith: (status: number) => `Opening a draft from that version was refused (${status}). Nothing was changed.`,
   /** How the Conduit's refusal begins when the dataset already has its owners (`ALREADY_OWNED`, `services/api/app.py`). */
   alreadyOwned: "this dataset already has its owners",
   unreadable: "What making this draft live would change could not be read just now. Nothing was changed. Try again in a few minutes.",
