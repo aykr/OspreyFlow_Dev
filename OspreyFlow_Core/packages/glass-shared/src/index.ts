@@ -121,6 +121,8 @@ export * from "./alerts/names";
 export * from "./alerts/closingReasons";
 export * from "./alerts/api";
 export * from "./patterns/api";
+// The query builder's pattern state and its checks (slice GG4i1, moved from the workspace unchanged: I11).
+export * from "./patterns/store";
 export * from "./reports/api";
 export * from "./reports/caseHttp";
 export * from "./reports/dashboards";
