@@ -23,6 +23,9 @@ import {
   TEAM_WORDS,
   rightName,
   rightSays,
+  CANVAS_KEYS,
+  CANVAS_KEYS_HEADING,
+  GUIDE_FOR_PLACE,
 } from "@ospreyflow/glass-shared";
 
 /** The name of a right, for the one other page that says it (`adminPeopleWords.ts`: the Admin People page): imported once here, with the package bundled in. */
@@ -43,6 +46,8 @@ export const HELP_WORDS = {
   },
   levels: { id: "help-levels", heading: "Your level in a case" },
   teams: { id: "help-teams", heading: "Teams, leads and Authors" },
+  // The canvas's keys and the user guide (slice WL1, the owner's O-H1 (b)): Welcome's keys as a section of Help, at `/help#keys`.
+  keys: { id: "keys", heading: CANVAS_KEYS_HEADING, guide: GUIDE_FOR_PLACE.glass?.words ?? "", guideHref: "/v1/guides/user" },
   rights: {
     id: "help-rights",
     heading: "What each right lets you do",
@@ -52,6 +57,7 @@ export const HELP_WORDS = {
 } as const;
 
 export interface HelpView {
+  keys: { key: string; what: string }[];
   places: { name: string; says: string }[];
   roles: { name: string; says: string; places: string }[];
   levels: { name: string; says: string }[];
@@ -62,6 +68,7 @@ export interface HelpView {
 /** The page's content, read from `roles.ts` each time it is asked for (the words are static: nothing here is a person's). */
 export function helpView(): HelpView {
   return {
+    keys: CANVAS_KEYS.map(([key, what]) => ({ key, what })),
     places: Object.values(PLACE_WORDS).map((place) => ({ name: place.name, says: place.says })),
     roles: Object.values(ROLE_WORDS).map((role) => ({
       name: role.name,

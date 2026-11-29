@@ -1,7 +1,8 @@
 {#- Help: the roles, the places, the levels in a case, teams and Authors, and what each right lets a person do (slice GR2a; scenario HP).
     Static words from the shared package, complete without a script: headings, a captioned table for the roles and one for the rights
     (a column header is a th with scope col, the first cell of a row a th with scope row), definition lists for the places and the
-    levels, a list of the section links, and one way back. No form, no control and no call of its own. -#}
+    levels, a list of the section links, and one way back. No form, no control and no call of its own. Since slice WL1 (the owner's
+    O-H1 (b)) the canvas's keys and the user guide's link, Welcome's, are its last section, at `#keys`. -#}
 {% extends "layout.njk" %}
 {% block content %}
 <h1>{{ words.title }}</h1>
@@ -13,6 +14,7 @@
 <li><a href="#{{ words.levels.id }}">{{ words.levels.heading }}</a></li>
 <li><a href="#{{ words.teams.id }}">{{ words.teams.heading }}</a></li>
 <li><a href="#{{ words.rights.id }}">{{ words.rights.heading }}</a></li>
+<li><a href="#{{ words.keys.id }}">{{ words.keys.heading }}</a></li>
 </ul>
 </nav>
 <section aria-labelledby="{{ words.places.id }}">
@@ -60,6 +62,13 @@
 </tr>
 {% endfor %}</tbody>
 </table>
+</section>
+<section aria-labelledby="{{ words.keys.id }}">
+<h2 id="{{ words.keys.id }}">{{ words.keys.heading }}</h2>
+<dl class="govuk-summary-list">
+{% for k in help.keys %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key"><kbd>{{ k.key }}</kbd></dt><dd class="govuk-summary-list__value">{{ k.what }}</dd></div>
+{% endfor %}</dl>
+<p><a href="{{ words.keys.guideHref }}">{{ words.keys.guide }}</a></p>
 </section>
 <p><a href="/">{{ words.back }}</a></p>
 {% endblock %}
