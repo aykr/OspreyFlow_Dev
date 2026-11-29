@@ -272,6 +272,9 @@ class QueueStore:
                          statuses: Any = None, show: Any = None, older_than_days: Any = None, **_: Any) -> list[Any]:  # fmt: skip
         from services.api.alerts import QueueRow, default_severity
 
+        if show is not None or older_than_days is not None:
+            # Rule 15: the real query applies both (ADR-146 decision 2); answered here unfiltered, a golden would be wrong in silence.
+            raise NotImplementedError("QueueStore.list_queue does not model `show` or `older_than_days`: model them as the real query does")
         rows = []
         for a in self.alerts:
             kind = _kind(a)
