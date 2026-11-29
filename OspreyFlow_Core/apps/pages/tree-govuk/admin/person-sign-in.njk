@@ -1,0 +1,34 @@
+{#- Admin › People's sign-in actions (slice AD3e3; scenario AP, rows AP51 to AP64): the reset's words with *Reset sign-in* and *Keep it as
+    it is*; a one-time code shown once, on this answer alone (the owner's O-A1 (a)); the join's words with *Join the accounts* and *Cancel*,
+    the arrival's id only in the form's hidden field; or a refusal in words. No script. The words are
+    `server/views/adminSignInWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% block section %}
+{% if view.kind == "reset" %}
+<p>{{ words.resetSays }}</p>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="reset">
+<input type="hidden" name="person" value="{{ view.person.id }}">
+<button type="submit" class="btn">{{ words.reset }}</button>
+</form>
+<p><a href="{{ backHref }}">{{ words.keep }}</a></p>
+{% elif view.kind == "code" %}
+<p>{{ view.words }}</p>
+<p class="one-time-code"><strong>{{ view.code }}</strong></p>
+<p><a href="{{ backHref }}">{{ words.keep }}</a></p>
+{% elif view.kind == "join" %}
+<p>{{ view.words }}</p>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="join">
+<input type="hidden" name="subject" value="{{ view.subject }}">
+<input type="hidden" name="person" value="{{ view.person.id }}">
+<button type="submit" class="btn">{{ words.joinAccounts }}</button>
+</form>
+<p><a href="{{ backHref }}">{{ words.cancel }}</a></p>
+{% else %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ backHref }}">{{ words.cancel }}</a></p>
+{% endif %}
+{% endblock %}

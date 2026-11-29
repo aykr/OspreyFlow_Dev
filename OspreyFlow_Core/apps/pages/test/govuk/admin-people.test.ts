@@ -563,7 +563,8 @@ describe("the People list (the govuk tree)", () => {
     expect(res.status).toBe(200);
     // Then the Admin side navigation's one read (scenario AX10).
     // Since slice AD3d the sign-in kind is read too, for whether the invite is offered (Keycloak only).
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/me/rights"]);
+    // Slice AD3e3 reads the refused organisation arrivals after the rows (on Entra ID the guests' setting too).
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/admin/organisation-arrivals", "GET /v1/me/rights"]);
     const allowed = new Set(["authorization", "accept", "host", "connection", "user-agent", "accept-language", "accept-encoding", "sec-fetch-mode"]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);

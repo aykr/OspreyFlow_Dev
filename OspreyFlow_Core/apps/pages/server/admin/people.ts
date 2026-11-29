@@ -51,6 +51,7 @@ import {
 } from "../views/adminInviteWords.js";
 import type { Answers, FieldError } from "../views/adminInviteWords.js";
 import { ADMIN_LIFECYCLE_WORDS, candidatesOf, withoutAuthorOf } from "../views/adminLifecycleWords.js";
+import { ADMIN_SIGN_IN_WORDS } from "../views/adminSignInWords.js";
 import { ADMIN_PEOPLE_WORDS, peopleView } from "../views/adminPeopleWords.js";
 import {
   ADMIN_PERSON_WORDS,
@@ -68,6 +69,7 @@ import {
 import type { AccessField, Person } from "../views/adminPersonWords.js";
 import { refusalWords } from "../views/studioWords.js";
 import { disablePlanGet, lifecyclePost, lifecycleSaid, removeGet } from "./personLifecycle.js";
+import { listParts, resetGet, signInPost } from "./personSignIn.js";
 import { ask, refused } from "./section.js";
 import type { Access, AdminSection, SectionOutcome } from "./section.js";
 
@@ -117,9 +119,13 @@ async function peopleList(req: Request, conduit: Conduit): Promise<SectionOutcom
   const cases = rows?.status === 200 ? withoutAuthorOf(rows.json) : undefined;
   const choices = candidatesOf(people.json) ?? [];
   const noAuthor = cases !== undefined && cases.length > 0 ? { sentence: ADMIN_LIFECYCLE_WORDS.noAuthor(cases.length), cases, choices } : undefined;
+  // Who can sign in (slice AD3e3): the refused organisation arrivals, and on Entra ID the guests' setting and the add by object id.
+  const signInKind = kind?.status === 200 ? (kind.json as { kind?: unknown } | null)?.kind : undefined;
+  const signIn = await listParts(conduit, signInKind === "keycloak" || signInKind === "entra" ? signInKind : undefined, people.json);
+  if ("kind" in signIn) return signIn;
   const said = req.session.peopleSaid ?? lifecycleSaid(req, PEOPLE_HREF);
   if (req.session.peopleSaid !== undefined) delete req.session.peopleSaid;
-  return page(200, view, true, { invite, said, noAuthor, lifecycleWords: ADMIN_LIFECYCLE_WORDS, action: PEOPLE_HREF });
+  return page(200, view, true, { invite, said, noAuthor, signIn, signInWords: ADMIN_SIGN_IN_WORDS, lifecycleWords: ADMIN_LIFECYCLE_WORDS, action: PEOPLE_HREF });
 }
 
 // ------------------------------------------------------------------------------------------------ the invite (slice AD3d)
@@ -233,6 +239,9 @@ async function personPage(conduit: Conduit, person: Person, status: number, kept
     disableHref: person.enabled ? `${here}&disable=plan` : null,
     enable: !person.enabled,
     removeHref: !person.system_account && (kind.json as { kind?: unknown } | null)?.kind === "keycloak" ? `${here}&remove=confirm` : null,
+    // Slice AD3e3: a new way in, on Keycloak only (on Entra ID a sign-in is reset in Entra ID).
+    resetHref: !person.system_account && (kind.json as { kind?: unknown } | null)?.kind === "keycloak" ? `${here}&reset=confirm` : null,
+    resetWords: ADMIN_SIGN_IN_WORDS.resetLink,
   };
   const errors = kept.errors ?? [];
   const errorOn = Object.fromEntries(errors.map((e) => [e.field, e.words]));
@@ -311,15 +320,18 @@ async function peopleGet(req: Request, access: Access): Promise<SectionOutcome> 
   const invite = req.query["invite"];
   const disable = req.query["disable"];
   const remove = req.query["remove"];
+  const reset = req.query["reset"];
   const personAsked = Object.keys(req.query).some((k) => k === "person" || k.startsWith("person["));
   if (invite !== undefined && invite !== "1") return { kind: "not-found" };
   if ((disable !== undefined && disable !== "plan") || (remove !== undefined && remove !== "confirm") || (disable !== undefined && remove !== undefined)) return { kind: "not-found" };
   const personId = personAsked ? personIdOf(req.query["person"]) : undefined;
   if (personAsked && (personId === undefined || invite !== undefined)) return { kind: "not-found" };
-  if ((disable !== undefined || remove !== undefined) && personId === undefined) return { kind: "not-found" };
+  if ((disable !== undefined || remove !== undefined || reset !== undefined) && personId === undefined) return { kind: "not-found" };
+  if (reset !== undefined && (reset !== "confirm" || disable !== undefined || remove !== undefined)) return { kind: "not-found" };
   if ("failed" in access) return unreadable(access.failed);
   if (personId !== undefined && disable !== undefined) return disablePlanGet(access.conduit, personId);
   if (personId !== undefined && remove !== undefined) return removeGet(access.conduit, personId);
+  if (personId !== undefined && reset !== undefined) return resetGet(access.conduit, personId);
   if (personId !== undefined) return personGet(req, access.conduit, personId);
   return invite === "1" ? inviteForm(access.conduit) : peopleList(req, access.conduit);
 }
@@ -351,6 +363,10 @@ async function peoplePost(req: Request, access: Access): Promise<SectionOutcome>
   if (body["action"] === "disable" || body["action"] === "enable" || body["action"] === "remove" || body["action"] === "author") {
     if ("failed" in access) return personOutcome(access.failed, undefined, { kind: "message", words: ADMIN_PERSON_WORDS.notDone }, false);
     return lifecyclePost(req, access.conduit, body);
+  }
+  if (["reset", "join-ask", "join", "guests", "add"].includes(String(body["action"]))) {
+    if ("failed" in access) return personOutcome(access.failed, undefined, { kind: "message", words: ADMIN_PERSON_WORDS.notDone }, false);
+    return signInPost(req, access.conduit, body) ?? { kind: "not-found" };
   }
   if (body["action"] !== "invite") return { kind: "not-found" };
   if ("failed" in access) return invitePage(access.failed, { kind: "message", words: ADMIN_INVITE_WORDS.notDone }, false);

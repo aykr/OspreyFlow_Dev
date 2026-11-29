@@ -145,6 +145,14 @@ export interface AdminConduitOptions {
   rights_answer?: Canned;
   /** `GET /v1/me/rights` gives no answer: the connection is cut after the person is known. */
   rights_no_answer?: boolean;
+  /** The refused organisation arrivals (`GET /v1/admin/organisation-arrivals`, slice AD3e3); none by default. */
+  arrivals?: { subject: string; provider_username: string; last_refused: string; attempts: number }[];
+  /** People already joined to an organisation account (the link's 409 `already_linked`). */
+  linked?: string[];
+  /** Whether guest accounts are admitted (Entra ID), and whether turning them off would leave no people manager (409). */
+  guests_admitted?: boolean;
+  guests_lock_out?: boolean;
+  /** The reset's delivery on Keycloak: by email when the person has an address and there is a mail server, else a code. */
 }
 
 export interface AdminConduit {
@@ -249,6 +257,70 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       if (!reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
       if (author) return nameAuthor(decodeURIComponent(author[1] as string), decodeURIComponent(author[2] as string), send);
       return lifecycleAnswer(decodeURIComponent((lifecycle as RegExpExecArray)[1] as string), (lifecycle as RegExpExecArray)[2], text, reader, send);
+    }
+    // Who can sign in (slice AD3e3): the reset, the arrivals and their join, the guests' setting and the add by object id.
+    const reset = /^\/v1\/admin\/people\/([^/]+)\/reset-sign-in$/.exec(path);
+    const link = /^\/v1\/admin\/people\/([^/]+)\/organisation-link$/.exec(path);
+    const signInRoutes: Record<string, string[]> = { "/v1/admin/organisation-arrivals": ["GET"], "/v1/admin/sign-in/guests": ["GET", "PUT"], "/v1/admin/people/by-object-id": ["POST"] };
+    if (reset || link || signInRoutes[path]) {
+      const allowed = reset || link ? ["POST"] : (signInRoutes[path] as string[]);
+      if (!allowed.includes(req.method ?? "")) return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: "Not authenticated" });
+      if (!reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
+      const entra = (options.sign_in_kind ?? "keycloak") === "entra";
+      let sent: Record<string, unknown> = {};
+      if (req.method !== "GET" && text !== "") {
+        try {
+          const parsed: unknown = JSON.parse(text);
+          if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return send(422, { detail: [{ type: "model_attributes_type", loc: ["body"] }] });
+          sent = parsed as Record<string, unknown>;
+        } catch {
+          return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0] }] });
+        }
+      }
+      if (path === "/v1/admin/organisation-arrivals") return send(200, entra ? [] : (options.arrivals ?? []));
+      if (path === "/v1/admin/sign-in/guests") {
+        if (!entra) return send(409, { detail: { error: "not_entra", detail: "guests are admitted only where people sign in with Entra ID; this deployment signs in with Keycloak" } });
+        if (req.method === "GET") return send(200, { admitted: options.guests_admitted ?? false, changed_by: "someone-synthetic", changed_at: "2026-11-01T09:00:00Z" });
+        // `GuestSignInInput`, `extra="forbid"`: exactly `admitted`, a boolean.
+        if (Object.keys(sent).some((k) => k !== "admitted")) return send(422, { detail: [{ type: "extra_forbidden", loc: ["body", Object.keys(sent).find((k) => k !== "admitted")] }] });
+        if (typeof sent["admitted"] !== "boolean") return send(422, { detail: [{ type: "bool_type", loc: ["body", "admitted"] }] });
+        if (sent["admitted"] === false && options.guests_lock_out === true) return send(409, { error: "locks_out_administrators", detail: "No guest may be the last who can manage people: that would leave nobody who can sign in and manage people." });
+        options.guests_admitted = sent["admitted"];
+        return send(200, { admitted: sent["admitted"], changed_by: "someone-synthetic", changed_at: "2026-11-29T09:00:00Z" });
+      }
+      if (path === "/v1/admin/people/by-object-id") {
+        if (!entra) return send(409, { error: "not_entra", detail: "People are invited on this deployment; adding by Entra object id is for Entra ID sign-in only." });
+        const objectId = sent["object_id"];
+        if (typeof objectId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(objectId)) return send(422, { detail: [{ type: "string_pattern_mismatch", loc: ["body", "object_id"] }] });
+        if (options.people.some((p) => p.id === objectId)) return send(409, { error: "person_exists", detail: "That person is already in People." });
+        const person = account({ id: objectId, username: `${objectId.slice(0, 8)}@example.test`, name: "", roles: [], signed_in: false });
+        options.people.push(person);
+        return send(201, person);
+      }
+      const id = decodeURIComponent(((reset ?? link) as RegExpExecArray)[1] as string);
+      const person = options.people.find((p) => p.id === id);
+      if (reset) {
+        if (entra) return send(409, { error: "entra_holds_accounts", detail: "A sign-in is reset in Entra ID. Entra ID holds the accounts." });
+        if (!person) return send(502, { error: "identity_provider_refused", detail: "no such person" });
+        // The route takes no body.
+        if (person.email && options.mail === true) return send(200, { person, delivery: "email", one_time_code: null });
+        return send(200, { person, delivery: "one_time_code", one_time_code: ONE_TIME_CODE });
+      }
+      // The link: `OrganisationLinkInput` (subject, 1 to 255 characters), then the identity provider's refusals in words.
+      const subject = sent["subject"];
+      if (typeof subject !== "string" || subject.length < 1 || subject.length > 255) return send(422, { detail: [{ type: "missing", loc: ["body", "subject"] }] });
+      if (Object.keys(sent).some((k) => k !== "subject")) return send(500, { detail: "the fixture saw a field the model does not hold" });
+      if (entra) return send(409, { error: "entra_holds_accounts", detail: "There is no organisation account to join. Entra ID holds the accounts." });
+      if (!person) return send(502, { error: "identity_provider_refused", detail: "no such person" });
+      if (person.system_account === true) return send(409, { error: "not_a_person", detail: `${person.username} is an account OspreyFlow itself uses, not a person's; it cannot be joined to an organisation account.` });
+      if ((options.linked ?? []).includes(id)) return send(409, { error: "already_linked", detail: `${person.username} is already joined to an organisation account. One OspreyFlow account is joined to one organisation account.` });
+      if (!(options.arrivals ?? []).some((a) => a.subject === subject)) return send(409, { error: "no_such_arrival", detail: "No refused organisation sign-in holds that id." });
+      options.arrivals = (options.arrivals ?? []).filter((a) => a.subject !== subject);
+      return send(200, person);
     }
     // A person's roles or access (slice AD3e1): served by PUT alone, behind the right, before the routes below.
     const personWrite = /^\/v1\/admin\/people\/([^/]+)\/(roles|access)$/.exec(path);

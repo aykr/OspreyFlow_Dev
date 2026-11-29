@@ -19,6 +19,7 @@
 <input type="hidden" name="person" value="{{ view.person.id }}">
 <button type="submit" class="btn">{{ view.lifecycle.words.enable }}</button>
 </form>
+{% endif %}{% if view.lifecycle.resetHref %}<p><a href="{{ view.lifecycle.resetHref }}">{{ view.lifecycle.resetWords }}</a></p>
 {% endif %}{% if view.lifecycle.removeHref %}<p><a href="{{ view.lifecycle.removeHref }}">{{ view.lifecycle.words.removeLink }}</a></p>
 {% endif %}<h2>{{ words.roles }}</h2>
 <form method="post" action="{{ action }}">
