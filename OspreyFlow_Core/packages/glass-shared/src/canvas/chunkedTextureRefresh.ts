@@ -16,8 +16,15 @@ export interface Refreshable {
   getGraph(): { nodes(): string[]; hasNode(node: string): boolean };
 }
 
-/** Nodes refreshed per frame: small enough that a frame stays short on a software renderer. */
+/** Nodes refreshed per frame: a small enough share that its script stays short. */
 export const NODES_PER_FRAME = 2000;
+
+/** The most frames one spread takes: past `NODES_PER_FRAME` times this, each share grows instead. Each share is
+ * followed by a render of the whole scene, and Sigma 4 works through every link at every render, hidden ones included.
+ * On the 50k/250k fixture a render under software WebGL took seconds on the owner's Mac, so 25 shares of 2,000 held
+ * every answer from the page for over a minute, and `perf/community-links.spec.ts` timed out behind them on GitHub's
+ * runner (29 November 2026). A quarter of that fixture's nodes took about 0.13 s of script there. */
+export const MAX_SPREAD_FRAMES = 4;
 
 type Schedule = (step: () => void) => unknown;
 
@@ -33,11 +40,12 @@ export function chunkedRefresher<R extends Refreshable>(
     const mine = ++run;
     const graph = renderer.getGraph();
     const nodes = graph.nodes();
+    const size = Math.max(perFrame, Math.ceil(nodes.length / MAX_SPREAD_FRAMES));
     let at = 0;
     const step = () => {
       if (mine !== run) return; // a newer texture superseded this one
-      const share = nodes.slice(at, at + perFrame).filter((node) => graph.hasNode(node));
-      at += perFrame;
+      const share = nodes.slice(at, at + size).filter((node) => graph.hasNode(node));
+      at += size;
       try {
         if (share.length) {
           renderer.refresh({ partialGraph: { nodes: share }, skipIndexation: true, schedule: true });
