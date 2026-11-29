@@ -17,8 +17,9 @@ gap paper's AD4a2 (§4).
      `image/png` or `image/svg+xml`. The route reads at most 256 KB + 1 byte and refuses past 256 KB before parsing
      (413, in words). **Checks, each refused in words naming the reason (422 `appearance_logo_refused`), the logo in
      force left as it was:**
-     - the bytes are what the type says: a PNG's signature and `IHDR` chunk, read by hand (no image library is a
-       dependency today); an SVG parsed by `defusedxml` (already a dependency, `OspreyFlow_Core/pyproject.toml:30-32`; used at
+     - the bytes are what the type says: a PNG's signature and `IHDR` chunk, read by the hand-rolled header reader
+       the site plans already use (`image_dimensions`, `packages/geo/image_dimensions.py:37`, PNG and JPEG; a JPEG is
+       then refused here, as not PNG or SVG; no image library is a dependency); an SVG parsed by `defusedxml` (already a dependency, `OspreyFlow_Core/pyproject.toml:30-32`; used at
        `services/api/tier4_registration.py:56`) with document type declarations and entities forbidden;
      - at most 2,000 by 2,000 pixels: a PNG's `IHDR` width and height; an SVG's `width` and `height`, else its `viewBox`,
        and an SVG with none of them refused (Amendment 6 point 5, **[for approval]**);
@@ -76,9 +77,10 @@ gap paper's AD4a2 (§4).
 - **The Conduit sets no `X-Content-Type-Options` and no `Content-Security-Policy` anywhere** (a grep of `services/api`);
   the one route that sends a file, `read_guide_route` (`app.py:20797-20818`), sets `Cache-Control: private, no-store`
   (:20811) through `FileResponse`.
-- The Conduit's one `UploadFile` route (`app.py:10307`, "First `UploadFile` route in the Conduit", :10309) calls no
-  `max_upload_bytes` (the helper is `services/api/ingest_sources.py:224`): **this part does not copy that shape**; it reads
-  a bounded raw body.
+- The Conduit's one `UploadFile` route, `create_site` (`app.py:10295-10330`, "First `UploadFile` route in the Conduit",
+  :10309), reads the whole upload with no limit (`data = await image.read()`, :10314; it calls no `max_upload_bytes`, the
+  helper at `services/api/ingest_sources.py:224`). **This part does not copy that shape**; it reads a bounded raw body.
+  (Recorded for the conductor in the INDEX: an Editor can send a site image of any size.)
 - The general audit writer's row (`audit.py:267-279`: `recorded_at, principal_id, action, investigation_id,
   resolved_query, result_cardinality, justification, org_unit`); Maps and Models keep audit tables of their own
   (`map_admin.py:265-275`, `model_admin.py:1518-1535`), which the owner's answer 8 does not follow.
