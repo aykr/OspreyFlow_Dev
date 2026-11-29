@@ -78,9 +78,9 @@ gap paper's AD4a2 (§4).
   the one route that sends a file, `read_guide_route` (`app.py:20797-20818`), sets `Cache-Control: private, no-store`
   (:20811) through `FileResponse`.
 - The Conduit's one `UploadFile` route, `create_site` (`app.py:10295-10330`, "First `UploadFile` route in the Conduit",
-  :10309), reads the whole upload with no limit (`data = await image.read()`, :10314; it calls no `max_upload_bytes`, the
+  :10309), reads the whole upload with no limit in the route (a limit at the front proxy was not checked) (`data = await image.read()`, :10314; it calls no `max_upload_bytes`, the
   helper at `services/api/ingest_sources.py:224`). **This part does not copy that shape**; it reads a bounded raw body.
-  (Recorded for the conductor in the INDEX: an Editor can send a site image of any size.)
+  (Recorded for the conductor in the INDEX: the route itself bounds no site image.)
 - The general audit writer's row (`audit.py:267-279`: `recorded_at, principal_id, action, investigation_id,
   resolved_query, result_cardinality, justification, org_unit`); Maps and Models keep audit tables of their own
   (`map_admin.py:265-275`, `model_admin.py:1518-1535`), which the owner's answer 8 does not follow.
