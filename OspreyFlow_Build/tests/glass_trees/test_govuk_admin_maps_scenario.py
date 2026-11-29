@@ -38,6 +38,7 @@ FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "admin-maps.test.ts"
 PROVIDERS_TEST = PAGES / "test" / "govuk" / "admin-maps-providers.test.ts"
+AREAS_TEST = PAGES / "test" / "govuk" / "admin-maps-areas.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "admin-maps.spec.ts"
 SECTIONS = PAGES / "server" / "admin" / "sections.ts"
 MODULE = PAGES / "server" / "admin" / "maps.ts"
@@ -50,7 +51,9 @@ PROVIDERS_TEST_NAME = "admin-maps-providers.test.ts"
 #: AD3r's read-only rows, then AD3s's providers and keys.
 READ_IDS = [f"MG{n}" for n in range(1, 9)]
 PROVIDER_IDS = [f"MG{n}" for n in range(9, 21)]
-EXPECTED_IDS = READ_IDS + PROVIDER_IDS
+AREAS_TEST_NAME = "admin-maps-areas.test.ts"
+AREA_IDS = [f"MG{n}" for n in range(21, 33)]
+EXPECTED_IDS = READ_IDS + PROVIDER_IDS + AREA_IDS
 #: The ids before MG's in the `admin` row: AP's, AX's, OP's, SY's and MO's.
 BEFORE = [f"AP{n}" for n in range(1, 12)] + [f"AX{n}" for n in range(1, 16)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)]
 
@@ -91,6 +94,7 @@ def inputs() -> dict[str, Any]:
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
         "providers_test": read(PROVIDERS_TEST),
+        "areas_test": read(AREAS_TEST),
         "sections": read(SECTIONS),
         "module": read(MODULE),
         "words": read(WORDS),
@@ -107,10 +111,10 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} says no behaviour or nothing of what it was read from")
         if tree != "GOV.UK":
             found.append(f"{row_id} runs on {tree!r}: the section is the GOV.UK tree's")
-        expected = PROVIDERS_TEST_NAME if row_id in PROVIDER_IDS else PAGE_TEST_NAME
+        expected = PROVIDERS_TEST_NAME if row_id in PROVIDER_IDS else AREAS_TEST_NAME if row_id in AREA_IDS else PAGE_TEST_NAME
         if row_id in EXPECTED_IDS and f"`{expected}`" not in page_test:
             found.append(f"{row_id} names no page test, or not {expected}")
-    for name, key, ids in ((PAGE_TEST_NAME, "page_test", READ_IDS), (PROVIDERS_TEST_NAME, "providers_test", PROVIDER_IDS)):
+    for name, key, ids in ((PAGE_TEST_NAME, "page_test", READ_IDS), (PROVIDERS_TEST_NAME, "providers_test", PROVIDER_IDS), (AREAS_TEST_NAME, "areas_test", AREA_IDS)):
         named = set(TITLE.findall(data[key]))
         found += [f"{r} names {name} but no case of it is titled {r}" for r in sorted(set(ids) - named)]
         found += [f"{name} has a case titled {r}, which is no scenario of its own" for r in sorted(named - set(ids))]
@@ -135,6 +139,8 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
             ("that a refused person is sent nothing", "**nothing sent**"),
             ("that an edit carries no key", "**An edit never carries a key**"),
             ("the second route", "The second route stays"),
+            ("that an area's write is the whole list", "**the whole list sent each time, made from the view read fresh**"),
+            ("that the build is the server's command", "**the local basemap's build said as the server's command"),
         )
         if text not in section
     ]
