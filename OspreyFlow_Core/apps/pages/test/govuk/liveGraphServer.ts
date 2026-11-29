@@ -23,6 +23,8 @@ import { casesConduit } from "./casesConduit.js";
 import { batchFixture, isBatchPath } from "./batchConduit.js";
 import type { BatchWorld, Recorded as BatchRecorded } from "./batchConduit.js";
 import { expandFixture } from "./expandConduit.js";
+import { isMetricsPath, metricsFixture } from "./metricsConduit.js";
+import type { MetricsCall, MetricsOptions, Membership } from "./metricsConduit.js";
 import type { ExpandWorld, Level, Recorded } from "./expandConduit.js";
 import type { Case, View } from "./casesConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
@@ -98,18 +100,21 @@ export interface LiveServer {
   /** The batch routes' fixture (`batchConduit.ts`, slice GG2f2): its calls, and its jobs, which a case moves on as the worker would. */
   batchCalls: BatchRecorded[];
   batchWorld: BatchWorld;
+  /** The metric routes' fixture (`metricsConduit.ts`, slice GG4i2): its calls, and what the case's working set holds now. */
+  metricsCalls: MetricsCall[];
+  metrics: { membership: Membership };
 }
 
 export async function withLive(
   assets: Assets,
   run: (server: LiveServer) => Promise<void>,
-  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; world?: ExpandWorld; batch?: BatchWorld } = {},
+  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; rightsByReader?: string[][]; world?: ExpandWorld; batch?: BatchWorld; metrics?: MetricsOptions } = {},
 ): Promise<void> {
   const readers = options.readers ?? 1;
   const tokens = Array.from({ length: readers }, () => bearer());
   const cases: Case[] = [{ id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } }] as Case[];
   const http = await casesConduit({
-    readers: tokens.map((token) => ({ token, unit: UNIT, rights: options.rights ?? ["investigate"], levels: { [CASE]: options.level ?? ("viewer" as const) } })),
+    readers: tokens.map((token, i) => ({ token, unit: UNIT, rights: options.rightsByReader?.[i] ?? options.rights ?? ["investigate"], levels: { [CASE]: options.level ?? ("viewer" as const) } })),
     cases,
     views: options.views ?? [{ id: "k-quay", case_id: CASE, name: "Quay sketch", created_by: "acct-reader", created_at: "2026-11-10T09:30:00Z", shared: true, items: [] }],
   });
@@ -138,6 +143,8 @@ export async function withLive(
     readers: tokens.map((token) => ({ token, level: options.routeLevel ?? options.level ?? "viewer", rights: options.rights ?? ["investigate"] })),
     world: batchWorld,
   });
+  // The metric routes (GG4i2), only where a case asks for them: the other cases' calls go on as before.
+  const metrics = options.metrics ? metricsFixture({ caseId: CASE, tokens, metrics: options.metrics }) : undefined;
   const state: LiveServer = {
     base: "",
     streams: [],
@@ -154,6 +161,8 @@ export async function withLive(
     batchCalls: batch.calls,
     caseCalls: http.calls,
     batchWorld,
+    metricsCalls: metrics?.calls ?? [],
+    metrics: metrics?.state ?? { membership: "main" },
   };
   const front = createServer((req, res) => {
     // The batch and add-by-identifiers routes are the batch fixture's (GG2f2).
@@ -161,6 +170,13 @@ export async function withLive(
       const chunks: Buffer[] = [];
       req.on("data", (chunk: Buffer) => chunks.push(chunk));
       req.on("end", () => void batch.handle(req, res, Buffer.concat(chunks).toString("utf8")));
+      return;
+    }
+    // The metric routes are the metrics fixture's (GG4i2), when the case gave it a world.
+    if (metrics && isMetricsPath(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => void metrics.handle(req, res, Buffer.concat(chunks).toString("utf8")));
       return;
     }
     // The working-set routes are the expansion fixture's (GG2f1a); every other path is the cases fixture's.
