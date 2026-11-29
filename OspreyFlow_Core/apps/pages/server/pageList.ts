@@ -27,6 +27,7 @@ import { studioModel } from "./model.js";
 import { packTrends } from "./packTrends.js";
 import { caseSearchPage } from "./search.js";
 import { studioFrame, studioReleases } from "./studio.js";
+import { askPage } from "./ask.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -41,5 +42,6 @@ export const PAGES: readonly PageModule[] = [
   boardsPage,
   alertQueue,
   caseSearchPage,
+  askPage,
   documentPage,
 ];

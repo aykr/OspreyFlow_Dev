@@ -24,6 +24,19 @@
  *    `not_the_boards_creator`;
  *  - past the working-set cap (`cap` on the nodes, `capEdges` on the links, when given), the open is the typed 409 `limit_exceeded`
  *    (`LimitExceeded`), never a part of the board;
+ *  - drawing (slice GG4d), each behind the same rights and the case's Editor gate, then FastAPI's body check (`DrawnItemInput`,
+ *    `DrawnLinkInput`, `DrawnItemEdit`: `extra="forbid"`, the label 1 to 200, the note required and up to 2,000, a grade's parts, and a
+ *    built-in scheme's grade held to that scheme's own, a `value_error` at `body.grading`): for
+ *    `POST .../boards/{id}/items` and `.../links`, the board (404) before its creator (403), then the grade's scheme (422
+ *    `grading_scheme`), then the route's own checks in its order (`Boards.declare`: the type, the properties, the marking; `Boards.link`:
+ *    the type, the same item, the ends on the board, their kinds, the marking, a link already drawn); for `PATCH .../board-items/{item}`
+ *    the grade, then the item (404 `item_not_found`, one the reader may not see alike) before its author (403 `not_your_item`), then a
+ *    promoted item (409), a merged drawing (409 `drawing_merged`), the marking (422 `not_a_marking`, 409 `marking_never_lowered`, then
+ *    the ceiling and the clearance), then the note (422 `no_source`); for `POST .../board-items/{item}/withdraw` the item, its author,
+ *    the promotion and the merge alike (`_own_item`), then the item, every drawn link touching it and every picture of it withdrawn,
+ *    those the reader may see named (a picture in `pictures`, apart from `links`) and none other. The marking's check is `check_marking`'s: a marking of
+ *    the scheme (422), the deployment's highest (422 `above_the_deployments_highest_marking`), the case's ceiling (409), the reader's
+ *    clearance (409). `GET /v1/ontology` answers any signed-in person the fixture's model;
  *  - a write that passes all of these is carried out in the fixture's own world and recorded as one audit row, as the route writes one
  *    (`_audit_board`): a blank board (201, `Board`), a share (200, `Board`), a removal (204, no body; the drawn items stay in `items`).
  *    A board made from a view or a selection is NOT modelled: 500, recorded.
@@ -83,6 +96,10 @@ export interface Item {
   /** A drawn item withdrawn by its author: never sent again (kept in the audit). Only a drawn item is withdrawn: `boardsConduit` refuses
    * to start with a loaded item marked so, since the real route has no such state. */
   withdrawn?: boolean;
+  /** A drawn item promoted into a dataset: changed only by reverting its promotion (409 `promoted`). */
+  promoted?: boolean;
+  /** A drawn item whose drawing has been merged into a dataset: kept read-only for its audit (409 `drawing_merged`). */
+  merged?: boolean;
 }
 
 export interface Link {
@@ -93,6 +110,8 @@ export interface Link {
   marking: Marking;
   drawn?: Assertion;
   withdrawn?: boolean;
+  /** A drawn picture's `DEPICTS` link, from a document to a drawn node: withdrawn with the node, and named in `pictures`, never `links`. */
+  picture?: boolean;
 }
 
 export interface Board {
@@ -106,6 +125,8 @@ export interface Board {
   references: string[];
   /** The drawn items drawn on it, by element id. */
   drawn: string[];
+  /** Its own layout, by element id: where an item drawn by form was placed (slice GG4d). Others are placed in a row. */
+  layout?: Record<string, { x: number; y: number }>;
 }
 
 export interface Call {
@@ -118,9 +139,15 @@ export interface Call {
 
 /** One audit row of a write the fixture carried out, as the route records one. */
 export interface Audit {
-  action: "make_board" | "share_board" | "delete_board";
-  board_id: string;
+  action: "make_board" | "share_board" | "delete_board" | "draw_item" | "draw_link" | "edit_drawn_item" | "withdraw_drawn_item";
+  board_id?: string;
   start?: string;
+  item_id?: string;
+  type?: string;
+  classification?: string;
+  changed?: string[];
+  nodes?: string[];
+  links?: string[];
 }
 
 export interface Canned {
@@ -143,6 +170,15 @@ export interface BoardsConduitOptions {
   rights_answer?: Canned;
   /** What a write that would be carried out answers instead (nothing is carried out and nothing audited). */
   write_answer?: Canned;
+  /** `GET /v1/ontology`'s answer in place of the fixture's model. */
+  ontology_answer?: Canned;
+  ontology_no_answer?: boolean;
+  /** The deployment's grading scheme and its grades (`grading_scheme`, `grading_grades`): the built-in 5x5x5 when not given. */
+  grading?: { scheme: string; source: string[]; intelligence: string[]; handling: string[] };
+  /** The deployment's highest marking (ADR-148 decision 10): a drawing marked above it is refused before the case's ceiling. */
+  deploymentTop?: Marking;
+  /** The case's ceiling (the strictest highest marking of its datasets): SECRET when not given. */
+  caseCeiling?: Marking;
   list_no_answer?: boolean;
   board_no_answer?: boolean;
   rights_no_answer?: boolean;
@@ -200,6 +236,105 @@ export function boardInputRefusal(contentType: string | undefined, sent: string)
 }
 
 const AT = "2026-11-02T08:00:00Z";
+export const GRADES_5X5X5 = { scheme: "5x5x5", source: ["A", "B", "C", "D", "E"], intelligence: ["1", "2", "3", "4", "5"], handling: ["1", "2", "3", "4", "5"] };
+/** The built-in schemes' parts (`schemas.domain.GRADING_PARTS`): `Grading` itself holds a grade of one of these to them. */
+const BUILT_IN_GRADES = new Map(
+  [GRADES_5X5X5, { scheme: "3x5x2", source: ["A", "B", "C"], intelligence: ["1", "2", "3", "4", "5"], handling: ["P", "C"] }].map((g) => [g.scheme, g]),
+);
+
+/** The fixture's model (`GET /v1/ontology`, `OntologySchema`): its node types' properties, and which kinds each link type joins. */
+export const ONTOLOGY = {
+  version: 1,
+  entity_types: [
+    { name: "Person", pole_class: "person", channel: "person", shape: "circle", identifiers: [], properties: [{ name: "family_name", type: "string", required: true }, { name: "given_names", type: "string", required: false }] },
+    { name: "Vessel", pole_class: "object", channel: "object", shape: "square", identifiers: [], properties: [{ name: "name", type: "string", required: true }, { name: "flag", type: "enum", required: false, values: ["GB", "IE"] }] },
+    { name: "Organisation", pole_class: "person", channel: "organisation", shape: "hexagon", identifiers: [], properties: [] },
+  ],
+  edge_types: [
+    { name: "KNOWS", from: ["Person"], to: ["Person"], directed: false },
+    { name: "OWNS", from: ["Person", "Organisation"], to: ["Vessel", "Organisation"], directed: true },
+  ],
+};
+
+export interface Refusal {
+  status: number;
+  body: unknown;
+}
+const fastApi = (type: string, loc: string[], msg: string): Refusal => ({ status: 422, body: { detail: [{ type, loc: ["body", ...loc], msg }] } });
+export const drawingRefused = (code: string, detail: string, status = 409): Refusal => ({ status, body: { error: code, detail } });
+
+/** A text field as Pydantic checks it: missing, not text, too short, too long (counted in code points). */
+function textRefusal(given: Record<string, unknown>, field: string, min: number, max: number | undefined, optional: boolean): Refusal | undefined {
+  const value = given[field];
+  if (value === undefined || value === null) return optional ? undefined : fastApi("missing", [field], "Field required");
+  if (typeof value !== "string") return fastApi("string_type", [field], "Input should be a valid string");
+  if ([...value].length < min) return fastApi("string_too_short", [field], "String should have at least " + String(min) + " character");
+  if (max !== undefined && [...value].length > max) return fastApi("string_too_long", [field], "String should have at most " + String(max) + " characters");
+  return undefined;
+}
+
+/** A grade as `Grading` checks it (`extra="forbid"`, each part 1 to 16 characters, the scheme 5x5x5 when not given; then, for a built-in
+ * scheme, each part one of its own: `Grading._in_its_scheme`, a model validator). A scheme file's grade is checked only by the route. */
+function gradingRefusal(value: unknown, optional: boolean): Refusal | undefined {
+  if (value === undefined || value === null) return optional ? undefined : fastApi("missing", ["grading"], "Field required");
+  if (typeof value !== "object" || Array.isArray(value)) return fastApi("model_attributes_type", ["grading"], "Input should be a valid dictionary or object to extract fields from");
+  const grade = value as Record<string, unknown>;
+  const extra = Object.keys(grade).find((key) => !["scheme", "source", "intelligence", "handling"].includes(key));
+  if (extra !== undefined) return fastApi("extra_forbidden", ["grading", extra], "Extra inputs are not permitted");
+  for (const part of ["source", "intelligence", "handling"]) {
+    const value = grade[part];
+    if (typeof value !== "string" || [...value].length < 1 || [...value].length > 16) return fastApi("string_type", ["grading", part], "Input should be a valid string of 1 to 16 characters");
+  }
+  if (grade["scheme"] !== undefined && (typeof grade["scheme"] !== "string" || !/^[0-9a-z][0-9a-z-]{0,39}$/.test(grade["scheme"]))) return fastApi("string_pattern_mismatch", ["grading", "scheme"], "String should match pattern");
+  const scheme = (grade["scheme"] as string | undefined) ?? "5x5x5";
+  const builtIn = BUILT_IN_GRADES.get(scheme);
+  if (builtIn === undefined) return undefined;
+  for (const part of ["source", "intelligence", "handling"] as const) {
+    const given = grade[part] as string;
+    if (!builtIn[part].includes(given)) return fastApi("value_error", ["grading"], `Value error, ${part} '${given}' is not a grade of ${scheme}`);
+  }
+  return undefined;
+}
+
+/** A drawing's body as FastAPI refuses it, after the dependencies: `DrawnItemInput` (`item`), `DrawnLinkInput` (`link`) or `DrawnItemEdit`
+ * (`edit`); `undefined` when the model takes it. */
+export function drawingBodyRefusal(kind: "item" | "link" | "edit", contentType: string | undefined, sent: string): Refusal | undefined {
+  let body: unknown;
+  try {
+    body = JSON.parse(sent);
+  } catch {
+    return fastApi("json_invalid", [], "JSON decode error");
+  }
+  if (!/^application\/json\b/i.test(contentType ?? "") || typeof body !== "object" || body === null || Array.isArray(body)) {
+    return fastApi("model_attributes_type", [], "Input should be a valid dictionary or object to extract fields from");
+  }
+  const given = body as Record<string, unknown>;
+  const asserted = ["label", "marking", "grading", "source_note", "source_document"];
+  const fields = kind === "item" ? [...asserted, "type", "properties", "icon", "x", "y"] : kind === "link" ? [...asserted, "type", "source", "target"] : [...asserted, "properties", "icon"];
+  const extra = Object.keys(given).find((key) => !fields.includes(key));
+  if (extra !== undefined) return fastApi("extra_forbidden", [extra], "Extra inputs are not permitted");
+  const edit = kind === "edit";
+  const refused =
+    textRefusal(given, "label", 1, 200, edit) ??
+    textRefusal(given, "marking", edit ? 0 : 1, undefined, edit) ??
+    gradingRefusal(given["grading"], edit) ??
+    textRefusal(given, "source_note", 0, 2000, true) ??
+    textRefusal(given, "source_document", 0, undefined, true) ??
+    (kind !== "edit" ? textRefusal(given, "type", 1, undefined, false) : undefined) ??
+    (kind === "link" ? (textRefusal(given, "source", 0, undefined, false) ?? textRefusal(given, "target", 0, undefined, false)) : undefined);
+  if (refused) return refused;
+  if (given["properties"] !== undefined && given["properties"] !== null && (typeof given["properties"] !== "object" || Array.isArray(given["properties"]))) {
+    return fastApi("dict_type", ["properties"], "Input should be a valid dictionary");
+  }
+  for (const axis of kind === "item" ? ["x", "y"] : []) if (given[axis] !== undefined && typeof given[axis] !== "number") return fastApi("float_type", [axis], "Input should be a valid number");
+  // `_Asserted._has_a_source_note` (ADR-143 Amendment 8 item 7): a model validator, after the fields.
+  if (!edit) {
+    const note = given["source_note"];
+    if (typeof note !== "string" || note.trim() === "") return fastApi("value_error", [], "Value error, give a source note; a document of the case may be added to it");
+  }
+  return undefined;
+}
+
 const clears = (reader: Reader, marking: Marking): boolean => MARKINGS.indexOf(marking) <= MARKINGS.indexOf(reader.clearance);
 
 const handlingOf = (marking: Marking, unit: string): Record<string, unknown> => ({
@@ -305,20 +440,23 @@ export function openedOf(board: Board, reader: Reader, options: BoardsConduitOpt
   const missing = board.created_by === reader.id ? board.references.filter((id) => { const item = options.items.find((i) => i.id === id); return item?.drawn !== undefined && item.withdrawn === true; }).length : 0;
   const drawn = [...nodes.filter((n) => n.drawn).map((n) => n.id), ...edges.filter((e) => e.drawn).map((e) => e.id)];
   const items = Object.fromEntries([...nodes, ...edges].filter((e) => e.drawn).map((e) => [e.id, (e.drawn as Assertion).item_id]));
+  // `markings_up_to`: within the case's ceiling and the reader's clearance both. `ceiling_told`: the highest of those, so no reader is
+  // told a ceiling above their own clearance (GG4j); a write is still checked against the case's real one.
+  const within = MARKINGS.filter((m) => clears(reader, m) && MARKINGS.indexOf(m) <= MARKINGS.indexOf(options.caseCeiling ?? "SECRET"));
   return {
     board: boardOf(board, reader, options),
     nodes: nodes.map((n) => nodeOf(n, board.case_id, unit, reader.id)),
     edges: edges.map((e) => edgeOf(e, board.case_id, unit, reader.id)),
     drawn,
     items,
-    layout: Object.fromEntries(nodes.map((n, i) => [n.id, { x: 0.1 * (i + 1), y: 0.5 }])),
+    layout: Object.fromEntries(nodes.map((n, i) => [n.id, board.layout?.[n.id] ?? { x: 0.1 * (i + 1), y: 0.5 }])),
     missing,
     node_types: ["Person", "Vessel", "Organisation"],
     link_types: ["KNOWS", "OWNS"],
-    markings: MARKINGS.filter((m) => clears(reader, m)),
-    ceiling: "SECRET",
-    grading_scheme: "5x5x5",
-    grading_grades: { scheme: "5x5x5", source: ["A", "B", "C", "D", "E"], intelligence: ["1", "2", "3", "4", "5"], handling: ["1", "2", "3", "4", "5"] },
+    markings: within,
+    ceiling: within.at(-1) ?? null,
+    grading_scheme: (options.grading ?? GRADES_5X5X5).scheme,
+    grading_grades: options.grading ?? GRADES_5X5X5,
     may_draw: board.created_by === reader.id && reader.rights.includes("draw_on_boards"),
     may_promote: false,
   };
@@ -329,9 +467,178 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
   if (loadedWithdrawn) throw new Error(`the fixture's ${loadedWithdrawn.id} is a loaded item marked withdrawn, which the real route cannot hold`);
   // The fixture's own copy, which a write changes: the test's constants stay as they were.
   options.boards = options.boards.map((b) => ({ ...b }));
+  // Its own items and links too, which drawing changes (slice GG4d).
+  options.items = options.items.map((i) => ({ ...i }));
+  options.links = options.links.map((l) => ({ ...l }));
   const calls: Call[] = [];
   const audits: Audit[] = [];
   let made = 0;
+  let drawnCount = 0;
+  /** A drawing route's answer, in the real route's order (slice GG4d): a refusal, or what carrying it out writes and answers. */
+  const drawingAnswer = (reader: Reader, match: RegExpExecArray, contentType: string | undefined, sent: string): Refusal | { carry: () => Refusal } => {
+    const caseId = match[1] ?? "";
+    const boardId = match[2];
+    const onBoard = match[3] as "items" | "links" | undefined;
+    const itemId = match[4];
+    const withdrawing = match[5] !== undefined;
+    // `_DRAWS`: `draw_on_boards`, then `investigate`.
+    for (const right of ["draw_on_boards", "investigate"]) if (!reader.rights.includes(right)) return { status: 403, body: rightRefusal(right) };
+    const found = options.cases.find((c) => c.id === caseId);
+    if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return { status: 404, body: NOT_FOUND_CASE };
+    if (reader.viewerCases?.includes(found.id) === true) return { status: 403, body: LEVEL_REFUSAL };
+    // The body, after the dependencies (a withdrawal has none).
+    const kind = onBoard === "items" ? "item" : onBoard === "links" ? "link" : withdrawing ? undefined : "edit";
+    if (kind !== undefined) {
+      const refused = drawingBodyRefusal(kind, contentType, sent);
+      if (refused) return refused;
+    }
+    const given = (kind === undefined ? {} : JSON.parse(sent)) as Record<string, unknown>;
+    const grades = options.grading ?? GRADES_5X5X5;
+    // `_graded_in_the_deployments_scheme`: before any check of the route's own.
+    const gradeChecked = (): Refusal | undefined => {
+      const grade = given["grading"] as Record<string, string> | undefined | null;
+      if (grade === undefined || grade === null) return undefined;
+      const scheme = grade["scheme"] ?? "5x5x5";
+      const fits = scheme === grades.scheme && grades.source.includes(grade["source"] ?? "") && grades.intelligence.includes(grade["intelligence"] ?? "") && grades.handling.includes(grade["handling"] ?? "");
+      return fits ? undefined : drawingRefused("grading_scheme", `this deployment grades in ${grades.scheme}: that grade is not one of it`, 422);
+    };
+    // `check_marking`: of the scheme, the deployment's highest, the case's ceiling, the reader's clearance.
+    const markingChecked = (marking: string): Refusal | undefined => {
+      if (!(MARKINGS as readonly string[]).includes(marking)) return drawingRefused("not_a_marking", `${marking} is not a marking of this deployment`, 422);
+      const rank = MARKINGS.indexOf(marking as Marking);
+      if (options.deploymentTop !== undefined && rank > MARKINGS.indexOf(options.deploymentTop)) {
+        return { status: 422, body: { error: "above_the_deployments_highest_marking", detail: `above this deployment's highest marking, ${options.deploymentTop}.`, problems: [`above this deployment's highest marking, ${options.deploymentTop}.`] } };
+      }
+      if (rank > MARKINGS.indexOf(options.caseCeiling ?? "SECRET")) return drawingRefused("above_the_ceiling", `${marking} is above this case's ceiling`);
+      if (!clears(reader, marking as Marking)) return drawingRefused("above_your_clearance", `${marking} is above your own clearance, ${reader.clearance}`);
+      return undefined;
+    };
+    const assertion = (id: string, board: string): Assertion => ({
+      label: given["label"] as string,
+      grading: { scheme: grades.scheme, ...(given["grading"] as Record<string, string>) } as Assertion["grading"],
+      source_note: given["source_note"] as string,
+      source_document: (given["source_document"] as string | null | undefined) ?? null,
+      asserted_by: reader.id,
+      item_id: id,
+      board_id: board,
+    });
+
+    if (onBoard !== undefined) {
+      // `own_board`: the board (someone else's private one, another case's, none alike), then its creator.
+      const board = options.boards.find((b) => b.id === boardId);
+      if (!board || board.case_id !== found.id || !(board.shared || board.created_by === reader.id)) return { status: 404, body: NOT_FOUND_BOARD };
+      if (board.created_by !== reader.id) return { status: 403, body: NOT_CREATOR };
+      const graded = gradeChecked();
+      if (graded) return graded;
+      const opened = openedOf(board, reader, options, found.owning_unit) as { node_types: string[]; link_types: string[] };
+      const type = given["type"] as string;
+      if (onBoard === "items") {
+        if (!opened.node_types.includes(type)) return drawingRefused("not_in_the_model", `${type} is not a type of this case's model: ask a data engineer to add it`, 422);
+        const entity = ONTOLOGY.entity_types.find((t) => t.name === type);
+        const properties = (given["properties"] ?? {}) as Record<string, unknown>;
+        const known = new Set(entity?.properties.map((p) => p.name));
+        const unknown = Object.keys(properties).find((name) => !known.has(name));
+        const missing = entity?.properties.find((p) => p.required && (typeof properties[p.name] !== "string" || properties[p.name] === ""));
+        if (unknown !== undefined || missing !== undefined) return drawingRefused("not_a_property", unknown !== undefined ? `${unknown} is not a property of ${type}` : `${type} needs ${missing?.name ?? ""}`, 422);
+        const marked = markingChecked(given["marking"] as string);
+        if (marked) return marked;
+        if (given["source_document"]) return drawingRefused("no_such_document", "that document is not one this case holds", 422);
+        return {
+          carry: () => {
+            drawnCount += 1;
+            const id = `d-drawn-${drawnCount}`;
+            const item = `i-drawn-${drawnCount}`;
+            options.items.push({ id, type, properties, marking: given["marking"] as Marking, drawn: assertion(item, board.id) });
+            board.drawn = [...board.drawn, id];
+            board.layout = { ...(board.layout ?? {}), [id]: { x: (given["x"] as number | undefined) ?? 0, y: (given["y"] as number | undefined) ?? 0 } };
+            audits.push({ action: "draw_item", board_id: board.id, item_id: item, type, classification: given["marking"] as string });
+            return { status: 201, body: { element_id: id, item_id: item, watch_id: `w-${item}` } };
+          },
+        };
+      }
+      if (!opened.link_types.includes(type)) return drawingRefused("not_in_the_model", `${type} is not a link type of this case's model`, 422);
+      const source = given["source"] as string;
+      const target = given["target"] as string;
+      if (source === target) return drawingRefused("same_item", "a link joins two different items", 422);
+      const shown = new Set((openedOf(board, reader, options, found.owning_unit) as { nodes: { id: string }[] }).nodes.map((n) => n.id));
+      if (!shown.has(source) || !shown.has(target)) return drawingRefused("ends_not_on_the_board", "both ends of a link must be items on this board", 422);
+      const ends = ONTOLOGY.edge_types.find((e) => e.name === type);
+      const typeOf = (id: string): string => options.items.find((i) => i.id === id)?.type ?? "";
+      if (ends !== undefined && (!ends.from.includes(typeOf(source)) || !ends.to.includes(typeOf(target)))) {
+        return drawingRefused("wrong_ends", `a ${type} link runs from ${ends.from.join(", ")} to ${ends.to.join(", ")}, not from ${typeOf(source)} to ${typeOf(target)}`, 422);
+      }
+      const marked = markingChecked(given["marking"] as string);
+      if (marked) return marked;
+      if (given["source_document"]) return drawingRefused("no_such_document", "that document is not one this case holds", 422);
+      const pair = (l: Link): boolean => (l.source === source && l.target === target) || (l.source === target && l.target === source);
+      if (options.links.some((l) => l.drawn !== undefined && l.withdrawn !== true && l.type === type && pair(l))) return drawingRefused("already_drawn", `a ${type} link is already drawn between these two items`);
+      return {
+        carry: () => {
+          drawnCount += 1;
+          const id = `l-drawn-${drawnCount}`;
+          const item = `i-link-${drawnCount}`;
+          options.links.push({ id, type, source, target, marking: given["marking"] as Marking, drawn: assertion(item, board.id) });
+          audits.push({ action: "draw_link", board_id: board.id, item_id: item, type, classification: given["marking"] as string });
+          return { status: 201, body: { element_id: id, item_id: item, watch_id: `w-${item}` } };
+        },
+      };
+    }
+
+    // The item routes never ask for the board: the grade first (an edit's), then `_own_item`.
+    if (!withdrawing) {
+      const graded = gradeChecked();
+      if (graded) return graded;
+    }
+    const inCase = (assertionOf: Assertion | undefined): boolean => assertionOf !== undefined && options.boards.some((b) => b.id === assertionOf.board_id && b.case_id === found.id);
+    const element: Item | Link | undefined = [...options.items, ...options.links].find((e) => e.drawn?.item_id === itemId && inCase(e.drawn) && e.withdrawn !== true && clears(reader, e.marking));
+    if (element === undefined) return { status: 404, body: { error: "item_not_found" } };
+    const drawn = element.drawn as Assertion;
+    if (drawn.asserted_by !== reader.id) return drawingRefused("not_your_item", "only the person who drew an item edits or withdraws it", 403);
+    if ((element as Item).promoted === true) return drawingRefused("promoted", "this item has been promoted into a dataset: it is changed only by reverting its promotion");
+    if ((element as Item).merged === true) return drawingRefused("drawing_merged", "this drawing has been merged into a dataset: it is kept read-only for its audit");
+    const isLink = "source" in element;
+    if (withdrawing) {
+      return {
+        carry: () => {
+          element.withdrawn = true;
+          const going = isLink ? [] : options.links.filter((l) => l.drawn !== undefined && l.withdrawn !== true && (l.source === element.id || l.target === element.id));
+          for (const link of going) link.withdrawn = true;
+          const links = isLink ? [element.id] : going.map((l) => l.id);
+          audits.push({ action: "withdraw_drawn_item", item_id: itemId, nodes: isLink ? [] : [element.id], links });
+          // Rule 3: the links and pictures the reader may not see go too, and are named to them in nothing. A picture is named apart from
+          // the drawn links, and has no watch of its own.
+          const told = going.filter((l) => clears(reader, l.marking));
+          const idsOf = (picture: boolean): string[] => told.filter((l) => (l.picture === true) === picture).map((l) => l.id);
+          const named = isLink ? [element.id] : idsOf(false);
+          return { status: 200, body: { nodes: isLink ? [] : [element.id], links: named, pictures: idsOf(true), watches_ended: isLink ? 1 : 1 + named.length } };
+        },
+      };
+    }
+    const marking = (given["marking"] as string | null | undefined) ?? element.marking;
+    if (!(MARKINGS as readonly string[]).includes(marking)) return drawingRefused("not_a_marking", `${marking} is not a marking of this deployment`, 422);
+    if (isLink && marking !== element.marking) return drawingRefused("link_marking_kept", "a drawn link's marking is not changed: withdraw it and draw it again at the marking it needs");
+    if (MARKINGS.indexOf(marking as Marking) < MARKINGS.indexOf(element.marking)) {
+      return drawingRefused("marking_never_lowered", `a drawn item's marking is never lowered, from ${element.marking}: withdraw it and draw it again`);
+    }
+    const marked = markingChecked(marking);
+    if (marked) return marked;
+    if (given["source_document"]) return drawingRefused("no_such_document", "that document is not one this case holds", 422);
+    const note = (given["source_note"] as string | null | undefined) ?? drawn.source_note;
+    if (!(typeof note === "string" && note.trim())) return drawingRefused("no_source", "a drawn item needs a source note; a document of the case may be added to it", 422);
+    return {
+      carry: () => {
+        element.marking = marking as Marking;
+        element.drawn = {
+          ...drawn,
+          label: (given["label"] as string | null | undefined) ?? drawn.label,
+          grading: given["grading"] ? ({ scheme: grades.scheme, ...(given["grading"] as Record<string, string>) } as Assertion["grading"]) : drawn.grading,
+          source_note: note,
+        };
+        audits.push({ action: "edit_drawn_item", item_id: itemId, changed: Object.keys(given).filter((k) => given[k] !== null && given[k] !== undefined).sort() });
+        return { status: 200, body: { element_id: element.id, item_id: itemId, watch_id: null } };
+      },
+    };
+  };
   const server: Server = createServer((req, res) => {
     const url = req.url ?? "/";
     const call: Call = { method: req.method ?? "", url, headers: req.headers, body: "" };
@@ -362,6 +669,27 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
     // The path as the router sees it: decoded first (a `%2F` is a slash), as uvicorn gives it to Starlette.
     const path = decodeURIComponent(url.split("?")[0] ?? "");
     const method = req.method ?? "";
+    // Drawing (slice GG4d) and the model: the router first, then who the bearer is, then the rights, the case's gate and the body.
+    const drawMatch = /^\/v1\/investigations\/([^/]+)\/(?:boards\/([^/]+)\/(items|links)|board-items\/([^/]+)(\/withdraw)?)$/.exec(path);
+    if (path === "/v1/ontology" || drawMatch) {
+      const allowed = path === "/v1/ontology" ? ["GET"] : drawMatch?.[4] !== undefined && drawMatch[5] === undefined ? ["PATCH"] : ["POST"];
+      if (!allowed.includes(method)) return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return send(401, { detail: "Not authenticated" });
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+      if (drawMatch === null) return canned(options.ontology_answer, options.ontology_no_answer, () => send(200, ONTOLOGY));
+      const outcome = drawingAnswer(reader, drawMatch, req.headers["content-type"], sent);
+      if ("carry" in outcome) {
+        const carry = outcome.carry;
+        return canned(options.write_answer, options.write_no_answer, () => {
+          const done = carry();
+          send(done.status, done.body);
+        });
+      }
+      return send(outcome.status, outcome.body);
+    }
     // The router answers first, as FastAPI's does.
     const rightsPath = path === "/v1/me/rights";
     const match = /^\/v1\/investigations\/([^/]+)\/boards(?:\/([^/]+)(\/share)?)?$/.exec(path);

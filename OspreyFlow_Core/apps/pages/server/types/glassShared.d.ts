@@ -87,6 +87,26 @@ export const UNTITLED_CASE = "Untitled case";
 export function datasetChoiceLabel(dataset: { id: string; name: string; owning_unit: string; kind?: "source" | "composite"; members?: string[] }): string;
 
 /*
+ * For the Ask & Chat page's words (`server/views/askWords.ts`; slice GA1a): a proposal's name and where it came from are
+ * `packages/glass-shared/src/inspector/linkEventsApi.ts`'s, and a moment is `utcStampOf` above. `test/govuk/ask.test.ts` holds each to
+ * the package's own type, both ways for the candidate.
+ */
+export interface EmailCandidate {
+  id: string;
+  document_id: string;
+  entity_type: string;
+  properties: Record<string, unknown>;
+  confidence: number;
+  status: "pending" | "accepted" | "rejected";
+  model?: string;
+  locator?: string;
+  excerpt_hash?: string;
+  node_id?: string | null;
+}
+export function candidateLabel(candidate: EmailCandidate): string;
+export function candidateSource(candidate: EmailCandidate): string;
+
+/*
  * For the search page's words (`server/views/searchWords.ts`; slice GG3a): an alert is named by its typology's words,
  * `packages/glass-shared/src/alerts/names.ts`'s. `test/govuk/search.test.ts` holds it to the package's own type.
  */

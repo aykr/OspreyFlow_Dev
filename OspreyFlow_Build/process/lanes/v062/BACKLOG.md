@@ -598,3 +598,54 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 ### New row 49 (27 November 2026, the owner's ruling at about 13:45 UTC: SE9j question 4 (b), a Vault part after 0.7.0)
 
 **Lower incidents placed in a marked grid again.** With SE9j (question 4 (a)), an incident marked below its grid cell is not geocoded into it, and scenario A1 is narrowed to say so. After 0.7.0, a Vault security part gives `site_cell` its own marking in both analytics adapters (`analytics_duckdb` and `analytics_clickhouse`), so an incident below its cell can be placed again without telling its reader the cell is there. Its conformance case is written first (rule 1). A1's narrowing is then taken back.
+
+### New rows 50 and 51 (28 November 2026, WS4a's two accepted gaps in a test: round 3 on the standing line, tip `bf2fee695b`)
+
+- **50.** `apps/workspace/keyboard/canvas-compare.spec.ts`, case 3 (ADR-119's community links, the `communities` scene), has never been shown red in the comparison itself. The only red on record came from a wait that the spec later removed. The plant must be run again at the real call site (rule 15, second paragraph).
+- **51.** `apps/workspace/keyboard/canvasCompare.ts`: `CEILING`'s comment says the ceiling (share 0.0005) is below the smallest share any planted fault gave in its own scene. No test or record shows each plant's share against it. A test, or the run's record, must show each one.
+
+### New row 52 (28 November 2026, GG3a's accepted gap in a test: round 6 on the standing line, tip `bd669de089`)
+
+- **52.** `apps/pages/test/govuk/search.test.ts`, Scenario SP6: a refused search (422) shows "the same words beside the field". No test checks the inline message beside a field, or its `aria-invalid` and `aria-describedby` link. If the page stopped passing the refusal's lines to the form, or the template stopped writing the inline messages, every test would stay green.
+
+### New row 53 (28 November 2026, the owner's ruling at about 17:10 UTC: GG4d's Q4 approved as built)
+
+- **53.** A board's drawn item can name its source document by form. GG4d offers the source note alone, because no route lists a case's documents for a picker. It needs that list (or GG3's document pages) first; then a later part offers the choice, with its access-control test (rule 4).
+
+### New row 54 (28 November 2026, CO3g's accepted gap in a test: round 3 on the standing line, tip `b9abf3ea94`)
+
+- **54.** `OspreyFlow_Build/tests/golden/release_evidence.py`, RL2's release-evidence command: every case calls the coroutine `record()` directly, and nothing runs `main()` as `RL2.md` documents it. Three things are untested:
+  - the argparse wiring (`--model` limited to `EXTRACTION_MODELS`; `--ollama-url` and `--out` required);
+  - a refusal printing why and writing nothing (exit 1);
+  - the documented invocation from `OspreyFlow_Core`.
+  It must be covered before RL2 runs the command on the server.
+
+### New rows 55 to 57 (28 November 2026, the owner's answers to the drafting indexes, about 18:45 UTC)
+
+- **55. Map keys kept as model keys are kept** (A-O-A8 (b), late). `services/api/map_admin.py` holds map keys in plain text in `map-keys.yaml`, in the Conduit's settings folder (about :160-165 and :204-214), while model keys live only in the gateway. A part after the pages, before the release if time allows.
+- **56. A schedule's runs, past 50** (A-O-A5 (a)). `recipe_runs.for_recipe(limit=50)` and its route send no `more` (`services/api/recipe_runs.py:1120-1129`, `app.py:19376`): rule 2, today in React too. A Conduit part adds a `more` flag or paging. Meanwhile the GOV.UK page says "The latest runs are shown, up to 50; older runs are not listed here."
+- **57. The accessibility and cookies statements, public?** (O-F1). They are behind sign-in for 0.7.0. The owner is asking the client whether they must be public. If so, an unauthenticated route, which changes `pages.ts`' rule.
+
+### New row 58 (28 November 2026, WS4b's accepted gap in a test: round 3 on the standing line, tip `aa02a46e58`)
+
+- **58.** `apps/workspace/src/canvas/GlassCanvas.tsx`, Q5 (D282): a finished icon texture refreshes the nodes a share per frame. That is held only by tests against stand-ins, never against the real `@sigma/node-image` 4 layer or the canvas's own call site. Planting `primitives: GLASS_PRIMITIVES` in place of `glassPrimitivesFor(() => currentSigma)`, or the real layer no longer reaching Sigma through `lifecycle(context).requestRefresh`, fails no committed test. The code would then fall back to Sigma's full refresh in one task: the 5.9 s long frame Q5 removed. A test at the real call site is owed before RL2.
+
+### New rows 59 and 60 (29 November 2026, GG4d's accepted gaps in a test: round 4 on the standing line, tip `021f2c993e`)
+
+- **59.** `apps/pages/server/boardsDraw.ts`, about :418-423: no test covers the withdraw route answering 200 with a body that is not a `Withdrawn`. `withdrawnOf` reads the answer strictly; when it cannot read it, the page still redirects 303 and shows the banner. A case with an unreadable 200 is owed, saying what the page then says.
+- **60.** `apps/pages/test/govuk/boards-draw.test.ts`, BD47: one of its planted faults can never fail, so it proves nothing (rule 15). It must be planted at the real call site, or removed and its claim restated.
+
+### New row 61 (29 November 2026, about 10:05 UTC, the owner's ruling): three items move to the release straight after 0.7.0
+
+- **61.** Not in 0.7.0; delivered in the next release. 0.7.0's release notes name all three as known items for the next release, without naming the client.
+  - **PL7e:** the page service's sign-in on the cloud-platform shape (Entra). 0.7.0 uses its own set of components. The render's plain-words refusal of the pages on that shape stays.
+  - **AD1e:** no database role's password is sent to PostgreSQL in plain text. **Not to be started.**
+  - **Row 55:** map keys kept as model keys are. This replaces the owner's ruling of 28 November on the map keys.
+
+### New row 62 (29 November 2026, about 10:50 UTC, the owner's ruling on GR1f2 Q6): for the release straight after 0.7.0
+
+- **62.** A Conduit guard that refuses removing or lowering a case's last Author grant (ADR-052 §4, an amendment). Until it exists, the GOV.UK page and the React panel offer no Remove and no lower level for the last Author (GR1f2, (a)), but a hand-made post is still accepted by the route; ADR-052 §4's safety net (an administrator of the case's unit) rescues such a case.
+
+### New row 63 (29 November 2026, STU1's catch-up: a gap in a test, on the owner's ruling of 09:50)
+
+- **63.** IS2d's MP15 covers 5 of React's 7 keyboard cases on the model step. The other 2 have no equivalent on the page. Recorded as the catch-up gives it; no round.

@@ -19,6 +19,7 @@ Four layers, each proven at the level that actually needs it:
 
 from __future__ import annotations
 
+import os
 from datetime import UTC, datetime
 
 from services.resolve.trigger import (
@@ -139,7 +140,9 @@ async def test_fetch_population_pages_until_next_cursor_is_none() -> None:
 
 
 async def test_overlap_guard_skips_a_second_run_while_the_first_holds_the_lock() -> None:
-    client = Valkey(host="localhost", port=6379, db=0)
+    # At `VALKEY_PORT` (6379 when unset), as its neighbours read it: a fixed 6379 is stack a's port,
+    # which the port guard refuses from any other stack (b to g hold 6380 to 6385).
+    client = Valkey(host="localhost", port=int(os.environ.get("VALKEY_PORT", "6379")), db=0)
     entity_type = f"test-Person-{datetime.now(UTC).timestamp()}"
     lock_key = f"resolve:running:{entity_type}"
     held_lock = client.lock(lock_key, timeout=LOCK_TTL_SECONDS, blocking=False)

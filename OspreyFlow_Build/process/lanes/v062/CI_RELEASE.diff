@@ -1,0 +1,47 @@
+diff --git a/OspreyFlow_Build/Makefile b/OspreyFlow_Build/Makefile
+index 99b9d398..117524f5 100644
+--- a/OspreyFlow_Build/Makefile
++++ b/OspreyFlow_Build/Makefile
+@@ -4,7 +4,7 @@
+ # with this folder on `PYTHONPATH` — so every command and every relative path in it is unchanged.
+ # The reasoning each target used to carry in Core's Makefile is in git history (`git log -p
+ # OspreyFlow_Core/Makefile`) and in each tool's own docstring.
+-.PHONY: publish-user-repo ci client-name-check cp-policy-check lanes-check core-check lint-tools licence-check design-check chart-check schemas-check authorized-query-check demo-guide-check demo-manifest domain-model-coverage-check route-coverage-check product-tree-link-check provenance-annotation-check decision-log-publication-check citation-check test-file-coverage-check conformance-guard conformance conformance-recognise conformance-model conformance-model-vision golden-set test test-all idp-test exit-over-the-wire ci-status ci-local bundle live-collect
++.PHONY: publish-user-repo ci ci-release client-name-check cp-policy-check lanes-check core-check lint-tools licence-check design-check chart-check schemas-check authorized-query-check demo-guide-check demo-manifest domain-model-coverage-check route-coverage-check product-tree-link-check provenance-annotation-check decision-log-publication-check citation-check test-file-coverage-check conformance-guard conformance conformance-recognise conformance-model conformance-model-vision golden-set test test-all idp-test exit-over-the-wire ci-status ci-local bundle live-collect
+ 
+ # The day's stamp each image's upgrade layer is keyed on (`harness/upgrade_stamp.py`, v0.6.0): an
+ # upgrade layer is made again each day, never kept from a builder's cache.
+@@ -22,7 +22,12 @@ TOOLS := PYTHONPATH=$(BUILD)
+ 
+ # Phase 0's exit criterion: CI green; a GPL dependency fails; a schema drift fails. Core's own
+ # gates first (lint, type check, image scans, the harness's accessibility suite), then these.
+-ci: core-check slice-line-check lint-tools licence-check design-check ui-words-check opentofu-check chart-check cp-policy-check schemas-check authorized-query-check demo-guide-check domain-model-coverage-check route-coverage-check product-tree-link-check decision-log-publication-check provenance-annotation-check test-file-coverage-check citation-check conformance-guard lanes-check confinement-check no-branches-check no-langchain-check client-name-check bundle
++ci: core-check lint-tools licence-check design-check ui-words-check opentofu-check chart-check cp-policy-check schemas-check authorized-query-check demo-guide-check domain-model-coverage-check route-coverage-check product-tree-link-check decision-log-publication-check provenance-annotation-check test-file-coverage-check citation-check conformance-guard confinement-check no-branches-check no-langchain-check client-name-check bundle
++
++# The owner's ruling of 29 November 2026: the build line's own tests (slice-line-check, lanes-check) test the line's
++# scripts, not the product, and the line is frozen; they leave the per-merge proof (`ci`) and run once, on the
++# release commit, here.
++ci-release: ci slice-line-check lanes-check
+ 
+ # ADR-142: the lease, the heartbeat, the launcher, the friction assembler, the reservation check and the
+ # widened spec scan, each shown red first (rule 15); the reservation check also runs over the real log.
+diff --git a/OspreyFlow_Build/scripts/slice_line/demo_server/lists.tsv b/OspreyFlow_Build/scripts/slice_line/demo_server/lists.tsv
+index 91c16191..665fe495 100644
+--- a/OspreyFlow_Build/scripts/slice_line/demo_server/lists.tsv
++++ b/OspreyFlow_Build/scripts/slice_line/demo_server/lists.tsv
+@@ -2,7 +2,6 @@
+ # check (tests/test_lists.py) fails on a candidate in neither verdict, or a stale row. Tab-separated.
+ kind	name	verdict	reason	evidence	note
+ ci	core-check	run	split		run as Core's check targets one by one (the core rows below)
+-ci	slice-line-check	run	-
+ ci	lint-tools	run	-
+ ci	licence-check	run	-	OspreyFlow_Build/tools/packaging_gate.py:10	tools/packaging_gate.py:10 names docker build in its docstring only; the target runs no container
+ ci	design-check	run	-
+@@ -21,7 +20,6 @@ ci	provenance-annotation-check	run	-
+ ci	test-file-coverage-check	run	-
+ ci	citation-check	run	-
+ ci	conformance-guard	run	-
+-ci	lanes-check	run	-
+ ci	confinement-check	run	-
+ ci	no-branches-check	run	-
+ ci	no-langchain-check	run	-	OspreyFlow_Build/tools/no_langchain_check.py:16; OspreyFlow_Build/tools/no_langchain_check.py:157	the docker run is the --image leg (tools/no_langchain_check.py:157), which the target does not pass (Makefile comment: carried, no CI step runs it)
