@@ -17,11 +17,13 @@
 // (decision 9: the shared package imports none either): `ALLOWED_DRAWING`, the page bundles' list, is empty.
 //
 // A drawing module is a folder in `modules/` with an `index.ts` (`modules/graph/`: slice GG2a, the owner's ruling 1(a) of 25
-// November 2026). `buildAssets` never builds one, since it takes only the `.ts` files directly in `modules/`, so no page and no
-// production build carries it; `buildDrawingModule` builds it alone, into its own bundle, under the same rules except that
-// the drawing libraries `DRAWING_MODULES` names for that folder, and only those, are allowed in that bundle. A page module
-// that imports a drawing module's source is still built by `buildAssets` under the empty list, so the library it brings is
-// refused there.
+// November 2026). `buildDrawingModule` builds it alone, into its own bundle, under the same rules except that the drawing
+// libraries `DRAWING_MODULES` names for that folder, and only those, are allowed in that bundle; that bundle is the perf
+// harness's, and the production build never writes it. A page that draws with it has a page entry in the same folder, a
+// `<page>.page.ts` file (slice GG2b: `modules/graph/saved-view.page.ts`; the owner's O1 (a) of 28 November 2026), and
+// `buildAssets` builds each page entry of each drawing module through `buildDrawingModule`, under that folder's allowance,
+// into the production build, keyed `modules/<folder>/<page>.page.ts`. A page module (a `.ts` file directly in `modules/`) that
+// imports a drawing module's source is still built under the empty list, so the library it brings is refused there.
 //
 // The built output is checked before it is accepted: a stylesheet or module that carries the GOV.UK face, or a path under
 // the folder it is self-hosted in, fails the build in words.
@@ -37,9 +39,10 @@ const DESIGN = join(CORE, "packages", "design");
 /** The drawing libraries a page module may import: none (ADR-152 decision 9). A drawing module's own list is `DRAWING_MODULES`. */
 export const ALLOWED_DRAWING = [];
 /**
- * Each drawing module (a folder of `modules/` with an `index.ts`) and the drawing libraries its bundle alone may import, by the
- * first segment of the import path. `graph` is the budget page's Sigma 4 module (slice GG2a: the owner's ruling 4(a), "only
- * what the module imports"), served only by `apps/pages/test/perf/`.
+ * Each drawing module (a folder of `modules/` with an `index.ts`) and the drawing libraries its bundles alone may import, by the
+ * first segment of the import path. `graph` is the Sigma 4 module (slice GG2a: the owner's ruling 4(a), "only what the module
+ * imports"): its own bundle is served only by `apps/pages/test/perf/`, and its page entries (`*.page.ts`, slice GG2b) are the
+ * production build's.
  */
 export const DRAWING_MODULES = { graph: ["sigma"] };
 const REACT = /^(react|react-dom|scheduler)(\/|$)/;
@@ -289,31 +292,51 @@ export async function buildAssets({ outDir, modulesDir = join(PAGES, "modules"),
     if (/\.(css|js)$/.test(path)) refuseIdentity(readFileSync(path, "utf8"), relative(out, path));
   }
   if (!manifest["pages.css"]) throw new Error("the pages assets were built without a stylesheet");
+  // Each drawing module's page entries, under that folder's own allowance (never its `index.ts`, the perf harness's bundle).
+  for (const name of Object.keys(DRAWING_MODULES)) {
+    const entries = drawingPageEntries(modulesDir, name);
+    if (entries.length === 0) continue;
+    const drawn = await buildDrawingModule({ name, outDir: out, modulesDir, entries, clean: false });
+    Object.assign(manifest, drawn.manifest);
+  }
   const sorted = Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b)));
   writeFileSync(join(out, "manifest.json"), `${JSON.stringify(sorted, null, 2)}\n`);
   return { manifest: sorted, outDir: out };
 }
 
+/** The page entries of a drawing module: the `<page>.page.ts` files directly in `modules/<name>/`, sorted. */
+export function drawingPageEntries(modulesDir, name) {
+  const folder = join(resolve(modulesDir), name);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder).filter((file) => file.endsWith(".page.ts")).sort();
+}
+
 /**
- * Builds one drawing module, `modules/<name>/index.ts`, alone into `outDir` (emptied first), under the bundle rules with only
- * `DRAWING_MODULES[name]` allowed, and returns `{ manifest, outDir }`: `manifest` maps `modules/<name>/index.ts` to the
- * content-hashed file written for it, and is written there as `manifest.json`. A folder `DRAWING_MODULES` does not name is
- * refused: it has no allowance, so nothing would tell it apart from a page module. `minify: false` is for a profile's names only.
+ * Builds one drawing module alone into `outDir` (emptied first, unless `clean` is false), under the bundle rules with only
+ * `DRAWING_MODULES[name]` allowed, and returns `{ manifest, outDir }`. By default the entry is `modules/<name>/index.ts`, the
+ * perf harness's bundle; `entries` names page entries of the folder instead (`buildAssets` passes them). `manifest` maps
+ * `modules/<name>/<entry>` to the content-hashed file written for each, and is written there as `manifest.json`. A folder
+ * `DRAWING_MODULES` does not name is refused: it has no allowance, so nothing would tell it apart from a page module.
+ * `minify: false` is for a profile's names only.
  */
-export async function buildDrawingModule({ name, outDir, modulesDir = join(PAGES, "modules"), minify = true }) {
+export async function buildDrawingModule({ name, outDir, modulesDir = join(PAGES, "modules"), minify = true, entries = ["index.ts"], clean = true }) {
   if (!Object.hasOwn(DRAWING_MODULES, name)) {
     throw new Error(`${name} is not a drawing module: DRAWING_MODULES in scripts/assets.mjs names ${Object.keys(DRAWING_MODULES).join(", ")} (ADR-152 decision 9)`);
   }
-  const entry = join(resolve(modulesDir), name, "index.ts");
-  if (!existsSync(entry)) throw new Error(`the drawing module ${name} has no index.ts in ${relative(CORE, resolve(modulesDir))}/${name}`);
+  const points = {};
+  for (const file of entries) {
+    const entry = join(resolve(modulesDir), name, file);
+    if (!existsSync(entry)) throw new Error(`the drawing module ${name} has no ${file} in ${relative(CORE, resolve(modulesDir))}/${name}`);
+    points[file === "index.ts" ? name : basename(file, ".ts")] = entry;
+  }
   const out = resolve(outDir);
-  rmSync(out, { recursive: true, force: true });
+  if (clean) rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   let result;
   try {
     result = await build({
       absWorkingDir: CORE,
-      entryPoints: { [name]: entry },
+      entryPoints: points,
       outdir: out,
       entryNames: "[name]-[hash]",
       bundle: true,
@@ -332,14 +355,18 @@ export async function buildDrawingModule({ name, outDir, modulesDir = join(PAGES
     const text = Array.isArray(error?.errors) && error.errors.length > 0 ? error.errors.map((e) => e.text).join("; ") : String(error?.message ?? error);
     throw new Error(`the drawing module ${name} could not be built: ${text}`, { cause: error });
   }
-  const written = Object.keys(result.metafile.outputs).find((file) => result.metafile.outputs[file].entryPoint);
-  if (!written) throw new Error(`the drawing module ${name} was built without its entry`);
+  const manifest = {};
+  for (const [file, info] of Object.entries(result.metafile.outputs)) {
+    if (!info.entryPoint) continue;
+    const source = entries.find((entry) => resolve(CORE, info.entryPoint) === join(resolve(modulesDir), name, entry));
+    if (source) manifest[`modules/${name}/${source}`] = relative(out, resolve(CORE, file)).split("\\").join("/");
+  }
+  for (const entry of entries) if (!manifest[`modules/${name}/${entry}`]) throw new Error(`the drawing module ${name} was built without its entry ${entry}`);
   // What was written is checked, as for the pages: the GOV.UK face never arrives in a bundle by another way.
   for (const file of Object.keys(result.metafile.outputs)) {
     const path = resolve(CORE, file);
     if (/\.js$/.test(path)) refuseIdentity(readFileSync(path, "utf8"), relative(out, path));
   }
-  const manifest = { [`modules/${name}/index.ts`]: relative(out, resolve(CORE, written)).split("\\").join("/") };
   writeFileSync(join(out, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   return { manifest, outDir: out };
 }

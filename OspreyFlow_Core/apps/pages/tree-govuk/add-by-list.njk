@@ -1,0 +1,44 @@
+{#- Add many to the case's graph from a pasted list (slice GG2f2; ADR-128 decision 1; scenario GW). Scripts off, two steps: *Count them*
+    (one call that counts, nothing added), then *Add ‹n› to the graph* (the same list, kept in the person's session and never written into
+    this page). No script. The words are `server/views/batchWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if view.kind == "form" %}
+{% if view.counted %}
+<div class="govuk-inset-text" id="add-counts" role="status"><p>{{ view.counted.said }}</p></div>
+{% if view.counted.addThem %}<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="step" value="add">
+<button type="submit" class="btn">{{ view.counted.addThem }}</button>
+</form>{% else %}<p>{{ words.nothingToAdd }}</p>{% endif %}
+<p><a href="{{ view.startAgain }}">{{ words.startAgain }}</a></p>
+{% else %}
+<p>{{ words.lede }}</p>
+<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="step" value="count">
+<label class="label" for="add-identifiers">{{ words.label }}</label>
+<p id="add-identifiers-hint">{{ words.hint }}</p>
+<textarea class="input" id="add-identifiers" name="identifiers" rows="10" aria-describedby="add-identifiers-hint"></textarea>
+<p><input type="checkbox" id="add-with-links" name="with_links" value="yes"> <label for="add-with-links">{{ words.withLinks }}</label></p>
+<button type="submit" class="btn">{{ words.count }}</button>
+</form>
+{% endif %}
+<p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>
+{% elif view.kind == "cap" %}
+<div class="govuk-error-summary" role="alert"><h2>{{ words.capTitle }}</h2><p>{{ view.says }}</p><p>{{ words.nothingAdded }}</p></div>
+<p><a href="{{ view.saveSmaller }}">{{ words.saveSmaller }}</a></p>
+<p><a href="{{ view.again }}">{{ words.fewer }}</a></p>
+<p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>
+{% elif view.kind == "said" %}
+<div class="govuk-error-summary" role="alert"><p>{{ view.says }}</p></div>
+<p><a href="{{ view.again }}">{{ words.startAgain }}</a></p>
+<p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>
+{% elif view.kind == "ended" %}
+<div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>
+{% else %}
+{% if view.toGraph %}<p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>{% endif %}
+{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

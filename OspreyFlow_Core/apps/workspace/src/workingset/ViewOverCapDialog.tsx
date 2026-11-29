@@ -1,9 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
-import { type CaseViewOpened, deleteView, openView, saveView } from "@ospreyflow/glass-shared";
+import { type CaseViewOpened, capSentence, deleteView, openView, saveView } from "@ospreyflow/glass-shared";
 import type { LimitExceeded } from "@ospreyflow/glass-shared";
-
-const COUNT = new Intl.NumberFormat("en-GB");
 
 /** A window selects links, so with too many nodes it cannot help on its own (ADR-124 decision 2:
  * "types select nodes; the window selects links"). Said, and the request not sent. */
@@ -31,10 +29,10 @@ export interface ViewOverCapDialogProps {
   onClose: () => void;
 }
 
-/** The figure, in the words the canvas's other limit refusal uses (`packages/glass-shared/src/canvas/linksAmong.ts`). */
+/** The figure: the cap's one sentence (`packages/glass-shared/src/canvas/capSentence.ts`, slice GG2f1a), which the links-among
+ * refusal and the GOV.UK live page say too. */
 export function figure(wouldBe: LimitExceeded): string {
-  const what = wouldBe.cap_kind === "nodes" ? "nodes" : "links";
-  return `Too many for the canvas: ${COUNT.format(wouldBe.would_be)} ${what} against a limit of ${COUNT.format(wouldBe.cap)}.`;
+  return capSentence(wouldBe);
 }
 
 /**

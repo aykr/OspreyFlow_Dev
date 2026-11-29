@@ -1,0 +1,90 @@
+PLANT GV2 a link's end looked up outside the route's items: exit 1 -> RED
+         × GV2: scripts off, two tables in the route's order; a link's ends named from the route's own items; an end outside them is could not be read 79ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 15 skipped (16)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV3 the first 100 rows with no sentence: exit 1 -> RED
+         × GV3: 4,213 items: Nodes 1 to 100 of 4,213, page links reach every row, the last page says 4,201 to 4,213; a page past the last is the 404 page 132ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 15 skipped (16)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV4 the render keyed by the view, not the session: exit 1 -> RED
+         × GV4: two readers of different clearance each see only what the route sent them, keyed by the session, with no count beyond their rows 89ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 15 skipped (16)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV5 the first nodes drawn past the cap: exit 1 -> RED
+         × GV5: a view past the cap: the figure and the three options in words; no canvas, no module, no table 77ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 15 skipped (16)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV6 the sentence drawn from a page-side count: exit 1 -> RED
+         × GV6: missing of 3 is said; 1 in the singular; 0 says nothing; the page never computes it 83ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 15 skipped (16)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV7 the route's 404 detail shown: exit 1 -> RED
+         × GV7: another's private view, another case's view, none, no level, a malformed address: the same 404 page as a path nothing serves 60ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 15 skipped (16)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV8 a failed read drawn as an empty graph (a 5xx read as an empty view): exit 1 -> RED
+         × GV8: a Conduit that fails or is silent is the 502 could-not-be-read page; a 401 says sign in again; the module keeps only the latest answer 68ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 15 skipped (16)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV9 a required field not asked (CaseView.shared): exit 1 -> RED
+         × GV9: a body missing any required field, or with one of the wrong shape, is could not be read 81ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 15 skipped (16)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV11 the graph module loaded by another page: exit 1 -> RED
+           × GV11: Sigma only in the graph module's page bundle, none in a page module or the shared package, no React; only the view page loads it 19ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 15 skipped (16)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV12 an inline style in the page: exit 1 -> RED
+         × GV12: the policy: no unsafe-inline, no inline style, no inline script but the data block; the module writes no style attribute 74ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 15 skipped (16)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV12 a style attribute written by the module (browser, Chromium): exit 1 -> RED
+    ✘  1 [chromium] › test/csp/saved-view.spec.ts:38:1 › GV12: the saved view draws under the policy, with no violation and no request to another origin (1.4s)
+    1 failed
+    npm error Lifecycle script `test:csp` failed with error:
+    npm error command failed
+PLANT GV13 an offered id with no case (arrow-walk-backward's proof removed): exit 1 -> RED
+    1 failed
+    10 passed (14.4s)
+    npm error Lifecycle script `test:govuk` failed with error:
+    npm error command failed
+PLANT GV13 the arrow walk back going forward (browser): exit 1 -> RED
+    14 × locator resolved to <dd id="saved-view-panel-label">Hale, Rowan</dd>
+    1 failed
+    npm error Lifecycle script `test:govuk` failed with error:
+    npm error command failed
+PLANT GV8 the module's failed read leaving a blank canvas (browser): exit 1 -> RED
+    14 × locator resolved to <p role="alert" id="saved-view-status" class="saved-view__status">Drawing the graph…</p>
+    4 failed
+    npm error Lifecycle script `test:govuk` failed with error:
+    npm error command failed
+PLANT GV1 the module never marking itself ready (browser): exit 1 -> RED
+    13 × locator resolved to 0 elements
+    1 failed
+    npm error Lifecycle script `test:govuk` failed with error:
+    npm error command failed
+PLANT GV14 an id printed in a cell: exit 1 -> RED
+         × GV14: no item's or link's id is in the markup, outside the data block's case and view and a link's query 74ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 15 skipped (16)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV15 the page served by the Default tree too: exit 1 -> RED
+         × GV15: /cases/views is in the route list once; the GOV.UK tree serves it; the Default tree answers it as a path nothing serves 11ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 15 skipped (16)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV16 the budget page's own module named in PAGES (never-served test): exit 1 -> RED
+         × no page, route or built file names them, the graph module's own bundle is no entry, and Sigma is only in its page bundles 14ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 1 passed (2)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯

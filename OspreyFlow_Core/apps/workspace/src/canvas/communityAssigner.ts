@@ -3,7 +3,7 @@
 // dropped rather than drawn over a newer one.
 import * as Comlink from "comlink";
 
-import { assignCommunities } from "./communities";
+import { assignCommunities } from "@ospreyflow/glass-shared";
 import type { CommunityWorkerApi } from "./communityWorker";
 
 export type Assign = (nodeIds: string[], links: [string, string][]) => Promise<Record<string, number>>;
