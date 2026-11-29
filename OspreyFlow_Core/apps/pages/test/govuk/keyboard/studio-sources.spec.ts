@@ -15,6 +15,9 @@ import {
   opensSourcesByKeyboard,
   pausesWithWhyAndResumes,
   readsAgain,
+  registerPerson,
+  registersAFileSource,
+  registersThroughAConnection,
   reprofilesAndOpensInAPipeline,
   sourcePagePerson,
 } from "../studioSourcesWalk.js";
@@ -44,4 +47,23 @@ test.describe("A source's governance and default marking on the GOV.UK tree by k
     withStudio(assets, (base, conduit) => editsTheGovernance(page, base, conduit), governancePerson()));
   test("SN31: a source's default marking is declared by keyboard, and says who declared it", async ({ page }) =>
     withStudio(assets, (base, conduit) => declaresTheDefaultMarking(page, base, conduit), governancePerson()));
+});
+
+// Registering a source (slice IS5b4; scenario SN44): React's register case and its six connector cases
+// (`apps/workspace/keyboard/ingest-studio.spec.ts`, `sources-connectors.spec.ts`), every step by Tab, Space on a radio and Enter.
+test.describe("Registering a source on the GOV.UK tree by keyboard", () => {
+  test("SN44: a source is registered through every step, by keyboard", async ({ page }) =>
+    withStudio(assets, (base, conduit) => registersAFileSource(page, base, conduit), registerPerson()));
+  test("SN44: a source is registered through sql by its read, by keyboard", async ({ page }) =>
+    withStudio(assets, (base, conduit) => registersThroughAConnection(page, base, conduit, "sql"), registerPerson()));
+  test("SN44: a source is registered through api by its read, by keyboard", async ({ page }) =>
+    withStudio(assets, (base, conduit) => registersThroughAConnection(page, base, conduit, "api"), registerPerson()));
+  test("SN44: a source is registered through json by its read, by keyboard", async ({ page }) =>
+    withStudio(assets, (base, conduit) => registersThroughAConnection(page, base, conduit, "json"), registerPerson()));
+  test("SN44: a source is registered through s3 by its read, by keyboard", async ({ page }) =>
+    withStudio(assets, (base, conduit) => registersThroughAConnection(page, base, conduit, "s3"), registerPerson()));
+  test("SN44: a source is registered through athena-table by its read, by keyboard", async ({ page }) =>
+    withStudio(assets, (base, conduit) => registersThroughAConnection(page, base, conduit, "athena-table"), registerPerson()));
+  test("SN44: a source is registered through athena-named by its read, by keyboard", async ({ page }) =>
+    withStudio(assets, (base, conduit) => registersThroughAConnection(page, base, conduit, "athena-named"), registerPerson()));
 });

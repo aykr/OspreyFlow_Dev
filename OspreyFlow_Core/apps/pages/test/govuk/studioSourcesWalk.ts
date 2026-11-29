@@ -12,6 +12,7 @@ import type { FakeConduit, Person } from "../support/fakeConduit.js";
 import { ALL_RIGHTS, CASE_ID, DATASET, caseRow } from "../support/studioWorld.js";
 import { focusedName, mapTabOrder } from "./studioDatasetMapWalk.js";
 import { seedGovernance } from "./sourceGovernanceConduit.js";
+import { FILES_CONNECTION, seedRegister } from "./sourceRegisterConduit.js";
 import { openStudio } from "./studioServer.js";
 import { SOURCES, seed, source } from "./studioSourcesConduit.js";
 
@@ -58,6 +59,8 @@ export const SOURCES_TAB_ORDER = [
   "a: 5 Releases",
   "a: Call records 2026",
   "a: Subscribers",
+  "a: Register a source",
+  "a: Add files",
 ];
 
 /** Tab forward until the focused element is `name`. */
@@ -177,4 +180,163 @@ export async function declaresTheDefaultMarking(page: Page, base: string, condui
   await expect(banner(page)).toHaveText("Saved as version 3. No deployed pipeline needed attention.");
   await expect(page.getByText(/OFFICIAL-SENSITIVE, declared by/)).toBeVisible();
   expect(conduit.calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([JSON.stringify({ default_marking: "OFFICIAL-SENSITIVE" })]);
+}
+
+// ------------------------------------------------------------------------------------------- registering a source (IS5b4)
+
+/** Each kind of connection React's keyboard cases register through, and the one file a file source may take. */
+const CONNECTIONS = [
+  FILES_CONNECTION,
+  { id: "c-sql", kind: "sql" as const, name: "Exchange database", datasets: [DATASET] },
+  { id: "c-api", kind: "api" as const, name: "Numbers API", datasets: [DATASET] },
+  { id: "c-json", kind: "json" as const, name: "Bookings files", datasets: [DATASET] },
+  { id: "c-s3", kind: "s3" as const, name: "Visits bucket", datasets: [DATASET] },
+  { id: "c-athena", kind: "athena" as const, name: "Visits Athena", datasets: [DATASET] },
+];
+const seedRegistering = (conduit: FakeConduit): void => {
+  for (const person of conduit.people.values()) {
+    seedRegister(person, {
+      connections: CONNECTIONS,
+      files: { [DATASET]: [{ name: "calls_2026.csv", source_location: "ingest/calls_2026.csv" }, { name: "texts_2026.csv", source_location: "ingest/texts_2026.csv" }] },
+    });
+  }
+};
+
+/** The list's person with sources of their own: a registration adds to them, so no walk sees another's. */
+export function registerPerson(): Partial<Person> {
+  return { cases: [caseRow({ domains: [] })], proposals: [], sources: SOURCES() };
+}
+
+/** Tab to a radio group's first radio, then move by the arrow key until `name` is focused (and so chosen). */
+async function chooseRadio(page: Page, first: string, name: string): Promise<void> {
+  await tabTo(page, first);
+  for (let i = 0; i < 10 && (await focusedName(page)) !== name; i += 1) await page.keyboard.press("ArrowDown");
+  expect(await focusedName(page)).toBe(name);
+  if (first === name) await page.keyboard.press("Space");
+}
+
+async function typeAt(page: Page, name: string, value: string): Promise<void> {
+  await tabTo(page, name);
+  await page.keyboard.type(value);
+}
+
+/** Next, by Enter, and the step it opens. */
+async function next(page: Page, step: string): Promise<void> {
+  await tabTo(page, "button: Next");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('li[aria-current="step"]')).toHaveText(step);
+}
+
+/** The governance step as React's cases fill it: the marking, the handling code, the originator, the owning unit, the legal basis. */
+async function governs(page: Page): Promise<void> {
+  await chooseRadio(page, "input: OFFICIAL", "input: OFFICIAL");
+  await tabTo(page, "select: Handling code");
+  await page.locator(":focus").selectOption("HC-1");
+  await typeAt(page, "input: Originator", "unit-1");
+  await typeAt(page, "input: Owning unit", "unit-1");
+  await typeAt(page, "textarea: Legal basis", "Synthetic demonstration");
+}
+
+/** Register, by Enter, from the check; the new source's page opens with the banner, and one registration was sent. */
+async function registers(page: Page, conduit: FakeConduit, name: string): Promise<Record<string, unknown>> {
+  await next(page, "Check and register");
+  await tabTo(page, "button: Register");
+  await page.keyboard.press("Enter");
+  await expect(banner(page)).toHaveText(`Registered ${name}. Its profile is below.`);
+  const sent = conduit.calls.filter((c) => c.method === "POST" && c.path === `/v1/datasets/${DATASET}/sources`);
+  expect(sent).toHaveLength(1);
+  return JSON.parse(sent[0]?.body ?? "{}") as Record<string, unknown>;
+}
+
+/** React's register case: a file source through every step, by Tab, Space on a radio and Enter (slice IS5b4). */
+export async function registersAFileSource(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  seedRegistering(conduit);
+  await openStudio(page, base, PATH);
+  await tabTo(page, "a: Register a source");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('li[aria-current="step"]')).toHaveText("Connection");
+  await chooseRadio(page, "input: A file in this dataset's folder", "input: A file in this dataset's folder");
+  await next(page, "File");
+  // calls_2026.csv is a source already, so the one file offered is texts_2026.csv.
+  await expect(page.locator('input[name="location"]')).toHaveCount(1);
+  await chooseRadio(page, "input: texts_2026.csv", "input: texts_2026.csv");
+  await next(page, "Governance and refresh");
+  await expect(page.locator("#register-name")).toHaveValue("texts_2026.csv");
+  await governs(page);
+  const body = await registers(page, conduit, "texts_2026.csv");
+  expect(body).toMatchObject({ connection_id: "files", name: "texts_2026.csv", location: "ingest/texts_2026.csv", read: null, legal_basis: "Synthetic demonstration" });
+}
+
+/** What React's six connector cases type on the read step, and the read each sends. */
+const READS: Record<string, { connection: string; name: string; fill: (page: Page) => Promise<void>; location: string; read: Record<string, unknown> }> = {
+  sql: {
+    connection: "input: Exchange database",
+    name: "Visit bookings",
+    fill: (page) => typeAt(page, "input: Table or view (schema.name)", "exchange.visit_bookings"),
+    location: "visit_bookings",
+    read: { kind: "sql", table: "exchange.visit_bookings", columns: [] },
+  },
+  api: {
+    connection: "input: Numbers API",
+    name: "Telco numbers",
+    fill: async (page) => {
+      await typeAt(page, "input: Path under the connection's address", "/v1/numbers");
+      await typeAt(page, "input: Where the records are (dotted names; the top level when empty)", "data.items");
+    },
+    location: "telco_numbers",
+    read: { kind: "api", path: "/v1/numbers", records_at: "data.items" },
+  },
+  json: {
+    connection: "input: Bookings files",
+    name: "Bookings",
+    fill: async (page) => {
+      await typeAt(page, "input: File names to read (* and ? match)", "bookings-*.json");
+      await typeAt(page, "input: Where the records are (dotted names; the top level when empty)", "records");
+    },
+    location: "bookings",
+    read: { kind: "json", pattern: "bookings-*.json", records_at: "records" },
+  },
+  s3: {
+    connection: "input: Visits bucket",
+    name: "Visit exports",
+    fill: async (page) => {
+      await typeAt(page, "input: Folder under the connection's (empty for all of it)", "visits/2026");
+      await chooseRadio(page, "input: CSV", "input: Parquet");
+    },
+    location: "visit_exports",
+    read: { kind: "s3", folder: "visits/2026/", format: "parquet" },
+  },
+  "athena-table": {
+    connection: "input: Visits Athena",
+    name: "Visit bookings",
+    fill: (page) => typeAt(page, "input: Table (database.table)", "visits.visit_bookings"),
+    location: "visit_bookings",
+    read: { kind: "athena", table: "visits.visit_bookings", named_query: null },
+  },
+  "athena-named": {
+    connection: "input: Visits Athena",
+    name: "Recent bookings",
+    fill: async (page) => {
+      await chooseRadio(page, "input: A table, whole", "input: A named query saved in Athena");
+      await typeAt(page, "input: Named query's id", "0f3c6a7e-1b2d-4c5e-8f90-a1b2c3d4e5f6");
+    },
+    location: "recent_bookings",
+    read: { kind: "athena", table: null, named_query: "0f3c6a7e-1b2d-4c5e-8f90-a1b2c3d4e5f6" },
+  },
+};
+
+/** One of React's six connector cases (`sources-connectors.spec.ts`): through a connection, by its read, every step by keyboard. */
+export async function registersThroughAConnection(page: Page, base: string, conduit: FakeConduit, kind: string): Promise<void> {
+  const how = READS[kind];
+  if (how === undefined) throw new Error(`no connector case ${kind}`);
+  seedRegistering(conduit);
+  await openStudio(page, base, `${PATH}&register=1&step=connection`);
+  await chooseRadio(page, "input: A file in this dataset's folder", how.connection);
+  await next(page, "What to read");
+  await how.fill(page);
+  await next(page, "Governance and refresh");
+  await typeAt(page, "input: Source name", how.name);
+  await governs(page);
+  const body = await registers(page, conduit, how.name);
+  expect(body).toMatchObject({ connection_id: CONNECTIONS.find((c) => how.connection === `input: ${c.name}`)?.id, location: how.location, read: how.read });
 }
