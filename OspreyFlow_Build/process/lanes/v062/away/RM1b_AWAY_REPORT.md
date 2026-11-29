@@ -151,3 +151,53 @@ Every run went through `~/osprey-d246/d246_ns.sh` (nice 19) with `REPO=~/away-al
    `queue_scope`.** If the stand-in is more permissive than the real query, the goldens are too (rule 15).
 3. **`goldenConduit.ts`'s `fault` branch.** It answers only a known reader, and it is checked before the goldens.
 4. **That no case of `alert-queue.test.ts` reads a fault where a golden exists for what it asserts.**
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**Owner's questions:** none.
+
+**Level with main at `ac0fb1d5e`.** I merged `away/GR3b1`, which holds main and GR3b1's catch-up. The merge was clean:
+no conflicts.
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| vitest `alert-queue.test.ts` and `alert-monitoring.test.ts` | 143/143 |
+| Playwright `keyboard/alert-queue` and `keyboard/alert-monitoring` | 5/5 |
+| `pytest` on `test_page_goldens.py`, `test_govuk_alert_queue_scenario.py`, `test_govuk_alert_monitoring_scenario.py`, `test_functions_yaml.py` and `test_doc_citations_check.py` | 132 passed |
+| `scripts.page_goldens --check` | the three routes as they answer now |
+| citation-check | every cited path exists |
+| ui-words-check | 8 passed |
+| design-check | 31 passed |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | no new drift |
+
+**Findings and fixes.**
+
+1. **Scenario AQ5 listed a refusal no test can prove.** This is this report's finding 1, which was left for the
+   conductor. AQ5 listed "a level not enough" among the Conduit's refusals. The queue read asks Viewer, the lowest level,
+   and RM1b rightly removed the case.
+   - **Fixed in the spec:** AQ5 now says why there is no such refusal.
+   - `test_govuk_alert_queue_scenario.py` and the citation test are green.
+2. **The queue's stand-in silently ignored two filters** (rule 15). `QueueStore.list_queue` took `show` and
+   `older_than_days` and answered unfiltered, while the real `AlertStore.list_queue` applies both in its query (ADR-146
+   decision 2).
+   - **No golden asks either today**, through RM1e, so every golden is right.
+   - **But RM1f's filters would have written wrong goldens in silence.**
+   - **Fixed:** the stand-in now raises `NotImplementedError` for either.
+   - **Red first:** `test_the_queue_stand_in_refuses_a_filter_it_does_not_model` gave 5 of 5 red, then green. Every
+     golden still computes.
+   - RM1f must model both filters as the real query does.
+
+**Reviewed and found right:**
+- **The leak plant** hits `readable` at its real call site.
+- **The refusals.** AQ5's refusals are compared byte for byte, except for the token and the nonce.
+- **No scan row is needed.** `test_the_queue_page_reads_no_hand_written_rows` reads named files only.
+- **The queue scope.** The stand-in's scope models no routed or shared alert on this branch. No world here has one, and
+  RM1d1 and RM1e add routing.
+
+**Still open:**
+- RM1f's brief should say that the stand-in refuses `show` and `older_than_days` until RM1f models them.
