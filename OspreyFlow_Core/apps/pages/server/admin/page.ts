@@ -81,13 +81,13 @@ export function navGroups(rights: readonly string[], current: string | undefined
   return groups;
 }
 
-type Rights = { rights: string[] } | { failed: "ended" | "refused" | "unreadable" };
+type Rights = { rights: string[] } | { failed: "ended"; body: unknown } | { failed: "refused" | "unreadable" };
 
 /** `GET /v1/me/rights`, as the person: the list, or why there is none. A body that is not a list of words is unreadable. */
 async function readRights(conduit: Conduit): Promise<Rights> {
   const reply = await ask(conduit, v1("me", "rights"));
   if (reply === undefined) return { failed: "unreadable" };
-  if (reply.status === 401) return { failed: "ended" };
+  if (reply.status === 401) return { failed: "ended", body: reply.json };
   if (refused(reply)) return { failed: "refused" };
   if (reply.status !== 200) return { failed: "unreadable" };
   const rights = (reply.json as { rights?: unknown } | null | undefined)?.rights;
@@ -135,7 +135,7 @@ async function index(req: Request, res: Response): Promise<void> {
   if ("failed" in rights) {
     if (rights.failed === "refused") return notFound(res);
     if (rights.failed === "ended") {
-      return void res.status(401).render("admin/index", indexContext({ kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
+      return void res.status(401).render("admin/index", indexContext({ kind: "ended" }, { ended: refusalWords(401, rights.body, "") }));
     }
     return void res.status(502).render("admin/index", indexContext({ kind: "unreadable" }));
   }

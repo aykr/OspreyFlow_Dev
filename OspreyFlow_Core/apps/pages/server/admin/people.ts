@@ -92,29 +92,29 @@ function page(status: number, view: unknown, frame: boolean, extra: Record<strin
 }
 
 const unreadable = (status = 502): SectionOutcome => page(status, { kind: "unreadable" }, false);
-const ended = (): SectionOutcome => page(401, { kind: "ended" }, false, { ended: refusalWords(401, undefined, "") });
+const ended = (body?: unknown): SectionOutcome => page(401, { kind: "ended" }, false, { ended: refusalWords(401, body, "") });
 
 async function peopleList(req: Request, conduit: Conduit): Promise<SectionOutcome> {
   // The people first: the Conduit's refusal decides before anything else is asked.
   const people = await ask(conduit, v1("admin", "people"));
   if (people === undefined) return unreadable();
-  if (people.status === 401) return ended();
+  if (people.status === 401) return ended(people.json);
   if (refused(people)) return { kind: "not-found" };
   if (people.status !== 200) return unreadable();
   const roles = await ask(conduit, v1("admin", "roles"));
   if (roles === undefined) return unreadable();
-  if (roles.status === 401) return ended();
+  if (roles.status === 401) return ended(roles.json);
   if (refused(roles)) return { kind: "not-found" };
   const view = roles.status === 200 ? peopleView(people.json, roles.json) : undefined;
   if (view === undefined) return unreadable();
   // Whether the invite is offered: Keycloak only. An offer, so a kind that cannot be read offers nothing and the list is drawn.
   const kind = await ask(conduit, v1("admin", "sign-in"));
-  if (kind?.status === 401) return ended();
+  if (kind?.status === 401) return ended(kind.json);
   if (kind !== undefined && refused(kind)) return { kind: "not-found" };
   const invite = kind?.status === 200 && (kind.json as { kind?: unknown } | null)?.kind === "keycloak" ? { href: INVITE_HREF, words: ADMIN_INVITE_WORDS.link } : undefined;
   // The cases of the administrator's own unit with no Author (slice AD3e2): an offer above the table; rows that cannot be read offer none.
   const rows = await ask(conduit, v1("admin", "people", "rows"));
-  if (rows?.status === 401) return ended();
+  if (rows?.status === 401) return ended(rows.json);
   if (rows !== undefined && refused(rows)) return { kind: "not-found" };
   const cases = rows?.status === 200 ? withoutAuthorOf(rows.json) : undefined;
   const choices = candidatesOf(people.json) ?? [];
@@ -143,7 +143,7 @@ async function offerFor(conduit: Conduit, readRoles = true, rolesReply?: Reply):
   for (const path of [v1("me"), v1("handling-scheme"), v1("admin", "roles"), v1("me", "rights")]) {
     // The person's page has read the roles already (it needs their names): they are not asked a second time.
     const reply = path === v1("admin", "roles") && !readRoles ? rolesReply : await ask(conduit, path);
-    if (reply?.status === 401) return ended();
+    if (reply?.status === 401) return ended(reply.json);
     if (reply !== undefined && refused(reply)) return { kind: "not-found" };
     replies.push(reply);
   }
@@ -170,7 +170,7 @@ async function inviteForm(conduit: Conduit): Promise<SectionOutcome> {
   // The sign-in kind first, behind the same right: the Conduit's refusal decides, and a deployment that does not invite has no form.
   const kind = await ask(conduit, v1("admin", "sign-in"));
   if (kind === undefined) return unreadable();
-  if (kind.status === 401) return ended();
+  if (kind.status === 401) return ended(kind.json);
   if (refused(kind)) return { kind: "not-found" };
   if (kind.status !== 200) return unreadable();
   if ((kind.json as { kind?: unknown } | null)?.kind !== "keycloak") return { kind: "not-found" };
@@ -198,7 +198,7 @@ const personUnreadable = (status = 502): SectionOutcome => personOutcome(status,
 async function personFor(conduit: Conduit, id: string): Promise<SectionOutcome | Person> {
   const list = await ask(conduit, v1("admin", "people"));
   if (list === undefined) return personUnreadable();
-  if (list.status === 401) return ended();
+  if (list.status === 401) return ended(list.json);
   if (refused(list)) return { kind: "not-found" };
   if (list.status !== 200) return personUnreadable();
   const person = personOf(list.json, id);
@@ -220,10 +220,10 @@ interface Kept {
 /** A person's page: the roles, the sign-in kind and the offer's four reads after the row, then both forms with anything kept. */
 async function personPage(conduit: Conduit, person: Person, status: number, kept: Kept): Promise<SectionOutcome> {
   const roles = await ask(conduit, v1("admin", "roles"));
-  if (roles?.status === 401) return ended();
+  if (roles?.status === 401) return ended(roles.json);
   if (roles !== undefined && refused(roles)) return { kind: "not-found" };
   const kind = await ask(conduit, v1("admin", "sign-in"));
-  if (kind?.status === 401) return ended();
+  if (kind?.status === 401) return ended(kind.json);
   if (kind !== undefined && refused(kind)) return { kind: "not-found" };
   const offer = await offerFor(conduit, false, roles);
   if (stopsOffer(offer)) return offer;
@@ -269,7 +269,7 @@ async function put(conduit: Conduit, path: string, json: unknown): Promise<Reply
 /** A roles or access save's answer: a 303 and "Saved.", the page again with the refusal, or the outcome that stops the page. */
 async function saved(req: Request, conduit: Conduit, person: Person, reply: Reply | undefined, kept: Kept): Promise<SectionOutcome> {
   if (reply === undefined) return personOutcome(502, person, { kind: "message", words: ADMIN_PERSON_WORDS.notDone }, false);
-  if (reply.status === 401) return ended();
+  if (reply.status === 401) return ended(reply.json);
   if (reply.status === 200) {
     req.session.personSaid = { id: person.id, words: ADMIN_PERSON_WORDS.saved };
     return { kind: "see-other", location: `${PEOPLE_HREF}&person=${encodeURIComponent(person.id)}` };
@@ -286,7 +286,7 @@ async function rolesPost(req: Request, conduit: Conduit, body: Record<string, un
   const person = await personFor(conduit, id);
   if (stopsPerson(person)) return person;
   const roles = await ask(conduit, v1("admin", "roles"));
-  if (roles?.status === 401) return ended();
+  if (roles?.status === 401) return ended(roles.json);
   if (roles !== undefined && refused(roles)) return { kind: "not-found" };
   if (roles?.status !== 200) return personUnreadable();
   const tickedRoles = ticked(body, "roles");
@@ -302,7 +302,7 @@ async function accessPost(req: Request, conduit: Conduit, body: Record<string, u
   const person = await personFor(conduit, id);
   if (stopsPerson(person)) return person;
   const kind = await ask(conduit, v1("admin", "sign-in"));
-  if (kind?.status === 401) return ended();
+  if (kind?.status === 401) return ended(kind.json);
   if (kind !== undefined && refused(kind)) return { kind: "not-found" };
   if (kind?.status !== 200) return personUnreadable();
   const fields: AccessField[] | undefined = accessFieldsOf(kind.json);
@@ -399,7 +399,7 @@ async function peoplePost(req: Request, access: Access): Promise<SectionOutcome>
   };
   const reply = await call(access.conduit, json);
   if (reply === undefined) return invitePage(502, { kind: "message", words: ADMIN_INVITE_WORDS.notDone }, false);
-  if (reply.status === 401) return ended();
+  if (reply.status === 401) return ended(reply.json);
   if (reply.status === 201) {
     const delivered = deliveryOf(reply.json);
     if (delivered === undefined) return invitePage(502, { kind: "message", words: ADMIN_INVITE_WORDS.invitedUnread }, false);

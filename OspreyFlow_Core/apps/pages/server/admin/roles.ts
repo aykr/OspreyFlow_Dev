@@ -82,7 +82,7 @@ function page(status: number, title: string, view: Record<string, unknown>, fram
 }
 const unreadable = (status = 502): SectionOutcome => page(status, ADMIN_ROLES_WORDS.title, { kind: "message", words: ADMIN_ROLES_WORDS.unreadable }, false);
 const notDone = (status = 502): SectionOutcome => page(status, ADMIN_ROLES_WORDS.title, { kind: "message", words: ADMIN_ROLES_WORDS.notDone }, false);
-const ended = (): SectionOutcome => page(401, ADMIN_ROLES_WORDS.title, { kind: "message", words: refusalWords(401, undefined, "") }, false);
+const ended = (body?: unknown): SectionOutcome => page(401, ADMIN_ROLES_WORDS.title, { kind: "message", words: refusalWords(401, body, "") }, false);
 const stops = (r: unknown): r is SectionOutcome => typeof r === "object" && r !== null && "kind" in r && typeof (r as { kind: unknown }).kind === "string" && !Array.isArray(r);
 
 async function write(conduit: Conduit, call: Call): Promise<Reply | undefined> {
@@ -98,7 +98,7 @@ async function write(conduit: Conduit, call: Call): Promise<Reply | undefined> {
 async function catalogueFor(conduit: Conduit): Promise<SectionOutcome | { catalogue: Catalogue }> {
   const reply = await ask(conduit, v1("admin", "roles"));
   if (reply === undefined) return unreadable();
-  if (reply.status === 401) return ended();
+  if (reply.status === 401) return ended(reply.json);
   if (refused(reply)) return { kind: "not-found" };
   const catalogue = reply.status === 200 ? catalogueOf(reply.json) : undefined;
   return catalogue === undefined ? unreadable() : { catalogue };
@@ -107,7 +107,7 @@ async function catalogueFor(conduit: Conduit): Promise<SectionOutcome | { catalo
 /** `GET /v1/me/rights`: the giver's own rights (the rule's input, and the side navigation's), or the outcome that stops the form. */
 async function giverFor(conduit: Conduit): Promise<SectionOutcome | { giver: string[] }> {
   const reply = await ask(conduit, v1("me", "rights"));
-  if (reply?.status === 401) return ended();
+  if (reply?.status === 401) return ended(reply.json);
   if (reply !== undefined && refused(reply)) return { kind: "not-found" };
   const rights = reply?.status === 200 ? (reply.json as { rights?: unknown } | null)?.rights : undefined;
   if (!Array.isArray(rights) || !rights.every((r): r is string => typeof r === "string")) {
@@ -225,7 +225,7 @@ async function savePost(req: Request, conduit: Conduit, body: Record<string, unk
   const json = { name: kept.name, rights: kept.rights };
   const reply = await write(conduit, role ? { method: "PUT", path: v1("admin", "roles", role.id), json } : { method: "POST", path: v1("admin", "roles"), json });
   if (reply === undefined) return notDone();
-  if (reply.status === 401) return ended();
+  if (reply.status === 401) return ended(reply.json);
   if (reply.status === 403 || reply.status === 404) return { kind: "not-found" };
   if ((role === null && reply.status === 201) || (role !== null && reply.status === 200)) {
     const saved = savedOf(reply.json);
@@ -244,7 +244,7 @@ async function versionsGet(conduit: Conduit, roleId: string): Promise<SectionOut
   // The versions' own read decides: a refusal, or a role the store does not hold (404 `no_such_role`), is the page of a path nothing serves.
   const reply = await ask(conduit, v1("admin", "roles", roleId, "versions"));
   if (reply === undefined) return unreadable();
-  if (reply.status === 401) return ended();
+  if (reply.status === 401) return ended(reply.json);
   if (refused(reply)) return { kind: "not-found" };
   const versions = reply.status === 200 ? versionsOf(reply.json) : undefined;
   if (versions === undefined) return unreadable();
@@ -356,7 +356,7 @@ async function teamPost(req: Request, conduit: Conduit, body: Record<string, unk
   }
   const reply = await write(conduit, call);
   if (reply === undefined) return notDone();
-  if (reply.status === 401) return ended();
+  if (reply.status === 401) return ended(reply.json);
   if (reply.status === 403 || reply.status === 404) return { kind: "not-found" };
   if (reply.status === 200) {
     req.session.roleSaid = { id: role.id, words: done };

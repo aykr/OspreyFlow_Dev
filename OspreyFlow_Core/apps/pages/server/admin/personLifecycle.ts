@@ -47,14 +47,14 @@ function lifecyclePage(status: number, person: Person | undefined, view: Record<
   };
   return { kind: "page", status, template: "admin/person-lifecycle", context, frame: false };
 }
-const ended = (): SectionOutcome => lifecyclePage(401, undefined, { kind: "ended", words: refusalWords(401, undefined, "") });
+const ended = (body?: unknown): SectionOutcome => lifecyclePage(401, undefined, { kind: "ended", words: refusalWords(401, body, "") });
 const notDone = (status = 502, person?: Person): SectionOutcome => lifecyclePage(status, person, { kind: "message", words: ADMIN_LIFECYCLE_WORDS.notDone });
 
 /** The list, read as the person: the outcome that stops the page, or the row for `id` with the people who may be offered anything. */
 async function listFor(conduit: Conduit, id: string): Promise<SectionOutcome | { person: Person; candidates: Candidate[] }> {
   const list = await ask(conduit, v1("admin", "people"));
   if (list === undefined) return notDone();
-  if (list.status === 401) return ended();
+  if (list.status === 401) return ended(list.json);
   if (refused(list)) return { kind: "not-found" };
   if (list.status !== 200) return notDone();
   const person = personOf(list.json, id);
@@ -77,14 +77,14 @@ async function write(conduit: Conduit, call: Call): Promise<Reply | undefined> {
 /** The plan's page, from fresh reads: the plan and the scheme (for who clears each item), after the list. */
 async function planPage(conduit: Conduit, person: Person, candidates: Candidate[], status: number, chosen: Record<string, string>, errors: Record<string, string>, said?: string): Promise<SectionOutcome> {
   const plan = await ask(conduit, v1("admin", "people", person.id, "disable-plan"));
-  if (plan?.status === 401) return ended();
+  if (plan?.status === 401) return ended(plan.json);
   if (plan !== undefined && plan.status === 409) {
     const words = lifecycleRefusalOf(409, plan.json);
     return words === undefined ? notDone(502, person) : lifecyclePage(409, person, { kind: "message", words });
   }
   if (plan !== undefined && refused(plan)) return { kind: "not-found" };
   const scheme = await ask(conduit, v1("handling-scheme"));
-  if (scheme?.status === 401) return ended();
+  if (scheme?.status === 401) return ended(scheme.json);
   const read = plan?.status === 200 ? planOf(plan.json) : undefined;
   const levels = scheme?.status === 200 ? schemeOf(scheme.json)?.levels : undefined;
   if (read === undefined || levels === undefined) return notDone(502, person);
@@ -102,7 +102,7 @@ export async function disablePlanGet(conduit: Conduit, id: string): Promise<Sect
 async function removable(conduit: Conduit, person: Person): Promise<SectionOutcome | true> {
   if (person.system_account) return { kind: "not-found" };
   const kind = await ask(conduit, v1("admin", "sign-in"));
-  if (kind?.status === 401) return ended();
+  if (kind?.status === 401) return ended(kind.json);
   if (kind !== undefined && refused(kind)) return { kind: "not-found" };
   if (kind?.status !== 200) return notDone(502, person);
   return (kind.json as { kind?: unknown } | null)?.kind === "keycloak" ? true : { kind: "not-found" };
@@ -155,7 +155,7 @@ export async function lifecyclePost(req: Request, conduit: Conduit, body: Record
   }
   // The disable: the plan read again, a recipient for every item asked on the page before anything is sent.
   const plan = await ask(conduit, v1("admin", "people", id, "disable-plan"));
-  if (plan?.status === 401) return ended();
+  if (plan?.status === 401) return ended(plan.json);
   if (plan !== undefined && refused(plan) && plan.status !== 409) return { kind: "not-found" };
   const read = plan?.status === 200 ? planOf(plan.json) : undefined;
   if (read === undefined) return notDone(502, person);
@@ -163,7 +163,7 @@ export async function lifecyclePost(req: Request, conduit: Conduit, body: Record
   if (Object.keys(missing).length > 0) return planPage(conduit, person, candidates, 422, chosen, missing);
   const reply = await write(conduit, { method: "POST", path: v1("admin", "people", id, "disable"), json: { transfers } });
   if (reply === undefined) return notDone(502, person);
-  if (reply.status === 401) return ended();
+  if (reply.status === 401) return ended(reply.json);
   if (reply.status === 200) return done(req, personHref(id), ADMIN_LIFECYCLE_WORDS.disabled(person.name));
   const words = lifecycleRefusalOf(reply.status, reply.json, [person, ...candidates]);
   if (words === undefined) return reply.status === 403 || reply.status === 404 ? { kind: "not-found" } : notDone(502, person);
@@ -173,7 +173,7 @@ export async function lifecyclePost(req: Request, conduit: Conduit, body: Record
 
 async function answered(req: Request, reply: Reply | undefined, person: Person, at: string, words: string): Promise<SectionOutcome> {
   if (reply === undefined) return notDone(502, person);
-  if (reply.status === 401) return ended();
+  if (reply.status === 401) return ended(reply.json);
   if (reply.status === 200) return done(req, at, words);
   const refusal = lifecycleRefusalOf(reply.status, reply.json);
   if (refusal !== undefined) return lifecyclePage(reply.status, person, { kind: "message", words: refusal });
@@ -184,10 +184,10 @@ async function authorPost(req: Request, conduit: Conduit, body: Record<string, u
   const caseId = personIdOf(body["case"]);
   if (caseId === undefined) return { kind: "not-found" };
   const list = await ask(conduit, v1("admin", "people"));
-  if (list?.status === 401) return ended();
+  if (list?.status === 401) return ended(list.json);
   if (list !== undefined && refused(list)) return { kind: "not-found" };
   const rows = await ask(conduit, v1("admin", "people", "rows"));
-  if (rows?.status === 401) return ended();
+  if (rows?.status === 401) return ended(rows.json);
   if (rows !== undefined && refused(rows)) return { kind: "not-found" };
   const candidates = list?.status === 200 ? candidatesOf(list.json) : undefined;
   const cases = rows?.status === 200 ? ((rows.json as { without_author?: { investigation_id?: unknown; name?: unknown }[] } | null)?.without_author ?? []) : undefined;
@@ -200,7 +200,7 @@ async function authorPost(req: Request, conduit: Conduit, body: Record<string, u
   if (who === undefined) return { kind: "not-found" };
   const reply = await write(conduit, { method: "PUT", path: v1("admin", "cases", caseId, "authors", account) });
   if (reply === undefined) return notDone();
-  if (reply.status === 401) return ended();
+  if (reply.status === 401) return ended(reply.json);
   if (reply.status === 204) return done(req, PEOPLE_HREF, ADMIN_LIFECYCLE_WORDS.authorNamed(who.name, theCase.name));
   const detail = (reply.json as { detail?: { error?: unknown; message?: unknown } } | null)?.detail;
   if (reply.status === 409 && detail?.error === "has_an_author") return lifecyclePage(409, undefined, { kind: "message", words: ADMIN_LIFECYCLE_WORDS.hasAnAuthor(theCase.name) });

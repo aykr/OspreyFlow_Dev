@@ -39,6 +39,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
+import { CONDUIT_DISABLED_DETAIL, DISABLED_ACCOUNT_WORDS } from "@ospreyflow/glass-shared";
 import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
@@ -344,6 +345,14 @@ describe("People inside the side navigation", () => {
     // An ended session at the rights read: the index says to sign in again (401).
     const ended = await world({ rights_answer: { status: 401, body: { detail: "Not authenticated" } } });
     expect((await getAs(ended, INDEX)).status).toBe(401);
+    // A disabled account's 401 is said as one on Admin too (slice SI2's rule, on the pages main moved into `admin/`; the frame
+    // catch-up of 29 November 2026): the index's rights read, and each of People's reads, hand the Conduit's body to the words.
+    const DISABLED = { status: 401, body: { detail: CONDUIT_DISABLED_DETAIL } };
+    for (const [options, path] of [[{ rights_answer: DISABLED }, INDEX], [{ people_answer: DISABLED }, PEOPLE], [{ roles_answer: DISABLED }, PEOPLE]] as const) {
+      const off = await getAs(await world(options), path);
+      expect(off.status, JSON.stringify(options)).toBe(401);
+      expect(textOf(mainOf(off.text)), JSON.stringify(options)).toContain(DISABLED_ACCOUNT_WORDS);
+    }
   });
 
   it("AX12: the side navigation is labelled, a heading for each group, the React place's order whatever the file's line order, the current page marked", async () => {
