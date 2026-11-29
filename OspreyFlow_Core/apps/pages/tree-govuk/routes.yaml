@@ -19,6 +19,18 @@ routes:
   - /cases/document
   - /cases/assessment
   - /cases/timeline
+  - /studio
+  - /studio/releases
+  - /studio/dataset-map
+  - /studio/model
+  - /studio/model/proposals
+  - /studio/load-rules
+  - /studio/publish
+  - /studio/runs
+  - /studio/runs/promotions
+  - /studio/runs/drawn-merge
+  - /studio/runs/external
+  - /studio/verify
   - /cases/views
   - /cases/graph
   - /cases/graph/batch

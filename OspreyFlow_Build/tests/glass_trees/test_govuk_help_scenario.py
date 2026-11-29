@@ -273,12 +273,15 @@ def route_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the route list {data['routes']!r} holds {"/help"} {data['routes'].count("/help")} times, not once")
     if len(set(data["routes"])) != len(data["routes"]):
         found.append("the route list names a path twice")
-    routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
-    # The rows whose function is complete carry their route (Help's and the alert monitoring figures'); a page whose function is
-    # not complete is in the list, and its row's route stays empty (each page's own scenario test holds its row).
-    # The cases row carries its route since slice GR1e2 completed it.
-    if routed != ["/cases", "/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /cases, /help and /reports")
+    # The rows whose function is complete carry their route (Help's among them); a page whose function is not complete is in the
+    # list, and its row's route stays empty (each page's own scenario test holds its row). So a row's route is a path the list
+    # holds, and Help's row carries Help's: which other rows are complete is their own tests' to say, so a row that closes edits
+    # nothing here (slice GS3: `studio-releases` closed, and this check had pinned the routed rows by name).
+    for row in data["functions"]:
+        if row.get("route") and row["route"] not in data["routes"]:
+            found.append(f"the row {row['id']} has the route {row['route']!r}, which the route list does not hold")
+    if not any(row.get("id") == "help" and row.get("route") == "/help" for row in data["functions"]):
+        found.append("the help row does not carry the route /help")
     return found
 
 
@@ -399,7 +402,8 @@ def _drop(key: str, row_id: str) -> Callable[[dict[str, Any]], None]:
 PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], list[str]], str]] = [
     ("a scenario row removed", _without_row("HP4"), scenario_problems, "no scenario HP4"),
     ("a page test case with no scenario row", _without_row("HP9"), scenario_problems, "titled HP9"),
-    ("a row run on the other tree", _replace("spec_08", "| GOV.UK |", "| Default |"), scenario_problems, "GOV.UK tree's"),
+    # Anchored on Help's own page test: a section before HP's (Scenario MP, slice IS2d) has GOV.UK rows of its own.
+    ("a row run on the other tree", _replace("spec_08", "| `help.test.ts` | GOV.UK |", "| `help.test.ts` | Default |"), scenario_problems, "GOV.UK tree's"),
     ("the session sentence left out", _replace("spec_08", "needs no sign-in beyond the session", "needs a session"), scenario_problems, "beyond the session"),
     ("words a source does not hold", _replace("spec_08", 'roles.ts` "Roles, teams and Authors"', 'roles.ts` "Roles, teams and Writers"'), citation_problems, "does not hold"),
     ("the switch left out of spec/02", _replace("spec_02", "OSPREY_PAGES_TREE", "THE_TREE_SETTING"), spec_02_problems, "OSPREY_PAGES_TREE"),
@@ -411,7 +415,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("reports not split", _row("functions", "reports-figures", id="reports"), function_problems, "owner ruled it split"),
     ("the dashboards row given a slice", _row("functions", "reports-dashboards", slice="GR3"), function_problems, "must be later"),
     ("the page's path listed twice", lambda d: d["routes"].append("/help"), route_problems, "not once"),
-    ("a row routed with the list left short", _row("functions", "top-bar-home", route="/"), route_problems, "not just /cases, /help"),
+    ("a row routed with the list left short", _row("functions", "top-bar-home", route="/"), route_problems, "which the route list does not hold"),
     ("no register row", _drop("register", "govuk-frontend"), register_problems, "not one"),
     ("a licence that is not MIT", _register_row(licence="GPL-3.0-only"), register_problems, "not MIT"),
     ("the identity condition left out of the row", _register_row(note="A package.", ships="Not shipped."), register_problems, "does not say"),

@@ -60,6 +60,20 @@ SPEC_09 = BUILD / "spec" / "09_INGEST_STUDIO.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 FUNCTIONS_TEST = BUILD / "tests" / "glass_trees" / "test_functions_yaml.py"
 PAGE_TEST = PAGES / "test" / "default" / "model-step.test.ts"
+#: The GOV.UK tree's test of the same page, since slice GS1, its walks and its template.
+GOVUK_PAGE_TEST = PAGES / "test" / "govuk" / "model-step.test.ts"
+GOVUK_PAGE_NAME = "govuk/model-step.test.ts"
+GOVUK_WALKS = [PAGES / "test" / "govuk" / "keyboard" / "studio-model.spec.ts",
+               PAGES / "test" / "govuk" / "scripts-off" / "studio-model.spec.ts"]
+GOVUK_TEMPLATE = PAGES / "tree-govuk" / "studio" / "model.njk"
+GOVUK_KEY = "govuk/model.njk"
+ROUTES = PAGES / "tree-govuk" / "routes.yaml"
+#: The page's own path, the `studio-model-text` row's route since slice GS1.
+PATH = "/studio/model"
+#: Each row's GOV.UK route: the page's own since GS1; the proposals' empty until their own page (IS2d).
+ROUTE_OF = {"studio-model-text": PATH}
+#: Between the Default and the GOV.UK page tests in the one text `problems` is given.
+GOVUK_MARK = "\n/* ---- govuk/model-step.test.ts ---- */\n"
 CONDUIT_TEST = BUILD / "tests" / "services" / "api" / "test_model_draft_expected_version.py"
 ROUTE = PAGES / "server" / "model.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
@@ -74,7 +88,9 @@ CONDUIT_NAME = re.compile(r"^(?:async )?def test_(ms\d+)_", re.MULTILINE)
 PAGE_NAME = "model-step.test.ts"
 CONDUIT_NAME_OF_FILE = "test_model_draft_expected_version.py"
 ROWS_OF_FILE = {PAGE_NAME: "page", CONDUIT_NAME_OF_FILE: "conduit"}
-FUNCTION_ROWS = ("studio-model-text", "studio-model-proposals")
+#: The rows these scenarios name: the Model step's own. `studio-model-proposals` borrowed them until slice IS2d gave it its own
+#: page, route and Scenario MP (`test_govuk_model_proposals_scenario.py` holds that row now).
+FUNCTION_ROWS = ("studio-model-text",)
 
 #: What each of the owner's points is, by what it asks: a point with no scenario is one nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
@@ -195,18 +211,29 @@ def problems(
     rows = rows_of(spec_08)
     if not rows:
         return [f"spec/08 has no `{SECTION}` section with scenario rows"]
-    on_page, on_conduit = page_titles(page_test), conduit_titles(conduit_test)
+    default_test, _, govuk_test = page_test.partition(GOVUK_MARK)
+    on_page, on_conduit = page_titles(default_test), conduit_titles(conduit_test)
+    on_govuk = page_titles(govuk_test)
     for sid, cells in rows.items():
         _, behaviour, source, test, tree = cells
-        if tree != "Default":
-            found.append(f"{sid} runs on {tree!r}, not on the Default tree")
+        if tree != "Default, GOV.UK":
+            found.append(f"{sid} runs on {tree!r}, not on 'Default, GOV.UK'")
         if not behaviour:
             found.append(f"{sid} says nothing of the behaviour")
-        name = test.strip("` ")
+        names = [part.strip("` ") for part in test.split(",") if part.strip("` ")]
+        name = names[0] if names else ""
         if name not in ROWS_OF_FILE:
             found.append(f"{sid} names the test {name!r}, not {PAGE_NAME!r} or {CONDUIT_NAME_OF_FILE!r}")
         elif sid not in (on_page if name == PAGE_NAME else on_conduit):
             found.append(f"{sid} names {name}, which has no test titled {sid}")
+        # A page row runs on both trees and names both page tests (slice GS1); a Conduit row names the Conduit's test alone.
+        if name == PAGE_NAME:
+            if names[1:] != [GOVUK_PAGE_NAME]:
+                found.append(f"{sid} names {names!r}, not the page tests of both trees")
+            elif sid not in on_govuk:
+                found.append(f"{sid} names {GOVUK_PAGE_NAME}, which has no test titled {sid}")
+        elif len(names) != 1:
+            found.append(f"{sid} names {names!r}: a Conduit row names the Conduit's test alone")
         if source.startswith(NONE_PREFIX):
             if sid not in PAGE_ONLY:
                 found.append(f"{sid} claims no source, but only {sorted(PAGE_ONLY)} may")
@@ -226,12 +253,12 @@ def problems(
             for phrase in quoted:
                 if norm(phrase) not in norm(text):
                     found.append(f"{sid} cites {path} for {phrase!r}, which is not in it today")
-    for orphan in sorted((on_page | on_conduit) - set(rows)):
+    for orphan in sorted((on_page | on_conduit | on_govuk) - set(rows)):
         found.append(f"a test for {orphan} is no scenario of spec/08")
     for sid, cells in rows.items():
         if sid not in on_page | on_conduit:
             found.append(f"{sid} has no test")
-        elif sid in on_page and cells[3].strip("` ") != PAGE_NAME:
+        elif sid in on_page and cells[3].split(",")[0].strip("` ") != PAGE_NAME:
             found.append(f"{sid} is titled in {PAGE_NAME} but its row names {cells[3]!r}")
         elif sid in on_conduit and cells[3].strip("` ") != CONDUIT_NAME_OF_FILE:
             found.append(f"{sid} is named in {CONDUIT_NAME_OF_FILE} but its row names {cells[3]!r}")
@@ -266,8 +293,8 @@ def problems(
         have = sorted(part.strip() for part in row["scenario"].split(",") if part.strip())
         if have != sorted(rows):
             found.append(f"FUNCTIONS row {function_id} names scenarios {have}, not {sorted(rows)}")
-        if row["route"]:
-            found.append(f"FUNCTIONS row {function_id} has a GOV.UK route: this slice builds the Default tree only")
+        if row["route"] != ROUTE_OF[function_id]:
+            found.append(f"FUNCTIONS row {function_id} has the GOV.UK route {row['route']!r}, not {ROUTE_OF[function_id]!r}")
 
     # the page's own words
     for name, body in words.items():
@@ -302,7 +329,11 @@ def real() -> Inputs:
     sources = {path: read(found) for path in wanted if (found := resolve(path)) is not None}
     functions = yaml.safe_load(read(FUNCTIONS))["functions"]
     words = {path.name: read(path) for path in (WORDS, TEMPLATE) if path.is_file()}
-    page_test = read(PAGE_TEST) if PAGE_TEST.is_file() else ""
+    if GOVUK_TEMPLATE.is_file():
+        words[GOVUK_KEY] = read(GOVUK_TEMPLATE)
+    page_test = (read(PAGE_TEST) if PAGE_TEST.is_file() else "") + GOVUK_MARK + (
+        read(GOVUK_PAGE_TEST) if GOVUK_PAGE_TEST.is_file() else ""
+    )
     conduit_test = read(CONDUIT_TEST) if CONDUIT_TEST.is_file() else ""
     return spec_08, read(SPEC_09), page_test, conduit_test, sources, functions, words
 
@@ -321,8 +352,10 @@ def test_every_scenario_has_a_test_and_back() -> None:
     spec_08, _, page_test, conduit_test, *_ = real()
     assert PAGE_TEST.is_file(), "the page test is missing"
     assert CONDUIT_TEST.is_file(), "the Conduit test is missing"
-    assert set(rows_of(spec_08)) == page_titles(page_test) | conduit_titles(conduit_test)
-    assert not page_titles(page_test) & conduit_titles(conduit_test)
+    default_test, _, govuk_test = page_test.partition(GOVUK_MARK)
+    assert set(rows_of(spec_08)) == page_titles(default_test) | conduit_titles(conduit_test)
+    assert not page_titles(default_test) & conduit_titles(conduit_test)
+    assert page_titles(govuk_test) == page_titles(default_test), "the GOV.UK file has the Default file's page cases"
 
 
 def test_every_row_cites_words_that_are_in_the_source() -> None:
@@ -354,7 +387,7 @@ def test_the_function_rows_name_the_scenarios() -> None:
     for function_id in FUNCTION_ROWS:
         row = by_id[function_id]
         assert row["scenario"].strip(), f"{function_id} has no scenario"
-        assert row["route"] == "", "the GOV.UK tree's route stays empty: this is the Default tree's page"
+        assert row["route"] == ROUTE_OF[function_id]
         # The list of functions with no scenario may only shrink (test_functions_yaml.py): these have one now.
         assert f'"{function_id}"' not in listed
     assert set(rows_of(spec_08))
@@ -366,13 +399,15 @@ def test_the_page_is_the_function_row_and_is_registered() -> None:
     assert 'path: "/studio/model"' in route
     assert 'methods: ["GET", "POST"]' in route
     assert "studioModel" in read(PAGE_LIST)
-    # The Model place is a page of this service now: its link is the page's, not the workspace's.
-    assert 'id: "model", label: "1 Model", path: "/studio/model"' in read(PLACES_FILE)
+    # The Model place is a page of this service now: its link is the page's, not the workspace's. Since F1 the page says so
+    # on its own module, and the frame reads it from there (`placesOf`); `PLACES` keeps the label and no path.
+    assert 'place: { area: "studio", id: "model" }' in route
+    assert '{ id: "model", label: "1 Model" },' in read(PLACES_FILE)
 
 
 def test_the_page_s_words_never_say_recipe() -> None:
     words = real()[6]
-    assert set(words) == {WORDS.name, TEMPLATE.name}, "the page's words or template is missing"
+    assert set(words) == {WORDS.name, TEMPLATE.name, GOVUK_KEY}, "the page's words or a template is missing"
     assert not [name for name, body in words.items() if FORBIDDEN_WORDS.search(body)]
 
 
@@ -466,10 +501,10 @@ def test_a_row_may_claim_no_source_only_where_the_tests_alone_have_the_duty() ->
 
 def test_a_row_on_another_tree_is_caught() -> None:
     spec_08, spec_09, page_test, conduit_test, sources, functions, words = planted()
-    changed = re.sub(r"(\| MS1 \|[^\n]*\|) Default \|", r"\1 GOV.UK |", spec_08)
+    changed = re.sub(r"(\| MS1 \|[^\n]*\|) Default, GOV\.UK \|", r"\1 Default |", spec_08)
     assert changed != spec_08
     found = problems(changed, spec_09, page_test, conduit_test, sources, functions, words)
-    assert any("MS1 runs on 'GOV.UK'" in p for p in found)
+    assert any("MS1 runs on 'Default', not on 'Default, GOV.UK'" in p for p in found)
 
 
 @pytest.mark.parametrize(
@@ -496,11 +531,9 @@ def test_a_function_row_with_a_govuk_route_or_no_scenario_is_caught() -> None:
     spec_08, spec_09, page_test, conduit_test, sources, functions, words = planted()
     for row in functions:
         if row["id"] == "studio-model-text":
-            row["route"] = "/studio/model"
-    assert any(
-        "has a GOV.UK route" in p
-        for p in problems(spec_08, spec_09, page_test, conduit_test, sources, functions, words)
-    )
+            row["route"] = ""
+    found = problems(spec_08, spec_09, page_test, conduit_test, sources, functions, words)
+    assert any("studio-model-text has the GOV.UK route ''" in p for p in found), found
     for row in functions:
         if row["id"] in FUNCTION_ROWS:
             row["route"] = ""
@@ -662,3 +695,64 @@ def test_each_gate_reads_the_page_s_own_files() -> None:
         assert root in {p.relative_to(CORE).as_posix() for p, _ in colour_drift_check.SCANNED}
         assert root in {Path(p).relative_to(CORE).as_posix() for p in design_check.SCANNED}
         assert root in no_branches_check.SCANNED
+
+
+# ---------------------------------------------------------------------------- the GOV.UK tree (slice GS1)
+
+
+def inputs() -> dict[str, list[str]]:
+    """What the page's route check reads: the GOV.UK tree's route list."""
+    return {"routes": yaml.safe_load(read(ROUTES))["routes"]}
+
+
+def route_problems(data: dict[str, list[str]]) -> list[str]:
+    """The page's own path is in the GOV.UK route list, once (it pins no other path: test_route_pins.py)."""
+    n = data["routes"].count(PATH)
+    return [] if n == 1 else [f"{PATH} is listed {n} times in tree-govuk/routes.yaml, not once"]
+
+
+def test_the_page_s_own_route_is_listed_once() -> None:
+    assert route_problems(inputs()) == []
+    assert route_problems({"routes": [r for r in inputs()["routes"] if r != PATH]})
+    assert route_problems({"routes": [*inputs()["routes"], PATH]})
+
+
+def test_a_page_row_naming_only_the_default_test_is_caught() -> None:
+    spec_08, spec_09, page_test, conduit_test, sources, functions, words = planted()
+    changed = spec_08.replace("| `model-step.test.ts`, `govuk/model-step.test.ts` | Default, GOV.UK |",
+                              "| `model-step.test.ts` | Default, GOV.UK |", 1)
+    assert changed != spec_08
+    found = problems(changed, spec_09, page_test, conduit_test, sources, functions, words)
+    assert any("not the page tests of both trees" in p for p in found), found
+
+
+def test_a_govuk_case_removed_is_caught() -> None:
+    spec_08, spec_09, page_test, conduit_test, sources, functions, words = planted()
+    default, mark, govuk = page_test.partition(GOVUK_MARK)
+    changed = default + mark + re.sub(r'it\(\s*"MS11: ', 'it("dropped: ', govuk)
+    assert changed != page_test
+    found = problems(spec_08, spec_09, changed, conduit_test, sources, functions, words)
+    assert any("MS11 names govuk/model-step.test.ts, which has no test titled MS11" in p for p in found), found
+
+
+def test_a_forbidden_word_in_the_govuk_template_is_caught() -> None:
+    spec_08, spec_09, page_test, conduit_test, sources, functions, words = planted()
+    changed = dict(words)
+    changed[GOVUK_KEY] = words[GOVUK_KEY] + "\n<p>A recipe draft</p>\n"
+    found = problems(spec_08, spec_09, page_test, conduit_test, sources, functions, changed)
+    assert any(f"{GOVUK_KEY} says 'recipe'" in p for p in found), found
+
+
+def test_the_govuk_walks_press_every_step() -> None:
+    """Rule 13 (slice GS1): on the GOV.UK tree a pin is typed, Save draft, Discard draft and Open a draft are pressed by Enter
+    (the shared walk reaches Open a draft by Tab: catch-up, 29 November 2026), a stale save is refused, and the help opens,
+    with scripts and without."""
+    for path in GOVUK_WALKS:
+        text = read(path)
+        for needle in ("withStudio(", "saveThenDiscard(", "staleSave(", "modelTabOrder(", "seedModel("):
+            assert needle in text, f"{path.name} never says {needle!r}"
+    assert "javaScriptEnabled: false" in read(GOVUK_WALKS[1])
+    assert "#studio-help" in read(GOVUK_WALKS[0])
+    walk = read(PAGES / "test" / "govuk" / "studioModelWalk.ts")
+    for needle in ('keyboard.press("Enter")', '"button: Save draft"', '"button: Discard draft"', '"button: Open a draft"'):
+        assert needle in walk, needle

@@ -232,12 +232,15 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row's `where` does not name the page, apps/pages/server/alertQueue.ts")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}: the row still has its rules and watches to build")
-    routed = {r["id"]: r["route"] for r in data["functions"] if r.get("route")}
-    # Help's row (GR2a) and the alert monitoring row (GR3a, `/reports`) carry the routes on the line; the Admin People list's, trends shown
-    # together's and this queue's do not, because each is one section of a function that is not complete.
-    # The cases row carries its route since slice GR1e2 completed it.
-    if routed != {"cases-and-views": "/cases", "help": "/help", "reports-figures": "/reports"}:
-        found.append(f"the rows that have a route are {routed!r}, not Help's and the alert monitoring page's")
+    # A row carries a route once its function is complete, and that route is a path of the GOV.UK route list; the Admin People list's,
+    # trends shown together's and this queue's rows do not, each being one section of a function that is not complete (their own tests
+    # hold that). Which other rows are complete is each page's own test's to hold, so a row that closes edits nothing here (slice GS3
+    # closed `studio-releases`; this check had named the routed rows).
+    for routed_row in data["functions"]:
+        if routed_row.get("route") and routed_row["route"] not in data["routes"]:
+            found.append(f"the row {routed_row['id']} has the route {routed_row['route']!r}, which the route list does not hold")
+    if not any(r.get("id") == "help" and r.get("route") == "/help" for r in data["functions"]):
+        found.append("the help row does not carry the route /help")
     if len(data["functions"]) != 50:
         found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 50: this slice adds none")
     return found
@@ -513,7 +516,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the row that lost a scenario of its other halves", _row(ROW, scenario="AQ1, AQ2, AQ3, AQ4, AQ5, AQ6, AQ7, AQ8, AQ9, AQ10, AQ11"), function_problems, "B12"),
     ("the row that does not name the page", _row(ROW, where="apps/workspace/src/alerts/"), function_problems, "does not name the page"),
     ("a row marked built while its halves are not", _row(ROW, status="built"), function_problems, "status"),
-    ("a second row given a route", _row("admin", route="/admin"), function_problems, "not Help's and the alert"),
+    ("a second row given a route", _row("admin", route="/admin"), function_problems, "which the route list does not hold"),
     ("the route left out of the list", lambda d: d["routes"].remove(ROUTE), route_problems, "not once"),
     ("the page's path listed twice", lambda d: d["routes"].append(ROUTE), route_problems, "not once"),
     ("rows filtered after retrieval", _append("sources", QUEUE, "const shown = rows.filter((row) => row.state !== 'closed');"), source_problems, "filter"),
