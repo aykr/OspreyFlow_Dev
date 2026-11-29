@@ -1,0 +1,157 @@
+// The live graph page's read-only canvas actions with no browser in them (slice GG2e2; scenario GW15 to GW17): which `CANVAS_ACTIONS` ids
+// the page offers and which slice offers each of the others, the legend's state (folded, the link types left out, where it sits), the L
+// key's step through the focused item's links, and what is said of an item or a link. The page module wires these to the DOM; the
+// pages' Vitest suite runs them as they are (`test/govuk/live-graph-actions.test.ts`).
+import { linkTypeName, namedLabel } from "@ospreyflow/glass-shared";
+
+export const LIVE_ACTION_WORDS = {
+  link: "link",
+  links: "links",
+  noName: (type: string): string => `${/^[AEIOU]/i.test(type) ? "An" : "A"} ${type} with no name`,
+  noFigure: "No figure",
+  sortRefused: "You cannot sort links by connection strength or rarity in this case, so they are not sorted.",
+  caseGone: "This case is no longer there, so its links cannot be sorted.",
+  sortFailed: "The links could not be sorted just now. Try again in a few minutes.",
+  legend: "Legend",
+  moveLegend: "Move the legend",
+  shown: "shown",
+  leftOut: "left out",
+} as const;
+
+/** The read-only `CANVAS_ACTIONS` ids the live page offers (the brief's item 4), each with its case in `keyboard/live-graph.spec.ts`. */
+export const OFFERED_LIVE_ACTIONS = [
+  "zoom-in-and-out-by-keyboard",
+  "fit-to-view-by-keyboard",
+  "legend-folds-by-keyboard",
+  "legend-leaves-out-a-link-type-by-keyboard",
+  "legend-moves-by-keyboard",
+  "focus-establishes-ring",
+  "tab-leaves-the-canvas",
+  "ctrl-arrow-cycles-ring",
+  "ctrl-shift-arrow-walks-every-node",
+  "arrow-walk-forward",
+  "arrow-walk-backward",
+  "focused-node-is-announced",
+  "l-steps-through-the-focused-nodes-links",
+] as const;
+
+/** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
+export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"] as const;
+
+/** Every other canvas action, with the slice that will offer it on a page (as their briefs name them); `later` where no brief does yet. */
+export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
+  "show-previous-positions-by-keyboard": "later",
+  "grid-toggles-by-keyboard": "later",
+  "show-links-among-all-by-keyboard": "GG2f1",
+  "move-the-selection-with-shift-and-arrows": "GG2g1",
+  "space-toggle-ring-membership": "GG2g1",
+  "enter-expand": "GG2f1",
+  "backslash-open-menu": "GG2f1",
+  "menu-item-expand-by-edge-type": "GG2f1",
+  "menu-item-manual-link": "GG2g2",
+  "menu-item-manual-split": "GG2g2",
+  "menu-item-explain-cluster": "GG2g2",
+  "menu-item-view-messages": "GG3d1",
+  "menu-item-mark-for-suppression": "GG2g3",
+  "menu-item-set-picture": "GG3d1",
+  "overlay-dismiss-cluster-explain": "GG2g2",
+  "menu-item-find-paths": "GG2f1",
+  "path-selector-cycles-highlighted-path": "GG2f1",
+  "overlay-dismiss-pathfinder-result": "GG2f1",
+  "overlay-dismiss-pathfinder-error": "GG2f1",
+  "overlay-dismiss-action-error": "GG2g1",
+  "delete-removes-selected-nodes": "GG2g3",
+  "clear-view-by-keyboard": "GG2g3",
+  "save-selected-as-a-view-from-the-selection-bar": "GG2g4",
+  "save-selected-as-a-view-from-a-selected-nodes-menu": "GG2g4",
+  "menu-opens-on-the-context-menu-key": "GG2f1",
+  "menu-opens-on-shift-f10": "GG2f1",
+  "menu-arrows-home-and-end-move-through-it": "GG2f1",
+  "menu-offers-the-selections-actions-in-the-bars-words": "GG2g1",
+  "menu-folds-types-with-no-links-and-opens-them-in-place": "GG2f1",
+  "undo-select-what-is-lit-from-the-selections-menu": "GG2g4",
+  "select-what-is-lit-then-save-as-a-view-by-keyboard": "GG2g4",
+  "undo-select-what-is-lit-by-keyboard": "GG2g4",
+  "layout-menu-chooses-layout": "later",
+  "layout-menu-chooses-force-directed-tree": "later",
+  "layout-menu-chooses-clustered-bubbles-and-what-they-group-by": "later",
+  "delete-hides-selected-link": "GG2g3",
+  "show-hidden-links-by-keyboard": "GG2g3",
+  "overlay-dismiss-large-expansion": "GG2f2",
+  "expand-with-nothing-new-says-so": "GG2f1",
+  "icons-menu-by-keyboard": "GG3d1",
+  "icon-picture-from-file": "GG3d1",
+  "legend-says-which-value-icon-means-what-by-keyboard": "GG3d1",
+  "large-expansion-add-all-by-keyboard": "GG2f2",
+  "communities-button-by-keyboard": "GG4i2",
+  "g-folds-and-opens-the-focused-nodes-group": "GG4i2",
+  "box-fold-button-by-keyboard": "GG4i2",
+  "collapse-all-and-expand-all-by-keyboard": "GG4i2",
+  "labels-menu-by-keyboard": "later",
+  "match-strictness-by-keyboard": "GG4i3",
+  "hide-and-show-the-toolbar-by-keyboard": "later",
+  "t-on-the-canvas-hides-and-shows-the-toolbar": "later",
+  "an-expansion-leaves-the-view-and-the-settled-nodes-where-they-were": "GG2f1",
+};
+
+interface ItemLike {
+  type: string;
+  properties?: Record<string, unknown>;
+}
+interface LinkLike {
+  id: string;
+  type: string;
+  source: string;
+  target: string;
+}
+
+/** What an item is called on this page: the default label, or its type, never its id. */
+export function itemLabel(node: ItemLike): string {
+  return namedLabel(node as never) ?? LIVE_ACTION_WORDS.noName(node.type);
+}
+
+/** What the live region says of the focused item: its label, its type and its links on the canvas, as the workspace canvas says it. */
+export function nodeSaid(node: ItemLike, links: number, words: { link: string; links: string }): string {
+  return `${itemLabel(node)}, ${node.type}, ${links} ${links === 1 ? words.link : words.links}`;
+}
+
+/** What the live region says of the link L has reached: its type's label and its two ends' labels. */
+export function linkSaid(link: LinkLike, from: string, to: string): string {
+  return `${linkTypeName(link.type, [])}, from ${from} to ${to}`;
+}
+
+/** The L key: the focused item's next link after `current`, in the order the links arrived, round the end; `null` when it has none. */
+export function linkStep(edges: readonly LinkLike[], focused: string, current: string | null): string | null {
+  const own = edges.filter((edge) => edge.source === focused || edge.target === focused).map((edge) => edge.id);
+  if (own.length === 0) return null;
+  const at = current === null ? -1 : own.indexOf(current);
+  return own[(at + 1) % own.length] ?? null;
+}
+
+export type LegendPosition = "top-right" | "bottom-right" | "bottom-left" | "top-left";
+const POSITIONS: readonly LegendPosition[] = ["top-right", "bottom-right", "bottom-left", "top-left"];
+
+export interface Legend {
+  readonly types: readonly { type: string; label: string; shown: boolean }[];
+  readonly folded: boolean;
+  readonly position: LegendPosition;
+  fold(): Legend;
+  toggle(type: string): Legend;
+  move(): Legend;
+  hidden(): string[];
+}
+
+/** The legend's state over the link types drawn: each type once, by its label, shown until left out. */
+export function legendOf(types: readonly string[], folded = false, position: LegendPosition = "top-right", leftOut: readonly string[] = []): Legend {
+  const distinct = [...new Set(types)].sort((a, b) => linkTypeName(a, []).localeCompare(linkTypeName(b, []), "en-GB"));
+  const rows = distinct.map((type) => ({ type, label: linkTypeName(type, []), shown: !leftOut.includes(type) }));
+  return {
+    types: rows,
+    folded,
+    position,
+    fold: () => legendOf(types, !folded, position, leftOut),
+    toggle: (type) => legendOf(types, folded, position, leftOut.includes(type) ? leftOut.filter((t) => t !== type) : [...leftOut, type]),
+    move: () => legendOf(types, folded, POSITIONS[(POSITIONS.indexOf(position) + 1) % POSITIONS.length] as LegendPosition, leftOut),
+    hidden: () => rows.filter((row) => !row.shown).map((row) => row.type),
+  };
+}
