@@ -92,9 +92,12 @@ test.describe("Admin › Themes with scripts", () => {
       const field = page.getByLabel("Upload a logo");
       await field.focus();
       await expect(field).toBeFocused();
+      // A file is chosen in the operating system's own dialog, which a test cannot drive by keyboard: it is set on the field, the
+      // field focused again as a person returning from the dialog finds it, and the rest is by keyboard.
       await field.setInputFiles(`${LOGOS}deliveries-unit.png`);
+      await field.focus();
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Upload" })).toBeFocused();
+      await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeFocused();
       await page.keyboard.press("Space");
       await expect(page.getByRole("status").filter({ hasText: "The logo is in place." })).toHaveCount(1);
       expect(conduit.state.logo?.type).toBe("image/png");

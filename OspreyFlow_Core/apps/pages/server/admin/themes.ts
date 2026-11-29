@@ -8,8 +8,8 @@
  *   GET   /admin?section=themes&action=remove-logo     the question first
  *   POST  /admin?section=themes  action=remove-logo    with confirm=yes: DELETE /v1/appearance/logo
  *
- * **Who sees it.** `GET /v1/appearance` refuses nobody (it is public, Amendment 6 point 7), so the section's own read cannot be its
- * refusal. The section asks the person's rights first (`GET /v1/me/rights`) and is drawn only for a holder of `administer_system`;
+ * **Who sees it.** `GET /v1/appearance` refuses nobody (it is public, Amendment 6 point 7),
+ * so the section's own read cannot be its refusal. The section asks the person's rights first (`GET /v1/me/rights`) and is drawn only for a holder of `administer_system`;
  * for anyone else it is the page of a path nothing serves, with nothing more asked. **This is an offer, not the control**: what the
  * page draws is public already, and every write is refused by the Conduit's own `administer_system` check (AD4a1's TH1, AD4a2's
  * TH13). The Conduit decides: a write it refuses with 403 or 404 is the page of a path nothing serves, whatever the rights read said.
