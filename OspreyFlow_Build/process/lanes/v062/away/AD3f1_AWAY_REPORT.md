@@ -105,14 +105,14 @@ Files:
 ### Citations as they stand today (the brief's have moved)
 
 - `services/api/app.py`:
-  - `_role_refused` `:17592-17596` (brief `:17548-17552`);
+  - `_role_refused` `:17593-17597` (brief `:17548-17552`);
   - `GET /v1/admin/roles` `:17625-17642` (brief `:17580-17597`);
   - `POST` `:17645-17676` (brief `:17600-17631`);
   - `PUT` `:17679-17718` (brief `:17634-17673`);
   - versions `:17721-17731` (brief `:17676-17686`).
 - `packages/schemas/admin.py`: `BuiltInRole` `:550-558`, `CustomRoleInput` `:590-597`, `CustomRoleVersion` `:600-605`, `CustomRole`
   `:608-619` and `RolesCatalogue` `:622-626` (all unchanged).
-- `services/api/custom_roles.py`: `giver_may_give` `:116-121`, `role_refusal` `:134-164` (unchanged).
+- `services/api/custom_roles.py`: `giver_may_give` `:117-121`, `role_refusal` `:135-164` (brief `:117-121` and `:127-164`).
 - `apps/workspace/src/admin/sections/Roles.tsx`: these lines have moved by this part's own edit. `RIGHT_GROUPS` and `groupsFor` are
   now in `packages/glass-shared/src/admin/roleGroups.ts`.
 
