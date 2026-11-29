@@ -15,7 +15,7 @@
  * leave (a page listed or imported twice, one listed and not imported), and the type check holds the rest.
  */
 import type { PageModule } from "./pages.js";
-import { adminPeople } from "./adminPeople.js";
+import { admin } from "./admin/page.js";
 import { alertMonitoring } from "./alertMonitoring.js";
 import { boardsPage } from "./boards.js";
 import { casesPage } from "./cases.js";
@@ -34,7 +34,7 @@ export const PAGES: readonly PageModule[] = [
   studioDatasetMap,
   studioModel,
   help,
-  adminPeople,
+  admin,
   alertMonitoring,
   packTrends,
   casesPage,

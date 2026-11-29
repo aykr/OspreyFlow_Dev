@@ -5,7 +5,7 @@
 // said, and nothing is shown in their place.
 import { useEffect, useState } from "react";
 
-import type { AdminSchedule, RunMetering, ScheduleRunView } from "../../../../packages/schemas/generated";
+import type { AdminSchedule, ScheduleRunView } from "../../../../packages/schemas/generated";
 import { Button } from "../design/primitives";
 import { DEFAULT_TIMEZONE, ScheduleEditor } from "../ingest/publish/ScheduleEditor";
 import { choiceOf, cronOf, type ScheduleChoice } from "../ingest/publish/scheduleChoice";
@@ -16,66 +16,18 @@ import {
   resumeSchedule,
   runScheduleNow,
   scheduleRuns,
+  runInWords,
+  triggerInWords,
   type AdminApi,
 } from "@ospreyflow/glass-shared";
 
-const OUTCOME: Record<ScheduleRunView["outcome"], string> = {
-  running: "Running",
-  succeeded: "Succeeded",
-  failed: "Failed",
-  refused: "Refused",
-  blocked: "Blocked",
-  skipped: "Skipped",
-  missed: "Missed",
-};
+// The run's words are kept once in the shared package (slice AD3l: the GOV.UK Operations section says them too); the Studio, Reports
+// and the alerts panel import them from here, as before.
+export { COUNTS_WITHHELD_REASON, meteringInWords, runInWords, triggerInWords } from "@ospreyflow/glass-shared";
+
 
 const when = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" }) : "—";
-
-/** Why a run's counts are not shown (rule 3, ADR-127 Amendment 25; ADR-124 option A′: a withheld
- * count says that it withholds, and never shows a zero). A count of what a run loaded includes every
- * row it wrote, at each marking it wrote them at. */
-export const COUNTS_WITHHELD_REASON =
-  "some of what it loaded is above your clearance or restricted to another unit";
-
-/** What a run cost, in words (ADR-110 Amendment 6 point 9): a figure not yet measured says so, and
- * is never shown as 0. */
-export function meteringInWords(m: RunMetering): string {
-  const seconds = (m.wall_ms / 1000).toLocaleString("en-GB", { maximumFractionDigits: 1 });
-  const measured = (n: number | null | undefined, what: string) => (n === null || n === undefined ? `${what} not measured` : `${n} ${what}`);
-  return [
-    `took ${seconds} s`,
-    `${m.rows_read} rows read`,
-    measured(m.rows_staged, "rows staged"),
-    measured(m.parquet_bytes, "bytes to Parquet"),
-    measured(m.object_store_bytes, "bytes to the object store"),
-    `${m.graph_writes} graph writes`,
-  ].join(", ");
-}
-
-/** One run in words: its outcome, then its counts and what it cost, or why there are none. */
-export function runInWords(run: ScheduleRunView): string {
-  const outcome = OUTCOME[run.outcome];
-  if (run.withheld) return `${outcome}: counts withheld — ${COUNTS_WITHHELD_REASON}`;
-  if (run.rows_read !== null && run.rows_read !== undefined) {
-    return (
-      `${outcome}: ${run.rows_read} rows read, ${run.nodes_created ?? 0} created, ` +
-      `${run.nodes_referenced ?? 0} referenced, ${run.rows_rejected ?? 0} rejected` +
-      (run.rows_held ? `, ${run.rows_held} held` : "") +
-      (run.metering ? ` (${meteringInWords(run.metering)})` : "")
-    );
-  }
-  return run.failure ? `${outcome}: ${run.failure}` : outcome;
-}
-
-/** What started a run, for a list of runs: a watched run names its file (ADR-110 Amendment 4),
- * which the Conduit leaves out where the reader may not view the source; a source's refresh says so
- * (Amendment 6 point 5). */
-export function triggerInWords(run: ScheduleRunView): string {
-  if (run.trigger === "watch") return run.file ? `watch, ${run.file}` : "watch";
-  if (run.trigger === "source_refresh") return run.file ? `source refresh, ${run.file}` : "source refresh";
-  return run.trigger;
-}
 
 function History({ api, schedule }: { api: AdminApi; schedule: AdminSchedule }) {
   const [runs, setRuns] = useState<ScheduleRunView[] | null>(null);
