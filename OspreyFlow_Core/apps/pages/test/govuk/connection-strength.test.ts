@@ -8,15 +8,15 @@
  *
  * Which test fails if the invariant is broken (rule 12):
  *  - an influencer's size printed bare, its layer as its code, or out of the order sent              -> CN1
- *  - a switch-off dropping the case's own added influencers, or sent other than exactly its blanks   -> CN3
- *  - the override form drawn by the case's level, not the route's `can_override`                     -> CN4
- *  - a refused influencer's 422 drawn raw, or not against its row                                    -> CN5
- *  - a refusal of the read said in words (rule 4)                                                     -> CN6
- *  - an influencer's id printed                                                                       -> CN7
- *  - a non-Author's change saved, or refused other than in the page's words (rule 4)                 -> CN8
- *  - a change without the anti-forgery token taken                                                   -> CN9
- *  - a body missing a required field drawn in part                                                    -> CN10
- *  - the keyboard's order, or a need for a script                                                     -> CN12
+ *  - a switch-off dropping the case's own added influencers, or sent other than exactly its blanks   -> CN2
+ *  - the override form drawn by the case's level, not the route's `can_override`                     -> CN3
+ *  - a refused influencer's 422 drawn raw, or not against its row                                    -> CN4
+ *  - a refusal of the read said in words (rule 4)                                                     -> CN5
+ *  - an influencer's id printed                                                                       -> CN6
+ *  - a non-Author's change saved, or refused other than in the page's words (rule 4)                 -> CN7
+ *  - a change without the anti-forgery token taken                                                   -> CN8
+ *  - a body missing a required field drawn in part                                                    -> CN9
+ *  - the keyboard's order, or a need for a script                                                     -> CN10
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -117,7 +117,7 @@ describe("connection strength on the GOV.UK tree", () => {
     expect(text).toContain("This case's own choices are version 1, set by Avery Author.");
   });
 
-  it("CN3: the Author switches an influencer off: one PUT with it switched off and the case's own added influencers exactly as read; a 303 says it is saved", async () => {
+  it("CN2: the Author switches an influencer off: one PUT with it switched off and the case's own added influencers exactly as read; a 303 says it is saved", async () => {
     const v = await visit();
     await v.get(PAGE);
     const res = await v.post(PAGE, { off: ["inst-cash"], composition: "", why: "Cash payments mislead in this case" });
@@ -129,14 +129,14 @@ describe("connection strength on the GOV.UK tree", () => {
     expect(rowsOf(after.text).map((r) => r[0])).not.toContain("Paid in cash");
   });
 
-  it("CN4: the override's form is drawn only where the route says the reader may override", async () => {
+  it("CN3: the override's form is drawn only where the route says the reader may override", async () => {
     const author = await (await visit()).get(PAGE);
     expect(mainOf(author.text)).toContain('name="off"');
     const viewer = await (await visit("strength-viewer")).get(PAGE);
     expect(mainOf(viewer.text)).not.toMatch(/method="post"/);
   });
 
-  it("CN5: an influencer refused by the route is said against it, in the route's words, and nothing is saved", async () => {
+  it("CN4: an influencer refused by the route is said against it, in the route's words, and nothing is saved", async () => {
     const v = await visit("strength-author-2");
     const res = await v.post("/connection-strength?case=case-strength-old", { composition: "", why: "" });
     expect(res.status).toBe(422);
@@ -145,7 +145,7 @@ describe("connection strength on the GOV.UK tree", () => {
     expect(res.text).not.toContain("influencer_refused");
   });
 
-  it("CN6: access control, the read: without investigate, with no level, or a case not there: the unknown path's page, byte for byte", async () => {
+  it("CN5: access control, the read: without investigate, with no level, or a case not there: the unknown path's page, byte for byte", async () => {
     for (const [reader, path] of [["strength-no-right", PAGE], ["strength-outsider", PAGE], ["strength-outsider", "/connection-strength?case=no-such-case"]] as [string, string][]) {
       const v = await visit(reader);
       const res = await v.get(path);
@@ -155,7 +155,7 @@ describe("connection strength on the GOV.UK tree", () => {
     }
   });
 
-  it("CN7: link types by their names as the route sends them, and no influencer's id as text", async () => {
+  it("CN6: link types by their names as the route sends them, and no influencer's id as text", async () => {
     const v = await visit();
     const text = words((await v.get(PAGE)).text);
     for (const id of ["shipped-calls", "inst-cash", "case-floor"]) expect(text, id).not.toContain(id);
@@ -163,7 +163,7 @@ describe("connection strength on the GOV.UK tree", () => {
     expect(`${text} inst-cash`).toContain("inst-cash");
   });
 
-  it("CN8: access control, the write: a non-Author's change posted by hand is refused in the page's words, and nothing is saved", async () => {
+  it("CN7: access control, the write: a non-Author's change posted by hand is refused in the page's words, and nothing is saved", async () => {
     const v = await visit("strength-viewer");
     await v.get(PAGE);
     const res = await v.post(PAGE, { off: ["inst-cash"], composition: "", why: "Cash payments mislead in this case" });
@@ -172,14 +172,14 @@ describe("connection strength on the GOV.UK tree", () => {
     expect(res.text).not.toContain("author access is needed");
   });
 
-  it("CN9: a change without the anti-forgery token is refused, and nothing is sent", async () => {
+  it("CN8: a change without the anti-forgery token is refused, and nothing is sent", async () => {
     const v = await visit();
     const res = await v.post(PAGE, { off: ["inst-cash"], composition: "", why: "" }, false);
     expect(res.status).toBe(403);
     expect(writesOf(v)).toEqual([]);
   });
 
-  it("CN10: a body missing a required field is \"could not be read\" (502), never part of a page", async () => {
+  it("CN9: a body missing a required field is \"could not be read\" (502), never part of a page", async () => {
     const base = (): Body => clone(goldenOf(ROUTE, "strength", "strength-author", "", READ).body as Body);
     const cuts: [string, (b: Body) => void][] = [
       ["legend", (b) => void delete b["legend"]],
@@ -198,7 +198,7 @@ describe("connection strength on the GOV.UK tree", () => {
     }
   });
 
-  it("CN12: the keyboard's order and scripts off are walked by their own specs", () => {
+  it("CN10: the keyboard's order and scripts off are walked by their own specs", () => {
     expect(read(PAGES_DIR, "test", "govuk", "keyboard", "connection-strength.spec.ts")).toContain("CNK1");
     expect(read(PAGES_DIR, "test", "govuk", "scripts-off", "connection-strength.spec.ts")).toContain("CNO1");
   });

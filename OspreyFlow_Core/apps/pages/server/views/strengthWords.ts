@@ -13,7 +13,7 @@ export const LAYERS: Record<string, string> = { file: "shipped", installation: "
 export const COMPOSITIONS = [
   { value: "", label: "As the installation chooses" },
   { value: "standard", label: "Standard: the drawn strength, from 0 to 1" },
-  { value: "client_parity", label: "Client parity: the client's raw sum" },
+  { value: "client_parity", label: "Raw-sum parity: rarity plus boosts, unbounded" },
 ] as const;
 
 export const STRENGTH_WORDS = {
@@ -25,7 +25,7 @@ export const STRENGTH_WORDS = {
   switchedOff: "Switched off in this case",
   noInfluencers: "No influencer is in force.",
   composition: (words: string, from: string): string => `Strength is worked out ${words}, as ${from} chooses.`,
-  compositionWords: { standard: "as the drawn strength, from 0 to 1", client_parity: "as the client's raw sum (client parity)" } as Record<string, string>,
+  compositionWords: { standard: "as the drawn strength, from 0 to 1", client_parity: "as the raw sum of rarity and boosts (raw-sum parity)" } as Record<string, string>,
   rarity: (measure: string): string => `Shared-attribute rarity is measured as ${measure === "idf" ? "its inverse document frequency" : "a share of the records"}.`,
   caseSet: (version: number, by: string): string => `This case's own choices are version ${version}, set by ${by}.`,
   someone: "someone",

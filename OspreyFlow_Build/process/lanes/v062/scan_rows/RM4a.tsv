@@ -1,0 +1,1 @@
+tests/glass_trees/test_govuk_strength_scenario.py	-	reads named files only (spec/08, FUNCTIONS.yaml, routes.yaml, pageList.ts, strength.ts, connection-strength.test.ts and its keyboard and scripts-off cases, and the files the rows cite); plants in memory

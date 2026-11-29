@@ -848,3 +848,45 @@ def test_a_rules_refusal_hand_written_is_found() -> None:
     planted = {**disk, name: page_goldens.render(edited)}
     assert any("place_required" in p for p in rules_refusal_problems(planted))
     assert any(name in p for p in page_goldens.drift(RULES, page_goldens.compute(RULES, only={name}), {name: planted[name]}))
+
+
+# ------------------------------------------------------------------------------------------------ connection strength (slice RM4a)
+#
+# * a strength golden that is not what its routes answer now                                     -> `test_the_strength_goldens_are_what_the_routes_answer_now`
+# * a non-Author's change saved, can_override told true to a Viewer, or a refused influencer let in (rule 4) -> `test_the_strength_routes_refuse_as_they_must`
+#   (red at its real call site: `check_influencers`, which the route calls on the added influencers)
+
+from tests.glass_trees.page_goldens import strength_routes  # noqa: E402
+
+STRENGTH = strength_routes.ROUTE_ID
+
+
+def test_the_strength_goldens_are_what_the_routes_answer_now() -> None:
+    now, disk = page_goldens.compute(STRENGTH), page_goldens.on_disk(STRENGTH)
+    assert page_goldens.drift(STRENGTH, now, disk) == [], f"the goldens have drifted: run `python -m scripts.page_goldens --write {STRENGTH}`"
+    assert set(now) == set(disk) and len(disk) >= 5
+
+
+def strength_problems(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+    viewer = json.loads(answers["strength.strength-viewer.json"])["answers"]
+    if viewer[0]["body"]["can_override"] is not False or viewer[1]["status"] != 403:
+        found.append("a Viewer may override the case's strength")
+    refused = [a for a in json.loads(answers["refused.strength-author-2.json"])["answers"] if a["method"] == "PUT"]
+    if not refused or refused[0]["status"] != 422 or refused[0]["body"].get("error") != "influencer_refused":
+        found.append("an influencer naming an undeclared link type is let in")
+    return found
+
+
+def test_the_strength_routes_refuse_as_they_must() -> None:
+    assert strength_problems(page_goldens.on_disk(STRENGTH)) == []
+    assert strength_problems(page_goldens.compute(STRENGTH, only={"strength.strength-viewer.json", "refused.strength-author-2.json"})) == []
+
+
+def test_the_strength_check_fails_for_an_ontology_check_taken_away(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: `check_influencers` answering yes, where the route calls it."""
+    from services.api import app as app_module
+
+    monkeypatch.setattr(app_module, "check_influencers", lambda influencers, ontology: None)
+    planted = page_goldens.compute(STRENGTH, only={"strength.strength-viewer.json", "refused.strength-author-2.json"})
+    assert any("undeclared link type is let in" in p for p in strength_problems(planted))
