@@ -6500,11 +6500,14 @@ async def mark_node_for_suppression(
     Access control is inside the store, checked against this principal before anything is
     written (`CLAUDE.md` rule 2), and a node this principal cannot see is refused identically to
     one that does not exist."""
-    mark = await marks.mark(node_id, body.investigation_id, principal, graph, reason=body.reason)
+    # The case the path names, which `InvestigationEditorDep` gated; never the body's
+    # `investigation_id`, which nothing checked (rule 3; GRAPH1 review). The body keeps the
+    # field for the callers that send it.
+    mark = await marks.mark(node_id, investigation.id, principal, graph, reason=body.reason)
     await audit.record(
         principal=principal,
         action="mark_node_for_suppression",
-        investigation_id=body.investigation_id,
+        investigation_id=investigation.id,
         resolved_query={"node_id": node_id},
         result_cardinality=1,
     )
