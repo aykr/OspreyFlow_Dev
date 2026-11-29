@@ -143,7 +143,8 @@ describe("Admin › Roles (the govuk tree)", () => {
     expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/roles/role-north/versions"]);
     const holder = await world();
     expect(await isNotFound(holder, await getAs(holder, `${ROLES}&role=role-nowhere&versions=1`))).toBe(true);
-    for (const q of ["&role=role-north", "&role=role-north&edit=1&versions=1", "&copy=analyst", "&role=new&edit=1", "&role=role-north&edit=2", "&extra=1"]) {
+    // (`&role=<id>` alone is the role's own page since slice AD3f2, so it is not among these.)
+    for (const q of ["&role=role-north&team=1", "&role=role-north&edit=1&versions=1", "&copy=analyst", "&role=new&edit=1", "&role=role-north&edit=2", "&extra=1"]) {
       expect(await isNotFound(holder, await getAs(holder, `${ROLES}${q}`)), q).toBe(true);
     }
   });

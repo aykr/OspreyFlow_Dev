@@ -204,13 +204,14 @@ describe("Admin › Roles' teams (the govuk tree)", () => {
 
   it("AR20: access control: every team write by a reader without the right is the 404 page, and nothing is written; a lead for a role that is no team too", async () => {
     const w = await world({ rights: ["administer_system"] });
-    for (const fields of [
+    const tries: Record<string, string>[] = [
       { action: "team", role: "role-plain", display_name: "Plain team", mailbox: "plain@example.org" },
       { action: "lead", role: "role-desk", lead: "p-bo" },
       { action: "cover", role: "role-desk", cover: "p-bo", "until-day": "5", "until-month": "1", "until-year": "2027" },
       { action: "end-cover", role: "role-desk" },
-    ]) {
-      expect(await isNotFound(w, await post(w, fields)), fields.action).toBe(true);
+    ];
+    for (const fields of tries) {
+      expect(await isNotFound(w, await post(w, fields)), fields["action"]).toBe(true);
     }
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();
@@ -221,9 +222,10 @@ describe("Admin › Roles' teams (the govuk tree)", () => {
 
   it("AR21: a team post with no anti-forgery token is refused and sends nothing", async () => {
     const w = await world();
-    for (const fields of [{ action: "team", role: "role-plain", display_name: "Plain team", mailbox: "plain@example.org" }, { action: "lead", role: "role-desk", lead: "p-bo" }, { action: "end-cover", role: "role-desk" }]) {
+    const bare: Record<string, string>[] = [{ action: "team", role: "role-plain", display_name: "Plain team", mailbox: "plain@example.org" }, { action: "lead", role: "role-desk", lead: "p-bo" }, { action: "end-cover", role: "role-desk" }];
+    for (const fields of bare) {
       const res = await request(w.app).post(ROLES).set("Cookie", w.cookie).type("form").send(fields);
-      expect(res.status, fields.action).toBe(403);
+      expect(res.status, fields["action"]).toBe(403);
     }
     expect(writes(w.conduit)).toEqual([]);
   });
