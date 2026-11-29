@@ -184,3 +184,20 @@ export async function sqlWalk(page: Page, base: string): Promise<void> {
   await expect(page.getByText(/^Not saved yet: \d+ changes$/)).toBeVisible();
   await expect(page.getByRole("button", { name: /^Step \d+ SQL transform SQL transform$/ })).toBeVisible();
 }
+
+/** PE65 and PE66: Test, Enter, the report read; Deploy as v2, Enter, the outcome read. */
+export async function actionsWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+  await expect(page.locator(":target")).toBeFocused();
+  // The actions come first in the editor, before its changes: the next Tab is Test.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Test", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Test's report" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Entities" })).toBeVisible();
+  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+  await page.getByRole("button", { name: "Deploy as v2" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Deployed as v2.")).toBeVisible();
+}

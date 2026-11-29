@@ -6,7 +6,7 @@ import { editor, startEditorService } from "../../support/pipelineEditorConduit.
 import { ALL_RIGHTS } from "../../support/studioWorld.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { editingWalk, joiningWalk, sqlWalk, targetsWalk } from "../pipelineEditingWalk.js";
+import { actionsWalk, editingWalk, joiningWalk, sqlWalk, targetsWalk } from "../pipelineEditingWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -48,6 +48,15 @@ test.describe("editing a pipeline by form, with scripts", () => {
     const s = await startEditorService(assets, editor({ rights: [...ALL_RIGHTS, "verify_pipelines", "write_sql_transforms"] }));
     try {
       await sqlWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("PE65: Tab to Test, Enter, the report read; Deploy as v2, Enter, the outcome read", async ({ page }) => {
+    const s = await startEditorService(assets);
+    try {
+      await actionsWalk(page, s.base);
     } finally {
       await s.stop();
     }

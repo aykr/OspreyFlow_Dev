@@ -416,7 +416,7 @@ owed for 0.7.5.
    template edge, drawn as the pipeline's last columns. By form: *as built (IS4c3)*; drawn on the canvas: *to be built by
    IS4g2c*.
 8. **The rule that a pipeline must finish in at least one target item or link, said in words** (point 4): while it writes
-   nothing, the page says so and offers neither Test nor Deploy, and the draft may still be saved. The page's words: *as built (IS4c3)*; the Conduit's own refusal at Test and Deploy (`pipeline_writes_nothing`, row X10): *to be built by IS4e*.
+   nothing, the page says so and offers neither Test nor Deploy, and the draft may still be saved. The page's words: *as built (IS4c3)*; the Conduit's own refusal at Test and Deploy (`pipeline_writes_nothing`, row X10): *as built (IS4e)*.
 9. **A preview of up to ten rows at every step**, as a table. *As built (PV1)*: the drawer's Preview, described below; the graph
    preview drawn with Sigma: *to be built by PV2*.
 10. **The definition**, read, and edited by form, by whoever the Conduit lets save the pipeline (`edit_pipelines`), expert steps
@@ -428,7 +428,7 @@ owed for 0.7.5.
     confirmed one at a time, never stored, with no "accept all" (point 7). With the Map step's bindings by form: *to be built by
     IS4m1*; the row template drawn with Sigma and a column dragged onto an element, or bound by keyboard: *to be built by IS4m2a
     and IS4m2b*.
-13. **Test, Load now and Deploy** from the editor (Load now is the pipeline's "Deploy and run now"), *to be built by IS4e*; and
+13. **Test, Load now and Deploy** from the editor (Load now is the pipeline's "Deploy and run now"), *as built (IS4e)*; and
     the same three from the dataset map, *to be built by DM2*. The dataset map drawn with lines from the sources through the
     pipelines to the domain model, with no line between two pipelines (point 8; the owner's O12): *to be built by DM1*.
 14. **Every drawn canvas has a scripts-off form or table beside it that does the same job, and a keyboard way to every action**
@@ -551,6 +551,15 @@ gestures will submit the same forms:
   across and the two items its SAME_AS joins; the page says what it writes, a scored SAME_AS marked inferred until a person
   confirms it, never a merge. Everyone else reads an expert step whole and read-only, its SQL in a block of code, with a sentence on
   the right it needs and no Remove. A forged post of either is sent and its refusal said in the Conduit's words.
+- **Test, Load now and Deploy** (*as built, IS4e*; Amendment 22 item 7; ADR-152 X10). The editor offers **Test**, **Deploy as
+  v*n*** and **Deploy and run now** (the scenario's Load now: there is no load of an undeployed pipeline), each by its right
+  (`verify_pipelines`; `publish_pipelines`; both of those and `run_pipelines`), a sentence naming the right where it is not held.
+  Each is the Test and Deploy pages' own action (`testPipeline`, `deployPipeline`), so the same press sends the same calls from
+  either place, and a run is never sent after a refused deploy; the outcome (Test's report as tables, or the deploy's and the run's
+  words) is shown on the pipeline's page. They act on what is saved: while the editor holds unsaved changes they are not offered
+  and the page says to save first, saving nothing for the person; while the pipeline writes nothing they are not offered and the
+  finish rule's warning stands in their place. The Conduit refuses such a pipeline at Test and Deploy too (`pipeline_writes_nothing`,
+  `03_CONDUIT_MIDDLEWARE.md`).
 
 ## 2. Stage 1 — Connect
 

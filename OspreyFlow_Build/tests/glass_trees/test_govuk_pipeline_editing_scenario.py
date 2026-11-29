@@ -59,6 +59,8 @@ TESTS = {
     "pipeline-joining.test.ts": PAGES / "test" / "govuk" / "pipeline-joining.test.ts",
     "pipeline-targets.test.ts": PAGES / "test" / "govuk" / "pipeline-targets.test.ts",
     "pipeline-expert.test.ts": PAGES / "test" / "govuk" / "pipeline-expert.test.ts",
+    "pipeline-actions.test.ts": PAGES / "test" / "govuk" / "pipeline-actions.test.ts",
+    "test_pipeline_writes_nothing.py": BUILD / "tests" / "services" / "api" / "test_pipeline_writes_nothing.py",
     "pipelineEdit.test.ts": PORTED_TESTS,
     "govuk/keyboard/pipeline-editing.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "pipeline-editing.spec.ts",
     "govuk/scripts-off/pipeline-editing.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "pipeline-editing.spec.ts",
@@ -83,6 +85,11 @@ BRIEF: dict[str, str] = {
     **{f"PE{n}": "pipeline-expert.test.ts" for n in range(46, 55)},
     "PE55": "govuk/keyboard/pipeline-editing.spec.ts",
     "PE56": "govuk/scripts-off/pipeline-editing.spec.ts",
+    # Slice IS4e: Test, Load now and Deploy; and round 2, the Conduit's refusal (a Python file, its tests named for what they hold).
+    **{f"PE{n}": "pipeline-actions.test.ts" for n in range(57, 65)},
+    "PE65": "govuk/keyboard/pipeline-editing.spec.ts",
+    "PE66": "govuk/scripts-off/pipeline-editing.spec.ts",
+    "PE67": "test_pipeline_writes_nothing.py",
 }
 SPEC_09_SAYS = (
     "Editing by form",
@@ -195,7 +202,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         name = test.strip("` ")
         if name != BRIEF[sid]:
             found.append(f"{sid} names the test {name!r}, not {BRIEF[sid]!r}")
-        elif sid != "PE14" and sid not in TITLE.findall(data["tests"][name]):
+        elif sid not in ("PE14", "PE67") and sid not in TITLE.findall(data["tests"][name]):
             found.append(f"{sid} names {name}, which has no test titled {sid}")
     for name, body in data["tests"].items():
         for sid in sorted(set(TITLE.findall(body))):
@@ -235,8 +242,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     found = [f"FUNCTIONS row {ROW} does not name {sid}" for sid in sorted(rows_of(data["spec_08"])) if sid not in have]
     if "apps/pages/server/pipelineEditing.ts" not in row["where"]:
         found.append(f"FUNCTIONS row {ROW}'s `where` does not name pipelineEditing.ts")
-    if row["route"] != "":
-        found.append(f"FUNCTIONS row {ROW} has a route: the editor is not complete")
+    # IS4e completed the function on the GOV.UK tree, so the route is the page's; "built" is the Default tree's twin, owed for 0.7.5.
+    if row["route"] != "/studio/pipelines" or row["status"] != "planned":
+        found.append(f"FUNCTIONS row {ROW} is not planned at /studio/pipelines: IS4e completed the GOV.UK tree's function")
     return found
 
 
@@ -268,7 +276,7 @@ def keyboard_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{name} presses no key")
         if name.startswith("govuk/scripts-off/") and "javaScriptEnabled: false" not in code:
             found.append(f"{name} never switches scripts off")
-    for needed in ("Add to the pipeline", "Apply step settings", "Save the pipeline", "toBeFocused", "Add the line", "Remove this line", "Keep every left row", "Use it, or create", "Add the link", "Check SQL", "Edit as SQL"):
+    for needed in ("Add to the pipeline", "Apply step settings", "Save the pipeline", "toBeFocused", "Add the line", "Remove this line", "Keep every left row", "Use it, or create", "Add the link", "Check SQL", "Edit as SQL", "Deploy as v2", "Test"):
         if needed not in data["walk"]:
             found.append(f"the editing walk never reaches {needed!r}")
     return found

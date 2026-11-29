@@ -94,14 +94,15 @@ functions:
     status: "planned"
   # Slice IS4a built the first part, read-only, in both trees: a dataset's pipelines, and one pipeline's steps in order (scenario PP).
   # Slice IS4b added a step's drawer, read, on the GOV.UK tree (scenario PD), the first part of the editor chain (spec/09 §1.5).
-  # The node's drawer and its preview, the editing steps, Test, Deploy and Show YAML are later slices, so the row stays "planned" and
-  # its route stays empty (the path is in `tree-govuk/routes.yaml`, as `/alert-queue` is).
+  # IS4b to IS4e built the rest on the GOV.UK tree (a step's drawer and preview, the definition, editing by form, Test and Deploy),
+  # so the GOV.UK tree is complete for it and the route is the page's path; the row stays "planned" because "built" is the Default
+  # tree's page, whose twin is owed for 0.7.5.
   - id: studio-pipelines-place
     name: "Studio: Pipelines place (home, guided list, node drawer, YAML, staging step, expert SQL and fuzzy-match drawers)"
     where: "apps/workspace/src/ingest/dag/ except the canvas and NodePreview: PipelineStudio.tsx, GuidedSteps.tsx, NodeDrawer.tsx, StagingDrawer.tsx+stagePanels.tsx+stagingSteps.ts (948), ExpertStepDrawer.tsx (414), PipelineYaml.tsx, studioMode.ts; pages apps/pages/server/pipelines.ts (the list and a pipeline's steps, read-only, both trees), apps/pages/server/views/pipelineWords.ts and tree-govuk/studio/pipeline-drawer.njk (a step's drawer, read, GOV.UK tree: IS4b), apps/pages/server/pipelineDefinition.ts (the definition, read and saved by form: IS4d), apps/pages/server/pipelineEditing.ts and pipelineEditor.ts (editing by form: IS4c1)"
     slice: "IS4"
-    scenario: "B13, PP1, PP2, PP3, PP4, PP5, PP6, PP7, PP8, PP9, PP10, PP11, PP12, PP13, PP14, PPK1, PPO1, PPK2, PPO2, PD1, PD2, PD3, PD4, PD5, PD6, PD7, PD8, PD9, PD10, PD11, PD12, PD13, PD14, PD27, PD28, PD29, PD30, PD31, PD32, PD33, PD34, PD35, PD36, PD37, PD38, PE1, PE2, PE3, PE4, PE5, PE6, PE7, PE8, PE9, PE10, PE11, PE12, PE13, PE14, PE15, PE16, PE17, PE18, PE19, PE20, PE21, PE22, PE23, PE24, PE25, PE26, PE27, PE28, PE29, PE30, PE31, PE32, PE33, PE34, PE35, PE36, PE37, PE38, PE39, PE40, PE41, PE42, PE43, PE44, PE45, PE46, PE47, PE48, PE49, PE50, PE51, PE52, PE53, PE54, PE55, PE56"
-    route: ""
+    scenario: "B13, PP1, PP2, PP3, PP4, PP5, PP6, PP7, PP8, PP9, PP10, PP11, PP12, PP13, PP14, PPK1, PPO1, PPK2, PPO2, PD1, PD2, PD3, PD4, PD5, PD6, PD7, PD8, PD9, PD10, PD11, PD12, PD13, PD14, PD27, PD28, PD29, PD30, PD31, PD32, PD33, PD34, PD35, PD36, PD37, PD38, PE1, PE2, PE3, PE4, PE5, PE6, PE7, PE8, PE9, PE10, PE11, PE12, PE13, PE14, PE15, PE16, PE17, PE18, PE19, PE20, PE21, PE22, PE23, PE24, PE25, PE26, PE27, PE28, PE29, PE30, PE31, PE32, PE33, PE34, PE35, PE36, PE37, PE38, PE39, PE40, PE41, PE42, PE43, PE44, PE45, PE46, PE47, PE48, PE49, PE50, PE51, PE52, PE53, PE54, PE55, PE56, PE57, PE58, PE59, PE60, PE61, PE62, PE63, PE64, PE65, PE66, PE67"
+    route: "/studio/pipelines"
     status: "planned"
   # Slice PV1 set this row's build to IS4 (the editor chain's), with a step's preview as tables on the GOV.UK tree (scenario PD,
   # PD15 to PD26); the graph preview drawn with Sigma is PV2's, so the row stays "planned" with no route.

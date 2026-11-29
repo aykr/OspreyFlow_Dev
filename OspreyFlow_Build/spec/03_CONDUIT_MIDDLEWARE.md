@@ -807,7 +807,12 @@ exists without a matching commit, the safer order given the repository is the re
 mapping itself is unchanged, only when it runs. `POST .../publish` refuses (422,
 `refresh_needs_a_key`) a pipeline with no deduplication key whose file is a registered source with a
 refresh policy other than by hand. A refresh would load its rows again (ADR-110 Amendment 6 point
-2); the dataset source routes refuse the policy itself in the same words.
+2); the dataset source routes refuse the policy itself in the same words. **A pipeline that writes nothing** (ADR-152 X10; ADR-140
+Amendment 23 point 4; the owner's O3 (a), 29 November 2026): `POST .../verify` and `POST .../publish` each refuse (422,
+`pipeline_writes_nothing`, "This pipeline writes nothing: it must finish in at least one item or link of the domain model.") a
+pipeline whose row template holds no item and no link, Test before its dry run, so such a draft is never marked verified. A missing
+template keeps its own refusals (`row_template_missing` at Test, `recipe_not_mapped` at Deploy). Tests:
+`tests/services/api/test_pipeline_writes_nothing.py`.
 
 **Unstructured extraction and its review queue — `09_INGEST_STUDIO.md` §7's own mechanism, nested
 under an investigation for audit-context consistency with `run_studio_recipe` above, the identical

@@ -4139,6 +4139,25 @@ async def _recipe_not_ready_for_profile_handler(
     )
 
 
+#: ADR-152 X10 (ADR-140 Amendment 23 point 4): the words of the refusal of a pipeline that writes nothing.
+WRITES_NOTHING_WORDS = (
+    "This pipeline writes nothing: it must finish in at least one item or link of the domain model."
+)
+
+
+def writes_nothing(recipe: StudioRecipeDraft) -> bool:
+    """A pipeline whose row template holds no item and no link writes nothing (ADR-152 X10). A missing template is not this
+    refusal's: it keeps its own (`row_template_missing` at Test, `recipe_not_mapped` at Deploy)."""
+    template = recipe.row_template
+    return template is not None and not template.entities and not template.edges
+
+
+def writes_nothing_refusal() -> JSONResponse:
+    return JSONResponse(
+        status_code=422, content={"error": "pipeline_writes_nothing", "detail": WRITES_NOTHING_WORDS}
+    )
+
+
 @app.exception_handler(RowTemplateMissingError)
 async def _row_template_missing_handler(
     request: Request, exc: RowTemplateMissingError
@@ -14173,6 +14192,10 @@ async def verify_studio_recipe(
     material they could not otherwise see": an access-filtered miss reads
     as `None`, exactly like any other read, so it shows as "would create"
     rather than leaking that a higher-classification match exists."""
+    # ADR-152 X10 (ADR-140 Amendment 23 point 4; the owner's O3 (a)): a pipeline that writes nothing is refused before the dry run,
+    # so it is never marked verified, and Deploy, which gates on that mark, refuses it too.
+    if writes_nothing(recipe):
+        return writes_nothing_refusal()  # type: ignore[return-value]
     report, checked = await _studio_dry_run(
         investigation=investigation, recipe=recipe, principal=principal, scheme=scheme, graph=graph,
         ontology=ontology, recipe_runs=recipe_runs, typology_rules=typology_rules,
@@ -14411,6 +14434,9 @@ async def publish_studio_recipe(
                 "domain model, run Test, then deploy.",
             },
         )
+    # ADR-152 X10: a template with no item and no link writes nothing, whatever Test said of it before it was emptied.
+    if writes_nothing(recipe):
+        return writes_nothing_refusal()  # type: ignore[return-value]
     # ADR-120 D10, Amendment 1: the pins come from the live ontology, for the packs the recipe
     # names and the packs whose types it writes.
     check_before_publish(recipe, ontology)

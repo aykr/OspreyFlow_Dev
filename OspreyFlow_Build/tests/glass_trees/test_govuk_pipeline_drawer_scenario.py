@@ -367,8 +367,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     preview = rows[PREVIEW_ROW]
     if preview["route"] != "" or preview["slice"] != "IS4" or "apps/pages/server/pipelinePreview.ts" not in preview["where"]:
         found.append(f"FUNCTIONS row {PREVIEW_ROW} is not IS4's, names no pages file, or has a route before PV2")
-    if row["route"] != "":
-        found.append(f"FUNCTIONS row {ROW} has a route: the editor is not complete, so its route stays empty")
+    # IS4e completed the function on the GOV.UK tree, so the route is the page's; "built" is the Default tree's twin, owed for 0.7.5.
+    if row["route"] != "/studio/pipelines" or row["status"] != "planned":
+        found.append(f"FUNCTIONS row {ROW} is not planned at /studio/pipelines: IS4e completed the GOV.UK tree's function")
     if "apps/pages/server/views/pipelineWords.ts" not in row["where"]:
         found.append(f"FUNCTIONS row {ROW}'s `where` does not name the drawer's words file")
     return found
