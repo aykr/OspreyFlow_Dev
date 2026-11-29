@@ -52,7 +52,8 @@ export const ASK_WORDS = {
   untitled: "a document with no title",
   proposed: "Proposed by the model",
   proposalNote: "A proposal is the model's suggestion, not a fact. Accepting one adds it to the case as inferred, not as confirmed.",
-  states: { pending: "proposed by the model, not yet reviewed", accepted: "accepted", rejected: "rejected" },
+  // An accepted proposal is inferred, never confirmed (rule 5; slice GA1c): its state says so.
+  states: { pending: "proposed by the model, not yet reviewed", accepted: "accepted, inferred", rejected: "rejected" },
   unplaced: (n: number): string => `${n} of the model's claims could not be matched to what it read`,
   unreadable: "This case's Ask & Chat could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   toCase: "Back to the case",
@@ -63,7 +64,7 @@ export const ASK_WORDS = {
 export const CENSUS = {
   QuestionAnswer: { drawn: ["question", "answer", "citations", "candidates", "unplaced", "created_at", "graph_citations", "engine", "model", "read", "search_citations"], left: ["id", "author", "author_name"] },
   Citation: { drawn: ["title"], left: ["document_id"] },
-  ExtractionCandidateRecord: { drawn: ["entity_type", "properties", "confidence", "model", "status"], left: ["id", "document_id", "locator", "excerpt_hash", "handling", "owning_unit", "created_by", "created_at", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id"] },
+  ExtractionCandidateRecord: { drawn: ["id", "entity_type", "properties", "confidence", "model", "status"], left: ["document_id", "locator", "excerpt_hash", "handling", "owning_unit", "created_by", "created_at", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id"] },
   GraphCitation: { drawn: ["label", "about"], left: ["number", "node_ids", "link_ids"] },
   SearchCitation: { drawn: ["label", "name", "type", "why"], left: ["number", "node_ids"] },
   ReadSummary: { drawn: ["read_from", "documents", "documents_without_text", "items", "links", "events", "found", "passages", "limited_reason", "counts_exact", "more"], left: ["selected", "first_selected"] },
@@ -201,7 +202,10 @@ export interface Entry {
   read: string[];
   citations: string[];
   /** Each as the model's proposal with its state in words: never among the answer's facts (rule 5). */
-  proposals: { named: string; state: string }[];
+  /** `id` only as a review form's hidden value, never as words (slice GA1c); `pending` decides whether the forms are drawn. */
+  proposals: { named: string; state: string; id: string; pending: boolean }[];
+  /** Whether any proposal is still pending: what a review does is then said once, above them (slice GA1c). */
+  reviewable: boolean;
   unplaced: string | undefined;
 }
 
@@ -220,8 +224,11 @@ function entryOf(answer: Answer): Entry {
     proposals: answer.candidates.map((candidate) => ({
       named: `${candidateLabel(candidate)} · ${candidateSource(candidate)}`,
       state: ASK_WORDS.states[candidate.status],
+      id: candidate.id,
+      pending: candidate.status === "pending",
     })),
     unplaced: answer.unplaced > 0 ? ASK_WORDS.unplaced(answer.unplaced) : undefined,
+    reviewable: answer.candidates.some((candidate) => candidate.status === "pending"),
   };
 }
 
@@ -303,16 +310,56 @@ export const askBody = (question: string): { question: string; read_from: string
  * Words only: the routes refuse a post all the same.
  */
 export function mayAsk(rights: unknown, cases: unknown, caseId: string): boolean | undefined {
+  return offers(rights, cases, caseId)?.ask;
+}
+
+/** The right the review routes ask (slice GA1c). */
+export const EXTRACT_FILES = "extract_files";
+
+/**
+ * What the page offers (slices GA1b and GA1c): asking needs `ask_model`, reviewing a proposal `extract_files`, and each the case at
+ * Editor or Author (`GET /v1/investigations`, as the case's page reads the level). `undefined` when either body is not the route's:
+ * nothing is offered, and it is said. Words only: the routes refuse a post all the same.
+ */
+export function offers(rights: unknown, cases: unknown, caseId: string): { ask: boolean; review: boolean } | undefined {
   if (!isObject(rights) || !isTexts(rights["rights"])) return undefined;
   if (!Array.isArray(cases) || !(cases as unknown[]).every((row) => isObject(row) && isText(row["id"]) && oneOf(LEVELS)(row["level"]))) return undefined;
   const held = rights["rights"] as string[];
-  return held.includes(ASK_MODEL) && (cases as Record<string, unknown>[]).some((row) => row["id"] === caseId && ASKING_LEVELS.includes(row["level"] as string));
+  const level = (cases as Record<string, unknown>[]).some((row) => row["id"] === caseId && ASKING_LEVELS.includes(row["level"] as string));
+  return { ask: level && held.includes(ASK_MODEL), review: level && held.includes(EXTRACT_FILES) };
 }
 
 export type AskAction = "check" | "ask";
+export type ReviewAction = "accept" | "reject";
 
 /** The question's form as posted: exactly `question` and `action` (and the anti-forgery token, checked before), each once; `undefined`
  * for anything else, which is not this page's form. */
+/** A review's form as posted (slice GA1c): exactly `action` (`accept` or `reject`), `candidate` and `answer` (the answer's position,
+ * 1 to 9,999, for the way back to it), each once; `undefined` for anything else. Whether the candidate is a plain value is the page's
+ * own check (`plain`). */
+export function reviewFields(posted: unknown): { action: ReviewAction; candidate: string; answer: number } | undefined {
+  if (!isObject(posted)) return undefined;
+  const { action, candidate, answer, ...rest } = posted;
+  if (Object.keys(rest).some((key) => key !== "_csrf")) return undefined;
+  if ((action !== "accept" && action !== "reject") || typeof candidate !== "string" || typeof answer !== "string" || !/^[1-9][0-9]{0,3}$/.test(answer)) return undefined;
+  return { action, candidate, answer: Number(answer) };
+}
+
+/** What reviewing says (slice GA1c): what each button does before it is pressed, never "confirm" of an accept (rule 5). */
+export const REVIEW_WORDS = {
+  acceptSays: "Accept as inferred: it is added to the case marked as the model's, until a person confirms it.",
+  rejectSays: "Reject: nothing is added.",
+  accept: "Accept as inferred",
+  reject: "Reject",
+  accepted: "Accepted, inferred: the proposal is in the case, marked as the model's, until a person confirms it.",
+  rejected: "Rejected: nothing was added to the case.",
+  already: "Someone has already reviewed this proposal",
+  cannot: "You cannot review the model's proposals in this case",
+  cannotLede: "Reviewing the model's proposals needs the right to add files and extract from them, and the Editor's or the Author's level on the case.",
+  notMadeTitle: "Your review may not have been made",
+  notMade: "No answer came back from the server, so the review may or may not have been made. Look at the case's conversation before you try again.",
+} as const;
+
 export function askFields(posted: unknown): { question: string; action: AskAction } | undefined {
   if (!isObject(posted)) return undefined;
   const { question, action, ...rest } = posted;

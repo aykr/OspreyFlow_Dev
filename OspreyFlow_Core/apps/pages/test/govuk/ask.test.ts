@@ -258,7 +258,8 @@ function inOrderProblems(text: string, words: string[]): string[] {
 // ------------------------------------------------------------------------------------------------ what the page should draw
 
 const ASKED = (when: string): string => `Asked on ${utcStampOf(when)}`;
-const STATE = { pending: "proposed by the model, not yet reviewed", accepted: "accepted", rejected: "rejected" };
+// An accepted proposal is inferred, never confirmed (rule 5): slice GA1c says so in its state.
+const STATE = { pending: "proposed by the model, not yet reviewed", accepted: "accepted, inferred", rejected: "rejected" };
 const PROPOSED = "Proposed by the model";
 const PROPOSAL_NOTE = "A proposal is the model's suggestion, not a fact. Accepting one adds it to the case as inferred, not as confirmed.";
 
@@ -346,7 +347,8 @@ function proposalProblems(html: string, sent: Answer[]): string[] {
   const found: string[] = [];
   sent.forEach((answer, i) => {
     const { proposals } = split(entriesOf(html)[i] ?? "");
-    const items = [...proposals.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => entryText(m[1] as string).trim());
+    // A pending proposal's review forms (slice GA1c) are not its words.
+    const items = [...proposals.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => entryText((m[1] as string).replace(/<form\b[\s\S]*?<\/form>/g, "")).trim());
     const want = (answer.candidates as unknown as Real.EmailCandidate[]).map((c) => `${candidateLabel(c)} · ${candidateSource(c)} ${STATE[c.status]}`);
     if (JSON.stringify(items) !== JSON.stringify(want)) found.push(`${answer.id}: the proposals are ${JSON.stringify(items)}, not ${JSON.stringify(want)}`);
     for (const candidate of answer.candidates as unknown as Real.EmailCandidate[]) {
@@ -382,7 +384,8 @@ function identifiers(world: World): string[] {
   return [...ids];
 }
 const idProblems = (html: string): string[] => {
-  const page = strip(html);
+  // A proposal's id is a review form's hidden value (slice GA1c, AC43), never the page's words.
+  const page = strip(html).replace(/<input type="hidden" name="candidate" value="[^"]*">/g, "");
   const found = identifiers(WORLD).filter((id) => page.includes(id)).map((id) => `the page holds ${JSON.stringify(id)}`);
   const caseElsewhere = page.split(`href="/cases?case=${CASE}"`).join("");
   if (caseElsewhere.includes(CASE)) found.push("the case's id is on the page outside the link back to it");

@@ -136,7 +136,8 @@ function reviewForms(html: string): ReviewForm[] {
       action: /<button type="submit" class="[^"]*" name="action" value="([a-z]+)">/.exec(f.body)?.[1] ?? "",
       candidate: /<input type="hidden" name="candidate" value="([^"]*)">/.exec(f.body)?.[1],
       answer: /<input type="hidden" name="answer" value="([^"]*)">/.exec(f.body)?.[1],
-      button: unescape(textOf(/<button\b[^>]*>([\s\S]*?)<\/button>/.exec(f.body)?.[1] ?? "")),
+      // As a reader hears it: the visually hidden part follows the words with no space before its colon.
+      button: unescape(textOf(/<button\b[^>]*>([\s\S]*?)<\/button>/.exec(f.body)?.[1] ?? "")).replace(/\s+:/g, ":"),
       csrf: /<input type="hidden" name="_csrf" value="[^"]+">/.test(f.body),
       address: attr(f.attrs, "action"),
     }));
@@ -160,7 +161,8 @@ const stateOf = (html: string, named: string): string | undefined => {
 
 /** Accept says inferred, never confirmed (rule 5). */
 function confirmedProblems(html: string): string[] {
-  const text = mainText(html).replace(/until a person confirms it/g, "");
+  // GA1a's note and the review's words say what accept is not: "not as confirmed", "until a person confirms it".
+  const text = mainText(html).replace(/until a person confirms it|not as confirmed/g, "");
   return /\bconfirm(?:ed|s)?\b/i.test(text) ? ["the page says a proposal is confirmed"] : [];
 }
 
@@ -358,7 +360,7 @@ describe("reviewing a model's proposal on a case's GOV.UK Ask & Chat page, scrip
     const page = await getAs(await signedIn());
     const stops = [...strip(page.text).matchAll(/<(a|button|textarea)\b([^>]*)>([\s\S]*?)<\/\1>/g)]
       .filter((m) => attr(m[2] as string, "tabindex") !== "-1" && !(m[1] === "a" && attr(m[2] as string, "href") === undefined))
-      .map((m) => (m[1] === "textarea" ? "textarea" : unescape(textOf(m[3] as string))));
+      .map((m) => (m[1] === "textarea" ? "textarea" : unescape(textOf(m[3] as string)).replace(/\s+:/g, ":")));
     expect(stops).toEqual(["Skip to main content", "Sign out", `${W.accept}: ${NAMED}`, `${W.reject}: ${NAMED}`, "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home"]);
     // The plant: a review button out of the tab order.
     const out = planted(page.text, 'value="accept">', 'value="accept" tabindex="-1">');

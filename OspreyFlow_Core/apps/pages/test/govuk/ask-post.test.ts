@@ -171,7 +171,7 @@ function focusable(html: string): Stop[] {
     if (tag === "a" && attr(attrs, "href") === undefined) continue;
     if (attr(attrs, "tabindex") === "-1" || /\sdisabled\b/.test(attrs)) continue;
     const href = attr(attrs, "href");
-    stops.push({ tag, href: href === undefined ? undefined : unescape(href), text: tag === "textarea" ? `textarea:${attr(attrs, "name") ?? ""}` : unescape(textOf(m[3] ?? "")) });
+    stops.push({ tag, href: href === undefined ? undefined : unescape(href), text: tag === "textarea" ? `textarea:${attr(attrs, "name") ?? ""}` : unescape(textOf(m[3] ?? "")).replace(/\s+:/g, ":") });
   }
   return stops;
 }
@@ -181,7 +181,8 @@ function focusable(html: string): Stop[] {
 /** The form as it must be (AC30), or its absence (AC22, AC23): `true` when the page should offer it. */
 function formProblems(html: string, offered: boolean): string[] {
   const page = strip(html);
-  const main = mainOf(html);
+  // A proposal's review forms (slice GA1c) are not the question's.
+  const main = mainOf(html).replace(/<form\b[^>]*>(?:(?!<\/form>)[\s\S])*name="candidate"[\s\S]*?<\/form>/g, "");
   const forms = [...main.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)];
   if (!offered) return forms.length === 0 && !/<(textarea|button)\b/.test(main) ? [] : ["a question's form is drawn for a reader who may not ask"];
   const found: string[] = [];
@@ -204,7 +205,8 @@ function formProblems(html: string, offered: boolean): string[] {
 }
 
 /** The stops of the Editor's page, in order (AC30). */
-const EDITOR_STOPS = ["#main", "Sign out", "textarea:question", W.check, W.ask, `/cases?case=${CASE}`, "/"];
+// The world's one pending proposal carries its two review buttons (slice GA1c), before the question's form.
+const EDITOR_STOPS = ["#main", "Sign out", "Accept as inferred: Person · MERCER, Dana · 82%", "Reject: Person · MERCER, Dana · 82%", "textarea:question", W.check, W.ask, `/cases?case=${CASE}`, "/"];
 const stopProblems = (html: string): string[] => {
   const made = focusable(html).map((s) => s.href ?? s.text);
   return JSON.stringify(made) === JSON.stringify(EDITOR_STOPS) ? [] : [`the page's stops are ${JSON.stringify(made)}, not ${JSON.stringify(EDITOR_STOPS)}`];
@@ -272,7 +274,8 @@ function proposalProblems(html: string, named: string): string[] {
   if (after === undefined) return ["the new answer's proposal is not under its own heading"];
   const found: string[] = [];
   if (unescape(textOf(before as string)).includes(named)) found.push("the proposal is said among the answer's facts");
-  if (!new RegExp(`<li><p>${named}</p><p>${W.pending}</p></li>`).test(unescape(after))) found.push("the proposal is not drawn with its state, pending");
+  // Its review forms (slice GA1c) are not its words.
+  if (!new RegExp(`<li><p>${named}</p><p>${W.pending}</p></li>`).test(unescape(after).replace(/<form\b[\s\S]*?<\/form>/g, ""))) found.push("the proposal is not drawn with its state, pending");
   return found;
 }
 
@@ -498,7 +501,7 @@ describe("asking a question on a case's GOV.UK Ask & Chat page, scripts off (sce
     expect(proposalProblems(after.text, named)).toEqual([]);
     // The plant: the proposal drawn among the answer's words.
     expect(proposalProblems(planted(after.text, "from March [S-1].", `from March [S-1].</p><p>${named}`), named)).not.toEqual([]);
-    expect(proposalProblems(planted(after.text, `<li><p>${named}</p><p>${W.pending}</p></li>`, `<li><p>${named}</p></li>`), named)).not.toEqual([]);
+    expect(proposalProblems(planted(after.text, `<li><p>${named}</p><p>${W.pending}</p><form`, `<li><p>${named}</p><form`), named)).not.toEqual([]);
   });
 
   it("AC27: a post with no _csrf, or another session's, is refused and sends nothing (I17)", async () => {
@@ -577,7 +580,7 @@ describe("asking a question on a case's GOV.UK Ask & Chat page, scripts off (sce
     // The plants: a button out of the tab order, a script, a form that posts elsewhere.
     expect(stopProblems(planted(page.text, 'value="check">', 'value="check" tabindex="-1">'))).not.toEqual([]);
     expect(formProblems(planted(page.text, "</main>", '<script src="/x.js"></script></main>'), true)).not.toEqual([]);
-    expect(formProblems(planted(page.text, '<form method="post" novalidate>', '<form method="post" action="/elsewhere" novalidate>'), true)).not.toEqual([]);
+    expect(formProblems(planted(page.text, '<form method="post" novalidate>\n', '<form method="post" action="/elsewhere" novalidate>\n'), true)).not.toEqual([]);
   });
 
   it("AC31: the fixture refuses a post as the routes do, in their order: the right, the case's gate and level, the body", async () => {

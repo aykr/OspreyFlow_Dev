@@ -4,17 +4,21 @@
     chooses or counts: the page draws what it is given, in the order given. After the conversation, for a reader who may ask, the
     question's form (slice GA1b): a plain form with no address of its own (it posts to the page's), the anti-forgery token, one field and
     two buttons, *Check what will be read* and *Ask*, each a submit button naming its action; what a check said is above the form. A
-    problem with a post is the error summary under the heading, its link going to the field. The words are `server/views/askWords.ts`'s. -#}
+    problem with a post is the error summary under the heading, its link going to the field. For a reader who may review (slice GA1c),
+    each pending proposal carries two forms, *Accept as inferred* and *Reject*, the proposal's id in a hidden field alone, with what
+    each does said once above them; each answer's time carries its position (`answer-<n>`) for the way back after a review, and what a
+    review did is said once, as a status. The words are `server/views/askWords.ts`'s. -#}
 {% extends "layout.njk" %}
 {% block content %}
 <h1>{{ heading }}</h1>
-{% if offer and offer.kind == "form" and offer.problems.length %}<div role="alert" tabindex="-1" aria-labelledby="problem-title"><h2 id="problem-title">{{ formWords.problem }}</h2><ul>{% for p in offer.problems %}<li>{% if p.href %}<a href="{{ p.href }}">{{ p.text }}</a>{% else %}{{ p.text }}{% endif %}</li>{% endfor %}</ul></div>
+{% if banner %}<p role="status">{{ banner }}</p>
+{% endif %}{% if summary.length %}<div role="alert" tabindex="-1" aria-labelledby="problem-title"><h2 id="problem-title">{{ formWords.problem }}</h2><ul>{% for p in summary %}<li>{% if p.href %}<a href="{{ p.href }}">{{ p.text }}</a>{% else %}{{ p.text }}{% endif %}</li>{% endfor %}</ul></div>
 {% endif %}{% if view.kind == "conversation" %}
 <p>{{ words.lede }}</p>
 <ol>
 {% for entry in view.entries %}<li>
 <h2>{{ entry.question }}</h2>
-<p>{{ entry.asked }}</p>
+<p id="answer-{{ loop.index }}">{{ entry.asked }}</p>
 <p>{% for line in entry.answer %}{{ line }}{% if not loop.last %}<br>
 {% endif %}{% endfor %}</p>
 {% if entry.facts.length %}<h3>{{ words.graphFacts }}</h3>
@@ -25,9 +29,11 @@
 {% for line in entry.read %}<p>{{ line }}</p>
 {% endfor %}{% if entry.citations.length %}<h3>{{ words.drawsOn }}</h3>
 <ul>{% for citation in entry.citations %}<li>{{ citation }}</li>{% endfor %}</ul>
-{% endif %}{% if entry.proposals.length %}<h3>{{ words.proposed }}</h3>
+{% endif %}{% if entry.proposals.length %}{% set at = loop.index %}<h3>{{ words.proposed }}</h3>
 <p>{{ words.proposalNote }}</p>
-<ul>{% for proposal in entry.proposals %}<li><p>{{ proposal.named }}</p><p>{{ proposal.state }}</p></li>{% endfor %}</ul>
+{% if review and entry.reviewable %}<p>{{ reviewWords.acceptSays }}</p>
+<p>{{ reviewWords.rejectSays }}</p>
+{% endif %}<ul>{% for proposal in entry.proposals %}<li><p>{{ proposal.named }}</p><p>{{ proposal.state }}</p>{% if review and proposal.pending %}<form method="post" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="candidate" value="{{ proposal.id }}"><input type="hidden" name="answer" value="{{ at }}"><button type="submit" class="btn" name="action" value="accept">{{ reviewWords.accept }}<span class="visually-hidden">: {{ proposal.named }}</span></button></form><form method="post" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="candidate" value="{{ proposal.id }}"><input type="hidden" name="answer" value="{{ at }}"><button type="submit" class="btn" name="action" value="reject">{{ reviewWords.reject }}<span class="visually-hidden">: {{ proposal.named }}</span></button></form>{% endif %}</li>{% endfor %}</ul>
 {% endif %}{% if entry.unplaced %}<p>{{ entry.unplaced }}</p>
 {% endif %}</li>
 {% endfor %}</ol>
@@ -44,6 +50,12 @@
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "deadline" %}
 <p role="alert">{{ formWords.deadline }}</p>
+<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
+{% elif view.kind == "cannot-review" %}
+<p>{{ reviewWords.cannotLede }}</p>
+<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
+{% elif view.kind == "not-reviewed" %}
+<p role="alert">{{ reviewWords.notMade }}</p>
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "ended" %}
 <p role="alert">{{ ended }}</p>

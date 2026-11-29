@@ -58,7 +58,7 @@ import { ConduitDeadline, ConduitUnreachable, conduitFor, v1 } from "./conduit.j
 import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { ASK_DEADLINE_MS, ASK_FORM_WORDS, ASK_WORDS, askBody, askFields, askView, conduitWords, mayAsk, questionProblems, willReadLines } from "./views/askWords.js";
+import { ASK_DEADLINE_MS, ASK_FORM_WORDS, ASK_WORDS, REVIEW_WORDS, askBody, askFields, askView, conduitWords, offers, questionProblems, reviewFields, willReadLines } from "./views/askWords.js";
 import type { AskView, Problem } from "./views/askWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { refusalWords } from "./views/studioWords.js";
@@ -85,17 +85,41 @@ interface Over {
   typed?: string;
   problems?: Problem[];
   will?: string[];
+  /** A problem with the whole page, said in the error summary with no field to link to (slice GA1c: reviewed meanwhile). */
+  alert?: string;
 }
 
-function render(res: Response, caseId: string, status: number, heading: string, view: AskView | { kind: string }, extra: { offer?: Offer; ended?: string } = {}): void {
-  // A form with problems: the page's title says so first (the GOV.UK pattern).
-  const failed = extra.offer?.kind === "form" && extra.offer.problems.length > 0;
+/** What a review did, said once on the conversation the reader is sent back to (the session's, never the address's: a link cannot
+ * forge it; slice GA1c). */
+type Reviewed = "accepted" | "rejected";
+
+declare module "express-session" {
+  interface SessionData {
+    askReviewed?: { caseId: string; done: Reviewed };
+  }
+}
+
+interface Extra {
+  offer?: Offer;
+  ended?: string;
+  /** Whether the review forms are drawn on a pending proposal (slice GA1c). */
+  review?: boolean;
+  /** The error summary's items: a form's problems, or a problem with the whole page. */
+  summary?: Problem[];
+  banner?: string;
+}
+
+function render(res: Response, caseId: string, status: number, heading: string, view: AskView | { kind: string }, extra: Extra = {}): void {
+  // A page with problems: its title says so first (the GOV.UK pattern).
+  const failed = (extra.summary ?? []).length > 0;
   res.status(status).render("ask", {
     title: failed ? `${ASK_FORM_WORDS.errorPrefix} ${heading}` : heading,
     heading,
     page: "ask",
     words: ASK_WORDS,
     formWords: ASK_FORM_WORDS,
+    reviewWords: REVIEW_WORDS,
+    summary: [],
     caseHref: caseHref(caseId),
     askHref: askHref(caseId),
     view,
@@ -109,6 +133,8 @@ const cannot = (res: Response, caseId: string): void => render(res, caseId, 403,
 const notAsked = (res: Response, caseId: string): void => render(res, caseId, 502, ASK_FORM_WORDS.notAskedTitle, { kind: "not-asked" });
 const checkFailed = (res: Response, caseId: string): void => render(res, caseId, 502, ASK_FORM_WORDS.checkFailedTitle, { kind: "check-failed" });
 const deadlineReached = (res: Response, caseId: string): void => render(res, caseId, 504, ASK_FORM_WORDS.deadlineTitle, { kind: "deadline" });
+const cannotReview = (res: Response, caseId: string): void => render(res, caseId, 403, REVIEW_WORDS.cannot, { kind: "cannot-review" });
+const notReviewed = (res: Response, caseId: string): void => render(res, caseId, 502, REVIEW_WORDS.notMadeTitle, { kind: "not-reviewed" });
 
 /** The Conduit, asked as the person; `undefined` when the page has already answered that it cannot ask it. */
 async function conduitAs(req: Request, fail: () => void): Promise<Conduit | undefined> {
@@ -128,8 +154,8 @@ async function conduitAs(req: Request, fail: () => void): Promise<Conduit | unde
   }
 }
 
-/** The page: the conversation (the case's gate) first, then the rights and the cases, each once, to know whether to offer the form. */
-async function drawPage(res: Response, conduit: Conduit, caseId: string, over: Over = {}): Promise<void> {
+/** The page: the conversation (the case's gate) first, then the rights and the cases, each once, to know what to offer. */
+async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: string, over: Over = {}): Promise<void> {
   const reply = await ask(conduit, { path: v1("investigations", caseId, "questions") });
   if (reply === undefined) return unreadable(res, caseId);
   if (reply.status === 401) return ended(res, caseId);
@@ -141,7 +167,8 @@ async function drawPage(res: Response, conduit: Conduit, caseId: string, over: O
   if (rights?.status === 401) return ended(res, caseId);
   const cases = await ask(conduit, { path: v1("investigations") });
   if (cases?.status === 401) return ended(res, caseId);
-  const may = rights?.status === 200 && cases?.status === 200 ? mayAsk(rights.json, cases.json, caseId) : undefined;
+  const offered = rights?.status === 200 && cases?.status === 200 ? offers(rights.json, cases.json, caseId) : undefined;
+  const may = offered?.ask;
   const problems = over.problems ?? [];
   // A post's problems are said on the form: a reader who is offered none (the routes would refuse them) is told they cannot ask.
   if (problems.length > 0 && may !== true) return cannot(res, caseId);
@@ -151,7 +178,36 @@ async function drawPage(res: Response, conduit: Conduit, caseId: string, over: O
       : may
         ? { kind: "form", typed: over.typed ?? "", problems, beside: problems.length > 0 && problems[0]?.href !== undefined ? problems[0].text : undefined, will: over.will }
         : { kind: "none" };
-  render(res, caseId, over.status ?? 200, ASK_WORDS.title, view, { offer });
+  // What a review did, said once: taken from the session as the page is drawn (slice GA1c).
+  const done = req.session.askReviewed;
+  let banner: string | undefined;
+  if (req.method === "GET" && done !== undefined && done.caseId === caseId) {
+    banner = REVIEW_WORDS[done.done];
+    delete req.session.askReviewed;
+  }
+  const summary = over.alert !== undefined ? [{ text: over.alert }] : problems;
+  render(res, caseId, over.status ?? 200, ASK_WORDS.title, view, { offer, review: offered?.review === true, summary, banner });
+}
+
+/** A review of one proposal (slice GA1c): one call, then a `303` back to its answer, by position (never an id). */
+async function reviewPost(req: Request, res: Response, caseId: string, fields: { action: "accept" | "reject"; candidate: string; answer: number }): Promise<void> {
+  const conduit = await conduitAs(req, () => notReviewed(res, caseId));
+  if (conduit === undefined) return;
+  const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "questions", "candidates", fields.candidate, fields.action) });
+  if (reply === undefined) return notReviewed(res, caseId);
+  if (reply.status === 200) {
+    req.session.askReviewed = { caseId, done: fields.action === "accept" ? "accepted" : "rejected" };
+    return void res.redirect(303, `${askHref(caseId)}#answer-${fields.answer}`);
+  }
+  if (reply.status === 401) return ended(res, caseId);
+  if (reply.status === 403) return cannotReview(res, caseId);
+  // Another unit's candidate is the route's same 404 as a missing one, and the page's the same as a path nothing serves.
+  if (reply.status === 404) return notFound(res);
+  // Reviewed meanwhile: said in the page's words, and the conversation read again to show its state now.
+  if (reply.status === 409) return drawPage(req, res, conduit, caseId, { status: 409, alert: REVIEW_WORDS.already });
+  const words = conduitWords(reply.json);
+  if (words !== undefined) return drawPage(req, res, conduit, caseId, { status: reply.status, alert: words });
+  notReviewed(res, caseId);
 }
 
 /** A post the Conduit refused, said as the page says it; `false` when it is a fault with no words, which the caller says. */
@@ -170,18 +226,21 @@ async function askGet(req: Request, res: Response): Promise<void> {
   if (!plain(wanted)) return notFound(res);
   const conduit = await conduitAs(req, () => unreadable(res, wanted, 503));
   if (conduit === undefined) return;
-  await drawPage(res, conduit, wanted);
+  await drawPage(req, res, conduit, wanted);
 }
 
 async function askPost(req: Request, res: Response): Promise<void> {
   const wanted = req.query["case"];
+  if (!plain(wanted)) return notFound(res);
+  const reviewing = reviewFields(req.body);
+  if (reviewing !== undefined) return plain(reviewing.candidate) ? reviewPost(req, res, wanted, reviewing) : notFound(res);
   const fields = askFields(req.body);
-  // Not the question's form: not there, and nothing is asked.
-  if (!plain(wanted) || fields === undefined) return notFound(res);
+  // Not the question's form nor a review's: not there, and nothing is asked.
+  if (fields === undefined) return notFound(res);
   const { question, action } = fields;
   const conduit = await conduitAs(req, () => (action === "ask" ? notAsked(res, wanted) : checkFailed(res, wanted)));
   if (conduit === undefined) return;
-  const again = (over: Over): Promise<void> => drawPage(res, conduit, wanted, over);
+  const again = (over: Over): Promise<void> => drawPage(req, res, conduit, wanted, over);
 
   // What was typed is wrong: the page again, the problem said against the field, and nothing sent.
   const problems = questionProblems(question);
