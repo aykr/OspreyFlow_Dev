@@ -186,7 +186,12 @@ describe("Admin › Models, an engine's key (the govuk tree)", () => {
     const page = await getAs(refused, BETA);
     expect(notFoundProblems(page, await getAs(refused, NOWHERE))).toEqual([]);
     expect(calls(refused.conduit)).toEqual(["GET /v1/admin/models"]);
-    for (const path of [`${SECTION}&engine=pr-unknown`, `${SECTION}&engine=pr-beta&engine=pr-alpha`, `${SECTION}&engine=..%2Fpeople`, `${BETA}&action=other`, `${BETA}&extra=1`]) {
+    // The removal's question is a read too (rule 4): refused the same way, with nothing more asked.
+    refused.conduit.calls.splice(0);
+    expect(notFoundProblems(await getAs(refused, REMOVE_ALPHA), await getAs(refused, NOWHERE))).toEqual([]);
+    expect(calls(refused.conduit)).toEqual(["GET /v1/admin/models"]);
+    // `action=key` is only the address the form posts to: as a page it is no page.
+    for (const path of [`${SECTION}&engine=pr-unknown`, `${SECTION}&engine=pr-beta&engine=pr-alpha`, `${SECTION}&engine=..%2Fpeople`, `${BETA}&action=other`, `${BETA}&extra=1`, SET_BETA, `${SECTION}&action=key`]) {
       expect(notFoundProblems(await getAs(w, path), await getAs(w, NOWHERE)), path).toEqual([]);
     }
   });
@@ -265,6 +270,13 @@ describe("Admin › Models, an engine's key (the govuk tree)", () => {
     expect(text).toContain("Key lost: enter it again");
     expect(keyInput(res.text)).toBeDefined();
     expect(keyFoundIn(w)).toEqual([]);
+    // No answer at all (the connection dropped): not known whether it landed, said so; the engine read again; the key nowhere.
+    const d = await world({ keyAnswer: { drop: true } });
+    const dropped = await post(d, SET_BETA, { key: KEY });
+    expect(dropped.status).toBe(502);
+    expect(textOf(mainOf(dropped.text))).toContain(ADMIN_MODELS_WORDS.keyNotKnown);
+    expect(writes(d.conduit).length).toBe(1);
+    expect(keyFoundIn(d)).toEqual([]);
   });
 
   it("MO14: removing a key asks first, by a page of its own; the confirmed form is one DELETE with no body, then a 303", async () => {
@@ -310,6 +322,12 @@ describe("Admin › Models, an engine's key (the govuk tree)", () => {
       if (key !== "") expect(keyFoundIn(w, key)).toEqual([]);
       expect(keyInput(res.text)).not.toMatch(/\bvalue=/);
     }
+    // The field given twice is no one key: refused on the page, nothing sent.
+    const twice = await world();
+    const two = kept(twice, await request(twice.app).post(SET_BETA).set("Cookie", twice.cookie).type("form").send(`_csrf=${encodeURIComponent(twice.csrf)}&key=${KEY}&key=${KEY}`));
+    expect(two.status).toBe(422);
+    expect(writes(twice.conduit)).toEqual([]);
+    expect(keyFoundIn(twice)).toEqual([]);
     // 4,096 is the bound, and is sent.
     const w = await world();
     expect((await post(w, SET_BETA, { key: long.slice(1) })).status).toBe(303);

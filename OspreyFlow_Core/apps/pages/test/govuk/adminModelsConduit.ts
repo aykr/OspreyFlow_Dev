@@ -45,7 +45,7 @@ export interface ModelsConduitOptions {
   view?: Record<string, unknown>;
   answers?: Partial<Record<"view" | "usage" | "history" | "rights", Canned>>;
   /** The next key write's reply, given after the checks the route makes before its work (slice AD3p1); `lose` marks the key lost. */
-  keyAnswer?: Canned & { lose?: boolean };
+  keyAnswer?: (Canned & { lose?: boolean }) | { drop: true };
 }
 export interface ModelsConduit {
   url: string;
@@ -157,6 +157,8 @@ export async function modelsConduit(options: ModelsConduitOptions): Promise<Mode
       if (keyAnswer) {
         const canned = keyAnswer;
         keyAnswer = undefined;
+        // The connection dropped with no answer: the page cannot tell whether the write landed.
+        if ("drop" in canned) return void res.socket?.destroy();
         if (canned.lose) engine["key_state"] = "lost";
         return refuse(canned);
       }

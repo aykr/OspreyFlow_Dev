@@ -57,16 +57,43 @@ async function withModels(run: (base: string) => Promise<void>): Promise<void> {
 const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test.describe("Admin › Models with scripts switched off", () => {
-  test("MO8: Tab reaches the skip link, the sign-out, the side navigation's link and the way back, and the tables add no stop", async ({ page }) => {
+  test("MO8: Tab reaches the skip link, the sign-out, the side navigation's link and the way back, then each engine's link (AD3p1), and the tables add no other stop", async ({ page }) => {
     await withModels(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=models`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Models");
       await expect(page.getByRole("table", { name: "Engines", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "a: Back to Home"]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "a: Provider Alpha (pr-alpha)", "a: Provider Beta (pr-beta)", "a: Provider Gamma (pr-gamma)", "a: Bedrock London (pr-bedrock)", "a: Back to Home"]);
       await page.getByRole("link", { name: "Models", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models$`));
+    });
+  });
+
+  test("MO19: by keyboard alone a key is set on an engine's page, and a key removed after its own question", async ({ page }) => {
+    await withModels(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=models`);
+      await page.getByRole("link", { name: "Provider Beta (pr-beta)", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models&engine=pr-beta$`));
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "input: ", "button: Set the key", "a: Back to Models", "a: Back to Home"]);
+      await page.locator("#key").focus();
+      await page.keyboard.type("sk-test-0000-synthetic");
+      // The button itself, by Tab and Enter: Enter in the field alone would submit a one-field form with no button at all.
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Set the key", exact: true })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Key set.");
+      await expect(page.locator("#key")).toHaveValue("");
+      await page.goto(`${base}/admin?section=models&engine=pr-alpha`);
+      await page.getByRole("link", { name: "Remove the key for Provider Alpha", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 2, name: "Remove the key for Provider Alpha?", exact: true })).toHaveCount(1);
+      await page.getByRole("button", { name: "Yes, remove the key", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Key removed.");
+      await expect(page.getByText("No key", { exact: true })).toHaveCount(1);
     });
   });
 });
