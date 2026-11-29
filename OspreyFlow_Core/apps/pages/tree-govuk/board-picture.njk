@@ -1,0 +1,15 @@
+{#- A board drawn as a picture, above its tables (slice GG4e1; ADR-143 C6; scenario BD48 to BD55), included by `boards.njk`. The
+    server writes it from the view model (`server/views/boardPicture.ts`): nothing here needs a script and nothing in it moves. It is
+    one image with a short name, with nothing in it a keyboard stops on; the tables below carry the content. Positions and sizes are
+    attributes of the SVG, and every colour and dash is a class (`packages/design/primitives.css`): the page service's policy allows no inline
+    style (ADR-152 decision 8). It holds no id of any item or link, and each label is escaped text. The lines come first, so an item
+    stands over the ends of its links. A board too large to draw is said, and no part of it is drawn (rule 2). -#}
+{% if view.picture.kind == "picture" %}
+<svg class="board-picture" role="img" aria-label="{{ words.pictureName }}" viewBox="0 0 {{ view.picture.width }} {{ view.picture.height }}" focusable="false">
+<rect class="board-picture__surface" x="0" y="0" width="{{ view.picture.width }}" height="{{ view.picture.height }}"/>
+{% for line in view.picture.lines %}<line class="board-picture__line{% if line.drawn %} board-picture__line--drawn{% endif %}" x1="{{ line.x1 }}" y1="{{ line.y1 }}" x2="{{ line.x2 }}" y2="{{ line.y2 }}"/>
+{% endfor %}{% for item in view.picture.items %}<rect class="board-picture__item{% if item.drawn %} board-picture__item--drawn{% endif %}" x="{{ item.left }}" y="{{ item.top }}" width="{{ view.picture.box.width }}" height="{{ view.picture.box.height }}"/><text class="board-picture__label" x="{{ item.x }}" y="{{ item.y }}">{{ item.label }}</text>
+{% endfor %}</svg>
+{% elif view.picture.kind == "too-large" %}
+<p>{{ words.pictureTooLarge }}</p>
+{% endif %}

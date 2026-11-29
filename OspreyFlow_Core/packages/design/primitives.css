@@ -980,3 +980,14 @@
 .questions__question { flex: 1 1 auto; min-width: 0; }
 .questions__to-decide { flex: none; font-weight: 400; font-size: var(--fs-12); color: var(--text-secondary); }
 
+/* A drawing board drawn as a picture on its GOV.UK page (slice GG4e1; `apps/pages/tree-govuk/board-picture.njk`; spec/08
+   BD51). The page service writes the SVG and allows no inline style, so every colour and dash is here, by class. A drawn item
+   or link is dashed on --warning, as the React board draws one (`apps/workspace/src/boards/boards.css`); a loaded one is
+   plain. The picture takes the width it is given, up to its own 960, and keeps its shape through its viewBox. */
+.board-picture { display: block; width: 100%; max-width: 960px; height: auto; }
+.board-picture__surface { fill: var(--surface-sunken); stroke: var(--border); }
+.board-picture__line { stroke: var(--border-strong); stroke-width: 1.5; }
+.board-picture__line--drawn { stroke: var(--warning); stroke-width: 2; stroke-dasharray: 6 4; }
+.board-picture__item { fill: var(--surface-panel); stroke: var(--border-strong); stroke-width: 1; }
+.board-picture__item--drawn { stroke: var(--warning); stroke-width: 2; stroke-dasharray: 6 4; }
+.board-picture__label { fill: var(--text-primary); font-size: var(--fs-11); text-anchor: middle; dominant-baseline: central; }

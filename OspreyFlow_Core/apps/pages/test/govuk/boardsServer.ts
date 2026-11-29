@@ -59,14 +59,24 @@ export const EMPTY_PATH = `/cases/boards?case=${CASE}&board=k-empty`;
 /** The rights of a person who may make, share and delete boards. */
 export const DRAWS = ["investigate", "draw_on_boards"];
 
-export async function withBoards(assets: Assets, run: (base: string) => Promise<void>, rights: string[] = ["investigate"]): Promise<void> {
+/** The boards, items and links the service is started against. */
+export interface BoardsWorld {
+  boards: Board[];
+  items: Item[];
+  links: Link[];
+}
+export const KEYBOARD_WORLD: BoardsWorld = { boards: BOARDS, items: ITEMS, links: LINKS };
+export const KEYBOARD_CASE = CASE;
+export const KEYBOARD_PERSON = ME;
+
+export async function withBoards(assets: Assets, run: (base: string) => Promise<void>, rights: string[] = ["investigate"], world: BoardsWorld = KEYBOARD_WORLD): Promise<void> {
   const token = bearer();
   const conduit = await boardsConduit({
     readers: [{ token, id: ME, unit: UNIT, rights, cases: [CASE], clearance: "OFFICIAL" }],
     cases: [{ id: CASE, owning_unit: UNIT }],
-    boards: BOARDS,
-    items: ITEMS,
-    links: LINKS,
+    boards: world.boards,
+    items: world.items,
+    links: world.links,
   });
   const cases = await casesConduit({
     readers: [{ token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "author" } }],

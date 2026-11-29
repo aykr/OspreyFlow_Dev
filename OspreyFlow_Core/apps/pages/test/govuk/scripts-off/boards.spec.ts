@@ -28,6 +28,9 @@ test.describe("the boards page with scripts switched off", () => {
       await expect(page.getByRole("table", { name: "Drawn items on this board" })).toBeVisible();
       await expect(page.getByRole("table", { name: "Loaded items on this board" })).toBeVisible();
       await expect(page.getByRole("table", { name: "Links on this board" })).toBeVisible();
+      // The board's picture is written by the server (GG4e1; scenario BD54): there with no script, and no stop of its own.
+      await expect(page.getByRole("img", { name: "A picture of the board; the same items and links are in the tables below" })).toBeVisible();
+      await expect(page.locator(".board-picture__item")).toHaveCount(2);
       expect(await tabOrder(page)).toEqual(BOARD_TAB_ORDER);
     });
   });

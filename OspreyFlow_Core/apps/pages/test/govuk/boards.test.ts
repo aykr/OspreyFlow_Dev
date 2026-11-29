@@ -518,7 +518,7 @@ const callProblems = (made: string[], want: string[]): string[] => (JSON.stringi
 
 // ------------------------------------------------------------------------------------------------ the sources
 
-const SOURCES = ["server/boards.ts", "server/views/boardsWords.ts", "tree-govuk/boards.njk"];
+const SOURCES = ["server/boards.ts", "server/views/boardsWords.ts", "server/views/boardPicture.ts", "tree-govuk/boards.njk", "tree-govuk/board-picture.njk"];
 const sourcesOfThePage = (): { name: string; text: string }[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 /** The page does not choose what is drawn: no call in its code removes, cuts, sorts or turns a row round (decision 5). The census's own
@@ -528,6 +528,9 @@ const NAMED_FILTERS = [
   ".filter((field) => !NOT_SENT.includes(`${model}.${field}`) && !MAY_BE_ABSENT.includes(`${model}.${field}`))",
   ".filter((node) => drawnIds.has(node.id))",
   ".filter((node) => !drawnIds.has(node.id))",
+  // The picture's cut of a long label to what its box takes, marked with an ellipsis, the label whole in its table (BD50): characters of
+  // one label, never an item or a link.
+  '.slice(0, LABEL_LIMIT - 1).join("")}…',
 ];
 const CHOOSING = /\.(?:filter|slice|splice|sort|toSorted|reverse|toReversed|shift|pop)\s*\(|\b(?:continue|break)\s*;|\|\s*(?:sort|reverse|first|last|batch|slice|reject|select|selectattr|rejectattr)\b/;
 const choosingProblems = (sources: { name: string; text: string }[]): string[] =>
@@ -1339,7 +1342,9 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       // Neither source field changes any page (until GG4b).
       expect(await censusProblems(moved("DrawnAssertion", "source_note", "drawn"))).toEqual(["DrawnAssertion.source_note is drawn but changes no page that is still drawn"]);
       expect(await censusProblems(moved("DrawnAssertion", "source_document", "drawn"))).toEqual(["DrawnAssertion.source_document is drawn but changes no page that is still drawn"]);
-      expect(await censusProblems(moved("BoardOpened", "layout", "drawn"))).toEqual(["BoardOpened.layout is drawn but changes no page that is still drawn"]);
+      // A board's positions are drawn in its picture (GG4e1), so naming them as left out is red; the item ids stay left out.
+      expect(await censusProblems(moved("BoardOpened", "layout", "left"))).toEqual(["BoardOpened.layout is left out but changes the page"]);
+      expect(await censusProblems(moved("BoardOpened", "items", "drawn"))).toEqual(["BoardOpened.items is drawn but changes no page that is still drawn"]);
       expect(await censusProblems(moved("Grading", "handling", "left"))).toEqual(["Grading.handling is left out but changes the page"]);
       expect(await censusProblems(moved("Board", "drawn", "left"))).toEqual(["Board.drawn is left out but changes the page"]);
       // A field the page only checks, claimed as drawn (the review of 25 November: a refusal is not a drawing); a drawn one claimed as checked.

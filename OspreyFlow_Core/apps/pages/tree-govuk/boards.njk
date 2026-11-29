@@ -1,5 +1,6 @@
 {#- A case's drawing boards and one board's drawn items and links (slice GG4a), and making, sharing and deleting a board as plain forms
-    (slice GG4c; scenario BD), drawn on the server and complete without a script. Each list is a table with a caption, column headers
+    (slice GG4c; scenario BD), drawn on the server and complete without a script. A board's page draws it as a picture above its tables
+    (slice GG4e1: `board-picture.njk`). Each list is a table with a caption, column headers
     (th, scope col) and a row header for each row: the list's holds each board's name as a link; a board's three tables hold its drawn
     items, its loaded items and its links, in the order sent. The tables count nothing: the page draws what it is given, in the order
     given (the drawn items' count is the route's own). A form is drawn only where the handler offers its write, each a POST with this
@@ -133,6 +134,7 @@
 {% if view.empty %}
 <p>{{ words.emptyBoard }}</p>
 {% else %}
+{% include "board-picture.njk" %}
 <h2>{{ words.drawnCaption }}</h2>
 {% if view.drawn.length %}
 <table class="table">
