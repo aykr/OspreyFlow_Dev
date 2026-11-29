@@ -115,6 +115,7 @@ export async function main(
     sessionSecret: config.sessionSecret.reveal(),
     ...(deps.clock ? { clock: deps.clock } : {}),
     ...(config.forward ? { forward: config.forward } : {}),
+    ...(config.glyphsDir !== undefined ? { glyphsDir: config.glyphsDir } : {}),
     ...(deps.bodyStallMs === undefined ? {} : { bodyStallMs: deps.bodyStallMs }),
     ...(deps.sessionEvents ? { sessionEvents: deps.sessionEvents } : {}),
     log: (message) => {

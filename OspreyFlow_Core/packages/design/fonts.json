@@ -24,6 +24,13 @@
       "only_on": "gov.uk",
       "self_hosted_under": "/assets/govuk/",
       "file_stems": ["bold", "light"]
+    },
+    {
+      "family": "Noto Sans Regular",
+      "role": "map-glyphs",
+      "source": "openmaptiles/fonts",
+      "weights": [400],
+      "licence": "OFL-1.1"
     }
   ]
 }

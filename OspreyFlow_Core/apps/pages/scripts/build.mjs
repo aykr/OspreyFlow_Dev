@@ -40,4 +40,6 @@ await build({
   logLevel: "warning",
 });
 cpSync(join(root, "FUNCTIONS.yaml"), join(out, "FUNCTIONS.yaml"));
+// The font list, which the glyph route reads for the map's fontstacks (`server/glyphs.ts`, GG5b1): the image carries no `packages/`.
+cpSync(join(root, "..", "..", "packages", "design", "fonts.json"), join(out, "fonts.json"));
 await buildAssets({ outDir: join(out, "assets") });
