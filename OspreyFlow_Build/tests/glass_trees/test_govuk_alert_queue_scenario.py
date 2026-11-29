@@ -257,7 +257,7 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     # Help's row (GR2a) and Data feeds' (GR6b, `/reports/data-feeds`) carry the routes on the line, with the Figures' (AM's to pin); the
     # Admin People list's, trends shown together's and this queue's do not, because each is one section of a function that is not complete.
     if routed != {"help": "/help", "reports-data-feeds": "/reports/data-feeds"}:
-        found.append(f"the rows other than reports-figures that have a route are {routed!r}, not Help's and the alert monitoring page's and Data feeds'")
+        found.append(f"the rows other than reports-figures that have a route are {routed!r}, not Help's and Data feeds' (the Figures' is AM's to pin)")
     if len(data["functions"]) != 52:
         found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 52: RM1a added none, RM1c `alert-detail`, GR6b `reports-data-feeds`")
     return found
@@ -558,7 +558,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the row that lost a scenario of its other halves", _row(ROW, scenario="AQ1, AQ2, AQ3, AQ4, AQ5, AQ6, AQ7, AQ8, AQ9, AQ10, AQ11"), function_problems, "B12"),
     ("the row that does not name the page", _row(ROW, where="apps/workspace/src/alerts/"), function_problems, "does not name the page"),
     ("a row marked built while its halves are not", _row(ROW, status="built"), function_problems, "status"),
-    ("a second row given a route", _row("admin", route="/admin"), function_problems, "not Help's, the Figures' and Data feeds'"),
+    ("a second row given a route", _row("admin", route="/admin"), function_problems, "not Help's and Data feeds'"),
     ("the route left out of the list", lambda d: d["routes"].remove(ROUTE), route_problems, "not once"),
     ("the page's path listed twice", lambda d: d["routes"].append(ROUTE), route_problems, "not once"),
     ("rows filtered after retrieval", _append("sources", QUEUE, "const shown = rows.filter((row) => row.state !== 'closed');"), source_problems, "filter"),
