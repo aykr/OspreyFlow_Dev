@@ -145,7 +145,7 @@ describe("the Map step's bindings by form (Scenario MF)", () => {
     const offered = await optionsOf(chosen.text, "m_col1");
     expect(offered).toContain("contact_number");
     expect(offered).not.toContain("delivered_at");
-    const fields = { ...(await fieldsOf(chosen.text, "bind:driver_family_name")), m_col1: "delivered_at" };
+    const fields: Record<string, string> = { ...(await fieldsOf(chosen.text, "bind:driver_family_name")), m_col1: "delivered_at" };
     const { _csrf: _ignored, ...rest } = fields;
     const forged = await w.post("/studio/pipelines", rest);
     expect(forged.status).toBe(422);
@@ -227,7 +227,7 @@ describe("the Map step's bindings by form (Scenario MF)", () => {
     const opened = await press(w, page, "mapfield:delivered_at");
     expect(await optionsOf(opened.text, "m_adapter")).toEqual(["", ...TRANSFORMS.map((t) => t.name)]);
     expect(mapOf(opened.text)).not.toMatch(/<(input|textarea)\b[^>]*name="m_(adapter|transform|part|col\d)"/);
-    const fields = { ...(await fieldsOf(opened.text, "mapadapter:delivered_at")), m_adapter: "eval(open('x'))" };
+    const fields: Record<string, string> = { ...(await fieldsOf(opened.text, "mapadapter:delivered_at")), m_adapter: "eval(open('x'))" };
     const { _csrf: _ignored, ...rest } = fields;
     const forged = await w.post("/studio/pipelines", rest);
     expect(forged.status).toBe(422);
@@ -237,11 +237,12 @@ describe("the Map step's bindings by form (Scenario MF)", () => {
   it("MF14: each read refused is one sentence, with no column's name, value or count, and no stored binding drawn", async () => {
     const stored = { ...TEMPLATE, entities: [{ ...TEMPLATE.entities[0], properties: { delivery_ref: { field: "ref_column_secret" } } }, TEMPLATE.entities[1]] };
     const sentence = "The source's columns cannot be shown to you here.";
-    for (const fail of [
+    const fails: Record<string, { status: number; body: unknown }>[] = [
       { profile: { status: 403, body: { detail: { error: "right_required", right: "edit_pipelines" } } } },
       { profile: { status: 404, body: { error: "studio_recipe_not_found" } } },
       { sample: { status: 404, body: { error: "studio_recipe_not_found" } } },
-    ]) {
+    ];
+    for (const fail of fails) {
       const w = await make(mapper({ template: stored, fail }));
       const map = mapOf((await w.get(MAP_ITEM("delivery"))).text);
       expect(textOf(map)).toContain(sentence);
@@ -276,6 +277,13 @@ describe("the Map step's bindings by form (Scenario MF)", () => {
     const forged = await w.post("/studio/pipelines", { ...fields, pipeline: "r-another-units-pipeline" });
     expect(forged.status).toBe(404);
     expect((w.me.pipelines ?? [])[0]?.["row_template"]).toEqual(TEMPLATE);
+  });
+
+  it("MF16b: an address naming an item the pipeline does not hold says so, and draws nothing of the columns", async () => {
+    const w = await make(mapper());
+    const map = mapOf((await w.get(MAP_ITEM("no_such_item"))).text);
+    expect(textOf(map)).toContain("That item or link is not in the pipeline you are editing.");
+    expect(map).not.toContain("<table");
   });
 
   it("MF16: a read that failed is an alert, never an empty list of columns", async () => {

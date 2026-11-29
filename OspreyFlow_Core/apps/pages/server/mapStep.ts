@@ -381,6 +381,8 @@ export async function mapViewOf(
     time: null,
   };
   if (at.columns === "ended") return "ended";
+  // An item or a link the working copy does not hold (one removed since, or an address naming none): said, and nothing drawn.
+  if (entity === undefined && link === undefined) return { ...base, heading: MAP_WORDS.open, read: "refused", words: MAP_WORDS.notInTemplate };
   if (at.columns === "refused" || at.columns === "failed") return { ...base, read: at.columns, words: at.columns === "refused" ? MAP_WORDS.refused : MAP_WORDS.failed };
   const sample = await readOf(conduit, v1("investigations", where.caseId, "ingest", "recipes", where.pipelineId, "map", "sample-rows", String(state.row)));
   if (sample.kind === "ended") return "ended";

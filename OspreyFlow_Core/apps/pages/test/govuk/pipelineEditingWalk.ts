@@ -117,10 +117,10 @@ export async function targetsWalk(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
   await expect(page.locator(":target")).toBeFocused();
 
-  // An Organisation item: past the two sources, the six transformations, and the Object, Location and Event types.
+  // An Organisation item: past the two sources, the six transformations, and the Object (Parcel, Document), Location and Event types.
   const what = page.getByRole("combobox", { name: "What to add" });
   await what.focus();
-  for (let i = 0; i < 11; i += 1) await page.keyboard.press("ArrowDown");
+  for (let i = 0; i < 12; i += 1) await page.keyboard.press("ArrowDown");
   await expect(what).toHaveValue("item:Organisation");
   await page.getByRole("button", { name: "Add", exact: true }).focus();
   await page.keyboard.press("Enter");
@@ -140,7 +140,7 @@ export async function targetsWalk(page: Page, base: string): Promise<void> {
 
   // A link from the new item to the depot: the link type chosen from the one the domain model allows.
   await what.focus();
-  for (let i = 0; i < 12; i += 1) await page.keyboard.press("ArrowDown");
+  for (let i = 0; i < 13; i += 1) await page.keyboard.press("ArrowDown");
   await expect(what).toHaveValue("link");
   await page.getByRole("combobox", { name: "From item" }).focus();
   for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowDown");

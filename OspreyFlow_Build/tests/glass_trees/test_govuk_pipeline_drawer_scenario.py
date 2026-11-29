@@ -132,7 +132,8 @@ EDITOR_ITEMS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("A preview of up to ten rows at every step", ("PV1", "PV2")),
     ("The definition", ("IS4d",)),
     ("Edit as SQL", ("IS4h",)),
-    ("The suggested mapping", ("IS4m1", "IS4m2a", "IS4m2b")),
+    # IS4m1 was split into IS4m1a (the bindings) and IS4m1b (the suggestions) on the owner's word for a part of size L.
+    ("The suggested mapping", ("IS4m1b", "IS4m2a", "IS4m2b")),
     ("Test, Load now and Deploy", ("IS4e", "DM2", "DM1")),
     ("scripts-off form or table beside it", ()),
 )
