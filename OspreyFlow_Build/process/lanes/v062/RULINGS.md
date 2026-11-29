@@ -3,6 +3,14 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 11:30 UTC: the two approved diffs are on main (the owner's hand)
+
+- **`a5b853f6`:** `CI_RELEASE.diff` (`01dabdba…`). `ci` no longer runs `slice-line-check` or `lanes-check`; `ci-release` runs `ci` and both, once, on the release commit (RL2 item 3b).
+- **`4c2c9804`:** `NAME_THE_STUCK_TEST.diff` (`7ad6f85a…`). `faulthandler_timeout = 300` in `OspreyFlow_Build/pytest.ini`.
+- **Pushing:** the conductor pushes both, with the records commits, when GitHub's run on `cb78fbe` ends.
+- **The first proof without the line's tests** is the next train: SE9j, AD1c and CO3l. Its time is reported against the earlier 60 to 90 minutes. A stall names the test that faulthandler wrote out.
+- **WS4b:** sent back on the owner's line for round 4 (`slices/WS4b_ROUND4_TABLE.md`), its builder on default.
+
 ## 29 November 2026, about 11:20 UTC: WS4b's GitHub check, and one more round (the owner, in chat)
 
 - **The check** (draft PR 6 at `aa02a46e58`, closed and its branch deleted, never merged):
