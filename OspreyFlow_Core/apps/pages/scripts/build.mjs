@@ -12,6 +12,7 @@ import { build } from "esbuild";
 
 import { buildAssets } from "./assets.mjs";
 import { buildIdentity, identityOn } from "./identity.mjs";
+import { buildSigninAssets } from "../../../packages/themes/govuk/signinAssets.mjs";
 import { sharedPackageEntries } from "./sharedEntries.mjs";
 
 const root = join(import.meta.dirname, "..");
@@ -44,3 +45,5 @@ cpSync(join(root, "FUNCTIONS.yaml"), join(out, "FUNCTIONS.yaml"));
 await buildAssets({ outDir: join(out, "assets") });
 // The GOV.UK identity's files (slice GF2; ADR-152 decision 14): only for a deployment whose switch is on, never in a default build.
 if (identityOn()) buildIdentity(out);
+// The GOV.UK sign-in page's assets (slice SA1): the stylesheet always, its fonts and images only with the switch on.
+buildSigninAssets(join(out, "govuk-signin"));

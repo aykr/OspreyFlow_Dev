@@ -498,7 +498,7 @@ _PLANTED_IMPORTS = {
         "The Studio's calls are in `packages/glass-shared/src/ingest/api.ts`; each takes the bearer token as an argument.",
     ),
     "an old path in a comment of a script": (
-        "OspreyFlow_Core/harness/govuk_chrome.js",
+        "OspreyFlow_Core/packages/themes/govuk/govuk_chrome.js",
         "(`updateWords` in `apps/workspace/src/admin/updateNotice.ts`, whose wording this follows).",
         "(`updateWords` in `packages/glass-shared/src/admin/updateNotice.ts`, whose wording this follows).",
     ),

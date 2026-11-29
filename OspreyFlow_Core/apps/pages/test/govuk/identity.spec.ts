@@ -6,7 +6,7 @@
 // What the page is made of is the real thing, not a copy of it: `packages/design/tokens.css`; the GOV.UK Frontend
 // stylesheet and fonts as `apps/workspace/scripts/sync_govuk_assets.mjs` writes them, run here once with the switch off (a
 // default build) and once with it on; the page's marks from `applyBrand` in `packages/glass-shared`, bundled; and the header
-// and footer from `harness/govuk_chrome.js`, the sign-in page's own script. The browser is told the page is at a gov.uk
+// and footer from `packages/themes/govuk/govuk_chrome.js`, the sign-in page's own script (moved there by slice SA1). The browser is told the page is at a gov.uk
 // address or not by request interception (no network is used), so `window.location.hostname` is the real thing the code reads.
 //
 // What is read: every element's computed font family (the rule's own words: "no `GDS Transport` in any computed font"), the
@@ -102,7 +102,7 @@ async function visit(page: Page, origin: string, assets: string, brand: "govuk" 
     if (url.pathname === "/") return send(page_, "x.html").then(() => undefined);
     if (url.pathname === "/tokens.css") return send(readFileSync(join(CORE, "packages", "design", "tokens.css")), "x.css");
     if (url.pathname === "/brand.js") return send(brandScript, "x.js");
-    if (url.pathname === "/govuk_chrome.js") return send(readFileSync(join(CORE, "harness", "govuk_chrome.js")), "x.js");
+    if (url.pathname === "/govuk_chrome.js") return send(readFileSync(join(CORE, "packages", "themes", "govuk", "govuk_chrome.js")), "x.js");
     const file = join(assets, url.pathname);
     if (url.pathname.startsWith("/assets/govuk/") && existsSync(file)) return send(readFileSync(file), file);
     return route.fulfill({ status: 404, body: "" });

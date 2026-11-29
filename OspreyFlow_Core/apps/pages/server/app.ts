@@ -47,6 +47,7 @@ import { SIGNED_OUT_WORDS, isV1Path, rawPathOf, refuseJson } from "./v1.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import type { FrameSettings } from "./config.js";
 import { IDENTITY_PREFIX, frameView, govukIdentityFiles } from "./frame.js";
+import { SIGNIN_ASSETS_PREFIX, signinAssetsHandler } from "./signinAssets.js";
 
 export interface AppDeps {
   store: SessionStore;
@@ -116,6 +117,11 @@ export interface AppDeps {
    * Read only when the frame's switch is on and the tree is GOV.UK's; a build that holds it with the switch off draws nothing of it.
    */
   identityDir?: string;
+  /**
+   * The build's sign-in assets folder (`dist/govuk-signin`, slice SA1): what `/assets/govuk/*` serves on the GOV.UK tree, with no
+   * session. Left out on the GOV.UK tree, that path is a plain 404 and never the sign-in redirect.
+   */
+  signinAssetsDir?: string;
 }
 
 /**
@@ -251,6 +257,13 @@ export function createApp(deps: AppDeps): Express {
   // The built assets, with no session: a sign-in page needs its stylesheet, and an asset is the same for everyone. Mounted
   // before the session middleware so that nothing reads the store, and after the headers so that each carries the policy.
   if (identity) app.use(IDENTITY_PREFIX, assetsHandler(identity.publicDir));
+  // The sign-in page's GOV.UK assets (slice SA1), before the session: the identity provider's page asks for them signed out.
+  if (tree === "govuk") {
+    app.use(
+      SIGNIN_ASSETS_PREFIX,
+      deps.signinAssetsDir ? signinAssetsHandler(deps.signinAssetsDir) : (_req, res) => void res.status(404).type("text/plain").send("Not found"),
+    );
+  }
   if (deps.assets) app.use(ASSETS_PREFIX, assetsHandler(deps.assets.dir));
   // What the layout links to and a page's template names: the stylesheet, and `asset('modules/<name>.ts')` for a script.
   const manifest = deps.assets?.manifest;

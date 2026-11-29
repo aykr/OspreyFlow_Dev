@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 const require = createRequire(new URL("../../../OspreyFlow_Core/package.json", import.meta.url));
 const { JSDOM } = require("jsdom");
 const THEME = readFileSync(new URL("../../../OspreyFlow_Core/harness/theme_cookie.js", import.meta.url), "utf8");
-const CHROME = readFileSync(new URL("../../../OspreyFlow_Core/harness/govuk_chrome.js", import.meta.url), "utf8");
+const CHROME = readFileSync(new URL("../../../OspreyFlow_Core/packages/themes/govuk/govuk_chrome.js", import.meta.url), "utf8");
 
 /** A page like Keycloak's sign-in page, with the scripts run in the order the theme loads them. */
 function page({ brand, cookie = "ospreyflow_theme=dark", settings, url = "http://id.govuk.ospreyflow.localhost:8081/realms/osprey/" } = {}) {
