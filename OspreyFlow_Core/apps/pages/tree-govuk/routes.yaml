@@ -23,3 +23,4 @@ routes:
   - /studio/model
   - /studio/model/proposals
   - /studio/sources
+  - /cases/timeline

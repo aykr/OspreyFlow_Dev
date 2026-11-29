@@ -15,7 +15,7 @@ import type {
 } from "../../../../packages/schemas/generated";
 import { fetchCaseEvents } from "@ospreyflow/glass-shared";
 import { DOMAIN_PACKS, type DomainPack, domainLabels, listCases } from "@ospreyflow/glass-shared";
-import { eventsElsewhereSentence } from "../analytics/eventsElsewhere";
+import { eventsElsewhereSentence } from "@ospreyflow/glass-shared";
 import { Button, Checkbox, Input, RadioGroup, Select } from "../design/primitives";
 import {
   type ReportsApi,
