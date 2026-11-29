@@ -1,0 +1,17 @@
+{
+  "answers": [
+    {
+      "body": [],
+      "method": "GET",
+      "path": "/v1/investigations/case-quiet/trends",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "level": "editor",
+  "reader": "trend-official",
+  "route": "trend-routes",
+  "world": "quiet",
+  "written_by": "python -m scripts.page_goldens --write trend-routes"
+}
