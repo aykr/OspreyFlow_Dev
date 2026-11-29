@@ -162,6 +162,8 @@ export function eventsElsewhereParts(found: { has_events: boolean; held_by?: { i
  * the package's own type. */
 export const MODEL_DEADLINE_MS: number;
 export const MODEL_DEADLINE_WORDS: string;
+
+/*
  * For the saved view page's Matrix (`server/views/matrixWords.ts` and `server/views/savedViewWords.ts`; slices GG2b and GG2d): the
  * Matrix's rows (`packages/glass-shared/src/matrix/matrixRows.ts`) and the default label (`packages/glass-shared/src/canvas/defaultLabel.ts`),
  * moved to the package from the workspace. Only the parts the page reads of a node and a link are written here (the generated `Node` and
