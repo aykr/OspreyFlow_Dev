@@ -37,10 +37,8 @@ test.describe("the Model step on the GOV.UK tree with scripts switched off", () 
       async (base, conduit) => {
         seedModel(conduit);
         await openModel(page, base);
+        // Save, discard, then open again (the walk's last step reaches Open a draft by Tab and presses Enter), with no script.
         await saveThenDiscard(page, conduit);
-        // With no draft the Open a draft form posts too, with no script.
-        await page.getByRole("button", { name: "Open a draft" }).focus();
-        await page.keyboard.press("Enter");
         await expect(page.getByRole("button", { name: "Save draft" })).toBeVisible();
       },
       MODEL_PERSON,
