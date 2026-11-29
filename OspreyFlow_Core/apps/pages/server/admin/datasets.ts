@@ -7,7 +7,13 @@
  *                                                    its Authors by name (slice AD3i)
  *   GET   /admin?section=datasets&dataset=<id>&owners=1   *Change owner…*: React's one field, account ids (slice AD3i)
  *   POST  /admin?section=datasets                    action=egress: one `PUT …/{id}/egress`; action=promotion-policy: one `PUT …/promotion-policy`;
- *                                                    action=owners (slice AD3i): one `PUT …/{id}/owners` with exactly `{"people"}`
+ *                                                    action=owners (slice AD3i): one `PUT …/{id}/owners` with exactly `{"people"}`;
+ *                                                    action=dry-run (slice AD3j): one `POST …/cases/{case}/{merge|delete}/dry-run`,
+ *                                                    answered by its own result page; action=delete-layer: one `POST …/cases/{case}/delete`
+ *
+ * The linked cases (slice AD3j; ADR-143 Amendment 2 decisions 1 and 2, Amendment 5): the dataset's page reads `GET …/{id}/cases` after
+ * its Authors and draws every case reading it, its state and its layer as counts, never its contents. A removed case read directly offers
+ * its dry runs (a merge's only when the dataset is no composite), each a plain form.
  *
  * It reads as the person, through the same door a script's call takes (`conduit.ts`). The Conduit authorises every read and write behind
  * the right to administer the system and, on one dataset, the administrator's own unit (SE4c): this section checks no right itself and
@@ -29,8 +35,9 @@ import type { Request } from "express";
 
 import { ConduitUnreachable, v1 } from "../conduit.js";
 import type { Call, Conduit, Reply } from "../conduit.js";
-import { ADMIN_DATASETS_WORDS as W, EGRESS, POLICY, accountsOf, authorName, authorsOf, datasetsOf, sentence } from "../views/adminDatasetsWords.js";
-import type { AdminDataset, Authors } from "../views/adminDatasetsWords.js";
+import { doneWhere, sizeWords } from "@ospreyflow/glass-shared";
+import { ADMIN_DATASETS_WORDS as W, EGRESS, POLICY, accountsOf, authorName, authorsOf, casesOf, datasetsOf, deletedOf, dryRunOf, sentence } from "../views/adminDatasetsWords.js";
+import type { AdminDataset, Authors, LinkedCase } from "../views/adminDatasetsWords.js";
 import { refusalWords } from "../views/studioWords.js";
 import { ask, refused } from "./section.js";
 import type { Access, AdminSection, SectionOutcome } from "./section.js";
@@ -123,7 +130,34 @@ async function authorsFor(conduit: Conduit, id: string): Promise<SectionOutcome 
   return { authors: authors ?? "unread" };
 }
 
-function datasetPage(req: Request, status: number, dataset: AdminDataset, authors: Authors | "unread", kept: Kept, errors: Errors): SectionOutcome {
+/** `GET …/{id}/cases` (slice AD3j), as the person: the linked cases, `"refused"` for the unit's refusal, or `"unread"`. */
+async function casesFor(conduit: Conduit, id: string): Promise<SectionOutcome | { cases: LinkedCase[] | "refused" | "unread" }> {
+  const reply = await ask(conduit, v1("admin", "datasets", id, "cases"));
+  if (reply === undefined) return { cases: "unread" };
+  if (reply.status === 401) return ended();
+  if (isNoSuchDataset(reply)) return { cases: "refused" };
+  if (refused(reply)) return { kind: "not-found" };
+  const cases = reply.status === 200 ? casesOf(reply.json) : undefined;
+  return { cases: cases ?? "unread" };
+}
+
+/** A linked case as the table draws it: its name, its state, its counts, and what may be done to its layer, as React offers it. */
+function caseRow(dataset: AdminDataset, c: LinkedCase): Record<string, unknown> {
+  const direct = c.state === "removed" && c.through === null;
+  return {
+    id: c.id,
+    name: c.name,
+    notes: [...(c.homeCase ? [W.homeCase] : []), ...(c.through !== null ? [W.through(c.through)] : [])],
+    state: c.state === "removed" ? W.removed : W.open,
+    items: c.items,
+    links: c.links,
+    size: sizeWords(c.size),
+    dry: direct ? [...(dataset.kind !== "composite" ? [{ which: "merge", words: W.mergeDry(c.name) }] : []), { which: "delete", words: W.deleteDry(c.name) }] : [],
+    says: c.state === "removed" && c.through !== null ? W.readThrough(c.through) : direct && dataset.kind === "composite" ? W.compositeCase : null,
+  };
+}
+
+function datasetPage(req: Request, status: number, dataset: AdminDataset, authors: Authors | "unread", cases: LinkedCase[] | "unread", kept: Kept, errors: Errors): SectionOutcome {
   let said: string | null = null;
   if (req.session.datasetSaid?.id === dataset.id) {
     said = req.session.datasetSaid.words;
@@ -161,6 +195,8 @@ function datasetPage(req: Request, status: number, dataset: AdminDataset, author
               team: authors.team === null ? null : W.team(authors.team),
               change: { href: `${datasetHref(dataset.id)}&owners=1`, words: W.changeOwner(dataset.name) },
             },
+    // The linked cases (slice AD3j): their layers as counts, never their contents.
+    cases: cases === "unread" ? { kind: "unread", words: W.casesUnread } : { kind: "list", caption: W.casesCaption(dataset.name), rows: cases.map((c) => caseRow(dataset, c)) },
     errors,
     errorOn: Object.fromEntries(errors.map((e) => [e.field, e.words])),
   };
@@ -172,19 +208,26 @@ async function datasetGet(req: Request, conduit: Conduit, id: string): Promise<S
   if (stops(read)) return read;
   const dataset = read.datasets.find((d) => d.id === id);
   if (!dataset) return { kind: "not-found" };
-  const authors = await authorsFor(conduit, dataset.id);
-  if (stops(authors)) return authors;
-  if (authors.authors === "refused") return otherUnitPage(dataset, false);
-  return datasetPage(req, 200, dataset, authors.authors, {}, []);
+  return drawn(req, conduit, 200, dataset, {}, [], false);
 }
 
-/** The dataset's page drawn again after a refused write: its Authors read again, as the person, for the approvers' line. */
-async function again(req: Request, conduit: Conduit, status: number, dataset: AdminDataset, kept: Kept, errors: Errors): Promise<SectionOutcome> {
+/**
+ * The dataset's page, its own reads in order after the list: the Authors, then the linked cases (slice AD3j). The unit's refusal of
+ * either is the refusal in words, and nothing more is asked; `wrote` adds that nothing was changed, after a refused write.
+ */
+async function drawn(req: Request, conduit: Conduit, status: number, dataset: AdminDataset, kept: Kept, errors: Errors, wrote: boolean): Promise<SectionOutcome> {
   const authors = await authorsFor(conduit, dataset.id);
   if (stops(authors)) return authors;
-  if (authors.authors === "refused") return otherUnitPage(dataset, true);
-  return datasetPage(req, status, dataset, authors.authors, kept, errors);
+  if (authors.authors === "refused") return otherUnitPage(dataset, wrote);
+  const cases = await casesFor(conduit, dataset.id);
+  if (stops(cases)) return cases;
+  if (cases.cases === "refused") return otherUnitPage(dataset, wrote);
+  return datasetPage(req, status, dataset, authors.authors, cases.cases, kept, errors);
 }
+
+/** The dataset's page drawn again after a refused write: its reads asked again, as the person. */
+const again = (req: Request, conduit: Conduit, status: number, dataset: AdminDataset, kept: Kept, errors: Errors): Promise<SectionOutcome> =>
+  drawn(req, conduit, status, dataset, kept, errors, true);
 
 const field = (body: Record<string, unknown>, name: string): string => (typeof body[name] === "string" ? (body[name] as string).trim() : "");
 
@@ -292,6 +335,94 @@ async function ownersPost(req: Request, conduit: Conduit, body: Record<string, u
   return notDone();
 }
 
+// ------------------------------------------------------------------------------------------------ a removed case's layer (slice AD3j)
+
+/** A refusal the Conduit made in words (`LayerActionRefused`: `{"error", "detail"}`), as a sentence; `undefined` for any other answer. */
+function layerRefusal(reply: Reply): string | undefined {
+  const body = reply.json as { error?: unknown; detail?: unknown } | null;
+  if (typeof body !== "object" || body === null || typeof body.error !== "string" || typeof body.detail !== "string" || body.detail.trim() === "") return undefined;
+  return sentence(body.detail);
+}
+
+/**
+ * The list, then the dataset's cases, as the person, for a dry run or a delete: the case by id, read directly or not, from the cases the
+ * Conduit lists; a case it does not list is the page of a path nothing serves, and nothing is sent. Its name is the Conduit's, never the
+ * form's. The unit's refusal (SE4c) is its words, and nothing is sent.
+ */
+async function caseFor(conduit: Conduit, body: Record<string, unknown>): Promise<SectionOutcome | { dataset: AdminDataset; kase: LinkedCase }> {
+  const id = body["dataset"];
+  const caseId = body["case"];
+  if (typeof id !== "string" || !DATASET_ID.test(id) || typeof caseId !== "string" || !DATASET_ID.test(caseId)) return { kind: "not-found" };
+  const read = await listFor(conduit);
+  if (stops(read)) return read.kind === "page" ? notDone() : read;
+  const dataset = read.datasets.find((d) => d.id === id);
+  if (!dataset) return { kind: "not-found" };
+  const cases = await casesFor(conduit, dataset.id);
+  if (stops(cases)) return cases.kind === "page" ? notDone() : cases;
+  if (cases.cases === "refused") return otherUnitPage(dataset, true);
+  if (cases.cases === "unread") return notDone();
+  const kase = cases.cases.find((c) => c.id === caseId);
+  return kase ? { dataset, kase } : { kind: "not-found" };
+}
+
+/**
+ * A dry run: one `POST …/cases/{case}/{merge|delete}/dry-run` with no body, answered by its own result page (a 200; the brief's question
+ * 1 (a)): it writes no data, so the result is never held in the session. A delete dry run's page is the delete's confirmation (question
+ * 2 (a)): the route's words, then the one *Delete {case}'s layer now*. A merge is never offered here: it is the promotion's (L3.4).
+ */
+async function dryRunPost(req: Request, conduit: Conduit, body: Record<string, unknown>): Promise<SectionOutcome> {
+  const which = body["which"];
+  if (which !== "merge" && which !== "delete") return { kind: "not-found" };
+  const found = await caseFor(conduit, body);
+  if (stops(found)) return found;
+  const { dataset, kase } = found;
+  const reply = await write(conduit, { method: "POST", path: v1("admin", "datasets", dataset.id, "cases", kase.id, which, "dry-run") });
+  if (reply === undefined) return notDone();
+  if (reply.status === 401) return ended();
+  if (isNoSuchDataset(reply)) return otherUnitPage(dataset, true);
+  if (reply.status === 200) {
+    const result = dryRunOf(reply.json);
+    if (result === undefined || result.action !== which) return notDone();
+    const view = {
+      kind: "dry-run",
+      id: dataset.id,
+      case: kase.id,
+      said: `${result.would} ${doneWhere(result.action)}`,
+      deleteNow: result.action === "delete" ? W.deleteNow(kase.name) : null,
+      back: { href: datasetHref(dataset.id), words: W.backToDataset(dataset.name) },
+    };
+    return page(200, W.dryTitle(result.action, kase.name), view, true);
+  }
+  // `case_open`, `composite_read_only` (409) and `not_an_author` (403) are said; `case_not_linked`, `no_such_action` and the right's 403
+  // are the page of a path nothing serves.
+  const words = reply.status === 409 || (reply.status === 403 && (reply.json as { error?: unknown } | null)?.error === "not_an_author") ? layerRefusal(reply) : undefined;
+  if (words !== undefined) return again(req, conduit, reply.status, dataset, {}, [{ field: "form", words }]);
+  if (reply.status === 403 || reply.status === 404) return { kind: "not-found" };
+  return notDone();
+}
+
+/** *Delete {case}'s layer now*: one `POST …/cases/{case}/delete` with no body, then a `303` to the dataset's page and the route's words. */
+async function deletePost(req: Request, conduit: Conduit, body: Record<string, unknown>): Promise<SectionOutcome> {
+  const found = await caseFor(conduit, body);
+  if (stops(found)) return found;
+  const { dataset, kase } = found;
+  const reply = await write(conduit, { method: "POST", path: v1("admin", "datasets", dataset.id, "cases", kase.id, "delete") });
+  if (reply === undefined) return notDone();
+  if (reply.status === 401) return ended();
+  if (isNoSuchDataset(reply)) return otherUnitPage(dataset, true);
+  if (reply.status === 200) {
+    const words = deletedOf(reply.json);
+    if (words === undefined) return notDone();
+    req.session.datasetSaid = { id: dataset.id, words: W.deleted(kase.name, words) };
+    return { kind: "see-other", location: datasetHref(dataset.id) };
+  }
+  // `case_not_linked` and `no_layer` (404), and the right's 403, are the page of a path nothing serves.
+  if (reply.status === 403 || reply.status === 404) return { kind: "not-found" };
+  const words = reply.status === 409 ? layerRefusal(reply) : undefined;
+  if (words !== undefined) return again(req, conduit, 409, dataset, {}, [{ field: "form", words }]);
+  return notDone();
+}
+
 // ------------------------------------------------------------------------------------------------ the section
 
 async function datasetsGet(req: Request, access: Access): Promise<SectionOutcome> {
@@ -312,9 +443,12 @@ async function datasetsPost(req: Request, access: Access): Promise<SectionOutcom
   if (Object.keys(req.query).some((k) => k !== "section")) return { kind: "not-found" };
   const body = (typeof req.body === "object" && req.body !== null ? req.body : {}) as Record<string, unknown>;
   const action = body["action"];
-  if (action !== "egress" && action !== "promotion-policy" && action !== "owners") return { kind: "not-found" };
+  if (action !== "egress" && action !== "promotion-policy" && action !== "owners" && action !== "dry-run" && action !== "delete-layer") return { kind: "not-found" };
   if ("failed" in access) return notDone(access.failed);
-  return action === "owners" ? ownersPost(req, access.conduit, body) : settingPost(req, access.conduit, body, action);
+  if (action === "owners") return ownersPost(req, access.conduit, body);
+  if (action === "dry-run") return dryRunPost(req, access.conduit, body);
+  if (action === "delete-layer") return deletePost(req, access.conduit, body);
+  return settingPost(req, access.conduit, body, action);
 }
 
 export const datasets: AdminSection = {
