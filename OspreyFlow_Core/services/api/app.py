@@ -268,6 +268,8 @@ from schemas.dataset_model import (
     MadeLive,
     MakeLiveInput,
     ModelImpact,
+    ModelVersions,
+    ModelVersionSummary,
     ReferenceList,
     RevertModelInput,
     TargetModel,
@@ -12007,6 +12009,38 @@ async def read_dataset_model(
     """The live version and the open draft; both `None` for a dataset with no model yet."""
     live, draft = await models.live(dataset_id), await models.draft(dataset_id)
     return DatasetModelView(live=live, draft=draft)
+
+
+@app.get("/v1/datasets/{dataset_id}/model/versions", dependencies=_EDITS_THE_MODEL)
+async def read_dataset_model_versions(
+    dataset_id: StudioDatasetDep, principal: PrincipalDep, models: TargetModelsDep, audit: AuditDep
+) -> ModelVersions:
+    """IS2c1 (ADR-152 decision 11 row X6): the versions of the dataset's domain model that were
+    made live, newest first, behind the right and the dataset's own gate as the model read is. A
+    draft is never a version: the open one is `GET …/model`'s, and a discarded one leaves no trace
+    (filtered here by state, whatever the store holds). Audited as a read."""
+    made = [m for m in await models.versions(dataset_id) if m.state in ("live", "previous")]
+    listed = [
+        ModelVersionSummary(
+            version=m.version,
+            state=m.state,
+            packs=m.packs,
+            extensions=[
+                e.name for e in m.extensions if e.retired_in is None or e.retired_in > m.version
+            ],
+            made_live_by=m.made_live_by,
+            made_live_at=m.made_live_at,
+            reverted_from=m.reverted_from,
+        )
+        for m in sorted(made, key=lambda m: m.version, reverse=True)
+    ]
+    await audit.record(
+        principal=principal,
+        action="read_model_versions",
+        resolved_query={"dataset_id": dataset_id},
+        result_cardinality=len(listed),
+    )
+    return ModelVersions(versions=listed)
 
 
 @app.post(

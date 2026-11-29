@@ -97,6 +97,23 @@ async def test_the_versions_on_postgres(store: PostgresTargetModelStore) -> None
     assert await store.draft(dataset) is None
 
 
+async def test_a_discarded_draft_leaves_no_version_on_postgres(
+    store: PostgresTargetModelStore,
+) -> None:
+    """IS2c1 (ADR-152 X6): what `GET …/model/versions` lists is read from here, so a discarded
+    draft must leave no row the route's own state filter would have to catch, and the versions
+    come back in order for it to sort newest first."""
+    dataset = new_id()
+    await store.open_draft(dataset, ENGINEER)
+    await store.make_live(dataset, 1, ENGINEER)
+    await store.open_draft(dataset, ENGINEER)
+    await store.make_live(dataset, 2, ENGINEER)
+    await store.open_draft(dataset, ENGINEER)
+    await store.discard_draft(dataset, ENGINEER)
+    states = [(m.version, m.state) for m in await store.versions(dataset)]
+    assert states == [(1, "previous"), (2, "live")]
+
+
 async def test_only_the_creator_saves_into_or_discards_a_draft_on_postgres(
     store: PostgresTargetModelStore,
 ) -> None:

@@ -30,8 +30,17 @@ def _live(world: SimpleNamespace, *, packs: dict[str, int] | None = None) -> Non
     if packs is not None:
         body = {"packs": packs, "extensions": [], "reference_lists": [], "expected_version": opened["version"],
                 "expected_revision": opened["revision"]}  # fmt: skip
-        assert _call(world, "PUT", "/v1/datasets/ds-a/model/draft", body, "engineer").status_code == 200
-    made = _call(world, "POST", "/v1/datasets/ds-a/model/make-live", {"version": opened["version"]}, "engineer")
+        assert (
+            _call(world, "PUT", "/v1/datasets/ds-a/model/draft", body, "engineer").status_code
+            == 200
+        )
+    made = _call(
+        world,
+        "POST",
+        "/v1/datasets/ds-a/model/make-live",
+        {"version": opened["version"]},
+        "engineer",
+    )
     assert made.status_code == 200, made.text
 
 
@@ -56,7 +65,10 @@ def test_versions_are_listed_only_to_a_reader_of_the_dataset(world: SimpleNamesp
     assert refused.json() == {"detail": {"error": "right_required", "right": "edit_target_model"}}
     # Another unit's dataset, one that does not exist, and one the engineer reads only through a composite: alike, byte
     # for byte.
-    answers = [_call(world, "GET", f"/v1/datasets/{d}/model/versions", None, "engineer") for d in ("ds-s", "no-such", "ds-x")]
+    answers = [
+        _call(world, "GET", f"/v1/datasets/{d}/model/versions", None, "engineer")
+        for d in ("ds-s", "no-such", "ds-x")
+    ]
     assert {a.status_code for a in answers} == {404}
     assert {a.content for a in answers} == {b'{"detail":"not_found"}'}
     stranger = _call(world, "GET", PATH, None, "stranger")
@@ -89,9 +101,19 @@ def test_versions_are_listed_newest_first(world: SimpleNamespace) -> None:  # no
     listed = _call(world, "GET", PATH, None, "engineer").json()["versions"]
     assert [v["version"] for v in listed] == [3, 2, 1]
     newest, middle, oldest = listed
-    assert newest["packs"] == {"niem": 1} and middle["packs"] == {"fibo": 1} and oldest["packs"] == {}
+    assert (
+        newest["packs"] == {"niem": 1} and middle["packs"] == {"fibo": 1} and oldest["packs"] == {}
+    )
     assert newest["made_live_by"] == "eng-1" and newest["made_live_at"] is not None
-    assert set(newest) == {"version", "state", "packs", "extensions", "made_live_by", "made_live_at", "reverted_from"}
+    assert set(newest) == {
+        "version",
+        "state",
+        "packs",
+        "extensions",
+        "made_live_by",
+        "made_live_at",
+        "reverted_from",
+    }
 
 
 def test_the_read_is_audited(world: SimpleNamespace) -> None:  # noqa: F811
