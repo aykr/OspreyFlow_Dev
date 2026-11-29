@@ -3,6 +3,18 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 11:20 UTC: WS4b's GitHub check, and one more round (the owner, in chat)
+
+- **The check** (draft PR 6 at `aa02a46e58`, closed and its branch deleted, never merged):
+  - 40 jobs passed, 1 skipped, 3 red; all 3 are green on main.
+  - **The sweep: 2,182 ms a frame against its 3 s limit** (main on Sigma 3: 1,823 ms). The speed question is answered; no server or Mac speed run.
+- **One more round before WS4b merges** (`slices/WS4b_ROUND4_TABLE.md`):
+  1. the `sigma` entry out of `apps/pages/VERSION_WINDOW.yaml`;
+  2. the licence pin in `tests/licence_check/drawing_libraries.test.mjs` updated to the one shared Sigma 4;
+  3. why `community-links.spec.ts` never sees `linkDrawn("e1")` on Sigma 4. A link between communities not drawn is a behaviour fault, and is fixed. A check that does not fit Sigma 4 is changed only with the reason shown, and never so that it proves less than on main.
+- **WS4b's two held diffs** (`WS4B_ADR152_DECISION9.diff`, `WS4B_WEBGL2.diff`) touch only `spec/06`, `spec/02` and `ADR_RESERVATIONS.md`. The owner applies them after WS4b merges, not before.
+- **The sol account** ran out at about 10:33 UTC and resets at about 12:00 UTC. The server's streams have moved to the default account.
+
 ## 29 November 2026, about 10:50 UTC: the stream units' owner items (the owner, in chat)
 
 1. **REP1, GR5a2's trends: (a).** A trend carries a marking set when it is saved, the case's highest by default, and the adapter filters on it (rule 3), with an access test (rule 4). The decision record comes to the owner as a diff, checked by the adviser. This is done in REP1's round, and the Conduit change covers the existing route, not only the page.
