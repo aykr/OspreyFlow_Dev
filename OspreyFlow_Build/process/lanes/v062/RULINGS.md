@@ -3,6 +3,25 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 07:35 UTC: a change of approach (the owner, in chat; standing until 0.7.0 is cut)
+
+**The rule:** every line or server failure is judged first by whether it shows a defect in what the client will run, or weakens security or the release's integrity. If it does not, the smallest workaround that keeps merging moving is used, noted for after the release, and the line carries on. **Unchanged:** the owner's standing rules; security findings are never accepted narrower; the release checks.
+
+Five changes, all inside the line as it is. Where the line cannot do one without a fix, the conductor names the smallest workaround and does not ask for a line fix.
+
+1. **Server-built work merges by stream, not by part.**
+   - A stacked chain (for example `away/F2` through `away/AD3o`, or `away/F1` through `away/IS2d`) is taken in as one unit: one row for the chain, its acceptance the union of its parts', one review, one proof. Its parts are counted singly in the plan and on the dashboard.
+   - Each of the six streams being caught up (cu-reports, cu-studio, cu-admin) is taken in when its last part has a "Catch-up, 29 November 2026" section.
+   - **The conductor's order** (by what each builds on): Reports (GR3), Studio (IS2), Alerts (RM1), Reports2 (GR4), Studio2 (IS5), Admin (AD3). Cases (GR1f1 to GR1f3) goes as a unit when its branch is level with main. The spine waits for WS4b, and Boards (GG4f1 to GG4f3) for GG4d.
+2. **Larger trains for everything else:** up to six parts a proof. A red train is split and retried, the parts not at fault first.
+   - **Workaround:** the line refuses more than three ("a train is 2 to 3 different parts"). So trains run back to back in threes, a chain unit counting as one part; a red train already splits and retries each part alone.
+3. **A server session's review counts for server-built work when that session did not build it.** The catch-up sessions did not build these parts, so their catch-up sections are that review.
+   - **Workaround:** the line has no record type for "reviewed elsewhere"; a tip merges only with a Mac verifier's pass, or the owner's accept line. So the lightest step is one Mac verifier seat per unit, with no builder round, unless the catch-up section lists an open finding of behaviour or security.
+4. **Before the owner decides whether the full gate before every merge stays,** the conductor counts the real defects the gate caught that the verifier missed, and the gate failures that were the machine's or the line's own. The best count from the records is in the owner's report, 07:40.
+5. **Parked until after the release:** hand-back 67, hand-back 71, the server's step 3, and the other line work. There is no gap for 67. The owner re-applies the GG2e1 parity line when GG2e1 is near merging; the conductor tells him when.
+
+Also, for the record: three catch-up and self-review sessions run on the server from about 06:30 UTC, on the 35 server-built parts with no rows. Each brings its parts level with origin/main, reruns their tests, reviews them against their briefs and adds a "Catch-up, 29 November 2026" section to each away report. A row is cut from a branch's tip after that section exists, and the conductor reads it first.
+
 ## 29 November 2026, about 05:50 UTC: the morning batch (the owner, in chat)
 
 1. **AD1c's secret: option (1).**
