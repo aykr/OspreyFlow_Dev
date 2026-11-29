@@ -489,6 +489,15 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     expect(paint).toContain("resolved:ch-azure");
     const tokens = read(CORE, "packages", "design", "tokens.css");
     for (const p of data.places) expect(tokens).toContain(`--${p.colour}:`);
+    // The module's source: no colour of its own, no style attribute, no markup as a string, and a CSSOM write only in its helper.
+    const source = read(PAGES_DIR, "modules", "map", "case-map.page.ts") + read(PAGES_DIR, "modules", "map", "caseMapLogic.ts");
+    expect(source).not.toMatch(/["'`]#[0-9a-fA-F]{3,8}["'`]|rgba?\(|hsla?\(/);
+    expect(source).not.toMatch(/setAttribute\(\s*["']style["']/);
+    expect(source).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|cssText/);
+    const page = read(PAGES_DIR, "modules", "map", "case-map.page.ts");
+    const helper = /function setMapHeight\([^)]*\)[^{]*\{([\s\S]*?)\n\}/.exec(page)?.[1] ?? "";
+    expect(helper).toContain(".style.");
+    expect(page.replace(helper, "").match(/\.style\./g)).toBeNull();
     // Named as the Matrix names a place: the shared default label, a nameless one as its type.
     expect(data.places.map((p) => p.name)).toContain("A Location with no name");
   });

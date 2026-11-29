@@ -110,7 +110,8 @@ test.describe("the case map with scripts", () => {
         page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ch-ochre").trim()),
       ]);
       expect(token).toMatch(/^#[0-9a-f]{6}$/i);
-      expect(painted).toBe(token);
+      // What MapLibre painted the first circle, evaluated for it, is the token's value.
+      expect(painted).toBe(token.toLowerCase());
     });
   });
 

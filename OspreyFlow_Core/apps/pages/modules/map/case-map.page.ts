@@ -57,6 +57,12 @@ function tokenValue(token: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(`--${token}`).trim();
 }
 
+/** A colour MapLibre evaluated (channels from 0 to 1), as `#rrggbb`. */
+function hexOf(colour: { r: number; g: number; b: number }): string {
+  const two = (channel: number): string => Math.round(channel * 255).toString(16).padStart(2, "0");
+  return "#" + two(colour.r) + two(colour.g) + two(colour.b);
+}
+
 type Preflight = { header: Uint8Array } | { failed: "not-built" | "failed" };
 
 async function preflight(source: string): Promise<Preflight> {
@@ -126,8 +132,10 @@ function wire(region: HTMLElement, container: HTMLElement, map: MapLibreMap, dat
       record();
       const drawn = map.queryRenderedFeatures({ layers: [CIRCLE_LAYER] });
       container.setAttribute("data-drawn-places", String(drawn.length));
-      const first = data.places[0];
-      if (first) container.setAttribute("data-place-colours", tokenValue(first.colour));
+      // The colour the first circle was painted, as MapLibre evaluated it for that feature: the paint itself, not the token read.
+      const painted = drawn[0]?.layer.paint as Record<string, unknown> | undefined;
+      const colour = painted?.["circle-color"] as { r: number; g: number; b: number } | undefined;
+      if (colour && typeof colour.r === "number") container.setAttribute("data-place-colours", hexOf(colour));
       say(status, shows(data, data.places.length), false);
     });
   });
