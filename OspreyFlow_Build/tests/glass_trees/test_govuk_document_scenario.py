@@ -565,7 +565,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the row without its scenario", _row(ROW, scenario="A6, B6"), function_problems, "scenario"),
     ("the row without its journeys", _row(ROW, scenario=", ".join(EXPECTED_IDS)), function_problems, "scenario"),
     ("the row routed while incomplete", _row(ROW, route=PATH), function_problems, "stays empty"),
-    ("a second row given a route", _row("reports-dashboards", route="/reports/dashboards"), function_problems, "not just /help"),
+    ("a second row given a route", _row("reports-dashboards", route="/dashboards"), function_problems, "not just /help"),
     ("the row's where moved", _row(ROW, where="apps/workspace/src/reader/"), function_problems, "has moved"),
     ("the reader's path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the reader's path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
