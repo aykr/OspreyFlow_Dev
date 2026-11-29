@@ -242,7 +242,7 @@ def test_the_walks_connect_by_keyboard_with_scripts_and_without() -> None:
     """Rule 13: Connect's every control by keyboard, with scripts and without, and nothing is clicked."""
     keyboard = read(PAGE_TESTS["govuk/keyboard/studio-connect.spec.ts"])
     off = read(PAGE_TESTS["govuk/scripts-off/studio-connect.spec.ts"])
-    steps = ("createsADraftByKeyboard", "addsAUnitAndSavesByKeyboard")
+    steps = ("createsADraftByKeyboard", "addsAUnitAndSavesByKeyboard", "uploadsAFileByKeyboard")
     for text in (keyboard, off):
         assert "withStudio(" in text
         for step in steps:

@@ -14,14 +14,19 @@
  *  - another unit's draft, an unknown one or a case not theirs answering differently, or naming anything                                 -> CN8
  *  - a composite told as "not available"                                                                                                  -> CN9
  *  - a save sent without its anti-forgery token                                                                                           -> CN10
+ *  - an upload read by a reader of the page's own, or not chosen as the source                                                            -> CN11
+ *  - an upload's refusal not its route's own sentence, or something kept                                                                  -> CN12
  */
+import { readFileSync } from "node:fs";
+
+import request from "supertest";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { EMPTY_FORM, describeFileSize, draftToForm, formToInput, sourceDeclarationProblem } from "../../server/views/connectWords.js";
 import type { ConnectForm } from "../../server/views/connectWords.js";
 import { ALL_RIGHTS, CASE_ID, caseRow, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
-import { NOT_OFFERED_WORDS, draft, seedConnect } from "./connectConduit.js";
+import { NOT_OFFERED_WORDS, UPLOAD_REFUSALS, connectWorldOf, draft, seedConnect } from "./connectConduit.js";
 
 /** React's own Connect screen's plain functions, loaded when the test runs and named by a variable. */
 interface ReactConnect {
@@ -77,6 +82,22 @@ const FORM = {
 };
 const post = (w: World, fields: Record<string, string>, csrf?: string | false) => w.post("/studio/connect", { case: CASE_ID, ...fields }, csrf);
 const postPairs = (w: World, pairs: [string, string][]) => w.postPairs("/studio/connect", [["case", CASE_ID], ...pairs]);
+const BOUNDARY = "----synthetic-boundary-cn11";
+type Part = { name: string; value: string } | { name: string; filename: string; data: Buffer };
+/** A `multipart/form-data` body, its parts in the order given (a browser sends them in the form's order). */
+function formBody(parts: readonly Part[]): Buffer {
+  const chunks: Buffer[] = [];
+  for (const part of parts) {
+    chunks.push(Buffer.from(`--${BOUNDARY}\r\n`));
+    if ("filename" in part) {
+      chunks.push(Buffer.from(`Content-Disposition: form-data; name="${part.name}"; filename="${part.filename}"\r\nContent-Type: text/csv\r\n\r\n`), part.data, Buffer.from("\r\n"));
+    } else chunks.push(Buffer.from(`Content-Disposition: form-data; name="${part.name}"\r\n\r\n${part.value}\r\n`));
+  }
+  chunks.push(Buffer.from(`--${BOUNDARY}--\r\n`));
+  return Buffer.concat(chunks);
+}
+const upload = (w: World, parts: readonly Part[]) =>
+  request(w.app).post(PAGE).set("Cookie", w.signed.cookie).set("Content-Type", `multipart/form-data; boundary=${BOUNDARY}`).send(formBody(parts));
 
 describe("Connect on the GOV.UK tree (Scenario CN)", () => {
   it("CN1: a new draft from a file on the server is one POST of exactly React's ConnectDraftInput, a 303 to its page and a banner", async () => {
@@ -227,6 +248,48 @@ describe("Connect on the GOV.UK tree (Scenario CN)", () => {
     expect(res.status).toBe(409);
     expect(summaryOf(res.text)).toContain("which is read-only for now");
     expect(placeOf(res.text)).not.toContain("<form");
+  });
+
+  it("CN11: a file from the person's computer is streamed through the shared translation to the route, then chosen as the source", async () => {
+    // One translation: the page calls `translateFormUpload` and reads no multipart body of its own (GG3e's DR36, for this page).
+    const source = readFileSync(new URL("../../server/connectUpload.ts", import.meta.url), "utf8");
+    expect(source).toMatch(/translateFormUpload\(/);
+    expect(source).not.toMatch(/readMultipart\(|readUploadForm\(|const UPLOAD_ROUTES\b/);
+    const w = await make();
+    const form = placeOf((await w.get(PAGE)).text);
+    expect(form).toContain(`<form method="post" action="/studio/connect?case=${CASE_ID}" enctype="multipart/form-data" novalidate>\n<input type="hidden" name="_csrf"`);
+    const data = Buffer.from("caller,called_at\n07700 900123,2026-01-04T10:00:00Z\n".repeat(20));
+    const res = await upload(w, [{ name: "_csrf", value: w.signed.csrf }, { name: "file", filename: "calls_upload.csv", data }]);
+    expect(res.status).toBe(303);
+    expect(res.headers["location"]).toBe(PAGE);
+    // The route received the file's bytes, exactly: the form's envelope taken off, nothing held back or added.
+    expect(connectWorldOf(w.me).received).toEqual([data.toString("utf8")]);
+    const call = w.conduit.calls.find((c) => c.method === "POST" && c.path.endsWith("/ingest/source-files"));
+    expect(call?.path).toBe(`/v1/investigations/${CASE_ID}/ingest/source-files`);
+    const page = await w.get(PAGE);
+    expect(bannerOf(page.text)).toBe("Uploaded calls_upload.csv: it is chosen below as where the data is. Save to keep it.");
+    expect(page.text).toMatch(/name="source_file" type="radio" value="ingest\/uploaded\/calls_upload.csv" checked/);
+    // The token not first: refused before a byte of the file is read, and nothing sent.
+    const late = await upload(w, [{ name: "file", filename: "late.csv", data }, { name: "_csrf", value: w.signed.csrf }]);
+    expect(late.status).toBe(403);
+    expect(connectWorldOf(w.me).received).toHaveLength(1);
+  });
+
+  it("CN12: an upload the route refuses is its own sentence on the form, and nothing is kept", async () => {
+    const w = await make();
+    connectWorldOf(w.me).cap = 64;
+    const big = await upload(w, [{ name: "_csrf", value: w.signed.csrf }, { name: "file", filename: "big.csv", data: Buffer.alloc(200, 0x61) }]);
+    expect(big.status).toBe(413);
+    expect(summaryOf(big.text)).toBe(UPLOAD_REFUSALS.tooLarge);
+    const badName = await upload(w, [{ name: "_csrf", value: w.signed.csrf }, { name: "file", filename: ".hidden.csv", data: Buffer.from("a") }]);
+    expect([badName.status, summaryOf(badName.text)]).toEqual([400, UPLOAD_REFUSALS.badName]);
+    expect(connectWorldOf(w.me).files.map((f) => f.source_location)).toEqual(FILES.map((f) => f.source_location));
+    // Without the right to add files the upload is refused by the route and said; the control is a disabled button with its reason.
+    const noRight = await make({ rights: ALL_RIGHTS.filter((r) => r !== "add_ingest_files") });
+    expect(placeOf((await noRight.get(PAGE)).text)).toMatch(/<button type="submit" class="govuk-button" disabled aria-describedby="why-connect-upload">Upload the file<\/button>/);
+    const forged = await upload(noRight, [{ name: "_csrf", value: noRight.signed.csrf }, { name: "file", filename: "f.csv", data: Buffer.from("a") }]);
+    expect(forged.status).toBe(403);
+    expect(textOf(placeOf(forged.text))).toBe("Uploading the file is not available to you: it needs rights you do not hold, or the dataset is not one of yours.");
   });
 
   it("CN10: a save without its anti-forgery token is refused, and nothing is sent", async () => {

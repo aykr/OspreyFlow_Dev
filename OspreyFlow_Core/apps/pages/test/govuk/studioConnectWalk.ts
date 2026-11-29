@@ -86,3 +86,19 @@ export async function addsAUnitAndSavesByKeyboard(page: Page, base: string, cond
   const sent = conduit.calls.filter((c) => c.method === "PATCH").map((c) => (JSON.parse(c.body) as { handling: { units?: string[] } }).handling.units);
   expect(sent).toEqual([["unit-42", "unit-43"]]);
 }
+
+/**
+ * "Choose file…" by keyboard (round 2): Tab to the file control, the file given to it as a person's own picker would, Tab to Upload
+ * the file and press Enter; the file is uploaded and chosen as where the data is. The system's own picker cannot be driven by a test,
+ * so the file is set on the focused control; everything else is a key.
+ */
+export async function uploadsAFileByKeyboard(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  seed(conduit);
+  await openStudio(page, base, PATH);
+  await tabTo(page, "input: Choose file… From your computer");
+  await page.locator(":focus").setInputFiles({ name: "calls_upload.csv", mimeType: "text/csv", buffer: Buffer.from("caller,called_at\n07700 900123,2026-01-04T10:00:00Z\n") });
+  await press(page, "button: Upload the file");
+  await expect(banner(page)).toHaveText("Uploaded calls_upload.csv: it is chosen below as where the data is. Save to keep it.");
+  await expect(page.locator('input[name="source_file"][value="ingest/uploaded/calls_upload.csv"]')).toBeChecked();
+  expect(conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/ingest/source-files"))).toHaveLength(1);
+}

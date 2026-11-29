@@ -376,7 +376,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     )
       return;
     // Connect: the connectors, the case's files on the server, and a pipeline draft's own settings, in the real routes' order (IS5f1).
-    if (answerConnect(res, { method, path, body, person, has, visibleCase: (id) => visibleCase(id) !== undefined && !(person.casesDenied ?? []).includes(id), compositeWords: COMPOSITE_WORDS })) return;
+    if (answerConnect(res, { method, path, body, query: target.searchParams, person, has, visibleCase: (id) => visibleCase(id) !== undefined && !(person.casesDenied ?? []).includes(id), compositeWords: COMPOSITE_WORDS })) return;
     // Managing the screening lists, and a dataset's own list rows, in the real routes' order (IS5c2).
     if (answerManage(res, { method, path, body, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
     // The screening lists and a dataset's subscriptions to them, in the real routes' order (IS5c1).

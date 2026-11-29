@@ -5,6 +5,7 @@
  *   GET  /studio/connect?case=<case>                       a new pipeline draft's Connect form
  *   GET  /studio/connect?case=<case>&pipeline=<id>         that draft's own settings, as stored
  *   POST /studio/connect                                   `op` save (`POST` a draft, or `PATCH` it), or add-unit (redrawn, nothing sent)
+ *   POST /studio/connect?case=…[&pipeline=…]  multipart    a file from the person's computer (round 2, `connectUpload.ts`)
  *
  * In the Studio's frame, with Pipelines as the open place. React's `ConnectScreen` as one GOV.UK form, in React's order and words: the
  * label; the connector as radios (one not yet available is a disabled radio, with React's words); where the data is (a file already on
@@ -41,6 +42,9 @@ import {
 } from "./views/connectWords.js";
 import type { ConnectForm } from "./views/connectWords.js";
 import { refusalWords, whyNot } from "./views/studioWords.js";
+import { formKind } from "./csrf.js";
+import { uploadPost } from "./connectUpload.js";
+import { NOT_FOUND } from "./views/notFoundWords.js";
 
 declare module "express-session" {
   interface SessionData {
@@ -74,6 +78,8 @@ interface View {
   notReady: boolean;
   whySave: string | null;
   whyFile: string | null;
+  /** Where the upload's own form posts: this page, for this case and draft. */
+  uploadAction: string;
 }
 
 const plainId = (value: string | undefined): string | null =>
@@ -120,6 +126,7 @@ function bare(kind: View["kind"], problem: string[] | null): View {
     notReady: false,
     whySave: null,
     whyFile: null,
+    uploadAction: "",
   };
 }
 
@@ -182,7 +189,12 @@ async function show(
   const codes = typeof scheme.handling_codes === "object" && scheme.handling_codes !== null ? Object.entries(scheme.handling_codes as Record<string, { label?: unknown }>) : [];
   const me = meReply?.status === 200 ? (meReply.json as { clearance?: unknown } | undefined) : undefined;
   const clearance = typeof me?.clearance === "string" ? me.clearance : null;
-  const form = over.form ?? (draft === null ? EMPTY_FORM : draftToForm(draft));
+  // A file just uploaded is chosen as the source, once (round 2); a form as posted keeps its own choice.
+  const chosen = req.session.connectChosen;
+  if (chosen !== undefined) delete req.session.connectChosen;
+  const picked = chosen !== undefined && chosen.caseId === caseId && over.form === undefined ? chosen : undefined;
+  const stored = over.form ?? (draft === null ? EMPTY_FORM : draftToForm(draft));
+  const form = picked === undefined ? stored : { ...stored, sourceLocation: picked.location };
   // The case's files on the server: refused is said where they would be (the right to add ingest files, or the role), never as none.
   let files: View["files"] = null;
   let filesNote: string | null = null;
@@ -217,7 +229,8 @@ async function show(
     frame,
     {
       ...bare("form", over.problem ?? null),
-      banner: held !== undefined && held.caseId === caseId && held.recipeId === recipeId ? held.words : null,
+      banner: picked !== undefined ? CONNECT_WORDS.uploaded_(picked.name) : held !== undefined && held.caseId === caseId && held.recipeId === recipeId ? held.words : null,
+      uploadAction: recipeId === null ? pageHref(caseId) : pageHref(caseId, recipeId),
       pipelineId: recipeId,
       form,
       sourceKind,
@@ -266,6 +279,29 @@ async function connectGet(req: Request, res: Response): Promise<void> {
     return;
   }
   await show(req, res, frame, recipeId);
+}
+
+/** A file from the person's computer (round 2): streamed through the shared form translation, its answer said here. */
+async function connectUpload(req: Request, res: Response): Promise<void> {
+  const caseId = one(req.query["case"]);
+  const asked = one(req.query["pipeline"]);
+  const recipeId = asked === undefined ? null : plainId(asked);
+  if (caseId === undefined || plainId(caseId) === null || (asked !== undefined && recipeId === null)) {
+    res.status(404).render("error", { ...NOT_FOUND });
+    req.resume();
+    return;
+  }
+  // The upload first: nothing of the page is read before the form's token is checked as its first part.
+  const outcome = await uploadPost(req, res, caseId, recipeId === null ? pageHref(caseId) : pageHref(caseId, recipeId));
+  if (outcome.kind === "done") return;
+  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", caseId });
+  if (frame === "sent") return;
+  if (outcome.kind === "refused" || frame.caseId === null || frame.conduit === undefined) {
+    const status = outcome.kind === "refused" ? outcome.status : 404;
+    render(req, res, frame, bare("refused", [refusalWords(status, undefined, CONNECT_WORDS.uploadWhat)]), status);
+    return;
+  }
+  await show(req, res, frame, recipeId, { problem: [outcome.words], status: outcome.status });
 }
 
 async function connectPost(req: Request, res: Response): Promise<void> {
@@ -357,8 +393,11 @@ export const studioConnect: PageModule = {
   // The GOV.UK tree's alone (slice IS5f1; the Default twin is owed for 0.7.5).
   trees: ["govuk"],
   // No place of its own: Connect is a step of Pipelines, which opens with it marked (`loadFrame`'s `place`).
+  // The upload's form is read by the shared form translation, which checks its token as the first part (`csrf.ts`, round 2).
+  upload: true,
   handler: async (req, res) => {
-    if (req.method === "POST") await connectPost(req, res);
+    if (req.method === "POST" && formKind(req.headers["content-type"]) === "multipart") await connectUpload(req, res);
+    else if (req.method === "POST") await connectPost(req, res);
     else await connectGet(req, res);
   },
 };

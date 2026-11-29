@@ -6,6 +6,9 @@
  *   POST  /v1/investigations/{c}/ingest/recipes                   `create_studio_recipe_draft`
  *   GET   /v1/investigations/{c}/ingest/recipes/{r}               `get_studio_recipe_draft`
  *   PATCH /v1/investigations/{c}/ingest/recipes/{r}               `update_studio_recipe_draft`
+ *   POST  /v1/investigations/{c}/ingest/source-files?name=        `upload_ingest_source_file` (round 2): the right, the case's gate and
+ *         the composite, the role, then the file: a cap (413), a name refused (400), an empty file (400), a name already there (409),
+ *         each a `detail` sentence with no `error` code (`_UPLOAD_REFUSAL_STATUS`); kept, it is offered in the listing as uploaded
  *
  * It refuses as the real routes do, in their order (rule 15), which FastAPI fixes:
  *
@@ -42,6 +45,10 @@ export interface ConnectWorld {
   files: { name: string; source_location: string; size_bytes: number; uploaded?: boolean }[];
   /** Drafts by id, each with its owning unit; another unit's is refused as none. */
   drafts: Record<string, Record<string, unknown>>;
+  /** The upload's cap in bytes (`max_upload_bytes()`); 512 MiB when not given. */
+  cap?: number;
+  /** Each upload's bytes as the route received them. */
+  received?: string[];
 }
 const WORLDS = new WeakMap<Person, ConnectWorld>();
 export function seedConnect(person: Person, world: ConnectWorld): void {
@@ -98,7 +105,17 @@ export interface ConnectAsked {
   has: (...rights: string[]) => boolean;
   visibleCase: (id: string) => boolean;
   compositeWords: string;
+  /** The call's query (the upload's `name`). */
+  query?: URLSearchParams;
 }
+
+/** `save_upload`'s refusals, in its words (`services/api/ingest_sources.py`). */
+export const UPLOAD_REFUSALS = {
+  tooLarge: "That file is larger than the upload limit.",
+  badName: "That file name cannot be used: give the file a plain name, with no folder in it.",
+  empty: "That file is empty, so there is nothing to read.",
+  exists: "A file of that name is already in the ingest folder; rename yours, or choose that one.",
+};
 
 /** Answers the five routes in their order; false for any other path or method. */
 export function answerConnect(res: ServerResponse, asked: ConnectAsked): boolean {
@@ -106,6 +123,23 @@ export function answerConnect(res: ServerResponse, asked: ConnectAsked): boolean
   const world = connectWorldOf(person);
   if (path === "/v1/ingest/connectors" && method === "GET") return json(res, 200, CATALOGUE);
   let found = /^\/v1\/investigations\/([^/]+)\/ingest\/source-files$/.exec(path);
+  if (found && method === "POST") {
+    if (!asked.has("add_ingest_files")) return json(res, 403, rightRequired("add_ingest_files"));
+    if (!asked.visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
+    if (person.datasetKind === "composite") return json(res, 409, { error: "composite_read_only", detail: asked.compositeWords });
+    if (!asked.has("edit_pipelines")) return json(res, 403, { detail: ROLE_WORDS });
+    const name = asked.query?.get("name") ?? null;
+    if (name === null) return pydantic(res, ["query", "name"], "Field required", "missing");
+    if (Buffer.byteLength(asked.body) > (world.cap ?? 512 * 1024 * 1024)) return json(res, 413, { detail: UPLOAD_REFUSALS.tooLarge });
+    if (name === "" || name.includes("/") || name.includes("\\") || name.startsWith(".")) return json(res, 400, { detail: UPLOAD_REFUSALS.badName });
+    if (asked.body.length === 0) return json(res, 400, { detail: UPLOAD_REFUSALS.empty });
+    const location = `ingest/uploaded/${name}`;
+    if (world.files.some((f) => f.source_location === location)) return json(res, 409, { detail: UPLOAD_REFUSALS.exists });
+    const kept = { name, source_location: location, size_bytes: Buffer.byteLength(asked.body), uploaded: true };
+    world.files.push(kept);
+    world.received = [...(world.received ?? []), asked.body];
+    return json(res, 201, { ...kept, modified_at: 1_764_000_000, dataset_id: null });
+  }
   if (found && method === "GET") {
     if (!asked.has("add_ingest_files")) return json(res, 403, rightRequired("add_ingest_files"));
     if (!asked.visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });

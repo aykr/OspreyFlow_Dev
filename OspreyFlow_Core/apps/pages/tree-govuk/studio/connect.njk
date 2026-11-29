@@ -23,6 +23,13 @@
 {% endif %}
 <h2 class="govuk-heading-l">{{ cw.heading }}{% if cv.pipelineId %} <span class="govuk-caption-m">{{ cv.form.label }}</span>{% endif %}</h2>
 <p class="govuk-body">{{ cw.intro }}</p>
+<form method="post" action="{{ cv.uploadAction }}" enctype="multipart/form-data" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<div class="govuk-form-group"><label class="govuk-label govuk-label--s" for="connect-file-upload">{{ cw.chooseFile }} {{ cw.fromComputer }}</label>
+<div id="connect-file-upload-hint" class="govuk-hint">{{ cw.fromComputerHint }}</div>
+<input class="govuk-file-upload" id="connect-file-upload" name="file" type="file" aria-describedby="connect-file-upload-hint"{% if cv.whyFile %} disabled{% endif %}></div>
+{{ gated(cw.uploadButton, cv.whyFile, "connect-upload") }}
+</form>
 <form method="post" action="/studio/connect" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="case" value="{{ f.caseId }}">
