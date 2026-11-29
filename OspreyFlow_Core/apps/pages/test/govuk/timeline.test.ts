@@ -117,6 +117,8 @@ const LEVELS: Reader["levels"] = { [CASE]: "viewer", "c-ferry": "editor", "c-pie
 interface World {
   app: Express;
   conduit: TimelineConduit;
+  /** The fixture's options, read at each request: a test may change a canned answer between reads of one world. */
+  fixture: TimelineConduitOptions;
   reader: Reader;
   cookie: string;
   csrf: string;
@@ -134,7 +136,8 @@ async function world(options: WorldOptions = {}): Promise<World> {
   const token = bearer();
   const reader: Reader = { token, unit: UNIT, rights: options.rights ?? ["investigate"], levels: options.levels ?? LEVELS, clearance: CLEARANCE };
   const { events, rights: _r, levels: _l, tree: _t, conduitUrl: _c, ...answers } = options;
-  const conduit = await timelineConduit({ readers: [reader], cases: options.cases ?? CASES_OF(events ?? FORTY), ...answers });
+  const fixture: TimelineConduitOptions = { readers: [reader], cases: options.cases ?? CASES_OF(events ?? FORTY), ...answers };
+  const conduit = await timelineConduit(fixture);
   conduits.push(conduit);
   const app = createApp({
     store: new MemorySessionStore({ clock: testClock() }),
@@ -149,7 +152,7 @@ async function world(options: WorldOptions = {}): Promise<World> {
   const cookie = cookieFrom(res);
   const home = await request(app).get("/").set("Cookie", cookie);
   conduit.calls.splice(0);
-  return { app, conduit, reader, cookie, csrf: csrfFromPage(home.text) };
+  return { app, conduit, fixture, reader, cookie, csrf: csrfFromPage(home.text) };
 }
 
 const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
@@ -436,7 +439,12 @@ const CHANGES: Record<string, (body: Record<string, unknown>) => void> = {
 };
 
 /** Which page a field is seen on: the grid for a weekday or an hour, the holders' sentence for theirs, the count over time otherwise. */
-async function pagesFor(field: string, change?: (body: Record<string, unknown>) => void): Promise<string> {
+interface CensusWorlds {
+  counts: World;
+  holders: World;
+}
+
+async function pagesFor(worlds: CensusWorlds, field: string, change?: (body: Record<string, unknown>) => void): Promise<string> {
   const [model] = field.split(".");
   const real = (body: Record<string, unknown>): Record<string, unknown> => {
     const copy = JSON.parse(JSON.stringify(body)) as Record<string, unknown>;
@@ -445,17 +453,18 @@ async function pagesFor(field: string, change?: (body: Record<string, unknown>) 
   };
   if (model === "CaseEvents" || model === "CaseEventHolder") {
     const body = { has_events: false, held_by: [{ investigation_id: "c-ferry", name: "Ferry crossings" }, { investigation_id: "c-pier", name: null }] };
-    const w = await world({ events: [], holders_answer: { status: 200, body: real(body) } });
-    return (await getAs(w, pageOf(CASE))).text;
+    worlds.holders.fixture.holders_answer = { status: 200, body: real(body) };
+    return (await getAs(worlds.holders, pageOf(CASE))).text;
   }
   const week = field === "HistogramBucket.weekday" || field === "HistogramBucket.hour";
   const body = histogramOf(FORTY.filter((e) => (e.marking ?? 0) <= CLEARANCE), week ? { bucketing: "weekday_hour" } : { bucketing: "fixed_interval", interval_seconds: DAY });
-  const w = await world({ histogram_answer: () => ({ status: 200, body: real(body) }) });
-  return (await getAs(w, pageOf(CASE, week ? "week" : undefined))).text;
+  worlds.counts.fixture.histogram_answer = () => ({ status: 200, body: real(body) });
+  return (await getAs(worlds.counts, pageOf(CASE, week ? "week" : undefined))).text;
 }
 
 async function censusProblems(census: Census): Promise<string[]> {
   const found: string[] = [];
+  const worlds: CensusWorlds = { counts: await world(), holders: await world({ events: [] }) };
   for (const [model, { drawn, left }] of Object.entries(census)) {
     for (const field of [...drawn, ...left]) {
       const name = `${model}.${field}`;
@@ -465,7 +474,7 @@ async function censusProblems(census: Census): Promise<string[]> {
         continue;
       }
       // The main landmark: what the page draws from the answer (the layout around it carries each session's own token).
-      const same = mainOf(await pagesFor(name)) === mainOf(await pagesFor(name, change));
+      const same = mainOf(await pagesFor(worlds, name)) === mainOf(await pagesFor(worlds, name, change));
       if (drawn.includes(field) && same) found.push(`${name} is drawn but changes nothing`);
       if (left.includes(field) && !same) found.push(`${name} is left out but changes the page`);
     }
@@ -684,8 +693,12 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     bodies.push(["a weekday of 7", "week", wrong((b) => void ((b["buckets"] as Record<string, unknown>[])[0]!["weekday"] = 7), week), "histogram"]);
     bodies.push(["a cell twice", "week", wrong((b) => void (b["buckets"] as unknown[]).push((b["buckets"] as unknown[])[0]), week), "histogram"]);
     bodies.push(["held_by not a list", undefined, { has_events: false, held_by: "c-ferry" }, "holders"]);
+    const counts = await world();
+    const holding = await world({ events: [] });
     for (const [label, view, body, route] of bodies) {
-      const w = route === "holders" ? await world({ events: [], holders_answer: { status: 200, body } }) : await world({ histogram_answer: () => ({ status: 200, body }) });
+      const w = route === "holders" ? holding : counts;
+      if (route === "holders") w.fixture.holders_answer = { status: 200, body };
+      else w.fixture.histogram_answer = () => ({ status: 200, body });
       const res = await getAs(w, pageOf(CASE, view));
       expect(res.status, label).toBe(502);
       expect(failedProblems(res.text), label).toEqual([]);

@@ -6,7 +6,7 @@
 // Moved here from the workspace whole (slice GG3c, I11), and given its parts beside it: the fixed
 // words and each case named with the words that follow it, so a page can draw each name as a link to
 // its case. The sentence is those parts joined; `eventsElsewhere.test.ts` holds its words unchanged.
-import type { CaseEvents } from "../../../../packages/schemas/generated";
+import type { CaseEvents } from "../../../schemas/generated";
 
 export interface EventsElsewhereParts {
   /** The words before the first case named. */

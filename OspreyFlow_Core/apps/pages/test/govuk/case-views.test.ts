@@ -415,12 +415,14 @@ const boardsProblems = (html: string, caseId: string): string[] => {
 const STOPS = [
   "#main",
   "Sign out",
-  // The page's contents (slice GR1e, the saved views among them) and the drawing boards link with the case's facts (slice GG4a).
+  // The page's contents (slice GR1e, the saved views among them), and the drawing boards and timeline links with the case's facts
+  // (slices GG4a and GG3c).
   "#about",
   "#brief",
   "#history",
   "#saved-views",
   boardsHrefOf("c-harbour"),
+  "/cases/timeline?case=c-harbour",
   viewHrefOf("c-harbour", "v-night"),
   "Share with the case: Night berths",
   askingOf("c-harbour", "v-night"),
@@ -924,6 +926,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "#history",
       "#saved-views",
       boardsHrefOf("c-harbour"),
+      "/cases/timeline?case=c-harbour",
       viewHrefOf("c-harbour", "v-night"),
       "Share with the case: Night berths",
       askingOf("c-harbour", "v-night"),
