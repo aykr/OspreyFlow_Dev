@@ -160,7 +160,7 @@ describe("Admin › System (the govuk tree)", () => {
     expect(textOf(mainOf(refused.text))).not.toContain(ADMIN_SYSTEM_WORDS.notDone);
   });
 
-  it("SY7:the write by a person without the right is the 404 page", async () => {
+  it("SY7: the write by a person without the right is the 404 page", async () => {
     const w = await world({ rights: ["operate_schedules"] });
     expect(notFoundProblems(await post(w, { action: "owners", owners_may_be: "people_only" }), await getAs(w, NOWHERE))).toEqual([]);
   });

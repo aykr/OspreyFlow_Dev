@@ -762,7 +762,7 @@ reasoning, are recorded as out of scope for v1, not deleted from here.
 | SY6 | A value that is not one of the three, posted by hand, is refused on the page and nothing is sent. | `packages/schemas/dataset_model.py` "owners_may_be: DatasetOwnersMayBe" | `admin-system.test.ts` | GOV.UK |
 | SY7 | The write by a person without the right is the 404 page. | `services/api/app.py` "right_required" | `admin-system.test.ts` | GOV.UK |
 | SY8 | A post with no anti-forgery token sends nothing. | `apps/pages/server/csrf.ts` "This request could not be checked, so it was not carried out." | `admin-system.test.ts` | GOV.UK |
-| SY9 | By keyboard and with scripts off, *Ask again* and the setting's form work; the rights and statuses are read once a render, the status first. | `apps/workspace/src/admin/sections/System.tsx` "Ask again" | `admin-system.test.ts`, `keyboard/admin-system.spec.ts` | GOV.UK |
+| SY9 | By keyboard and with scripts off, *Ask again* and the setting's form work; the rights and statuses are read once a render, the status first. | `apps/workspace/src/admin/sections/System.tsx` "Ask again" | `admin-system.test.ts`, `keyboard/admin-system.spec.ts`, `scripts-off/admin-system.spec.ts` | GOV.UK |
 
 **What each is read from.** A row's words are in the file it names.
 
