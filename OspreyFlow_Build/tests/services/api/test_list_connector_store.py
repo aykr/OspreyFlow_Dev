@@ -85,6 +85,24 @@ async def test_the_postgres_store_refuses_what_the_twin_refuses(
     await _refusals(InMemoryListStore() if which == "twin" else postgres)
 
 
+@pytest.mark.parametrize("which", ["twin", "postgres"])
+async def test_a_dataset_s_own_lists_are_kept_with_it_and_one_name_once(
+    which: str, postgres: PostgresListStore
+) -> None:
+    """IS2c2 (ADR-152 X6): a list created without a Make live is kept with its dataset, one name
+    once in a dataset (case aside), and never another dataset's; the twin refuses what the store's
+    unique index refuses (rule 15)."""
+    store_ = InMemoryListStore() if which == "twin" else postgres
+    dataset = f"ds-own-{which}-{AT.timestamp()}"
+    made = await store_.create_own(dataset, "Depots", "depot_code", "eng-1")
+    with pytest.raises(ListConnectorRefused, match="already has a list named"):
+        await store_.create_own(dataset, "depots", "code", "eng-1")
+    other = await store_.create_own(f"{dataset}-b", "Depots", "depot_code", "eng-1")
+    assert [r.id for r in await store_.own(dataset)] == [made.id]
+    assert [r.id for r in await store_.own(f"{dataset}-b")] == [other.id]
+    assert (made.name, made.key_column, made.created_by) == ("Depots", "depot_code", "eng-1")
+
+
 async def test_imports_and_failures_are_read_back(postgres: PostgresListStore) -> None:
     made = await postgres.add(_body("Store test imports"), "admin-1")
     failed = ListImport(list_id=made.id, outcome="refused", words="not synthetic (rule 9)")

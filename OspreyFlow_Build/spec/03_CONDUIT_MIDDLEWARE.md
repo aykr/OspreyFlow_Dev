@@ -706,7 +706,9 @@ GET    /v1/datasets/{dataset_id}/screening-subscriptions   the deployment's scre
 PUT    /v1/datasets/{dataset_id}/screening-subscriptions/{list_id}     subscribe by the list's id (404 for an id no list has); audited
 DELETE /v1/datasets/{dataset_id}/screening-subscriptions/{list_id}     unsubscribe; audited
 GET    /v1/datasets/{dataset_id}/reference-lists/offered   the lists its rules and Lookups are offered: its own and its subscriptions, exactly as the save gate reads them (edit_pipelines)
-POST   /v1/datasets/{dataset_id}/reference-lists/{list_id}/import      its own list's rows from one of its files, a new version only when they change (add_ingest_files)
+GET    /v1/datasets/{dataset_id}/reference-lists      its own lists, named by its live model or created without a Make live, each with its key column and its highest version kept, none before its first rows; audited (edit_target_model; IS2c2)
+POST   /v1/datasets/{dataset_id}/reference-lists      a list of its own created without a Make live: its name and key column, no new model version; a name it already has refused in words; 409 for a composite; audited (edit_target_model; ADR-152 X6, IS2c2)
+POST   /v1/datasets/{dataset_id}/reference-lists/{list_id}/import      its own list's rows from one of its files, a new version only when they change (add_ingest_files): a list created without a Make live is one of its own, its first import taking the record's name and key column
 GET    /v1/studio/screening-lists                          the deployment-wide screening lists (load_screening_lists)
 POST   /v1/studio/screening-lists                          a list named with its template and its file in the ingest folder; audited
 POST   /v1/studio/screening-lists/{list_id}/refresh        Refresh now: a new version only when the rows change; every attempt recorded in words

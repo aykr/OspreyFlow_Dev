@@ -149,6 +149,41 @@ class DatasetOwnListImportInput(BaseModel):
     key_column: str | None = Field(default=None, min_length=1, max_length=120)
 
 
+class DatasetOwnListInput(BaseModel):
+    """`POST /v1/datasets/{dataset_id}/reference-lists` (IS2c2; ADR-152 decision 11 row X6): a
+    reference list of the dataset's own, created without a *Make live*: its name and the column
+    that identifies a row. Its rows come later, from one of the dataset's own files."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=120)
+    key_column: str = Field(min_length=1, max_length=120)
+
+
+class DatasetOwnList(BaseModel):
+    """A reference list a dataset created without a *Make live* (IS2c2; X6), kept with the
+    dataset: one of its own lists from then on, for its imports and its Lookups as much as a list
+    its live domain model names."""
+
+    id: str
+    dataset_id: str
+    name: str
+    key_column: str
+    created_by: str
+    created_at: datetime
+
+
+class DatasetOwnListView(BaseModel):
+    """`GET /v1/datasets/{dataset_id}/reference-lists` (IS2c2): one of the dataset's own lists,
+    created without a Make live or named by its live domain model, with the highest version of
+    its rows kept, `None` before its first rows."""
+
+    id: str
+    name: str
+    key_column: str | None = None
+    version: int | None = None
+
+
 class OfferedList(BaseModel):
     """A list a dataset's rule or Lookup may read: its own, or a deployment-wide one it subscribes
     to. Never another dataset's."""
@@ -196,6 +231,9 @@ ALL_MODELS: list[type[BaseModel]] = [
     DeploymentList,
     ListImport,
     DatasetOwnListImportInput,
+    DatasetOwnListInput,
+    DatasetOwnList,
+    DatasetOwnListView,
     OfferedList,
     SubscribableList,
     DatasetSubscriptions,

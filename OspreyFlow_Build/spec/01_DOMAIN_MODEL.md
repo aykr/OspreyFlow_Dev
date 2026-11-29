@@ -701,7 +701,9 @@ and only the Conduit's own background work reads so; an empty list sees nothing.
   `kind` (`reference` or `screening`), `key_column`, `version` and `schedule`, an ADR-133
   Amendment 3 `ListSchedule`, which it absorbs. A `screening` list is imported once for the
   deployment and subscribed to per dataset (ADR-140 Amendment 9 decision 3). A licensed list's rows
-  never travel in a release.
+  never travel in a release. A dataset's own `reference` list is named by its live domain model or created
+  without a *Make live* (`DatasetOwnList`: its id, dataset, name and key column, kept with the
+  dataset; ADR-152 X6, IS2c2); either way it is one of the dataset's own lists.
 - **What the model's routes answer** (`/v1/datasets/{dataset_id}/model`, behind the dataset's gate and
   `edit_target_model`, ADR-112 Amendment 6):
   - **`DatasetModelView`**: the `live` version and the open `draft`, each `None` when there is
