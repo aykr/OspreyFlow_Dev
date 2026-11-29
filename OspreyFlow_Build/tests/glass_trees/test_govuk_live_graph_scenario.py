@@ -41,9 +41,11 @@ FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 EXCEPTIONS = PAGES / "PARITY_EXCEPTIONS.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "live-graph.test.ts"
+ACTIONS_TEST = PAGES / "test" / "govuk" / "live-graph-actions.test.ts"
 BROWSER_TESTS = [
     PAGES / "test" / "govuk" / "live-graph.spec.ts",
     PAGES / "test" / "govuk" / "scripts-off" / "live-graph.spec.ts",
+    PAGES / "test" / "govuk" / "keyboard" / "live-graph.spec.ts",
     PAGES / "test" / "csp" / "live-graph.spec.ts",
     PAGES / "test" / "perf" / "live-graph.spec.ts",
 ]
@@ -54,8 +56,12 @@ SECTION = "## Scenario GW"
 ID = re.compile(r"^GW\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|'|`)(GW\d+): """)
 PAGE_TEST_NAME = "live-graph.test.ts"
+ACTIONS_TEST_NAME = "live-graph-actions.test.ts"
 PATH = "/cases/graph"
-EXPECTED_IDS = [f"GW{n}" for n in range(1, 15)]
+#: GG2e1's rows, then GG2e2's (the read-only actions and the live Matrix), each naming its own slice's page test.
+PAGE_IDS = [f"GW{n}" for n in range(1, 15)]
+ACTION_IDS = [f"GW{n}" for n in range(15, 27)]
+EXPECTED_IDS = PAGE_IDS + ACTION_IDS
 ROW = "working-set"
 ROW_NAME = 'Working set, delta stream, cap refusal, batch expansion ("large sets")'
 
@@ -74,6 +80,18 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the budget": ("GW12",),
     "the parity class": ("GW13",),
     "the page's own path": ("GW14",),
+    "each read-only canvas action, one case per id": ("GW15",),
+    "the offered ids proved and checked": ("GW16",),
+    "a selected item said by label and type": ("GW17",),
+    "the live Matrix from the store": ("GW18",),
+    "two readers' Matrices": ("GW19",),
+    "the selection carried both ways, by the item": ("GW20",),
+    "show a row on the graph": ("GW21",),
+    "the strength sort, no figure last": ("GW22",),
+    "the sort refused": ("GW23",),
+    "rarity past its cap": ("GW24",),
+    "one call per sort asked": ("GW25",),
+    "the registry's comment": ("GW26",),
 }
 
 
@@ -125,6 +143,7 @@ def inputs() -> dict[str, Any]:
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "exceptions": yaml.safe_load(read(EXCEPTIONS))["exceptions"],
         "page_test": read(PAGE_TEST),
+        "actions_test": read(ACTIONS_TEST),
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
     }
@@ -143,19 +162,21 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} says no behaviour, or nothing of what it was read from")
         if tree != "GOV.UK":
             found.append(f"{row_id} runs on {tree!r}: the live graph page is the GOV.UK tree's")
-        if PAGE_TEST_NAME not in page_test:
-            found.append(f"{row_id} names no page test")
+        own = ACTIONS_TEST_NAME if row_id in ACTION_IDS else PAGE_TEST_NAME
+        if own not in page_test:
+            found.append(f"{row_id} names no page test ({own})")
     if list(rows) != EXPECTED_IDS:
         found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")
     for behaviour, ids in BRIEF.items():
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    named = set(TITLE.findall(data["page_test"]))
-    for row_id in sorted(set(rows) - named):
-        found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
-    for row_id in sorted(named - set(rows)):
-        found.append(f"{PAGE_TEST_NAME} has a case titled {row_id}, which is no scenario")
+    for name, key, ids in ((PAGE_TEST_NAME, "page_test", PAGE_IDS), (ACTIONS_TEST_NAME, "actions_test", ACTION_IDS)):
+        named = set(TITLE.findall(data[key]))
+        for row_id in sorted(set(ids) & set(rows) - named):
+            found.append(f"{row_id} names {name} but no case of it is titled {row_id}")
+        for row_id in sorted(named - (set(ids) & set(rows))):
+            found.append(f"{name} has a case titled {row_id}, which is no scenario of its own")
     return found
 
 
@@ -175,6 +196,8 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("one retry", "one retry and never a loop"),
         ("decision 9", "It merges only after WS4b"),
         ("the owner's line", "which is his file"),
+        ("GG2e2's paragraph", "**The read-only actions and the live Matrix (slice GG2e2).**"),
+        ("one call per sort", "one call when a sort is asked, never one for each delta"),
     ):
         if text not in section:
             found.append(f"the scenario does not say {label}: {text!r}")
@@ -200,7 +223,7 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         return [f"the {ROW} row is missing"]
     found: list[str] = []
     ids = [item.strip() for item in str(row.get("scenario", "")).split(",") if item.strip()]
-    if ids != EXPECTED_IDS or ids != list(rows_of(section_of(data["spec_08"]))):
+    if ids != EXPECTED_IDS or ids != list(rows_of(section_of(data["spec_08"]))):  # GG2e1's and GG2e2's: one row, one page
         found.append(f"the {ROW} row's scenario is {row.get('scenario')!r}, not the section's ids")
     if str(row.get("slice")) != "GG2e1":
         found.append(f"the {ROW} row's slice is {row.get('slice')!r}, not GG2e1")
@@ -318,6 +341,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a scenario row removed", _without_row("GW9"), scenario_problems, "no scenario GW9"),
     ("a page test case with no scenario row", _without_row("GW14"), scenario_problems, "titled GW14"),
     ("a case retitled", _replace("page_test", 'it("GW3: ', 'it("GW33: '), scenario_problems, "titled GW3"),
+    ("an actions case retitled", _replace("actions_test", 'it("GW22: ', 'it("GW222: '), scenario_problems, "titled GW22"),
+    ("GG2e2's paragraph left out", _in_section("**The read-only actions and the live Matrix (slice GG2e2).**", "**Actions.**"), prose_problems, "GG2e2's paragraph"),
     ("the refusal left out", _in_section("**the same 404 page, words and status, as a path nothing serves**", "a refusal"), prose_problems, "the refusal"),
     ("the stream's ends left out", _in_section("**The stream's ends, said truly.**", "**The stream.**"), prose_problems, "the stream's ends"),
     ("words a source does not hold", _in_section('"drop the out-of-order delta"', '"apply the out-of-order delta"'), citation_problems, "does not hold"),

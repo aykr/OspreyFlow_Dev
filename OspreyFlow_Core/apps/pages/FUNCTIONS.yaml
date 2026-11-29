@@ -198,7 +198,7 @@ functions:
     name: "Working set, delta stream, cap refusal, batch expansion (\"large sets\")"
     where: "apps/workspace/src/workingset/ (store and deltaClient: 713 plain; BatchExpansion, ViewOverCap: 675 React); apps/workspace/src/canvas/CapRefusalPrompt.tsx, LargeExpansionPrompt.tsx"
     slice: "GG2e1"
-    scenario: "GW1, GW2, GW3, GW4, GW5, GW6, GW7, GW8, GW9, GW10, GW11, GW12, GW13, GW14"
+    scenario: "GW1, GW2, GW3, GW4, GW5, GW6, GW7, GW8, GW9, GW10, GW11, GW12, GW13, GW14, GW15, GW16, GW17, GW18, GW19, GW20, GW21, GW22, GW23, GW24, GW25, GW26"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
