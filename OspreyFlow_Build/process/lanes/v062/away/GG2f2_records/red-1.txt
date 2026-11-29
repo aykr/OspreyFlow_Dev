@@ -1,0 +1,9 @@
+ [31m❯[39m test/govuk/add-by-list.test.ts [2m([22m[2m8 tests[22m[2m | [22m[31m7 failed[39m[2m)[22m[32m 150[2mms[22m[39m
+ [31m❯[39m test/govuk/batch-expansion.test.ts [2m([22m[2m14 tests[22m[2m | [22m[31m11 failed[39m[2m)[22m[32m 202[2mms[22m[39m
+[31m     [31m×[31m GW48: failed: ADR-151's sentence; Start it again posts the request the job was started with[39m[32m 6[2mms[22m[39m
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 18 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m test/govuk/batch-expansion.test.ts[2m > [22mfollowing a batch expansion[2m > [22mGW48: failed: ADR-151's sentence; Start it again posts the request the job was started with
+    [90m194|[39m     made.state = "failed";
+[2m Test Files [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m18 failed[39m[22m[2m | [22m[1m[32m4 passed[39m[22m[90m (22)[39m
+31 failed, 18 passed, 1 warning in 3.10s

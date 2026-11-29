@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FIXTURE_EDGE_COUNT, FIXTURE_NODE_COUNT, createWorkingSet, generateFixture } from "@ospreyflow/glass-shared";
 import { MatrixView } from "./MatrixView";
-import { PAGE_SIZE } from "./matrixRows";
+import { PAGE_SIZE } from "@ospreyflow/glass-shared";
 
 afterEach(cleanup);
 

@@ -1,0 +1,8 @@
+RED: GW74 a write per drag: 1 failed
+RED: GW75 the grid with no keyboard route (its state not said): Error: expect(locator).toHaveAttribute(expected) failed / 1 failed
+RED: GW76 the layout rerun on every delta: 1 failed
+RED: GW77 every item removed, not the selection: Error: expect(locator).toHaveAttribute(expected) failed / 1 failed
+RED: GW78 sent on the first Enter: 1 failed
+RED: GW79 offered without the level: Error: expect(locator).toBeHidden() failed / 1 failed
+RED: GW80 a drawn item removed with the rest: Error: expect(locator).toHaveAttribute(expected) failed / 1 failed
+RED: GW81 LA6's proof removed: 1 failed / 43 passed (49.1s)

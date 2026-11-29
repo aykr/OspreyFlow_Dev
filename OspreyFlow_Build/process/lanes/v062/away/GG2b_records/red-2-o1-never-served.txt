@@ -1,0 +1,25 @@
+   ✓ the bundle refuses a drawing library (6)
+     ✓ a module importing maplibre (maplibre-gl) fails the build, in words naming the importer 30ms
+     ✓ a module importing maplibreSub (maplibre-gl/dist/maplibre-gl.js) fails the build, in words naming the importer 13ms
+     ✓ a module importing sigma (sigma) fails the build, in words naming the importer 15ms
+     ✓ a module importing sigmaScoped (@sigma/node-border) fails the build, in words naming the importer 14ms
+     ✓ starts with no library allowed, so the refusals above are the default and not a test's setting 1ms
+     ✓ refuses by name: with the names on the allowance list the same import is not refused as a drawing library 43ms
+     ✓ names exactly one drawing module, and for it only what it imports 0ms
+     ✓ builds the real graph module with Sigma in its bundle 43ms
+     ✓ refuses Sigma in a page's bundle that imports the graph module's source 21ms
+     ✓ refuses maplibre-gl in the graph module's bundle: only what the module imports is allowed 19ms
+     ✓ refuses @sigma/node-border in the graph module's bundle: only what the module imports is allowed 22ms
+     ✓ refuses to build a drawing module the allowance list does not name 1ms
+     × leaves the drawing module out of the pages' own build: no entry for it and no Sigma in any file written 116ms
+   ✓ the budget page is in no tree's route list (2)
+     ✓ the one table of both trees' pages has no page at a path that names it 3ms
+     ✓ the GOV.UK tree's route list names no path to it 1ms
+     × writes no entry for it, no file of it and no Sigma in any file 10ms
+     ✓ the service on that build's assets answers 404 for the module's own file, and serves the stylesheet it wrote 33ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/server/budgetPageNotServed.test.ts > the build the image runs carries none of it > writes no entry for it, no file of it and no Sigma in any file
+AssertionError: expected [ 'modules/graph/saved-view.page.ts' ] to deeply equal []
+ FAIL  test/server/bundleRules.test.ts > the budget page's bundle alone may carry Sigma > leaves the drawing module out of the pages' own build: no entry for it and no Sigma in any file written
+AssertionError: expected [ 'modules/graph/saved-view.page.ts' ] to deeply equal []
+      Tests  2 failed | 15 passed (17)
