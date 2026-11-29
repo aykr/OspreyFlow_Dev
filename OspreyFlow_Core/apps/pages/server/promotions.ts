@@ -35,13 +35,16 @@ import {
   readDetails,
   readPromotion,
 } from "./views/promotionsWords.js";
-import type { PromotionRow } from "./views/promotionsWords.js";
+import { layerItemLabel, readLayerSheet, readRemovedCases } from "./views/promotionsWords.js";
+import type { LayerSheet, PromotionRow, RemovedCase } from "./views/promotionsWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 declare module "express-session" {
   interface SessionData {
     /** A decision just made: the list says so once, at its next view for that case (slice IS5d3a). */
     promotionSaid?: { caseId: string; lines: string[] };
+    /** A removed case's layer whose Delete… dry run ran: Delete the layer is sent only for it (slice IS5d3b). */
+    layerDeleteAsked?: { caseId: string; datasetId: string; removed: string; name: string };
   }
 }
 
@@ -81,12 +84,35 @@ interface DetailsView {
   keepHref: string;
 }
 
+interface LayersView {
+  rows: {
+    id: string;
+    name: string;
+    count: string;
+    mergeable: boolean;
+    whyNot: string | null;
+    asking: string | null;
+  }[];
+}
+
+interface LayerSheetView {
+  grant: string;
+  heading: string;
+  items: { id: string; value: string; label: string; checked: boolean; why: string | null }[];
+  checks: { key: string; words: string }[];
+  recordedAs: string;
+  mergeLabel: string;
+}
+
 interface View {
-  kind: "none" | "refused" | "unreadable" | "list" | "details";
+  kind: "none" | "refused" | "unreadable" | "list" | "details" | "layer";
   problem: string | null;
   banner: string[] | null;
   rows: RowView[];
   details: DetailsView | null;
+  /** A removed case's layer (slice IS5d3b): the section, for one of the dataset's Authors; null for anyone else. */
+  layers: LayersView | null;
+  layerSheet: LayerSheetView | null;
   back: string;
   runs: string;
   action: string;
@@ -115,6 +141,8 @@ function bare(frame: Frame, kind: View["kind"], problem: string | null = null): 
     banner: null,
     rows: [],
     details: null,
+    layers: null,
+    layerSheet: null,
     back: listHref(caseId),
     runs: `/studio/runs?${new URLSearchParams({ case: caseId }).toString()}`,
     action: PATH,
@@ -153,7 +181,33 @@ function rowOf(caseId: string, p: PromotionRow, mayRevert: boolean): RowView {
   };
 }
 
-async function showList(req: Request, res: Response, frame: Frame): Promise<void> {
+/**
+ * The removed cases reading the dataset, for one of its Authors (the route refuses anyone else, and then no section is drawn, as React
+ * draws none): counts only. `asking` is the case whose Delete… dry run just ran, with what it said.
+ */
+async function layersOf(frame: Frame, asking: { removed: string; would: string } | null): Promise<LayersView | null> {
+  if (frame.conduit === undefined || frame.datasetId === null) return null;
+  const reply = await ask(frame.conduit, { path: v1("datasets", frame.datasetId, "removed-cases") });
+  const cases = reply?.status === 200 ? readRemovedCases(reply.json) : undefined;
+  if (cases === undefined || cases.length === 0) return null;
+  return {
+    rows: cases.map((c: RemovedCase) => ({
+      id: c.investigation_id,
+      name: c.name,
+      count: PROMOTIONS_WORDS.itemsCount(c.items),
+      mergeable: c.mergeable,
+      whyNot: c.mergeable ? null : c.why_not,
+      asking: asking !== null && asking.removed === c.investigation_id ? PROMOTIONS_WORDS.deleteConfirm(asking.would) : null,
+    })),
+  };
+}
+
+async function showList(
+  req: Request,
+  res: Response,
+  frame: Frame,
+  over: { problem?: string; status?: number; asking?: { removed: string; would: string } } = {},
+): Promise<void> {
   if (frame.caseId === null || frame.conduit === undefined) {
     render(req, res, frame, bare(frame, "none"));
     return;
@@ -183,11 +237,18 @@ async function showList(req: Request, res: Response, frame: Frame): Promise<void
   const held = req.session.promotionSaid;
   if (held !== undefined) delete req.session.promotionSaid;
   const mayRevert = frame.rights !== null && frame.rights.has("revert_loads");
-  render(req, res, frame, {
-    ...bare(frame, "list"),
-    banner: held !== undefined && held.caseId === caseId ? held.lines : null,
-    rows: (list as PromotionRow[]).map((p) => rowOf(caseId, p, mayRevert)),
-  });
+  render(
+    req,
+    res,
+    frame,
+    {
+      ...bare(frame, "list", over.problem ?? null),
+      banner: held !== undefined && held.caseId === caseId ? held.lines : null,
+      rows: (list as PromotionRow[]).map((p) => rowOf(caseId, p, mayRevert)),
+      layers: await layersOf(frame, over.asking ?? null),
+    },
+    over.status ?? 200,
+  );
 }
 
 /** Reads a promotion's details as the person and draws them, with the reason's form when asked for. */
@@ -286,6 +347,11 @@ async function promotionsPost(req: Request, res: Response): Promise<void> {
   if (frame === "sent") return;
   const id = plainId(fields["promotion"]);
   const action = fields["action"];
+  // A removed case's layer (slice IS5d3b): its own actions, which name a case or a grant and no promotion.
+  if (action !== undefined && action.startsWith("layer-")) {
+    await layerPost(req, res, frame, action, fields);
+    return;
+  }
   if (frame.caseId === null || frame.conduit === undefined || frame.datasetId === null || id === null) {
     await showDetails(req, res, frame, id);
     return;
@@ -328,6 +394,140 @@ async function promotionsPost(req: Request, res: Response): Promise<void> {
     return;
   }
   await showDetails(req, res, frame, id, { problem: refusalWords(502, undefined, PROMOTIONS_WORDS.decideFailed), status: 502 });
+}
+
+/** Every value the form sent for a field: a group of tick boxes sends one for each. */
+function valuesOf(req: Request, name: string): string[] {
+  const value: unknown = (req.body as Record<string, unknown> | undefined)?.[name];
+  if (typeof value === "string") return [value];
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+}
+
+function layerSheetView(sheet: LayerSheet, ticked: Set<string>): LayerSheetView {
+  return {
+    grant: sheet.grant_id,
+    heading: PROMOTIONS_WORDS.layerSheetHeading(sheet.case_name, sheet.dataset_name),
+    items: sheet.items.map((i) => ({
+      id: `layer-merge-item-${i.item_id}`,
+      value: i.item_id,
+      label: layerItemLabel(i),
+      checked: ticked.has(i.item_id),
+      why: i.problems.length > 0 ? `Cannot go: ${i.problems.join(" ")}` : null,
+    })),
+    checks: sheet.checks.map((c) => ({ key: c.passed ? PROMOTIONS_WORDS.passed : PROMOTIONS_WORDS.notPassed, words: c.words })),
+    recordedAs: sheet.recorded_as,
+    mergeLabel: PROMOTIONS_WORDS.layerMergeButton(sheet.policy),
+  };
+}
+
+/**
+ * A removed case's layer (slice IS5d3b): open its merge (the button's POST is what opens the audited read grant), merge through the
+ * grant, cancel it (its DELETE closes the grant), ask to delete (the dry run), and delete (only after that dry run, for that case).
+ * A refusal by the right or the dataset is one sentence; one the route words is said in its words above the list.
+ */
+async function layerPost(req: Request, res: Response, frame: Frame, action: string, fields: Record<string, string>): Promise<void> {
+  if (frame.caseId === null || frame.conduit === undefined || frame.datasetId === null) {
+    await showList(req, res, frame);
+    return;
+  }
+  const caseId = frame.caseId;
+  const datasetId = frame.datasetId;
+  const conduit = frame.conduit;
+  const removed = plainId(fields["removed"]);
+  const grant = plainId(fields["grant"]);
+  const said = (lines: string[]): void => {
+    req.session.promotionSaid = { caseId, lines };
+    res.redirect(303, listHref(caseId));
+  };
+  const refuse = async (reply: Reply | undefined): Promise<void> => {
+    const code = (reply?.json as { error?: unknown } | undefined)?.error;
+    const detail = (reply?.json as { detail?: unknown } | undefined)?.detail;
+    if (reply !== undefined && reply.status >= 400 && reply.status < 500 && typeof code === "string" && typeof detail === "string") {
+      await showList(req, res, frame, { problem: detail, status: reply.status });
+      return;
+    }
+    if (reply !== undefined && (reply.status === 401 || reply.status === 403 || reply.status === 404)) {
+      render(req, res, frame, bare(frame, "refused", refusalWords(reply.status, undefined, PROMOTIONS_WORDS.layerWhat)), reply.status);
+      return;
+    }
+    await showList(req, res, frame, { problem: refusalWords(502, undefined, PROMOTIONS_WORDS.layerFailed), status: 502 });
+  };
+  const drawSheet = (sheet: LayerSheet, ticked: Set<string>, problem: string | null, status: number): void =>
+    render(req, res, frame, { ...bare(frame, "layer", problem), layerSheet: layerSheetView(sheet, ticked) }, status);
+
+  if (action === "layer-open" && removed !== null) {
+    // The button's own POST: this, and nothing else, opens the read grant.
+    const reply = await ask(conduit, { method: "POST", path: v1("datasets", datasetId, "removed-cases", removed, "merge-sheet") });
+    const sheet = reply?.status === 200 ? readLayerSheet(reply.json) : undefined;
+    if (sheet !== undefined) {
+      drawSheet(sheet, new Set(sheet.items.filter((i) => i.problems.length === 0).map((i) => i.item_id)), null, 200);
+      return;
+    }
+    await refuse(reply);
+    return;
+  }
+  if (action === "layer-cancel" && grant !== null) {
+    const reply = await ask(conduit, { method: "DELETE", path: v1("datasets", datasetId, "layer-merges", grant) });
+    if (reply?.status === 204) {
+      said([PROMOTIONS_WORDS.cancelled]);
+      return;
+    }
+    await refuse(reply);
+    return;
+  }
+  if (action === "layer-merge" && grant !== null) {
+    // The sheet again through its grant, so an item that fails a check is never sent, ticked or not.
+    const read = await ask(conduit, { path: v1("datasets", datasetId, "layer-merges", grant) });
+    const sheet = read?.status === 200 ? readLayerSheet(read.json) : undefined;
+    if (sheet === undefined) {
+      await refuse(read);
+      return;
+    }
+    const allowed = new Set(sheet.items.filter((i) => i.problems.length === 0).map((i) => i.item_id));
+    const ticked = new Set(valuesOf(req, "item").filter((id) => allowed.has(id)));
+    if (ticked.size === 0) {
+      drawSheet(sheet, ticked, PROMOTIONS_WORDS.nothingTicked, 400);
+      return;
+    }
+    const itemIds = sheet.items.filter((i) => ticked.has(i.item_id)).map((i) => i.item_id);
+    const reply = await ask(conduit, { method: "POST", path: v1("datasets", datasetId, "layer-merges", grant), json: { item_ids: itemIds } });
+    const merged = reply?.status === 201 ? readPromotion(reply.json) : undefined;
+    if (merged !== undefined) {
+      said([PROMOTIONS_WORDS.mergedFrom(sheet.case_name, STATUS_WORDS[merged.status])]);
+      return;
+    }
+    await refuse(reply);
+    return;
+  }
+  if (action === "layer-delete-ask" && removed !== null) {
+    const reply = await ask(conduit, { method: "POST", path: v1("datasets", datasetId, "removed-cases", removed, "delete", "dry-run") });
+    const would = reply?.status === 200 ? (reply.json as { would?: unknown } | undefined)?.would : undefined;
+    if (typeof would === "string") {
+      const named = (await layersOf(frame, null))?.rows.find((r) => r.id === removed)?.name ?? "";
+      req.session.layerDeleteAsked = { caseId, datasetId, removed, name: named };
+      await showList(req, res, frame, { asking: { removed, would } });
+      return;
+    }
+    await refuse(reply);
+    return;
+  }
+  if (action === "layer-delete" && removed !== null) {
+    const asked = req.session.layerDeleteAsked;
+    if (asked === undefined || asked.caseId !== caseId || asked.datasetId !== datasetId || asked.removed !== removed) {
+      await showList(req, res, frame, { problem: PROMOTIONS_WORDS.askFirst, status: 409 });
+      return;
+    }
+    const reply = await ask(conduit, { method: "DELETE", path: v1("datasets", datasetId, "removed-cases", removed, "layer") });
+    const words = reply?.status === 200 ? (reply.json as { words?: unknown } | undefined)?.words : undefined;
+    if (typeof words === "string") {
+      delete req.session.layerDeleteAsked;
+      said([PROMOTIONS_WORDS.deletedSaid(asked.name, words)]);
+      return;
+    }
+    await refuse(reply);
+    return;
+  }
+  await showList(req, res, frame, { problem: PROMOTIONS_WORDS.notUnderstood, status: 400 });
 }
 
 export const studioPromotions: PageModule = {

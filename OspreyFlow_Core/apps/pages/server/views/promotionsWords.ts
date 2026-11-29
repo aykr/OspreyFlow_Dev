@@ -197,4 +197,87 @@ export const PROMOTIONS_WORDS = {
   detailsUnreadable: "The promotion could not be read. Try again in a few minutes.",
   notUnderstood: "That request was not understood.",
   bannerTitle: "Success",
+  // A removed case's layer (slice IS5d3b), React's words where it has them.
+  layersHeading: "Removed cases' layers",
+  layersIntro:
+    "What analysts drew in a case that has been removed, kept read-only. As one of this dataset's Authors you may merge it into the dataset, as a promotion, or delete it. Nothing deletes a layer on its own.",
+  layerCase: "Case",
+  layerItems: "Items",
+  itemsCount: (n: number) => `${n} item${n === 1 ? "" : "s"}`,
+  mergeLayer: "Merge into the dataset",
+  fromCase: (name: string) => ` from ${name}`,
+  deleteAsk: "Delete…",
+  deleteAskHidden: (name: string) => ` ${name}'s layer`,
+  deleteConfirm: (would: string) => `${would} Delete it? Its items are withdrawn and kept in the audit.`,
+  deleteLayer: "Delete the layer",
+  keepIt: "Keep it",
+  layerSheetHeading: (caseName: string, dataset: string) => `Merge ${caseName}'s layer into ${dataset}`,
+  grantCaption: "Opening this sheet let you read this one layer, for this merge alone; it is recorded in the audit and ends when the merge closes.",
+  layerMergeButton: (policy: string) => (policy === "author_promotes" ? "Merge" : "Send for review"),
+  cancel: "Cancel",
+  nothingTicked: "Tick at least one item to go.",
+  mergedFrom: (caseName: string, status: string) => `Merged from ${caseName}: ${status}.`,
+  cancelled: "The merge was cancelled: nothing was merged, and the layer is closed to you again.",
+  deletedSaid: (name: string, words: string) => `${name}: ${words}`,
+  askFirst: "Ask to delete it first: Delete… shows what deleting the layer would do.",
+  layerWhat: "Changing this layer",
+  layerFailed: "Changing the layer",
+  whatGoes: "What goes",
+  passed: "Passed",
+  notPassed: "Not passed",
 } as const;
+
+/** A removed case reading the dataset, as `RemovedCaseLayer` serialises it (counts only). */
+export interface RemovedCase {
+  investigation_id: string;
+  name: string;
+  items: number;
+  mergeable: boolean;
+  why_not: string | null;
+}
+
+export function readRemovedCases(value: unknown): RemovedCase[] | undefined {
+  const r = value as { cases?: unknown } | undefined;
+  if (!r || !Array.isArray(r.cases)) return undefined;
+  const out: RemovedCase[] = [];
+  for (const raw of r.cases as unknown[]) {
+    const c = raw as Record<string, unknown> | null;
+    if (!c || typeof c["investigation_id"] !== "string" || typeof c["name"] !== "string" || count(c["items"]) === null) return undefined;
+    out.push({ investigation_id: c["investigation_id"], name: c["name"], items: count(c["items"]) as number, mergeable: c["mergeable"] === true, why_not: text(c["why_not"]) });
+  }
+  return out;
+}
+
+/** A layer's merge sheet, as `LayerMergeSheet` serialises it: what the grant lets the Author read of that one layer. */
+export interface LayerSheet {
+  grant_id: string;
+  case_name: string;
+  dataset_name: string;
+  policy: string;
+  items: { item_id: string; kind: string; type: string; label: string; marking: string; follows: boolean; problems: string[] }[];
+  checks: { passed: boolean; words: string }[];
+  recorded_as: string;
+}
+
+export function readLayerSheet(value: unknown): LayerSheet | undefined {
+  const s = value as Record<string, unknown> | undefined;
+  if (!s || typeof s["grant_id"] !== "string" || typeof s["case_name"] !== "string" || typeof s["dataset_name"] !== "string" || !Array.isArray(s["items"])) return undefined;
+  const items: LayerSheet["items"] = [];
+  for (const raw of s["items"] as unknown[]) {
+    const i = raw as Record<string, unknown> | null;
+    if (!i || typeof i["item_id"] !== "string" || typeof i["label"] !== "string") return undefined;
+    const problems = Array.isArray(i["problems"]) && (i["problems"] as unknown[]).every((p) => typeof p === "string") ? (i["problems"] as string[]) : null;
+    if (problems === null) return undefined;
+    items.push({ item_id: i["item_id"], kind: text(i["kind"]) ?? "node", type: text(i["type"]) ?? "", label: i["label"], marking: text(i["marking"]) ?? "", follows: i["follows"] === true, problems });
+  }
+  const checks = (Array.isArray(s["checks"]) ? (s["checks"] as unknown[]) : []).flatMap((raw) => {
+    const c = raw as Record<string, unknown> | null;
+    return c && typeof c["words"] === "string" ? [{ passed: c["passed"] === true, words: c["words"] }] : [];
+  });
+  return { grant_id: s["grant_id"], case_name: s["case_name"], dataset_name: s["dataset_name"], policy: text(s["policy"]) ?? "author_promotes", items, checks, recorded_as: text(s["recorded_as"]) ?? "" };
+}
+
+const KIND_WORDS: Record<string, string> = { node: "Item", link: "Link", picture: "Picture", match: "Match decision" };
+/** An item of the sheet as React's checklist labels it. */
+export const layerItemLabel = (i: LayerSheet["items"][number]): string =>
+  `${KIND_WORDS[i.kind] ?? i.kind}: ${i.label} (${i.type}, ${i.marking})${i.follows ? " — goes when its ends go" : ""}`;

@@ -17,6 +17,8 @@
 {% endif %}
 <p class="govuk-body"><a class="govuk-link" href="{{ pv.runs }}">{{ pw.backToRuns }}</a></p>
 <h2 class="govuk-heading-l">{{ pw.heading }}</h2>
+{% if pv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ pv.problem }}</p></div></div>
+{% endif %}
 <p class="govuk-body">{{ pw.intro }}</p>
 {% if pv.rows | length %}<table class="govuk-table">
 <thead class="govuk-table__head"><tr class="govuk-table__row">{% for h in pw.columns %}<th scope="col" class="govuk-table__header">{{ h }}</th>{% endfor %}<th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">{{ pw.actions }}</span></th></tr></thead>
@@ -28,6 +30,52 @@
 </table>
 {% else %}<p class="govuk-body">{{ pw.noneYet }}</p>
 {% endif %}
+{% if pv.layers %}<section class="studio-removed-layers" aria-labelledby="removed-layers-title">
+<h2 class="govuk-heading-m" id="removed-layers-title">{{ pw.layersHeading }}</h2>
+<p class="govuk-body">{{ pw.layersIntro }}</p>
+<table class="govuk-table">
+<thead class="govuk-table__head"><tr class="govuk-table__row"><th scope="col" class="govuk-table__header">{{ pw.layerCase }}</th><th scope="col" class="govuk-table__header">{{ pw.layerItems }}</th><th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">{{ pw.actions }}</span></th></tr></thead>
+<tbody class="govuk-table__body">
+{% for l in pv.layers.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ l.name }}</th><td class="govuk-table__cell">{{ l.count }}</td><td class="govuk-table__cell"><form method="post" action="{{ pv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="removed" value="{{ l.id }}">
+<div class="govuk-button-group">
+{% if l.mergeable %}<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="layer-open">{{ pw.mergeLayer }}<span class="govuk-visually-hidden">{{ pw.fromCase(l.name) }}</span></button>
+{% else %}<p class="govuk-body-s">{{ l.whyNot }}</p>
+{% endif %}{% if l.asking %}<p class="govuk-body">{{ l.asking }}</p>
+<button type="submit" class="govuk-button govuk-button--warning" name="action" value="layer-delete">{{ pw.deleteLayer }}</button>
+<a class="govuk-link" href="{{ pv.back }}">{{ pw.keepIt }}</a>
+{% else %}<button type="submit" class="govuk-button govuk-button--warning" name="action" value="layer-delete-ask">{{ pw.deleteAsk }}<span class="govuk-visually-hidden">{{ pw.deleteAskHidden(l.name) }}</span></button>
+{% endif %}</div>
+</form></td></tr>
+{% endfor %}</tbody>
+</table>
+</section>
+{% endif %}
+{% elif pv.kind == "layer" %}{% set s = pv.layerSheet %}
+<p class="govuk-body"><a class="govuk-link" href="{{ pv.back }}">{{ pw.back }}</a></p>
+<h2 class="govuk-heading-l">{{ s.heading }}</h2>
+{% if pv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ pv.problem }}</p></div></div>
+{% endif %}
+<p class="govuk-body-s">{{ pw.grantCaption }}</p>
+<form method="post" action="{{ pv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="grant" value="{{ s.grant }}">
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ pw.whatGoes }}</legend>
+<div class="govuk-checkboxes govuk-checkboxes--small">{% for it in s.items %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="{{ it.id }}" name="item" type="checkbox" value="{{ it.value }}"{% if it.why %} disabled aria-describedby="{{ it.id }}-why"{% elif it.checked %} checked{% endif %}>
+<label class="govuk-label govuk-checkboxes__label" for="{{ it.id }}">{{ it.label }}</label>
+{% if it.why %}<div id="{{ it.id }}-why" class="govuk-hint govuk-checkboxes__hint">{{ it.why }}</div>{% endif %}</div>
+{% endfor %}</div></fieldset></div>
+<dl class="govuk-summary-list govuk-summary-list--no-border">{% for c in s.checks %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ c.key }}</dt>
+<dd class="govuk-summary-list__value">{{ c.words }}</dd></div>{% endfor %}</dl>
+<p class="govuk-body-s">{{ s.recordedAs }}</p>
+<div class="govuk-button-group">
+<button type="submit" class="govuk-button" name="action" value="layer-merge">{{ s.mergeLabel }}</button>
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="layer-cancel">{{ pw.cancel }}</button>
+</div>
+</form>
 {% else %}{% set d = pv.details %}
 <p class="govuk-body"><a class="govuk-link" href="{{ pv.back }}">{{ pw.back }}</a></p>
 <h2 class="govuk-heading-l">{{ d.heading }}</h2>
