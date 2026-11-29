@@ -342,13 +342,15 @@ screen.
     whose run cannot be read says its counts could not be read. The words are the Studio's words, never recipe or job.
   - **The page** (slice IS6b3; GOV.UK tree only, its Default twin owed for 0.7.5). On the dataset map, under the order, a section headed
     "Load this dataset" says: "This runs each deployed Pipeline in the order above, one at a time, as you. A Pipeline that fails stops
-    the Pipelines that run after it. The rest carry on." It holds one form that needs no script, posting to `/studio/dataset-load` the
-    anti-forgery token, the case, the dataset and the number of the order the page drew (0 when none is stored), and one button, "Load
+    the Pipelines that run after it. The rest carry on." It holds one form that needs no script, posting to the map's own path (`/studio/dataset-map`, with
+    `action=load`) the anti-forgery token, the case, the dataset and the number of the order the page drew (0 when none is stored), and one button, "Load
     the dataset" (never "Load now", which is one Pipeline's Deploy and run now). The form is offered only to a person whose rights say
     they may run pipelines; with no deployed Pipeline it is a sentence instead, "No Pipeline in this dataset is deployed, so there is
     nothing to load." No count of what will run is drawn: the page cannot know what it cannot see, and the Conduit decides. A link,
     "Loads of this dataset", is there for every reader of the map. The start goes to the Conduit as the person; once started, the
-    report's page opens (`/studio/dataset-load?case=…&dataset=…&load=…`), and a refused start draws the map again with the Conduit's
+    report's page opens on the map's path (`/studio/dataset-map?case=…&dataset=…&load=…`; the loads' list is `…&view=loads`: the load
+    is the map's own action, and a page's id is its row of the owner's inventory `apps/pages/FUNCTIONS.yaml`, so it takes no path or row
+    of its own), and a refused start draws the map again with the Conduit's
     own words in an error summary, the page adding no name or count of its own. The report page shows who started the load, when, its
     state and the order's version as a summary list, "Where it stopped" as an inset when anything failed or was not run, and a table
     captioned "What ran" with the columns Pipeline, Version, Outcome and Counts, withheld counts said in the Conduit's words. A running

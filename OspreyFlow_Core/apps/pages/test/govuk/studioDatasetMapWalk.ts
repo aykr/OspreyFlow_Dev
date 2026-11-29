@@ -43,6 +43,9 @@ export const MAP_TAB_ORDER = [
   "input: Visits",
   "input: Calls (not deployed)",
   "button: Save the run order",
+  // Load this dataset (slice IS6b3): its button, for a person who may run pipelines, and the link to the dataset's loads.
+  "button: Load the dataset",
+  "a: Loads of this dataset",
 ];
 
 /** What the focused element is called: a control by its label, anything else by its text. */
