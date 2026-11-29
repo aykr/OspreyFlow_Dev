@@ -98,6 +98,9 @@ describe("the graph preview (Scenario PD, rows PD39 to PD46)", () => {
     expect(dataOf(html)).toBeNull();
     expect(textOf(html)).not.toContain("The graph the first rows would make");
     expect(html).not.toContain("preview-graph.page");
+    // PV1's own sentence, from the right read before the dry run is asked (the dry run is never asked without it).
+    expect(textOf(html)).toContain("A graph Preview runs Test's dry run, so it needs the right to test pipelines, which you do not hold.");
+    expect(w.conduit.calls.filter((c) => c.path.endsWith("/preview-graph"))).toHaveLength(0);
   });
 
   it("PD42: nothing beyond the tables' counts, nothing of a type they do not list, and no identifier in the page", async () => {
