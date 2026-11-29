@@ -10,7 +10,7 @@ file holds them in step:
 * a row whose words are not in the file it cites                  -> `test_cited_words_that_are_not_in_the_source_are_caught`
 * a row on another tree                                            -> `test_a_row_on_another_tree_is_caught`
 * the section anywhere but directly after SL                       -> `test_the_section_moved_to_the_end_is_caught`
-* the FUNCTIONS row without CN's ids, or with a route before IS5f3 -> `test_the_function_row_without_the_ids_or_with_a_route_is_caught`
+* the FUNCTIONS row without CN's ids, or without its route         -> `test_the_function_row_without_the_ids_or_its_route_is_caught`
 * the page's own path not in the route list once                   -> `test_the_page_s_own_route_is_listed_once`
 * the page's words saying "recipe" or "target model"               -> `test_a_forbidden_word_in_the_page_is_caught`
 * the module on the wrong tree, or claiming a place of its own      -> `test_the_module_on_the_default_tree_or_with_a_place_is_caught`
@@ -47,6 +47,7 @@ WALK = PAGES / "test" / "govuk" / "studioConnectWalk.ts"
 PAGE_TESTS = {
     "govuk/studio-connect.test.ts": PAGES / "test" / "govuk" / "studio-connect.test.ts",
     "govuk/studio-profile.test.ts": PAGES / "test" / "govuk" / "studio-profile.test.ts",
+    "govuk/studio-deduplicate.test.ts": PAGES / "test" / "govuk" / "studio-deduplicate.test.ts",
     "govuk/keyboard/studio-connect.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "studio-connect.spec.ts",
     "govuk/scripts-off/studio-connect.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "studio-connect.spec.ts",
 }
@@ -54,13 +55,13 @@ PAGE_TESTS = {
 SECTION = "## Scenario CN"
 AFTER = "Scenario SL"
 ROW = "studio-connect"
-#: The page's own path. It is not yet the row's route: the row's route is written by IS5f3, when Connect is whole (Profile and the key).
+#: The page's own path, and the row's route since IS5f3 made Connect whole (Profile and the key).
 PATH = "/studio/connect"
 ID = re.compile(r"^CN\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(CN\d+)\b""")
 NONE_PREFIX = "none:"
 #: The rows that are a duty of the page with no counterpart in the React screen; no other row may cite none.
-PAGE_ONLY = {"CN10", "CN14", "CN20", "CN22"}
+PAGE_ONLY = {"CN10", "CN14", "CN20", "CN22", "CN31", "CN32"}
 #: What the brief asks of the page, each line with its rows: a line with no row is a behaviour nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
     "a new draft from a file on the server: one POST of exactly ConnectDraftInput; 303; the banner": ("CN1",),
@@ -86,6 +87,17 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "a body missing a required SourceProfile field": ("CN20",),
     "Profile by keyboard (rule 13)": ("CN21",),
     "Profile with scripts off": ("CN22",),
+    # IS5f3: the deduplication key.
+    "set a key of two columns, one through a transform": ("CN23",),
+    "save with the key untouched: no deduplicate": ("CN24",),
+    "clear the key: an empty key": ("CN25",),
+    "a several-column binding kept and sent back": ("CN26",),
+    "a column the source does not have (422)": ("CN27",),
+    "the key's access control (rule 4)": ("CN28",),
+    "the transforms catalogue unreadable": ("CN29",),
+    "the key by keyboard (rule 13)": ("CN30",),
+    "the key with scripts off": ("CN31",),
+    "the row: route /studio/connect, listed once": ("CN32",),
 }
 FORBIDDEN = re.compile(r"\brecipe|target\s+model", re.IGNORECASE)
 
@@ -204,8 +216,8 @@ def problems(data: dict[str, Any]) -> list[str]:
         missing = sorted(set(rows) - have)
         if missing:
             found.append(f"FUNCTIONS row {ROW} does not name {missing}")
-        if row["route"] != "":
-            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, which waits for IS5f3")
+        if row["route"] != PATH:
+            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, not {PATH!r}")
     found += route_problems(data)
     module = data["module"]
     for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'methods: ["GET", "POST"]', 'trees: ["govuk"]', 'place: "pipelines"'):
@@ -252,7 +264,7 @@ def test_the_walks_connect_by_keyboard_with_scripts_and_without() -> None:
     """Rule 13: Connect's every control by keyboard, with scripts and without, and nothing is clicked."""
     keyboard = read(PAGE_TESTS["govuk/keyboard/studio-connect.spec.ts"])
     off = read(PAGE_TESTS["govuk/scripts-off/studio-connect.spec.ts"])
-    steps = ("createsADraftByKeyboard", "addsAUnitAndSavesByKeyboard", "uploadsAFileByKeyboard", "readsTheProfileByKeyboard")
+    steps = ("createsADraftByKeyboard", "addsAUnitAndSavesByKeyboard", "uploadsAFileByKeyboard", "readsTheProfileByKeyboard", "setsAndClearsTheKeyByKeyboard")
     for text in (keyboard, off):
         assert "withStudio(" in text
         for step in steps:
@@ -311,14 +323,14 @@ def test_the_section_moved_to_the_end_is_caught() -> None:
     assert any("Scenario CN follows" in p for p in problems(data))
 
 
-def test_the_function_row_without_the_ids_or_with_a_route_is_caught() -> None:
+def test_the_function_row_without_the_ids_or_its_route_is_caught() -> None:
     data = planted()
     for row in data["functions"]:
         if row["id"] == ROW:
-            row["route"] = PATH
+            row["route"] = ""
             row["scenario"] = "B1, B2, B3"
     found = problems(data)
-    assert any(f"{ROW} has the route '{PATH}'" in p for p in found)
+    assert any(f"{ROW} has the route '', not '{PATH}'" in p for p in found)
     assert any(f"{ROW} does not name ['CN1', 'CN10', 'CN11'" in p for p in found)
 
 

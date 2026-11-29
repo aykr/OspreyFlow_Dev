@@ -2,6 +2,7 @@
  * The fake Conduit's answer to Connect (slice IS5f1; scenario CN), as `services/api/app.py` answers it:
  *
  *   GET   /v1/ingest/connectors                                   `list_connectors` (any signed-in person)
+ *   GET   /v1/ingest/transforms                                   `list_transforms` (any signed-in person; IS5f3)
  *   GET   /v1/investigations/{c}/ingest/source-files              `list_ingest_source_files`
  *   POST  /v1/investigations/{c}/ingest/recipes                   `create_studio_recipe_draft`
  *   GET   /v1/investigations/{c}/ingest/recipes/{r}               `get_studio_recipe_draft`
@@ -24,7 +25,9 @@
  *  4. the Source author role (`require_studio_role(SOURCE_AUTHOR)`, the right to edit pipelines): 403 with its words;
  *  5. the body, `ConnectDraftInput` and `check_source_declarations` (`units` non-empty names; a unit column needs a unit): FastAPI's
  *     own 422 with a list;
- *  6. the handler: a file not one of the dataset's (`_refuse_a_file_not_offered`): 422 `source_not_offered`; a blank classification
+ *  6. the handler: a file not one of the dataset's (`_refuse_a_file_not_offered`): 422 `source_not_offered`; then `deduplicate`
+ *     (`_check_deduplicate`, IS5f3): judged by shape at create, against the source's columns at PATCH, 422 `recipe_rule` with
+ *     `deduplicate_problems`' words; absent it leaves the draft's key, an empty `key` clears it; a blank classification
  *     recorded as the scheme's lowest (ADR-068); `ready_for_profile` when the location, a marking and the legal basis are all given.
  *
  * Everything here is synthetic (rule 9).
@@ -37,6 +40,14 @@ import { SCHEME } from "./sourceGovernanceConduit.js";
 export const NOT_OFFERED_WORDS = "That file is not one of this dataset's files in the ingest folder. Choose it from the dataset's files, or upload it.";
 export const ROLE_WORDS =
   "You may not edit pipelines here. It is held by the Data Engineer role, or by a custom role an administrator gives it to; ask an administrator in Admin › Roles.";
+
+/** A synthetic Knowledge Adapter catalogue (`TransformDescriptor`): one structured, one of two fields, two plain. */
+export const TRANSFORMS = [
+  { name: "uk_phone", arity: 1, parts: [] },
+  { name: "uk_datetime", arity: 1, parts: [] },
+  { name: "person_name", arity: 1, parts: ["given", "family"] },
+  { name: "bng", arity: 2, parts: [] },
+];
 
 /** A synthetic catalogue: two connectors built, one not. */
 export const CATALOGUE = [
@@ -54,6 +65,8 @@ export interface ConnectWorld {
   cap?: number;
   /** Each upload's bytes as the route received them. */
   received?: string[];
+  /** The source's columns, as a PATCH's `deduplicate` is judged against them (IS5f3). */
+  columns?: string[];
   /** A draft's profile as the route answers it, or the refusal it answers instead (IS5f2). */
   profiles?: Record<string, { status: number; body: unknown }>;
 }
@@ -154,6 +167,7 @@ export function answerConnect(res: ServerResponse, asked: ConnectAsked): boolean
   const { method, path, person } = asked;
   const world = connectWorldOf(person);
   if (path === "/v1/ingest/connectors" && method === "GET") return json(res, 200, CATALOGUE);
+  if (path === "/v1/ingest/transforms" && method === "GET") return json(res, 200, TRANSFORMS);
   let found = /^\/v1\/investigations\/([^/]+)\/ingest\/source-files$/.exec(path);
   if (found && method === "POST") {
     if (!asked.has("add_ingest_files")) return json(res, 403, rightRequired("add_ingest_files"));
@@ -229,11 +243,28 @@ export function answerConnect(res: ServerResponse, asked: ConnectAsked): boolean
   if (typeof location === "string" && location !== "" && !world.files.some((f) => f.source_location === location)) {
     return json(res, 422, { detail: { error: "source_not_offered", detail: NOT_OFFERED_WORDS } });
   }
+  // `_check_deduplicate`: by shape at create (no draft to read the source through), against the source's columns at PATCH.
+  const dedup = sent["deduplicate"] as { key?: unknown } | null | undefined;
+  if (dedup !== undefined && dedup !== null) {
+    if (!Array.isArray(dedup.key)) return pydantic(res, ["body", "deduplicate", "key"], "Input should be a valid list", "list_type");
+    const problems: string[] = [];
+    (dedup.key as Record<string, unknown>[]).forEach((b, i) => {
+      const position = i + 1;
+      const fields = b["fields"];
+      if (Array.isArray(fields) && fields.length > 0 && !b["transform"]) problems.push(`deduplicate key ${position}: a \`fields\` binding must declare a \`transform\``);
+      const columns = typeof b["field"] === "string" ? [b["field"]] : Array.isArray(fields) ? (fields as string[]) : [];
+      if (columns.length === 0) problems.push(`deduplicate key ${position} names no source column`);
+      if (route === "update" && world.columns !== undefined) {
+        for (const column of columns) if (!world.columns.includes(column)) problems.push(`deduplicate key ${position} names '${column}', which is not a column of the source`);
+      }
+    });
+    if (problems.length > 0) return json(res, 422, { error: "recipe_rule", problems });
+  }
   // ADR-068: a blank classification is recorded as the scheme's lowest.
   const recorded = { ...handling, ...(typeof handling["classification"] === "string" ? {} : { classification: SCHEME.classification[0] }) };
   if (route === "create") {
     const id = `rcp-${Object.keys(world.drafts).length + 1}`;
-    const made = draft({ recipe_id: id, version: 1, label: sent["label"], connector_profile: sent["connector_profile"], source_location: location ?? null, handling: recorded, legal_basis: sent["legal_basis"] ?? null, created_by: person.id ?? "analyst-1" });
+    const made = draft({ recipe_id: id, version: 1, label: sent["label"], connector_profile: sent["connector_profile"], source_location: location ?? null, handling: recorded, legal_basis: sent["legal_basis"] ?? null, created_by: person.id ?? "analyst-1", ...(dedup && Array.isArray(dedup.key) && dedup.key.length > 0 ? { deduplicate: { key: dedup.key } } : {}) });
     world.drafts[id] = made;
     return json(res, 201, made);
   }
@@ -246,6 +277,11 @@ export function answerConnect(res: ServerResponse, asked: ConnectAsked): boolean
     legal_basis: sent["legal_basis"] ?? null,
     version: ((stored as Record<string, unknown>)["version"] as number) + 1,
   };
+  // Absent, the draft keeps its own key; an empty `key` clears it; a key replaces it.
+  if (dedup !== undefined && dedup !== null && Array.isArray(dedup.key)) {
+    if (dedup.key.length === 0) delete merged["deduplicate"];
+    else merged["deduplicate"] = { key: dedup.key };
+  }
   merged["ready_for_profile"] = ready(merged);
   world.drafts[recipeId as string] = merged;
   return json(res, 200, merged);

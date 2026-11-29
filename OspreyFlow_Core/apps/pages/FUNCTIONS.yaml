@@ -119,8 +119,8 @@ functions:
     name: "Studio: Connect (with Profile and Deduplicate)"
     where: "apps/workspace/src/ingest/ConnectScreen.tsx, ProfileScreen.tsx, DeduplicateControl.tsx, mounted from dag/NodeDrawer.tsx"
     slice: "IS5f"
-    scenario: "B1, B2, B3, CN1, CN2, CN3, CN4, CN5, CN6, CN7, CN8, CN9, CN10, CN11, CN12, CN13, CN14, CN15, CN16, CN17, CN18, CN19, CN20, CN21, CN22"
-    route: ""
+    scenario: "B1, B2, B3, CN1, CN2, CN3, CN4, CN5, CN6, CN7, CN8, CN9, CN10, CN11, CN12, CN13, CN14, CN15, CN16, CN17, CN18, CN19, CN20, CN21, CN22, CN23, CN24, CN25, CN26, CN27, CN28, CN29, CN30, CN31, CN32"
+    route: "/studio/connect"
     status: "planned"
   # C1 (spec/08) is proposed, not owner-ruled.
   - id: studio-verify
