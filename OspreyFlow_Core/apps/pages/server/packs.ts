@@ -31,13 +31,16 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
-import { itemsOf, readPackDraft } from "./views/packItemWords.js";
+import { itemsOf, readHistory, readPackDraft } from "./views/packItemWords.js";
 import { swapped } from "./views/packTrendsWords.js";
 import {
   NOTE_TOO_HIGH,
   PACKS_WORDS,
   PACK_ADD_WORDS,
   PACK_ITEMS_WORDS,
+  PACK_PUBLISH_WORDS,
+  EMPTY_PACK,
+  reasonFits,
   madeId,
   noteFits,
   packHref,
@@ -71,7 +74,7 @@ interface Settings {
 const RECORD_ASSESSMENT = "record_assessment";
 
 function draw(res: Response, status: number, view: Record<string, unknown>, title: string = PACKS_WORDS.title): void {
-  res.status(status).render("packs", { title, page: "packs", words: PACKS_WORDS, addWords: PACK_ADD_WORDS, itemWords: PACK_ITEMS_WORDS, view });
+  res.status(status).render("packs", { title, page: "packs", words: PACKS_WORDS, addWords: PACK_ADD_WORDS, itemWords: PACK_ITEMS_WORDS, publishWords: PACK_PUBLISH_WORDS, view });
 }
 
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
@@ -166,7 +169,13 @@ async function addStep(res: Response, conduit: Conduit, caseId: string, packId: 
 const FIELD_OF: Record<Exclude<AddKind, "note">, string> = { trend: "trend_id", assessment: "judgement_id", alert: "alert_id" };
 
 /** A working pack, with "Add an item" at its first step, or at `kind`'s second; `error` draws the second step again with its summary. */
-async function drawPack(req: Request, res: Response, conduit: Conduit, caseId: string, packId: string, kind: AddKind | undefined, status = 200, error?: AddError): Promise<void> {
+/** How the pack page is drawn beyond the pack itself (slice GR5b): with its history, or with a withdrawal's form come back in error. */
+interface PackExtras {
+  history?: boolean;
+  withdrawError?: { version: number; kept: string };
+}
+
+async function drawPack(req: Request, res: Response, conduit: Conduit, caseId: string, packId: string, kind: AddKind | undefined, status = 200, error?: AddError, extras: PackExtras = {}): Promise<void> {
   // The pack first, then the rights: the pack's refusal is answered before anything else is asked.
   const reply = await ask(conduit, { path: v1("investigations", caseId, "packs", packId) });
   if (refused(res, reply)) return;
@@ -199,7 +208,19 @@ async function drawPack(req: Request, res: Response, conduit: Conduit, caseId: s
       remove: `${here}&remove=${encodeURIComponent(item.id)}`,
     },
   }));
-  draw(res, status, { kind: "pack", ...pack, items, add, added, trends: trendsHref(caseId, packId), toPacks: packsHref(caseId), places: placesOf(req, rights, caseId) }, error ? `${PACKS_WORDS.errorPrefix} ${pack.title}` : pack.title);
+  // GR5b: "Show history" is the page again with the history read, as the person, after the pack (`history=1`).
+  let history: Record<string, unknown> | undefined;
+  if (extras.history) {
+    const asked = await ask(conduit, { path: v1("investigations", caseId, "packs", packId, "history") });
+    if (refused(res, asked)) return;
+    const read = readHistory((asked as Reply).json);
+    if (read === undefined) return unreadable(res);
+    history = read;
+  }
+  const publish = { href: `${here}&publish=1`, historyHref: `${here}&history=1` };
+  const versions = pack.versions.map((v) => ({ ...v, withdrawWrong: extras.withdrawError?.version === v.number, kept: extras.withdrawError?.version === v.number ? extras.withdrawError.kept : "" }));
+  const wrong = error !== undefined || extras.withdrawError !== undefined;
+  draw(res, status, { kind: "pack", ...pack, items, versions, here, publish, history, withdrawError: extras.withdrawError?.version, add, added, trends: trendsHref(caseId, packId), toPacks: packsHref(caseId), places: placesOf(req, rights, caseId) }, wrong ? `${PACKS_WORDS.errorPrefix} ${pack.title}` : pack.title);
 }
 
 /** "Remove 'item'" asks first (GR5a3, Q1 (a): a draft item cannot be put back); an item no longer there says so, with the way back. */
@@ -226,7 +247,57 @@ async function packsGet(req: Request, res: Response): Promise<void> {
   if (conduit === undefined) return;
   if (packId === undefined) return drawList(req, res, conduit, caseId);
   if (removing !== undefined) return drawRemove(res, conduit, caseId, packId, removing);
-  await drawPack(req, res, conduit, caseId, packId, kind);
+  if (req.query["publish"] === "1") return drawPublish(res, conduit, caseId, packId);
+  await drawPack(req, res, conduit, caseId, packId, kind, 200, undefined, { history: req.query["history"] === "1" });
+}
+
+/** "Publish" asks first, naming the version it will be (slice GR5b): the versions the pack has, plus one. */
+async function drawPublish(res: Response, conduit: Conduit, caseId: string, packId: string): Promise<void> {
+  const reply = await ask(conduit, { path: v1("investigations", caseId, "packs", packId) });
+  if (refused(res, reply)) return;
+  const pack = readPackDraft((reply as Reply).json);
+  if (pack === undefined) return unreadable(res);
+  const next = Math.max(0, ...pack.versions.map((v) => v.number)) + 1;
+  const back = packHref(caseId, packId);
+  draw(res, 200, { kind: "publish", question: PACK_PUBLISH_WORDS.question(pack.title, next), action: back, back }, PACK_PUBLISH_WORDS.publishTitle);
+}
+
+/** Publish and Withdraw (slice GR5b): each a write as the person; every refusal in words, nothing written on any refusal. */
+async function versionPost(req: Request, res: Response, caseId: string, packId: string, action: "publish" | "withdraw"): Promise<void> {
+  const back = packHref(caseId, packId);
+  let call: Call;
+  let reason = "";
+  let version = 0;
+  if (action === "withdraw") {
+    version = Number(field(req.body, "version"));
+    reason = field(req.body, "reason") ?? "";
+    if (!Number.isInteger(version) || version < 1) return notFound(res);
+    call = { method: "POST", path: v1("investigations", caseId, "packs", packId, "versions", String(version), "withdraw"), json: { reason } };
+  } else {
+    call = { method: "POST", path: v1("investigations", caseId, "packs", packId, "publish") };
+  }
+  const conduit = await conduitAs(req, res);
+  if (conduit === undefined) return;
+  if (action === "withdraw" && !reasonFits(reason)) return drawPack(req, res, conduit, caseId, packId, undefined, 422, undefined, { withdrawError: { version, kept: reason } });
+  const reply = await ask(conduit, call);
+  if (reply?.status === 401) return ended(res);
+  if (reply?.status === 403) return said(res, 403, PACK_PUBLISH_WORDS.editorOnly, back);
+  if (action === "publish") {
+    if (reply?.status === 201) {
+      const published = (reply.json as Record<string, unknown> | null | undefined)?.["version"];
+      return noticeAndBack(req, res, caseId, packId, typeof published === "number" ? PACK_PUBLISH_WORDS.published(published) : undefined);
+    }
+    // Q1 (a): a yes or no, never how many; the empty pack in the route's own sentence, matched, never passed through.
+    if (reply?.status === 409) return said(res, 409, PACK_PUBLISH_WORDS.withheld, back);
+    const detail = (reply?.json as Record<string, unknown> | null | undefined)?.["detail"];
+    if (reply?.status === 422 && detail === EMPTY_PACK) return said(res, 422, PACK_PUBLISH_WORDS.empty, back);
+    if (reply?.status === 404) return notFound(res);
+    return said(res, 502, PACK_PUBLISH_WORDS.failed, back);
+  }
+  if (reply?.status === 200) return noticeAndBack(req, res, caseId, packId, undefined);
+  if (reply?.status === 404) return noticeAndBack(req, res, caseId, packId, PACK_PUBLISH_WORDS.already);
+  if (reply?.status === 422) return drawPack(req, res, conduit, caseId, packId, undefined, 422, undefined, { withdrawError: { version, kept: reason } });
+  said(res, 502, PACK_PUBLISH_WORDS.failed, back);
 }
 
 /** A notice said once at the pack's next view, then `303` there (the moved item's heading as the fragment, when it is a move). */
@@ -336,6 +407,7 @@ async function packsPost(req: Request, res: Response): Promise<void> {
   const action = field(req.body, "action");
   if (caseId !== undefined && packId !== undefined && action === "add") return addPost(req, res, caseId, packId);
   if (caseId !== undefined && packId !== undefined && (action === "move" || action === "refresh" || action === "remove")) return itemPost(req, res, caseId, packId, action);
+  if (caseId !== undefined && packId !== undefined && (action === "publish" || action === "withdraw")) return versionPost(req, res, caseId, packId, action);
   if (caseId === undefined || req.query["pack"] !== undefined) return notFound(res);
   const title = field(req.body, "title");
   if (title === undefined) return notFound(res);

@@ -10,8 +10,8 @@ route list and the page module in step. The row is the page's own because one id
   reads strictly, what it leaves out, and that it works with scripts off  -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
 * a field named as left out that no generated type has, or a list in the
   page test that is not the scenario's                                    -> `test_every_field_named_as_left_out_is_a_field_of_the_generated_types`
-* the `reports-packs` row without its scenario ids, given a route before
-  the function is whole, or on another slice                              -> `test_the_pages_own_row_carries_the_scenario`
+* the `reports-packs` row without its scenario ids, without its route
+  (GR5b made the function whole), or on another slice                              -> `test_the_pages_own_row_carries_the_scenario`
 * the page's path not in the route list, or listed twice                  -> `test_the_route_list_holds_the_page_once`
 * the page module not the row's, at another path, for another tree, or
   not in the one table of pages                                           -> `test_the_page_module_is_its_own_rows_at_its_path`
@@ -46,7 +46,8 @@ FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "packs.test.ts"
 #: Each later part's page test, and the first row that is its: a row names the test of the part that wrote it.
-PART_TESTS = [(18, PAGES / "test" / "govuk" / "packs-add.test.ts"), (33, PAGES / "test" / "govuk" / "packs-items.test.ts")]
+PART_TESTS = [(18, PAGES / "test" / "govuk" / "packs-add.test.ts"), (33, PAGES / "test" / "govuk" / "packs-items.test.ts"),
+              (47, PAGES / "test" / "govuk" / "packs-publish.test.ts")]
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "packs.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "packs.spec.ts"
 PAGE_MODULE = PAGES / "server" / "packs.ts"
@@ -60,9 +61,9 @@ PAGE_TEST_NAME = "packs.test.ts"
 PATH = "/packs"
 ROW = "reports-packs"
 #: The rows of each part, in order: GR5a1's, then each later part's after them.
-EXPECTED_IDS = [f"PK{n}" for n in range(1, 47)]
+EXPECTED_IDS = [f"PK{n}" for n in range(1, 63)]
 ROW_NAME = "Reports: packs, made, assembled, ordered, published and withdrawn"
-ROW_SLICE = "GR5a1, GR5a2, GR5a3"
+ROW_SLICE = "GR5a1, GR5a2, GR5a3, GR5b"
 #: The types the census walks.
 CENSUS_TYPES = ("PackDraft", "ReportPack", "PackItem", "AssessmentSnapshot", "EntitySnapshot", "AlertSnapshot", "AlertEntitySnapshot",
                 "AlertLinkSnapshot", "AlertTransactionSnapshot")  # fmt: skip
@@ -233,8 +234,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     ids = [item.strip() for item in row["scenario"].split(",") if item.strip()]
     if ids != list(rows_of(section_of(data["spec_08"]))):
         found.append(f"the {ROW} row's scenario is {row['scenario']!r}, not the section's ids")
-    if row["route"] != "":
-        found.append(f"the {ROW} row has the route {row['route']!r}: the function is not whole until GR5b, so its route stays empty")
+    if row["route"] != PATH:
+        found.append(f"the {ROW} row has the route {row['route']!r}, not {PATH}: GR5b made the function whole")
     if row["name"] != ROW_NAME or row["slice"] != ROW_SLICE or row["status"] != "planned":
         found.append(f"the {ROW} row's name, slice or status has moved")
     if "apps/pages/server/packs.ts" not in row["where"]:
@@ -354,7 +355,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a left-out field of a type the census does not walk", _in_section("`ReportPack.id`", "`PackVersionSummary.version`"), census_problems, "not a type"),
     ("the page test's list not the scenario's", _replace("page_test", "const LEFT_OUT = [", 'const LEFT_OUT = ["ReportPack.title", '), census_problems, "differ"),
     ("the row without its scenario", _row(scenario=""), function_problems, "scenario"),
-    ("the row routed before the function is whole", _row(route=PATH), function_problems, "stays empty"),
+    ("the row without its route", _row(route=""), function_problems, "made the function whole"),
     ("the row on another slice", _row(slice="GR3"), function_problems, "has moved"),
     ("the path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),

@@ -5,6 +5,15 @@
         "error": "investigation_not_found"
       },
       "method": "GET",
+      "path": "/v1/investigations/case-estuary/packs/pack-history",
+      "query": {},
+      "status": 404
+    },
+    {
+      "body": {
+        "error": "investigation_not_found"
+      },
+      "method": "GET",
       "path": "/v1/investigations/case-estuary/packs/pack-history/history",
       "query": {},
       "status": 404

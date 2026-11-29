@@ -8,6 +8,18 @@
         }
       },
       "method": "GET",
+      "path": "/v1/investigations/case-estuary/packs/pack-history",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "record_assessment"
+        }
+      },
+      "method": "GET",
       "path": "/v1/investigations/case-estuary/packs/pack-history/history",
       "query": {},
       "status": 403

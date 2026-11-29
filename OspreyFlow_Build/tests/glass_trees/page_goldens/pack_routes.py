@@ -309,8 +309,8 @@ def _publish_goldens() -> list[Golden]:
         Golden("versions", "official-editor", [read["versions"], withdraw("versions", 2, reason), read["versions"], withdraw("versions", 2, reason), read["versions"]]),
         Golden("history", "official-editor", [read["history"], history]),
         Golden("history", "secret-editor", [read["history"], history]),
-        Golden("history", "reports-reader", [history]),
-        Golden("history", "outsider", [history]),
+        Golden("history", "reports-reader", [read["history"], history]),
+        Golden("history", "outsider", [read["history"], history]),
         Golden("publish-viewer", "official-viewer", [read["publish-viewer"], publish("publish-viewer"), withdraw("publish-viewer", 1, reason)]),
     ]  # fmt: skip
 

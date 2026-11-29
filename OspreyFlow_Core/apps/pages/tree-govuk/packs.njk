@@ -28,6 +28,16 @@
 </div>
 </div>
 {% endif %}
+{% if view.kind == "pack" and view.withdrawError %}
+<div class="govuk-error-summary">
+<div role="alert">
+<h2 class="govuk-error-summary__title">{{ words.errorTitle }}</h2>
+<div class="govuk-error-summary__body">
+<ul class="govuk-list govuk-error-summary__list"><li><a href="#pack-withdraw-{{ view.withdrawError }}">{{ publishWords.reasonError }}</a></li></ul>
+</div>
+</div>
+</div>
+{% endif %}
 {% if view.kind == "pack" and view.added %}
 <div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="pack-banner-title">
 <div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="pack-banner-title">{{ addWords.bannerTitle }}</h2></div>
@@ -119,6 +129,55 @@
 {% else %}
 <p>{{ words.noItems }}</p>
 {% endfor %}
+{% if view.publish %}
+<p><a href="{{ view.publish.href }}">{{ publishWords.publish }}</a></p>
+<h2 id="pack-versions">{{ publishWords.versions }}</h2>
+{% if view.versions.length > 0 %}
+<table class="table pack__versions">
+<caption class="caption">{{ publishWords.versionsCaption }}</caption>
+<thead>
+<tr>{% for column in publishWords.versionColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for v in view.versions %}<tr><th scope="row">{{ v.number }}</th><td>{{ v.publishedOn }}</td><td>{{ v.by }}</td><td>{% if v.live %}{{ publishWords.live }}{% else %}{{ publishWords.withdrawn(v.withdrawnOn, v.withdrawnBy, v.reason) }}{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% for v in view.versions %}{% if v.live %}
+<form method="post" action="{{ view.here }}" class="pack__withdraw" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="withdraw">
+<input type="hidden" name="version" value="{{ v.number }}">
+<div class="govuk-form-group{% if v.withdrawWrong %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="pack-withdraw-{{ v.number }}">{{ publishWords.reasonLabel(v.number) }}</label>
+<p id="pack-withdraw-{{ v.number }}-hint" class="govuk-hint">{{ publishWords.reasonHint }}</p>
+{% if v.withdrawWrong %}<p class="govuk-error-message">{{ words.errorPrefix }} {{ publishWords.reasonError }}</p>
+{% endif %}<input class="input govuk-input" id="pack-withdraw-{{ v.number }}" name="reason" type="text" value="{{ v.kept }}" aria-describedby="pack-withdraw-{{ v.number }}-hint">
+</div>
+<button type="submit" class="btn">{{ publishWords.withdraw(v.number) }}</button>
+</form>
+{% endif %}{% endfor %}
+{% else %}
+<p>{{ publishWords.noVersions }}</p>
+{% endif %}
+{% if view.history %}
+<h2 id="pack-history">{{ publishWords.earlier }}</h2>
+{% if view.history.withheld %}<p class="pack__withheld">{{ words.withheld }}</p>
+{% endif %}
+{% for item in view.history.items %}
+<section class="pack-snapshot pack-snapshot--{{ item.kind }}">
+<h3>{{ item.heading }}</h3>
+{% if item.replacedOn %}<p>{{ publishWords.replaced(item.replacedOn) }}</p>
+{% endif %}<p>{{ item.marking }}</p>
+{% for line in item.lines %}<p>{{ line }}</p>
+{% endfor %}{% if item.trend %}<p>{{ item.trend.sentence }}</p>
+{% endif %}</section>
+{% else %}
+<p>{{ publishWords.noEarlier }}</p>
+{% endfor %}
+{% else %}
+<p><a href="{{ view.publish.historyHref }}">{{ publishWords.showHistory }}</a></p>
+{% endif %}
+{% endif %}
 {% if view.add %}
 <h2 id="pack-add">{{ addWords.heading }}</h2>
 {% if view.add.kind == "choose" %}
@@ -177,6 +236,15 @@
 {% endif %}
 <p><a href="{{ view.trends }}">{{ words.trends }}</a></p>
 <p><a href="{{ view.toPacks }}">{{ words.toPacks }}</a></p>
+{% elif view.kind == "publish" %}
+<h1>{{ publishWords.publishTitle }}</h1>
+<p>{{ view.question }}</p>
+<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="publish">
+<button type="submit" class="btn btn--primary">{{ publishWords.publishButton }}</button>
+</form>
+<p><a href="{{ view.back }}">{{ publishWords.cancel }}</a></p>
 {% elif view.kind == "remove" %}
 <h1>{{ itemWords.removeTitle }}</h1>
 <p>{{ view.question }}</p>

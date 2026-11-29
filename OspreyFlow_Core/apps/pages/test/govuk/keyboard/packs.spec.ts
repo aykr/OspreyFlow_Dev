@@ -158,3 +158,40 @@ test.describe("a pack's items by keyboard, with scripts", () => {
     });
   });
 });
+
+// Publishing, withdrawing and the history (slice GR5b; scenario PK60; rule 13: a case per action).
+test.describe("publishing a pack by keyboard, with scripts", () => {
+  test("PKK11: by keyboard alone, publishes a pack, after its question", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/packs?case=case-estuary&pack=pack-publish`);
+      await page.getByRole("link", { name: "Publish", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Publish", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Published as version 1.")).toHaveCount(1);
+    });
+  });
+
+  test("PKK12: by keyboard alone, withdraws a version with its reason", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/packs?case=case-estuary&pack=pack-versions`);
+      await page.getByLabel("Why version 2 is withdrawn").focus();
+      await page.keyboard.type("Superseded by the quarterly pack.");
+      await page.getByRole("button", { name: "Withdraw version 2" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("button", { name: "Withdraw version 2" })).toHaveCount(0);
+    });
+  });
+
+  test("PKK13: by keyboard alone, shows the history", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/packs?case=case-estuary&pack=pack-history`);
+      await page.getByRole("link", { name: "Show history" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { name: "Earlier snapshots" })).toHaveCount(1);
+    });
+  });
+});

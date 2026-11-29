@@ -63,6 +63,68 @@ export interface PackView {
   items: ItemView[];
   /** Every item's id, in the order sent: never drawn. */
   ids: string[];
+  /** The pack's versions, oldest first (slice GR5b). */
+  versions: VersionView[];
+}
+
+/** One `PackVersionSummary` as the page draws it (slice GR5b): who by name as the route sends it, "someone" otherwise, never an id. */
+export interface VersionView {
+  number: number;
+  publishedOn: string;
+  by: string;
+  live: boolean;
+  withdrawnOn: string | undefined;
+  withdrawnBy: string | undefined;
+  reason: string | undefined;
+}
+
+const SOMEONE = "someone";
+
+function isVersion(v: unknown): boolean {
+  return (
+    isObject(v) &&
+    isNumber(v["version"]) &&
+    isDay(v["published_at"]) &&
+    isText(v["published_by"]) &&
+    optional(v, "published_by_name", isText, true) &&
+    optional(v, "withdrawn_at", isDay, true) &&
+    optional(v, "withdrawn_by", isText, true) &&
+    optional(v, "withdrawn_by_name", isText, true) &&
+    optional(v, "withdrawal_reason", isText, true)
+  );
+}
+
+/** A list of `PackVersionSummary`, strictly, in the order sent; `undefined` when one is not. */
+export function versionsOf(list: unknown): VersionView[] | undefined {
+  if (list === undefined) return [];
+  if (!isList(list) || !list.every(isVersion)) return undefined;
+  return (list as Fields[]).map((v) => {
+    const withdrawn = isDay(v["withdrawn_at"]) ? (v["withdrawn_at"] as string) : undefined;
+    return {
+      number: v["version"] as number,
+      publishedOn: formatDay(v["published_at"] as string),
+      by: isText(v["published_by_name"]) ? (v["published_by_name"] as string) : SOMEONE,
+      live: withdrawn === undefined,
+      withdrawnOn: withdrawn === undefined ? undefined : formatDay(withdrawn),
+      withdrawnBy: withdrawn === undefined ? undefined : isText(v["withdrawn_by_name"]) ? (v["withdrawn_by_name"] as string) : SOMEONE,
+      reason: isText(v["withdrawal_reason"]) ? (v["withdrawal_reason"] as string) : undefined,
+    };
+  });
+}
+
+/** `GET …/packs/{pack_id}/history`'s `PackHistory` (slice GR5b): each earlier snapshot drawn as an item, with the day it was replaced,
+ * the yes or no of withheld ones, and the versions; `undefined` when it is not one. */
+export function readHistory(body: unknown): { items: (ItemView & { replacedOn: string | undefined })[]; withheld: boolean; versions: VersionView[] } | undefined {
+  if (!isObject(body) || typeof body["withheld"] !== "boolean" || !isList(body["earlier_snapshots"])) return undefined;
+  const read = itemsOf({ items: body["earlier_snapshots"] });
+  const versions = versionsOf(body["versions"]);
+  if (read === undefined || versions === undefined || body["versions"] === undefined) return undefined;
+  const snapshots = body["earlier_snapshots"] as Fields[];
+  return {
+    items: read.items.map((item, i) => ({ ...item, replacedOn: isDay(snapshots[i]?.["replaced_at"]) ? formatDay(snapshots[i]?.["replaced_at"] as string) : undefined })),
+    withheld: body["withheld"],
+    versions,
+  };
 }
 
 const SEVERITIES = oneOf("low", "medium", "high");
@@ -188,6 +250,8 @@ export function readPackDraft(body: unknown): PackView | undefined {
   if (!isObject(body) || !isReportPack(body["pack"]) || typeof body["withheld"] !== "boolean" || !optional(body, "marking", isText, true)) return undefined;
   const read = itemsOf(body);
   if (read === undefined) return undefined;
+  const versions = versionsOf(body["pack"]["versions"]);
+  if (versions === undefined) return undefined;
   const marking = body["marking"];
-  return { title: body["pack"]["title"] as string, marking: isText(marking) ? marking : undefined, withheld: body["withheld"], ...read };
+  return { title: body["pack"]["title"] as string, marking: isText(marking) ? marking : undefined, withheld: body["withheld"], ...read, versions };
 }

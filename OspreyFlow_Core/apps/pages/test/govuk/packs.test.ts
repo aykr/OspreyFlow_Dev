@@ -172,7 +172,6 @@ const LEFT_OUT = [
   "ReportPack.created_by",
   "ReportPack.created_at",
   "ReportPack.updated_at",
-  "ReportPack.versions",
   "PackItem.id",
   "PackItem.added_by",
   "PackItem.added_at",
@@ -195,6 +194,8 @@ const DRAWN: Record<string, (b: Body) => void> = {
   "PackDraft.withheld": (b) => void (b["withheld"] = false),
   "PackDraft.marking": (b) => void (b["marking"] = "SECRET"),
   "ReportPack.title": (b) => void (at(b, "pack")["title"] = "Another pack"),
+  // GR5b: the versions are drawn, each with its number, day and who.
+  "ReportPack.versions": (b) => void (at(b, "pack")["versions"] = [{ version: 1, published_at: "2026-11-03T15:00:00Z", published_by: "someone-synthetic", published_by_name: "Sam Synthetic" }]),
   "PackItem.kind": (b) => void (itemOfKind(b, "note")["kind"] = "entity"),
   "PackItem.marking": (b) => void (itemOfKind(b, "alert")["marking"] = "OFFICIAL-SENSITIVE"),
   "PackItem.trend": (b) => void (at(itemOfKind(b, "trend"), "trend", "definition")["title"] = "Another trend"),

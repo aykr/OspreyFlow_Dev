@@ -69,4 +69,22 @@ test.describe("packs with scripts switched off", () => {
       await expect(page.locator("section.pack-item")).toHaveCount(4);
     });
   });
+
+  // Publishing, withdrawing and the history (slice GR5b; scenario PK61), by forms and links alone.
+  test("PKO4: publishes, withdraws and shows the history by forms alone", async ({ page }) => {
+    await withPackGoldens(assets, "official-editor", async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/packs?case=case-estuary&pack=pack-publish`);
+      await page.getByRole("link", { name: "Publish", exact: true }).click();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      await expect(page.getByText("Published as version 1.")).toHaveCount(1);
+      await page.goto(`${base}/packs?case=case-estuary&pack=pack-versions`);
+      await page.getByLabel("Why version 2 is withdrawn").fill("Superseded by the quarterly pack.");
+      await page.getByRole("button", { name: "Withdraw version 2" }).click();
+      await expect(page.getByRole("button", { name: "Withdraw version 2" })).toHaveCount(0);
+      await page.goto(`${base}/packs?case=case-estuary&pack=pack-history`);
+      await page.getByRole("link", { name: "Show history" }).click();
+      await expect(page.getByRole("heading", { name: "Earlier snapshots" })).toHaveCount(1);
+    });
+  });
 });
