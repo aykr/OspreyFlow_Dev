@@ -1309,6 +1309,20 @@ site-grid connector and the ordinary recipe engine synchronously against the pla
 one geometry per cell; redrawing the grid is idempotent (`on_match: reference` in the connector's
 own recipe) rather than creating duplicate location entities.
 
+**A grid's cells take the site's unit (the owner's ruling of 27 November 2026, SE9k).** Each cell
+location and its polygon written by a draw carry the site's own `owning_unit` as both `owning_unit`
+and `originator`, set in that draw's run defaults, never written under another unit and changed
+afterwards. The classification and handling code are the recipe's. Under a handling code that is not
+restricted, as the recipe's `P` is not, the unit filters no read (`01_DOMAIN_MODEL.md` §2.2). **A
+grid drawn before this keeps `unit-1`**, whichever unit owns its site, on its cells and polygons,
+and nothing is backfilled. A later draw gives the site's unit to the new cells and new polygons it
+writes only: a cell already stored is matched and keeps its unit, even when its reference moves to a
+new polygon (§2.2, ADR-102: the unit stays the first write's), and a polygon already stored is not
+loaded again. So a redraw of the same grid changes no unit, and a redraw that moves or refines it
+can leave a stored cell naming `unit-1` over a polygon naming the site's unit. A polygon is keyed by
+its corners, so two sites with identical corners share one, which keeps the first draw's unit.
+(`tests/services/api/test_site_grid_owning_unit.py`.)
+
 ### 3.10 Ontology and map
 
 ```
