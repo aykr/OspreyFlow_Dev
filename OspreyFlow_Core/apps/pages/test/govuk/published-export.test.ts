@@ -157,8 +157,8 @@ describe("Export PDF on the GOV.UK Published page", () => {
     expect(words(official.text)).not.toContain("A note only a SECRET reader may see.");
     expect(words(secret.text)).toContain("A note only a SECRET reader may see.");
     expect(exported("export", "export-official")["withheld"]).toBe(true);
-    expect(words(official.text)).toContain("Some items are not shown to you.");
-    expect(words(secret.text)).not.toContain("Some items are not shown to you.");
+    expect(words(official.text)).toContain("Some items of this pack are not shown to you");
+    expect(words(secret.text)).not.toContain("Some items of this pack are not shown to you");
   });
 
   it("PB18: access control: nothing within the exporter's handling is said in the page's words, and nothing is drawn", async () => {
