@@ -106,6 +106,9 @@ function wireTurns(region: HTMLElement, container: HTMLElement, map: MapLibreMap
   const record = (): void => {
     container.setAttribute("data-bearing", map.getBearing().toFixed(1));
     container.setAttribute("data-pitch", map.getPitch().toFixed(1));
+    // The corners the image source holds now, after any turn: what it draws, never recomputed from the screen.
+    const source = map.getSource("plan") as unknown as { coordinates?: number[][] } | undefined;
+    if (source?.coordinates) container.setAttribute("data-plan-corners", source.coordinates.map(([lon, lat]) => `${lon},${lat}`).join(";"));
   };
   const apply = (): void => {
     map.jumpTo({ bearing, pitch });
