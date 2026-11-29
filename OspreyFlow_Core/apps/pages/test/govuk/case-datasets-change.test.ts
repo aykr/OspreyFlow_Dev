@@ -447,7 +447,7 @@ describe("changing what a case reads on the GOV.UK tree (GR1f3)", () => {
       expect(refusalProblems(res, unknown), id).toEqual([]);
     }
     // A form that is not the change's: an action or a case repeated, a case holding a slash: the 404 page, nothing asked.
-    for (const fields of [{ action: ["datasets", "datasets"], case: "c-harbour", dataset: "ds-logs" }, { action: "datasets", case: ["c-harbour", "c-home"], dataset: "ds-logs" }, { action: "datasets", case: "c-harbour/brief", dataset: "ds-logs" }, { action: "datasets", dataset: "ds-logs" }]) {
+    for (const fields of [{ action: ["datasets", "datasets"], case: "c-harbour", dataset: "ds-logs" }, { action: "datasets", case: ["c-harbour", "c-home"], dataset: "ds-logs" }, { action: "datasets", case: "c-harbour/brief", dataset: "ds-logs" }, { action: "datasets", dataset: "ds-logs" }] as Record<string, string | string[]>[]) {
       w.conduit.calls.splice(0);
       const res = await postAs(w, s, fields);
       expect(refusalProblems(res, unknown), JSON.stringify(fields)).toEqual([]);
