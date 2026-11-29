@@ -1009,3 +1009,10 @@
 .pipeline-canvas__name { fill: var(--text-primary); font-size: var(--fs-13); }
 .pipeline-canvas__warning { fill: var(--text-primary); font-size: var(--fs-13); font-weight: 600; }
 .pipeline-canvas__head { color: var(--border-strong); }
+/* The editor's palette (slice IS4g2a), drawn by `modules/pipeline-canvas.ts` beside the canvas: each item a button. */
+.pipeline-palette { margin: 0 0 var(--sp-12); }
+.pipeline-palette__items { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0 0 var(--sp-8); padding: 0; }
+.pipeline-palette__items li { margin: 0; }
+.pipeline-palette__item { margin: 0; cursor: grab; }
+.pipeline-canvas__box:focus { outline: none; }
+.pipeline-canvas__box:focus rect { stroke-width: 3; }

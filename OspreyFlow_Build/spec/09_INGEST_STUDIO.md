@@ -399,11 +399,11 @@ owed for 0.7.5.
 
 **The editor, item by item.**
 
-1. **A palette** of sources, transformations, and the domain model's items and links (Amendment 23 point 1). *To be built by
-   IS4g2a.*
+1. **A palette** of sources, transformations, and the domain model's items and links (Amendment 23 point 1). *As built
+   (IS4g2a)*, below; an item dropped as a target and a link drawn on the canvas: *to be built by IS4g2c*.
 2. **Boxes dragged onto a canvas, left to right** (point 1), the canvas drawn by the server as plain SVG, each box a link, so the
    drawing works with scripts off (point 9). The drawing, read-only: *as built (IS4g1)*, below; boxes dragged on, or added by
-   keyboard: *to be built by IS4g2a*.
+   keyboard: *as built (IS4g2a)*, below.
 3. **Boxes joined by their dots, by pointer, and by keyboard: press one dot, then the other** (point 1). *To be built by IS4g2b*;
    the line form that does the same job with scripts off: *as built (IS4c2)*, below.
 4. **The join-two-sources step** (the Join of `schemas/staging.py`, two tables on a declared key). *As built (IS4c2)*, below.
@@ -575,6 +575,29 @@ twin and the keyboard's way**: the drawing's links take `tabindex="-1"`, so the 
 one of the list's steps, items or links (the list also keeps the stored nodes the drawing folds out). Colours are the stylesheet's
 classes alone, from the design tokens; no script, style attribute or handler; with scripts off the drawing shows and each box still
 opens its drawer. A pipeline of more than 60 boxes is not drawn, said in words, and the list shows it whole; never a part of it.
+
+**Editing on the canvas** (*as built, IS4g2a*; Amendment 23 points 1 and 9; Scenario PC, rows PC14 to PC24). In the editor
+(`&view=edit`) the canvas draws the **working copy**, not what is stored, and each box's link goes to its entry in the editor's list
+(a link to the read-only drawer would leave the working copy behind). `apps/pages/modules/pipeline-canvas.ts`, a plain TypeScript
+module loaded in the editor alone (so never for a viewer, nor on the read-only page), adds:
+
+- **the palette** beside the canvas, drawn from the editor's own *Add to the pipeline* form: its groups and items, in its order, as
+  the rights allow (no Sources without `add_ingest_files`), each item a button that may be dragged;
+- **an item dragged onto a box** adds it reading that box (a Join or a Union reads the chosen box too); dropped on empty canvas it
+  reads the chosen box, or nothing, and a step that reads nothing is the form's own refusal; never a box the person did not name;
+- **an item pressed** (Enter) adds it reading the chosen box, its words saying so before it is pressed ("Adds a Filter reading
+  Orders with suppliers");
+- **the choice**: one box of the drawing is a tab stop in the editor, the chosen one, and the arrow keys move it along the boxes in
+  the list's order; Enter opens its drawer by the list's own button; Delete removes it by the editor's own Remove, with Remove's
+  refusals (the root, a source a step reads) in words, and a box Remove is not offered for (an expert step, to a person without
+  `write_sql_transforms`; the load) said so.
+
+**The module sends no request of its own**: each gesture fills the editor's form and submits it as a person pressing that form's
+button would, so the gate, the rights, the working copy's checks and the access tests are the forms'. The page is drawn again by the
+server, which says what an add or a remove did in the editor's status region ("Added a Filter reading Orders with suppliers.",
+"Removed Filter.") and names the box to focus, the step just added or opened. The module's words are the server's, written into the
+figure's data. Nothing is saved until *Save the pipeline*, so *Discard changes* brings back anything a gesture did. With scripts off
+there is no palette and the drawing adds no stop: the editor's forms do every action.
 
 ## 2. Stage 1 — Connect
 

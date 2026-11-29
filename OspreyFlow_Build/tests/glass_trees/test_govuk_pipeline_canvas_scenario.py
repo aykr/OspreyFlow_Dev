@@ -1,4 +1,4 @@
-"""Scenario PC: the pipeline canvas drawn by the server on the GOV.UK tree (slice IS4g1; ADR-140 Amendment 23 points 1, 2 and 9;
+"""Scenario PC: the pipeline canvas drawn by the server on the GOV.UK tree, and its editing (slices IS4g1 and IS4g2a; ADR-140 Amendment 23 points 1, 2 and 9;
 ADR-152 decision 12, "each rebuilt screen's acceptance scenario is written first").
 
 `spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario PC") holds one row per behaviour, and `spec/09_INGEST_STUDIO.md` section 1.5 says
@@ -12,13 +12,16 @@ layout and the canvas's template in step:
 * a case of React's layout tests dropped from the port (PC13) -> `test_pc13_the_port_runs_react_s_layout_cases`
 * a keyboard or scripts-off case missing, or one that uses a pointer -> `test_the_keyboard_and_scripts_off_cases`
 * a script, an inline style, a handler, a colour or a tab stop in the canvas's template -> `test_the_canvas_template_is_inert`
+* the editing module sending a request of its own, writing markup from a string, or holding words of its own
+  -> `test_the_editing_module_only_submits_the_forms` (IS4g2a)
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only and plants every fault in an in-memory
 copy of what it read. The files: `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS.md,09_INGEST_STUDIO.md,00_ARCHITECTURE.md,
 02_GLASS_FRONTEND.md,06_DECISIONS.md}`; under `OspreyFlow_Core`: `apps/workspace/src/ingest/dag/{pipelineLayout.ts,
 PipelineCanvas.tsx,PipelineCanvas.test.tsx}`, `services/api/app.py`, `apps/pages/PARITY_EXCEPTIONS.yaml`,
 `packages/glass-shared/src/ingest/pipelineLayout.test.ts`, `apps/pages/FUNCTIONS.yaml`,
-`apps/pages/tree-govuk/studio/pipeline-canvas.njk`, `apps/pages/test/govuk/{pipeline-canvas.test.ts,pipelineCanvasWalk.ts}`,
+`apps/pages/tree-govuk/studio/pipeline-canvas.njk`, `apps/pages/modules/pipeline-canvas.ts`,
+`apps/pages/test/govuk/{pipeline-canvas.test.ts,pipeline-canvas-edit.test.ts,pipelineCanvasWalk.ts}`,
 `apps/pages/test/govuk/{keyboard,scripts-off}/pipeline-canvas.spec.ts`.
 """
 
@@ -41,23 +44,39 @@ ROW = "studio-pipeline-canvas"
 SECTION = "## Scenario PC"
 TESTS = {
     "pipeline-canvas.test.ts": PAGES / "test" / "govuk" / "pipeline-canvas.test.ts",
+    "pipeline-canvas-edit.test.ts": PAGES / "test" / "govuk" / "pipeline-canvas-edit.test.ts",
     "pipelineLayout.test.ts": CORE / "packages" / "glass-shared" / "src" / "ingest" / "pipelineLayout.test.ts",
     "govuk/keyboard/pipeline-canvas.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "pipeline-canvas.spec.ts",
     "govuk/scripts-off/pipeline-canvas.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "pipeline-canvas.spec.ts",
 }
 WALK = PAGES / "test" / "govuk" / "pipelineCanvasWalk.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "pipeline-canvas.njk"
+MODULE = PAGES / "modules" / "pipeline-canvas.ts"
 REACT_LAYOUT_TESTS = CORE / "apps" / "workspace" / "src" / "ingest" / "dag" / "PipelineCanvas.test.tsx"
 BRIEF: dict[str, str] = {
     **{f"PC{n}": "pipeline-canvas.test.ts" for n in range(1, 11)},
     "PC11": "govuk/keyboard/pipeline-canvas.spec.ts",
     "PC12": "govuk/scripts-off/pipeline-canvas.spec.ts",
     "PC13": "pipelineLayout.test.ts",
+    **{f"PC{n}": "pipeline-canvas-edit.test.ts" for n in (14, 15, 16, 17, 18, 19, 20, 21, 24)},
+    "PC22": "govuk/keyboard/pipeline-canvas.spec.ts",
+    "PC23": "govuk/scripts-off/pipeline-canvas.spec.ts",
 }
 #: Rows proved by a case whose title is not the row's id: several rows one case (PC8 and PC10), or a ported file.
 UNTITLED = {"PC8", "PC10", "PC13"}
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|'|`)(PC\d+)[:,]""")
-SPEC_09_SAYS = ("The canvas, drawn by the server", "as built, IS4g1", "folds out", "adds no tab stop", "never a part of it", "Scenario PC")
+SPEC_09_SAYS = (
+    "The canvas, drawn by the server",
+    "as built, IS4g1",
+    "folds out",
+    "adds no tab stop",
+    "never a part of it",
+    "Scenario PC",
+    "Editing on the canvas",
+    "as built, IS4g2a",
+    "The module sends no request of its own",
+    "never a box the person did not name",
+)
 
 
 def read(path: Path) -> str:
@@ -113,6 +132,7 @@ def inputs() -> dict[str, Any]:
         "react": read(REACT_LAYOUT_TESTS),
         "functions": yaml.safe_load(read(PAGES / "FUNCTIONS.yaml"))["functions"],
         "template": read(TEMPLATE),
+        "module": read(MODULE),
     }
 
 
@@ -213,8 +233,36 @@ def template_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+#: What the editing module must never hold: a request of its own, markup made from a string, or a word of the page's own (its words
+#: are the server's, read from the figure's data).
+MODULE_REFUSES = {
+    "fetch(": "a request of its own (fetch)",
+    "XMLHttpRequest": "a request of its own (XMLHttpRequest)",
+    "sendBeacon": "a request of its own (sendBeacon)",
+    "WebSocket": "a request of its own (WebSocket)",
+    "EventSource": "a request of its own (EventSource)",
+    ".submit()": "a form sent without its button (submit)",
+    "innerHTML": "markup made from a string (innerHTML)",
+    "insertAdjacentHTML": "markup made from a string (insertAdjacentHTML)",
+}
+
+
+def module_problems(data: dict[str, Any]) -> list[str]:
+    body = without_comments(data["module"])
+    if not body:
+        return ["the editing module is not a file"]
+    found = [f"the editing module holds {why}" for needle, why in MODULE_REFUSES.items() if needle in body]
+    if "requestSubmit(" not in body:
+        found.append("the editing module never submits a form as its button would")
+    # Its words are the server's: a sentence written in the module (a capital, words, a full stop or a colon) is its own.
+    for said in re.findall(r'"([A-Z][a-z]+(?: [a-z]+){2,}[^"]*)"', body):
+        found.append(f"the editing module says words of its own: {said!r}")
+    return found
+
+
 def problems(data: dict[str, Any]) -> list[str]:
     return [
+        *module_problems(data),
         *scenario_problems(data),
         *citation_problems(data),
         *spec_09_problems(data),
@@ -253,6 +301,10 @@ def test_the_canvas_template_is_inert() -> None:
     assert template_problems(inputs()) == []
 
 
+def test_the_editing_module_only_submits_the_forms() -> None:
+    assert module_problems(inputs()) == []
+
+
 def test_the_real_inputs_have_no_problem() -> None:
     assert problems(inputs()) == []
 
@@ -282,6 +334,11 @@ def _sub(key: str, name: str | None, old: str, new: str) -> Any:
         (_sub("walk", None, "tabOrder(page)", "page.title()"), "never reads the tab order"),
         (_sub("tests", "govuk/scripts-off/pipeline-canvas.spec.ts", "javaScriptEnabled: false", "javaScriptEnabled: true"), "never switches scripts off"),
         (lambda d: next(r for r in d["functions"] if r["id"] == ROW).update(route="/studio/pipelines"), "has a route or is not planned"),
+        (_sub("module", None, "    addForm.requestSubmit(addButton);", '    void fetch("/studio/pipelines");'), "a request of its own (fetch)"),
+        (_sub("module", None, "  says.className", '  says.innerHTML = "<b></b>";\n  says.className'), "markup made from a string"),
+        (_sub("module", None, "words.palette;", '"Add something to the pipeline";'), "says words of its own"),
+        (_sub("spec_09", None, "never a box the person did not name", "a box near it"), "does not say 'never a box the person did not name'"),
+        (lambda d: d.update(spec_08="\n".join(x for x in d["spec_08"].splitlines() if not x.startswith("| PC22 |"))), "spec/08 does not have PC22"),
     ],
 )
 def test_each_planted_fault_is_caught(change: Any, expected: str) -> None:
