@@ -724,7 +724,7 @@ reasoning, are recorded as out of scope for v1, not deleted from here.
 | OP9 | A run or a day whose counts are withheld says "withheld" and the reason, never a number, and the runs' page says once that some counts are withheld. | `packages/glass-shared/src/admin/operationsWords.ts` "counts withheld" | `admin-operations.test.ts` | GOV.UK |
 | OP10 | One render asks the ageing, the runs and the schedules once each, in that order, then the side navigation's rights; a schedule's runs ask the schedules, then its runs. | `apps/workspace/src/admin/Schedules.tsx` "Every scheduled pipeline in this deployment." | `admin-operations.test.ts` | GOV.UK |
 | OP11 | No form but the window's `GET` form and the layout's sign-out; no write control. | `spec/06_DECISIONS.md` "lists as tables and actions as links" | `admin-operations.test.ts` | GOV.UK |
-| OP12 | By keyboard and with scripts off, the window's form and each schedule's runs link work. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-operations.test.ts`, `keyboard/admin-operations.spec.ts` | GOV.UK |
+| OP12 | By keyboard and with scripts off, the window's form and each schedule's runs link work. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-operations.test.ts`, `keyboard/admin-operations.spec.ts`, `scripts-off/admin-operations.spec.ts` | GOV.UK |
 
 **What each is read from.** A row's words are in the file it names. A row that says "none" is a duty of the page with no counterpart in a source, and says why.
 
