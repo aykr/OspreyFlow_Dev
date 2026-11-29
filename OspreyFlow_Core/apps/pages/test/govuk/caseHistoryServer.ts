@@ -62,6 +62,6 @@ export async function walkHistory(page: Page, assets: Assets): Promise<void> {
     await tabTo(page, "button: Restore the graph");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(`${base}/cases/graph?case=${CASE}`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Live graph: Harbour watch");
   });
 }
