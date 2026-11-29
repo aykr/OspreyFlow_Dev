@@ -200,3 +200,31 @@ asks):**
 2. `answerPublish` against `app.py:13625-13650`, `:14195-14307`, `:14474-14520`, `:3133-3147` and `:4030-4192`, and
    `studio_publish.py:765-768` and `:799-800`.
 3. `deployBody` against `PublishScreen.tsx:252-256`.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November). Nothing pushed, nothing
+merged into main. The branch was checked out in `~/away-studio2`, clean and with no session in it; it was freed with
+`git switch --detach` there.
+
+- **Level with main at `ac0fb1d5e`**, through `away/CK1` (level, with its catch-up): `git merge --no-edit away/CK1`,
+  merge commit `1f995d43a`. **No conflicts.** Scenario PB sits directly after CH, as the index says.
+- **Tests and checks**, through `d246_ns.sh` at nice 19 from `~/away-cu-studio`:
+  - GOV.UK publish and load rules, GOV.UK frame, F1's places: **45 passed**.
+  - GOV.UK walks (publish keyboard and scripts off): **6 passed**.
+  - `npm test --workspace apps/pages` (plain `TMPDIR`): **1373 passed, 1 failed**: CS61 in main's own
+    `case-views.test.ts`, under load, as in four other runs of this session; it passes alone.
+  - lint, typecheck, `no_react_check`, ruff: clean. The brief's 15 pytest files with the PB, CH and MP scenario files:
+    **939 passed**.
+  - `citation-check` (3465 files), `ui-words-check` and its test (8 passed), `design-check` and `colour_drift_check`,
+    `route-coverage-check` (435, no drift), `test-file-coverage-check` (1326, no drift): all exit 0.
+- **Review against the brief.** PB1 to PB11 each have a test. PB8 holds each right's control disabled with its reason, each
+  forged post sent and refused by the Conduit (no publish right, no run right, a viewer), the draft unread without Edit
+  pipelines, and another unit's pipeline and none byte for byte but for the nonce, token and id. PB4 sends no run after a
+  refused deploy. PB10: the brief says "React's four cases", but React's `keyboard/publish.spec.ts` walks scheduling
+  (IS5e2's scope) and its registry self-check; every action this page has (Deploy, Deploy and run now, Run now) is walked by
+  keyboard and with scripts off. No "recipe" on screen; no folder walk; no fixed port.
+- **Findings:** none needing a change.
+- **Still open (for the morning, not the owner's kind; the report's own):** Deploy sends the schedule the draft already
+  holds, as React does, not the brief's `{}` (which would drop a schedule set on the Runs tab); Run now sends React's
+  `{"source_location": null}`. If the brief's bodies are wanted, React changes too (decision 12).
