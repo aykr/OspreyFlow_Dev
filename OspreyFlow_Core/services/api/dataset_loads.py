@@ -722,8 +722,8 @@ def counts_of(load: DatasetLoad) -> dict[str, int]:
 COUNTS_WITHHELD = "Its counts are withheld: its run wrote rows at a marking you may not view."
 COUNTS_UNREADABLE = "Its counts could not be read from the record of its run."
 #: Catch-up review, 29 November 2026 (rule 3): a step refused because its files changed keeps Run
-#: now's words, which name the files; the ledger gives a run's file only to a reader who may view its
-#: source, so the names are said to the load's starter alone, and to anyone else only this.
+#: now's words, which name the files; the ledger gives a run's file only to a reader who may view
+#: its source, so the names are said to the load's starter alone, and to anyone else only this.
 FILES_CHANGED_FOR_OTHERS = (
     "not run: its files have changed since Test checked them. Nothing of it was loaded."
 )
