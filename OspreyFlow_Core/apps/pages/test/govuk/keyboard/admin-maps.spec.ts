@@ -56,16 +56,50 @@ async function withMaps(run: (base: string) => Promise<void>): Promise<void> {
 const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test.describe("Admin › Maps with scripts on", () => {
-  test("MG8: Tab reaches the skip link, the sign-out, the side navigation's link and the way back, and the tables add no stop", async ({ page }) => {
+  test("MG8: Tab reaches the skip link, the sign-out, the side navigation's link, each provider's link and Add a provider (AD3s), and the way back", async ({ page }) => {
     await withMaps(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=maps`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Maps");
       await expect(page.getByRole("table", { name: "Map providers", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Maps", "a: Back to Home"]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Maps", "a: Local streets (local-streets)", "a: Hosted tiles (synthetic) (hosted-synthetic)", "a: OGC service (synthetic) (ogc-synthetic)", "a: Add a provider", "a: Back to Home"]);
       await page.getByRole("link", { name: "Maps", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps$`));
+    });
+  });
+
+  test("MG20: by keyboard alone a key is set, the provider made the default, edited, and its key removed after its question", async ({ page }) => {
+    await withMaps(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=maps`);
+      await page.getByRole("link", { name: "Hosted tiles (synthetic) (hosted-synthetic)", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps&provider=hosted-synthetic$`));
+      await page.locator("#key").focus();
+      await page.keyboard.type("sk-test-0000-synthetic");
+      // The button itself, by Tab and Enter: Enter in the field alone would submit a one-field form with no button at all.
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Rotate the key", exact: true })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("the key is set");
+      await expect(page.locator("#key")).toHaveValue("");
+      await page.getByRole("button", { name: "Make the default: Hosted tiles (synthetic)", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("The map now opens on Hosted tiles (synthetic).");
+      await page.getByRole("link", { name: "Edit Hosted tiles (synthetic)", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.locator("#label").focus();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" two");
+      await page.getByRole("button", { name: "Save the provider", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Hosted tiles (synthetic) two is saved.");
+      await page.getByRole("link", { name: "Remove the key for Hosted tiles (synthetic) two", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Yes, remove the key", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("the key is removed");
     });
   });
 });

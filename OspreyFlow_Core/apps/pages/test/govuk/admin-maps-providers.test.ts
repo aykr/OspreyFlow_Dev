@@ -187,7 +187,10 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     expect(sent.status).toBe(303);
     expect(writes(w.conduit)).toEqual([`PUT /v1/admin/maps/default ${JSON.stringify({ default: "ogc-synthetic" })}`]);
     expect(textOf(mainOf((await getAs(w, OGC)).text))).toContain(ADMIN_MAPS_WORDS.defaultSaid("OGC service (synthetic)"));
-    expect(notFoundProblems(await postAs(w, `${LOCAL}&action=default`, {}), await getAs(w, NOWHERE))).toEqual([]);
+    // Now the default, it is offered no Make the default, and a post for it sends nothing.
+    w.conduit.calls.splice(0);
+    expect(notFoundProblems(await postAs(w, DEFAULT_OGC, {}), await getAs(w, NOWHERE))).toEqual([]);
+    expect(writes(w.conduit)).toEqual([]);
   });
 
   it("MG14: setting a key is one PUT of exactly {\"key\": …}; the key is in no answer, session record, log line or other call", async () => {

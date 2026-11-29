@@ -43,7 +43,155 @@ export const ADMIN_MAPS_WORDS = {
   historyColumns: ["When", "What", "Provider", "Outcome"],
   noHistory: "Nothing has been changed here yet.",
   unreadable: "Maps could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
+  // A provider's own page, its forms and its key (slice AD3s): React's words where it has them (`Maps.tsx`).
+  addProvider: "Add a provider",
+  addTitle: "Add a provider",
+  editProvider: "Edit the provider",
+  editLabel: (label: string): string => `Edit ${label}`,
+  editTitle: (label: string): string => `Edit ${label}`,
+  tierLabel: "Tier",
+  keyHeading: "Key",
+  stateLabel: "State",
+  attributionLabel: "Attribution and licence",
+  idLabel: "Provider id",
+  labelLabel: "Label analysts see",
+  kindLabel: "Kind of tiles",
+  kinds: [
+    { value: "vector", label: "Vector" },
+    { value: "raster", label: "Raster" },
+    { value: "image", label: "A georeferenced image" },
+    { value: "dem", label: "Terrain" },
+  ],
+  wayLabel: "How the tiles are reached",
+  ways: [
+    { value: "address", label: "A tile address or a local file" },
+    { value: "wmts", label: "A WMTS service" },
+  ],
+  addressLabel: "Tile address ({z}/{x}/{y}, and {credential} for a key) or file://, or the WMTS service's address",
+  wmtsOnly: "For a WMTS service only:",
+  layerLabel: "Layer",
+  tmsLabel: "Tile matrix set",
+  formatLabel: "Image format",
+  wmtsStyleLabel: "Service style",
+  paramLabel: "The query parameter its key goes in (blank for none)",
+  proxyLabel: "Fetched by",
+  proxies: [
+    { value: "required", label: "The Conduit, always (keeps any key on the server)" },
+    { value: "recommended", label: "The Conduit" },
+    { value: "none", label: "The analyst's browser" },
+  ],
+  cacheLabel: "Keep fetched tiles for (days; blank for not at all)",
+  styleLabel: "Map style",
+  styles: [
+    { value: "", label: "None (an image or raster layer)" },
+    { value: "bundled:osprey-dark", label: "OspreyFlow dark" },
+    { value: "bundled:osprey-light", label: "OspreyFlow light" },
+  ],
+  attributionField: "Attribution shown on the map",
+  licenceLabel: "Licence",
+  scopeLabel: "Who the licence covers",
+  scopes: [
+    { value: "open", label: "Anyone" },
+    { value: "per-deployment", label: "This deployment" },
+    { value: "per-seat", label: "Each seat" },
+  ],
+  redistributableLabel: "The tiles may be passed on to others",
+  noteLabel: "Anything the licence asks to be said",
+  addressRemovesKey: "Changing the address removes the key; set it again after saving. A key is never sent to an address it was not entered for.",
+  saveProvider: "Save the provider",
+  addTheProvider: "Add the provider",
+  providerAdded: (label: string): string => `${label} is added.`,
+  providerSaved: (label: string, keyRemoved: boolean): string =>
+    keyRemoved
+      ? `${label} is saved. Its address changed, so its key was removed: a key is never sent to an address it was not entered for. Enter the key again.`
+      : `${label} is saved.`,
+  makeDefault: "Make the default",
+  makeDefaultLabel: (label: string): string => `Make the default: ${label}`,
+  defaultSaid: (label: string): string => `The map now opens on ${label}.`,
+  removeProvider: "Remove the provider",
+  removeProviderLabel: (label: string): string => `Remove ${label}`,
+  removeProviderTitle: (label: string): string => `Remove ${label}?`,
+  removeProviderLede: (label: string): string =>
+    `${label} is no longer offered on the map, and a key set for it here is removed with it. A provider an area uses needs the area removed first.`,
+  removeProviderConfirm: "Yes, remove the provider",
+  keepProvider: "No, keep the provider",
+  providerRemoved: (label: string): string => `${label} is removed.`,
+  keyLabel: (label: string, rotates: boolean): string => `${rotates ? "New key" : "Key"} for ${label} (not shown, never sent back)`,
+  keyHint: "The key is kept by the Conduit and sent only to this provider's own address. It is never shown again.",
+  setKey: (rotates: boolean): string => (rotates ? "Rotate the key" : "Set the key"),
+  keySaid: (label: string): string => `${label}: the key is set. It is kept by the Conduit and never shown again.`,
+  removeKey: "Remove the key",
+  removeKeyLabel: (label: string): string => `Remove the key for ${label}`,
+  removeKeyTitle: (label: string): string => `Remove the key for ${label}?`,
+  removeKeyLede: (label: string): string => `The Conduit deletes the key. ${label}'s tiles cannot be fetched until a key is set again. Nothing of the key is shown, here or anywhere.`,
+  removeKeyConfirm: "Yes, remove the key",
+  keepKey: "No, keep the key",
+  keyRemovedSaid: (label: string): string => `${label}: the key is removed.`,
+  keyNotTaken: (label: string): string =>
+    `${label} takes no key here: its tiles need none, or they are fetched by the browser or come from a ready-made profile. Nothing was sent.`,
+  errorTitle: "There is a problem",
+  keyEmpty: "Enter the key",
+  keyTooLong: "The key must be 4,096 characters or fewer. Nothing was sent.",
+  /** Said instead of the Conduit's words if they were ever to hold what was typed, or were not words. */
+  keyRefused: "The key was refused, and nothing was changed. Nothing of it is shown here.",
+  refused: "The Conduit refused the change, and nothing was changed.",
+  notKnown: "The Conduit could not be reached, so it is not known whether the change was made. Read Maps again before trying.",
+  backToMaps: "Back to Maps",
+  backToProvider: "Back to the provider",
 } as const;
+
+/** One provider, for its own page and its forms (slice AD3s): the row's words, and what the Conduit holds, never anything typed. */
+export interface ProviderView extends ProviderRow {
+  /** A key may be set here: it takes one, the Conduit fetches it, and it is no ready-made profile. */
+  offersKey: boolean;
+  /** The provider as the Conduit holds it, for an edit to keep what the form does not show. */
+  held: Record<string, unknown>;
+  /** The form's values, as React's `draftOf` makes them. */
+  draft: Record<string, string | boolean>;
+}
+
+/** The provider named `id` in a view the page can draw: `undefined` for a body that is not one, `null` for an id it does not list. */
+export function providerView(body: unknown, id: string): ProviderView | null | undefined {
+  const drawn = mapsView(body);
+  if (drawn === undefined) return undefined;
+  const row = drawn.providers.find((p) => p.id === id);
+  const raw = ((body as Record<string, unknown>)["providers"] as Record<string, unknown>[]).find((r) => (r["provider"] as Record<string, unknown>)["id"] === id);
+  if (row === undefined || raw === undefined) return null;
+  const held = raw["provider"] as Record<string, unknown>;
+  return { ...row, offersKey: row.needsKey && (held["proxy"] ?? "none") !== "none" && (held["profile"] ?? null) === null, held, draft: draftOf(held) };
+}
+
+const text = (v: unknown): string => (isString(v) ? v : isNumber(v) ? String(v) : "");
+
+/** The form's values for a provider, as React's `draftOf`; for a new one, React's `EMPTY`. */
+export function draftOf(p: Record<string, unknown> | null): Record<string, string | boolean> {
+  if (p === null) {
+    return { id: "", label: "", kind: "raster", way: "address", address: "", layer: "", tile_matrix_set: "", format: "image/png", wmts_style: "default", credential_param: "", proxy: "required", cache_days: "30", style: "", attribution: "", licence_id: "", redistributable: false, client_scope: "per-deployment", licence_note: "" };
+  }
+  const wmts = p["service"] === "wmts";
+  const licence = isObject(p["licence"]) ? p["licence"] : {};
+  const cache = isObject(p["cache"]) ? p["cache"] : null;
+  return {
+    id: text(p["id"]),
+    label: text(p["label"]),
+    kind: text(p["kind"]),
+    way: wmts ? "wmts" : "address",
+    address: text(wmts ? p["endpoint"] : p["source"]),
+    layer: text(p["layer"]),
+    tile_matrix_set: text(p["tile_matrix_set"]),
+    format: text(p["format"]),
+    wmts_style: text(p["wmts_style"]),
+    credential_param: text(p["credential_param"]),
+    proxy: text(p["proxy"] ?? "none"),
+    cache_days: cache ? text(cache["ttl_days"]) : "",
+    style: text(p["style"]),
+    attribution: text(p["attribution"]),
+    licence_id: text(licence["id"]),
+    redistributable: licence["redistributable"] === true,
+    client_scope: text(licence["client_scope"]),
+    licence_note: text(licence["note"]),
+  };
+}
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isString = (v: unknown): v is string => typeof v === "string";

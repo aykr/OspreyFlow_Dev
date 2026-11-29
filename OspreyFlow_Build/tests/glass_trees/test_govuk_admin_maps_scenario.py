@@ -181,8 +181,14 @@ def section_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"the Maps section does not name {label}: {needle!r}")
     # The key rules: no field that could hold a key, nor a provider's address or credential, is read; no provider walked.
     code = re.sub(r"//.*|/\*[\s\S]*?\*/", "", data["words"])
-    if re.search(r"""\[\s*["'](?:key|api_key|secret|token|source|endpoint|credential|credential_param)["']\s*\]|\.(?:api_key|secret|credential)\b|Object\.(?:entries|keys|values)\(\s*(?:p|row|provider)\s*\)""", code):
+    # The section's own view (`mapsView`) draws no address and no credential. The edit form's draft (AD3s's `draftOf`) reads the
+    # address to draw it back for editing, as React's edit form does; nothing anywhere in the module reads a key or a credential.
+    start, end = code.find("export function mapsView("), code.find("export function mapsHistoryView(")
+    section_view = code[start:end] if 0 <= start < end else code
+    if re.search(r"""\[\s*["'](?:key|api_key|secret|token|source|endpoint|credential|credential_param)["']\s*\]|\.(?:api_key|secret|credential)\b|Object\.(?:entries|keys|values)\(\s*(?:p|row|provider)\s*\)""", section_view):
         found.append("the words read a provider by a field they do not name (a key, an address, a credential, or a walk of its properties)")
+    if re.search(r"""\[\s*["'](?:key|api_key|secret|token|credential)["']\s*\]|\.(?:api_key|secret|credential)\b""", code):
+        found.append("the words module reads a key or a credential")
     return found
 
 
@@ -269,7 +275,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("Maps left out of the list", _replace("sections", "  maps,\n", ""), section_problems, "does not hold Maps"),
     ("Maps given another right", _replace("module", 'right: "manage_geospatial"', 'right: "administer_system"'), section_problems, "its right"),
     ("a key field read", _replace("words", 'const p = row["provider"];', 'const p = row["provider"];\n    const held = p["credential"];'), section_problems, "do not name"),
-    ("the map key read twice", _replace("module", 'const key = field(req.body, "key");', 'const key = field(req.body, "key") ?? field(req.body, "key");'), key_path_problems, "exactly one place"),
+    ("a credential read for the form", _replace("words", 'credential_param: text(p["credential_param"]),', 'credential_param: text(p["credential"]),'), section_problems, "reads a key or a credential"),
+    ("the map key read twice",_replace("module", 'const key = field(req.body, "key");', 'const key = field(req.body, "key") ?? field(req.body, "key");'), key_path_problems, "exactly one place"),
     ("the map form passed on", _replace("module", "json: { key }", "json: req.body"), key_path_problems, "form is passed on"),
     ("a map key sent with an edit", _replace("module", "json: { provider } });", "json: { provider, key } });"), key_path_problems, "sent exactly once"),
     ("the map key in the session", _replace("module", "req.session.mapsSaid = ADMIN_MAPS_WORDS.keySaid(", "req.session.mapsSaid = key + ADMIN_MAPS_WORDS.keySaid("), key_path_problems, "other than fixed words"),
