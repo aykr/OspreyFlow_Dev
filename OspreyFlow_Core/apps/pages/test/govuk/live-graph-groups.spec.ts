@@ -75,6 +75,8 @@ test.describe("groups on the live graph", () => {
     const workers = page.workers();
     expect(workers).toHaveLength(1);
     expect(workers[0]!.url().startsWith(`${server.base}/assets/pages/`)).toBe(true);
+    // The groups were found in the worker, not on the page's main thread.
+    expect(await workers[0]!.evaluate(() => (self as unknown as { answered?: number }).answered ?? 0)).toBe(1);
     await expect(groups(page).first()).toContainText("Group of 3 nodes");
     await expect(canvasOf(page)).toHaveAttribute("data-groups", "2");
   }));
@@ -86,6 +88,9 @@ test.describe("groups on the live graph", () => {
     await page.keyboard.press("g");
     await expect(canvasOf(page)).toHaveAttribute("data-folded", "1");
     await expect(canvasOf(page)).toHaveAttribute("data-hidden-items", "2");
+    // Hale, Rowan's own group (the first listed: Person 3) is the one folded.
+    await expect(groups(page).first().getByRole("button")).toHaveText(/^Open Group of 3 nodes: Person 3$/);
+    await expect(groups(page).nth(1).getByRole("button")).toHaveText(/^Fold /);
     await page.keyboard.press("g");
     await expect(canvasOf(page)).toHaveAttribute("data-folded", "0");
     await expect(canvasOf(page)).toHaveAttribute("data-hidden-items", "0");

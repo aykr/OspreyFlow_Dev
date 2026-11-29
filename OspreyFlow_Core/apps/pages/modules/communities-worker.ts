@@ -12,7 +12,12 @@ interface Asked {
 }
 
 const scope = self as unknown as { onmessage: ((event: MessageEvent<Asked>) => void) | null; postMessage: (message: unknown) => void };
+// How many questions this worker has answered: read by the page's browser test (GW82) to prove the groups were found here, off the main
+// thread, and not on the page itself.
+let answered = 0;
 scope.onmessage = (event) => {
   const { asked, nodes, links } = event.data;
+  answered += 1;
+  (self as unknown as { answered: number }).answered = answered;
   scope.postMessage({ asked, groups: findCommunities(nodes, links) });
 };
