@@ -47,9 +47,10 @@ const ENTITY_TYPES = [
     identifiers: [],
     properties: [
       { name: "name", type: "string" },
-      { name: "status", type: "enum", values: ["booked", "late", "delivered"] },
+      { name: "status", type: "enum", values: ["booked", "late", "delivered", "cancelled"] },
     ],
-    icon_by_value: { property: "status", icons: { late: "flag", delivered: "box" } },
+    // Three values mapped, one of which (cancelled) no item on the canvas holds, so a legend naming the map whole is seen.
+    icon_by_value: { property: "status", icons: { late: "flag", delivered: "box", cancelled: "clash" } },
   },
   { name: "Depot", pole_class: "location", identifiers: [], properties: [{ name: "name", type: "string" }, { name: "site_code", type: "string" }] },
 ];
