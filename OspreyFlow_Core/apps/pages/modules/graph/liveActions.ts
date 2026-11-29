@@ -86,8 +86,11 @@ export const GROUP_LIVE_ACTIONS = [
 /** GG2g4's suppression mark, with its case in `keyboard/live-graph.spec.ts` (LM5). */
 export const SUPPRESSION_LIVE_ACTIONS = ["menu-item-mark-for-suppression"] as const;
 
+/** GG4i3's match strictness and its explanation, each with its case in `keyboard/live-graph.spec.ts` (RS16a to RS16c). */
+export const RESOLUTION_LIVE_ACTIONS = ["match-strictness-by-keyboard", "menu-item-explain-cluster", "overlay-dismiss-cluster-explain"] as const;
+
 /** Every `CANVAS_ACTIONS` id the live page offers. */
-export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS] as const;
+export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS, ...RESOLUTION_LIVE_ACTIONS] as const;
 
 /** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
 export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"] as const;
@@ -96,10 +99,8 @@ export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "
 export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "menu-item-manual-link": "GG2g2",
   "menu-item-manual-split": "GG2g2",
-  "menu-item-explain-cluster": "GG2g2",
   "menu-item-view-messages": "GG3d1",
   "menu-item-set-picture": "GG3d1",
-  "overlay-dismiss-cluster-explain": "GG2g2",
   "menu-item-find-paths": "GG2f1",
   "path-selector-cycles-highlighted-path": "GG2f1",
   "overlay-dismiss-pathfinder-result": "GG2f1",
@@ -111,7 +112,6 @@ export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "icon-picture-from-file": "GG3d1",
   "legend-says-which-value-icon-means-what-by-keyboard": "GG3d1",
   "labels-menu-by-keyboard": "later",
-  "match-strictness-by-keyboard": "GG4i3",
   "hide-and-show-the-toolbar-by-keyboard": "later",
   "t-on-the-canvas-hides-and-shows-the-toolbar": "later",
 };

@@ -666,8 +666,10 @@ test("RS16a: the strictness form by keys alone: Tab to the setting, an arrow to 
     assets,
     async ({ base, resolutionCalls }) => {
       await live(page, base);
+      // The section is after the canvas region, so it is further than `tabTo`'s 60 stops.
       const balanced = page.getByRole("radio", { name: "Balanced" });
-      await tabTo(page, balanced);
+      for (let i = 0; i < 200 && !(await balanced.evaluate((element) => element === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+      await expect(balanced).toBeFocused();
       await page.keyboard.press("ArrowUp");
       await expect(page.getByRole("radio", { name: "Strict" })).toBeChecked();
       await page.keyboard.press("Tab");
@@ -717,7 +719,9 @@ test("RS16c: the explanation closed by Escape, and by Tab to its Close and Enter
       await expect(page.locator("#live-explain")).toBeHidden();
       await expect(canvasOf(page)).toBeFocused();
       await page.keyboard.press("\\");
+      await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
       await page.keyboard.press("End");
+      await expect(page.getByRole("menuitem", { name: "Why are these shown as one?" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.locator("#live-explain-heading")).toBeFocused();
       await tabTo(page, page.locator("#live-explain").getByRole("button", { name: "Close" }));

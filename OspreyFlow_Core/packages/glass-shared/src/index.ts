@@ -83,6 +83,10 @@
 //                             strength rests on, each item's strongest link: moved whole from the workspace's
 //                             `strength/` folder, only its two imports changed, slice GG4i2) and the ranking's pure part
 //                             (the measures offered by right, the order, the pages of 20, the dropped ids, Mentions)
+//   resolution/explainView
+//                             a resolution group's explanation at the rendering boundary: the pairs both the answer and
+//                             this store hold, and a pair's basis in the React overlay's words (moved whole from the
+//                             workspace's `resolution/` folder, only its imports changed, slice GG4i3)
 //
 // What it must never import, as a value or as a type (I1, I13):
 //   react, react-dom, react/jsx-runtime        no React, so `pages` can use it (ADR-152 decision 1)
@@ -242,6 +246,7 @@ export * from "./site/api";
 export * from "./site/bilinear";
 export * from "./strength/api";
 export * from "./strength/words";
+export * from "./resolution/explainView";
 export * from "./watches/api";
 export * from "./time/utcStamp";
 export {

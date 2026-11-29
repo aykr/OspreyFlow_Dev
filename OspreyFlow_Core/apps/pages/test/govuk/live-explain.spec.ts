@@ -63,7 +63,9 @@ test("RS20: B9 on the GOV.UK tree: from Strict to Balanced by the form, one PUT,
   await select(page, "Dana Whitlock");
   await expect(group(page)).toHaveText("");
   await expect(why(page)).toHaveCount(0);
-  await page.getByRole("radio", { name: "Balanced" }).check();
+  // A GOV.UK radio's label is drawn over its input, so the label is what a pointer presses.
+  await page.locator('label[for="strictness-balanced"]').click();
+  await expect(page.getByRole("radio", { name: "Balanced" })).toBeChecked();
   await page.getByRole("button", { name: "Change match strictness" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Match strictness is now Balanced." })).toHaveText(BANNER);
   expect(server.resolutionCalls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([{ threshold: 0.95 }]);
@@ -81,7 +83,7 @@ test("RS21: B10 on the GOV.UK tree: the merged group explained, each comparison'
   await expect(panel(page)).toBeVisible();
   await expect(pairs(page)).toHaveCount(2);
   const model = pairs(page).filter({ hasText: "Dana Whitlock" });
-  await expect(model.locator("th")).toHaveText("Dana Whitlock and Dana Whitlok");
+  await expect(model.locator(":scope > th")).toHaveText("Dana Whitlock and Dana Whitlok");
   await expect(model).toContainText("the same as");
   await expect(model).toContainText("A model's score: 0.97, model supplier-match-v3, inferred");
   const comparisons = model.locator("table.live-explain__comparisons tbody tr");
@@ -165,7 +167,9 @@ test("RS5: two readers of different clearance: the second reader's page is sent 
       await select(second, "Dana Whitlock");
       await expect(group(second)).toHaveText("");
       const resyncsBefore = server.streams[1]?.sent.length ?? 0;
-      await first.getByRole("radio", { name: "Balanced" }).check();
+      // A GOV.UK radio's label is drawn over its input, so the label is what a pointer presses.
+      await first.locator('label[for="strictness-balanced"]').click();
+      await expect(first.getByRole("radio", { name: "Balanced" })).toBeChecked();
       await first.getByRole("button", { name: "Change match strictness" }).click();
       await expect(first.getByRole("status").filter({ hasText: "Match strictness is now Balanced." })).toHaveText(BANNER);
       // The second reader: the marker, then their own snapshot, holding their own group (the SECRET record among it).

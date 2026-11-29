@@ -34,12 +34,17 @@ export interface LiveDeps {
   onState: (state: LiveState) => void;
   /** The store's graph changed: the drawing follows it. */
   onChange: () => void;
+  /** GG4i3: the stream's marker that the case's matches changed (a threshold or a manual resolution, not a reader's own clusters arriving
+   * with their nodes), carrying no figure and no group id (ADR-124 Amendment 19). */
+  onReproject?: (reason: string) => void;
   words: LiveWords;
 }
 
 export interface LiveHandle {
   readonly workingSet: WorkingSet;
   stop(): void;
+  /** GG4i3: asks the stream for a fresh snapshot (a resync with no last sequence), which carries the reader's own groups. */
+  resync(): void;
 }
 
 
@@ -68,6 +73,7 @@ export function startLive(deps: LiveDeps): LiveHandle {
         onDelta: (delta) => {
           workingSet.store.getState().applyDelta(delta);
           deps.onChange();
+          if (delta.op === "reproject" && delta.reason !== "resolution_on_entry") deps.onReproject?.(delta.reason);
           if (!live) {
             live = true;
             deps.onState({ kind: "live" });
@@ -106,5 +112,6 @@ export function startLive(deps: LiveDeps): LiveHandle {
       stopped = true;
       client.close();
     },
+    resync: () => client.requestResync(null),
   };
 }

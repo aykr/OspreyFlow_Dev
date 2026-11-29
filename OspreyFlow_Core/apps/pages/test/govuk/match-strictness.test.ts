@@ -16,7 +16,6 @@ import { createWorkingSet } from "@ospreyflow/glass-shared";
 import type { ClusterExplanation } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
-import { CSRF_REFUSED } from "../../server/csrf.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { MATCH_WORDS, STOPS } from "../../server/views/matchStrictnessWords.js";
@@ -100,7 +99,7 @@ describe("the Match strictness section the server draws", () => {
     // The case, its views, then the setting and the reader's level: each once.
     expect(e.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, "GET /v1/investigations"]);
     expect(e.fixture.calls.map((c) => `${c.method} ${c.path}`)).toEqual([`GET /v1/investigations/${CASE}/resolution/threshold`]);
-    // Drawn outside the canvas region, which stays hidden without scripts.
+    // Drawn after the canvas region and outside it (the region stays hidden without scripts).
     const html = res.text;
     expect(/<div class="live-graph__graph" id="live-graph"[^>]*hidden>[\s\S]*?<p id="live-graph-scripts-off">/.exec(html)?.[0] ?? "").not.toContain('id="match-strictness"');
     const text = sectionText(html);
@@ -194,7 +193,9 @@ describe("the Match strictness section the server draws", () => {
     e.fixture.calls.splice(0);
     const none = await postAs(e, [["strictness", "balanced"]], { token: false });
     expect(none.status).toBe(403);
-    expect(none.text).toContain(CSRF_REFUSED);
+    // The page service's own refusal page (`csrf.ts`), not the strictness section: the post never reached the page.
+    expect(none.text).toContain("Request not carried out");
+    expect(none.text).not.toContain(MATCH_WORDS.failed);
     const wrong = await postAs(e, [["strictness", "balanced"]], { token: "not-the-token" });
     expect(wrong.status).toBe(403);
     expect(e.fixture.calls).toEqual([]);
