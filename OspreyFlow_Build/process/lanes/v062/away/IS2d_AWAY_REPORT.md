@@ -163,3 +163,36 @@ Rule 5 holds: no basis is chosen for the person, and nothing is called live.
 3. **The fake (`modelProposalsConduit.ts`) against `app.py:12135-12221` and `link_types.py:618-760`:** the order of the
    refusals, and that decline has no proposer rule.
 4. **`pagePaths` in `app.locals`**, and the two links in.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November). Nothing pushed, nothing
+merged into main. The branch was checked out in `~/away-studio`, clean and with no session in it; it was freed with
+`git switch --detach` there.
+
+- **Level with main at `ac0fb1d5e`**, through `away/GS1` (level, with its catch-up): `git merge --no-edit away/GS1`, merge
+  commits `c0e80cbc7` and, after a pin fix made on GS1 (below), `841dc3de2`. **No conflicts.** Scenario MP sits directly after MS, as
+  the index says.
+- **Tests and checks**, through `d246_ns.sh` at nice 19 from `~/away-cu-studio`:
+  - GOV.UK proposals, GOV.UK and Default Model, GOV.UK and Default frame, HP, F1's places: **129 passed**.
+  - GOV.UK walks (proposals keyboard and scripts off, Model keyboard and scripts off, Releases and frame keyboard): **26 passed**.
+  - `npm test --workspace apps/pages` (plain `TMPDIR`): **1355 passed, 2 failed**: CS61 (`case-views.test.ts`) and DR11
+    (`document.test.ts`), main's own files, under load. Alone, straight after: **49 of 49**.
+  - lint, typecheck, `no_react_check`, ruff: clean.
+  - The brief's 15 pytest files and `test_govuk_model_proposals_scenario.py`: **906 passed, 1 failed**. The failure was
+    `test_model_step_scenario.py::test_the_govuk_walks_press_every_step`, broken by my own GS1 catch-up fix (the pin looked
+    for *Open a draft* in a spec I had moved it out of). Fixed on GS1 (`60fa03134`, recorded in GS1's catch-up) and merged
+    in again; the two scenario files then: **61 passed**.
+  - `citation-check` (3449 files), `ui-words-check` and its test (8 passed), `design-check` and `colour_drift_check`,
+    `route-coverage-check` (435, no drift), `test-file-coverage-check` (1324, no drift): all exit 0.
+- **Review against the brief.** MP1 to MP17 each have a test. MP9 holds a dataset not the person's and one that does not exist
+  to one page byte for byte but for the nonce; MP10 shows forged decisions refused by the Conduit, not skipped by the page;
+  MP7 holds a proposal decided meanwhile and another unit's to one sentence and one status; MP4 sends nothing with no basis
+  (rule 5: none ticked). No "recipe" on screen; no folder walk; no fixed port.
+- **Findings:** none in IS2d's own work needing a change.
+- **Noted for the conductor (not the owner's kind):** MP15 in the brief says "the seven React cases". React's
+  `keyboard/model-proposals.spec.ts` has seven tests: five are walked here (add, decline, Cancel, the proposer's own, added
+  again). The other two have no equivalent on a server page: Escape closing the in-page form (here the form is a page, and
+  Cancel is its link back) and React's own registry self-check (the pages tree has no action registry). Scenario MP's
+  MP15 row lists the five.
+- **Still open:** nothing.
