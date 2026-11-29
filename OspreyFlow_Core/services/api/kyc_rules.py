@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 from conduit_common.identity import new_edge_id, new_node_id
-from ontology.handling import HandlingScheme, merge_handling
+from ontology.handling import HandlingScheme, merge_handling, without_legal_basis
 from ports.compute import ComputePort
 from ports.graph import FindLimitExceeded, GraphPort
 from schemas.compute import OwnershipLink, OwnershipRequest, OwnershipTrace, StructureNode
@@ -319,7 +319,9 @@ async def screening_finding(
                 extraction_confidence=min(hit.score, 1.0),
                 first_seen=now,
             ),
-            handling=merge_handling(screened.handling, listed_handling, ctx.scheme),
+            handling=without_legal_basis(
+                merge_handling(screened.handling, listed_handling, ctx.scheme)
+            ),
             created_by=deployer.id,
             created_at=now,
         )

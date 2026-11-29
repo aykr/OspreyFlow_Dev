@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The build account's container checks and seats (the owner's file 017, items 1 and 2; the owner's answers of 24
-and 25 November 2026): the forced command of the Mac's key to `ospreyflow_build` on the test server. No shell, five
+and 25 November 2026): the forced command of the Mac's key to `ospreyflow_build` on the test server. No shell, six
 verbs in all:
 
     (forced command)  checks <ID>     a git bundle on standard input, of exactly main's tip and one slice's tip (sent
@@ -12,6 +12,15 @@ verbs in all:
                                       first parent main as the Mac had it); today's full gate run on exactly that
                                       commit in a detached job, the merge made nowhere else; prints {"state": "started",
                                       "id": <16 hex>, "holds_main": <main>} and returns at once
+    (forced command)  live            the owner's plan of 28 November 2026 (the owed live tests): one tar on standard
+                                      input, of exactly in.bundle (one ref, refs/heads/main: main's tip as the Mac has
+                                      it) and owed.txt (the owed live test files, one a line, each a file of that
+                                      commit); the files run on exactly that commit in a detached job, group by group,
+                                      each group with ci.yml's stores in this account's rootless Docker; prints
+                                      {"state": "started", "id": <16 hex>, "holds_main": <main>, "owed": <n>} and
+                                      returns at once. Its result (each file's tests: passed, failed, errors, skipped)
+                                      and log go to `live/<COMMIT>/<ID>.json` and `.log` on build-results. It pays
+                                      nothing: the Mac's owed.py pay reads it
     (forced command)  start <ID> builder|verifier
                                       017-2: one tar on standard input, of exactly in.bundle (main and lane/slice-<ID>)
                                       and order.json (the seat, part, round, prompt, model, effort, account and the
@@ -28,6 +37,8 @@ verbs in all:
     runner.py _seat <ID> <seat>       the seat itself, in its tmux session: the line's run_seat.py on the order, then
                                       its result and records committed on the clone's seat-results branch (never
                                       reachable over SSH)
+    runner.py _fwd <port>=<ip>:<port>... -- <command...>
+                                      a live job's forwarder, inside its namespace (never reachable over SSH)
     runner.py _work                   the jobs, one at a time, as systemd-run starts them (never reachable over SSH:
                                       the forced command takes no arguments and reads only SSH_ORIGINAL_COMMAND)
 
@@ -300,6 +311,8 @@ def forced(cmd: str) -> int:
         return do_checks(parts[1])
     if len(parts) == 2 and parts[0] == "gate" and SLICE.match(parts[1]):
         return do_gate(parts[1])
+    if parts == ["live"]:
+        return do_live()
     if len(parts) == 3 and parts[0] in SEAT_VERBS and SLICE.match(parts[1]) and parts[2] in SEAT_KINDS:
         return {"start": do_start, "stop": seat_stop, "status": seat_status}[parts[0]](parts[1], parts[2])
     return refuse("shape", cmd)
@@ -873,6 +886,630 @@ def write_gate_result(job: Path, result: dict) -> None:
     commit_result(RESULTS_BRANCH, path + ".json", result, msg)
 
 
+# ------------------------------------------------------------------ live: the owed live tests, on throwaway stores
+
+#: The owner's plan of 28 November 2026 (PLAN_LIVE_PAY.md): the live test files the Mac's line owes, run on exactly
+#: main's tip, each group with the stores it needs, in this account's rootless Docker; the Mac's `owed.py pay` reads
+#: the result and pays each file whose own run passed. Nothing here pays anything: it only runs and reports.
+LIVE_PATH = "live/%s/%s"  # live/<COMMIT>/<ID>.json and .log on build-results
+OWED_NAME = re.compile(r"\Atests/[A-Za-z0-9_][A-Za-z0-9_./-]*\.py\Z")
+MAX_OWED = 4000
+MAX_OWED_BYTES = 1024 ** 2
+LIVE_SECONDS = 4 * 3600  # one group's pytest at most
+READY_SECONDS = 600  # one group's stores, ready and set up, at most
+LIVE_LABEL = "ospreyflow-build-live"  # every container of a live job carries it, with the job's id
+#: The groups (LIVE_PLAN.md section 3; the owner's decisions of 28 November 2026). B: ci.yml's conformance-model and
+#: conformance-model-vision files, with the pinned models. C: a whole stack (the harness's images, a deployment): not
+#: run here until the owner decides, so its files are named "not run" and stay owed. A: every other file, with
+#: ci.yml's conformance stores.
+GROUP_B = ("tests/conformance/model_port/", "tests/golden/", "tests/ingest/test_pipeline_graph.py",
+           "tests/scenarios/test_witness_statement_extraction.py",
+           "tests/scenarios/test_phase6_extraction_and_resolution.py")
+GROUP_C = ("tests/harness/", "tests/conformance/recognise_port/",
+           "tests/scenarios/test_phase8_exit_criterion_end_to_end.py", "tests/scenarios/test_phase8_exit_over_the_wire.py")
+GROUP_C_WHY = "group C (a whole stack): not run here until the owner decides (28 November 2026); it stays owed"
+#: Each store as ci.yml runs it: its image read from the commit's own ci.yml (`pin`, a pattern), its settings as
+#: ci.yml's, on the job's own network under its alias, with no port published and its data on a tmpfs; served to the
+#: tests on the namespace's own localhost at `local`, a port the port guard does not reserve (CI's 2480, 5432 and 6379
+#: are a deployment's or stack a's on the Mac), with the *_HOST variables CI sets set to localhost and those it leaves
+#: unset left unset (away/live-A's final runner, 26 November 2026). `down`: what the tests are told when the store is
+#: not in the group's set (a closed port). `secrets`: the published fixture values it takes, by name, never written.
+STORES = {
+    "postgres": {"pin": r"image:\s*(postgres:\S+)", "port": 5432, "local": 58432,
+                 "args": ["--tmpfs", "/var/lib/postgresql/data:rw,size=4g", "-e", "POSTGRES_USER=osprey",
+                          "-e", "POSTGRES_DB=ospreyflow", "-e", "POSTGRES_PASSWORD"],
+                 "cmd": ["-c", "max_connections=400", "-c", "fsync=off"],
+                 "up": {"POSTGRES_HOST": "localhost", "POSTGRES_PORT": "58432", "POSTGRES_USER": "osprey",
+                        "POSTGRES_DB": "ospreyflow"},
+                 "down": {"POSTGRES_HOST": "localhost", "POSTGRES_PORT": "59992"}, "secrets": ["POSTGRES_PASSWORD"]},
+    "arcadedb": {"pin": r"image:\s*(arcadedata/arcadedb:\S+)", "port": 2480, "local": 52480,
+                 "args": ["-e", "JAVA_OPTS", "-e", "ARCADEDB_OPTS_MEMORY=-Xms1G -Xmx4G"],
+                 "up": {"ARCADEDB_HOST": "localhost", "ARCADEDB_HTTP_PORT": "52480"},
+                 "down": {"ARCADEDB_HOST": "localhost", "ARCADEDB_HTTP_PORT": "59991"},
+                 "secrets": ["ARCADEDB_ROOT_PASSWORD"]},
+    "valkey": {"pin": r"image:\s*(valkey/valkey:\S+)", "port": 6379, "local": 56379,
+               "args": ["--tmpfs", "/data:rw,size=1g"],
+               "up": {"VALKEY_HOST": "localhost", "VALKEY_PORT": "56379"},
+               "down": {"VALKEY_HOST": "localhost", "VALKEY_PORT": "59993"}},
+    "clickhouse": {"pin": r"image:\s*(clickhouse/clickhouse-server:\S+)", "port": 8123, "local": 58123,
+                   "args": ["--tmpfs", "/var/lib/clickhouse:rw,size=4g", "-e", "CLICKHOUSE_USER=osprey",
+                            "-e", "CLICKHOUSE_PASSWORD", "-e", "CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1",
+                            "--ulimit", "nofile=262144:262144"],
+                   "up": {"CLICKHOUSE_HTTP_PORT": "58123", "CLICKHOUSE_USER": "osprey"},
+                   "down": {"CLICKHOUSE_HTTP_PORT": "59994"}, "secrets": ["CLICKHOUSE_PASSWORD"]},
+    "opensearch": {"pin": r"image:\s*(opensearchproject/opensearch:\S+)", "port": 9200, "local": 9200,
+                   "args": ["-e", "discovery.type=single-node", "-e", "DISABLE_SECURITY_PLUGIN=true",
+                            "-e", "DISABLE_INSTALL_DEMO_CONFIG=true", "-e", "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"],
+                   "up": {}, "down": {"OPENSEARCH_PORT": "59999"}},
+    "objectstore": {"pin": r"(chrislusf/seaweedfs:\S+)", "port": 8333, "local": 59000,
+                    "args": ["--tmpfs", "/data:rw,size=4g", "-e", "AWS_ACCESS_KEY_ID", "-e", "AWS_SECRET_ACCESS_KEY",
+                             "-e", "WEED_MASTER_VOLUME_GROWTH_COPY_1=1"],
+                    "cmd": ["server", "-s3", "-dir=/data", "-s3.port=8333", "-volume.max=1000",
+                            "-master.volumeSizeLimitMB=1024", "-master.volumePreallocate=false"],
+                    "up": {"MINIO_ENDPOINT": "localhost:59000"}, "down": {"MINIO_ENDPOINT": "localhost:59995"},
+                    "secrets": ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"]},
+    "azurite": {"pin": r"(mcr\.microsoft\.com/azure-storage/azurite:\S+)", "port": 10000, "local": 10000,
+                "args": [], "cmd": ["azurite-blob", "--blobHost", "0.0.0.0", "--loose=false"],
+                "up": {"AZURE_STORAGE_ACCOUNT": "devstoreaccount1",
+                       "AZURE_BLOB_ENDPOINT": "http://127.0.0.1:10000/devstoreaccount1"},
+                "down": {}, "secrets": ["AZURE_STORAGE_KEY"]},
+    # Keycloak as `make idp-test` starts it (port 8082 and the issuer http://localhost:8082, the repository's own
+    # realm), only for a group whose files name OSPREY_TEST_KEYCLOAK_URL.
+    "keycloak": {"pin": None, "image": "quay.io/keycloak/keycloak:26.0", "port": 8080, "local": 8082,
+                 "args": ["-e", "KC_BOOTSTRAP_ADMIN_USERNAME=admin", "-e", "KC_BOOTSTRAP_ADMIN_PASSWORD=admin",
+                          "-e", "KC_HEALTH_ENABLED=true"],
+                 "cmd": ["start-dev", "--import-realm", "--features=token-exchange"],
+                 "up": {"OSPREY_TEST_KEYCLOAK_URL": "http://localhost:8082"}, "down": {}},
+    # Group B's models, as ci.yml's conformance-model jobs pull them (each image by its digest, each model checked
+    # against its pinned manifest or commit: ADR-020). The tests reach them only through LiteLLM, which reaches Ollama
+    # and speaches by their aliases on the job's network (deploy/compose/litellm_config.yaml).
+    "ollama": {"pin": r"(ollama/ollama@sha256:[0-9a-f]{64})", "port": 11434, "local": None, "args": [],
+               "up": {}, "down": {}},
+    "speaches": {"pin": r"(ghcr\.io/speaches-ai/speaches@sha256:[0-9a-f]{64})", "port": 8000, "local": None,
+                 "args": [], "up": {}, "down": {}},
+    "litellm": {"pin": r"(ghcr\.io/berriai/litellm@sha256:[0-9a-f]{64})", "port": 4000, "local": 54000,
+                "args": ["-e", "LITELLM_MASTER_KEY=sk-ospreyflow-dev", "-v", "{tree}/OspreyFlow_Core/deploy/compose/litellm_config.yaml:/app/config.yaml:ro"],
+                "cmd": ["--config", "/app/config.yaml", "--port", "4000"],
+                "up": {"LITELLM_HOST": "localhost", "LITELLM_PORT": "54000"},
+                "down": {"LITELLM_HOST": "localhost", "LITELLM_PORT": "59996"}},
+}
+GROUP_STORES = {"A": ["postgres", "arcadedb", "valkey", "clickhouse", "opensearch", "objectstore", "azurite"],
+                "B": ["arcadedb", "valkey", "ollama", "speaches", "litellm"]}
+#: The models group B pulls, each checked against its pinned manifest (ollama list's ID) or commit (ADR-020), read from
+#: ci.yml's conformance-model jobs; the vision model only when a vision file is owed.
+MODEL_PIN = re.compile(r"pull_and_verify\s+(\S+)\s+([0-9a-f]{12})")
+VISION_PIN = re.compile(r"ollama pull (moondream:\S+)[\s\S]*?expected=\"([0-9a-f]{12})\"")
+WHISPER_PIN = re.compile(r"/v1/models/(Systran/faster-whisper-[\w.-]+)\"[\s\S]*?expected=\"([0-9a-f]{40})\"")
+#: The published fixture values the stores take, read from ci.yml's conformance job by name (away/live-A's
+#: ci_secrets.py): into the stores' and the tests' environment only, never an argument, a log or a result.
+SECRET_PATTERNS = {
+    "POSTGRES_PASSWORD": r"^\s*POSTGRES_PASSWORD:\s*(\S+)\s*$",
+    "ARCADEDB_ROOT_PASSWORD": r"^\s*ARCADEDB_ROOT_PASSWORD:\s*(\S+)\s*$",
+    "CLICKHOUSE_PASSWORD": r"^\s*CLICKHOUSE_PASSWORD:\s*(\S+)\s*$",
+    "AZURE_STORAGE_KEY": r"^\s*AZURE_STORAGE_KEY:\s*(\S+)\s*$",
+    "AWS_ACCESS_KEY_ID": r"-e\s+AWS_ACCESS_KEY_ID=(\S+)",
+    "AWS_SECRET_ACCESS_KEY": r"-e\s+AWS_SECRET_ACCESS_KEY=(\S+)",
+}
+#: How the job's pytest enters this account's rootless Docker's network namespace, where each store is on localhost and
+#: nothing of the host's is (away/live-A, LIVE_A_REPORT.md section 3): nsenter on rootlesskit's child, a private mount
+#: namespace whose /etc/hosts is a plain one (bound over the namespace's view only; the host's file is untouched), then
+#: back to this account's own uid and gid, at nice 19. "direct" (the line's tests): no namespace.
+NAMESPACE = "rootlesskit"
+#: The forwarder serving each store on the namespace's loopback; False in the line's tests, which start no store.
+FORWARD = True
+#: Whether the job waits for its stores and sets them up; False in the line's tests.
+LIVE_WAIT = True
+
+
+def live_group(name: str) -> str:
+    if name.startswith(GROUP_C):
+        return "C"
+    return "B" if name.startswith(GROUP_B) else "A"
+
+
+def read_live_order(tar_path: Path, into: Path) -> list:
+    """The tar's two members, and nothing else: in.bundle and owed.txt (one owed file a line, each a test file's path
+    relative to OspreyFlow_Build). Stop("order-shape") otherwise."""
+    import tarfile
+    try:
+        with tarfile.open(str(tar_path), "r:") as tf:
+            members = tf.getmembers()
+            names = sorted(m.name for m in members)
+            if names != ["in.bundle", "owed.txt"] or not all(m.isreg() for m in members):
+                raise Stop("order-shape", "a tar of in.bundle and owed.txt, regular files, nothing else")
+            by = {m.name: m for m in members}
+            if by["owed.txt"].size > MAX_OWED_BYTES:
+                raise Stop("order-shape", "owed.txt is larger than %d bytes" % MAX_OWED_BYTES)
+            owed = tf.extractfile(by["owed.txt"]).read().decode().split("\n")
+            with (into / "in.bundle").open("wb") as out:
+                shutil.copyfileobj(tf.extractfile(by["in.bundle"]), out)
+    except (tarfile.TarError, UnicodeDecodeError, OSError):
+        raise Stop("order-shape", "not a readable tar") from None
+    owed = [x for x in owed if x]
+    if not owed or len(owed) > MAX_OWED or len(set(owed)) != len(owed) or not all(OWED_NAME.match(x) and ".." not in x
+                                                                                 for x in owed):
+        raise Stop("order-shape", "owed.txt names 1 to %d different test files under tests/, one a line" % MAX_OWED)
+    return owed
+
+
+def do_live() -> int:
+    """`live`: a tar of in.bundle (exactly one ref, refs/heads/main: main's tip as the Mac has it) and owed.txt; the
+    owed files run on exactly that commit in a detached job. Each name must be a file of that commit."""
+    WORK.mkdir(parents=True, exist_ok=True)
+    if not SOURCE.is_dir():
+        git(["init", "-q", "--bare", str(SOURCE)], cwd=WORK)
+    if len(pending()) >= MAX_QUEUE:
+        return refuse("busy", words="%d jobs are waiting" % MAX_QUEUE)
+    rid = secrets.token_hex(8)
+    job = JOBS / rid
+    job.mkdir(parents=True)
+    order = job / "in.tar"
+    bundle = job / "in.bundle"
+    commit = None
+    try:
+        if not receive(order):
+            return refuse("too-large")
+        try:
+            owed = read_live_order(order, job)
+        except Stop as e:
+            return refuse(e.verdict, words=e.words)
+        heads = {}
+        for line in git(["bundle", "list-heads", str(bundle)], check=False).splitlines():
+            sha, _, ref = line.partition(" ")
+            heads[ref] = sha
+        if list(heads) != ["refs/heads/main"] or not SHA.match(heads["refs/heads/main"]):
+            return refuse("bundle-shape", words="a bundle of exactly one ref, refs/heads/main: the commit to run on")
+        if subprocess.run(["git", "bundle", "verify", "-q", str(bundle)], cwd=str(SOURCE), capture_output=True,
+                          env=git_env()).returncode != 0:
+            return refuse("bundle-prerequisites")
+        commit = heads["refs/heads/main"]
+        git(["fetch", "-q", str(bundle), "refs/heads/main:refs/jobs/%s/live" % rid])
+        missing = [x for x in owed if subprocess.run(
+            ["git", "cat-file", "-e", "%s:OspreyFlow_Build/%s" % (commit, x)], cwd=str(SOURCE),
+            capture_output=True, env=git_env()).returncode != 0]
+        if missing:
+            return refuse("order-shape", words="%d owed names are not files of %s, e.g. %s" % (len(missing), commit[:10],
+                                                                                           missing[0]))
+        git(["update-ref", "refs/heads/main", commit])  # what this copy holds, for the Mac's next, smaller bundle
+        (job / "owed.json").write_text(json.dumps(owed))
+        (job / "job.json").write_text(json.dumps({"kind": "live", "commit": commit, "owed": len(owed),
+                                                  "received": now()}))
+    except Stop:
+        return refuse("bundle-unreadable")
+    finally:
+        for f in (order, bundle):
+            if f.exists():
+                f.unlink()
+        if not (job / "job.json").exists():
+            for ref in git(["for-each-ref", "--format=%(refname)", "refs/jobs/%s/" % rid], check=False).split():
+                git(["update-ref", "-d", ref], check=False)
+            shutil.rmtree(job, ignore_errors=True)
+    launch(rid)
+    return say({"state": "started", "id": rid, "holds_main": commit, "owed": len(owed)}, 0)
+
+
+def live_secrets(tree: Path) -> dict:
+    """The published fixture values, by name, from the commit's own ci.yml conformance job."""
+    text = (tree / ".github/workflows/ci.yml").read_text()
+    start = re.search(r"^  conformance:\s*$", text, re.M)
+    if not start:
+        raise Stop("error", "ci.yml has no conformance job to take the stores' settings from")
+    rest = text[start.end():]
+    end = re.search(r"^  [a-z][a-z0-9-]*:\s*$", rest, re.M)
+    job = rest[:end.start()] if end else rest
+    out, missing = {}, []
+    for name, pattern in SECRET_PATTERNS.items():
+        m = re.search(pattern, job, re.M)
+        if m:
+            out[name] = m.group(1).strip().strip("\"'")
+        else:
+            missing.append(name)
+    if missing:
+        raise Stop("error", "ci.yml's conformance job does not give %s" % ", ".join(missing))
+    out["JAVA_OPTS"] = "-Darcadedb.server.rootPassword=%s -Darcadedb.gremlin.engine=groovy" % out["ARCADEDB_ROOT_PASSWORD"]
+    return out
+
+
+def live_image(tree: Path, store: str) -> str:
+    spec = STORES[store]
+    if spec.get("pin") is None:
+        return spec["image"]
+    found = set(re.findall(spec["pin"], (tree / ".github/workflows/ci.yml").read_text()))
+    if len(found) != 1:
+        raise Stop("error", "ci.yml names %d images for %s; the live run needs exactly one" % (len(found), store))
+    return found.pop()
+
+
+def redact(text: str, values: dict) -> str:
+    for v in sorted({v for v in values.values() if len(v) >= 4}, key=len, reverse=True):
+        text = text.replace(v, "[a CI fixture value]")
+    return text
+
+
+def namespace_prefix(job: Path) -> list:
+    """The command prefix that runs a command inside this account's rootless Docker's network namespace (NAMESPACE)."""
+    if NAMESPACE == "direct":
+        return ["nice", "-n", "19"]
+    run = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
+    try:
+        pid = (Path(run) / "dockerd-rootless" / "child_pid").read_text().strip()
+    except OSError:
+        raise Stop("error", "this account's rootless Docker names no child process (dockerd-rootless/child_pid)") from None
+    hosts = job / "hosts"
+    hosts.write_text("127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n"
+                     % socket.gethostname())
+    return ["nsenter", "-U", "--preserve-credentials", "-n", "-t", pid, "unshare", "-m", "--propagation", "private",
+            "sh", "-c", 'h=$1; u=$2; g=$3; shift 3; mount --bind "$h" /etc/hosts && exec unshare --user '
+                        '--map-user="$u" --map-group="$g" "$@"',
+            "sh", str(hosts), str(os.getuid()), str(os.getgid()), "nice", "-n", "19"]
+
+
+#: What runs inside the namespace, with the tree's own Python (its venv: asyncpg is there): each store answering,
+#: ArcadeDB's `ospreyflow` database made (CI_REDS_REPORT: test_reports.py needs it), Keycloak's realm configured as
+#: `make idp-test` configures it, then pytest. Its argv: the stores, then "--", then pytest's arguments.
+LIVE_DRIVER = r'''
+import asyncio, base64, json, os, socket, subprocess, sys, time, urllib.error, urllib.request
+E = os.environ
+split = sys.argv.index("--")
+stores = [s for s in sys.argv[1:split] if s]
+deadline = time.monotonic() + float(E.get("LIVE_READY_SECONDS", "600"))
+def http_ok(url, data=None, auth=None, ok_codes=()):
+    req = urllib.request.Request(url, data=data)
+    if auth:
+        req.add_header("Authorization", "Basic " + base64.b64encode(auth.encode()).decode())
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return 200 <= r.status < 300
+    except urllib.error.HTTPError as e:
+        return e.code in ok_codes
+    except OSError:
+        return False
+async def pg():
+    import asyncpg
+    try:
+        c = await asyncpg.connect(host="localhost", port=int(E["POSTGRES_PORT"]), user=E["POSTGRES_USER"],
+                                  password=E["POSTGRES_PASSWORD"], database=E["POSTGRES_DB"], timeout=5)
+    except Exception:
+        return False
+    try:
+        return await c.fetchval("SHOW max_connections") == "400"
+    finally:
+        await c.close()
+def valkey():
+    try:
+        with socket.create_connection(("localhost", int(E["VALKEY_PORT"])), timeout=5) as s:
+            s.sendall(b"PING\r\n")
+            return s.recv(16).startswith(b"+PONG")
+    except OSError:
+        return False
+def arcadedb():
+    base = "http://localhost:%s/api/v1" % E["ARCADEDB_HTTP_PORT"]
+    if not http_ok(base + "/ready"):
+        return False
+    auth = "root:" + E["ARCADEDB_ROOT_PASSWORD"]
+    http_ok(base + "/server", json.dumps({"command": "create database ospreyflow"}).encode(), auth)
+    req = urllib.request.Request(base + "/exists/ospreyflow")
+    req.add_header("Authorization", "Basic " + base64.b64encode(auth.encode()).decode())
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return json.load(r).get("result") is True
+    except (OSError, ValueError):
+        return False
+CHECKS = {
+    "postgres": lambda: asyncio.run(pg()), "arcadedb": arcadedb, "valkey": valkey,
+    "clickhouse": lambda: http_ok("http://localhost:%s/ping" % E["CLICKHOUSE_HTTP_PORT"]),
+    "opensearch": lambda: http_ok("http://localhost:9200/_cluster/health"),
+    "objectstore": lambda: http_ok("http://%s/healthz" % E["MINIO_ENDPOINT"]),
+    "azurite": lambda: http_ok("http://127.0.0.1:10000/", ok_codes=(400, 403)),
+    "keycloak": lambda: http_ok("http://localhost:8082/realms/master"),
+    "litellm": lambda: http_ok("http://localhost:%s/health/liveliness" % E["LITELLM_PORT"]),
+    "ollama": lambda: True, "speaches": lambda: True,
+}
+if E.get("LIVE_WAIT", "1") == "1":
+    t0 = time.monotonic()
+    for s in stores:
+        while not CHECKS[s]():
+            if time.monotonic() > deadline:
+                sys.exit("%s did not answer in time" % s)
+            time.sleep(2)
+        print("%s ready at %.0f s" % (s, time.monotonic() - t0), flush=True)
+    if "keycloak" in stores:
+        p = subprocess.run([sys.executable, "-m", "tools.idp_test_realm", "--configure", "--issuer",
+                            "http://localhost:8082"], env={**E, "PYTHONPATH": ".:packages:../OspreyFlow_Build"})
+        if p.returncode != 0:
+            sys.exit("the Keycloak realm could not be configured")
+os.execv(sys.executable, [sys.executable, "-m", "pytest", *sys.argv[split + 1:]])
+'''
+
+
+def forward(job: Path, targets: dict) -> list:
+    """The forwarder's command prefix: `runner.py _fwd <local>=<ip>:<port>... --`, serving each store on the
+    namespace's own loopback while the command runs; nothing when FORWARD is off (the line's tests)."""
+    if not FORWARD or not targets:
+        return []
+    return [sys.executable, "-I", str(Path(__file__).resolve()), "_fwd",
+            *("%d=%s" % (local, to) for local, to in sorted(targets.items())), "--"]
+
+
+def fwd_main(argv: list) -> int:
+    """`runner.py _fwd <port>=<host>:<port>... -- <command...>`: each port served on 127.0.0.1 and ::1 of the namespace
+    it runs in, piped to its container, while the command runs; its exit status, the command's."""
+    import asyncio
+
+    async def pipe(r, w):
+        try:
+            while True:
+                data = await r.read(65536)
+                if not data:
+                    break
+                w.write(data)
+                await w.drain()
+        except OSError:
+            pass
+        finally:
+            w.close()
+
+    def handler(host, port):
+        async def handle(r, w):
+            try:
+                ur, uw = await asyncio.open_connection(host, port)
+            except OSError:
+                w.close()
+                return
+            await asyncio.gather(pipe(r, uw), pipe(ur, w))
+        return handle
+
+    async def run():
+        split = argv.index("--")
+        servers = []
+        for spec in argv[:split]:
+            port, _, to = spec.partition("=")
+            host, to_port = to.rsplit(":", 1)
+            for h in ("127.0.0.1", "::1"):
+                servers.append(await asyncio.start_server(handler(host, int(to_port)), h, int(port)))
+        proc = await asyncio.create_subprocess_exec(*argv[split + 1:])
+        rc = await proc.wait()
+        for s in servers:
+            s.close()
+        return rc
+
+    return asyncio.run(run())
+
+
+def docker(env: dict, *args, check: bool = True, log=None) -> str:
+    p = subprocess.run(["docker", *args], capture_output=True, text=True, env=env)
+    if log is not None and p.returncode != 0:
+        log.write("$ docker %s: exit %d\n" % (args[0], p.returncode))
+    if check and p.returncode != 0:
+        raise Stop("error", "docker %s failed: %s" % (args[0], (p.stderr or p.stdout).strip()[:200]))
+    return p.stdout.strip()
+
+
+def live_stores(tree: Path, group: str, files: list) -> list:
+    stores = list(GROUP_STORES[group])
+    if group == "A" and any("OSPREY_TEST_KEYCLOAK_URL" in (tree / "OspreyFlow_Build" / f).read_text(errors="replace")
+                            for f in files):
+        stores.append("keycloak")
+    return stores
+
+
+def start_store(tree: Path, job: Path, env: dict, net: str, store: str, values: dict, log) -> str:
+    spec = STORES[store]
+    name = "build-live-%s-%s" % (job.name, store)
+    args = [a.replace("{tree}", str(tree)) for a in spec["args"]]
+    if store == "keycloak":
+        realm = job / "realm.json"
+        p = subprocess.run([str(tree / "OspreyFlow_Core/.venv/bin/python"), "-m", "tools.idp_test_realm",
+                            "--write-realm", str(realm)], cwd=str(tree / "OspreyFlow_Core"), stdout=log,
+                           stderr=subprocess.STDOUT, env={**env, "PYTHONPATH": ".:packages:../OspreyFlow_Build"})
+        if p.returncode != 0:
+            raise Stop("error", "the Keycloak realm could not be written")
+        args += ["-v", "%s:/opt/keycloak/data/import/realm.json:ro" % realm]
+    log.write("$ docker run %s (%s)\n" % (store, live_image(tree, store)))
+    log.flush()
+    docker({**env, **values}, "run", "-d", "--name", name, "--label", "%s=%s" % (LIVE_LABEL, job.name),
+           "--network", net, "--network-alias", store, *args, live_image(tree, store), *spec.get("cmd", []))
+    return name
+
+
+def pull_models(tree: Path, env: dict, names: dict, files: list, log) -> None:
+    """Group B's models into its throwaway Ollama and speaches, each checked against its pinned manifest or commit."""
+    ci = (tree / ".github/workflows/ci.yml").read_text()
+    models = MODEL_PIN.findall(ci)
+    if any(f.endswith("test_suite_vision.py") for f in files):
+        models += VISION_PIN.findall(ci)
+    whisper = WHISPER_PIN.findall(ci)
+    if len(models) < 2 or len(whisper) != 1:
+        raise Stop("error", "ci.yml's conformance-model jobs do not name the pinned models")
+    deadline = time.monotonic() + READY_SECONDS
+    while subprocess.run(["docker", "exec", names["ollama"], "ollama", "list"], capture_output=True,
+                         env=env).returncode != 0:
+        if time.monotonic() > deadline:
+            raise Stop("error", "the throwaway Ollama did not answer")
+        time.sleep(2)
+    for model, manifest in models:
+        log.write("$ ollama pull %s\n" % model)
+        log.flush()
+        docker(env, "exec", names["ollama"], "ollama", "pull", model)
+        listed = docker(env, "exec", names["ollama"], "ollama", "list")
+        got = [ln.split()[1] for ln in listed.splitlines()[1:] if ln.split() and ln.split()[0] == model]
+        if got != [manifest]:
+            raise Stop("error", "%s resolved to manifest %s, not ADR-020's %s" % (model, got, manifest))
+    model, commit = whisper[0]
+    pull = "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://localhost:8000/v1/models/%s', method='POST'), timeout=900)" % model
+    deadline = time.monotonic() + READY_SECONDS
+    while subprocess.run(["docker", "exec", names["speaches"], "python", "-c", pull], capture_output=True,
+                         env=env).returncode != 0:
+        if time.monotonic() > deadline:
+            raise Stop("error", "the throwaway speaches did not pull %s" % model)
+        time.sleep(5)
+    path = "/home/ubuntu/.cache/huggingface/hub/models--%s/snapshots/%s" % (model.replace("/", "--"), commit)
+    if subprocess.run(["docker", "exec", names["speaches"], "test", "-d", path], env=env).returncode != 0:
+        raise Stop("error", "%s did not resolve to ADR-020's commit %s" % (model, commit))
+
+
+def junit_counts(xml: Path, files: list) -> dict:
+    """Each file's tests from pytest's junit: passed, failed, errors, skipped, and the first skip reasons."""
+    import xml.etree.ElementTree as ET
+    out = {f: {"tests": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "skips": []} for f in files}
+    mods = sorted(((f[:-3].replace("/", "."), f) for f in files), key=lambda m: -len(m[0]))
+    try:
+        root = ET.parse(str(xml)).getroot()
+    except (OSError, ET.ParseError):
+        return out
+    for case in root.iter("testcase"):
+        cls = case.get("classname") or case.get("name") or ""
+        owner = next((f for m, f in mods if cls == m or cls.startswith(m + ".")), None)
+        if owner is None:
+            continue
+        c = out[owner]
+        c["tests"] += 1
+        if case.find("failure") is not None:
+            c["failed"] += 1
+        elif case.find("error") is not None:
+            c["errors"] += 1
+        elif case.find("skipped") is not None:
+            c["skipped"] += 1
+            if len(c["skips"]) < 5:
+                c["skips"].append((case.find("skipped").get("message") or "")[:200])
+        else:
+            c["passed"] += 1
+    return out
+
+
+def run_live_group(tree: Path, job: Path, env: dict, values: dict, group: str, files: list, log) -> dict:
+    """One group: its stores up on the job's own network, its files run with pytest inside the namespace, its
+    containers removed and counted."""
+    t0 = time.monotonic()
+    net = "build-live-%s-%s" % (job.name, group.lower())
+    stores = live_stores(tree, group, files)
+    info = {"group": group, "files": len(files), "stores": stores, "exit": None, "seconds": 0, "left": None}
+    names = {}
+    junit = job / ("junit-%s.xml" % group)
+    try:
+        docker(env, "network", "create", "--label", "%s=%s" % (LIVE_LABEL, job.name), net)
+        for s in stores:
+            names[s] = start_store(tree, job, env, net, s, values, log)
+        targets = {}
+        for s, name in names.items():
+            if STORES[s]["local"]:
+                ip = docker(env, "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", name)
+                targets[STORES[s]["local"]] = "%s:%d" % (ip, STORES[s]["port"])
+        if group == "B" and LIVE_WAIT:
+            pull_models(tree, env, names, files, log)
+        test_env = live_test_env(job, env, values, stores)
+        cmd = [*namespace_prefix(job), *forward(job, targets), str(tree / "OspreyFlow_Core/.venv/bin/python"), "-I",
+               "-c", LIVE_DRIVER, *stores, "--", "-c", "../OspreyFlow_Build/pytest.ini", "-p", "no:cacheprovider",
+               "-q", "-rfEs", "--junitxml=%s" % junit, *("../OspreyFlow_Build/%s" % f for f in files)]
+        log.write("\n$ group %s: %d files, stores %s\n" % (group, len(files), ",".join(stores) or "none"))
+        log.flush()
+        try:
+            info["exit"] = subprocess.run(cmd, cwd=str(tree / "OspreyFlow_Core"), stdout=log, stderr=subprocess.STDOUT,
+                                          env=test_env, timeout=LIVE_SECONDS + READY_SECONDS).returncode
+        except subprocess.TimeoutExpired:
+            info["exit"] = 124
+    finally:
+        for name in names.values():
+            subprocess.run(["docker", "rm", "-fv", name], capture_output=True, env=env)
+        subprocess.run(["docker", "network", "rm", net], capture_output=True, env=env)
+        left = subprocess.run(["docker", "ps", "-aq", "--filter", "label=%s=%s" % (LIVE_LABEL, job.name)],
+                              capture_output=True, text=True, env=env)
+        info["left"] = len(left.stdout.split()) if left.returncode == 0 else None
+        info["seconds"] = int(time.monotonic() - t0)
+    info["counts"] = junit_counts(junit, files)
+    return info
+
+
+def live_test_env(job: Path, env: dict, values: dict, stores: list) -> dict:
+    """The tests' environment: this account's plain variables, a refusing docker first on PATH and DOCKER_HOST naming no
+    socket (no test starts a container), a no-local-stacks lease, each store's settings when it is up and its closed
+    port when it is not, the published fixture values by name, and the shape that runs the slow tests
+    (OSPREYFLOW_RUN_SLOW=1, the owner's decision of 28 November 2026). CI is never set: with CI=true the port guard
+    stands aside, and here it stays on."""
+    shim, lease, tmp, base = job / "no-docker", job / "lease", job / "tmp", job / "pytest"
+    for d in (shim, lease, tmp, base):
+        d.mkdir(exist_ok=True)
+    (shim / "docker").write_text("#!/bin/sh\necho 'refused: no container is started by a live test on the build "
+                                 "account' >&2\nexit 1\n")
+    (shim / "docker").chmod(0o755)
+    (lease / "no-local-stacks").write_text("the build account's live run: no container from a test\n")
+    out = {k: v for k, v in env.items() if k in KEPT and k != "DOCKER_HOST"}
+    out.update(PATH=os.pathsep.join([str(shim), env.get("PATH", "/usr/bin:/bin")]), TMPDIR=str(tmp),
+               PYTEST_DEBUG_TEMPROOT=str(base), OSPREY_LEASE_DIR=str(lease),
+               DOCKER_HOST="unix://%s/no-docker.sock" % job, OSPREYFLOW_RUN_SLOW="1",
+               LIVE_READY_SECONDS=str(READY_SECONDS), LIVE_WAIT="1" if LIVE_WAIT else "0",
+               LITELLM_HOST="localhost", LITELLM_PORT="59996")
+    for name, spec in STORES.items():
+        out.update(spec["up"] if name in stores else spec["down"])
+    out.update({k: v for k, v in values.items() if k != "JAVA_OPTS"})
+    return out
+
+
+def run_live(job: Path, meta: dict) -> dict:
+    owed = json.loads((job / "owed.json").read_text())
+    result = {"state": "done", "kind": "live", "id": job.name, "runner": RUNNER, "commit": meta["commit"],
+              "tree": None, "verdict": "error", "words": "", "groups": [], "files": {}, "not_run": {},
+              "log": (LIVE_PATH % (meta["commit"], job.name)) + ".log"}
+    t0 = time.monotonic()
+    tree = job / "tree"
+    values = {}
+    with (job / "log.txt").open("w") as log:
+        try:
+            env = job_env()
+            docker_check(env)
+            result["tree"] = gate_tree(tree, meta["commit"])
+            values = live_secrets(tree)
+            env = environment(tree, env, log)
+            by = {}
+            for f in owed:
+                g = live_group(f)
+                if g == "C":
+                    result["not_run"][f] = GROUP_C_WHY
+                else:
+                    by.setdefault(g, []).append(f)
+            for g in sorted(by):
+                info = run_live_group(tree, job, env, values, g, by[g], log)
+                counts = info.pop("counts")
+                for f, c in counts.items():
+                    result["files"][f] = {"group": g, **c}
+                result["groups"].append(info)
+            left = [g["group"] for g in result["groups"] if g["left"] != 0]
+            if left:
+                result.update(verdict="error", words="containers left after group(s) %s" % ", ".join(left))
+            else:
+                red = [f for f, c in result["files"].items() if c["failed"] or c["errors"] or not c["tests"]]
+                result["verdict"] = "fail" if red else "pass"
+        except Stop as e:
+            result.update(verdict=e.verdict, words=e.words)
+        except Exception as e:  # noqa: BLE001 - any other fault is the runner's
+            result.update(verdict="error", words="the runner failed: %s" % type(e).__name__)
+    result["seconds"] = int(time.monotonic() - t0)
+    result["finished"] = now()
+    if not result.get("words"):
+        result.pop("words")
+    shutil.rmtree(tree, ignore_errors=True)
+    for ref in git(["for-each-ref", "--format=%(refname)", "refs/jobs/%s/" % job.name], check=False).split():
+        git(["update-ref", "-d", ref], check=False)
+    log = job / "log.txt"
+    if log.exists() and values:
+        log.write_text(redact(log.read_text(errors="replace"), values))
+    return result
+
+
+def write_live_result(job: Path, result: dict) -> None:
+    """The run's log (its last MAX_LOG bytes, the fixture values taken out), then its result."""
+    path = LIVE_PATH % (result["commit"], result["id"])
+    log = job / "log.txt"
+    data = log.read_bytes()[-MAX_LOG:] if log.exists() else b""
+    paid = sum(1 for c in result.get("files", {}).values() if c["passed"] and not c["failed"] and not c["errors"])
+    msg = "live: %d owed files at %s: %s, %d with no failure (%s)" % (
+        len(result.get("files", {})) + len(result.get("not_run", {})), str(result["commit"])[:10], result["verdict"],
+        paid, result["id"])
+    commit_result(RESULTS_BRANCH, path + ".log", data.decode(errors="replace"), msg + ", its log")
+    commit_result(RESULTS_BRANCH, path + ".json", result, msg)
+
+
 # ------------------------------------------------------------------ results, on the local branch the backup takes
 
 
@@ -913,6 +1550,8 @@ def run_one(job: Path) -> dict:
     meta = json.loads((job / "job.json").read_text())
     if meta.get("kind") == "gate":
         return run_gate(job, meta)
+    if meta.get("kind") == "live":
+        return run_live(job, meta)
     result = {"state": "done", "id": job.name, "runner": RUNNER, "slice": meta["slice"], "tip": meta["tip"],
               "main": meta["main"], "tree": None, "verdict": "error", "words": "", "passed_targets": [],
               "failing": {"targets": [], "tests": []}, "not_run": {"targets": []}, "steps": []}
@@ -953,6 +1592,8 @@ def work() -> int:
                     r = run_one(job)
                     if r.get("kind") == "gate":
                         write_gate_result(job, r)
+                    elif r.get("kind") == "live":
+                        write_live_result(job, r)
                     else:
                         write_result(r)
                 except Exception as e:  # noqa: BLE001 - a job it cannot read or record never stops the rest
@@ -966,6 +1607,8 @@ def work() -> int:
 def main(argv: list) -> int:
     if argv == ["_work"] and "SSH_ORIGINAL_COMMAND" not in os.environ:
         return work()
+    if argv[:1] == ["_fwd"] and "--" in argv and "SSH_ORIGINAL_COMMAND" not in os.environ:
+        return fwd_main(argv[1:])
     if len(argv) == 3 and argv[0] == "_seat" and "SSH_ORIGINAL_COMMAND" not in os.environ and SLICE.match(argv[1]) \
             and argv[2] in SEAT_KINDS:
         return run_seat(argv[1], argv[2])

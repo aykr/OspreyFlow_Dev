@@ -4,7 +4,9 @@
     items, its loaded items and its links, in the order sent. The tables count nothing: the page draws what it is given, in the order
     given (the drawn items' count is the route's own). A form is drawn only where the handler offers its write, each a POST with this
     session's anti-forgery token. The error summary and the notification banner are marked up as the GOV.UK Design System marks them
-    up. The words are `server/views/boardsWords.ts`'s. -#}
+    up. Drawing on a board (slice GG4d) is its own pages at the board's address, each a plain form drawn from `server/boardsDraw.ts`'s
+    views: labelled fields, radios and selects in fieldsets with their legends, and the reader's own items as a GOV.UK summary list whose
+    actions name the item in their own words. The words are `server/views/boardsWords.ts`'s. -#}
 {% extends "layout.njk" %}
 {#- The new board's field and button: on the list when offered, and again, with the words typed, under the error summary. -#}
 {% macro newBoardForm(action, csrf, words, kept, wrong) %}
@@ -20,7 +22,68 @@
 <button type="submit" class="btn btn--primary">{{ words.makeButton }}</button>
 </form>
 {% endmacro %}
+{#- The GOV.UK error summary: each problem a link to its field, above the heading. -#}
+{% macro errorSummary(errors, words) %}
+<div class="govuk-error-summary">
+<div role="alert">
+<h2 class="govuk-error-summary__title">{{ words.errorTitle }}</h2>
+<div class="govuk-error-summary__body">
+<ul class="govuk-list govuk-error-summary__list">{% for e in errors %}<li><a href="{{ e.href }}">{{ e.text }}</a></li>{% endfor %}</ul>
+</div>
+</div>
+</div>
+{% endmacro %}
+{#- One field of a drawing form, as `boardsDraw.ts` describes it. -#}
+{% macro drawField(f, words) %}
+{% if f.kind == "text" %}
+<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="{{ f.id }}">{{ f.label }}</label>
+{% if f.error %}<p id="{{ f.id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
+{% endif %}<input class="input govuk-input{% if f.error %} govuk-input--error{% endif %}" id="{{ f.id }}" name="{{ f.name }}" type="text" value="{{ f.value }}"{% if f.error %} aria-describedby="{{ f.id }}-error"{% endif %}>
+</div>
+{% elif f.kind == "textarea" %}
+<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="{{ f.id }}">{{ f.label }}</label>
+<p id="{{ f.id }}-hint" class="govuk-hint">{{ f.hint }}</p>
+{% if f.error %}<p id="{{ f.id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
+{% endif %}<textarea class="govuk-textarea{% if f.error %} govuk-textarea--error{% endif %}" id="{{ f.id }}" name="{{ f.name }}" rows="3" aria-describedby="{{ f.id }}-hint{% if f.error %} {{ f.id }}-error{% endif %}">{{ f.value }}</textarea>
+</div>
+{% elif f.kind == "select" %}
+<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="{{ f.id }}">{{ f.label }}</label>
+{% if f.error %}<p id="{{ f.id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
+{% endif %}<select class="govuk-select" id="{{ f.id }}" name="{{ f.name }}"{% if f.error %} aria-describedby="{{ f.id }}-error"{% endif %}>{% for o in f.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.text }}</option>{% endfor %}</select>
+</div>
+{% elif f.kind == "radios" %}
+<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
+<fieldset class="govuk-fieldset"{% if f.error %} aria-describedby="{{ f.id }}-error"{% endif %}>
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ f.legend }}</legend>
+{% if f.error %}<p id="{{ f.id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
+{% endif %}<div class="govuk-radios">
+{% for o in f.options %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ o.id }}" name="{{ f.name }}" type="radio" value="{{ o.value }}"{% if o.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="{{ o.id }}">{{ o.value }}</label></div>
+{% endfor %}</div>
+</fieldset>
+</div>
+{% elif f.kind == "grades" %}
+<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
+<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ f.legend }}</legend>
+{% if f.error %}<p class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
+{% endif %}{% for g in f.selects %}<div class="govuk-form-group">
+<label class="govuk-label" for="{{ g.id }}">{{ g.label }}</label>
+<select class="govuk-select" id="{{ g.id }}" name="{{ g.name }}">{% for o in g.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.text }}</option>{% endfor %}</select>
+</div>
+{% endfor %}</fieldset>
+</div>
+{% endif %}
+{% endmacro %}
 {% block content %}
+{% if said %}
+<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="board-said-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="board-said-title">{{ words.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ said }}</p></div>
+</div>
+{% endif %}
 {% if deleted %}
 <div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="boards-banner-title">
 <div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="boards-banner-title">{{ words.bannerTitle }}</h2></div>
@@ -116,6 +179,19 @@
 <p>{{ words.noLinks }}</p>
 {% endif %}
 {% endif %}
+{% if view.draw %}
+<h2>{{ words.drawTitle }}</h2>
+<ul class="govuk-list">
+<li><a href="{{ view.draw.addHref }}">{{ words.addItem }}</a></li>
+{% if view.draw.linkHref %}<li><a href="{{ view.draw.linkHref }}">{{ words.drawLink }}</a></li>
+{% endif %}</ul>
+{% if view.draw.mine.length %}
+<h3>{{ words.yourItems }}</h3>
+<dl class="govuk-summary-list">
+{% for m in view.draw.mine %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ m.label }}</dt><dd class="govuk-summary-list__value">{{ m.type }}</dd><dd class="govuk-summary-list__actions"><ul class="govuk-summary-list__actions-list"><li class="govuk-summary-list__actions-list-item"><a class="govuk-link" href="{{ m.changeHref }}">{{ words.change }} {{ m.label }}</a></li><li class="govuk-summary-list__actions-list-item"><a class="govuk-link" href="{{ m.withdrawHref }}">{{ words.withdraw }} {{ m.label }}</a></li></ul></dd></div>
+{% endfor %}</dl>
+{% endif %}
+{% endif %}
 {% if view.own %}
 {% if view.own.share %}
 <h2>{{ words.shareTitle }}</h2>
@@ -154,8 +230,39 @@
 {{ newBoardForm(view.action, csrfToken, words, view.kept, true) }}
 <p><a href="{{ view.toBoards }}">{{ words.toBoards }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "choose-type" %}
+<h1>{{ words.chooseTypeTitle }}</h1>
+<p>{{ words.chooseTypeLede }}</p>
+<ul class="govuk-list">
+{% for t in view.types %}<li><a href="{{ t.href }}">{{ t.text }}</a></li>
+{% endfor %}</ul>
+<p><a href="{{ view.back }}">{{ words.toBoard }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "draw-form" %}
+{% if view.errors.length %}{{ errorSummary(view.errors, words) }}{% endif %}
+<h1>{{ view.title }}</h1>
+<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{% for h in view.hidden %}<input type="hidden" name="{{ h.name }}" value="{{ h.value }}">
+{% endfor %}{% for f in view.fields %}{{ drawField(f, words) }}{% endfor %}
+<button type="submit" class="btn btn--primary">{{ view.button }}</button>
+</form>
+<p><a href="{{ view.back }}">{{ words.toBoard }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "confirm-withdraw" %}
+{% if view.errors.length %}{{ errorSummary(view.errors, words) }}{% endif %}
+<h1>{{ view.title }}</h1>
+<p>{{ words.withdrawGoes }}</p>
+<form method="post" action="{{ view.here }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="withdraw">
+<input type="hidden" name="item" value="{{ view.item }}">
+<button type="submit" class="btn" id="withdraw-it">{{ words.withdrawButton }}</button>
+</form>
+<p><a href="{{ view.here }}">{{ words.toBoard }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "cannot" %}
-<h1>{{ words.cannot }}</h1>
+<h1>{{ view.says or words.cannot }}</h1>
 <p><a href="{{ view.toBoards }}">{{ words.toBoards }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "too-large" %}

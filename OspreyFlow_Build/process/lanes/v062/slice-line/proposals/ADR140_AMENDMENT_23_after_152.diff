@@ -1,0 +1,74 @@
+diff --git a/OspreyFlow_Build/spec/06_DECISIONS.md b/OspreyFlow_Build/spec/06_DECISIONS.md
+index a14016e..e6a2eb2 100644
+--- a/OspreyFlow_Build/spec/06_DECISIONS.md
++++ b/OspreyFlow_Build/spec/06_DECISIONS.md
+@@ -41152,6 +41152,7 @@ template and sign-in.
+     | X7 | **A type per dataset** (S10, S11, slice C): the ontology composed per dataset wherever it is read, a type record with its class, identifiers and matching rule; the adapter's refusal of an unknown type (`adapter.py:353`) reads the composed ontology. | Conduit and Vault | `test_a_type_added_to_one_dataset_is_not_seen_from_another`; the leak test over a world with a dataset-only type; `test_search_never_finds_a_node_of_another_datasets_type`. |
+     | X8 | **Admin › Themes** (the owner's answer 2), when that menu is built, not before: an appearance file in the Conduit's own volume, written through Admin behind `administer_system`; `GET /v1/appearance`, read before sign-in, carrying the presentational settings only; the logo served from the deployment's own origin. `appearance.brand` is not among them (decision 14). Amended by Amendment 6: `appearance.govuk_identity` is not among them either; the file is in a volume of its own, `appearance-settings`; the logo's limits and the wider list's keys are fixed there. | Conduit | `test_only_a_holder_of_administer_system_changes_the_appearance` (red with the route's `require_right` removed); `test_the_public_appearance_read_carries_only_the_presentational_settings` (the response's keys against a fixed list; red with the whole file returned); `test_the_brand_cannot_be_changed_through_the_themes_route`; `test_a_logo_that_is_not_png_or_svg_or_is_over_the_limit_is_refused_in_words`; `test_the_logo_is_served_with_nosniff_and_a_policy_of_its_own`; `test_every_appearance_change_is_audited_with_who_made_it`; and the tests Amendment 6 adds. |
+     | X9 | **A drawn item's source document** (ADR-143, Amendment 8; slice GG4b, a security part): on every read path that sends a drawn node or link, a cited document is re-read with the reader's own principal, in one batched read for the answer, and its id is sent only if that read finds it; a drawn item needs a source note. A defect the GOV.UK board page found (GG4a): the id reached every member of the case who could see the item. No new route and no new stored field. | Conduit, the ontology package and Vault (the graph adapter's serialisation) | `test_a_drawn_items_source_document_is_not_sent_to_a_reader_who_may_not_read_it`; `test_the_working_set_never_sends_a_drawn_items_source_document_its_reader_may_not_read`; `test_search_never_returns_a_drawn_items_source_document_its_reader_may_not_read`; the graph adapter's conformance case for a drawn node and a drawn link, written before the change; the leak test over the same three readers (each red first, ADR-143 Amendment 8). |
++    | X10 | **A pipeline that writes nothing** (ADR-140 Amendment 23 point 4): Test and Deploy refuse a pipeline whose row template holds no item and no link, in words (422 `pipeline_writes_nothing`), and Test refuses before it marks the draft verified. No new route and no new stored field. | Conduit | `test_a_pipeline_that_writes_nothing_is_refused_at_test`; `test_a_pipeline_that_writes_nothing_is_refused_at_deploy`; `test_a_pipeline_that_writes_nothing_is_never_marked_verified` (each red first on a `RowTemplate` with no entity and no edge, the shape `PUT …/row-template` accepts today). |
+ 
+     No other change below the Glass is made under this record. Anything else found needed comes back to the
+     owner as an amendment.
+@@ -41416,6 +41417,49 @@ Tests that would fail: the acceptance of `SPEC_INGEST_STUDIO.md` §9 and its rev
+ slice (D10); `test_a_person_without_write_sql_transforms_is_not_offered_edit_as_sql`;
+ `test_no_studio_page_offers_a_mode_switch`; X4 to X7 of ADR-152.
+ 
++### ADR-140, Amendment 23 (29 November 2026) — the pipeline editor and the drawn dataset map as the owner described them on 29 November 2026 — Proposed for the owner, 29 November 2026
++
++The owner's word of 29 November 2026 (an away drafting session's brief): the whole pipeline editor is built in one go, not
++as a first cut and a later batch; the dataset map drawn with lines is in 0.7.0. The briefs are
++`process/lanes/v062/slices/drafts_2026-11-29/studio_editor/` (IS4b to PV2, IS4f, DM1, DM2). The amendment's number is to be
++reserved in `spec/ADR_RESERVATIONS.md` by the owner; if 23 is taken, the next free one.
++
++1. **The editor.** A palette of sources, transformations, and the domain model's items and links; boxes dragged onto a
++   canvas, left to right; boxes joined by their dots, by pointer and by keyboard (press one dot, then the other). Every
++   drawn action has a form beside it that does the same job, with scripts off, and a keyboard way (ADR-152 decision 1;
++   `PARITY_EXCEPTIONS.yaml`'s `scripts-off-drawn-canvas`, scripts off only). A drawn gesture submits the same form, so the
++   two share one path, one gate and one set of access tests.
++2. **The domain model's items and links are the pipeline's last columns.** They are the recipe's one row template
++   (`RowTemplate`): an item is a template entity, a link a template edge, joined from its two items. The domain root, each
++   source's profile, the map and the load are stored as today and are not drawn; the load is drawn as the pipeline's end.
++   The recipe's schema does not change, and a v1 recipe still reads as its canonical chain (`09_INGEST_STUDIO.md` §1.0).
++3. **One table for every target.** Every item and link reads the table Map reads: the last step's, or each source's rows
++   alike where there is no step (`09_INGEST_STUDIO.md` §1, "Every branch runs the recipe's one committed row template").
++   A line from any other box into a target is refused in words naming the table. A table per target is future work.
++4. **A pipeline must finish in at least one item or link of the domain model.** While it writes nothing, the page says so
++   in words and offers neither Test nor Deploy; the draft may still be saved. Test and Deploy refuse it in words
++   (`pipeline_writes_nothing`), Test before it marks the draft verified: ADR-152 decision 11 row X10.
++5. **"Use it only"** (Amendment 22 item 6, ADR-152 X4) is the third of a target item's choices, worded "use it, or create"
++   (`reference`), "use it only" (`reference_only`) and "create" (`create`), with none chosen for the person.
++6. **"Edit as SQL"** (Amendment 22 item 2) is the SQL step's editor, offered only to holders of `write_sql_transforms`; on
++   any other box it adds an SQL step reading that box. It never writes SQL for the person and never translates a guided
++   step into SQL.
++7. **The suggested mapping** is worked out by the page from the profile's recognised patterns
++   (`PATTERN_MATCH_THRESHOLD`), shown as suggestions, each confirmed by the person one at a time, never stored, with no
++   "accept all" (`CLAUDE.md` rule 5: nothing promoted on the person's behalf). It adds no route.
++8. **The dataset map is drawn**, reversing the owner's ruling of 20 November 2026 that its lines are an enhancement: lines
++   from the sources through the pipelines to the domain model's items and links, a table of the same beside it, and a
++   detail panel from which a pipeline is tested, deployed, or deployed and run now (Load now, item 7). No line joins two
++   pipelines; the stored order stays the table's column (`09_INGEST_STUDIO.md` §1.2, the owner's ruling of 21 November).
++9. **Drawn on the server where it can be.** The pipeline canvas and the dataset map are plain SVG drawn by the `pages`
++   service, each box a link, so the drawings work with scripts off; their editing is a plain TypeScript module. Only the
++   Map step's row template and the graph preview draw with Sigma, through the graph module, and merge after WS4b
++   (ADR-152 decision 9).
++
++Tests that would fail: `test_a_person_without_write_sql_transforms_is_not_offered_edit_as_sql` (Amendment 22); X4's and
++X10's tests; the scenarios PD, PE, PC and MF and Scenario DM's rows from DM25, each written first (ADR-152 decision 12);
++"no drawn action without its form", each part's planted fault being an action reachable only by pointer.
++
+ ### ADR-141, Amendment 2 (19 November 2026) — the whole-dataset load — Accepted by the owner, 19 November 2026
+ 
+ The owner's D7 to D9 and D16 (18 November 2026; S16, S17, S18, S21):
+diff --git a/OspreyFlow_Build/spec/ADR_RESERVATIONS.md b/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
+index 497c274..bbeea09 100644
+--- a/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
++++ b/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
+@@ -125,6 +125,7 @@ Status is `reserved` (the number is held; the lane has not written it) or `writt
+ | ADR-070 Amendment 1 | Light and dark on server-rendered pages: the cookie read on the server; the GOV.UK tree light only | orchestrator (draft, decision record) | 2026-11-19 | reserved |
+ | ADR-111 Amendment 9 | On the GOV.UK theme the dashboards are the product's own pages, and there is no Superset (D41-D43) | orchestrator (draft, decision record) | 2026-11-19 | reserved |
+ | ADR-140 Amendment 22 | The Studio as server-rendered pages; one view, not two modes; S1-S21 (16 and 18 Nov) | orchestrator (draft, decision record) | 2026-11-19 | reserved |
++| ADR-140 Amendment 23 | The pipeline editor and the drawn dataset map as the owner described them on 29 November 2026 (IS4b to PV2, IS4f, DM1, DM2) | conductor (decision record, the owner's approval of 29 November) | 2026-11-29 | reserved |
+ | ADR-141 Amendment 2 | The whole-dataset load: the dataset the unit an outside tool starts; a failure stops only what depends on it; one neutral job file, no generated Airflow job (D7-D9, D16, 19 Nov answer 18) | orchestrator (draft, decision record) | 2026-11-19 | reserved |
+ | ADR-148 Amendment 23 | The `pages` service on cloud-platform, no Superset under the GOV.UK theme, and the identity switch | orchestrator (draft, decision record) | 2026-11-19 | reserved |
+ | ADR-014 Amendment 2 | The revisit trigger is met: `maplibre-gl` 6.x on Sigma 3, through the binding already in the tree (the owner, 18 November 2026; slice GG6) | slice-GG6 | 2026-11-18 | written |

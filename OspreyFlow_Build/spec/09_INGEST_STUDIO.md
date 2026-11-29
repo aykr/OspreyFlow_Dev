@@ -890,7 +890,9 @@ and text files straight to that case, each a Document in the media store, read a
 by its kind; the same dialog is reached from the canvas, standing alone (*Add files* under the strip
 over the canvas) or held by a node (*Add files held by this…* in the menu of a node `HOLDS` allows).
 Each upload needs a handling marking, offered from the deployment's own scheme and one the uploader
-could read, and a legal basis, kept in the audit (§2: neither can be answered later). A file of
+could read, and a legal basis, kept on the Document and in the audit (§2: neither can be answered
+later; ADR-094 Amendment 2, `01_DOMAIN_MODEL.md` §2.2, says who may read it and that it never
+changes; nothing read out of the Document takes it). A file of
 another kind, a holder `HOLDS` does not allow and a holder not in the view are refused before
 anything is kept. `POST /v1/investigations/{id}/documents`. **Not built from §7's description:** the
 extraction profile (which POLE classes, confidence floors, audio options) — extraction runs the fast

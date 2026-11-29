@@ -13,8 +13,15 @@
 // A module is a `.ts` file directly in `modules/`. It is bundled to one ES module (no splitting), lowered to ES2018 (decision
 // 2), minified, with no source map. It may import `packages/glass-shared` (plain TypeScript): the workspace link in
 // `node_modules/@ospreyflow/glass-shared` points at the package, whose `exports` name `src/index.ts`, so esbuild reads that
-// source directly and nothing is built or published first. It may not import React (invariant I1), and, until a slice that
-// draws allows one by name below, no drawing library (decision 9: the shared package imports none either).
+// source directly and nothing is built or published first. It may not import React (invariant I1), and no drawing library
+// (decision 9: the shared package imports none either): `ALLOWED_DRAWING`, the page bundles' list, is empty.
+//
+// A drawing module is a folder in `modules/` with an `index.ts` (`modules/graph/`: slice GG2a, the owner's ruling 1(a) of 25
+// November 2026). `buildAssets` never builds one, since it takes only the `.ts` files directly in `modules/`, so no page and no
+// production build carries it; `buildDrawingModule` builds it alone, into its own bundle, under the same rules except that
+// the drawing libraries `DRAWING_MODULES` names for that folder, and only those, are allowed in that bundle. A page module
+// that imports a drawing module's source is still built by `buildAssets` under the empty list, so the library it brings is
+// refused there.
 //
 // The built output is checked before it is accepted: a stylesheet or module that carries the GOV.UK face, or a path under
 // the folder it is self-hosted in, fails the build in words.
@@ -27,8 +34,14 @@ const PAGES = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CORE = resolve(PAGES, "..", "..");
 const DESIGN = join(CORE, "packages", "design");
 
-/** The drawing libraries a module may import. Empty until the first slice that draws names its library here (ADR-152 decision 9). */
+/** The drawing libraries a page module may import: none (ADR-152 decision 9). A drawing module's own list is `DRAWING_MODULES`. */
 export const ALLOWED_DRAWING = [];
+/**
+ * Each drawing module (a folder of `modules/` with an `index.ts`) and the drawing libraries its bundle alone may import, by the
+ * first segment of the import path. `graph` is the budget page's Sigma 4 module (slice GG2a: the owner's ruling 4(a), "only
+ * what the module imports"), served only by `apps/pages/test/perf/`.
+ */
+export const DRAWING_MODULES = { graph: ["sigma"] };
 const REACT = /^(react|react-dom|scheduler)(\/|$)/;
 const DRAWING = /^(sigma|@sigma\/.+|maplibre-gl)(\/|$)/;
 const FONT_LIST = JSON.parse(readFileSync(join(DESIGN, "fonts.json"), "utf8"));
@@ -168,7 +181,7 @@ function refuseIdentity(text, where) {
   }
 }
 
-function rulesPlugin() {
+function rulesPlugin(allowedDrawing = ALLOWED_DRAWING) {
   return {
     name: "pages-rules",
     setup(b) {
@@ -179,7 +192,7 @@ function rulesPlugin() {
             errors: [{ text: `${args.path} is imported by ${relative(CORE, args.importer)}: React is not allowed in a pages bundle (ADR-152 invariant I1, no React in apps/pages or packages/glass-shared)` }],
           };
         }
-        if (DRAWING.test(args.path) && !ALLOWED_DRAWING.includes(args.path.split("/")[0])) {
+        if (DRAWING.test(args.path) && !allowedDrawing.includes(args.path.split("/")[0])) {
           return {
             errors: [{ text: `${args.path} is imported by ${relative(CORE, args.importer)}: a drawing library is not bundled until a slice that draws allows it by name in scripts/assets.mjs (ADR-152 decision 9)` }],
           };
@@ -279,6 +292,56 @@ export async function buildAssets({ outDir, modulesDir = join(PAGES, "modules"),
   const sorted = Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b)));
   writeFileSync(join(out, "manifest.json"), `${JSON.stringify(sorted, null, 2)}\n`);
   return { manifest: sorted, outDir: out };
+}
+
+/**
+ * Builds one drawing module, `modules/<name>/index.ts`, alone into `outDir` (emptied first), under the bundle rules with only
+ * `DRAWING_MODULES[name]` allowed, and returns `{ manifest, outDir }`: `manifest` maps `modules/<name>/index.ts` to the
+ * content-hashed file written for it, and is written there as `manifest.json`. A folder `DRAWING_MODULES` does not name is
+ * refused: it has no allowance, so nothing would tell it apart from a page module. `minify: false` is for a profile's names only.
+ */
+export async function buildDrawingModule({ name, outDir, modulesDir = join(PAGES, "modules"), minify = true }) {
+  if (!Object.hasOwn(DRAWING_MODULES, name)) {
+    throw new Error(`${name} is not a drawing module: DRAWING_MODULES in scripts/assets.mjs names ${Object.keys(DRAWING_MODULES).join(", ")} (ADR-152 decision 9)`);
+  }
+  const entry = join(resolve(modulesDir), name, "index.ts");
+  if (!existsSync(entry)) throw new Error(`the drawing module ${name} has no index.ts in ${relative(CORE, resolve(modulesDir))}/${name}`);
+  const out = resolve(outDir);
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  let result;
+  try {
+    result = await build({
+      absWorkingDir: CORE,
+      entryPoints: { [name]: entry },
+      outdir: out,
+      entryNames: "[name]-[hash]",
+      bundle: true,
+      format: "esm",
+      target: "es2018",
+      platform: "browser",
+      minify,
+      sourcemap: false,
+      splitting: false,
+      metafile: true,
+      logLevel: "silent",
+      plugins: [rulesPlugin(DRAWING_MODULES[name])],
+      nodePaths: [join(CORE, "node_modules")],
+    });
+  } catch (error) {
+    const text = Array.isArray(error?.errors) && error.errors.length > 0 ? error.errors.map((e) => e.text).join("; ") : String(error?.message ?? error);
+    throw new Error(`the drawing module ${name} could not be built: ${text}`, { cause: error });
+  }
+  const written = Object.keys(result.metafile.outputs).find((file) => result.metafile.outputs[file].entryPoint);
+  if (!written) throw new Error(`the drawing module ${name} was built without its entry`);
+  // What was written is checked, as for the pages: the GOV.UK face never arrives in a bundle by another way.
+  for (const file of Object.keys(result.metafile.outputs)) {
+    const path = resolve(CORE, file);
+    if (/\.js$/.test(path)) refuseIdentity(readFileSync(path, "utf8"), relative(out, path));
+  }
+  const manifest = { [`modules/${name}/index.ts`]: relative(out, resolve(CORE, written)).split("\\").join("/") };
+  writeFileSync(join(out, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  return { manifest, outDir: out };
 }
 
 function argument(name) {

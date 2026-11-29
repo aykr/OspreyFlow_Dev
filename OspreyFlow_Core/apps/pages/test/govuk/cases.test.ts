@@ -14,11 +14,11 @@
  *  - an empty brief drawn as an empty list                                                                        -> CS5
  *  - no level, another unit, no such case told apart, or told in other words than an unknown path's             -> CS6
  *  - the brief's 403 passed through, or said as "no access"                                                      -> CS7
- *  - the case read twice in one render, the browser's headers sent on, a write, an unsigned read                 -> CS8
+ *  - the case read twice in one render, the browser's headers sent on, a write from a read, an unsigned read     -> CS8
  *  - a failed read drawn as an empty table or brief, an ended session not said                                   -> CS9
  *  - a missing required field read as empty                                                                       -> CS10
  *  - a field neither drawn nor named as left out, a left-out field that changes the page                         -> CS11
- *  - a form, a control, a skipped heading, a stop out of order                                                    -> CS12
+ *  - a form, a control, a skipped heading, a stop out of order (the saved views' part, slice GR1d, aside: CS60)     -> CS12
  *  - a script, a handler, an inline style                                                                         -> CS13
  *  - the page in the Default tree, left out of the route list, the shared words written again                    -> CS14
  *  - a step missing, added, out of order, without its time, a brief edit said as restorable, a restore offered  -> CS16
@@ -325,6 +325,11 @@ function scriptsOffProblems(html: string): string[] {
   return found;
 }
 
+/** A page with the session's anti-forgery token taken out of its forms. */
+const tokenless = (html: string): string => html.replace(/name="_csrf" value="[^"]*"/g, 'name="_csrf" value="T"');
+/** A case's page without its saved views' part (slice GR1d): that part's forms, controls and stops are `case-views.test.ts`'s (CS60). */
+const withoutViews = (html: string): string => html.replace(/<h2 id="saved-views">Saved views<\/h2>[\s\S]*?(?=<p><a href="\/cases">)/, "");
+
 /** What the refusal must be: the unknown path's page, byte for byte but for the script nonce. */
 const refusalProblems = (refused: { status: number; text: string }, unknown: { status: number; text: string }): string[] =>
   refused.status === unknown.status && withoutNonce(refused.text) === withoutNonce(unknown.text) ? [] : ["the refusal is not the page of a path nothing serves"];
@@ -415,18 +420,21 @@ const failedListProblems = (html: string): string[] => {
   return found;
 };
 
-/** The calls one render of a case's page must make, and no others (CS8). */
+/** The calls one render of a case's page must make, and no others (CS8): with the saved views' two reads after the list (slice GR1d,
+ * CS59). */
 const caseCalls = (id: string): string[] => [
   `GET /v1/investigations/${encodeURIComponent(id)}`,
   `GET /v1/investigations/${encodeURIComponent(id)}/brief`,
   `GET /v1/investigations/${encodeURIComponent(id)}/history`,
   "GET /v1/investigations",
+  `GET /v1/investigations/${encodeURIComponent(id)}/views`,
+  "GET /v1/me",
 ];
 const callProblems = (made: string[], want: string[]): string[] => (JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page asked ${JSON.stringify(made)}, not ${JSON.stringify(want)}`]);
 
 // ------------------------------------------------------------------------------------------------ the sources
 
-const SOURCES = ["server/cases.ts", "server/views/casesWords.ts", "tree-govuk/cases.njk"];
+const SOURCES = ["server/cases.ts", "server/views/casesWords.ts", "tree-govuk/cases.njk", "tree-govuk/new-case.njk", "server/views/caseViewsWords.ts", "tree-govuk/case-views.njk"];
 const sourcesOfThePage = (): { name: string; text: string }[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 /** The page does not choose what is drawn: no call in its code removes, cuts, sorts or turns a row round (decision 5). The census's own
@@ -491,7 +499,8 @@ async function drawn(b: Bodies): Promise<{ list: string; case: string; listStatu
   const w = await world({ list_answer: { status: 200, body: b.list }, case_answer: { status: 200, body: b.case }, brief_answer: { status: 200, body: b.brief }, history_answer: { status: 200, body: b.history } });
   const list = await getAs(w, PATH);
   const one = await getAs(w, pageOf("c-harbour"));
-  return { list: mainOf(list.text), case: mainOf(one.text), listStatus: list.status, caseStatus: one.status };
+  // Each world is a session of its own, with its own anti-forgery token in the saved views' forms: not a field of these models.
+  return { list: mainOf(list.text), case: tokenless(mainOf(one.text)), listStatus: list.status, caseStatus: one.status };
 }
 
 type Census = Record<string, { readonly drawn: readonly string[]; readonly left: readonly string[] }>;
@@ -639,7 +648,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
   it("CS8: the Conduit is asked as the person, the case exactly once per render, nothing of the browser's, no write, nothing unsigned", async () => {
     const w = await world();
     await getAs(w, PATH).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    expect(calls(w.conduit)).toEqual(["GET /v1/investigations"]);
+    // The list, then the rights that say whether New case is offered (slice GR1b).
+    expect(calls(w.conduit)).toEqual(["GET /v1/investigations", "GET /v1/me/rights"]);
     w.conduit.calls.splice(0);
     await getAs(w, pageOf("c-harbour")).set("Origin", "http://example.invalid");
     expect(callProblems(calls(w.conduit), caseCalls("c-harbour"))).toEqual([]);
@@ -772,12 +782,17 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     const list = await getAs(w, PATH);
     const one = await getAs(w, pageOf("c-harbour"));
     expect(structureProblems(list.text)).toEqual([]);
-    expect(structureProblems(one.text)).toEqual([]);
+    // The case's page is GR1a's without a form or a control but for its saved views' part, which `case-views.test.ts` checks (CS60).
+    expect(one.text).toContain('<h2 id="saved-views">Saved views</h2>');
+    expect(structureProblems(withoutViews(one.text))).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
     expect(hrefs(list.text)).toEqual(["#main", "Sign out", ...MINE.map(pageOf), "/"]);
-    expect(hrefs(one.text)).toEqual(["#main", "Sign out", ...CONTENTS, "/cases/boards?case=c-harbour", PATH, "/"]);
-    expect(focusable(one.text).map((s) => s.text).slice(2)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.toCases, CASES_WORDS.back]);
-    expect(headings(mainOf(one.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, 3, 3, 2]);
+    expect(hrefs(withoutViews(one.text))).toEqual(["#main", "Sign out", ...CONTENTS, "/cases/boards?case=c-harbour", PATH, "/"]);
+    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(2)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.toCases, CASES_WORDS.back]);
+    expect(headings(mainOf(withoutViews(one.text))).map((h) => h.level)).toEqual([1, 2, 2, 2, 3, 3, 2]);
+    // The cut takes the views' part alone: the page without it is still the page, and the cut is not empty.
+    expect(withoutViews(one.text)).not.toBe(one.text);
+    expect(withoutViews(one.text)).toContain(CASES_WORDS.toCases);
   });
 
   it("CS13: with scripts off both pages are whole: no script but the data block, no handler, no inline style", async () => {
@@ -803,7 +818,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("cases-and-views");
     expect(page?.trees).toEqual(["govuk"]);
-    expect(page?.methods).toEqual(["GET"]);
+    // GET, and POST for New case and for the saved views' forms alone (slices GR1b and GR1d; any other POST is a path nothing serves: CS8).
+    expect(page?.methods).toEqual(["GET", "POST"]);
     expect(read(PAGES_DIR, "tree-govuk", "routes.yaml")).toMatch(/^ {2}- \/cases$/m);
     const sources = sourcesOfThePage();
     for (const s of sources) {
@@ -935,7 +951,7 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
       expect(await ask("/v1/investigations/c-harbour/brief", { method: "POST", ...as })).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
       expect(await ask("/v1/investigations/c-harbour/brief", { method: "PUT" })).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
       // A route the real Conduit serves under a case and the fixture does not model: never a 404 the real router would not give.
-      expect((await ask("/v1/investigations/c-harbour/views", as)).status).toBe(500);
+      expect((await ask("/v1/investigations/c-harbour/datasets", as)).status).toBe(500);
       expect(await ask("/v1/investigation", as)).toEqual({ status: 404, body: { detail: "Not Found" } });
       for (const id of ["c-unshared", "c-elsewhere", "c-no-such-case"]) expect(await ask(`/v1/investigations/${id}`, as), id).toEqual({ status: 404, body: NOT_FOUND_CASE });
       // The brief's right is checked before the case's gate, as the route-level dependency runs first.
@@ -965,8 +981,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
 // ------------------------------------------------------------------------------------------------ the history (GR1e)
 
 /** The case page's contents, in order: its parts' addresses on the page. */
-const CONTENTS = ["#about", "#brief", "#history"];
-const CONTENTS_TEXT = ["About this case", "Brief", "History"];
+const CONTENTS = ["#about", "#brief", "#history", "#saved-views"];
+const CONTENTS_TEXT = ["About this case", "Brief", "History", "Saved views"];
 const HISTORY_CAPTION = "Changes to this case, in the order the case records them";
 const HISTORY_COLUMNS = ["Step", "When", "Restore"];
 const CAN = "Can be restored";
@@ -982,12 +998,14 @@ interface SentStep {
 const sentHistory = (c: Case): SentStep[] => historyOf(c) as unknown as SentStep[];
 const STEP_IDS = (CASES.flatMap((c) => c.history ?? []) as { id: string }[]).map((s) => s.id);
 
-/** The History part of a case's page: from its heading to the way back to the cases ("" when it has none). */
+/** The History part of a case's page: from its heading to the saved views' (slice GR1d), or with none to the way back to the cases ("" when
+ * it has none). */
 function historyPartOf(html: string): string {
   const main = mainOf(html);
   const start = main.search(/<h2\b[^>]*\sid="history"/);
   if (start === -1) return "";
-  const end = main.indexOf('<p><a href="/cases">', start);
+  const next = main.indexOf('<h2 id="saved-views"', start);
+  const end = next === -1 ? main.indexOf('<p><a href="/cases">', start) : next;
   return main.slice(start, end === -1 ? main.length : end);
 }
 const historyTable = (html: string): ReturnType<typeof tableOf> => tableOf(`<main>${historyPartOf(html)}</main>`);
@@ -1036,9 +1054,9 @@ function countProblems(html: string, sent: SentStep[]): string[] {
 /** A step's identifier anywhere in the page's bytes, comments included (CS20). */
 const idProblems = (html: string): string[] => STEP_IDS.filter((id) => html.includes(id)).map((id) => `the page holds the step id ${id}`);
 
-/** The contents (CS25): the stops after the sign-out are the three parts' links, each to an element of the main landmark. */
+/** The contents (CS25): the stops after the sign-out are the four parts' links, each to an element of the main landmark. */
 function contentsProblems(html: string): string[] {
-  const stops = focusable(html).slice(2, 5);
+  const stops = focusable(html).slice(2, 2 + CONTENTS.length);
   const found: string[] = [];
   if (JSON.stringify(stops.map((s) => s.href)) !== JSON.stringify(CONTENTS)) found.push(`the stops after the sign-out are ${JSON.stringify(stops.map((s) => s.href))}, not the contents`);
   if (JSON.stringify(stops.map((s) => s.text)) !== JSON.stringify(CONTENTS_TEXT)) found.push(`the contents say ${JSON.stringify(stops.map((s) => s.text))}`);
@@ -1065,7 +1083,7 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
     expect(rows.map((r) => r.cells[2])).toEqual([CAN, CAN, CANNOT, CAN, CAN]);
     const h = headings(mainOf(res.text)).map((x) => x.text);
     expect(h.indexOf("History")).toBeGreaterThan(h.indexOf(CASES_WORDS.brief));
-    expect(structureProblems(res.text)).toEqual([]);
+    expect(structureProblems(withoutViews(res.text))).toEqual([]);
     // The page says what `restorable` says, never what it would guess from the label.
     const w2 = await world({
       history_answer: {
@@ -1105,7 +1123,7 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
     expect(emptyHistoryProblems(ferry.text)).toEqual([]);
     expect(historyProblems(ferry.text, [])).toEqual([]);
     expect(CASES_WORDS.noHistory).toBe(NO_HISTORY);
-    expect(structureProblems(ferry.text)).toEqual([]);
+    expect(structureProblems(withoutViews(ferry.text))).toEqual([]);
   });
 
   it("CS19: the History part says no number about a step's contents and no count of steps: its only figures are the moments", async () => {
@@ -1149,7 +1167,8 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
     expect(calls(w.conduit).filter((c) => c.endsWith("/history"))).toEqual(["GET /v1/investigations/c-harbour/history"]);
     w.conduit.calls.splice(0);
     await getAs(w, PATH);
-    expect(calls(w.conduit)).toEqual(["GET /v1/investigations"]);
+    // The list, then the rights that say whether New case is offered (slice GR1b): no history.
+    expect(calls(w.conduit)).toEqual(["GET /v1/investigations", "GET /v1/me/rights"]);
   });
 
   it("CS23: a history that is not a list, or a step missing or misshaping any field, is the case's could-not-be-read page, never a default", async () => {
@@ -1189,7 +1208,7 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
     expect(mainText(res.text)).not.toContain(NO_HISTORY);
   });
 
-  it("CS25: the page's contents link to its three parts, after the sign-out and before the ways back, and the History part holds no stop", async () => {
+  it("CS25: the page's contents link to its four parts, after the sign-out and before the ways back, and the History part holds no stop", async () => {
     const w = await world();
     for (const id of ["c-harbour", "c-ferry"]) {
       const res = await getAs(w, pageOf(id));

@@ -417,7 +417,8 @@ async def test_a_seeded_picture_is_found_by_the_routes_reads_and_replaced_and_re
 async def test_the_seeded_picture_is_marked_as_amendment_27_says() -> None:
     """A SECRET-cleared worker and a SECRET subject with a conditional code (`C`, permitted by the
     scheme, not restricted): the picture takes the subject's classification and code, the worker's
-    unit, no action or sanitisation code, and provenance naming the seed."""
+    unit, no action or sanitisation code, and provenance naming the seed. The picture's Document
+    keeps the seed's legal basis and its link takes none (ADR-094 Amendment 2)."""
     subject = _subject(classification="SECRET", handling_code="C")
     fx = await _build(subject)
     assert await _seed(fx, subject, principal=SECRET_WORKER) is True
@@ -428,7 +429,7 @@ async def test_the_seeded_picture_is_marked_as_amendment_27_says() -> None:
         assert held.handling_code == "C"
         assert (held.action_code, held.sanitisation_code) == (None, None)
         assert (held.originator, held.owning_unit) == (WORKER.org_unit, WORKER.org_unit)
-        assert held.legal_basis is None
+    assert (document.handling.legal_basis, link.handling.legal_basis) == (BASIS, None)
     for provenance in (link.provenance, document.provenance):
         assert [s.document_id for s in provenance.sources] == ["seed:pid-seed-worker:car.png"]
 
