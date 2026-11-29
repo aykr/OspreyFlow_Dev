@@ -127,3 +127,28 @@ hidden then. Fixed (`a refused grid's words are said on a plan with no points to
 2. `bundleRules.test.ts`'s production case named the case map's entry and the worker alone. It now names the site plan's entry too.
 3. `test/server/foundation.test.ts` held the row count at 53: a seventh place for it, which GG2f2's list of six did not name. It is
    now 54.
+
+## Catch-up, 29 November 2026
+
+Level with `origin/main` at `7a256e323` (merge of slice CO3m), on branch `catchup/map`, with the tip `away/GG5e2` (`30ac24ddf`) and the
+finished GRAPH1 review `catchup/graph` (`4f9e3c677`, the graph spine this tip carries) merged in. Every test ran through
+`~/osprey-d246/d246_ns.sh` at nice 19, with no container and no lease. The unit's report is `MAP1_UNIT_REPORT.md`.
+
+- `npm test --workspace apps/pages`: 1,429 of 1,434. The 5 reds are not this part's: the two traversal probes (`foundation.test.ts`,
+  `assetsTraversal.test.ts`), which fail the same way on a bare main in the namespace, and the 5 s timeouts under load in GV3, GV19
+  and CS61. GV3 and GV19 passed with a 30 s timeout (28 of 28, `site-plans.test.ts` alongside).
+- `npm test --workspace packages/glass-shared`: 525 passed. `test:govuk` (the case map, the saved view, both keyboard specs, the
+  site plans): 42 passed. `test:csp map-module.spec.ts`: passed (Chromium). Typecheck and lint: clean.
+- `OspreyFlow_Build/tests/glass_trees` with `test_sites_routes.py` and `test_pages_setting.py`: 2,521 passed, 24 skipped, 6 failed. The 6 are GRAPH1's own, carried in with the spine: the five glass-shared manifest guards that wait on Q-GRAPH1-4, and `test_no_sigma_page_merges_in_the_window.py`, which waits on WS4b. None is this part's.
+- **Fixed in this part (`2b58c834c`): the upload never worked against today's Conduit.** Main's SE9j (ADR-010 Amendment 2) makes
+  `marking` a required field of `POST .../sites` (422 `not_a_marking`). This page sent `label` and `image` only, and said every
+  refusal as "Only a PNG or JPEG picture can be a site plan." The upload now offers `GET /v1/handling-scheme`'s classifications as
+  radios and sends the one chosen. None chosen, or `not_a_marking`, is said as "Choose the site plan's marking.", and a `409` above the
+  clearance or the ceiling is said in the page's words. The fixture Conduit models both refusals, and MP49 in `spec/08` says so.
+  The keyboard case chooses the marking by Tab and Space. Red with the marking not sent: 3 failed
+  (`GG5e1_records/catchup-red-no-marking.log`); green: 20 of 20 (`catchup-green-marking.log`).
+- Fixed in this part (`b58e995a0`): `sitePlans.ts`'s `v1("map", "providers")` call, as in GG5b2; and the two main-side scenario
+  tests now hold the functions file at 54 rows (GRAPH1 had moved them to 53).
+- **The sites route diff (`GG5E1_SITES_ROUTE.diff`, sha256 `368a917e…4454`) still applies cleanly (`git apply --check`), but
+  after SE9j it needs one change before it is applied:** `list_of_case` filters by unit alone, so it would list the labels of sites
+  above the reader's clearance, which `get_authorized` now hides. See the unit report, "For the owner".

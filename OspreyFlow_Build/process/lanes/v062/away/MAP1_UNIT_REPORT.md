@@ -43,8 +43,8 @@ The wider run:
 | `npm test --workspace apps/workspace` | 3,962 of 3,962 unit tests, 411 files. Of the 3 budget cases, 1 is red: `MatrixView.budget.test.tsx` (the 2,500 ms first frame), the load red GRAPH1 recorded and the conductor ruled load, not the part (`RULINGS.md`, 29 November about 17:15). No measurement: no lease (rule 14) |
 | `test:govuk`: `case-map.spec.ts`, `saved-view.spec.ts`, `keyboard/case-map.spec.ts`, `keyboard/sites.spec.ts`, `site-plans.spec.ts` | 42 passed (Chromium; the config has no named projects) |
 | `test:csp map-module.spec.ts` | passed |
-| `OspreyFlow_Build/tests/glass_trees` (all), with `tests/services/api/test_sites_routes.py` and `tests/harness/test_pages_setting.py` | TREES_RESULT |
-| typecheck, lint, `ruff check .` | RUFF_RESULT |
+| `OspreyFlow_Build/tests/glass_trees` (all), with `tests/services/api/test_sites_routes.py` and `tests/harness/test_pages_setting.py` | 2,521 passed, 24 skipped, 6 failed. The 6 are GRAPH1's own, carried in with the spine: the five glass-shared manifest guards that wait on Q-GRAPH1-4, and `test_no_sigma_page_merges_in_the_window.py`, which waits on WS4b. None is MAP1's own; after this review's fixes the other 22 of the first run's 28 are green |
+| typecheck, lint, `ruff check .` | clean, clean, "All checks passed!" |
 
 WebKit was not run, as in every part: it cannot launch on this server.
 
