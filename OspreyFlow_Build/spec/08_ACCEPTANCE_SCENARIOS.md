@@ -930,6 +930,29 @@ reasoning, are recorded as out of scope for v1, not deleted from here.
 
 **What each is read from.** A row's words are in the file it names.
 
+## Scenario DP — Admin › Demo packs (slice AD3w, GOV.UK tree)
+
+**Status: written first, and there is no React-first proof** (29 November 2026, slice AD3w; the owner's rulings D295 and D297). The React section (`apps/workspace/src/admin/sections/DemoPacks.tsx`) is read with the Conduit's route and the decision log, and `apps/pages/test/govuk/admin-demo-packs.test.ts` (vitest, the real service for the GOV.UK tree over a fixture Conduit of invented packs that refuses what the real route refuses) is the proof. **Every row runs on the GOV.UK tree.** Every pack is synthetic: one flagged as real data is a synthetic row with the flag set (rule 9).
+
+**What the page is.** The Demo packs section of the Admin page, `/admin?section=demo-packs` (ADR-114 Amendment 5, "Show and explain"): one GOV.UK summary card a pack, in React's words: what it shows; a warning where it is real people's data; its licence and credit; where it is loaded, **named only for a case the reader can open**, and linked to it; for a download pack, a link to its file; and **the command the Conduit built, drawn exactly as sent**, as selectable text. **The page runs nothing.**
+
+**Who may see it.** Only holders of the right to administer the system; the Conduit decides on its one read, as the person, and audits it, and a refusal is **a 404 with the very same page as a path nothing serves**.
+
+**Works with scripts off.** No form, no button and no script but the data block: React's *Copy* needs a script, so each command is text.
+
+`tests/glass_trees/test_govuk_admin_demo_packs_scenario.py` holds this table, the page test, the `admin` row's ids and the section's module in step. The keyboard cases are `apps/pages/test/govuk/keyboard/admin-demo-packs.spec.ts` and `scripts-off/admin-demo-packs.spec.ts`.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| DP1 | One card a pack in React's words, each command exactly as the Conduit built it, and a download pack's link to its file. | `services/api/app.py` "ospreyflow demo add" | `admin-demo-packs.test.ts` | GOV.UK |
+| DP2 | A person without the right to administer the system: the list refused, the 404 page, nothing drawn. | `services/api/app.py` "list_demo_packs_route" | `admin-demo-packs.test.ts` | GOV.UK |
+| DP3 | A pack flagged as real data says so as a warning. | `apps/workspace/src/admin/sections/DemoPacks.tsx` "Real personal data." | `admin-demo-packs.test.ts` | GOV.UK |
+| DP4 | A loaded pack names its case and links to it; one not loaded, or in a case the reader cannot open, says "Not in any case you can open."; no case id is shown. | `services/api/app.py` "naming one they cannot would" | `admin-demo-packs.test.ts` | GOV.UK |
+| DP5 | No form, no button and no control in the main landmark; a failed read is a sentence and a 502, with no card. | `apps/workspace/src/admin/sections/DemoPacks.tsx` "this page never runs it" | `admin-demo-packs.test.ts` | GOV.UK |
+| DP6 | By keyboard and with scripts off, the stops are the skip link, the sign-out, the side navigation, each pack's links and the way back, in order. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-demo-packs.test.ts`, `keyboard/admin-demo-packs.spec.ts`, `scripts-off/admin-demo-packs.spec.ts` | GOV.UK |
+
+**What each is read from.** A row's words are in the file it names.
+
 ## Scenario C — Operation Ledger, preventive AML (ADR-109) — PROPOSED, recording what is proven
 
 **Status: proposed, not owner-ruled.** Scenarios A and B are the owner's definition of done. ADR-109
