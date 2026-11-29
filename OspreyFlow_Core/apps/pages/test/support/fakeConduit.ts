@@ -44,6 +44,11 @@ import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { answerLoadRules } from "../govuk/loadRulesConduit.js";
+import { answerPublish } from "../govuk/publishConduit.js";
+import { answerProposals } from "./modelProposalsConduit.js";
+import type { FakeProposal } from "./modelProposalsConduit.js";
+
 export interface CaseRow {
   id: string;
   name: string;
@@ -223,6 +228,8 @@ export interface FakeConduit {
   orders: Map<string, FakeOrder>;
   /** The next save of a run order answers 500, once (a failing store). */
   failNextOrderSave: boolean;
+  /** Each dataset's proposed link types (slice IS2d), which the proposals routes list and decide: a test seeds them and reads them back. */
+  proposals: Map<string, FakeProposal[]>;
   people: Map<string, Person>;
   stop(): Promise<void>;
 }
@@ -264,6 +271,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     nextOtherConflict: undefined,
     orders: new Map(),
     failNextOrderSave: false,
+    proposals: new Map(),
     people: new Map(people.map((p) => [p.token, p])),
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
@@ -342,6 +350,37 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       if (!visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
       return json(res, 200, person.runs?.[decodeURIComponent(found[2] as string)] ?? []);
     }
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/checks$/.exec(path);
+    // A pipeline's load rules, read and saved, in the real routes' order (slice CK1).
+    if (
+      found &&
+      answerLoadRules(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)(?:\/(publish|run))?$/.exec(path);
+    // A pipeline's draft read, its deploy and its run, in the real routes' order (slice IS5e1).
+    if (
+      found &&
+      answerPublish(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        action: found[3] ?? "",
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
     found = /^\/v1\/datasets\/([^/]+)\/sources$/.exec(path);
     if (found && method === "GET") {
       if (!has("add_ingest_files")) return json(res, 403, { detail: "Missing right: add_ingest_files" });
@@ -642,6 +681,20 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       fake.orders.set(dataset, saved);
       return json(res, 200, view(saved));
     }
+    // The proposed link types (slice IS2d), refused in the real routes' order: `modelProposalsConduit.ts`.
+    const asked = {
+      path,
+      method,
+      body,
+      personId: person.id,
+      has: (right: string) => has(right),
+      visibleDataset,
+      composite: person.datasetKind === "composite",
+      compositeWords: COMPOSITE_WORDS,
+      proposals: fake.proposals,
+      json,
+    };
+    if (answerProposals(res, asked)) return;
     return json(res, 404, { detail: "Not Found" });
   };
 

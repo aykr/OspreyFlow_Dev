@@ -40,6 +40,7 @@ from tools.layout import ROOT
 
 ROUTES = "OspreyFlow_Core/apps/pages/tree-govuk/routes.yaml"
 PAGE_LIST = "OspreyFlow_Core/apps/pages/server/pageList.ts"
+STUDIO_WORDS = "OspreyFlow_Core/apps/pages/server/views/studioWords.ts"
 LEDGER = "OspreyFlow_Build/spec/ADR_RESERVATIONS.md"
 UNION = [LEDGER, ROUTES, PAGE_LIST]
 NOT_UNION = [
@@ -117,6 +118,31 @@ def page_list_problems(text: str) -> list[str]:
     return found
 
 
+PLACES_OPEN = re.compile(r"^export const PLACES\b.*= \[$")
+PLACE_ON_MODULE = re.compile(r'place: \{ area: "(studio|admin)", id: "([a-z-]+)" \}')
+
+
+def places_problems(text: str) -> list[str]:
+    """`PLACES` (`studioWords.ts`) holds the five places' ids and labels and nothing a page edits (slice F1): a place's
+    path is said on the page's own module, which rides on the union-merged page list, so no line of `PLACES` is ever
+    edited by a page. A `path` key on any line of it, or a line that is not one place, is a problem."""
+    lines = text.splitlines()
+    opened = [i for i, line in enumerate(lines) if PLACES_OPEN.match(line)]
+    if len(opened) != 1:
+        return ["studioWords.ts has no `PLACES` opened on a line of its own"]
+    found: list[str] = []
+    start = opened[0] + 1
+    end = lines.index("];", start) if "];" in lines[start:] else len(lines)
+    for line in lines[start:end]:
+        if not re.fullmatch(r'  \{ id: "[a-z]+", label: "[^"]+" \},', line):
+            found.append(f"not one place, its id and its label, to a line: {line.strip()!r}")
+        if re.search(r"\bpath\b", line):
+            found.append(f"a place's path is in PLACES, where a page would edit it: {line.strip()!r}")
+    if not 0 < end - start:
+        found.append("PLACES lists no place")
+    return found
+
+
 # --- git, in a temporary directory --------------------------------------------------------------------------------
 
 
@@ -147,19 +173,22 @@ def _new_repo(tmp_path: Path) -> Path:
     repo.mkdir()
     _git(repo, "init", "-q", "-b", "main")
     _write(repo, ".gitattributes", _real(".gitattributes"))
-    for rel in (ROUTES, PAGE_LIST):
+    for rel in (ROUTES, PAGE_LIST, STUDIO_WORDS):
         _write(repo, rel, _real(rel))
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "base")
     return repo
 
 
-def _branch(repo: Path, name: str, **edits: Callable[[str], str]) -> None:
+def _branch(repo: Path, name: str, new_files: dict[str, str] | None = None, **edits: Callable[[str], str]) -> None:
     _git(repo, "checkout", "-q", "-b", name, "main")
-    for rel, edit in ((ROUTES, edits.get("routes")), (PAGE_LIST, edits.get("pages"))):
+    for rel, edit in ((ROUTES, edits.get("routes")), (PAGE_LIST, edits.get("pages")), (STUDIO_WORDS, edits.get("words"))):
         if edit:
             _write(repo, rel, edit(_read(repo, rel)))
-    _git(repo, "commit", "-q", "-am", name)
+    for rel, text in (new_files or {}).items():
+        _write(repo, rel, text)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", name)
     _git(repo, "checkout", "-q", "main")
 
 
@@ -306,3 +335,81 @@ def test_the_page_list_check_is_red_for_each_thing_union_could_leave(plant, said
     planted = plant(text)
     assert planted != text, "the plant's anchor is not in the real page list"
     assert any(said in p for p in page_list_problems(planted)), page_list_problems(planted)
+
+
+# --- the Studio's places (slice F1) ---------------------------------------------------------------------------------
+
+
+def test_the_real_places_list_holds_ids_and_labels_and_no_path() -> None:
+    """F1: no page edits `PLACES`, because a place's path is said on the page's module."""
+    assert places_problems(_real(STUDIO_WORDS)) == []
+
+
+def test_the_places_check_is_red_for_a_path_put_back_on_one_line() -> None:
+    text = _real(STUDIO_WORDS)
+    planted = text.replace('{ id: "runs", label: "4 Runs" },', '{ id: "runs", label: "4 Runs", path: null },')
+    assert planted != text, "the plant's anchor is not in the real places list"
+    assert any("path is in PLACES" in p for p in places_problems(planted)), places_problems(planted)
+
+
+def _studio_module(name: str, place: str) -> str:
+    """A Studio page's module as F1 has it: its place said on the module, beside its id and path."""
+    return (
+        'import type { PageModule } from "./pages.js";\n\n'
+        f"export const {name}: PageModule = {{\n"
+        '  id: "studio-frame",\n'
+        f'  path: "/studio/{place}",\n'
+        '  methods: ["GET"],\n'
+        f'  place: {{ area: "studio", id: "{place}" }},\n'
+        "  handler: (_req, res) => void res.send(\"\"),\n"
+        "};\n"
+    )
+
+
+def _places_named(repo: Path) -> set[str]:
+    """The Studio places the merged page list's modules name (`placesOf`'s input, read as the source says it)."""
+    names = set()
+    for line in _read(repo, PAGE_LIST).splitlines():
+        m = IMPORT.match(line)
+        if m:
+            module = repo / Path(PAGE_LIST).parent / (m.group(2)[2:].removesuffix(".js") + ".ts")
+            if module.exists():
+                names |= {pid for area, pid in PLACE_ON_MODULE.findall(module.read_text(encoding="utf-8")) if area == "studio"}
+    return names
+
+
+@pytest.mark.parametrize("order", [("sources", "runs"), ("runs", "sources")], ids=["sources-first", "runs-first"])
+def test_two_studio_places_added_side_by_side_merge_clean_and_both_are_places(tmp_path: Path, order) -> None:
+    """F1: two branches each add a Studio page that names its place, editing only `pageList.ts` and their own module.
+    The merge is clean in either order, the page list's check finds nothing, `PLACES` is untouched, and both places are
+    named by the modules the page list holds."""
+    repo = _new_repo(tmp_path)
+    for place in ("sources", "runs"):
+        name = f"studio{place.title()}"
+        _branch(repo, place, new_files={f"OspreyFlow_Core/apps/pages/server/{place}Place.ts": _studio_module(name, place)},
+                pages=add_page(name, f"{place}Place"))
+    for branch in order:
+        clean, conflicted = _merge(repo, branch)
+        assert clean, f"merging {branch} conflicted in {conflicted}"
+    assert page_list_problems(_read(repo, PAGE_LIST)) == []
+    assert _read(repo, STUDIO_WORDS) == _real(STUDIO_WORDS)
+    assert places_problems(_read(repo, STUDIO_WORDS)) == []
+    assert {"sources", "runs"} <= _places_named(repo)
+
+
+def test_two_studio_places_that_also_edit_places_conflict(tmp_path: Path) -> None:
+    """The conflict F1 removes: a branch that also turns its place's line of `PLACES` into a path (the way before F1)
+    meets the other branch's edit of the next line, and git stops on `studioWords.ts`."""
+    repo = _new_repo(tmp_path)
+
+    def give_path(place: str, label: str) -> Callable[[str], str]:
+        anchor = f'{{ id: "{place}", label: "{label}" }},'
+        return lambda t: t.replace(anchor, f'{{ id: "{place}", label: "{label}", path: "/studio/{place}" }},')
+
+    for place, label in (("pipelines", "3 Pipelines"), ("runs", "4 Runs")):
+        name = f"studio{place.title()}"
+        _branch(repo, place, new_files={f"OspreyFlow_Core/apps/pages/server/{place}Place.ts": _studio_module(name, place)},
+                pages=add_page(name, f"{place}Place"), words=give_path(place, label))
+    assert _merge(repo, "pipelines") == (True, [])
+    clean, conflicted = _merge(repo, "runs")
+    assert not clean and conflicted == [STUDIO_WORDS], conflicted
