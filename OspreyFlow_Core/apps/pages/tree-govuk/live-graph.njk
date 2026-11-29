@@ -1,0 +1,117 @@
+{#- The case's live working set (slice GG2e1; scenario GW). Drawn on the server: the case's name, a sentence that the live graph needs
+    scripts, and the case's saved views as links to their own pages, each of which draws its view as tables. With scripts on, the graph
+    module (`modules/graph/live-graph.page.ts`) hides the sentence, shows the canvas region, which stays hidden without it, and draws the
+    case's working set from its live stream. With scripts on an Editor expands it (slice GG2f1a: the menu, the prompts and *Show links
+    among the view*, each filled by the module, which writes through the `/v1` forwarder); with scripts off nothing here writes. The words are `server/views/liveGraphWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if view.kind == "live" %}
+<h1>{{ title }}</h1>
+<p>{{ words.lede }}</p>
+<div class="live-graph__graph" id="live-graph" data-groups-worker="{{ assetIfBuilt('modules/communities-worker.ts') }}" hidden>
+<p class="live-graph__status" id="live-graph-status" role="status" aria-live="polite">{{ words.connecting }}</p>
+<p id="live-graph-help" class="govuk-hint">{{ words.canvasHelp }}</p>
+<div class="live-graph__zoom" role="group" aria-label="Zoom">
+<button type="button" class="btn" data-action="zoom-in">{{ words.zoomIn }}</button>
+<button type="button" class="btn" data-action="zoom-out">{{ words.zoomOut }}</button>
+<button type="button" class="btn" data-action="fit">{{ words.fit }}</button>
+</div>
+<section class="live-graph__legend" id="live-graph-legend" data-position="top-right" aria-labelledby="live-graph-legend-heading">
+<h2 id="live-graph-legend-heading"><button type="button" class="btn" data-action="legend-fold" aria-expanded="true">{{ words.legend }}</button></h2>
+<ul class="live-graph__legend-types" id="live-graph-legend-types"></ul>
+<button type="button" class="btn" data-action="legend-move">{{ words.moveLegend }}</button>
+</section>
+<p><button type="button" class="btn" data-action="links-among" hidden>{{ words.showLinksAmong }}</button></p>
+<div class="live-graph__canvas network-canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help"></div>
+<p class="live-graph__announce" id="live-graph-announce" role="status" aria-live="polite"></p>
+<p class="live-graph__notice" id="live-graph-notice" role="status" aria-live="polite"></p>
+<div class="live-graph__selection" id="live-graph-selection" role="region" aria-label="{{ words.selection }}" hidden>
+<p id="live-graph-selection-count" role="status" aria-live="polite"></p>
+<p id="live-graph-selection-actions"></p>
+</div>
+<p><button type="button" class="btn" data-action="show-hidden-links" hidden>{{ words.showHidden }}</button></p>
+<div class="live-graph__save" id="live-graph-save" hidden>
+<h2 id="live-graph-save-heading">{{ words.saveTitle }}</h2>
+<label class="label" for="live-graph-save-name">{{ words.saveName }}</label>
+<input class="input" id="live-graph-save-name" type="text">
+<button type="button" class="btn" data-action="save-view">{{ words.save }}</button>
+<button type="button" class="btn" data-action="save-cancel">{{ words.cancel }}</button>
+</div>
+<p id="live-graph-save-status" role="status" aria-live="polite"></p>
+<div class="live-graph__prompt" id="live-graph-reason" role="dialog" aria-modal="true" aria-labelledby="live-graph-reason-heading" hidden>
+<h2 id="live-graph-reason-heading">{{ words.markTitle }}</h2>
+<label class="label" for="live-graph-reason-text">{{ words.markReason }}</label>
+<input class="input" id="live-graph-reason-text" type="text" maxlength="1000">
+<button type="button" class="btn" data-action="mark-send" disabled>{{ words.markSend }}</button>
+<button type="button" class="btn" data-action="mark-cancel">{{ words.cancel }}</button>
+</div>
+<div class="live-graph__arrange" role="group" aria-label="{{ words.arrange }}">
+<label class="label" for="live-graph-layout">{{ words.layout }}</label>
+<select id="live-graph-layout" aria-label="{{ words.layout }}"></select>
+<button type="button" class="btn" data-action="grid" aria-pressed="true">{{ words.grid }}</button>
+<button type="button" class="btn" data-action="previous-positions" aria-pressed="false" hidden>{{ words.previousPositions }}</button>
+<button type="button" class="btn" data-action="clear-graph" hidden>{{ words.clearGraph }}</button>
+<label class="label" for="live-graph-bubbles-by" hidden>{{ words.bubblesBy }}</label>
+<select id="live-graph-bubbles-by" aria-label="{{ words.bubblesBy }}" hidden><option value="type">{{ words.byType }}</option><option value="community">{{ words.byCommunity }}</option></select>
+</div>
+<ul id="live-graph-bubbles" aria-label="{{ words.bubbles }}" hidden></ul>
+<div class="live-graph__groups" role="group" aria-label="{{ words.groupsTitle }}">
+<button type="button" class="btn" data-action="communities" aria-pressed="false">{{ words.communities }}</button>
+<button type="button" class="btn" data-action="collapse-all" hidden>{{ words.collapseAll }}</button>
+<button type="button" class="btn" data-action="expand-all" hidden>{{ words.expandAll }}</button>
+<p id="live-graph-groups-status" role="status" aria-live="polite"></p>
+<ul id="live-graph-groups" aria-label="{{ words.groupsList }}"></ul>
+</div>
+<ul id="live-graph-previous" aria-label="{{ words.previousList }}" hidden></ul>
+<div class="live-graph__prompt" id="live-graph-clear" role="alertdialog" aria-modal="true" aria-labelledby="live-graph-clear-heading" hidden>
+<h2 id="live-graph-clear-heading">{{ words.clearGraph }}</h2>
+<p>{{ words.clearSays }}</p>
+<button type="button" class="btn" data-action="clear-all"></button>
+<button type="button" class="btn" data-action="clear-cancel">{{ words.cancel }}</button>
+</div>
+<div class="live-graph__menu" id="live-graph-menu" hidden>
+<p id="live-graph-menu-heading"></p>
+<ul id="live-graph-menu-items" role="menu" aria-labelledby="live-graph-menu-heading"></ul>
+</div>
+<div class="live-graph__prompt" id="live-graph-prompt" role="alertdialog" aria-modal="true" aria-labelledby="live-graph-prompt-heading" hidden>
+<h2 id="live-graph-prompt-heading"></h2>
+<div id="live-graph-prompt-body"></div>
+</div>
+<div class="live-graph__panel">
+<h2>{{ words.panelTitle }}</h2>
+<dl>
+<dt>{{ words.panelItem }}</dt><dd id="live-graph-panel-label">{{ words.nothingSelected }}</dd>
+<dt>{{ words.panelType }}</dt><dd id="live-graph-panel-type"></dd>
+<dt>{{ words.panelDrawn }}</dt><dd id="live-graph-panel-drawn"></dd>
+</dl>
+</div>
+<section class="matrix-view" id="live-matrix" aria-labelledby="live-matrix-heading">
+<h2 id="live-matrix-heading">{{ words.matrix }}</h2>
+<p id="live-matrix-keys" class="govuk-hint">{{ words.matrixKeys }}</p>
+<p><button type="button" class="btn" data-action="sort-strength">{{ words.sortStrength }}</button> <button type="button" class="btn" data-action="sort-rarity">{{ words.sortRarity }}</button></p>
+<p id="live-matrix-sort-status" role="status" aria-live="polite"></p>
+<div id="live-matrix-entities"></div>
+<div id="live-matrix-links"></div>
+</section>
+</div>
+<p id="live-graph-scripts-off">{{ words.needsScripts }}</p>
+<h2>{{ words.viewsCaption }}</h2>
+{% if view.views.length %}<ul class="live-graph__views">
+{% for v in view.views %}<li><a href="{{ v.href }}">{{ v.name }}</a></li>
+{% endfor %}</ul>
+{% else %}<p>{{ words.noViews }}</p>
+{% endif %}
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.unreadable }}</h1>
+<div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<h1>{{ words.unreadable }}</h1>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}
+{% block page_data %}{% if draws %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block scripts %}{% if draws %}{% set graph = assetIfBuilt('modules/graph/live-graph.page.ts') %}{% if graph %}<script type="module" src="{{ graph }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}{% endblock %}

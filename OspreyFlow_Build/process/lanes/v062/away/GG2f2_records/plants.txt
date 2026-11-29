@@ -1,0 +1,21 @@
+# First pass
+RED: GW42 edge_types dropped: ❯ test/govuk/batch-expansion.test.ts (14 tests | 2 failed | 12 skipped) 85ms / ↓ GW48: 
+RED: GW43 the name sent unchecked: ❯ test/govuk/batch-expansion.test.ts (14 tests | 1 failed | 13 skipped) 79ms / ↓ GW48: 
+RED: GW44 the 409 shown as a failure: ❯ test/govuk/batch-expansion.test.ts (14 tests | 1 failed | 13 skipped) 84ms / ↓ GW48: 
+RED: GW45 a sentence of the page's own in place of words: ❯ test/govuk/batch-expansion.test.ts (14 tests | 1 failed | 13 skipped) 76ms / ↓ GW48: 
+RED: GW46 the view's id printed as text: ❯ test/govuk/batch-expansion.test.ts (14 tests | 1 failed | 13 skipped) 66ms / ↓ GW48: 
+RED: GW47 Nothing was saved. said twice: ❯ test/govuk/batch-expansion.test.ts (14 tests | 1 failed | 13 skipped) 67ms / ↓ GW48: 
+RED: GW48 Start it again offered from no kept request: ❯ test/govuk/batch-expansion.test.ts (14 tests | 1 failed | 13 skipped) 86ms /  Test Files  
+RED: GW49 another's job said as not yours: ❯ test/govuk/batch-expansion.test.ts (14 tests | 1 failed | 13 skipped) 76ms / ↓ GW48: 
+GREEN (plant not caught): GW50 a body missing a field read as a job:  Test Files  1 passed (1) /       Tests  1 passed | 13 skipped (14)
+RED: GW51 the module loaded on a final job: ❯ test/govuk/batch-expansion.test.ts (14 tests | 1 failed | 13 skipped) 79ms / ↓ GW48: 
+RED: GW52 the Viewer's 403 shown as a failure: ❯ test/govuk/batch-expansion.test.ts (14 tests | 1 failed | 13 skipped) 76ms / ↓ GW48: 
+GREEN (plant not caught): GW55 the counts drawn from the page's own split:  Test Files  1 passed (1) /       Tests  1 passed | 8 skipped (9)
+RED: GW56 the identifiers echoed into the page: ❯ test/govuk/add-by-list.test.ts (9 tests | 1 failed | 8 skipped) 83ms /  Test Files  1 
+RED: GW57 the route's 413 cut to 5,000 and counted: ❯ test/govuk/add-by-list.test.ts (9 tests | 1 failed | 6 skipped) 92ms /  Test Files  1 
+RED: GW58 the cap's 409 said as a failure: ❯ test/govuk/add-by-list.test.ts (9 tests | 1 failed | 8 skipped) 74ms /  Test Files  1 
+RED: GW61 reads that never stop: 1 failed
+
+# The two not caught, after the fix (GW50's plant re-shaped as the real fault; GW55's case given a list the page and the route split apart)
+RED: GW50 a body missing a field read as a job (missing words read as empty, a missing state as running): ❯ test/govuk/batch-expansion.test.ts (14 tests | 1 failed | 13 skipped) 66ms / ↓ GW48: 
+RED: GW55 the counts drawn from the page's own split: ❯ test/govuk/add-by-list.test.ts (9 tests | 1 failed | 8 skipped) 81ms /  Test Files  1 

@@ -2107,6 +2107,40 @@ OpenMapTiles fonts release, pinned by SHA-256; only the fonts the style names); 
 that folder read-only into the workspace, whose nginx serves `/fonts/` from it with a real 404 for
 a missing range (until 9 October 2026 none existed and every map drew unlabelled).
 
+**The same two on the page service (slice GG5b1; ADR-152 decisions 5, 8 and 9, Amendment 2 item 6).** A map on a page-service
+page reaches its basemap and its labels through the page service, under the page service's one policy (`apps/pages/server/
+headers.ts`, unchanged: no `blob:`, no `unsafe-eval`), with nothing from another origin. **The basemap:** the page service's
+forwarder (`apps/pages/server/forward.ts`) sends a `GET`'s `Range` header to the Conduit exactly as the browser sent it, a
+malformed one included, and adds none; it copies back the ranged answer's own `Content-Range` (a `206` or a `416`) and, with a
+`206`, its `Accept-Ranges` and `Content-Length`. The Conduit decides which answers are ranged (this route's `FileResponse`
+answers a range itself) and the forwarder reads no body for it. **The glyphs:** the page service serves them itself, at
+`/assets/pages/glyphs/{fontstack}/{range}.pbf` (`apps/pages/server/glyphs.ts`), from the same tiles folder's `fonts/`, which
+the renderer mounts read-only into `pages` at `OSPREY_PAGES_GLYPHS_DIR` in every shape the service runs in, beside the
+workspace's own mount: a GOV.UK deployment whose tree is complete runs no workspace, so nothing else would serve them. The
+fontstack, decoded once, must be exactly a family `packages/design/fonts.json` lists for the role `map-glyphs`, and the range
+`\d+-\d+`, both checked before any file is looked for; the file's path is made from the list's name, never the request's; every
+refusal is the asset route's own 404, byte for byte; a glyph is the same for everyone and is served with no session, as the
+stylesheet is. **The drawing:** `apps/pages/modules/map/` (`mountMap(container, style, { workerUrl })`, whose container says
+`data-map-state="ready"` at MapLibre's first `idle` after the style loads), built alone by `buildDrawingModule("map")` with
+`maplibre-gl` its one drawing library (no page bundle and not `glass-shared` may import it), and MapLibre's own worker file
+written beside it unchanged as a same-origin `.js`, named by `setWorkerUrl`; a worker or style address on another origin is
+refused by the module, in words. Proved by `apps/pages/test/server/forward-range.test.ts`, `glyphs.test.ts` and
+`test/csp/map-module.spec.ts` (Scenario MP in `08_ACCEPTANCE_SCENARIOS.md`). A case's map page itself is slice GG5b2's.
+
+**Rotation and pitch on a site plan's page (slice GG5e2; backlog row N22, D48; the owner's answer of 27 November 2026 to GG5e2's
+Q1 (a)).** On a site plan's page, with scripts on, the map offers six buttons, each a `<button>` in the tab order, each a keyboard
+action of the page's own (`SITE_PLAN_ACTIONS`): **Turn to the plan** (the map's bearing set to the plan's own, so the plan's top
+points up the screen), **North up** (bearing 0), **Turn left 15°** and **Turn right 15°**, and **Tilt 30°**, **Tilt 60°** and
+**Flat** (pitch 30, 60 and 0; 60 is MapLibre's own most). The plan's bearing is `planBearing` (`packages/glass-shared/src/site/`):
+the direction from the top-left to the top-right control point, a quarter turn back, in whole degrees east of north, 0 to 359; a
+plan whose four points run the other way round (placed in mirror order, which nothing refuses) is answered `mirrored`, and the page
+says so and offers no Turn to the plan. The page writes a bearing from 0 to 359 into its address (`&bearing=`, `&pitch=`), so a
+reload or a shared link keeps the view; MapLibre reads a bearing back from −180 to 180, and the page compares like with like. An
+out-of-range `bearing` or `pitch` in the address is said in words and ignored. With scripts off nothing turns: the plan's picture is
+shown as uploaded, with the sentence "The top of this plan points 135° east of north" (or west). MapLibre's own keys (Shift and the
+arrows) turn and tilt the map when it has focus. A map that draws the graph over it (GG5f) cannot turn or tilt: the layer resets
+both, so it offers none of these, said in words.
+
 The bundled basemap and its overlays (the heat layer, a trail, a boundary) take their colours from
 the themed palette (ADR-070) and are drawn again when the theme changes: land the raised surface,
 water the sequential ramp's second step, lines the strong border, labels the primary text. Until
@@ -2345,9 +2379,14 @@ Not negotiable and cheaper to build in than to retrofit.
   the screen-reader-navigable rendering of the same data. **What it is (built 1 November 2026, GDS
   remediation plan A1):** *Matrix* in the view switch — under *More*, beside *Graph* and *Map*,
 since ADR-145 Amendment 2 — open to anyone who
-  may investigate. Two HTML tables over the working set's own graph — no request of its own, so
-  nothing the reader may not see can reach it (rule 3) and it carries no count but the rows it shows
-  (rule 7): *Entities* (Name as the row header, as the canvas names the node; Type; its own Marking,
+  may investigate. Two HTML tables over the working set's own graph, so nothing the reader may not
+  see can reach a row (rule 3) and it carries no count but the rows it shows (rule 7). Its rows ask
+  nothing; the Links table makes two requests of its own, for ADR-139 decision 6's two sorts:
+  `POST …/connection-strength` and `POST …/rarity` (`fetchConnectionStrengths`, `fetchRarity`), which
+  answer only for the links the reader may see in the case's working set and leave any other out
+  (corrected by slice GG2d, 29 November 2026, rule 11: this said "no request of its own"). The
+  saved view page's Matrix (Scenario GV, slice GG2d) asks nothing beyond the page's one read of the
+  view, and leaves both sorts out (the owner's O2 (a)): *Entities* (Name as the row header, as the canvas names the node; Type; its own Marking,
   as the Inspector's badge; Provenance in words, so an inferred node reads "Inferred" (rule 5); Links
   in view; *Expand*; *Show* on the graph) and *Links* (the type's label as the row header; From; To;
   Marking; Provenance). Each has a caption naming it, how it is sorted and which rows are shown;

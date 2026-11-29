@@ -26,7 +26,15 @@ Which test fails if the invariant is broken (rule 12):
   `test_the_installed_govuk_stylesheet_names_only_listed_families`;
 * `apps/pages` (sources, views, static files and built output) loads a family or a font file the list does not name, or
   names GDS Transport at all (the font half of ADR-152 I9): `test_pages_loads_no_font_the_list_does_not_name_and_no_gds_transport`;
-* `fonts.test.ts` restates the list instead of reading it: `test_fonts_test_ts_reads_the_list_and_does_not_restate_it`.
+* `fonts.test.ts` restates the list instead of reading it: `test_fonts_test_ts_reads_the_list_and_does_not_restate_it`;
+* **the map's label glyphs (ADR-152 Amendment 2 item 6; slice GG5b1).** Noto Sans Regular is listed with the role
+  `map-glyphs`, weight 400, OFL-1.1, its source the OpenMapTiles fonts release `scripts/fetch_basemap_glyphs.py` pins (licence
+  register row F4), and is for map styles alone. A map style's `text-font` naming a fontstack the list does not name for that
+  role, in the shape `apps/workspace/src/map/style.ts` writes it (an array of names in a symbol layer's `layout`); a `glyphs`
+  template on another origin; the face loaded as a CSS `@font-face`; the entry at another weight or from another source; and
+  the fetch script installing a font the list does not name: `test_map_styles_name_only_the_listed_glyphs_and_serve_them_themselves`
+  and `test_the_map_glyph_rules_are_red_for_each_planted_fault`. The `map-glyphs` role is left out of the check that the list
+  names only `tokens.css`'s faces.
 
 `apps/pages` loads no font today, so its scan has nothing to find on the real tree. Each rule is shown red on a planted
 fault in the shape the real tree writes it (rule 15): the planted lines are taken from, or written as, the lines the real
@@ -42,8 +50,8 @@ family, so the list's own rule passes it and only the GDS Transport rule can cat
 for `apps/pages`, its own `test/` folder (a test of the pages may name GDS Transport in order to forbid it). The GDS
 Transport rule leaves out `.yaml` records (`FUNCTIONS.yaml` names `/assets/govuk/*` in prose); a test file is held to the
 `@fontsource` rule but not to the `@font-face` rule (it may hold a fixture). It also reads
-`OspreyFlow_Core/node_modules/govuk-frontend/dist/govuk/govuk-frontend.min.css` when it is installed, and
-`packages/design/fonts.json`.
+`OspreyFlow_Core/node_modules/govuk-frontend/dist/govuk/govuk-frontend.min.css` when it is installed,
+`packages/design/fonts.json`, and (GG5b1) the one named file `scripts/fetch_basemap_glyphs.py`, for the fonts it installs.
 """
 
 # The planted lines are the real call-site shapes, kept on one line as the tree writes them (rule 15), and the prose
@@ -80,7 +88,12 @@ PAGES_SKIPPED = ("apps/pages/test",)
 TEXT_SUFFIXES = frozenset({".ts", ".tsx", ".js", ".mjs", ".cjs", ".css", ".scss", ".html", ".njk", ".json", ".yaml", ".yml"})
 FONT_SUFFIXES = frozenset({".woff", ".woff2", ".ttf", ".otf", ".eot"})
 
-ROLES = frozenset({"ui", "mono", "govuk"})
+ROLES = frozenset({"ui", "mono", "govuk", "map-glyphs"})
+#: The map glyphs' role (ADR-152 Amendment 2 item 6): a font a map style names, served as glyph ranges, never a CSS face.
+MAP_GLYPHS = "map-glyphs"
+#: Where the map glyphs come from: the OpenMapTiles fonts release the licence register's row F4 pins, installed by this script.
+MAP_GLYPHS_SOURCE = "openmaptiles/fonts"
+FETCH_GLYPHS = CORE / "scripts/fetch_basemap_glyphs.py"
 BASE_KEYS = frozenset({"family", "role", "source", "weights", "licence"})
 GOVUK_KEYS = BASE_KEYS | {"only_when", "only_on", "self_hosted_under", "file_stems"}
 #: The fields only GDS Transport carries: its two conditions.
@@ -109,6 +122,10 @@ def govuk_entries(data: dict) -> list[dict]:
     return [e for e in entries(data) if e["role"] == "govuk"]
 
 
+def map_glyph_families(data: dict) -> set[str]:
+    return {e["family"] for e in entries(data) if e.get("role") == MAP_GLYPHS}
+
+
 def list_violations(data: dict) -> list[str]:
     """What is wrong with the list itself: its shape, its licences, and where GDS Transport's conditions are."""
     if not isinstance(data, dict) or set(data) != {"fonts"} or not isinstance(data["fonts"], list) or not data["fonts"]:
@@ -129,7 +146,7 @@ def list_violations(data: dict) -> list[str]:
         if set(entry) < allowed:
             continue
         if entry["role"] not in ROLES:
-            out.append(f"{name}: role {entry['role']!r} is not one of ui, mono, govuk")
+            out.append(f"{name}: role {entry['role']!r} is not one of ui, mono, govuk, map-glyphs")
         if entry["family"].lower() in seen:
             out.append(f"{name}: listed twice")
         seen.add(entry["family"].lower())
@@ -140,6 +157,13 @@ def list_violations(data: dict) -> list[str]:
             out.append(f"{name}: no licence")
         if govuk:
             out += _gds_violations(name, entry)
+        elif entry["role"] == MAP_GLYPHS:
+            if entry["source"] != MAP_GLYPHS_SOURCE:
+                out.append(f"{name}: source {entry['source']!r} is not `{MAP_GLYPHS_SOURCE}`, the release licence register row F4 pins")
+            if entry["weights"] != [400]:
+                out.append(f"{name}: a map-glyphs entry is weight 400 alone, not {entry['weights']!r}")
+            if entry["licence"] != "OFL-1.1":
+                out.append(f"{name}: licence {entry['licence']!r} is not OFL-1.1")
         else:
             if not re.fullmatch(r"@fontsource/[a-z0-9-]+", entry["source"]):
                 out.append(f"{name}: source {entry['source']!r} is not `@fontsource/<package>`")
@@ -338,6 +362,9 @@ def scan(core: Path, data: dict, folders: tuple[str, ...], skipped: tuple[str, .
             if entry is None:
                 result.violations.append(f"{rel}: an @font-face for {family or '(no family)'!r}, which the list does not name")
                 continue
+            if entry["role"] == MAP_GLYPHS:
+                result.violations.append(f"{rel}: an @font-face for {entry['family']}, a map style's glyphs, which no stylesheet loads as a face (ADR-152 Amendment 2 item 6)")
+                continue
             weight_m = re.search(r"font-weight\s*:\s*([^;}]+)", block)
             for weight in _face_weights(weight_m.group(1)) if weight_m else []:
                 if weight not in entry["weights"]:
@@ -346,8 +373,9 @@ def scan(core: Path, data: dict, folders: tuple[str, ...], skipped: tuple[str, .
         # unlisted font, and one over a URL outside the repository is not self-hosted.
         for block in FONT_FACE.findall(text):
             family_m = re.search(r"font-family\s*:\s*([^;}]+)", block)
-            if (family_m.group(1).strip().strip("'\"").strip().lower() if family_m else "") not in families:
-                continue  # an unlisted family is reported above, once, for the family
+            listed = families.get(family_m.group(1).strip().strip("'\"").strip().lower() if family_m else "")
+            if listed is None or listed["role"] == MAP_GLYPHS:
+                continue  # an unlisted family, or a map glyph face, is reported above, once, for the family
             for ref in FACE_URL.findall(block):
                 if _is_external(ref):
                     result.violations.append(f"{rel}: an @font-face loads {ref}, from outside the repository: fonts are self-hosted")
@@ -374,10 +402,35 @@ def scan(core: Path, data: dict, folders: tuple[str, ...], skipped: tuple[str, .
                 result.violations.append(f"{rel}: names the font file {url}, from outside the repository")
             elif url in sheets:
                 result.violations.append(f"{rel}: pulls in the stylesheet {url} from outside the repository, which can load a font the list does not name")
+        # A map style (ADR-152 Amendment 2 item 6): the fontstacks its symbol layers name, and where its glyphs come from.
+        result.violations += map_style_violations(rel, text, data)
         # The records beside the service (`FUNCTIONS.yaml` names `/assets/govuk/*` in prose) are not served.
         if no_gds and path.suffix not in {".yaml", ".yml"} and any(pattern.search(text) for pattern in gds):
             result.violations.append(f"{rel}: names GDS Transport (or its self-hosted assets), which the default tree does not serve (ADR-152 I9)")
     return result
+
+
+#: A symbol layer's `text-font`, as `style.ts` writes it: an array of names in a layer's `layout` (`"text-font": ["Noto Sans Regular"]`).
+TEXT_FONT = re.compile(r"""["']?text-font["']?\s*:\s*\[([^\]]*)\]""")
+#: A style's `glyphs` template, written as a string: `glyphs: "/fonts/{fontstack}/{range}.pbf"`.
+GLYPHS_TEMPLATE = re.compile(r"""(?<![\w-])["']?glyphs["']?\s*:\s*(["'`])([^"'`]*)\1""")
+STRING = re.compile(r"""(["'`])((?:(?!\1).)*)\1""")
+
+
+def map_style_violations(rel: str, text: str, data: dict) -> list[str]:
+    """A map style's fontstacks against the list's `map-glyphs` families, and its `glyphs` template on the deployment's own origin."""
+    out: list[str] = []
+    listed = map_glyph_families(data)
+    for names in TEXT_FONT.findall(text):
+        for _, name in STRING.findall(names):
+            if name not in listed:
+                out.append(f"{rel}: a map style's text-font names {name!r}, which the list does not name for map glyphs")
+        if not STRING.search(names):
+            out.append(f"{rel}: a map style's text-font names no fontstack the list can be read against: [{names.strip()}]")
+    for _, template in GLYPHS_TEMPLATE.findall(text):
+        if not template.startswith("/") or template.startswith("//"):
+            out.append(f"{rel}: a map style's glyphs come from {template!r}, not from the deployment's own origin")
+    return out
 
 
 def front_end_violations(core: Path, data: dict) -> Scan:
@@ -408,6 +461,7 @@ def test_the_list_is_well_formed() -> None:
         ("Atkinson Hyperlegible Next", "ui", "@fontsource/atkinson-hyperlegible-next"),
         ("IBM Plex Mono", "mono", "@fontsource/ibm-plex-mono"),
         ("GDS Transport", "govuk", "govuk-frontend"),
+        ("Noto Sans Regular", "map-glyphs", "openmaptiles/fonts"),
     ]
 
 
@@ -427,6 +481,8 @@ def test_the_list_names_only_faces_tokens_css_names() -> None:
     """`tokens.css` is where a face is drawn from; a listed family it never names is a font nothing uses."""
     css = TOKENS.read_text(encoding="utf-8")
     for entry in entries(load_list()):
+        if entry["role"] == MAP_GLYPHS:
+            continue  # a map style's glyphs, never a CSS face (ADR-152 Amendment 2 item 6)
         assert re.search(rf"""["']{re.escape(entry['family'])}["']""", css), f"tokens.css does not name {entry['family']}"
 
 
@@ -752,3 +808,101 @@ def test_fonts_test_ts_restating_the_list_is_red() -> None:
     restated = text + '\nconst OLD = [\n  "@fontsource/ibm-plex-mono/600.css",\n];\n'
     assert fonts_test_restates_the_list(restated) == ['fonts.test.ts restates "@fontsource/ibm-plex-mono/600.css"']
     assert fonts_test_restates_the_list(text.replace("fonts.json", "fonts.txt")) == ["fonts.test.ts does not read fonts.json"]
+
+
+# ------------------------------------------------------------------------------- the map's label glyphs (GG5b1)
+
+STYLE_TS_REL = "apps/workspace/src/map/style.ts"
+
+
+def fetched_fonts(text: str) -> list[str]:
+    """The fonts `scripts/fetch_basemap_glyphs.py` installs: its `STYLE_FONTS` tuple."""
+    found = re.search(r"STYLE_FONTS[^=]*=\s*\(([^)]*)\)", text)
+    return [name for _, name in STRING.findall(found.group(1))] if found else []
+
+
+def fetch_violations(text: str, data: dict) -> list[str]:
+    out: list[str] = []
+    fonts = fetched_fonts(text)
+    if not fonts:
+        out.append("scripts/fetch_basemap_glyphs.py: names no STYLE_FONTS the list can be read against")
+    for font in fonts:
+        if font not in map_glyph_families(data):
+            out.append(f"scripts/fetch_basemap_glyphs.py: installs {font!r}, which the list does not name for map glyphs")
+    if "github.com/openmaptiles/fonts/" not in text:
+        out.append("scripts/fetch_basemap_glyphs.py: does not fetch the OpenMapTiles fonts release the list names as the source")
+    return out
+
+
+def test_map_styles_name_only_the_listed_glyphs_and_serve_them_themselves() -> None:
+    """The real tree: the workspace's style names Noto Sans Regular and its glyphs are `/fonts/`, its own origin's; the
+    scan read it; the fetch script installs exactly what the list names."""
+    data = load_list()
+    assert map_glyph_families(data) == {"Noto Sans Regular"}
+    result = front_end_violations(CORE, data)
+    assert STYLE_TS_REL in result.read
+    assert map_style_violations(STYLE_TS_REL, _real(STYLE_TS_REL), data) == []
+    assert TEXT_FONT.search(_real(STYLE_TS_REL)) and GLYPHS_TEMPLATE.search(_real(STYLE_TS_REL)), "the scan no longer reads style.ts's shape"
+    assert fetch_violations(FETCH_GLYPHS.read_text(encoding="utf-8"), data) == []
+
+
+#: The style's own lines, as `style.ts` writes them.
+REAL_TEXT_FONT = '"text-font": ["Noto Sans Regular"],'
+REAL_GLYPHS = 'glyphs: "/fonts/{fontstack}/{range}.pbf",'
+
+MAP_PLANTS: list[tuple[str, str, Callable[[str], str], str]] = [
+    ("an unlisted fontstack in a style's text-font", STYLE_TS_REL, lambda t: t.replace(REAL_TEXT_FONT, '"text-font": ["Open Sans Bold"],', 1), "text-font names 'Open Sans Bold'"),
+    ("an unlisted fontstack beside the listed one", STYLE_TS_REL, lambda t: t.replace(REAL_TEXT_FONT, '"text-font": ["Noto Sans Regular", "Arial Unicode MS Regular"],', 1), "text-font names 'Arial Unicode MS Regular'"),
+    ("a glyphs template on another origin", STYLE_TS_REL, lambda t: t.replace(REAL_GLYPHS, 'glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",', 1), "glyphs come from 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf'"),
+    ("a protocol-relative glyphs template", STYLE_TS_REL, lambda t: t.replace(REAL_GLYPHS, 'glyphs: "//fonts.example.test/{fontstack}/{range}.pbf",', 1), "not from the deployment's own origin"),
+    ("Noto Sans Regular as an @font-face in a workspace stylesheet", "apps/workspace/src/design/extra.css", _append(REAL_FONTSOURCE_FACE.replace("Atkinson Hyperlegible Next", "Noto Sans Regular").replace("atkinson-hyperlegible-next-latin-400-normal.woff2", "noto.woff2")), "an @font-face for Noto Sans Regular, a map style's glyphs"),
+]
+
+
+def _with_style(core: Path) -> Path:
+    (core / STYLE_TS_REL).parent.mkdir(parents=True, exist_ok=True)
+    (core / STYLE_TS_REL).write_text(_real(STYLE_TS_REL), encoding="utf-8")
+    return core
+
+
+@pytest.mark.parametrize(("case", "rel", "change", "expected"), MAP_PLANTS, ids=[p[0] for p in MAP_PLANTS])
+def test_the_map_glyph_rules_are_red_for_each_planted_fault(tmp_path: Path, case: str, rel: str, change: Callable[[str], str], expected: str) -> None:
+    core = _with_style(build_tree(tmp_path))
+    assert _front(core) == [], "the tree must be clean before the plant"
+    _edit(core, rel, change)
+    found = _front(core)
+    assert len(found) == 1 and expected in found[0], found
+
+
+def test_a_map_glyph_face_in_a_pages_stylesheet_is_red(tmp_path: Path) -> None:
+    core = build_tree(tmp_path)
+    assert _pages(core) == []
+    _edit(core, "apps/pages/server/static/map.css", _append("@font-face{font-family:'Noto Sans Regular';font-weight:400;src:url(/assets/pages/glyphs/noto.woff2)}"))
+    found = _pages(core)
+    assert len(found) == 1 and "an @font-face for Noto Sans Regular, a map style's glyphs" in found[0], found
+
+
+MAP_LIST_PLANTS: list[tuple[str, Callable[[dict], None], str]] = [
+    ("the map-glyphs entry at another weight", lambda d: next(e for e in d["fonts"] if e["role"] == MAP_GLYPHS).update(weights=[400, 700]), "a map-glyphs entry is weight 400 alone"),
+    ("the map-glyphs entry from another source", lambda d: next(e for e in d["fonts"] if e["role"] == MAP_GLYPHS).update(source="@fontsource/noto-sans"), "is not `openmaptiles/fonts`"),
+    ("the map-glyphs entry under another licence", lambda d: next(e for e in d["fonts"] if e["role"] == MAP_GLYPHS).update(licence="Apache-2.0"), "licence 'Apache-2.0' is not OFL-1.1"),
+    ("a second map-glyphs face", lambda d: d["fonts"].append({"family": "Open Sans Bold", "role": MAP_GLYPHS, "source": MAP_GLYPHS_SOURCE, "weights": [400], "licence": "OFL-1.1"}), "the list names 2 faces for the role map-glyphs"),
+]
+
+
+@pytest.mark.parametrize(("case", "plant", "expected"), MAP_LIST_PLANTS, ids=[p[0] for p in MAP_LIST_PLANTS])
+def test_the_map_glyph_entry_is_red_for_each_planted_fault(case: str, plant: Callable[[dict], None], expected: str) -> None:
+    data = load_list()
+    assert list_violations(data) == []
+    planted = copy.deepcopy(data)
+    plant(planted)
+    assert any(expected in line for line in list_violations(planted)), list_violations(planted)
+
+
+def test_the_fetch_script_installing_an_unlisted_font_is_red() -> None:
+    text = FETCH_GLYPHS.read_text(encoding="utf-8")
+    real = 'STYLE_FONTS: tuple[str, ...] = ("Noto Sans Regular",)'
+    assert real in text, "the fetch script no longer holds the line this plant is made from"
+    assert fetch_violations(text, load_list()) == []
+    planted = text.replace(real, 'STYLE_FONTS: tuple[str, ...] = ("Noto Sans Regular", "Open Sans Bold")')
+    assert fetch_violations(planted, load_list()) == ["scripts/fetch_basemap_glyphs.py: installs 'Open Sans Bold', which the list does not name for map glyphs"]

@@ -1,0 +1,254 @@
+diff --git a/OspreyFlow_Build/tests/services/api/test_route_rights.py b/OspreyFlow_Build/tests/services/api/test_route_rights.py
+index fad622971..b9e8a99f0 100644
+--- a/OspreyFlow_Build/tests/services/api/test_route_rights.py
++++ b/OspreyFlow_Build/tests/services/api/test_route_rights.py
+@@ -269,6 +269,7 @@ ROUTE_RIGHTS = {
+     "sightings_route": "investigate",
+     "geometries_route": "investigate",
+     "create_site": "edit_graph",
++    "list_sites": "investigate",
+     "get_site": "investigate",
+     "get_site_image": "investigate",
+     "set_site_control_points": "edit_graph",
+diff --git a/OspreyFlow_Build/tests/services/api/test_sites_list_access.py b/OspreyFlow_Build/tests/services/api/test_sites_list_access.py
+new file mode 100644
+index 000000000..ab0587d03
+--- /dev/null
++++ b/OspreyFlow_Build/tests/services/api/test_sites_list_access.py
+@@ -0,0 +1,142 @@
++"""`GET /v1/investigations/{id}/sites`: the case's site plans the reader may see (slice GG5e1, question 2 (a); an amendment for the
++owner's approval, `process/lanes/v062/away/GG5E1_SITES_ROUTE.diff`). Written before the route (rule 4: every read path gets an
++access-control case).
++
++Which test fails if the invariant is broken (rule 12):
++* a site of another unit listed (the store's `owning_unit` filter dropped, or the route filtering after the read) ->
++  `test_a_site_of_another_unit_is_not_listed`
++* a site of another case listed -> `test_a_site_of_another_case_is_not_listed`
++* the list read without the case's level -> `test_a_case_the_reader_cannot_see_is_the_case_s_404`
++* the list read without `investigate` -> `test_the_list_needs_investigate`
++* the image's object key, or anything beyond a summary, sent -> `test_the_list_sends_a_summary_alone`
++
++The access filter is the store's (`SiteStore.list_of_case`, its `WHERE investigation_id = $1 AND owning_unit = $2`): rule 3 puts it in the
++query, never after the read. The fake here REFUSES as the SQL does (it holds every site and answers only the reader's unit's, of the
++case asked), and records the principal it was asked with, so a route that dropped the principal, or filtered afterwards, is seen. The
++SQL itself runs against a live Postgres only (`test_sites_store.py`'s own place), which this case cannot reach.
++"""
++
++from __future__ import annotations
++
++from datetime import UTC, datetime
++
++import pytest
++from fastapi.testclient import TestClient
++from services.api.app import app, get_audit, get_investigations, get_principal, get_sites
++from services.api.sites import Site
++
++from schemas.domain import Principal
++from tests.services.api.test_app import _FakeAudit, _FakeInvestigations
++
++ANALYST = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
++NO_RIGHTS = Principal(id="reader-1", clearance="OFFICIAL", org_unit="unit-1", roles=[])
++
++
++def _site(
++    site_id: str,
++    *,
++    investigation_id: str = "inv-1",
++    owning_unit: str = "unit-1",
++    calibrated: bool = False,
++) -> Site:
++    corners = [
++        {"px": 0, "py": 0, "lon": -0.1, "lat": 51.6},
++        {"px": 800, "py": 0, "lon": -0.08, "lat": 51.6},
++        {"px": 800, "py": 600, "lon": -0.08, "lat": 51.58},
++        {"px": 0, "py": 600, "lon": -0.1, "lat": 51.58},
++    ]
++    return Site(
++        id=site_id,
++        investigation_id=investigation_id,
++        owning_unit=owning_unit,
++        created_at=datetime(2026, 11, 1, tzinfo=UTC),
++        created_by="analyst-1",
++        label=f"Depot plan {site_id}",
++        image_object_key=f"sites/{site_id}/image",
++        image_width_px=800,
++        image_height_px=600,
++        control_points=corners if calibrated else None,  # type: ignore[arg-type]
++    )
++
++
++class _ListingSites:
++    """Holds every site and answers as `list_of_case`'s SQL does: the case's, of the reader's unit."""
++
++    def __init__(self, sites: list[Site]) -> None:
++        self.sites = sites
++        self.asked: list[tuple[str, Principal]] = []
++
++    async def list_of_case(self, investigation_id: str, principal: Principal) -> list[Site]:
++        self.asked.append((investigation_id, principal))
++        return [
++            s
++            for s in self.sites
++            if s.investigation_id == investigation_id and s.owning_unit == principal.org_unit
++        ]
++
++
++SITES = [
++    _site("site-a", calibrated=True),
++    _site("site-b"),
++    _site("site-elsewhere", owning_unit="unit-2"),
++    _site("site-other-case", investigation_id="inv-2"),
++]
++
++
++@pytest.fixture
++def listing() -> _ListingSites:
++    return _ListingSites(list(SITES))
++
++
++def _client(listing: _ListingSites, principal: Principal = ANALYST) -> TestClient:
++    app.dependency_overrides[get_principal] = lambda: principal
++    app.dependency_overrides[get_sites] = lambda: listing
++    app.dependency_overrides[get_audit] = lambda: _FakeAudit()
++    app.dependency_overrides[get_investigations] = lambda: _FakeInvestigations()
++    return TestClient(app)
++
++
++@pytest.fixture(autouse=True)
++def _clear() -> object:
++    yield
++    app.dependency_overrides.clear()
++
++
++def test_a_site_of_another_unit_is_not_listed(listing: _ListingSites) -> None:
++    res = _client(listing).get("/v1/investigations/inv-1/sites")
++    assert res.status_code == 200
++    ids = [s["id"] for s in res.json()]
++    assert ids == ["site-a", "site-b"]
++    assert "site-elsewhere" not in res.text
++    # The store was asked with the reader's own principal: the filter is the query's, never the route's afterwards.
++    assert listing.asked == [("inv-1", ANALYST)]
++
++
++def test_a_site_of_another_case_is_not_listed(listing: _ListingSites) -> None:
++    res = _client(listing).get("/v1/investigations/inv-1/sites")
++    assert "site-other-case" not in res.text
++
++
++def test_a_case_the_reader_cannot_see_is_the_case_s_404(listing: _ListingSites) -> None:
++    res = _client(listing).get("/v1/investigations/inv-missing/sites")
++    assert res.status_code == 404
++    assert listing.asked == []
++
++
++def test_the_list_needs_investigate(listing: _ListingSites) -> None:
++    res = _client(listing, NO_RIGHTS).get("/v1/investigations/inv-1/sites")
++    assert res.status_code == 403
++    assert listing.asked == []
++
++
++def test_the_list_sends_a_summary_alone(listing: _ListingSites) -> None:
++    res = _client(listing).get("/v1/investigations/inv-1/sites")
++    rows = res.json()
++    assert rows[0] == {
++        "id": "site-a",
++        "label": "Depot plan site-a",
++        "calibrated": True,
++        "grid_drawn": False,
++    }
++    assert rows[1]["calibrated"] is False
++    assert "image_object_key" not in res.text and "sites/site-a/image" not in res.text
+diff --git a/OspreyFlow_Core/services/api/app.py b/OspreyFlow_Core/services/api/app.py
+index f9633c827..4a6ae03bd 100644
+--- a/OspreyFlow_Core/services/api/app.py
++++ b/OspreyFlow_Core/services/api/app.py
+@@ -10334,6 +10334,51 @@ async def create_site(
+     return site
+ 
+ 
++class SiteSummary(BaseModel):
++    """One of a case's sites, as the list says it (slice GG5e1): its label and how far it is
++    calibrated, never its image's key."""
++
++    id: str
++    label: str
++    calibrated: bool
++    grid_drawn: bool
++
++
++@app.get(
++    "/v1/investigations/{investigation_id}/sites",
++    dependencies=[Depends(require_right(Right.INVESTIGATE))],
++)
++async def list_sites(
++    investigation: InvestigationViewerDep,
++    principal: PrincipalDep,
++    sites: SitesDep,
++    audit: AuditDep,
++) -> list[SiteSummary]:
++    """A case's site plans the reader may see (slice GG5e1, question 2 (a);
++    `spec/02_GLASS_FRONTEND.md` §3.5's site plans): the case's Viewer level and `investigate`, as
++    `get_site` asks; the store filters by the reader's unit in its query (rule 3). Before this,
++    no route listed a case's sites, so a site was reachable only by the address made when it was
++    created. Audited as `get_site` is. `tests/services/api/test_sites_list_access.py` holds its
++    access cases."""
++    found = await sites.list_of_case(investigation.id, principal)
++    await audit.record(
++        principal=principal,
++        action="list_sites",
++        investigation_id=investigation.id,
++        resolved_query={},
++        result_cardinality=len(found),
++    )
++    return [
++        SiteSummary(
++            id=s.id,
++            label=s.label,
++            calibrated=s.control_points is not None,
++            grid_drawn=s.grid_rows is not None,
++        )
++        for s in found
++    ]
++
++
+ @app.get(
+     "/v1/investigations/{investigation_id}/sites/{site_id}",
+     dependencies=[Depends(require_right(Right.INVESTIGATE))],
+diff --git a/OspreyFlow_Core/services/api/audit_section.py b/OspreyFlow_Core/services/api/audit_section.py
+index 179b56198..00fc0816f 100644
+--- a/OspreyFlow_Core/services/api/audit_section.py
++++ b/OspreyFlow_Core/services/api/audit_section.py
+@@ -278,6 +278,8 @@ READS_AND_OTHER: tuple[str, ...] = (
+     "list_demo_packs", "list_embedded_dashboards", "list_extraction_candidates", "list_held_rows",
+     "list_ingest_source_files", "list_organisation_arrivals", "list_people",
+     "list_published_packs", "list_schedule_runs", "list_schedules", "list_screening_lists",
++    # GG5e1 (an amendment for the owner): a case's sites listed.
++    "list_sites",
+     "list_studio_recipe_drafts", "list_studio_recipe_registry", "make_board", "map_place_search",
+     "monitors_create", "neighbourhood_risk", "open_alert_at_address", "ownership_canvas", "paths",
+     "patterns_ask", "patterns_preview", "patterns_run", "patterns_save",
+diff --git a/OspreyFlow_Core/services/api/sites.py b/OspreyFlow_Core/services/api/sites.py
+index f0a1ee8b7..040a40cb6 100644
+--- a/OspreyFlow_Core/services/api/sites.py
++++ b/OspreyFlow_Core/services/api/sites.py
+@@ -188,6 +188,20 @@ class SiteStore:
+             raise SiteNotFoundError(site_id)
+         return _row_to_site(row)
+ 
++    async def list_of_case(self, investigation_id: str, principal: Principal) -> list[Site]:
++        """A case's sites the reader may see (slice GG5e1, question 2 (a), an amendment for the
++        owner's approval): the case's, of the reader's own unit, filtered in the query itself
++        (rule 3; the same `owning_unit` filter as `get_authorized`), oldest first. The route asks
++        for the case's level and `investigate` before this is called."""
++        async with self._pool.acquire() as conn:
++            rows = await conn.fetch(
++                "SELECT * FROM sites WHERE investigation_id = $1 AND owning_unit = $2"
++                " ORDER BY created_at, id",
++                investigation_id,
++                principal.org_unit,
++            )
++        return [_row_to_site(row) for row in rows]
++
+     async def set_control_points(
+         self, site_id: str, principal: Principal, control_points: ControlPointQuad
+     ) -> Site:

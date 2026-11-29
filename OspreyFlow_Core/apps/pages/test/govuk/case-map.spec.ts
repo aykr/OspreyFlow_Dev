@@ -1,0 +1,177 @@
+// The case map page in a browser (slice GG5b2; scenario MP20, MP21, MP26, MP27, MP30 and MP31): the map module the production build
+// writes, loaded by the page, draws the data block's places as MapLibre circles over the basemap read by range through the forwarder,
+// with their labels from the glyph route, and marks itself ready; with scripts off the table alone is the page; the keyboard reaches
+// the zoom buttons, the map and the table in that order (rule 13: this surface's own walkthrough). The service is started in the case
+// for the `govuk` tree against a fixture Conduit that refuses what the real routes refuse (`caseMapServer.ts`).
+//
+// The readiness mark is shown to be one that can fail before it is believed (rule 15): a selector for a value the module never sets is
+// never matched, on the same page where the real one is.
+import { expect, test } from "@playwright/test";
+
+import { buildScratchAssets, viaProxy } from "./helpServer.js";
+import type { Assets } from "./helpServer.js";
+import { NONE_PATH, READY, TWELVE_PATH, openMap, withCaseMap } from "./caseMapServer.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+
+const NEVER = '#map[data-map-state="never-matches"]';
+const MAP = "A map of the places in this view";
+
+/** What the focused element is called: its accessible name or its text. */
+async function focused(page: import("@playwright/test").Page): Promise<string> {
+  return page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el || el === document.body) return "(page)";
+    const label = el.getAttribute("aria-label") ?? el.textContent ?? "";
+    return `${el.tagName.toLowerCase()}: ${label.replace(/\s+/g, " ").trim()}`;
+  });
+}
+
+async function tabStops(page: import("@playwright/test").Page, count: number): Promise<string[]> {
+  const names: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    await page.keyboard.press("Tab");
+    names.push(await focused(page));
+  }
+  return names;
+}
+
+test.describe("the case map with scripts", () => {
+  test.beforeEach(async ({ context }) => {
+    await viaProxy(context);
+  });
+
+  test("MP20: the module reaches ready with the basemap read by range and 12 circles drawn; the table holds the same 12", async ({ page }) => {
+    const refused: string[] = [];
+    page.on("console", (message) => {
+      if (/Content Security Policy|Refused/.test(message.text())) refused.push(message.text());
+    });
+    await withCaseMap(assets, async ({ base, calls }) => {
+      await openMap(page, base);
+      await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
+      await expect(page.locator(NEVER)).toHaveCount(0);
+      const map = page.locator("#map");
+      await expect(map).toHaveAttribute("data-drawn-places", "12");
+      await expect(page.locator("#case-map-places tbody tr")).toHaveCount(12);
+      // The basemap: every read of the archive a ranged one through the forwarder, as the person; nothing else of the Conduit's
+      // but the page's own four reads.
+      const archive = calls().filter((c) => c.url.startsWith("/v1/map/local-source/"));
+      expect(archive.length).toBeGreaterThan(0);
+      for (const read of archive) expect(read.range, read.url).toMatch(/^bytes=\d+-\d+$/);
+      expect(calls().filter((c) => !c.url.startsWith("/v1/map/local-source/")).map((c) => `${c.method} ${c.url}`)).toEqual([
+        "GET /v1/investigations/k-depots/views/k-twelve",
+        "GET /v1/ontology",
+        "GET /v1/map/providers",
+        "POST /v1/analytics/geometries",
+        // GG5d1's three reads for the place search's gazetteers.
+        "GET /v1/me/rights",
+        "GET /v1/investigations/k-depots/map/gazetteers",
+        "GET /v1/investigations/k-depots/datasets",
+      ]);
+      expect(refused).toEqual([]);
+      await expect(page.locator("#case-map-status")).toHaveText("The map shows 12 places.");
+    });
+  });
+
+  test("MP26: a basemap not built is the page's own words, with the table whole and no map", async ({ page }) => {
+    await withCaseMap(
+      assets,
+      async ({ base }) => {
+        await openMap(page, base);
+        const status = page.locator("#case-map-status");
+        await expect(status).toHaveText("The map's basemap has not been built. The table below shows the same places.");
+        await expect(status).toHaveAttribute("role", "alert");
+        await expect(page.locator("#map")).toHaveAttribute("data-map-state", "not-built");
+        await expect(page.getByRole("region", { name: MAP })).toBeHidden();
+        await expect(page.locator("#case-map-places tbody tr")).toHaveCount(12);
+        await expect(page.locator("body")).not.toContainText("does not exist yet");
+      },
+      { providers: [{ id: "synthetic-local", archive: undefined }] },
+    );
+  });
+
+  test("MP27: no located place is the page's sentence and the basemap drawn at the archive's own centre", async ({ page }) => {
+    await withCaseMap(assets, async ({ base }) => {
+      await openMap(page, base, NONE_PATH);
+      await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
+      await expect(page.locator("#map")).toHaveAttribute("data-drawn-places", "0");
+      await expect(page.locator("main")).toContainText("Nothing in this view has a map position.");
+      await expect(page.locator("#case-map-places")).toHaveCount(0);
+      const centre = await page.locator("#map").getAttribute("data-centre");
+      expect(centre).toBe("-1.14905,51.43025");
+    });
+  });
+
+  test("MP30: each circle's colour is the --ch-* token of its type's channel, read from the page's own stylesheet", async ({ page }) => {
+    await withCaseMap(assets, async ({ base }) => {
+      await openMap(page, base);
+      await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
+      const [painted, token] = await Promise.all([
+        page.locator("#map").getAttribute("data-place-colours"),
+        page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ch-ochre").trim()),
+      ]);
+      expect(token).toMatch(/^#[0-9a-f]{6}$/i);
+      // What MapLibre painted the first circle, evaluated for it, is the token's value.
+      expect(painted).toBe(token.toLowerCase());
+    });
+  });
+
+  test("MP31: Tab reaches the skip link, the zoom buttons, the map and the ways on, in order; the skip link takes focus to the table", async ({ page }) => {
+    await withCaseMap(assets, async ({ base }) => {
+      await openMap(page, base);
+      await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
+      await page.locator("body").focus();
+      expect(await tabStops(page, 11)).toEqual([
+        "a: Skip to main content",
+        "button: Sign out",
+        "a: Skip to the table of places",
+        "button: Zoom in",
+        "button: Zoom out",
+        `canvas: ${MAP}`,
+        // GG5d1's place search, after the table of places.
+        "input: ",
+        "button: Find",
+        "a: See this view as a graph",
+        "a: Back to this case",
+        "a: Back to Home",
+      ]);
+      // The zoom buttons act on the map.
+      const before = Number(await page.locator("#map").getAttribute("data-zoom"));
+      await page.getByRole("button", { name: "Zoom in" }).press("Enter");
+      await expect.poll(async () => Number(await page.locator("#map").getAttribute("data-zoom"))).toBeGreaterThan(before);
+      await page.getByRole("button", { name: "Zoom out" }).press("Enter");
+      await expect.poll(async () => Number(await page.locator("#map").getAttribute("data-zoom"))).toBeLessThan(before + 0.5);
+      // The skip link (the third stop above) takes focus to the table's heading.
+      await page.getByRole("link", { name: "Skip to the table of places" }).focus();
+      await page.keyboard.press("Enter");
+      expect(await focused(page)).toBe("h2: The places in this view");
+    });
+  });
+});
+
+test.describe("the case map with scripts off", () => {
+  test.use({ javaScriptEnabled: false });
+  test.beforeEach(async ({ context }) => {
+    await viaProxy(context);
+  });
+
+  test("MP21: the table of 12 is whole, each place's position in words; the map region stays hidden", async ({ page }) => {
+    await withCaseMap(assets, async ({ base }) => {
+      await openMap(page, base);
+      await expect(page.locator("#case-map-places tbody tr")).toHaveCount(12);
+      await expect(page.locator("#case-map-places tbody tr").first()).toContainText(/\d+\.\d{4} [NS], \d+\.\d{4} [EW]/);
+      await expect(page.getByRole("region", { name: MAP })).toBeHidden();
+    });
+  });
+
+  test("MP31: with scripts off Tab reaches the skip link and the ways on, and no zoom button", async ({ page }) => {
+    await withCaseMap(assets, async ({ base }) => {
+      await openMap(page, base);
+      await page.locator("body").focus();
+      expect(await tabStops(page, 8)).toEqual(["a: Skip to main content", "button: Sign out", "a: Skip to the table of places", "input: ", "button: Find", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
+    });
+  });
+});

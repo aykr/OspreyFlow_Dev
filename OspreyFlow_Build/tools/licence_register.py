@@ -462,6 +462,10 @@ def _fonts(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     package = json.loads(sources["apps/workspace/package.json"])
     versions = {**package.get("devDependencies", {}), **package.get("dependencies", {})}
     for font in json.loads(sources["packages/design/fonts.json"])["fonts"]:
+        if font.get("role") == "map-glyphs":
+            # The map's label glyphs (ADR-152 Amendment 2 item 6) are pinned by the script that fetches them, read below: one
+            # row, F4, held to the release and its SHA-256, not to a package version fonts.json cannot carry.
+            continue
         source = font["source"]
         found.append(
             (
