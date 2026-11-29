@@ -19,3 +19,15 @@ main's DuckDB adapter (red-conformance-duckdb.txt). The oracle is not the fix: i
 The rest of the suite on DuckDB, with the registry's new `ends=` seam in place:
 $ ... -k "analytics_duckdb and not (hidden_end or test_an_end_whose or empty_answer_for_a_hidden or refusal_is_the_same)"
 147 passed, 193 deselected in 98.37s
+
+The Conduit's cases (tests/services/api/test_analytics_hidden_end_routes.py), against the same oracle in the scratch
+worktree (its label set to analytics_duckdb, which the Conduit cases pick):
+$ cd ~/se9m-scratch/OspreyFlow_Core && REPO=$HOME/se9m-scratch bash ~/osprey-d246/d246_ns.sh ... \
+    ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py
+14 passed in 29.59s
+
+The panel-source check shown red (rule 15), with a planted change to the panel's own request in the scratch copy
+(HotspotHistogram.tsx's TARGET_ID_DIMENSION `field: "target_id"` -> `field: "source_id"`; restored after):
+$ ... -k dimension_is_the_one
+E   AssertionError: assert {'name': 'tar...: 'source_id'} == {'name': 'tar...: 'target_id'}
+1 failed
