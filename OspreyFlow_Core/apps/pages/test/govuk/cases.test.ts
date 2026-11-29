@@ -43,7 +43,7 @@ import { fileURLToPath } from "node:url";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
-import { FRAME_READ, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
+import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import { DOMAIN_PACKS, LEVEL_WORDS, POLE_LABEL, utcStampOf } from "@ospreyflow/glass-shared";
 
@@ -432,7 +432,7 @@ const caseCalls = (id: string): string[] => [
   `GET /v1/investigations/${encodeURIComponent(id)}/views`,
   "GET /v1/me",
   // The frame's rights read for the places in the header, inside the render and so after the page's own (slice HM2).
-  FRAME_READ,
+  ...FRAME_READS,
 ];
 const callProblems = (made: string[], want: string[]): string[] => (JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page asked ${JSON.stringify(made)}, not ${JSON.stringify(want)}`]);
 
@@ -653,7 +653,7 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     const w = await world();
     await getAs(w, PATH).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
     // The list, then the rights that say whether New case is offered (slice GR1b), then the frame's rights read (slice HM2).
-    expect(calls(w.conduit)).toEqual(["GET /v1/investigations", "GET /v1/me/rights", FRAME_READ]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/investigations", "GET /v1/me/rights", ...FRAME_READS]);
     w.conduit.calls.splice(0);
     await getAs(w, pageOf("c-harbour")).set("Origin", "http://example.invalid");
     expect(callProblems(calls(w.conduit), caseCalls("c-harbour"))).toEqual([]);
@@ -1174,7 +1174,7 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
     w.conduit.calls.splice(0);
     await getAs(w, PATH);
     // The list, then the rights that say whether New case is offered (slice GR1b), then the frame's (slice HM2): no history.
-    expect(calls(w.conduit)).toEqual(["GET /v1/investigations", "GET /v1/me/rights", FRAME_READ]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/investigations", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("CS23: a history that is not a list, or a step missing or misshaping any field, is the case's could-not-be-read page, never a default", async () => {
@@ -1205,7 +1205,7 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
       expect(failedHistoryProblems(res.text), JSON.stringify(options)).toEqual([]);
       // A refused status asks nothing more; a 200 that is not a list of steps is found by the reader, after the one read of the list.
       const text = options.history_answer?.status === 200;
-      expect(calls(w.conduit), JSON.stringify(options)).toEqual(text ? caseCalls("c-harbour").filter((c) => c !== FRAME_READ) : caseCalls("c-harbour").slice(0, 3));
+      expect(calls(w.conduit), JSON.stringify(options)).toEqual(text ? caseCalls("c-harbour").filter((c) => !(FRAME_READS as readonly string[]).includes(c)) : caseCalls("c-harbour").slice(0, 3));
     }
     const w = await world({ history_answer: { status: 401, body: { detail: "Not authenticated" } } });
     const res = await getAs(w, pageOf("c-harbour"));

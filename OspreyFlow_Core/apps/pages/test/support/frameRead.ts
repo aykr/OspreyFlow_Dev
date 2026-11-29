@@ -1,10 +1,13 @@
 /**
- * The GOV.UK frame's one Conduit read (slice HM2; scenario FR, FR25 to FR34): every page of the GOV.UK tree that renders below 400
- * with its own view asks `GET /v1/me/rights` once, as the person, inside its render and so after the page's own reads, for the places
- * in its header. A page test that pins the calls one render makes appends this, in the shape it pins them in, and changes nothing
- * else; the 404 page and every refusal make no such read (FR27).
+ * The GOV.UK frame's own Conduit reads: every page of the GOV.UK tree that renders below 400 with its own view asks, as the person,
+ * inside its render and so after the page's own reads, `GET /v1/me/rights` once for the places in its header (slice HM2; FR25 to
+ * FR34) and then `GET /v1/handling-scheme` once for the marking strip's order (slice SB2; scenario SB). A page test that pins the
+ * calls one render makes appends these, in the shape it pins them in, and changes nothing else; the 404 page and every refusal make
+ * neither read (FR27, SB4).
  */
 export const FRAME_READ = "GET /v1/me/rights" as const;
+export const SCHEME_READ = "GET /v1/handling-scheme" as const;
+export const FRAME_READS = [FRAME_READ, SCHEME_READ] as const;
 export const FRAME_READ_PATH = "/v1/me/rights" as const;
 
 /** The calls as `METHOD path`, from any fixture's record that has `method` and `path` (or `url`). */

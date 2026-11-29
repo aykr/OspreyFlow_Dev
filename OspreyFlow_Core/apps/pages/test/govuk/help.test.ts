@@ -55,7 +55,7 @@ import { fakeConduit } from "../support/fakeConduit.js";
 import type { FakeConduit } from "../support/fakeConduit.js";
 import { csrfFromPage, cookieFrom, request } from "../support/http.js";
 import { testClock } from "../support/clock.js";
-import { FRAME_READ, asLines } from "../support/frameRead.js";
+import { FRAME_READS, asLines } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 
@@ -338,7 +338,7 @@ describe("the tree's own Help page (the govuk tree)", () => {
     expect(page.status).toBe(200);
     // The page asks nothing; the frame's one rights read for the places in its header is the only call (slice HM2).
     // The sign-in's own home render, then the Help page: one each.
-    expect(asLines(conduit.calls)).toEqual([FRAME_READ, FRAME_READ]);
+    expect(asLines(conduit.calls)).toEqual([...FRAME_READS, ...FRAME_READS]);
     // The one form the page has is the layout's sign-out, which posts to the service's own route.
     const forms = [...strip(page.text).matchAll(/<form\b([^>]*)>/g)].map((f) => [attr(f[1] as string, "method"), attr(f[1] as string, "action")]);
     expect(forms).toEqual([["post", "/session/sign-out"]]);
@@ -349,7 +349,7 @@ describe("the tree's own Help page (the govuk tree)", () => {
     }
     expect(help.methods).toEqual(["GET"]);
     // The writes, each a 404 page, asked nothing more: the frame reads no rights for a 404 (slice HM2, FR27).
-    expect(asLines(conduit.calls)).toEqual([FRAME_READ, FRAME_READ]);
+    expect(asLines(conduit.calls)).toEqual([...FRAME_READS, ...FRAME_READS]);
   });
 
   it("HP5: is complete with scripts off: no script, handler, inline style or tab stop above 0, and the stops come in the page's order", async () => {

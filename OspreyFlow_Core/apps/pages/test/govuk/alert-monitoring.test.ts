@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
-import { FRAME_READ, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
+import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -363,11 +363,11 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(words(junk.text)).toContain("in the last 12 weeks");
     expect(reportCalls(v.conduit)).toEqual([
       `GET /v1/investigations/${CASE}/reports?weeks=4`,
-      FRAME_READ,
+      ...FRAME_READS,
       `GET /v1/investigations/${CASE}/reports?weeks=12`,
-      FRAME_READ,
+      ...FRAME_READS,
       `GET /v1/investigations/${CASE}/reports?weeks=12`,
-      FRAME_READ,
+      ...FRAME_READS,
     ]);
   });
 
@@ -407,8 +407,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(leakProblems(seenBySecret, ["Circular flow"])).toEqual(["the page shows \"Circular flow\""]);
     // Each page was asked for with its own reader's bearer, never a service identity or a token shared between the two.
     const tokens = asOfficial.conduit.calls.map((c) => c.authorization);
-    // Each render's own read and then the frame's rights read (slice HM2), both with that reader's bearer.
-    expect(tokens).toEqual([`Bearer ${official.token}`, `Bearer ${official.token}`, `Bearer ${secret.token}`, `Bearer ${secret.token}`]);
+    // Each render's own read and then the frame's two (the places' rights, HM2; the marking scheme, SB2), all with that reader's bearer.
+    expect(tokens).toEqual([...Array<string>(3).fill(`Bearer ${official.token}`), ...Array<string>(3).fill(`Bearer ${secret.token}`)]);
     // The page adds nothing of its own: every table is the route's answer for that reader.
     expect(figuresOnPage(seenByOfficial)["Alerts raised each week"]).toEqual(weeklyFrom(await routeSays(asOfficial.conduit, official.token, CASE)).map(([w, n]) => [day(w), String(n)]));
     expect(figuresOnPage(seenBySecret)["Alerts raised each week"]).toEqual(weeklyFrom(await routeSays(asOfficial.conduit, secret.token, CASE)).map(([w, n]) => [day(w), String(n)]));
@@ -855,7 +855,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     const official = readerOf({});
     const v = await visitAs(official);
     await v.get(`/reports?case=${CASE}`);
-    expect(reportCalls(v.conduit)).toEqual([`GET /v1/investigations/${CASE}/reports?weeks=12`, FRAME_READ]);
+    expect(reportCalls(v.conduit)).toEqual([`GET /v1/investigations/${CASE}/reports?weeks=12`, ...FRAME_READS]);
     expect(v.conduit.calls.some((c) => c.path.includes("dashboards"))).toBe(false);
     expect(v.conduit.calls.every((c) => c.authorization === `Bearer ${official.token}`)).toBe(true);
     const page = PAGES.find((p) => p.id === "reports-figures");

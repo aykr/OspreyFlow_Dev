@@ -31,7 +31,7 @@
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 import { FOOTER_HREFS } from "../support/footerStops.js";
-import { FRAME_READ, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
+import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { utcStampOf } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
@@ -456,11 +456,11 @@ const stopsProblems = (html: string): string[] => {
 /** The calls one render of a case's page must make, and no others. */
 const caseCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
-  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/history`, "GET /v1/investigations", `GET /v1/investigations/${e}/views`, "GET /v1/me", FRAME_READ];
+  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/history`, "GET /v1/investigations", `GET /v1/investigations/${e}/views`, "GET /v1/me", ...FRAME_READS];
 };
 const askingCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
-  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/views`, "GET /v1/me", FRAME_READ];
+  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/views`, "GET /v1/me", ...FRAME_READS];
 };
 const callProblems = (made: string[], want: string[]): string[] => (JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page asked ${JSON.stringify(made)}, not ${JSON.stringify(want)}`]);
 
@@ -871,7 +871,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
     // A form's own error redraws the page from the six reads, and writes nothing. It answers 4xx, so the frame reads no rights (HM2).
     w.conduit.calls.splice(0);
     await postAs(w, saveFields({ name: "" }));
-    expect(callProblems(calls(w.conduit), caseCalls("c-harbour").filter((c) => c !== FRAME_READ))).toEqual([]);
+    expect(callProblems(calls(w.conduit), caseCalls("c-harbour").filter((c) => !(FRAME_READS as readonly string[]).includes(c)))).toEqual([]);
     // A write asks its one route and nothing before it, and its body carries nothing of the form's but name and filter.
     w.conduit.calls.splice(0);
     await postAs(w, { action: "delete", case: "c-harbour", view: "v-ferry" });
