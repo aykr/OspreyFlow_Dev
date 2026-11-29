@@ -132,6 +132,14 @@ export async function saveThenDiscard(page: Page, conduit: FakeConduit): Promise
   await expect(page.getByRole("status")).toHaveText("Draft discarded. Nothing that runs has changed.");
   expect(conduit.models.get(DATASET)?.draft).toBeNull();
   await expect(page.getByRole("button", { name: "Open a draft" })).toBeVisible();
+  // Open, by keyboard too (rule 13; the brief's case 9 names open, edit, save and discard; catch-up, 29 November 2026): Tab on
+  // from the last place to the form's button, Enter, and the Conduit holds a new draft.
+  await page.getByRole("link", { name: "5 Releases" }).focus();
+  for (let i = 0; i < 12 && (await focusedName(page)) !== "button: Open a draft"; i += 1) await page.keyboard.press("Tab");
+  expect(await focusedName(page)).toBe("button: Open a draft");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toHaveText(/^Draft opened as version \d+\.$/);
+  expect(conduit.models.get(DATASET)?.draft).not.toBeNull();
 }
 
 /** A stale save: the draft changed after the page was read; Enter on Save draft is refused, and what was typed is still there. */
