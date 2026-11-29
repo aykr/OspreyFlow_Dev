@@ -9267,11 +9267,12 @@ async def _alert_at_address(
 
 # --- the pathfinder (Phase 7 Stage 5) -----------------------------------------
 #
-# Not investigation-scoped — the same reasoning `/v1/search` and `/v1/patterns/*` already give:
-# a path search is a query over the whole, principal-filtered corpus, not a property of any one
-# working set (`01_DOMAIN_MODEL.md` §6.3, `06_DECISIONS.md` ADR-033's own "FIRST" reasoning — the
-# working set is what an analyst has already chosen to look at; the pathfinder exists to find a
-# route through nodes not yet on it, which scoping to the working set would defeat).
+# Under the case (ADR-099): the case's datasets bound what is walked, and the graph store filters
+# each hop for the reader (rule 3, `PathBuilder`'s `has_access`). It is not bounded by the working
+# set: the pathfinder exists to find a route through nodes not yet on it, which scoping to the
+# working set would defeat (`01_DOMAIN_MODEL.md` §6.3, `06_DECISIONS.md` ADR-033's "FIRST"
+# reasoning). Its audit row names the case, as `connections_route`'s does (SE9l, 29 November 2026):
+# a path search made in a case is one of that case's reads.
 #
 # No preview, no job hand-off, unlike `/v1/patterns/*`: `PathRequest.k` bounds the result size by
 # construction (`.limit(k)` in the compiled query, not a display cap racing a larger true
@@ -9295,6 +9296,7 @@ async def paths_route(
     await audit.record(
         principal=principal,
         action="paths",
+        investigation_id=investigation.id,
         resolved_query=req.model_dump(mode="json"),
         result_cardinality=len(found),
     )
