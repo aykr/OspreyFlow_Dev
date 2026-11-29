@@ -60,20 +60,26 @@ SPEC_08 = SPEC / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "assessment.test.ts"
+EXPORT_TEST = PAGES / "test" / "govuk" / "assessment-export.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "assessment.spec.ts"
 PAGE_MODULE = PAGES / "server" / "assessment.ts"
 WORDS = PAGES / "server" / "views" / "assessmentWords.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 DOMAIN = CORE / "packages" / "schemas" / "domain.py"
 YARDSTICK = CORE / "packages" / "ontology" / "yardstick.py"
+EXPORT = CORE / "services" / "api" / "export.py"
+RESOLUTION = CORE / "services" / "api" / "resolution.py"
 
 SECTION = "## Scenario AS"
 ID = re.compile(r"^AS\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AS\d+): """)
 PAGE_TEST_NAME = "assessment.test.ts"
+#: AE2's rows (AS20 on) are proved by the export's own page test.
+EXPORT_TEST_NAME = "assessment-export.test.ts"
+FIRST_EXPORT_ROW = 20
 PATH = "/cases/assessment"
-#: AE1's rows; AE2 and AE3 add theirs after them.
-EXPECTED_IDS = [f"AS{n}" for n in range(1, 20)]
+#: AE1's rows (AS1 to AS19), then AE2's (AS20 to AS32); AE3 adds its own after them.
+EXPECTED_IDS = [f"AS{n}" for n in range(1, 33)]
 JOURNEYS = ["A13", "A14", "A15"]
 ROW = "assessment-export"
 ROW_NAME = "Assessment and export"
@@ -86,6 +92,8 @@ MODELS: dict[str, Path] = {
     "Assumption": DOMAIN,
     "Yardstick": YARDSTICK,
     "YardstickBand": YARDSTICK,
+    "ExportResult": EXPORT,
+    "ThresholdResponse": RESOLUTION,
 }
 
 #: Each behaviour of the page (the brief's), by id: a behaviour with no scenario is one nobody will build or test.
@@ -109,6 +117,19 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "no anti-forgery token": ("AS17",),
     "markup as text, no script": ("AS18",),
     "keyboard and scripts off": ("AS19",),
+    "the export read, two exporters (access control)": ("AS20",),
+    "no right, below the editor gate (access control)": ("AS21",),
+    "handling as sent (access control)": ("AS22",),
+    "export a subgraph": ("AS23",),
+    "export the report": ("AS24",),
+    "the ledger": ("AS25",),
+    "export_blocked": ("AS26",),
+    "override_required, a holder of export_override": ("AS27",),
+    "override_required, anyone else": ("AS28",),
+    "the override's fields checked": ("AS29",),
+    "the file kept nowhere": ("AS30",),
+    "no anti-forgery token on the export": ("AS31",),
+    "the export by keyboard and scripts off": ("AS32",),
 }
 
 
@@ -219,6 +240,7 @@ def inputs() -> dict[str, Any]:
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
+        "export_test": read(EXPORT_TEST),
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "words": read(WORDS),
@@ -248,19 +270,25 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the assessment page is the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        if PAGE_TEST_NAME not in page_test:
-            found.append(f"{row_id} names no page test")
+        expected = EXPORT_TEST_NAME if ID.match(row_id) and int(row_id[2:]) >= FIRST_EXPORT_ROW else PAGE_TEST_NAME
+        if f"`{expected}`" not in page_test:
+            found.append(f"{row_id} names no page test {expected}")
     if list(rows)[: len(EXPECTED_IDS)] != EXPECTED_IDS:
         found.append(f"the scenario's first ids are {list(rows)[: len(EXPECTED_IDS)]}, not {EXPECTED_IDS}")
     for behaviour, ids in BRIEF.items():
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    named_in_tests = set(TITLE.findall(data["page_test"]))
-    for row_id in sorted(set(EXPECTED_IDS) & set(rows) - named_in_tests):
-        found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
-    for row_id in sorted(named_in_tests - set(rows)):
-        found.append(f"{PAGE_TEST_NAME} has a case titled {row_id}, which is no scenario")
+    for name, key, own in (
+        (PAGE_TEST_NAME, "page_test", lambda n: n < FIRST_EXPORT_ROW),
+        (EXPORT_TEST_NAME, "export_test", lambda n: n >= FIRST_EXPORT_ROW),
+    ):
+        named_in_tests = set(TITLE.findall(data[key]))
+        mine = {row_id for row_id in set(EXPECTED_IDS) & set(rows) if own(int(row_id[2:]))}
+        for row_id in sorted(mine - named_in_tests):
+            found.append(f"{row_id} names {name} but no case of it is titled {row_id}")
+        for row_id in sorted(named_in_tests - mine):
+            found.append(f"{name} has a case titled {row_id}, which is no scenario of its own")
     return found
 
 
@@ -280,6 +308,11 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the evidence's source", "**The evidence is chosen from one saved view of the case**"),
         ("the cap", "draws no checkbox (rule 2)"),
         ("no edit", "There is no edit and no delete"),
+        ("the export", "**The export**"),
+        ("the handling as sent", "**the page never alters a handling it was sent**"),
+        ("the file as the answer", "**The answer is the file itself**"),
+        ("never a 303", "never a `303`"),
+        ("the manifest (E-2)", "**The manifest is the working set's**"),
     ):
         if text not in section:
             found.append(f"the scenario does not say {label}: {text!r}")
@@ -513,6 +546,11 @@ def _row(row_id: str, **changes: Any) -> Callable[[dict[str, Any]], None]:
 PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], list[str]], str]] = [
     ("a scenario row removed", _without_row("AS10"), scenario_problems, "no scenario AS10"),
     ("a page test case with no scenario row", _without_row("AS18"), scenario_problems, "titled AS18"),
+    ("an export test case with no scenario row", _without_row("AS27"), scenario_problems, "titled AS27"),
+    ("an export case retitled", _replace("export_test", 'it("AS23: ', 'it("AS33: '), scenario_problems, "titled AS23"),
+    ("an export row naming the reads' test", _in_section("| `assessment-export.test.ts` | GOV.UK |\n| AS26", "| `assessment.test.ts` | GOV.UK |\n| AS26"), scenario_problems, "AS25 names no page test"),
+    ("the manifest's ruling left out", _in_section("**The manifest is the working set's**", "The manifest"), prose_problems, "the manifest"),
+    ("the handling sentence left out", _in_section("**the page never alters a handling it was sent**", "the page sends a handling"), prose_problems, "the handling as sent"),
     ("a row run on the other tree", _tree_of_row("AS3", "Default"), scenario_problems, "AS3 runs on"),
     ("a case retitled so the page test names no AS4", _replace("page_test", 'it("AS4: ', 'it("AS44: '), scenario_problems, "titled AS4"),
     (
@@ -586,6 +624,12 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         _model("Assumption", "    if_false_impact: str\n", "    if_false_impact: str = Field(default='', exclude=True)\n"),
         census_problems,
         "never on the wire",
+    ),
+    (
+        "a field added to the export's answer",
+        _model("ExportResult", "    ledger_entry_id: str\n", "    ledger_entry_id: str\n    artefact_url: str\n"),
+        census_problems,
+        "ExportResult.artefact_url is neither drawn",
     ),
     (
         "a gap status added to the model",
