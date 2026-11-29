@@ -52,18 +52,12 @@ function formOf(req: Request): { form: AuditForm; offset: number } | undefined {
     if (v === undefined) return undefined;
     values[name] = v;
   }
-  const record = values["record"] || "case_and_admin";
-  if (!RECORDS.has(record) || !/^\d{0,7}$/.test(values["offset"] as string)) return undefined;
-  const form: AuditForm = {
-    held_in: record as AuditForm["held_in"],
-    kind: values["kind"] as string,
-    who: values["person"] as string,
-    case: values["case"] as string,
-    dataset: values["dataset"] as string,
-    since: values["from"] as string,
-    until: values["to"] as string,
-  };
-  return { form, offset: values["offset"] === "" ? 0 : Number(values["offset"]) };
+  // Destructured, not read as `values["…"]`: the build's own check reads a quoted word after `from` as an import (`buildLayout.test.ts`).
+  const { record: recordGiven = "", kind = "", person = "", case: caseGiven = "", dataset = "", from: fromGiven = "", to: toGiven = "", offset = "" } = values;
+  const record = recordGiven || "case_and_admin";
+  if (!RECORDS.has(record) || !/^\d{0,7}$/.test(offset)) return undefined;
+  const form: AuditForm = { held_in: record as AuditForm["held_in"], kind, who: person, case: caseGiven, dataset, since: fromGiven, until: toGiven };
+  return { form, offset: offset === "" ? 0 : Number(offset) };
 }
 
 /** The address of a page of the same filters at `offset`: the form's own fields, non-empty, and the offset. */
