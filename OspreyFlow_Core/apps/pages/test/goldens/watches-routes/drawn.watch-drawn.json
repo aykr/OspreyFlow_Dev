@@ -52,6 +52,46 @@
       "path": "/v1/investigations/case-watching-drawn/monitors",
       "query": {},
       "status": 409
+    },
+    {
+      "body": {
+        "monitors": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching-drawn/monitors",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "patterns": [
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "definition": {
+              "edges": [],
+              "limit": 1000,
+              "nodes": [
+                {
+                  "entity_type": "Person",
+                  "node_id": null,
+                  "var": "subject",
+                  "where": {}
+                }
+              ]
+            },
+            "id": "sp-pat-drawn",
+            "name": "On a drawn board",
+            "owner_id": "analyst-watch-drawn",
+            "pattern_id": "pat-drawn",
+            "version": 1
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching-drawn/patterns",
+      "query": {},
+      "status": 200
     }
   ],
   "clearance": "OFFICIAL",

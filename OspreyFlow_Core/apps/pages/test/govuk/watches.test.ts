@@ -55,7 +55,7 @@ function appFor(conduit: { url: string }, token: string): Express {
     pages: PAGES,
     tree: "govuk",
     forward: { conduitUrl: conduit.url, bodyMaxBytes: 4096, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
-    log: () => undefined,
+    log: (m: string) => void (process.env["WATCH_DEBUG"] ? console.error(m) : undefined),
   });
 }
 

@@ -72,14 +72,15 @@ def goldens() -> list[Golden]:
     return [
         # The page, a saved pattern watched, the page, a watch's schedule set weekly, the page.
         Golden("watching", "watch-owner", [*page, watch(MIDNIGHT), *page, schedule(WATCHING, WEEKLY), *page]),
-        Golden("watching", "watch-other", [*page, schedule(WATCHING, WEEKLY), watch(PAYEES)]),
+        Golden("watching", "watch-other", [*page, schedule(WATCHING, WEEKLY), *page, watch(PAYEES)]),
         # Bodies the page never sends, refused by the route itself: a weekly schedule with no day, a daily one with a day.
         Golden("shapes", "watch-other", [schedule(OTHERS, {"every": "weekly", "hour": 9}), schedule(OTHERS, {"every": "daily", "hour": 9, "weekday": 2})]),
         Golden("refused", "watch-no-right", [*page]),
         Golden("refused", "watch-no-place", [*page]),
         Golden("refused", "watch-outsider", [*page, Ask(path=_path("/monitors", "no-such-case"))]),
         Golden("drawn", "watch-drawn", [Ask(path=_path("/monitors", DRAWN_CASE)), Ask(path=_path("/patterns", DRAWN_CASE)),
-                                        watch("pat-drawn", DRAWN_CASE)]),
+                                        watch("pat-drawn", DRAWN_CASE), Ask(path=_path("/monitors", DRAWN_CASE)),
+                                        Ask(path=_path("/patterns", DRAWN_CASE))]),
     ]  # fmt: skip
 
 

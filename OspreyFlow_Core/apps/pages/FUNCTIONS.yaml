@@ -368,6 +368,15 @@ functions:
     scenario: "RU1, RU2, RU3, RU4, RU5, RU6, RU7, RU8, RU9, RU10, RU11, RU12, RU13"
     route: ""
     status: "planned"
+  # Watches (slices RM3a, RM3b; ADR-146 decision 4): the reader's watched patterns and their schedules (RM3a) and hotlists (RM3b), at
+  # /watches, a row of its own since one row is one page in a tree. Its route stays empty until RM3b closes the function.
+  - id: alert-watches
+    name: "Alerts: watches, a saved pattern watched and hotlists"
+    where: "apps/workspace/src/watches/MonitorPanel.tsx, apps/workspace/src/watches/HotlistPanel.tsx; GOV.UK page apps/pages/server/watches.ts"
+    slice: "RM1"
+    scenario: "WH1, WH2, WH3, WH4, WH5, WH6, WH7, WH8, WH9, WH10, WH11"
+    route: ""
+    status: "planned"
   # The plan has not yet named a build for this row. C9 and C11 (spec/08) are proposed, not owner-ruled.
   # Only the People list has a scenario so far (slice AD3a: AP1 to AP11, a read-only GOV.UK page at /admin/people). The row's route stays
   # empty: the function is complete only when every section has its page, and the page is in `tree-govuk/routes.yaml` as the first of them.
