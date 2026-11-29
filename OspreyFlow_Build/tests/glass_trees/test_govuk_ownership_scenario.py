@@ -41,7 +41,8 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/{ownership.test.ts,ownershipConduit.ts,ownershipWorld.json}`,
 `apps/pages/test/govuk/{keyboard,scripts-off}/ownership.spec.ts`, `apps/pages/server/{ownership,pageList}.ts`,
 `apps/pages/server/views/ownershipWords.ts`, `apps/workspace/src/ownership/OwnershipPlace.tsx`,
-`packages/glass-shared/src/{index.ts,ownership/api.ts,ownership/words.ts}`, `packages/schemas/{compute,domain,rights}.py`,
+`packages/glass-shared/src/index.ts`, `packages/glass-shared/src/ownership/api.ts`,
+`packages/glass-shared/src/ownership/words.ts`, `packages/schemas/{compute,domain,rights}.py`,
 `services/api/search.py`, and the sources the scenario's rows cite. It imports the real app.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go
@@ -108,7 +109,7 @@ PAGE_LIST = PAGES / "server" / "pageList.ts"
 PLACE = CORE / "apps" / "workspace" / "src" / "ownership" / "OwnershipPlace.tsx"
 SHARED = CORE / "packages" / "glass-shared" / "src"
 SHARED_WORDS = SHARED / "ownership" / "words.ts"
-SHARED_API = SHARED / "ownership" / "api.ts"
+SHARED_API = SHARED_WORDS.with_name("api.ts")
 SHARED_INDEX = SHARED / "index.ts"
 COMPUTE = CORE / "packages" / "schemas" / "compute.py"
 DOMAIN = CORE / "packages" / "schemas" / "domain.py"
