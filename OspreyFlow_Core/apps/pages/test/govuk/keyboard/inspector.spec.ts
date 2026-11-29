@@ -39,7 +39,7 @@ async function live(page: Page, base: string): Promise<void> {
   await tabTo(page, canvasOf(page));
 }
 
-test("IK1: a part of the inspector folds and opens again by keyboard", async ({ page }) => {
+test("IK1 (IN16): a part of the inspector folds and opens again by keyboard", async ({ page }) => {
   await withLive(
     assets,
     async ({ base }) => {
@@ -62,7 +62,7 @@ test("IK1: a part of the inspector folds and opens again by keyboard", async ({ 
   );
 });
 
-test("IK2: a link's events, newest first, and the next page by keyboard", async ({ page }) => {
+test("IK2 (IN16): a link's events, newest first, and the next page by keyboard", async ({ page }) => {
   await withLive(
     assets,
     async ({ base, inspectorCalls }) => {
@@ -85,7 +85,7 @@ test("IK2: a link's events, newest first, and the next page by keyboard", async 
   );
 });
 
-test("IK3: who shares an item's contacts is asked by keyboard, by one link type, with the route's total", async ({ page }) => {
+test("IK3 (IN16): who shares an item's contacts is asked by keyboard, by one link type, with the route's total", async ({ page }) => {
   await withLive(
     assets,
     async ({ base, inspectorCalls }) => {
@@ -104,7 +104,7 @@ test("IK3: who shares an item's contacts is asked by keyboard, by one link type,
   );
 });
 
-test("IK4: every inspector and link events action the live page offers was proved by a case above", () => {
+test("IK4 (IN16): every inspector and link events action the live page offers was proved by a case above", () => {
   assertAllCovered("INSPECTOR_ACTIONS", OFFERED_INSPECTOR_ACTIONS);
   assertAllCovered("LINK_EVENTS_ACTIONS", OFFERED_LINK_EVENTS_ACTIONS);
 });
