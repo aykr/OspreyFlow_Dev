@@ -49,5 +49,58 @@
 {{ gated(dw.runNow, dv.why.run, "run", "action", "run") }}
 </form>
 {% endif %}
+{% if dv.schedule %}{% set s = dv.schedule %}{% set sf = s.form %}
+<h3 class="govuk-heading-m">{{ sw.heading }}</h3>
+{% if s.owned %}<p class="govuk-body">{{ sw.ownedExternally }}</p>
+{% else %}
+{% if s.paused %}<p class="govuk-body" role="status">{{ s.paused }}</p>
+{% endif %}
+{% if s.owner %}<p class="govuk-body">{{ s.owner }}</p>
+{% endif %}
+{% if s.preview %}<div class="govuk-inset-text" role="status" aria-label="Schedule preview"><p class="govuk-body">{{ sw.runs(s.preview.words) }}</p><p class="govuk-body">{{ sw.nextFive }}</p><ol class="govuk-list govuk-list--number">{% for r in s.preview.runs %}<li>{{ r }}</li>{% endfor %}</ol></div>
+{% endif %}
+<form method="post" action="{{ dv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="pipeline" value="{{ dv.pipelineId }}">
+<input type="hidden" name="drawn" value="{{ sf.kind }}">
+<fieldset class="govuk-fieldset"{% if s.why.schedule %} disabled aria-describedby="why-schedule"{% endif %}>
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ sw.legend }}</legend>
+<div class="govuk-form-group"><div class="govuk-radios">
+{% for k in s.kinds %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="schedule-kind-{{ k.id }}" name="kind" type="radio" value="{{ k.id }}"{% if k.id == sf.kind %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="schedule-kind-{{ k.id }}">{{ k.label }}</label></div>
+{% endfor %}</div></div>
+{% if sf.kind == "hourly" %}<div class="govuk-form-group"><label class="govuk-label" for="schedule-minute">{{ sw.minute }}</label><input class="govuk-input govuk-input--width-2" id="schedule-minute" name="minute" type="text" inputmode="numeric" value="{{ sf.minute }}"></div>
+{% endif %}
+{% if sf.kind == "weekly" %}<div class="govuk-form-group"><label class="govuk-label" for="schedule-day">{{ sw.day }}</label><select class="govuk-select" id="schedule-day" name="day">{% for d2 in s.days %}<option value="{{ d2.value }}"{% if d2.value == sf.day %} selected{% endif %}>{{ d2.label }}</option>{% endfor %}</select></div>
+{% endif %}
+{% if sf.kind == "daily" or sf.kind == "weekdays" or sf.kind == "weekly" %}<div class="govuk-form-group"><label class="govuk-label" for="schedule-time">{{ sw.time }}</label><div id="schedule-time-hint" class="govuk-hint">{{ sw.timeHint }}</div><input class="govuk-input govuk-input--width-5" id="schedule-time" name="time" type="text" value="{{ sf.time }}" aria-describedby="schedule-time-hint"></div>
+{% endif %}
+{% if sf.kind == "cron" %}<div class="govuk-form-group"><label class="govuk-label" for="schedule-cron">{{ sw.cron }}</label><input class="govuk-input govuk-input--width-20" id="schedule-cron" name="cron" type="text" spellcheck="false" value="{{ sf.cron }}"></div>
+{% endif %}
+{% if sf.kind != "none" %}<div class="govuk-form-group"><label class="govuk-label" for="schedule-zone">{{ sw.zone }}</label><select class="govuk-select" id="schedule-zone" name="zone">{% for z in s.zones %}<option value="{{ z }}"{% if z == sf.zone %} selected{% endif %}>{{ z }}</option>{% endfor %}</select></div>
+{% endif %}
+<div class="govuk-form-group"><label class="govuk-label" for="schedule-watch">{{ sw.watch }}</label><div id="schedule-watch-hint" class="govuk-hint">{{ s.watchHint }}</div><input class="govuk-input" id="schedule-watch" name="watch" type="text" value="{{ sf.watch }}"{% if s.watchDisabled %} disabled{% endif %} aria-describedby="schedule-watch-hint" spellcheck="false"></div>
+<p class="govuk-body">{{ sw.unscheduledOk }}</p>
+</fieldset>
+{% if s.why.schedule %}<p id="why-schedule" class="govuk-hint" data-why-not>{{ s.why.schedule }}</p>
+{% endif %}
+<div class="govuk-button-group">
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="schedule-continue"{% if s.why.schedule %} disabled aria-describedby="why-schedule"{% endif %}>{{ sw.continue }}</button>
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="schedule-preview"{% if s.why.schedule %} disabled aria-describedby="why-schedule"{% endif %}>{{ sw.preview }}</button>
+{% if s.why.schedule %}<button type="submit" class="govuk-button" name="action" value="schedule" disabled aria-describedby="why-schedule">{{ sw.update }}</button>
+{% else %}{{ gated(sw.update, s.why.update, "schedule-update", "action", "schedule") }}
+{% endif %}
+</div>
+</form>
+{% if s.pause %}<form method="post" action="{{ dv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="pipeline" value="{{ dv.pipelineId }}">
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="{{ s.pause }}"{% if s.why.update %} disabled aria-describedby="why-pause"{% endif %}>{{ sw.pause if s.pause == "pause" else sw.resume }}</button>
+{% if s.why.update %}<p id="why-pause" class="govuk-hint" data-why-not>{{ s.why.update }}</p>{% endif %}
+</form>
+{% endif %}
+{% endif %}
+{% endif %}
 {% endif %}
 {% endblock %}

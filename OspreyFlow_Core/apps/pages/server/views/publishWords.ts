@@ -12,6 +12,13 @@ export interface Draft {
   schedule_cron: string | null;
   schedule_watch: string | null;
   schedule_timezone: string | null;
+  /** The schedule's state, which the schedule form reads (slice IS5e2): the dataset whose folder is watched, whether it is paused and
+   * why, who set it, and who owns it externally. Each is null (or false) when the Conduit gave none of its kind. */
+  dataset_id: string | null;
+  schedule_paused: boolean;
+  schedule_paused_reason: string | null;
+  schedule_owner: string | null;
+  owned_externally_by: string | null;
 }
 
 export const DEPLOY_WORDS = {
@@ -101,6 +108,11 @@ export function readDraft(value: unknown): Draft | undefined {
     schedule_cron: text("schedule_cron"),
     schedule_watch: text("schedule_watch"),
     schedule_timezone: text("schedule_timezone"),
+    dataset_id: text("dataset_id"),
+    schedule_paused: d["schedule_paused"] === true,
+    schedule_paused_reason: text("schedule_paused_reason"),
+    schedule_owner: text("schedule_owner"),
+    owned_externally_by: text("owned_externally_by"),
   };
 }
 

@@ -78,11 +78,12 @@ describe("Publish on the GOV.UK tree (Scenario PB)", () => {
     expect(dp).toContain('<strong class="govuk-tag">Deployed</strong>');
     expect(textOf(dp)).toContain("Deploying commits a version; it does not run it or schedule it.");
     expect(textOf(dp)).toContain("Runs on the file Test checked. If that file has changed since, or the source is another file, Run says so and loads nothing: run Test again first.");
-    expect(buttonsOf(deployed.text)).toEqual(["Run now"]);
-    // Needing attention: React's words, and nothing to deploy or run here (Reopen is IS5e3's).
+    // Run now, and the schedule's Update (slice IS5e2: the schedule is on a deployed pipeline's page).
+    expect(buttonsOf(deployed.text)).toEqual(["Run now", "Update schedule"]);
+    // Needing attention: React's words, and nothing to deploy or run here (Reopen is IS5e3's); its schedule may still be set (IS5e2).
     const flagged = await w.get(page("r-flag"));
     expect(textOf(placeOf(flagged.text))).toContain("This pipeline needs attention: the ontology has changed since it was deployed");
-    expect(buttonsOf(flagged.text)).toEqual([]);
+    expect(buttonsOf(flagged.text)).toEqual(["Update schedule"]);
     // With no pipeline chosen: the dataset's pipelines as links, none of another dataset.
     const list = await w.get(LIST);
     const links = [...placeOf(list.text).matchAll(/<li><a class="govuk-link" href="([^"]*)">([^<]*)<\/a><\/li>/g)].map((m) => [m[1], m[2]]);
@@ -155,7 +156,7 @@ describe("Publish on the GOV.UK tree (Scenario PB)", () => {
     expect(summaryOf(refused.text)).toBe("This source is marked above your clearance, so you can't load it. A loader cleared for its marking must run it.");
     for (const word of ["SECRET", "OFFICIAL-SENSITIVE", "TOP SECRET"]) expect(refused.text).not.toContain(word);
     // The pipeline's page is still drawn under it.
-    expect(buttonsOf(refused.text)).toEqual(["Run now"]);
+    expect(buttonsOf(refused.text)).toEqual(["Run now", "Update schedule"]);
   });
 
   it("PB7: each other refusal is said in the screen's or the Conduit's words, never as a fault to try again", async () => {

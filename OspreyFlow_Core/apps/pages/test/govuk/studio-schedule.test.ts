@@ -30,7 +30,7 @@ interface Shared {
   cronOf(choice: ScheduleChoice): string | null;
   choiceOf(cron: string | null | undefined): ScheduleChoice;
 }
-const REACT_SCHEDULE = "../../../workspace/src/ingest/publish/scheduleChoice.ts";
+const REACT_SCHEDULE = new URL("../../../workspace/src/ingest/publish/scheduleChoice.ts", import.meta.url).href;
 let shared: Shared;
 beforeAll(async () => {
   shared = (await import(/* @vite-ignore */ REACT_SCHEDULE)) as Shared;
@@ -136,7 +136,8 @@ describe("A deployed pipeline's schedule on the GOV.UK tree (Scenario PB)", () =
     expect(said).toContain("Next five runs:");
     const runs = [...(/<ol class="govuk-list govuk-list--number">([\s\S]*?)<\/ol>/.exec(res.text)?.[1] ?? "").matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]);
     expect(runs).toHaveLength(5);
-    expect(runs[0]).toBe("Monday 30 November 2026 at 01:30 (America/New_York); Monday 30 November 2026 at 06:30 (UTC)");
+    // The zone's time and UTC's, each as en-GB's full date says it (with or without a comma after the day, by the ICU in use).
+    expect(runs[0]).toMatch(/^Monday,? 30 November 2026 at 01:30 \(America\/New_York\); Monday,? 30 November 2026 at 06:30 \(UTC\)$/);
     // The fields are kept as posted.
     expect(checked(placeOf(res.text))).toBe("weekly");
     expect(placeOf(res.text)).toMatch(/<option value="America\/New_York" selected>America\/New_York<\/option>/);

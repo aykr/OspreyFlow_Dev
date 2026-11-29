@@ -5,6 +5,7 @@
  *   GET  /studio/publish?case=<case>                    the dataset's pipelines, each a link
  *   GET  /studio/publish?case=<case>&pipeline=<id>      the pipeline: a draft's Deploy as vN and Deploy and run now, a deployed one's Run now
  *   POST /studio/publish                                 an action: `case`, `pipeline`, `action` (deploy, deploy-run or run)
+ *   POST /studio/publish  (action schedule-continue, schedule-preview, schedule, pause or resume)   a deployed pipeline's schedule
  *
  * In the Studio's frame with Pipelines as the open place; it names no place of its own (the Pipelines place is IS4a's, F1). Every read
  * and write is made as the person (`conduit.ts`) and the Conduit authorises each (rules 3 and 4). An action is always posted, never
@@ -14,6 +15,11 @@
  * when the run has finished, and the page waits for it (IS5e1's question 1, (a)). An outcome is said once in a banner held in the
  * session for the page's next view, never in the address. A refusal by the right, the case or the recipe is one sentence with nothing of
  * the pipeline; any other is the screen's words or the Conduit's, never "try again"; a failing Conduit says nothing was changed.
+ *
+ * A deployed pipeline (or one that needs attention) has its schedule on the same page (slice IS5e2): React's schedule editor as a form.
+ * Continue redraws it for the chosen radio and asks nothing (scripts off); Preview asks `POST /v1/ingest/schedule-preview` and saves
+ * nothing; Update schedule sends exactly `ScheduleUpdateInput`, the cron made by the page's copy of React's `cronOf`, then asks the
+ * preview for the banner's words; Pause and Resume are POSTs with no body. A pipeline owned externally draws no form.
  */
 import type { Request, Response } from "express";
 
@@ -25,6 +31,25 @@ import type { Frame } from "./studio.js";
 import { mapRows } from "./views/datasetMapWords.js";
 import { DEPLOY_WORDS, deployBody, isAboveClearance, outcomeOf, readDraft, refusalOf, statusLabel } from "./views/publishWords.js";
 import type { Draft } from "./views/publishWords.js";
+import {
+  DEFAULT_ZONE,
+  SCHEDULE_DAYS,
+  SCHEDULE_KINDS,
+  SCHEDULE_WORDS,
+  SCHEDULE_ZONES,
+  asKind,
+  changed,
+  choiceOf,
+  choiceOfForm,
+  cronOf,
+  formOf,
+  kindLabel,
+  readPreview,
+  runAt,
+  scheduleBody,
+  scheduleRefusalOf,
+} from "./views/scheduleWords.js";
+import type { ScheduleForm, ScheduleKind } from "./views/scheduleWords.js";
 import { refusalWords, whyNot } from "./views/studioWords.js";
 
 declare module "express-session" {
@@ -39,8 +64,31 @@ const MAX_ID_CHARS = 200;
 const DEPLOY_NEEDS = ["publish_pipelines"] as const;
 const RUN_NEEDS = ["run_pipelines"] as const;
 const BOTH_NEEDS = ["publish_pipelines", "run_pipelines"] as const;
+/** The schedule's routes need the right to schedule; Update, Pause and Resume also the Source approver's (React's `SCHEDULE_RIGHTS`). */
+const SCHEDULE_NEEDS = ["schedule_pipelines"] as const;
+const SCHEDULE_UPDATE_NEEDS = ["schedule_pipelines", "publish_pipelines"] as const;
 
-type Action = "deploy" | "deploy-run" | "run";
+type ScheduleAction = "schedule-continue" | "schedule-preview" | "schedule" | "pause" | "resume";
+type Action = "deploy" | "deploy-run" | "run" | ScheduleAction;
+
+/** The schedule form as the template draws it (slice IS5e2). */
+interface ScheduleView {
+  owned: boolean;
+  form: ScheduleForm;
+  kinds: typeof SCHEDULE_KINDS;
+  days: { value: string; label: string }[];
+  zones: string[];
+  preview: { words: string; runs: string[] } | null;
+  why: { schedule: string | null; update: string | null };
+  watchHint: string;
+  watchDisabled: boolean;
+  paused: string | null;
+  owner: string | null;
+  /** Pause or Resume, when a schedule or a watch is set; null when there is nothing to pause. */
+  pause: "pause" | "resume" | null;
+}
+
+type Preview = { words: string; next_runs: string[] };
 
 interface PageView {
   kind: "none" | "pipelines" | "refused" | "unreadable" | "pipeline";
@@ -51,6 +99,7 @@ interface PageView {
   draft: Draft | null;
   status: string;
   why: { deploy: string | null; deployRun: string | null; run: string | null };
+  schedule: ScheduleView | null;
   back: string;
   /** The form's address, said by the module so the words and template need not. */
   action: string;
@@ -84,13 +133,14 @@ function bare(frame: Frame, kind: PageView["kind"], problem: string | null = nul
     draft: null,
     status: "",
     why: { deploy: null, deployRun: null, run: null },
+    schedule: null,
     back: listHref(frame.caseId ?? ""),
     action: PATH,
   };
 }
 
 function render(req: Request, res: Response, frame: Frame, view: PageView, status = 200): void {
-  res.status(status).render("studio/publish", context(req, frame, { title: DEPLOY_WORDS.title, dv: view, dw: DEPLOY_WORDS }));
+  res.status(status).render("studio/publish", context(req, frame, { title: DEPLOY_WORDS.title, dv: view, dw: DEPLOY_WORDS, sw: SCHEDULE_WORDS }));
 }
 
 /** The dataset's pipelines, from the registry the frame read: the dataset map's filter (DM7), as CK1's chooser. */
@@ -122,13 +172,40 @@ function showPipelines(req: Request, res: Response, frame: Frame): void {
   });
 }
 
+/** The schedule form for a deployed pipeline: the draft's own schedule, or the form as posted, with a preview just asked. */
+function scheduleView(frame: Frame, d: Draft, form: ScheduleForm | undefined, preview: Preview | undefined): ScheduleView | null {
+  if (d.status !== "published" && d.status !== "flagged") return null;
+  const drawn = form ?? formOf(choiceOf(d.schedule_cron), d.schedule_timezone ?? DEFAULT_ZONE, d.schedule_watch ?? "");
+  return {
+    owned: d.owned_externally_by !== null,
+    form: drawn,
+    kinds: SCHEDULE_KINDS,
+    days: SCHEDULE_DAYS.map((label, i) => ({ value: String(i), label })),
+    zones: SCHEDULE_ZONES.includes(drawn.zone) ? SCHEDULE_ZONES : [drawn.zone, ...SCHEDULE_ZONES],
+    preview: preview === undefined ? null : { words: preview.words, runs: preview.next_runs.map((at) => runAt(at, drawn.zone)) },
+    why: { schedule: whyNot(frame.rights, SCHEDULE_NEEDS), update: whyNot(frame.rights, SCHEDULE_UPDATE_NEEDS) },
+    watchHint: d.dataset_id === null ? SCHEDULE_WORDS.noFolder : SCHEDULE_WORDS.watchHint(d.dataset_id),
+    watchDisabled: d.dataset_id === null,
+    paused: d.schedule_paused ? SCHEDULE_WORDS.paused(d.schedule_paused_reason) : null,
+    owner: d.schedule_owner === null ? null : SCHEDULE_WORDS.owner(d.schedule_owner),
+    pause: d.schedule_cron || d.schedule_watch ? (d.schedule_paused ? "resume" : "pause") : null,
+  };
+}
+
 /** Reads the draft once (or uses the read given) and draws it, with a problem above it or a banner just said. */
 async function showPipeline(
   req: Request,
   res: Response,
   frame: Frame,
   pipeline: string | null,
-  over: { problem?: string | null; banner?: string[] | null; status?: number; read?: Reply | undefined } = {},
+  over: {
+    problem?: string | null;
+    banner?: string[] | null;
+    status?: number;
+    read?: Reply | undefined;
+    form?: ScheduleForm;
+    preview?: Preview;
+  } = {},
 ): Promise<void> {
   if (frame.caseId === null || frame.conduit === undefined) {
     render(req, res, frame, bare(frame, "none"));
@@ -163,6 +240,7 @@ async function showPipeline(
       draft: d,
       status: statusLabel(d.status),
       why: { deploy: whyNot(frame.rights, DEPLOY_NEEDS), deployRun: whyNot(frame.rights, BOTH_NEEDS), run: whyNot(frame.rights, RUN_NEEDS) },
+      schedule: scheduleView(frame, d, over.form, over.preview),
     },
     over.status ?? 200,
   );
@@ -193,7 +271,32 @@ function fieldsOf(req: Request): Record<string, string> {
   return fields;
 }
 
-const asAction = (value: string | undefined): Action | null => (value === "deploy" || value === "deploy-run" || value === "run" ? value : null);
+const SCHEDULE_ACTIONS: readonly string[] = ["schedule-continue", "schedule-preview", "schedule", "pause", "resume"];
+const isScheduleAction = (action: Action): action is ScheduleAction => SCHEDULE_ACTIONS.includes(action);
+const asAction = (value: string | undefined): Action | null =>
+  value === "deploy" || value === "deploy-run" || value === "run" || (value !== undefined && SCHEDULE_ACTIONS.includes(value)) ? (value as Action) : null;
+
+/**
+ * The schedule form as posted, and whether its radio changed since it was drawn. A changed radio is redrawn as React's `changed`
+ * makes it, from the fields drawn before (the hidden `drawn` says which), so its fields are there to fill.
+ */
+function postedForm(fields: Record<string, string>): { form: ScheduleForm; moved: boolean } {
+  const kind = asKind(fields["kind"]) ?? "none";
+  const drawn = asKind(fields["drawn"]) ?? kind;
+  const zone = fields["zone"] !== undefined && fields["zone"] !== "" ? fields["zone"] : DEFAULT_ZONE;
+  const watch = fields["watch"] ?? "";
+  const as = (k: ScheduleKind): ScheduleForm => ({
+    kind: k,
+    minute: fields["minute"] ?? "",
+    time: fields["time"] ?? "",
+    day: fields["day"] ?? "",
+    cron: fields["cron"] ?? "",
+    zone,
+    watch,
+  });
+  if (kind === drawn) return { form: as(kind), moved: false };
+  return { form: formOf(changed(kind, choiceOfForm(as(drawn))), zone, watch), moved: true };
+}
 
 /**
  * What a refused write says: one sentence for the right, the case or the recipe; else the screen's or the Conduit's words. A run the
@@ -230,6 +333,11 @@ async function deployPost(req: Request, res: Response): Promise<void> {
     res.redirect(303, pipelineHref(caseId, pipeline));
   };
   const run = (): Promise<Reply | undefined> => ask(frame.conduit as Conduit, { method: "POST", path: `${base}/run`, json: { source_location: null } });
+
+  if (isScheduleAction(action)) {
+    await schedulePost(req, res, frame, frame.conduit, base, pipeline, action, fields, done);
+    return;
+  }
 
   if (action === "run") {
     const reply = await run();
@@ -281,6 +389,101 @@ async function deployPost(req: Request, res: Response): Promise<void> {
   const said = refusedWrite(ran, DEPLOY_WORDS.runWhat, DEPLOY_WORDS.runFailed, true);
   // The deploy stands: its banner says so, and the run's refusal (or that it could not be confirmed) is the problem beside it.
   await showPipeline(req, res, frame, pipeline, { problem: said.words, banner: [DEPLOY_WORDS.deployed(version)], status: said.status });
+}
+
+/** A refused schedule write or preview: one sentence for the right, the case or the recipe; else the screen's or the Conduit's words. */
+function refusedSchedule(reply: Reply | undefined, failed: string): { gate: boolean; words: string; status: number } {
+  if (reply !== undefined && reply.status >= 400 && reply.status < 500 && refusedStatus(reply) === null) {
+    const words = scheduleRefusalOf(reply.json) ?? refusalOf(reply.json) ?? refusalWords(reply.status, reply.json, failed);
+    return { gate: false, words, status: reply.status };
+  }
+  return refusedWrite(reply, SCHEDULE_WORDS.scheduleWhat, failed);
+}
+
+/** A deployed pipeline's schedule: Continue, Preview, Update, Pause and Resume (slice IS5e2). Each is posted whatever the page guesses. */
+async function schedulePost(
+  req: Request,
+  res: Response,
+  frame: Frame,
+  conduit: Conduit,
+  base: string,
+  pipeline: string,
+  action: ScheduleAction,
+  fields: Record<string, string>,
+  done: (lines: string[]) => void,
+): Promise<void> {
+  const refuse = async (reply: Reply | undefined, failed: string, form?: ScheduleForm, read?: Reply): Promise<void> => {
+    const said = refusedSchedule(reply, failed);
+    if (said.gate) {
+      render(req, res, frame, bare(frame, "refused", said.words), said.status);
+      return;
+    }
+    await showPipeline(req, res, frame, pipeline, { problem: said.words, status: said.status, ...(form ? { form } : {}), ...(read ? { read } : {}) });
+  };
+
+  if (action === "pause" || action === "resume") {
+    // No body: the routes take none.
+    const reply = await ask(conduit, { method: "POST", path: `${base}/schedule/${action}` });
+    if (reply?.status === 200) {
+      done([action === "pause" ? SCHEDULE_WORDS.pausedSaid : SCHEDULE_WORDS.resumedSaid]);
+      return;
+    }
+    await refuse(reply, SCHEDULE_WORDS.scheduleFailed);
+    return;
+  }
+
+  const { form, moved } = postedForm(fields);
+  if (action === "schedule-continue") {
+    await showPipeline(req, res, frame, pipeline, { form });
+    return;
+  }
+  // A radio changed without Continue: its fields were never drawn, so they are drawn now, and nothing is asked.
+  if (moved && form.kind !== "none") {
+    await showPipeline(req, res, frame, pipeline, { form, problem: SCHEDULE_WORDS.details(kindLabel(form.kind)), status: 400 });
+    return;
+  }
+  const cron = cronOf(choiceOfForm(form));
+  if (form.kind !== "none" && cron === null) {
+    await showPipeline(req, res, frame, pipeline, { form, problem: SCHEDULE_WORDS.noTime, status: 400 });
+    return;
+  }
+  const previewOf = (expression: string, zone: string): Promise<Reply | undefined> =>
+    ask(conduit, { method: "POST", path: v1("ingest", "schedule-preview"), json: { cron: expression, timezone: zone } });
+
+  if (action === "schedule-preview") {
+    // The pipeline is read first, as the person: nothing is previewed for one they may not read.
+    const read = await ask(conduit, { path: base });
+    if (read?.status !== 200 || cron === null) {
+      await showPipeline(req, res, frame, pipeline, { form, read });
+      return;
+    }
+    const answered = await previewOf(cron, form.zone);
+    const preview = answered?.status === 200 ? readPreview(answered.json) : undefined;
+    if (preview !== undefined) {
+      await showPipeline(req, res, frame, pipeline, { form, read, preview });
+      return;
+    }
+    await refuse(answered?.status === 200 ? undefined : answered, SCHEDULE_WORDS.previewFailed, form, read);
+    return;
+  }
+
+  const body = scheduleBody(form);
+  const saved = await ask(conduit, { method: "PATCH", path: `${base}/schedule`, json: body });
+  if (saved?.status !== 200) {
+    await refuse(saved, SCHEDULE_WORDS.scheduleFailed, form);
+    return;
+  }
+  const lines: string[] = [SCHEDULE_WORDS.updated];
+  if (body.schedule_cron !== null) {
+    // The banner says the schedule in the preview's words, the executor's own; when they cannot be read, only that it was updated.
+    const words = await previewOf(body.schedule_cron, body.schedule_timezone ?? DEFAULT_ZONE);
+    const preview = words?.status === 200 ? readPreview(words.json) : undefined;
+    if (preview !== undefined) lines.push(SCHEDULE_WORDS.runs(preview.words));
+  }
+  const d = readDraft(saved.json);
+  if (body.schedule_watch !== null) lines.push(SCHEDULE_WORDS.watching(body.schedule_watch, d?.dataset_id ?? ""));
+  if (body.schedule_cron === null && body.schedule_watch === null) lines.push(SCHEDULE_WORDS.notScheduled);
+  done(lines);
 }
 
 export const publishPage: PageModule = {
