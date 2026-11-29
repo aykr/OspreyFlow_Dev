@@ -31,7 +31,9 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
       await openStudio(page, base);
       await expect(page.getByRole("button", { name: "Switch dataset" })).toBeVisible();
       await page.getByLabel("Dataset", { exact: true }).focus();
-      await page.keyboard.press("ArrowDown");
+      // The other dataset by type-ahead ("S": Second dataset), which picks on a closed select on every platform. ArrowDown
+      // does not: on macOS it opens the list and the value stays.
+      await page.keyboard.type("S");
       await page.waitForURL(`${base}/studio?case=${OTHER_CASE}`);
       await expect(page.getByText("Working through the case “Other work”")).toBeVisible();
     });
