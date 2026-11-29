@@ -715,6 +715,7 @@ describe("the canvas's keys on Help", () => {
   it("HP13: no count and no history in the section", async () => {
     const { html } = await keysHelpPage();
     const section = keysOf(html) ?? "";
+    expect(section).toContain(CANVAS_KEYS_HEADING);
     expect(section).not.toMatch(/\d+ (nodes?|entities|steps?)|history|restore/i);
   });
 
