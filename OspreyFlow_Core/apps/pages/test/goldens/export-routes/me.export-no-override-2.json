@@ -1,0 +1,22 @@
+{
+  "answers": [
+    {
+      "body": {
+        "rights": [
+          "export",
+          "read_reports"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "level": "editor",
+  "reader": "export-no-override-2",
+  "route": "export-routes",
+  "world": "me",
+  "written_by": "python -m scripts.page_goldens --write export-routes"
+}
