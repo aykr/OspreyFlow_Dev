@@ -84,7 +84,7 @@ export function rankingOf(values: Readonly<Record<string, number>>, holds: (id: 
     .map((row, i) => ({ id: row.id, value: row.value, place: i + 1 }));
 }
 
-export interface RankingPage {
+export interface RankedPage {
   rows: Ranked[];
   page: number;
   pages: number;
@@ -94,14 +94,14 @@ export interface RankingPage {
 }
 
 /** One page of 20 of the ranking (the last page when asked past it). */
-export function pageOfRanking(ranked: readonly Ranked[], page: number): RankingPage {
+export function pageOfRanking(ranked: readonly Ranked[], page: number): RankedPage {
   const pages = Math.max(1, Math.ceil(ranked.length / RANK_PAGE));
   const at = Math.min(Math.max(1, page), pages);
   const rows = ranked.slice((at - 1) * RANK_PAGE, at * RANK_PAGE);
   return { rows, page: at, pages, first: rows.length === 0 ? 0 : (at - 1) * RANK_PAGE + 1, last: (at - 1) * RANK_PAGE + rows.length, total: ranked.length };
 }
 
-export function rankCaption(page: RankingPage): string {
+export function rankCaption(page: RankedPage): string {
   return page.total === 0 ? RANK_WORDS.nothing : RANK_WORDS.caption(page.first, page.last, page.total);
 }
 

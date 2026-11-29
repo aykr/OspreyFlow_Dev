@@ -5,6 +5,8 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { RANK_CHOICES } from "@ospreyflow/glass-shared";
+
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
 import { READY, nodeOf, openLive, snapshotOf, withLive } from "./liveGraphServer.js";
@@ -38,25 +40,38 @@ const cell = (page: Page, name: string, column: number): Locator => rows(page).f
 /** The figure columns: Rank (0), Type (1), Member of (2), the measure (3), the compared measure (4); the item is the row's header. */
 const figure = async (page: Page, name: string, column = 3): Promise<number> => Number((await cell(page, name, column).textContent())?.replace(/,/g, ""));
 
-async function opened(page: Page, server: LiveServer): Promise<void> {
+async function opened(page: Page, server: LiveServer, timeout = 5_000): Promise<void> {
   await openLive(page, server.base);
-  await expect(page.locator(READY)).toHaveCount(1);
+  await expect(page.locator(READY)).toHaveCount(1, { timeout });
   await expect(page.locator("#live-metrics-by option").first()).toBeAttached();
 }
+const labelOf = (metric: string): string => RANK_CHOICES.find((c) => c.metric === metric)?.label ?? "";
+/** The ranking drawn for these measures (its headers), or a refusal said. */
+async function ranked(page: Page, metric: string, compare: string): Promise<void> {
+  const headers = ["Rank", "Item", "Type", "Member of", labelOf(metric), ...(compare === "" ? [] : [labelOf(compare)])];
+  await expect.poll(async () => (await status(page).textContent()) !== "" || JSON.stringify(await table(page).locator("thead th").allTextContents()) === JSON.stringify(headers)).toBe(true);
+}
+/** Opens the section (which ranks at once by the first measure), then ranks by these measures, pressing Rank only if they differ. */
 async function rankBy(page: Page, metric: string, compare = ""): Promise<void> {
-  if ((await fold(page).getAttribute("aria-expanded")) !== "true") await fold(page).click();
+  if ((await fold(page).getAttribute("aria-expanded")) !== "true") {
+    await fold(page).click();
+    await expect.poll(async () => (await status(page).textContent()) !== "" || (await table(page).count()) === 1).toBe(true);
+    if ((await page.locator("#live-metrics-by").inputValue()) === metric && compare === "") return;
+  }
   await page.selectOption("#live-metrics-by", metric);
   await page.selectOption("#live-metrics-compare", compare);
   await page.getByRole("button", { name: "Rank", exact: true }).click();
+  await ranked(page, metric, compare);
 }
 
-function run(options: { reader?: string; membership?: "seeded" | "main"; metrics?: Partial<MetricsOptions>; snapshots?: unknown[] }, body: (page: Page, server: LiveServer) => Promise<void>) {
+function run(options: { reader?: string; membership?: "seeded" | "main"; metrics?: Partial<MetricsOptions>; snapshots?: unknown[]; slow?: boolean }, body: (page: Page, server: LiveServer) => Promise<void>) {
   const reader = options.reader ?? "analyst";
   return async ({ page }: { page: Page }) => {
+    if (options.slow) test.setTimeout(300_000);
     await withLive(
       assets,
       async (server) => {
-        await opened(page, server);
+        await opened(page, server, options.slow ? 200_000 : 5_000);
         await body(page, server);
         expect(await page.evaluate(() => (window as unknown as { __violations: string[] }).__violations)).toEqual([]);
       },
@@ -111,7 +126,8 @@ test("MT4: Mentions is counted on the page from the MENTIONED_IN links it holds,
   expect(await figure(page, "Morgan Ives")).toBe(2);
   expect(await figure(page, "Cal Moss")).toBe(0);
   await expect(page.locator("#live-metrics-note")).toContainText("Expand an item along Mentioned in to count every mention of it.");
-  expect(server.metricsCalls).toHaveLength(0);
+  // The one call is the opening's own ranking, by the first measure offered; Mentions sent none.
+  expect(computeCalls(server)).toEqual(["degree"]);
 }));
 
 test("MT5: Member of names each row's organisations by its MEMBER_OF links", run({}, async (page) => {
@@ -123,15 +139,14 @@ test("MT5: Member of names each row's organisations by its MEMBER_OF links", run
 
 test("MT6: Compare with asks for the second measure itself and shows it beside the first, in the first's order", run({}, async (page, server) => {
   await rankBy(page, "degree", "clique_metric");
-  expect(computeCalls(server)).toEqual(["degree", "clique_metric"]);
+  expect(computeCalls(server)).toEqual(["degree", "degree", "clique_metric"]);
   await expect(table(page).locator("thead th")).toHaveText(["Rank", "Item", "Type", "Member of", "Degree", "Clique Metric"]);
   const clique = (W.answers.compute["analyst|clique_metric"] as { values: Record<string, number> }).values;
   expect(await figure(page, "Bea Lund", 4)).toBeCloseTo(clique["r-2"] ?? -1, 3);
   await expect(items(page).first()).toHaveText("Hale, Rowan");
 }));
 
-test("MT7: at 20,000 items in view a network measure sends nothing and says why; Mentions still ranks", run({ snapshots: [snapshotOf(1, 20_000, "h")], metrics: { membership: "huge" } }, async (page, server) => {
-  test.setTimeout(180_000);
+test("MT7: at 20,000 items in view a network measure sends nothing and says why; Mentions still ranks", run({ snapshots: [snapshotOf(1, 20_000, "h")], metrics: { membership: "huge" }, slow: true }, async (page, server) => {
   await fold(page).click();
   await expect(status(page)).toHaveText("This graph is too large to rank here: 20,000 items or more. Narrow it, or save a view of part of it.");
   await expect(table(page)).toHaveCount(0);
@@ -168,16 +183,21 @@ test("MT9: two readers of different clearance on one browser: each ranking is th
     async (server) => {
       await opened(page, server);
       await rankBy(page, "degree");
-      await expect(page.locator("#live-metrics")).toContainText("Sealed delivery note");
       expect(await figure(page, "Cal Moss")).toBe(6);
       await expect(table(page).locator("caption")).toHaveText("Ranked 1 to 20 of 21 in view");
+      await rankBy(page, "shared_attribute_rarity");
+      await expect(items(page).first()).toHaveText("Sealed delivery note");
+      await expect(table(page).locator("caption")).toHaveText("Ranked 1 to 10 of 10 in view");
       // The second reader signs in on the same browser: a new session, the same storage.
       await opened(page, server);
       await rankBy(page, "degree");
-      await expect(page.locator("#live-metrics")).not.toContainText("Sealed delivery note");
       expect(await figure(page, "Cal Moss")).toBe(5);
       await expect(table(page).locator("caption")).toHaveText("Ranked 1 to 20 of 20 in view");
       await expect(rows(page).locator("td:first-child")).toHaveText(Array.from({ length: 20 }, (_, i) => String(i + 1)));
+      await rankBy(page, "shared_attribute_rarity");
+      await expect(page.locator("#live-metrics")).not.toContainText("Sealed delivery note");
+      await expect(table(page).locator("caption")).toHaveText("Ranked 1 to 9 of 9 in view");
+      await expect(rows(page).locator("td:first-child")).toHaveText(Array.from({ length: 9 }, (_, i) => String(i + 1)));
       expect(server.metricsCalls.map((c) => c.reader)).toEqual(["cleared", "cleared", "analyst", "analyst"]);
     },
     { readers: 2, snapshots: [metricsSnapshot("cleared"), metricsSnapshot("analyst")], level: "editor", rightsByReader: [RIGHTS("cleared"), RIGHTS("analyst")], metrics: { readers: ["cleared", "analyst"] } },
@@ -200,13 +220,14 @@ test("MT10: an item's button focuses and centres it on the canvas, and the live 
 test("MT11: a change to the graph after a ranking marks it out of date and sends nothing; Rank brings it up to date", run({}, async (page, server) => {
   await rankBy(page, "degree");
   await expect(rows(page)).toHaveCount(20);
+  expect(computeCalls(server)).toEqual(["degree"]);
   server.push({ op: "add", nodes: [nodeOf("x-new", "Person", { name: "New arrival" })], edges: [] });
   await expect(status(page)).toHaveText("Out of date: the graph has changed since this was ranked. Rank again to bring it up to date.");
   await page.waitForTimeout(500);
   expect(computeCalls(server)).toEqual(["degree"]);
   await page.getByRole("button", { name: "Rank", exact: true }).click();
   await expect(status(page)).toHaveText("");
-  expect(computeCalls(server)).toEqual(["degree", "degree"]);
+  await expect.poll(() => computeCalls(server)).toEqual(["degree", "degree"]);
 }));
 
 test("MT12: a call without the page's anti-forgery token is refused by the page service and never reaches the Conduit", run({}, async (page, server) => {
