@@ -26,6 +26,13 @@ export const ASK_PATH = `/cases/ask?case=${WORLD.case_id}`;
 // The world's one pending proposal carries its two review buttons (slice GA1c), before the question's form.
 export const ASK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Accept as inferred Person · MERCER, Dana · 82%", "button: Reject Person · MERCER, Dana · 82%", "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home"];
 
+/** Slice GA1d: the senior's own private saved view, its page, and its stops: its one pending proposal's two review buttons, then the
+ * question's form, then the ways back. */
+export const VIEW_NAME = "Berth four watch";
+export const VIEW_PATH = `/cases/ask?case=${WORLD.case_id}&view=v-berths`;
+export const VIEW_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Accept as inferred Person · HOLT, Robin · 64%", "button: Reject Person · HOLT, Robin · 64%", "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home"];
+export const ASK_ABOUT = `Ask about this view ${VIEW_NAME}`;
+
 /** A question asked in the specs (synthetic), and what the fixture's will-read says of it (slice GA1b). */
 export const ASKED = "Who rented the unit in March?";
 export const WILL_READ = "Will read: 2 matches found in the case: 1 document whole and 1 other record";
@@ -35,8 +42,10 @@ export const WILL_READ = "Will read: 2 matches found in the case: 1 document who
 async function oneConduit(conversation: string, rest: string): Promise<{ url: string; stop(): Promise<void> }> {
   const server = createServer((req, res) => {
     const url = req.url ?? "/";
-    // The conversation, asking, will-read and a proposal's review (slice GA1c) are the ask fixture's, and so are the rights.
-    const target = /\/questions(\/will-read|\/candidates\/[^/?]+\/(accept|reject))?(\?|$)|^\/v1\/me\/rights(\?|$)/.test(url) ? conversation : rest;
+    // The conversation, asking, will-read and a proposal's review (slice GA1c) are the ask fixture's, and so are the rights; and so is
+    // the list of the case's saved views (slice GA1d), so that the case's page lists the views whose conversations the ask fixture holds.
+    const views = req.method === "GET" && /^\/v1\/investigations\/[^/?]+\/views(\?|$)/.test(url);
+    const target = views || /\/questions(\/will-read|\/candidates\/[^/?]+\/(accept|reject))?(\?|$)|^\/v1\/me\/rights(\?|$)/.test(url) ? conversation : rest;
     const headers: Record<string, string> = {};
     for (const name of ["authorization", "content-type"]) {
       const value = req.headers[name];
@@ -64,7 +73,8 @@ export async function withAsk(assets: Assets, run: (base: string) => Promise<voi
   const token = bearer();
   const conversation = await askConduit({ readers: [{ token, key: "senior" }] });
   const cases = await casesConduit({
-    readers: [{ token, unit: WORLD.unit, rights: ["investigate"], levels: { [WORLD.case_id]: "editor" } }],
+    // The senior's own account, so that the case's page offers share and delete on their own saved views (slice GA1d).
+    readers: [{ token, unit: WORLD.unit, rights: ["investigate"], levels: { [WORLD.case_id]: "editor" }, account: WORLD.readers["senior"]?.id ?? "" }],
     cases: [
       { id: WORLD.case_id, name: "Harbour watch", created_at: "2026-08-01T09:00:00Z", created_by: "acct-senior", owning_unit: WORLD.unit, domains: [], datasets: [], brief: { priority: "", requirements: [] } },
     ],

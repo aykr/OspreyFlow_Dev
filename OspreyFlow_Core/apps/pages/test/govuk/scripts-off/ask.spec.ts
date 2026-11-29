@@ -3,7 +3,7 @@
 // no script. `../keyboard/ask.spec.ts` is the same walk with scripts on.
 import { expect, test } from "@playwright/test";
 
-import { ASKED, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, WILL_READ, openAsk, withAsk } from "../askServer.js";
+import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, VIEW_NAME, VIEW_PATH, VIEW_TAB_ORDER, WILL_READ, openAsk, withAsk } from "../askServer.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 
@@ -65,6 +65,39 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
       await page.getByRole("button", { name: "Reject Person · MERCER, Dana · 82%" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-2`);
+      await expect(page.getByRole("status")).toHaveText("Rejected: nothing was added to the case.");
+      await expect(page.getByRole("button", { name: /^Reject/ })).toHaveCount(0);
+    });
+  });
+
+  // Slice GA1d (scenario AC54 and AC56; invariant I4): GR1d's new link and a saved view's forms do their job with no script.
+  test("AO5: with no script, Ask about this view opens the view's page, whole, and Ask returns to it with the answer", async ({ page }) => {
+    await withAsk(assets, async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}${CASE_PATH}`);
+      await page.getByRole("link", { name: ASK_ABOUT }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${VIEW_PATH}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(VIEW_NAME);
+      await expect(page.getByText(`Asked in the view “${VIEW_NAME}”: the model reads only this view's documents.`)).toBeVisible();
+      await expect(page.getByText("This view is private to you until you share it.")).toBeVisible();
+      expect(await tabOrder(page)).toEqual(VIEW_TAB_ORDER);
+      await page.getByRole("textbox", { name: "Your question" }).focus();
+      await page.keyboard.type(ASKED);
+      await page.getByRole("button", { name: "Ask", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${VIEW_PATH}`);
+      await expect(page.getByRole("heading", { level: 2, name: ASKED })).toBeVisible();
+    });
+  });
+
+  test("AO6: with no script, Reject on a saved view's proposal returns to the view's answer, which says rejected", async ({ page }) => {
+    await withAsk(assets, async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}${VIEW_PATH}`);
+      await page.getByRole("button", { name: "Reject Person · HOLT, Robin · 64%" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${VIEW_PATH}#answer-1`);
       await expect(page.getByRole("status")).toHaveText("Rejected: nothing was added to the case.");
       await expect(page.getByRole("button", { name: /^Reject/ })).toHaveCount(0);
     });
