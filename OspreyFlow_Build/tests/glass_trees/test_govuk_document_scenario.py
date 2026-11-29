@@ -317,8 +317,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
         found.append(f"the {ROW} row's name or where has moved: only its scenario is this slice's to fill")
     routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # Slice AE3's chart made the assessment-export row whole: it carries /cases/assessment.
+    if routed != ["/cases/assessment", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /help, /reports and /cases/assessment")
     return found
 
 

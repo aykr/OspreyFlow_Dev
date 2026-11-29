@@ -269,8 +269,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append("the help row's route is not /help")
     routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
     # slice GR3a's page (`reports-figures`, `/reports`) is the other row with a route; slice RM1a's `/alert-queue` is in the list and no row carries it
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # Slice AE3's chart made the assessment-export row whole: it carries /cases/assessment.
+    if routed != ["/cases/assessment", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /help, /reports and /cases/assessment")
     return found
 
 

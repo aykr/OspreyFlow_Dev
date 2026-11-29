@@ -276,8 +276,9 @@ def route_problems(data: dict[str, Any]) -> list[str]:
     routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
     # The rows whose function is complete carry their route (Help's and the alert monitoring figures'); a page whose function is
     # not complete is in the list, and its row's route stays empty (each page's own scenario test holds its row).
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # Slice AE3's chart made the assessment-export row whole: it carries /cases/assessment.
+    if routed != ["/cases/assessment", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /help, /reports and /cases/assessment")
     return found
 
 

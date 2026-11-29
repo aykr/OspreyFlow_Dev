@@ -94,10 +94,11 @@ test.describe("exporting the chart from the live graph", () => {
     );
   });
 
-  for (const [who, options] of [
-    ["a reader without export", { level: "editor" as const, rights: ["investigate"] }],
-    ["a Viewer holding export", { level: "viewer" as const, rights: ["investigate", "export"] }],
-  ] as const) {
+  const refusedReaders: [string, { level: "editor" | "viewer"; rights: string[] }][] = [
+    ["a reader without export", { level: "editor", rights: ["investigate"] }],
+    ["a Viewer holding export", { level: "viewer", rights: ["investigate", "export"] }],
+  ];
+  for (const [who, options] of refusedReaders) {
     test(`AS35 (in the browser): ${who} is offered no Export the chart`, async ({ page }) => {
       await withLive(
         assets,
