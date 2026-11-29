@@ -158,6 +158,6 @@ merged into main.
   `tabindex="-1"` in the real `model.njk`: GM2 and GMO2 failed (focus never reached it); restored, 7 passed.
 - Also looked at, no change needed: MS12 holds the four refusals to one page byte for byte but for the nonce; MS11 shows
   another person's forged save and discard refused by the Conduit; MS15 holds "Pipeline", never "recipe"; GS2's DM10 now
-  checks the real link to \`/studio/model\`, and its test-only Model page stays as a second case (the link follows whichever
+  checks the real link to `/studio/model`, and its test-only Model page stays as a second case (the link follows whichever
   page is Model; its title still says "in place of GS1's", stale wording only); no folder walk, no fixed port; MS rows edited in place.
 - **Still open:** nothing new. X6 (make-live, versions, revert) stays out of scope, as the report says.
