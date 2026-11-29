@@ -95,7 +95,8 @@ export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIV
 /** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
 export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"] as const;
 
-/** Every other canvas action, with the slice that will offer it on a page (as their briefs name them); `later` where no brief does yet. */
+/** Every other canvas action, with the slice that will offer it on a page (as their briefs name them); `unowned` where no brief does yet,
+ * which the backlog takes (I7a's table, `test/govuk/keyboard/pageRegistries.ts`, reads this list as it is). */
 export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "menu-item-manual-link": "GG2g2",
   "menu-item-manual-split": "GG2g2",
@@ -113,8 +114,8 @@ export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "icons-menu-by-keyboard": "GG3d1",
   "icon-picture-from-file": "GG3d1",
   "match-strictness-by-keyboard": "GG4i3",
-  "hide-and-show-the-toolbar-by-keyboard": "later",
-  "t-on-the-canvas-hides-and-shows-the-toolbar": "later",
+  "hide-and-show-the-toolbar-by-keyboard": "unowned",
+  "t-on-the-canvas-hides-and-shows-the-toolbar": "unowned",
 };
 
 interface ItemLike {

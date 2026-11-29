@@ -10,6 +10,8 @@
 // It started empty: on the day it was built, no GOV.UK keyboard spec on main named a registry id. Its first rows come with the graph
 // spine (GG2b's `CANVAS_ACTIONS`, GG2e2's `MATRIX_ACTIONS`) and GG4e2's `BOARD_ACTIONS`.
 
+import { NOT_OFFERED_LIVE_ACTIONS } from "../../../modules/graph/liveActions.js";
+
 export interface NotYetOffered {
   readonly registry: string;
   readonly id: string;
@@ -17,7 +19,12 @@ export interface NotYetOffered {
 }
 
 export const PAGE_REGISTRIES: readonly string[] = [
+  "CANVAS_ACTIONS",
+  "MATRIX_ACTIONS",
 ];
 
 export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
+  // The live page's own list, read as it is, never copied (I7a question 3 (a)): no GOV.UK page offers any of these (GG2h2).
+  ...Object.entries(NOT_OFFERED_LIVE_ACTIONS).map(([id, by]) => ({ registry: "CANVAS_ACTIONS", id, by })),
+  { registry: "MATRIX_ACTIONS", id: "expand-from-a-row-by-keyboard", by: "GG2f1" },
 ];
