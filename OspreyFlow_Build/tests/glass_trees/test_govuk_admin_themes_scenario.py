@@ -285,7 +285,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the keyboard cases retitled", _retitle_keyboard, scenario_problems, "no keyboard case titled TH39"),
     ("a row on the other tree", _replace("spec_08", "| `admin-themes.test.ts` | GOV.UK |\n| TH28", "| `admin-themes.test.ts` | Default |\n| TH28"), scenario_problems, "runs on"),
     ("who may see it unsaid", _replace("spec_08", "**Who may see it.**", "**Who.**"), prose_problems, "who may see it"),
-    ("words a source does not hold", _replace("spec_08", '"Remove the logo? The header shows the names only."', '"Remove the logo now."'), citation_problems, "does not hold"),
+    ("words a source does not hold", _replace("spec_08", '`apps/pages/server/views/adminThemesWords.ts` "Remove the logo? The header shows the names only."', '`apps/pages/server/views/adminThemesWords.ts` "Remove the logo now."'), citation_problems, "does not hold"),
     ("the admin row without TH", _without_th, function_problems, "after DP's"),
     ("the admin row routed", _admin(route="/admin"), function_problems, "stays empty"),
     ("Themes left out of the list", _replace("sections", "  themes,\n", ""), section_problems, "does not hold Themes"),

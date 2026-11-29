@@ -219,6 +219,8 @@ describe("Admin › Themes (the govuk tree)", () => {
     // Nothing of the bytes in a log line or a later call.
     const marker = data.subarray(40, 80).toString("latin1");
     expect(w.logs.join("\n")).not.toContain(marker);
+    // Nor in what the session carries to the next page (the banner is fixed words).
+    expect(after.text).not.toContain(marker);
     const putAt = w.conduit.calls.findIndex((c) => c.method === "PUT");
     expect(w.conduit.calls.slice(putAt + 1).length).toBeGreaterThan(0);
     expect(w.conduit.calls.slice(putAt + 1).some((c) => c.body.includes(data.subarray(40, 80)))).toBe(false);
