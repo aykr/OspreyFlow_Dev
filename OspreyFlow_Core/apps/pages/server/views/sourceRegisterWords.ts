@@ -32,7 +32,8 @@ export function answersFrom(fields: Record<string, string | undefined>): Answers
   const out: Answers = {};
   for (const key of ANSWER_FIELDS) {
     const v = fields[key];
-    out[key] = typeof v === "string" ? v.slice(0, 2000) : "";
+    // Never cut short: an answer too long for the route is the route's to refuse, in its words (rule 2).
+    out[key] = typeof v === "string" ? v : "";
   }
   if (out["format"] !== "parquet") out["format"] = "csv";
   if (out["athena"] !== "named_query") out["athena"] = "table";
