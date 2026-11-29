@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from services.api.alerts import AlertStore
@@ -957,3 +958,91 @@ async def test_the_unreverted_loads_of_a_case_are_its_own_newest_first_without_i
     assert len(both) == 3
     assert await runs.unreverted_loads("case-1", []) == []
     assert await runs.unreverted_loads("no-such-case", [recipe]) == []
+
+
+# --- IS6b1: the whole-dataset load's store (`dataset_loads`), live --------------------------------------------------
+# The load's own rules are `test_dataset_load.py`'s, over the in-memory store; these prove the Postgres store keeps them.
+
+
+def _a_load(dataset: str, unit: str, **more: Any) -> Any:
+    from services.api.dataset_loads import DatasetLoad, LoadStep
+
+    now = datetime.now(UTC)
+    return DatasetLoad(**{
+        "load_id": new_id(), "dataset_id": dataset, "investigation_id": "case-1", "owning_unit": unit,
+        "started_by": "loader-1", "started_at": now, "heartbeat_at": now, "order_version": 2, "order_stored": True,
+        "status": "running",
+        "steps": [
+            LoadStep(pipeline_id="p-suppliers", label="Suppliers", version=3, runs_after=[]),
+            LoadStep(pipeline_id="p-orders", label="Orders", version=None, runs_after=["p-suppliers"],
+                     outcome="not_run", reason="not_deployed", words="not run: not deployed"),
+        ],
+        **more,
+    })  # fmt: skip
+
+
+@pytest.fixture
+async def dataset_loads() -> AsyncIterator[Any]:
+    from services.api.dataset_loads import PostgresDatasetLoadStore
+
+    store = await PostgresDatasetLoadStore.connect(PostgresConfig.from_env().dsn)
+    try:
+        yield store
+    finally:
+        await store.close()
+
+
+async def test_two_starts_of_one_units_load_at_once_exactly_one_wins(dataset_loads: Any) -> None:
+    """IS6b1 (ADR-141 Amendment 4 item 7): the check for a running load and the insert are one transaction under the
+    (dataset, unit) lock, so of two starts at once exactly one lands; another unit's start is not held by it. Red with
+    the advisory lock removed from `PostgresDatasetLoadStore.start` (both read no running load, both insert)."""
+    import asyncio
+
+    from services.api.dataset_loads import HEARTBEAT_BOUND, LoadAlreadyRunning
+
+    dataset = new_id()
+    fresh_after = datetime.now(UTC) - HEARTBEAT_BOUND
+    results = await asyncio.gather(
+        *(dataset_loads.start(_a_load(dataset, "north"), fresh_after=fresh_after) for _ in range(6)),
+        return_exceptions=True,
+    )
+    won = [r for r in results if not isinstance(r, BaseException)]
+    lost = [r for r in results if isinstance(r, LoadAlreadyRunning)]
+    assert (len(won), len(lost)) == (1, 5), results
+    assert all(r.running.load_id == won[0].load_id for r in lost)
+    await dataset_loads.start(_a_load(dataset, "south"), fresh_after=fresh_after)
+    assert len(await dataset_loads.of_dataset(dataset)) == 2
+
+
+async def test_a_loads_steps_round_trip_and_a_step_written_before_its_run_is_kept(dataset_loads: Any) -> None:
+    """IS6b1: the steps go through JSONB and come back whole; a step written as running is there when the load is read
+    again with no finish (a Conduit that stopped part way), and the load is then no longer running once its heartbeat
+    is past the bound. Red with a field of `LoadStep` left out of the row."""
+    from dataclasses import replace
+
+    from services.api.dataset_loads import HEARTBEAT_BOUND
+
+    load = _a_load(new_id(), "north")
+    await dataset_loads.start(load, fresh_after=datetime.now(UTC) - HEARTBEAT_BOUND)
+    assert await dataset_loads.get(load.load_id) == load
+    running = [replace(load.steps[0], outcome="running", run_id="run-1"), load.steps[1]]
+    later = load.started_at + timedelta(seconds=5)
+    await dataset_loads.write_steps(load.load_id, running, now=later)
+    kept = await dataset_loads.get(load.load_id)
+    assert kept.steps == running and kept.status == "running" and kept.heartbeat_at == later
+    assert not kept.is_running(fresh_after=later + timedelta(seconds=1))
+    done = await dataset_loads.finish(load.load_id, [replace(running[0], outcome="ran"), running[1]], now=later)
+    assert (done.status, done.finished_at, done.steps[0].outcome) == ("finished", later, "ran")
+    assert await dataset_loads.get("no-such-load") is None
+
+
+async def test_a_run_of_a_dataset_load_is_a_row_the_ledger_accepts(runs: RecipeRunStore) -> None:
+    """IS6b1: the trigger `dataset_load` is one the ledger's CHECK admits, on a new ledger and on one made before it
+    (the constraint is rebuilt from `RunTrigger` at every start). Red with `dataset_load` left out of `RunTrigger`."""
+    recipe = new_id()
+    await runs.start(
+        recipe_id=recipe, recipe_version=1, investigation_id="case-1", trigger="dataset_load",
+        slot=None, run_as="loader-1", source=SOURCE, now=T0,
+    )  # fmt: skip
+    (row,) = await runs.for_recipe(recipe)
+    assert row.trigger == "dataset_load"

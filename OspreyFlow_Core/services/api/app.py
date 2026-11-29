@@ -253,6 +253,7 @@ from schemas.boards import (
 )
 from schemas.case_views import CaseView, CaseViewInput, CaseViewOpened
 from schemas.compute import OwnershipTooComplex, OwnershipView
+from schemas.dataset_load import DatasetLoadStart, DatasetLoadStarted
 from schemas.dataset_model import (
     DatasetModelView,
     DatasetOwners,
@@ -486,7 +487,6 @@ from schemas.rights import (
 from schemas.rule_editor import RuleDatasetOffer, RuleTestResult
 from schemas.rule_standards import ImportedRule
 from schemas.run_order import RunOrderSave, RunOrderView
-from schemas.dataset_load import DatasetLoadStart, DatasetLoadStarted
 from schemas.screening import (
     ScreeningLists,
     ScreeningListsOverview,
@@ -12531,6 +12531,14 @@ async def start_dataset_load(
     running (409 `dataset_load_running`, naming who started it and when). Otherwise 202 with the
     load's id and `running`, and the load goes on in the background; reading it is the report's."""
     if dataset_id not in (principal.datasets or []):
+        # The same 404 for a dataset the case does not read and one that does not exist (rule 3).
+        await audit.record(
+            principal=principal,
+            action="refuse_dataset_load",
+            investigation_id=investigation.id,
+            resolved_query={"dataset_id": dataset_id, "reason": "not_found"},
+            result_cardinality=0,
+        )
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
     try:
         load, recipes = await plan_a_load(

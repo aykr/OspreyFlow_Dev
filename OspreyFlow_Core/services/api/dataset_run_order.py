@@ -38,9 +38,11 @@ run after itself, directly or through others) is possible, and refused.
   a link because a path exists through a pipeline the saver cannot see would tell them that such
   a path exists (rule 3: a path through nodes they may not see). So a cycle that only closes
   through a hidden pipeline is stored, and the saver is told nothing of it: no refusal, no other
-  wording, count or timing (the check never runs over the merged links). The part that runs the
-  order, a later one, owns refusing to run a stored cycle, in words to whoever runs it or can see
-  every pipeline in it, and its test; nothing here runs an order.
+  wording, count or timing (the check never runs over the merged links). The order is run by
+  `dataset_loads.py` (slice IS6b1; ADR-141 Amendment 4 item 6), which refuses a stored cycle among
+  the starter's own pipelines in the save's words, and any order through a pipeline the starter
+  cannot see, a cycle through one included, in one sentence naming nothing; nothing here runs an
+  order.
 """
 
 from __future__ import annotations

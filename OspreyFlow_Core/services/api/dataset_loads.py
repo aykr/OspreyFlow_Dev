@@ -5,7 +5,8 @@ yet applied; `spec/09_INGEST_STUDIO.md` section 1.2, "The whole-dataset load").
 A person starts a load of a dataset from a case. It runs **the pipelines of the dataset the
 starter can see** (`pipelines_of` over their own listing, as the dataset map reads them), **each at
 its deployed version, one at a time, in the stored order, as the starter**, through
-`run_recipe_as`'s two halves (`begin_run`, `continue_run`) with the trigger `dataset_load`, under every refusal Run now has.
+`run_recipe_as`'s two halves (`begin_run`, `continue_run`) with the trigger `dataset_load`,
+under every refusal Run now has.
 
 **The rules, each a function below, so its test can remove it alone:**
 
@@ -85,7 +86,8 @@ HIDDEN_ORDER_REFUSAL = (
     "start. Ask the people who manage the dataset."
 )
 
-#: Run now's words for a source above the loader's clearance (`app._source_above_clearance_handler`).
+#: Run now's words for a source above the loader's clearance
+#: (`app._source_above_clearance_handler`).
 ABOVE_CLEARANCE = (
     "This source is marked above your clearance, so you cannot load it. A loader cleared for its "
     "marking must run it."
@@ -287,7 +289,9 @@ def plan_steps(
         label, recipe = visible[pid].label, deployed.get(pid)
         step = LoadStep(pipeline_id=pid, label=label, version=None, runs_after=links.get(pid, []))
         if recipe is None:
-            step = replace(step, outcome="not_run", reason="not_deployed", words="not run: not deployed")
+            step = replace(
+                step, outcome="not_run", reason="not_deployed", words="not run: not deployed"
+            )
         else:
             step = replace(step, version=recipe.version)
             try:
@@ -350,7 +354,15 @@ async def run_the_load(
         for index, step in enumerate(steps):
             if step.outcome == "waiting":
                 step = waits_for(step, done) or await _run_one(
-                    load, index, step, steps, store, deps, starter, recipes[step.pipeline_id], check_files
+                    load,
+                    index,
+                    step,
+                    steps,
+                    store,
+                    deps,
+                    starter,
+                    recipes[step.pipeline_id],
+                    check_files,
                 )
             steps[index] = step
             done[step.pipeline_id] = step
@@ -382,7 +394,9 @@ async def _run_one(
     except SourceChangedSinceVerifyError as changed:
         return replace(step, outcome="not_run", reason="files_changed", words=str(changed))
     except Exception:  # noqa: BLE001 - a file that cannot be read now fails the step, in the log
-        log.exception("dataset load %s: the files of %s could not be checked", load.load_id, recipe.recipe_id)
+        log.exception(
+            "dataset load %s: the files of %s could not be checked", load.load_id, recipe.recipe_id
+        )
         return replace(step, outcome="failed", reason="failed")
     # `run_recipe_as`'s two halves, as the external run calls them, so the step keeps its run's id.
     try:
@@ -397,7 +411,9 @@ async def _run_one(
         # `begin_run` recorded the refusal in the ledger, as the starter's, before raising.
         return replace(step, outcome="not_run", reason="refused", words=str(refused))
     except Exception:  # noqa: BLE001 - a start that could not be recorded fails the step alone
-        log.exception("dataset load %s: pipeline %s could not start", load.load_id, recipe.recipe_id)
+        log.exception(
+            "dataset load %s: pipeline %s could not start", load.load_id, recipe.recipe_id
+        )
         return replace(step, outcome="failed", reason="failed")
     steps[index] = replace(step, outcome="running", run_id=run_id)
     await store.write_steps(load.load_id, steps, now=datetime.now(UTC))
@@ -432,9 +448,13 @@ async def _beat(store: DatasetLoadStore, load_id: str) -> None:
 
 class DatasetLoadStore(Protocol):
     async def start(self, load: DatasetLoad, *, fresh_after: datetime) -> DatasetLoad: ...
-    async def write_steps(self, load_id: str, steps: Sequence[LoadStep], *, now: datetime) -> None: ...
+    async def write_steps(
+        self, load_id: str, steps: Sequence[LoadStep], *, now: datetime
+    ) -> None: ...
     async def beat(self, load_id: str, *, now: datetime) -> None: ...
-    async def finish(self, load_id: str, steps: Sequence[LoadStep], *, now: datetime) -> DatasetLoad: ...
+    async def finish(
+        self, load_id: str, steps: Sequence[LoadStep], *, now: datetime
+    ) -> DatasetLoad: ...
     async def get(self, load_id: str) -> DatasetLoad | None: ...
     async def of_dataset(self, dataset_id: str) -> list[DatasetLoad]: ...
 
@@ -470,7 +490,9 @@ class InMemoryDatasetLoadStore:
     async def beat(self, load_id: str, *, now: datetime) -> None:
         self._held[load_id] = replace(self._held[load_id], heartbeat_at=now)
 
-    async def finish(self, load_id: str, steps: Sequence[LoadStep], *, now: datetime) -> DatasetLoad:
+    async def finish(
+        self, load_id: str, steps: Sequence[LoadStep], *, now: datetime
+    ) -> DatasetLoad:
         done = replace(
             self._held[load_id], steps=list(steps), status="finished", finished_at=now,
             heartbeat_at=now,
@@ -608,10 +630,13 @@ class PostgresDatasetLoadStore:
                 now,
             )
 
-    async def finish(self, load_id: str, steps: Sequence[LoadStep], *, now: datetime) -> DatasetLoad:
+    async def finish(
+        self, load_id: str, steps: Sequence[LoadStep], *, now: datetime
+    ) -> DatasetLoad:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                "UPDATE dataset_loads SET steps = $2::jsonb, status = 'finished', finished_at = $3, "
+                "UPDATE dataset_loads SET steps = $2::jsonb, status = 'finished', "
+                "finished_at = $3, "
                 f"heartbeat_at = $3 WHERE load_id = $1 RETURNING {self._COLUMNS}",
                 load_id,
                 _steps_json(steps),

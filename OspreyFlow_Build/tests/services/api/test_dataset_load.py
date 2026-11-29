@@ -716,6 +716,10 @@ async def test_dl17_a_dataset_not_the_cases_answers_as_one_that_does_not_exist(w
     assert theirs.status_code == nowhere.status_code == 404
     assert theirs.content == nowhere.content
     assert world.recipes.calls == []
+    reasons = [e["resolved_query"] for e in world.audit.of("refuse_dataset_load")]
+    assert reasons == [
+        {"dataset_id": DATASET, "reason": "not_found"}, {"dataset_id": "ds-no-such", "reason": "not_found"},
+    ]
 
 
 async def test_dl17_the_route_names_its_right_its_level_and_its_refusals() -> None:
