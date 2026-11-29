@@ -554,6 +554,9 @@ describe("conditions", () => {
     const empty = await postAs(e, step("condition", s, [["part", "b"], ["property", "status"], ["value", "  "]]));
     expect(empty.status).toBe(422);
     expect(errorsOf(empty.text)).toEqual(["Enter a value for the condition."]);
+    const long = await postAs(e, step("condition", s, [["part", "b"], ["property", "status"], ["value", "v".repeat(201)]]));
+    expect(long.status).toBe(422);
+    expect(errorsOf(long.text)).toEqual(["The value can be at most 200 characters long."]);
     expect(calls(e.conduit).filter((c) => c.startsWith("POST"))).toEqual([]);
   });
 

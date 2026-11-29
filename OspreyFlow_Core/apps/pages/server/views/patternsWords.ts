@@ -47,6 +47,7 @@ export const MAX_PARTS = 26;
 /** The page's own bounds on what is typed (a find's are the route's `MAX_QUERY_CHARS`). */
 export const MAX_QUERY = 200;
 export const MAX_NAME = 200;
+export const MAX_VALUE = 200;
 /** What the add's form may carry: the page's form reader takes 32 kB (`app.ts`), and the token and the pattern ride with the ids. */
 export const ADD_FORM_BUDGET = 30_000;
 
@@ -104,6 +105,7 @@ export const PATTERNS_WORDS = {
   emptyFind: "Enter the words to find.",
   longFind: `The words to find can be at most ${MAX_QUERY} characters long.`,
   emptyValue: "Enter a value for the condition.",
+  longValue: `The value can be at most ${MAX_VALUE} characters long.`,
   fullPart: (part: string): string => `Part ${part} already carries ${MAX_CONDITIONS} conditions, the most a part can carry.`,
   tooManyConditions: (part: string, n: number): string => `Part ${part} carries ${n} conditions; a part can carry at most ${MAX_CONDITIONS}. Nothing was sent.`,
   sameParts: "Choose two different parts to link.",
@@ -274,7 +276,7 @@ export function patternOf(raw: unknown): PatternBuilderState | undefined {
     if (typeof name !== "string" || !/^[a-z]$/.test(name) || vars.has(name) || !isText(entityType)) return undefined;
     if (pinnedNodeId !== null && !plain(pinnedNodeId)) return undefined;
     if (pinnedLabel !== null && (typeof pinnedLabel !== "string" || pinnedLabel === "" || pinnedLabel.length > 500 || pinnedNodeId === null)) return undefined;
-    if (!isObject(where) || !Object.entries(where).every(([k, v]) => k !== "" && k.length <= 100 && typeof v === "string" && v !== "" && v.length <= 200)) return undefined;
+    if (!isObject(where) || !Object.entries(where).every(([k, v]) => k !== "" && k.length <= 100 && typeof v === "string" && v !== "" && v.length <= MAX_VALUE)) return undefined;
     vars.add(name);
   }
   for (const e of edges) {

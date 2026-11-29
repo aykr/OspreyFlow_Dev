@@ -62,6 +62,7 @@ import {
   MAX_NAME,
   MAX_PARTS,
   MAX_QUERY,
+  MAX_VALUE,
   PATTERNS_WORDS,
   STEPS,
   builderHref,
@@ -376,7 +377,8 @@ async function patternsPost(req: Request, res: Response): Promise<void> {
       const { part: name, property, value } = fields as { part: string; property: string; value: string };
       const target = part(name);
       if (target === undefined || property === "" || property.length > 100) return notFound(res);
-      if (value.trim() === "" || value.trim().length > 200) return refuse(PATTERNS_WORDS.emptyValue, `#condition-value-${name}`);
+      if (value.trim() === "") return refuse(PATTERNS_WORDS.emptyValue, `#condition-value-${name}`);
+      if (value.trim().length > MAX_VALUE) return refuse(PATTERNS_WORDS.longValue, `#condition-value-${name}`);
       if (!(property in target.where) && Object.keys(target.where).length >= 3) return refuse(PATTERNS_WORDS.fullPart(name));
       return draw(res, frame, { state: STEPS.addCondition(state, name, property, value), ...keep });
     }
