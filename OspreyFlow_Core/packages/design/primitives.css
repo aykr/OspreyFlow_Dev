@@ -1039,3 +1039,5 @@
 /* The Map step's row template, drawn by the graph module (slice IS4m2a): the canvas's height, and its focus. */
 .map-template__canvas { position: relative; height: 280px; border: 1px solid var(--border); background: var(--surface-raised); }
 .map-template__canvas:focus { outline: 3px solid var(--focus); outline-offset: 0; }
+/* A bound column of the Map step (slice IS4m2b): outlined, its text the page's own colour, never faded. */
+.map-step__column--bound { outline: 2px solid var(--focus); outline-offset: -2px; }

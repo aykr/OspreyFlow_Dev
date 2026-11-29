@@ -703,6 +703,18 @@ needs scripts; the forms below do the same job." A Map step whose reads are refu
 (circle, diamond, hexagon, pin) and dashed inferred links are not drawn**: they need Sigma's node and edge programs of `@sigma/*`,
 which the drawing gate does not allow (`DRAWING_MODULES`); the class is the node's colour and its label's first word instead.
 
+**Binding by drag, and by keyboard** (*as built, IS4m2b*; §4; Scenario MF, rows MF28 to MF37). A column is bound to a field in one
+of two ways, both through the Map step's own bind and its checks. **By keyboard (React's path, kept):** *Choose* on a column holds
+it ("delivered_at chosen: choose the field it binds, or let it go."), each field it fits offers *Bind delivered_at here*, Enter binds,
+and *Let go* lets it go; each is a form, so with scripts off it works the same. **By drag** (with scripts on, the drawn template's
+module makes the Columns table's rows draggable): a row dropped on a drawn item binds the one free field it fits, through the
+adapter the profile recognised the column as; where several fit, the item's fields open with the column held for the person to
+choose, and nothing is bound; where none is free, it is said and nothing changes. **What fits:** an item's free fields (none bound)
+whose name is the column's or the adapter the profile recognised it as (at 0.6 or more); where none is named so, every free field.
+A bound column's row is outlined and reads "Bound", never faded. A column forged that is not in the table is refused in words. **The
+Map step's own address** is `/studio/pipelines/map?case=…&pipeline=…&item=<ref>` (or `&link=<n>`; `FUNCTIONS.yaml`
+`studio-map-step`): it reads nothing and sends the person on to the pipeline's Map step, where every check is the editor's.
+
 ## 2. Stage 1 — Connect
 
 Connectors are **profiles**, following the same pattern as map providers (ADR-016): a validated

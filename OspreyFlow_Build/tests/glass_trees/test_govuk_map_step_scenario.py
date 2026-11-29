@@ -179,9 +179,12 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         return [f"FUNCTIONS.yaml lacks the {ROW} row"]
     have = {p.strip() for p in row["scenario"].split(",")}
     found = [f"FUNCTIONS row {ROW} does not name {sid}" for sid in sorted(rows_of(data["spec_08"])) if sid not in have]
-    # The Map step is complete on the GOV.UK tree once its template is drawn (IS4m2a, IS4m2b): until then no route.
-    if row["route"] != "" or row["status"] != "planned":
-        found.append(f"FUNCTIONS row {ROW} has a route or is not planned: the drawn template is to come")
+    # The Map step is complete on the GOV.UK tree now its template is drawn and bound by drag (IS4m2a, IS4m2b): its own route,
+    # which no other row gives. It stays planned: the Default tree's twin is owed for 0.7.5.
+    if row["route"] != "/studio/pipelines/map" or row["status"] != "planned":
+        found.append(f"FUNCTIONS row {ROW} does not give the route /studio/pipelines/map as planned")
+    if any(r["id"] != ROW and r.get("route") == row["route"] for r in data["functions"]):
+        found.append(f"FUNCTIONS row {ROW} shares its route")
     if "apps/pages/server/mapStep.ts" not in row["where"]:
         found.append(f"FUNCTIONS row {ROW}'s `where` does not name apps/pages/server/mapStep.ts")
     return found
@@ -279,7 +282,8 @@ def _sub(key: str, name: str | None, old: str, new: str) -> Any:
         (lambda d: d.update(template=d["template"] + '<script>bind()</script>\n'), "has a script"),
         (lambda d: d.update(template=d["template"] + '<button name="action" value="suggestall">Accept all</button>\n'), "accepts every suggestion"),
         (_sub("tests", "govuk/scripts-off/map-step.spec.ts", "javaScriptEnabled: false", "javaScriptEnabled: true"), "never switches scripts off"),
-        (lambda d: next(r for r in d["functions"] if r["id"] == ROW).update(route="/studio/pipelines/map"), "has a route or is not planned"),
+        (lambda d: next(r for r in d["functions"] if r["id"] == ROW).update(route=""), "does not give the route /studio/pipelines/map"),
+        (lambda d: next(r for r in d["functions"] if r["id"] == ROW).update(route="/studio/pipelines"), "shares its route"),
     ],
 )
 def test_each_planted_fault_is_caught(change: Any, expected: str) -> None:

@@ -463,6 +463,31 @@ function canvasAddress(req: Request, res: Response): void {
   if (pipelineId === undefined) return void res.redirect(303, `${PAGE.path}?${new URLSearchParams({ case: caseId }).toString()}`);
   res.redirect(303, `${pipelineHref(caseId, pipelineId)}&view=edit#editor`);
 }
+/**
+ * The Map step's own address (slice IS4m2b; `FUNCTIONS.yaml` `studio-map-step`), as the canvas's: two rows may not share a route,
+ * so this page reads nothing and sends the person on to the pipeline's Map step (`&item=<ref>` or `&link=<n>`), or its editor.
+ */
+function mapAddress(req: Request, res: Response): void {
+  const q = req.query as Record<string, unknown>;
+  const caseId = identifier(q["case"]);
+  const pipelineId = identifier(q["pipeline"]);
+  if (caseId === undefined) return void res.redirect(303, PAGE.path);
+  if (pipelineId === undefined) return void res.redirect(303, `${PAGE.path}?${new URLSearchParams({ case: caseId }).toString()}`);
+  const item = identifier(q["item"]);
+  const link = typeof q["link"] === "string" && /^\d{1,3}$/.test(q["link"]) ? q["link"] : undefined;
+  if (item !== undefined) return void res.redirect(303, `${pipelineHref(caseId, pipelineId)}&view=map&item=${encodeURIComponent(item)}#map`);
+  if (link !== undefined) return void res.redirect(303, `${pipelineHref(caseId, pipelineId)}&view=map&link=${link}#map`);
+  res.redirect(303, `${pipelineHref(caseId, pipelineId)}&view=edit#editor`);
+}
+export const studioMapStepGovuk: PageModule = {
+  id: "studio-map-step",
+  path: "/studio/pipelines/map",
+  methods: ["GET"],
+  trees: ["govuk"],
+  // No place of its own, as the canvas's address: it sends the person on to the Pipelines place's Map step.
+  handler: mapAddress,
+};
+
 export const studioPipelineCanvasGovuk: PageModule = {
   id: "studio-pipeline-canvas",
   path: "/studio/pipelines/canvas",

@@ -107,6 +107,13 @@ export const MAP_WORDS = {
   inferred: "inferred",
   elementSaid: (label: string, values: string) => (values === "" ? `${label}.` : `${label}. ${values}.`),
   valueSaid: (field: string, value: string) => `${field}: ${value}`,
+  // Binding by drag and by keyboard (slice IS4m2b).
+  choose: (column: string) => `Choose ${column}`,
+  held: (column: string) => `${column} chosen: choose the field it binds, or let it go.`,
+  letGo: "Let go",
+  letGone: (column: string) => `${column} let go.`,
+  bindHere: (column: string) => `Bind ${column} here`,
+  noFreeField: (ref: string, column: string) => `No field of ${ref} is free for ${column}: each is bound.`,
   notInTemplate: "That item or link is not in the pipeline you are editing.",
 } as const;
 
@@ -117,6 +124,8 @@ export interface MapState {
   field: string | null;
   /** The adapter chosen for the field being bound: `""` for none (the column as it is), `null` before one is chosen. */
   adapter: string | null;
+  /** The column held by Choose, or by a drop where several fields fit (slice IS4m2b); `null` for none. */
+  held?: string | null;
 }
 
 type Binding = { field?: string; fields?: string[]; transform?: string };
@@ -160,7 +169,8 @@ export function mapCarried(form: Record<string, unknown>): MapState | null {
   const target = map.startsWith("item:") && PLAIN.test(map.slice(5)) ? { kind: "item" as const, ref: map.slice(5) } : map.startsWith("link:") && /^\d{1,3}$/.test(map.slice(5)) ? { kind: "link" as const, index: Number(map.slice(5)) } : null;
   if (target === null) return null;
   const row = Number(str(form["row"]));
-  return { target, row: Number.isInteger(row) && row >= 0 && row < 10_000 ? row : 0, field: null, adapter: null };
+  const held = str(form["mheld"]);
+  return { target, row: Number.isInteger(row) && row >= 0 && row < 10_000 ? row : 0, field: null, adapter: null, held: /^[A-Za-z0-9_.-]{1,128}$/.test(held) ? held : null };
 }
 
 /** The ignored columns a form carries (`unmapped`), re-read and never trusted; `undefined` for one that is not a list of them. */
@@ -212,6 +222,8 @@ export interface MapEdit {
   state: MapState | null;
   changed: boolean;
   notice: string | null;
+  /** What was done that is not a refusal, in words (a column let go: slice IS4m2b). */
+  said?: string | null;
 }
 
 const boundColumns = (b: unknown): string[] => (isObject(b) ? [...(typeof b["field"] === "string" ? [b["field"]] : []), ...(Array.isArray(b["fields"]) ? b["fields"].map(String) : [])] : []);
@@ -243,6 +255,58 @@ function fieldsOf(model: Model | null, type: string): { name: string; identifier
   return out;
 }
 
+/** The adapter a column is bound through when a drop or Bind here binds it: the profile's best recognised plain adapter, or none. */
+function adapterFor(columns: Column[], column: string, catalogue: Transform[] | "refused" | "failed" | null): string {
+  const plain = new Set((Array.isArray(catalogue) ? catalogue : []).filter((t) => t.arity === 1 && t.parts.length === 0).map((t) => t.name));
+  const best = [...(columns.find((c) => c.name === column)?.matches ?? [])].filter((m) => m.rate >= 0.6 && plain.has(m.adapter)).sort((a, b) => b.rate - a.rate)[0];
+  return best?.adapter ?? "";
+}
+
+/**
+ * The fields of an item a column fits (slice IS4m2b): its free fields (none bound) whose name is the column's, or the adapter the
+ * profile recognised it as; where none is named so, every free field, for the person to choose; none when every field is bound.
+ */
+export function fieldsFitting(model: Model | null, entity: { type: string; properties?: Record<string, unknown> }, columns: Column[], column: string): string[] {
+  const free = fieldsOf(model, entity.type).filter((f) => boundColumns((entity.properties ?? {})[f.name]).length === 0).map((f) => f.name);
+  const recognised = new Set((columns.find((c) => c.name === column)?.matches ?? []).filter((m) => m.rate >= 0.6).map((m) => m.adapter));
+  const named = free.filter((f) => f === column || recognised.has(f));
+  return named.length > 0 ? named : free;
+}
+
+/** Choose, Let go, Bind here and a drop (slice IS4m2b), each through the Map step's own bind and its checks. */
+function heldActionOf(action: string, form: Record<string, unknown>, at: Parameters<typeof mapActionOf>[2]): MapEdit {
+  const state = at.state as MapState;
+  const keep = (notice: string | null, next: MapState | null = state, said: string | null = null): MapEdit => ({ template: at.template, unmapped: at.unmapped, state: next, changed: false, notice, said });
+  const columns = at.columns ?? [];
+  const isColumn = (c: string): boolean => columns.some((x) => x.name === c);
+  if (action === "letgo") return keep(null, { ...state, held: null }, state.held ? MAP_WORDS.letGone(state.held) : null);
+  if (action.startsWith("choose:")) {
+    const column = action.slice(7);
+    return isColumn(column) ? keep(null, { ...state, held: column, field: null, adapter: null }) : keep(MAP_WORDS.notAColumn);
+  }
+  const bindAs = (target: MapState, field: string, column: string): MapEdit => {
+    const done = mapActionOf(`bind:${field}`, { madapter: adapterFor(columns, column, at.catalogue), m_col1: column }, { ...at, state: { ...target, field, adapter: null } });
+    if (done === null) return keep(MAP_WORDS.notAField);
+    return done.changed ? { ...done, state: { ...target, held: null, field: null, adapter: null } } : { ...done, state: { ...target, held: column } };
+  };
+  if (action.startsWith("bindhere:")) {
+    const column = state.held ?? "";
+    if (!isColumn(column)) return keep(MAP_WORDS.notAColumn, { ...state, held: null });
+    return bindAs(state, action.slice(9), column);
+  }
+  // drop:item:<ref>, with the column the drag carried (`mheld`).
+  const ref = action.slice(10);
+  const entity = at.template.entities.find((e) => e.ref === ref);
+  if (entity === undefined) return keep(MAP_WORDS.notInTemplate);
+  const column = str(form["mheld"]);
+  const target: MapState = { target: { kind: "item", ref }, row: state.row, field: null, adapter: null, held: null };
+  if (!isColumn(column)) return keep(MAP_WORDS.notAColumn, target);
+  const fits = fieldsFitting(at.model, entity, columns, column);
+  if (fits.length === 0) return keep(MAP_WORDS.noFreeField(ref, column), target);
+  if (fits.length === 1) return bindAs(target, fits[0] as string, column);
+  return keep(null, { ...target, held: column });
+}
+
 /** A column the profile tried `adapter` on and found none of its sampled values fit. */
 const unfit = (columns: Column[], column: string, adapter: string): boolean => columns.find((c) => c.name === column)?.matches.some((m) => m.adapter === adapter && m.rate === 0) === true;
 
@@ -266,10 +330,12 @@ export function mapActionOf(
     return Number.isInteger(index) && index >= 0 && index < at.template.edges.length ? keep(null, { target: { kind: "link", index }, row: 0, field: null, adapter: null }) : keep(MAP_WORDS.notInTemplate, null);
   }
   const state = at.state;
-  const isMapAction = /^(maprow:|mapfield:|mapadapter:|bind:|use:|unbind:|ignore:|unignore:)/.test(action) || action === "time" || action === "mapclose" || action === "maphandling";
+  const isMapAction = /^(maprow:|mapfield:|mapadapter:|bind:|use:|unbind:|ignore:|unignore:|choose:|bindhere:|drop:item:)/.test(action) || ["time", "mapclose", "maphandling", "letgo"].includes(action);
   if (!isMapAction) return null;
   if (state === null) return keep(MAP_WORDS.notInTemplate, null);
   if (action === "mapclose") return keep(null, null);
+  // Binding by drag and by keyboard (slice IS4m2b): a column held, let go, bound here, or dropped on an element.
+  if (action.startsWith("choose:") || action === "letgo" || action.startsWith("bindhere:") || action.startsWith("drop:item:")) return heldActionOf(action, form, at);
   // Preview handling changes nothing: the editor asks it once the step is drawn (`handlingOf`).
   if (action === "maphandling") return keep(null);
   if (action.startsWith("maprow:")) {
@@ -353,7 +419,23 @@ export interface MapView {
   rowLabel: string;
   previous: number | null;
   next: number | null;
-  columns: { name: string; recognised: string; value: string; state: string; ignored: boolean; ignoreAction: string; unignoreAction: string; noteName: string; noteLabel: string; ignoreLabel: string; unignoreLabel: string }[];
+  columns: {
+    name: string;
+    recognised: string;
+    value: string;
+    state: string;
+    ignored: boolean;
+    ignoreAction: string;
+    unignoreAction: string;
+    noteName: string;
+    noteLabel: string;
+    ignoreLabel: string;
+    unignoreLabel: string;
+    /** Slice IS4m2b: whether a binding reads the column (its row outlined), and its Choose. */
+    bound: boolean;
+    chooseAction: string | null;
+    chooseLabel: string;
+  }[];
   fields: {
     name: string;
     kind: string;
@@ -364,9 +446,15 @@ export interface MapView {
     unbindLabel: string;
     /** The profile's suggestion for this field, never bound until the person uses it (slice IS4m1b). */
     suggestion: { words: string; adapter: string; column: string; action: string; label: string } | null;
+    /** With a column held (slice IS4m2b): this field's Bind here, when the column fits it. */
+    bindHere: { action: string; label: string } | null;
   }[] | null;
   /** What Preview handling said, when it was asked (slice IS4m1b). */
   handling: string | null;
+  /** The column held (slice IS4m2b), its words, and what an action said that is not a refusal. */
+  held: string | null;
+  heldWords: string | null;
+  said: string | null;
   /** The row template for the drawing (slice IS4m2a): what the forms show, for the current row, and nothing else; `null` unread. */
   drawn: DrawnTemplate | null;
   editor: {
@@ -488,6 +576,9 @@ export async function mapViewOf(
     time: null,
     handling: null,
     drawn: null,
+    held: state.held ?? null,
+    heldWords: state.held ? MAP_WORDS.held(state.held) : null,
+    said: null,
   };
   if (at.columns === "ended") return "ended";
   // An item or a link the working copy does not hold (one removed since, or an address naming none): said, and nothing drawn.
@@ -524,6 +615,9 @@ export async function mapViewOf(
         noteLabel: MAP_WORDS.noteLabel(c.name),
         ignoreLabel: MAP_WORDS.ignore(c.name),
         unignoreLabel: MAP_WORDS.unignore(c.name),
+        bound: reads.has(c.name),
+        chooseAction: !reads.has(c.name) && !ignored.has(c.name) && state.held !== c.name ? `choose:${c.name}` : null,
+        chooseLabel: MAP_WORDS.choose(c.name),
       };
     }),
   };
@@ -534,6 +628,7 @@ export async function mapViewOf(
     const suggestions = Array.isArray(catalogueForSuggestions)
       ? suggestedMapping.suggestMapping(unbound, at.columns.map((c) => ({ name: c.name, matches: c.matches })), new Set([...reads.keys(), ...ignored.keys()]), catalogueForSuggestions)
       : [];
+    const fitting = state.held ? fieldsFitting(at.model, entity, at.columns, state.held) : [];
     view.fields = fieldsOf(at.model, entity.type).map((f) => {
       const b = (entity.properties ?? {})[f.name];
       const columns = boundColumns(b);
@@ -545,6 +640,7 @@ export async function mapViewOf(
         bindLabel: MAP_WORDS.bindField(f.name),
         unbindAction: columns.length === 0 ? null : `unbind:${f.name}`,
         unbindLabel: MAP_WORDS.unbindField(f.name),
+        bindHere: state.held && fitting.includes(f.name) ? { action: `bindhere:${f.name}`, label: MAP_WORDS.bindHere(state.held) } : null,
         suggestion: ((s) => (s === undefined ? null : { words: MAP_WORDS.suggested(s.column, s.adapter, s.rate), adapter: s.adapter, column: s.column, action: `use:${f.name}`, label: MAP_WORDS.useSuggestion }))(suggestions.find((s) => s.field === f.name)),
       };
     });

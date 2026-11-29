@@ -353,6 +353,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   let unmapped = readUnmapped(posted && typeof form["unmapped"] === "string" ? form["unmapped"] : storedUnmapped);
   if (unmapped === undefined) return { kind: "tampered" };
   let mapState: MapState | null = posted ? mapCarried(form) : at.mapAsked;
+  let mapSaid: string | null = null;
   const model = await modelOf(at.conduit);
   let targeted: TargetEdit = { template, changed: false, notice: null, open: null };
 
@@ -381,12 +382,13 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   } else if (MAP_ACTION.test(action)) {
     // The Map step (slice IS4m1a): its reads are the person's, made for the action that needs them.
     const columns = await mapColumnsOf(at.conduit, where);
-    const catalogue = /^(mapadapter|bind|use):/.test(action) ? await catalogueOf(at.conduit) : null;
+    const catalogue = /^(mapadapter|bind|use|bindhere|drop):/.test(action) ? await catalogueOf(at.conduit) : null;
     const done = mapActionOf(action, form, { template: template as MapTemplate, unmapped, state: mapState, model, columns: Array.isArray(columns) ? columns : null, catalogue });
     if (done !== null) {
       targeted = { template: done.template as unknown as typeof template, changed: done.changed, notice: done.notice, open: null };
       unmapped = done.unmapped;
       mapState = done.state;
+      mapSaid = done.said ?? null;
     }
   } else if (action === "add" && typeof form["add"] === "string" && form["add"].startsWith("item:")) {
     targeted = addTargetItem(template, form["add"].slice(5), model);
@@ -567,6 +569,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     const catalogue = mapState.field !== null ? await catalogueOf(at.conduit) : null;
     const drawn = await mapViewOf(at.conduit, where, { template: kept as unknown as MapTemplate, unmapped, state: mapState, model, columns, catalogue, graph });
     view.map = drawn === "ended" ? null : drawn;
+    if (view.map !== null) view.map.said = mapSaid;
     if (view.map !== null && action === "maphandling" && view.map.read === "read") view.map.handling = await handlingOf(at.conduit, where, kept as unknown as MapTemplate, mapState);
   }
   // The canvas of the working copy (slice IS4g2a): the open drawer's box chosen and, after a change, given the focus.
@@ -596,7 +599,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
 }
 
 /** The Map step's own actions (slice IS4m1a): `mapStep.ts`'s `mapActionOf` takes each. */
-const MAP_ACTION = /^(map:item:|map:link:|maprow:|mapfield:|mapadapter:|bind:|use:|unbind:|ignore:|unignore:|time$|mapclose$|maphandling$)/;
+const MAP_ACTION = /^(choose:|bindhere:|drop:item:|letgo$|map:item:|map:link:|maprow:|mapfield:|mapadapter:|bind:|use:|unbind:|ignore:|unignore:|time$|mapclose$|maphandling$)/;
 
 /** The link types the domain model allows from each item to each other (slice IS4g2c), as the link form would offer them. */
 function linkTypesOf(template: Parameters<typeof chooseLink>[0], model: Parameters<typeof chooseLink>[3]): Record<string, string[]> {

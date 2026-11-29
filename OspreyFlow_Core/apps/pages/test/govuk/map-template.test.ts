@@ -56,7 +56,7 @@ const dataOf = (html: string): Drawn | null => {
 const decode = (s: string): string => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 /** The values the columns table shows for this row, by column. */
 const shownValues = (html: string): Map<string, string> =>
-  new Map([...html.matchAll(/<tr class="govuk-table__row"><td class="govuk-table__cell"><code>([^<]*)<\/code><\/td><td class="govuk-table__cell">[^<]*<\/td><td class="govuk-table__cell">([^<]*)<\/td>/g)].map((m) => [decode(m[1] as string), decode(m[2] as string)]));
+  new Map([...html.matchAll(/<tr class="govuk-table__row[^"]*"[^>]*><td class="govuk-table__cell"><code>([^<]*)<\/code><\/td><td class="govuk-table__cell">[^<]*<\/td><td class="govuk-table__cell">([^<]*)<\/td>/g)].map((m) => [decode(m[1] as string), decode(m[2] as string)]));
 const JSDOM_NAME = "jsdom";
 async function press(w: World, html: string, value: string, choices: Record<string, string> = {}): Promise<string> {
   const { JSDOM } = (await import(JSDOM_NAME)) as { JSDOM: new (h: string) => { window: Window & typeof globalThis } };

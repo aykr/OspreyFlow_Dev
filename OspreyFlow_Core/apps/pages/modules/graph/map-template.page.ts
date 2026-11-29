@@ -11,6 +11,10 @@
 // forms and there is no second editor.
 //
 // The keyboard: the drawing is a tab stop; the arrow keys move between its elements, each said in the region's live text; Enter acts.
+//
+// The drag (slice IS4m2b): each row of the Columns table becomes draggable, and a row dropped on an item sends the Map step's own
+// `drop:item:<ref>` with the column (`mheld`), by the step's own form, so the server binds the one field that fits, or holds the
+// column for the person to choose where several do, or says none is free: the same checks as Choose and Bind here.
 // No inline style attribute and no markup written as a string (decision 3): text is set with `textContent`; the canvas's height is the
 // stylesheet's (`.map-template__canvas`).
 import { mountGraph } from "./index.js";
@@ -50,10 +54,16 @@ function drawnData(): Drawn | undefined {
 }
 
 /** The Map step's own action, sent by one of its own forms with a submitter of that value, as the step's buttons send it. */
-function act(action: string | null): void {
+function act(action: string | null, held?: string): void {
   if (action === null) return;
   const form = document.querySelector<HTMLButtonElement>("#map button[name='action'][value='mapclose']")?.form;
   if (!form) return;
+  if (held !== undefined) {
+    // The column the drag carries: the form's own field when a column is already held, else one added, as Choose would hold it.
+    const field = form.querySelector<HTMLInputElement>("input[name='mheld']") ?? Object.assign(document.createElement("input"), { type: "hidden", name: "mheld" });
+    field.value = held;
+    if (!field.isConnected) form.appendChild(field);
+  }
   const button = document.createElement("button");
   button.type = "submit";
   button.name = "action";
@@ -111,5 +121,36 @@ if (data !== undefined && container !== null && said !== null) {
   });
   handle.renderer.on("clickNode", ({ node }) => act(data.items.find((item) => item.id === node)?.action ?? null));
   handle.renderer.on("clickEdge", ({ edge }) => act(data.links.find((link) => link.id === edge)?.action ?? null));
+
+  // The drag: a column's row onto an item, the nearest drawn within reach of the drop.
+  let dragged: string | null = null;
+  for (const row of Array.from(document.querySelectorAll<HTMLTableRowElement>("#map tr[data-column]"))) {
+    row.draggable = true;
+    row.addEventListener("dragstart", (event) => {
+      dragged = row.dataset["column"] ?? null;
+      event.dataTransfer?.setData("text/plain", dragged ?? "");
+    });
+    row.addEventListener("dragend", () => {
+      dragged = null;
+    });
+  }
+  container.addEventListener("dragover", (event) => {
+    if (dragged !== null) event.preventDefault();
+  });
+  container.addEventListener("drop", (event) => {
+    if (dragged === null) return;
+    event.preventDefault();
+    const box = container.getBoundingClientRect();
+    const at0 = { x: event.clientX - box.left, y: event.clientY - box.top };
+    let nearest: { id: string; distance: number } | null = null;
+    for (const item of data.items) {
+      const shown = handle.renderer.graphToViewport(handle.graph.getNodeAttributes(item.id) as { x: number; y: number });
+      const distance = Math.hypot(shown.x - at0.x, shown.y - at0.y);
+      if (distance <= 40 && (nearest === null || distance < nearest.distance)) nearest = { id: item.id, distance };
+    }
+    const column = dragged;
+    dragged = null;
+    if (nearest !== null) act(`drop:${nearest.id}`, column);
+  });
   void classOf;
 }
