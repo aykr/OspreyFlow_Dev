@@ -350,7 +350,8 @@ describe("People inside the side navigation", () => {
     const nav = navOf(res.text);
     expect(nav?.label).toBe("Admin sections");
     expect(nav?.groups).toEqual(expectedNav([MANAGE_PEOPLE, ADMINISTER_SYSTEM], BUILT, "people"));
-    expect(nav?.groups.map((g) => g.heading)).toEqual(["People", "Policies"]);
+    // Since slice AD3h, Datasets is the Data group's first built section, offered to a holder of the right to administer the system.
+    expect(nav?.groups.map((g) => g.heading)).toEqual(["People", "Data", "Policies"]);
     // The order is each section's group and place: the table read backwards gives the same menu.
     const forwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], "people");
     const backwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], "people", [...SECTIONS].reverse());
