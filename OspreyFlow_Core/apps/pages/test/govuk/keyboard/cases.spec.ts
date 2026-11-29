@@ -37,6 +37,10 @@ test.describe("the account link in the header, by keyboard (slice SI1; scenario 
       await page.getByRole("button", { name: "Sign out" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).not.toHaveURL(new RegExp(`^${base}/account$`));
+    });
+  });
+});
+
 test.describe("the places in the header, by keyboard (slice HM2; scenario FR33)", () => {
   test("PK1: the Glass is the stop after the skip link, marked as the current place, and Enter on it from a case's page opens the cases list", async ({ page }) => {
     await withCases(assets, async (base) => {

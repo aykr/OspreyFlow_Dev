@@ -27,6 +27,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ACCOUNT_WORDS, roleSaid } from "../../server/views/accountWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -131,7 +132,8 @@ describe("the account page", () => {
   it("SG2: access control: one GET /v1/me with the person's bearer, and nothing of the browser's", async () => {
     const w = await world();
     await get(w).set("Origin", "https://browser.example.test").set("Referer", "https://browser.example.test/x").set("X-CSRF-Token", w.csrf).set("X-Forwarded-For", "203.0.113.7");
-    expect(w.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual(["GET /v1/me"]);
+    // The page's one read, then the frame's two (the places' rights, HM2; the marking scheme, SB2), each as the person.
+    expect(w.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual(["GET /v1/me", ...FRAME_READS]);
     const allowed = new Set(["authorization", "accept", "host", "connection", "user-agent", "accept-language", "accept-encoding", "sec-fetch-mode"]);
     for (const call of w.conduit.calls) {
       for (const header of Object.keys(call.headers)) expect(allowed.has(header), header).toBe(true);
