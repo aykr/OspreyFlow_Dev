@@ -136,6 +136,12 @@ describe("Managing the screening lists on the GOV.UK tree (Scenario SL)", () => 
       entity_type_column: "party",
       listing: "sanction",
     });
+    // With scripts off the party column's field is always drawn: text left in it when each row is a person is not sent, as React
+    // sends none, so the route's "one way to type" is met.
+    const person = await post(w, { ...BLANK, name: "Watch list E", party: "Person", party_column: "party" });
+    expect(person.status).toBe(303);
+    const mapping = (JSON.parse(sent(w, "POST", "/v1/studio/screening-lists").at(-2)?.body ?? "{}") as { mapping?: Record<string, unknown> }).mapping;
+    expect([mapping?.["entity_type"], mapping?.["entity_type_column"]]).toEqual(["Person", null]);
   });
 
   it("SL15: list_refused is said in its words in an error summary, the form kept", async () => {
