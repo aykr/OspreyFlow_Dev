@@ -2,6 +2,7 @@
  * The Studio pages' test world (slice IS5a): the real app with the real page list, an in-memory store, a fake Conduit that
  * refuses what the real one refuses, and a sign-in whose bearer is the fake's person's. Synthetic throughout (rule 9).
  */
+import type { PagesTree } from "../../server/config.js";
 import { PAGES } from "../../server/pageList.js";
 import type { IdentityProvider } from "../../server/identity.js";
 import type { MemorySessionStore, SessionStore } from "../../server/sessionStore.js";
@@ -75,6 +76,8 @@ export interface World extends Built {
 }
 
 export interface WorldOptions {
+  /** The tree the service serves (`OSPREY_PAGES_TREE`): the default tree when left out (slice IS4a: a page of both trees). */
+  tree?: PagesTree;
   /** How long the sign-in lasts by the app's own clock, in seconds, when a test wants the session's end to be near. */
   sessionSeconds?: number;
   /**
@@ -101,6 +104,7 @@ export async function world(me: Person = person(), others: Person[] = [], option
   const built = build({
     clock,
     pages: PAGES,
+    ...(options.tree ? { tree: options.tree } : {}),
     ...(options.sessionStoreWrites
       ? {
           stagedApart: true,

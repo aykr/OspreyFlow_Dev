@@ -46,3 +46,11 @@ Rule 15: each fault below was planted in the tree's own template and restored af
 
 Green run, 24 November 2026, on the round's tree: `npm run test:keyboard` gave 17 passed (the Default tree's) and 6 passed (this
 folder's: HK1 to HK4, HO1 and HO2).
+
+## The Pipelines page (slice IS4a, 28 November 2026)
+
+`keyboard/pipelines.spec.ts` (PPK2, scripts on) and `scripts-off/pipelines.spec.ts` (PPO2, `javaScriptEnabled: false`), the service
+started by `pipelinesServer.ts` with the Studio's fake Conduit. Rule 15: with each step drawn as a `span` instead of a link in the
+tree's own template, PPK2 and PPO2 were both red, and both green with the file restored.
+
+Green run, 28 November 2026: 2 passed (Chromium).

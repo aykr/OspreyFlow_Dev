@@ -25,6 +25,7 @@ import { alertQueue } from "./alertQueue.js";
 import { help } from "./help.js";
 import { studioModel } from "./model.js";
 import { packTrends } from "./packTrends.js";
+import { studioPipelines, studioPipelinesGovuk } from "./pipelines.js";
 import { studioFrame, studioReleases } from "./studio.js";
 import { askPage } from "./ask.js";
 
@@ -41,5 +42,7 @@ export const PAGES: readonly PageModule[] = [
   boardsPage,
   alertQueue,
   askPage,
+  studioPipelines,
+  studioPipelinesGovuk,
   documentPage,
 ];

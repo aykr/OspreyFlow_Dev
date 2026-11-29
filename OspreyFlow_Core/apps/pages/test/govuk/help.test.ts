@@ -469,7 +469,13 @@ describe("OSPREY_PAGES_TREE decides which tree serves every route, `/` included"
     expect(alertMonitoring.trees).toEqual(["govuk"]);
     expect(PAGES).toContain(alertMonitoring);
     const listed = listedRoutes(read(PAGES_DIR, "tree-govuk", "routes.yaml"));
-    for (const page of PAGES) expect(page.trees ?? ["default"], page.id).toEqual(listed.includes(page.path) ? ["govuk"] : ["default"]);
+    // A listed path's module names the GOV.UK tree alone, or is the Default tree's twin of one that does (the same id and path:
+    // `pages.ts`; the first is the Studio's Pipelines page, slice IS4a). An unlisted path is the Default tree's alone.
+    for (const page of PAGES) {
+      const trees = page.trees ?? ["default"];
+      const twin = PAGES.some((other) => other.path === page.path && other.id === page.id && (other.trees ?? ["default"]).join() === "govuk");
+      expect(trees, page.id).toEqual(listed.includes(page.path) && !(trees.includes("default") && twin) ? ["govuk"] : ["default"]);
+    }
   });
 
   it("HP7: what decides a route's tree is the module's own list: the same Help page, named for both, is served by both (rule 15)", async () => {
