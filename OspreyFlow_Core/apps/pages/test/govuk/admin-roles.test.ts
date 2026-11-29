@@ -16,12 +16,14 @@
  *  - a post outside the anti-forgery check                                                  -> AR11
  *  - a control needing a script, a box with no label                                        -> AR12
  */
+import type * as Real from "@ospreyflow/glass-shared";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
+import type * as Stub from "../../server/types/glassShared.js";
 import { ADMIN_ROLES_WORDS } from "../../server/views/adminRolesWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
@@ -29,6 +31,10 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { CHANGED_BY, MANAGE_PEOPLE, rolesConduit } from "./adminRolesConduit.js";
 import type { CustomRoleWorld, RolesConduit, RolesConduitOptions } from "./adminRolesConduit.js";
+
+// The compiled service is checked against `server/types/glassShared.d.ts`; this holds the new declarations to the package's own types.
+type Conforms<R, S> = R extends S ? true : never;
+export const STUB_CONFORMS_TO_THE_PACKAGE: [Conforms<typeof Real.ADMINISTRATION_RIGHTS, typeof Stub.ADMINISTRATION_RIGHTS>, Conforms<typeof Real.groupsFor, typeof Stub.groupsFor>] = [true, true];
 
 const ROLES = "/admin?section=roles";
 const NOWHERE = "/nothing-is-served-here";
@@ -118,6 +124,12 @@ describe("Admin › Roles (the govuk tree)", () => {
     const w = await world({ rights: ["administer_system"] });
     expect(await isNotFound(w, await getAs(w, ROLES))).toBe(true);
     expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/roles"]);
+    // The form's pages too: the catalogue decides, and the giver's rights are not asked.
+    for (const q of ["&role=new", "&role=new&copy=analyst", "&role=role-north&edit=1"]) {
+      w.conduit.calls.splice(0);
+      expect(await isNotFound(w, await getAs(w, `${ROLES}${q}`)), q).toBe(true);
+      expect(w.conduit.calls.map((c) => c.url), q).toEqual(["/v1/admin/roles"]);
+    }
     const index = await getAs(w, "/admin");
     expect(index.status).toBe(200);
     expect(mainOf(index.text)).not.toContain('href="/admin?section=roles"');

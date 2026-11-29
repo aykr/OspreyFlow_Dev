@@ -121,3 +121,11 @@ export function givableCodes(codes: string[], inviter: Inviter): string[];
  */
 export function removalWords(person: { name?: string | null; username: string }): string;
 export function clearsMarking(levels: string[], clearance: string | null | undefined, marking: string): boolean;
+
+/*
+ * Admin › Roles (slice AD3f1): the administration rights only their holder may give (`admin/roleOffer.ts`) and the rights grouped by the
+ * places they work in (`admin/roleGroups.ts`, moved out of the React `admin/sections/Roles.tsx`). `test/govuk/admin-roles.test.ts`
+ * holds each to the package's own type.
+ */
+export const ADMINISTRATION_RIGHTS: readonly string[];
+export function groupsFor(all: string[]): { label: string; rights: string[] }[];
