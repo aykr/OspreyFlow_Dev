@@ -159,3 +159,17 @@ tree only, with no Default-tree twin.
 
 `packages/schemas/admin.py` is unchanged: `AdminDataset` `:280`, `DatasetPromotionPolicyInput` `:303`, `AdminDatasetAuthors` `:323`,
 `DatasetEgressInput` `:382`.
+
+## Catch-up, 29 November 2026
+
+- **Level with** origin/main at `7a256e323`, on branch `catchup/admin2`. `catchup/admin` (`673720426`), `away/AD3w`,
+  `away/AD3k2` and `away/AD3g` are merged in. Reviewed in `ADM3_UNIT_REPORT.md`.
+- **Tests run** through `d246_ns.sh` at nice 19, from `OspreyFlow_Core`:
+  - `npm test --workspace apps/pages`: 86 of 90 files passed. The four failures are the two known traversal probes and
+    two 5-second timeouts under the full suite (AQ1, CS61). Both of those files pass alone (40 of 40);
+  - `npm test --workspace packages/glass-shared`: 7 of 7 files;
+  - `npm run typecheck`: green. `npm run build --workspace apps/pages`: green;
+  - `pytest OspreyFlow_Build/tests/glass_trees`: 2081 passed, 24 skipped;
+  - the admin keyboard and scripts-off specs (`test/govuk/playwright.config.ts`, `keyboard/admin-`,
+    `scripts-off/admin-`): 95 passed after the fix in `2a09d70ee`, 4 failed before it.
+- **Fixed:** nothing in this part.

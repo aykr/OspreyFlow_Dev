@@ -200,3 +200,17 @@ AP64, AX, AR, DS, CX, then their own.
 - `away/AD3g`.
 
 None was skipped. Nothing was pushed, rebased or merged but the two named `away/` branches.
+
+## Catch-up, 29 November 2026
+
+- **Level with** origin/main at `7a256e323`, on branch `catchup/admin2`. `catchup/admin` (`673720426`), `away/AD3w`,
+  `away/AD3k2` and `away/AD3g` are merged in. Reviewed in `ADM3_UNIT_REPORT.md`.
+- **Tests run** through `d246_ns.sh` at nice 19, from `OspreyFlow_Core`:
+  - `npm test --workspace apps/pages`: 86 of 90 files passed. The four failures are the two known traversal probes and
+    two 5-second timeouts under the full suite (AQ1, CS61). Both of those files pass alone (40 of 40);
+  - `npm test --workspace packages/glass-shared`: 7 of 7 files;
+  - `npm run typecheck`: green. `npm run build --workspace apps/pages`: green;
+  - `pytest OspreyFlow_Build/tests/glass_trees`: 2081 passed, 24 skipped;
+  - the admin keyboard and scripts-off specs (`test/govuk/playwright.config.ts`, `keyboard/admin-`,
+    `scripts-off/admin-`): 95 passed after the fix in `2a09d70ee`, 4 failed before it.
+- **Fixed:** AD3g's own branch carries the DP6 and GD6 red from its merge of AD3w: the tab orders did not include Datasets and Connections (4 failed). Corrected in `2a09d70ee`; 95 passed after. The last merge's two conflicts were taken from this branch (`glassShared.d.ts` both sides, `FUNCTIONS.yaml`'s admin row with the DI rows and route `/admin`).
