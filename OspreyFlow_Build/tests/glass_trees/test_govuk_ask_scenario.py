@@ -31,6 +31,12 @@ comment and the fixture Conduit's answers in step:
   each refusal)                                                      -> `test_the_fixtures_answers_are_the_real_routes`
 * an answer drawn from graph facts outside the reader's view sent
   all the same (rules 3 and 4, the page's one read)                  -> `test_the_real_route_leaves_out_what_the_reader_may_not_see`
+* (slice GA1d) the fixture answering anything with a saved view that
+  the real routes do not (the views' list, a view's conversation,
+  each refusal with a view's id, a reject in a view)                 -> `test_the_fixtures_view_answers_are_the_real_routes`
+* the routes' order with a view, a view the reader may not see told
+  apart from none, a view's proposal found without the view          -> `test_the_view_routes_refuse_in_the_fixtures_order`
+* a view's conversation mixed with the case's                        -> `test_the_conversations_are_kept_apart`
 
 **The last two run the real route** (`GET /v1/investigations/{id}/questions`, the real app, the real `QuestionsService.history`
 and the real `WorkingSetService`) in this process over the synthetic world of `apps/pages/test/govuk/askWorld.json` (rule 9), with
@@ -43,7 +49,7 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none of its own. It 
 fault in an in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
 `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,02_GLASS_FRONTEND,03_CONDUIT_MIDDLEWARE,06_DECISIONS}.md`, and under
 `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/{ask.test.ts,
-askWorld.json,keyboard/ask.spec.ts,scripts-off/ask.spec.ts}`, `apps/pages/server/{ask,pageList,pages,conduit}.ts`,
+ask-post.test.ts,ask-review.test.ts,ask-view.test.ts,askConduit.ts,askWorld.json,keyboard/ask.spec.ts,scripts-off/ask.spec.ts}`, `apps/pages/server/{ask,pageList,pages,conduit}.ts`,
 `apps/pages/server/views/{askWords,notFoundWords}.ts`, `apps/workspace/src/questions/QuestionsPanel.tsx`,
 `apps/workspace/src/models/engines.tsx`, `packages/glass-shared/src/inspector/linkEventsApi.ts`,
 `packages/schemas/rights.py` and `services/api/{app,questions}.py`. It imports the real app and the test fakes
