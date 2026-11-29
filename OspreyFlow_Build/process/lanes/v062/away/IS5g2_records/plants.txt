@@ -1,0 +1,12 @@
+RED   VF12 a node the tables do not count put in the block
+RED   VF12 the node's own id kept in the block
+RED   VF12 a link to a node not drawn kept
+RED   VF8 a node's label said in the page's words
+RED   VF15 the module asking the Conduit (an expansion)
+RED   VF16 a data block drawn whatever the Test answered
+RED   VF17 Sigma allowed in every page bundle
+RED   VF18 a graph past the gate drawn
+RED   VF19 the row without its route
+RED   VF13 a node out of the arrow walk's reach
+RED   VF14 an empty canvas shown with scripts off
+GREEN VF12 (control: a no-op change, expected to stay green)

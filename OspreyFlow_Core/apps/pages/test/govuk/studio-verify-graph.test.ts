@@ -119,6 +119,12 @@ describe("Verify's graph on the GOV.UK tree (Scenario VF, IS5g2)", () => {
     expect(textOf(/<h3[^>]*>([\s\S]*?)<\/h3>/.exec(region)?.[1] ?? "")).toBe(VERIFY_WORDS.graphHeading);
     expect((region.match(/id="graph"/g) ?? []).length).toBe(1);
     expect(res.text.indexOf('class="studio-verify-graph"')).toBeLessThan(res.text.indexOf("<caption class=\"govuk-table__caption govuk-table__caption--m\">Entities"));
+    // A report with no node the tables count: no region at all, no block, and the tables as before.
+    const none = await make({}, { r1: { ...SAMPLE, nodes: [{ id: "dry-node-x", type: "Invoice", properties: {} }], edges: [] } });
+    const bare = await test(none);
+    expect(regionOf(bare.text)).toBeUndefined();
+    expect(blockOf(bare.text)).toBeUndefined();
+    expect(bare.text).toContain("<caption class=\"govuk-table__caption govuk-table__caption--m\">Entities");
     // Planted: the uncounted node and its link let in; an original id kept; a node carrying its properties.
     const planted = structuredClone(block) as Block;
     planted.graph.nodes.push({ id: "n9", type: "Invoice", label: "Uncounted invoice" });
