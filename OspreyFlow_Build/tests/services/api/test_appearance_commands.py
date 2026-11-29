@@ -131,7 +131,7 @@ def test_logo_runs_the_same_checks_and_is_audited_under_the_command_line(
     assert [r["principal"].id for r in audit.rows] == ["command-line:test-operator"] * 2
     not_one = _written(admin, b"GIF89a", "logo.gif")
     assert _run(admin, "logo", str(not_one), "--by", "test-operator") == 1
-    assert "PNG or an SVG" in capsys.readouterr().err
+    assert "The logo must be a PNG (image/png) or an SVG (image/svg+xml)." in capsys.readouterr().err
     assert _run(admin, "logo", str(admin._file.path.parent / "absent.png"), "--by", "x") == 1
 
 

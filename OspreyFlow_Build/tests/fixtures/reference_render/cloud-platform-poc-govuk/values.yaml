@@ -961,6 +961,8 @@ backups:
     subPath: model-settings
   - name: shared-map-settings
     subPath: map-settings
+  - name: shared-appearance-settings
+    subPath: appearance-settings
   clickhouse:
     env:
     - name: CLICKHOUSE_HOST
