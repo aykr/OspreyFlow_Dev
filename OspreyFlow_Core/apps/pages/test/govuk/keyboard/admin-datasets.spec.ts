@@ -1,5 +1,5 @@
 // Admin › Datasets by keyboard alone, with scripts on (slice AD3h; `CLAUDE.md` rule 13; scenario DS11): each action reached and carried
-// out by Tab, the arrow keys and Enter alone: a dataset's page opened from the table, its egress saved, its promotion policy saved, and its owners changed (slice AD3i). No
+// out by Tab, the arrow keys and Enter alone: a dataset's page opened from the table, its egress saved, its promotion policy saved, its owners changed (slice AD3i), and a removed case's layer run dry and deleted (slice AD3j). No
 // `page.mouse`, no `.click()`. The service is started in the case for the `govuk` tree, against a fixture Conduit that refuses what the
 // real routes refuse (`../adminDatasetsConduit.ts`).
 import { expect, test } from "@playwright/test";
@@ -24,9 +24,13 @@ test.beforeEach(async ({ context }) => {
 async function withDatasets(run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
   const conduit = await datasetsConduit({
-    readers: [{ token, rights: [ADMINISTER_SYSTEM], unit: "North unit" }],
+    readers: [{ token, id: "acct-ash", rights: [ADMINISTER_SYSTEM], unit: "North unit" }],
     datasets: [
-      { id: "ds-suppliers", name: "Suppliers", owning_unit: "North unit", egress: "none", kind: "source", authors: [{ id: "acct-ash", name: "Ash Example", approves: true }] },
+      {
+        id: "ds-suppliers", name: "Suppliers", owning_unit: "North unit", egress: "none", kind: "source", authors: [{ id: "acct-ash", name: "Ash Example", approves: true }],
+        // A removed case read directly (slice AD3j): its dry runs and its delete.
+        cases: [{ id: "c-gone", name: "Old orders review", state: "removed", items: 5, links: 2, size_bytes: 700 }],
+      },
       { id: "ds-orders", name: "Orders", owning_unit: "North unit", egress: "any", kind: "drawn" },
     ],
     // Who the directory says is a person (slice AD3i).
@@ -112,6 +116,33 @@ test.describe("Admin › Datasets with scripts", () => {
       await expect(page.getByRole("button", { name: "Save owners" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("status").filter({ hasText: "Suppliers's Authors are now Ash Example, Bo Sample." })).toHaveCount(1);
+    });
+  });
+
+  // A removed case's layer (slice AD3j, DS32; rule 13): each button by Enter.
+  test("DS32: a merge dry run by keyboard: its button by Enter, the result said, and back to the dataset by Enter", async ({ page }) => {
+    await withDatasets(async (base) => {
+      await openSuppliers(page, base);
+      await page.getByRole("button", { name: "Merge Old orders review into the dataset (dry run)" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Merge Old orders review into the dataset (dry run)");
+      await expect(page.getByRole("status").filter({ hasText: "Would merge 5 items and 2 links (700 bytes)" })).toHaveCount(1);
+      await page.getByRole("link", { name: "Back to Suppliers" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Suppliers");
+    });
+  });
+
+  test("DS32: a delete dry run then Delete now by keyboard: each button by Enter, the layer's deletion said once", async ({ page }) => {
+    await withDatasets(async (base) => {
+      await openSuppliers(page, base);
+      await page.getByRole("button", { name: "Delete Old orders review's layer (dry run)" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Delete Old orders review's layer (dry run)");
+      await page.getByRole("button", { name: "Delete Old orders review's layer now" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Suppliers");
+      await expect(page.getByRole("status").filter({ hasText: "Old orders review: The layer was deleted" })).toHaveCount(1);
     });
   });
 });
