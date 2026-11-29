@@ -668,7 +668,7 @@ describe("saved patterns", () => {
     const e = await world();
     const saved = await postAs(e, step("save", b19(), [["name", "Common contacts"]]));
     expect(saved.status).toBe(303);
-    expect(calls(e.conduit)).toEqual([SAVE]);
+    expect(calls(e.conduit)).toEqual(["GET /v1/ontology", SAVE]);
     expect(bodiesOf(e.conduit, SAVE)).toEqual([{ pattern_id: null, name: "Common contacts", definition: toPatternQuery(b19()) }]);
     const made = e.conduit.saved[e.conduit.saved.length - 1] as Json;
     const fresh = (row: Json): Json => Object.fromEntries(Object.entries(row).filter(([k]) => !["id", "pattern_id", "created_at"].includes(k)));
@@ -723,6 +723,11 @@ describe("refusals", () => {
     expect(refusalProblems(loaded, unknown)).toEqual([]);
     const saved = await postAs(e, [...step("save", b19(), [["name", "Mine now"]]), ["saved", "pat-bonded"]]);
     expect(refusalProblems(saved, unknown)).toEqual([]);
+    // A pattern of a type the ontology does not hold is not saved: it could never be loaded here again.
+    e.conduit.calls.splice(0);
+    const strange = { nodes: [{ var: "a", entityType: "Supplier", pinnedNodeId: null, pinnedLabel: null, where: {} }], edges: [] };
+    expect(refusalProblems(await postAs(e, [["step", "save"], ["pattern", JSON.stringify(strange)], ["name", "x"]]), unknown)).toEqual([]);
+    expect(calls(e.conduit)).toEqual(["GET /v1/ontology"]);
     expect(saved.text).not.toContain("someone else");
   });
 

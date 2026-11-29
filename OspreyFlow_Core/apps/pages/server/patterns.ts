@@ -261,7 +261,8 @@ async function patternsGet(req: Request, res: Response): Promise<void> {
   const ours = said !== undefined && said.caseId === caseId && said.pattern === patternId ? said : undefined;
   if (said !== undefined && said.caseId === caseId) delete req.session.patternsSaid;
   if (patternId === undefined) {
-    return draw(res, frame, { state: ours?.state ?? emptyPattern(), ...(ours ? { banner: { says: ours.says, toGraph: ours.toGraph } } : {}) });
+    const kept = ours?.state !== undefined && fitsOntology(ours.state, frame.ontology) ? ours.state : emptyPattern();
+    return draw(res, frame, { state: kept, ...(ours ? { banner: { says: ours.says, toGraph: ours.toGraph } } : {}) });
   }
   const loaded = await ask(conduit, { path: v1("investigations", caseId, "patterns", patternId) });
   if (loaded === undefined) return unreadable(res);
@@ -480,6 +481,12 @@ async function savePost(req: Request, res: Response, conduit: Conduit, caseId: s
   const problems = [...sendProblems(state, false), ...(name === "" ? [PATTERNS_WORDS.emptyName] : name.length > MAX_NAME ? [PATTERNS_WORDS.longName] : [])];
   let reply: Reply | undefined;
   if (problems.length === 0) {
+    // The ontology first: a pattern of a type it does not hold would be saved and could never be loaded here again.
+    const schema = await ask(conduit, { path: v1("ontology") });
+    if (schema?.status === 401) return ended(res);
+    const ontology = schema?.status === 200 ? ontologyOf(schema.json) : undefined;
+    if (ontology === undefined) return unreadable(res);
+    if (!fitsOntology(state, ontology)) return notFound(res);
     reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "patterns", "save"), json: { pattern_id: savedId ?? null, name, definition: wireOf(state) } });
     if (reply?.status === 401) return ended(res);
     if (reply?.status === 404) return notFound(res);
