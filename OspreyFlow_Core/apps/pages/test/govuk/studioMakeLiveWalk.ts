@@ -110,3 +110,30 @@ export async function openADraftFromAVersion(page: Page, base: string, conduit: 
   const reverts = conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/model/revert"));
   expect(reverts.map((c) => JSON.parse(c.body))).toEqual([{ version: 2 }]);
 }
+
+/** No live model, no lists yet, and one of the dataset's own files in the ingest folder (slice IS2c2). */
+export function seedLists(conduit: FakeConduit): void {
+  conduit.models.set(DATASET, { live: null, draft: null });
+  conduit.lists.files.set(DATASET, [{ name: "depots.csv", source_location: `/ingest/uploaded/${DATASET}/depots.csv`, text: "depot_code,depot_name\nD1,North\n" }]);
+}
+
+/** From the Model page: "Reference lists", a list added by its name and key column, then given rows from depots.csv (slice IS2c2). */
+export async function addAListAndGiveItRows(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  seedLists(conduit);
+  await openStudio(page, base, MODEL);
+  await enterOn(page, "Reference lists");
+  await page.getByLabel("Name", { exact: true }).focus();
+  await page.keyboard.type("Depots");
+  await page.getByLabel("Key column (the column that identifies a row)").focus();
+  await page.keyboard.type("depot_code");
+  await enterOn(page, "Add a list", "button");
+  await expect(page.getByText("Depots was added. Give it rows from one of the dataset's own files.")).toBeVisible();
+  const select = page.getByLabel("File for Depots");
+  await select.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(select).toHaveValue("depots.csv");
+  await enterOn(page, "Give Depots its rows", "button");
+  await expect(page.getByText("Depots is now version 1")).toBeVisible();
+  const made = conduit.calls.filter((c) => c.method === "POST" && /\/reference-lists$/.test(c.path));
+  expect(made.map((c) => JSON.parse(c.body))).toEqual([{ name: "Depots", key_column: "depot_code" }]);
+}

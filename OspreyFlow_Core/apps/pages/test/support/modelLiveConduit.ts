@@ -321,3 +321,148 @@ function answerVersions(res: ServerResponse, asked: Ask, which: "versions" | "re
   json(res, 201, draft);
   return true;
 }
+
+// ------------------------------------------------------------------------------------------------ a dataset's reference lists (IS2c2)
+
+/** One of a dataset's own lists, as the fake keeps it: its record and the rows of its highest version. */
+export interface FakeOwnList {
+  id: string;
+  name: string;
+  key_column: string;
+  /** The highest version of its rows kept; `null` before its first rows. */
+  version: number | null;
+  /** The file text its highest version was read from, so the same rows again change nothing. */
+  rows?: string;
+}
+
+/** One of the dataset's own files in the ingest folder, as `GET …/source-files` lists it. */
+export interface FakeSourceFile {
+  name: string;
+  source_location: string;
+  text: string;
+}
+
+export interface FakeLists {
+  own: Map<string, FakeOwnList[]>;
+  /** The deployment-wide lists each dataset subscribes to, by name and version. */
+  subscribed: Map<string, { id: string; name: string; version: number }[]>;
+  files: Map<string, FakeSourceFile[]>;
+}
+
+export function freshLists(): FakeLists {
+  return { own: new Map(), subscribed: new Map(), files: new Map() };
+}
+
+/** The Conduit's own words for the lists (`services/api/app.py`, `services/api/list_connector.py`). */
+export const LIST_WORDS = {
+  notOffered: "That file is not one of this dataset's files in the ingest folder. Choose it from the dataset's files, or upload it.",
+  alreadyNamed: (name: string) => `this dataset already has a list named “${name}”: choose another name`,
+  notNamed: "the dataset's live domain model names no list of that id; add it to the model first",
+  firstNeeds: "a list's first import needs its name and its key column",
+  updated: (name: string, version: number) => `${name} is now version ${version}`,
+  unchanged: (name: string, version: number) => `${name} is unchanged at version ${version}`,
+};
+
+let listIds = 0;
+
+/**
+ * `GET` and `POST /v1/datasets/{id}/reference-lists`, `GET …/reference-lists/offered`, `POST …/reference-lists/{list_id}/import`
+ * and `GET /v1/datasets/{id}/source-files`, refused in the real routes' order (rule 15): the right (edit_target_model for the
+ * lists and their creation, edit_pipelines for the offered lists, add_ingest_files for the files and the import), the dataset's
+ * gate, the composite (on a write), the body, then the route's own refusals.
+ */
+export function answerLists(res: ServerResponse, asked: Ask & { lists: FakeLists }): boolean {
+  const { json, path, method } = asked;
+  const own = /^\/v1\/datasets\/([^/]+)\/reference-lists$/.exec(path);
+  const offered = /^\/v1\/datasets\/([^/]+)\/reference-lists\/offered$/.exec(path);
+  const imported = /^\/v1\/datasets\/([^/]+)\/reference-lists\/([^/]+)\/import$/.exec(path);
+  const files = /^\/v1\/datasets\/([^/]+)\/source-files$/.exec(path);
+  const found = own ?? offered ?? imported ?? files;
+  if (!found) return false;
+  if ((offered || files) && method !== "GET") return false;
+  if (imported && method !== "POST") return false;
+  if (own && method !== "GET" && method !== "POST") return false;
+  const right = own ? "edit_target_model" : offered ? "edit_pipelines" : "add_ingest_files";
+  if (!asked.has(right)) {
+    json(res, 403, { detail: { error: "right_required", right } });
+    return true;
+  }
+  const dataset = decodeURIComponent(found[1] as string);
+  if (!asked.visibleDataset(dataset)) {
+    json(res, 404, { detail: "not_found" });
+    return true;
+  }
+  const lists = asked.lists.own.get(dataset) ?? [];
+  if (own && method === "GET") {
+    json(res, 200, [...lists].sort((a, b) => a.name.localeCompare(b.name)).map((l) => ({ id: l.id, name: l.name, key_column: l.key_column, version: l.version })));
+    return true;
+  }
+  if (offered) {
+    json(res, 200, [
+      ...lists.filter((l) => l.version !== null).map((l) => ({ id: l.id, name: l.name, kind: "reference", version: l.version, deployment_wide: false })),
+      ...(asked.lists.subscribed.get(dataset) ?? []).map((l) => ({ id: l.id, name: l.name, kind: "screening", version: l.version, deployment_wide: true })),
+    ]);
+    return true;
+  }
+  if (files) {
+    json(res, 200, { root: "/ingest", files: (asked.lists.files.get(dataset) ?? []).map((f) => ({ name: f.name, source_location: f.source_location, size_bytes: f.text.length, modified_at: 0, uploaded: true, dataset_id: dataset })) });
+    return true;
+  }
+  if (asked.composite) {
+    json(res, 409, { error: "composite_read_only", detail: asked.compositeWords });
+    return true;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(asked.body);
+  } catch {
+    json(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+    return true;
+  }
+  const given = (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : {}) as Record<string, unknown>;
+  const text = (key: string, max: number): string | undefined => {
+    const v = given[key];
+    return typeof v === "string" && v.length >= 1 && v.length <= max ? v : undefined;
+  };
+  if (own) {
+    // `DatasetOwnListInput`: a name and a key column, nothing else.
+    const name = text("name", 120);
+    const key = text("key_column", 120);
+    if (name === undefined || key === undefined || Object.keys(given).some((k) => k !== "name" && k !== "key_column")) {
+      json(res, 422, { detail: [{ type: "invalid", loc: ["body"], msg: "Input should be a name and a key column" }] });
+      return true;
+    }
+    if (lists.some((l) => l.name.toLowerCase() === name.trim().toLowerCase())) {
+      json(res, 422, { detail: { error: "list_refused", detail: LIST_WORDS.alreadyNamed(name.trim()) } });
+      return true;
+    }
+    const made: FakeOwnList = { id: `rl-${++listIds}`, name: name.trim(), key_column: key.trim(), version: null };
+    asked.lists.own.set(dataset, [...lists, made]);
+    json(res, 201, { id: made.id, dataset_id: dataset, name: made.name, key_column: made.key_column, created_by: asked.personId ?? "analyst-1", created_at: new Date().toISOString() });
+    return true;
+  }
+  // The import: `DatasetOwnListImportInput`, then the file offered, then the list one of the dataset's own.
+  const location = text("location", 400);
+  if (location === undefined || Object.keys(given).some((k) => !["location", "name", "key_column"].includes(k))) {
+    json(res, 422, { detail: [{ type: "invalid", loc: ["body"], msg: "Input should be a location, and a name and key column" }] });
+    return true;
+  }
+  const file = (asked.lists.files.get(dataset) ?? []).find((f) => f.source_location === location);
+  if (file === undefined) {
+    json(res, 422, { detail: { error: "source_not_offered", detail: LIST_WORDS.notOffered } });
+    return true;
+  }
+  const list = lists.find((l) => l.id === decodeURIComponent(imported?.[2] as string));
+  if (list === undefined) {
+    json(res, 422, { detail: { error: "list_refused", detail: LIST_WORDS.notNamed } });
+    return true;
+  }
+  if (list.version !== null && list.rows === file.text) {
+    json(res, 200, { list_id: list.id, outcome: "unchanged", version: list.version, words: LIST_WORDS.unchanged(list.name, list.version) });
+    return true;
+  }
+  list.version = (list.version ?? 0) + 1;
+  list.rows = file.text;
+  json(res, 200, { list_id: list.id, outcome: "updated", version: list.version, words: LIST_WORDS.updated(list.name, list.version) });
+  return true;
+}

@@ -46,8 +46,8 @@ import type { AddressInfo } from "node:net";
 
 import { answerLoadRules } from "../govuk/loadRulesConduit.js";
 import { answerPublish } from "../govuk/publishConduit.js";
-import { answerMakeLive, freshMakeLive } from "./modelLiveConduit.js";
-import type { FakeMakeLive } from "./modelLiveConduit.js";
+import { answerLists, answerMakeLive, freshLists, freshMakeLive } from "./modelLiveConduit.js";
+import type { FakeLists, FakeMakeLive } from "./modelLiveConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -234,6 +234,8 @@ export interface FakeConduit {
   proposals: Map<string, FakeProposal[]>;
   /** *Make live* (slice IS2b): each dataset's impact seed, who already has owners, the teams, and each Make live carried out. */
   makeLive: FakeMakeLive;
+  /** A dataset's own reference lists, its subscriptions and its files (slice IS2c2). */
+  lists: FakeLists;
   people: Map<string, Person>;
   stop(): Promise<void>;
 }
@@ -277,6 +279,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     failNextOrderSave: false,
     proposals: new Map(),
     makeLive: freshMakeLive(),
+    lists: freshLists(),
     people: new Map(people.map((p) => [p.token, p])),
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
@@ -702,6 +705,8 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     if (answerProposals(res, asked)) return;
     // *Make live* (slice IS2b), refused in the real routes' order: `modelLiveConduit.ts`.
     if (answerMakeLive(res, { ...asked, models: fake.models, live: fake.makeLive })) return;
+    // A dataset's reference lists (slice IS2c2), refused in the real routes' order: `modelLiveConduit.ts`.
+    if (answerLists(res, { ...asked, models: fake.models, live: fake.makeLive, lists: fake.lists })) return;
     return json(res, 404, { detail: "Not Found" });
   };
 
