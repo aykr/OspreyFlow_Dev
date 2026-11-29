@@ -1,0 +1,48 @@
+{#- Find connections (slice GG4g; scenario EX; FUNCTIONS row `find-connections`; ADR-116), read-only, drawn on the server and complete
+    without a script. The title is the one heading of the first level; then any problem in the error summary; then one GET form of this
+    page's own path: a name for From and for To and Find matches, and, once matched, each end's matches as radios in a fieldset with its
+    legend and Find connections; then the routes: how many degrees apart the two are, each degree's routes in words in its own group,
+    "more" said where the route said it, and a link to widen one degree further, to eight. A node id is only a radio's value or a link's
+    query, never text. The words are `server/views/exploreWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if view.kind == "form" or view.kind == "found" %}
+{% if view.problems.length %}<div class="govuk-error-summary" role="alert" tabindex="-1" autofocus><h2 class="govuk-error-summary__title">{{ words.problem }}</h2><ul>{% for p in view.problems %}<li><a href="{{ p.href }}">{{ p.text }}</a></li>{% endfor %}</ul></div>
+{% endif %}<p>{{ words.lead }}</p>
+<form method="get" action="/cases/connections" aria-labelledby="connections-heading">
+<h2 id="connections-heading">{{ words.formHeading }}</h2>
+<input type="hidden" name="case" value="{{ view.form.caseId }}">
+<p id="connections-hint" class="govuk-hint">{{ words.hint }}</p>
+<label class="govuk-label" for="connections-from">{{ words.from }}</label> <input class="govuk-input" type="text" id="connections-from" name="from_name" aria-describedby="connections-hint" value="{{ view.form.fromName }}">
+<label class="govuk-label" for="connections-to">{{ words.to }}</label> <input class="govuk-input" type="text" id="connections-to" name="to_name" aria-describedby="connections-hint" value="{{ view.form.toName }}">
+<button type="submit" class="govuk-button" name="step" value="match">{{ words.findMatches }}</button>
+{% for end in view.ends %}<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend">{{ end.legend }}</legend>
+{% if end.said %}<p>{{ end.said }}</p>
+{% endif %}{% for option in end.options %}<div class="govuk-radios__item"><input class="govuk-radios__input" type="radio" id="{{ option.id }}" name="{{ end.name }}" value="{{ option.value }}"{% if option.checked %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="{{ option.id }}">{{ option.label }}</label></div>
+{% endfor %}</fieldset>
+{% endfor %}{% if view.canFind %}<button type="submit" class="govuk-button" name="step" value="find">{{ words.find }}</button>
+{% endif %}</form>
+{% if view.kind == "found" %}
+<h2 id="routes">{{ words.routes }}</h2>
+{% if view.apart %}<p>{{ view.apart }}</p>
+{% endif %}{% if view.noneUpTo %}<p>{{ view.noneUpTo }}</p>
+{% endif %}{% for group in view.groups %}<div class="connections-degree"><h3>{{ group.heading }}</h3>
+{% if group.routes.length %}<ol>{% for route in group.routes %}<li>{{ route }}</li>{% endfor %}</ol>
+{% endif %}{% if group.more %}<p>{{ group.more }}</p>
+{% endif %}{% if group.noRoute %}<p>{{ group.noRoute }}</p>
+{% endif %}</div>
+{% endfor %}{% if view.further %}<p><a href="{{ view.further.href }}">{{ view.further.text }}</a></p>
+{% endif %}{% endif %}
+<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}

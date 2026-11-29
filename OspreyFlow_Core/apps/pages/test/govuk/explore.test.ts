@@ -269,7 +269,8 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
   it("EX8: what's new: each list the latest first and counted, a load by what it wrote, a mark with its reason, and nobody's id", async () => {
     const w = await world();
     const res = await getAs(w, pageOf(CASE));
-    const news = sectionOf(res.text, "news");
+    // The last block runs to the page's ways back, which are not the block's.
+    const news = sectionOf(res.text, "news").split('<p><a href="/cases?case=')[0] as string;
     expect(paragraphsOf(news)).toEqual(["Counted at 09:05 UTC, and again after any change.", "The latest 10 of 14 loads.", "All 2 confirmed shown.", "All 1 marked shown."]);
     const items = itemsOf(news);
     expect(items[0]).toBe("Written outside a load: 3 entities and 1 link, the latest on 4 March 2026 at 08:00 UTC");
@@ -281,7 +282,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     ]);
     for (const word of ["load-1", "recipe-orders", "acct-person-7", "acct-person-8", "acct-person-9", "Marlow"]) expect(strip(res.text), word).not.toContain(word);
     const quiet = await world({ cases: [depotCase({ news: { loads: [], loads_total: 0, confirmed: [], marked: [] } })] });
-    expect(paragraphsOf(sectionOf((await getAs(quiet, pageOf(CASE))).text, "news"))).toEqual(["Counted at 09:05 UTC, and again after any change.", "No loads you can see.", "Nothing confirmed you can see.", "Nothing marked you can see."]);
+    expect(paragraphsOf(sectionOf((await getAs(quiet, pageOf(CASE))).text, "news")).slice(0, -2)).toEqual(["Counted at 09:05 UTC, and again after any change.", "No loads you can see.", "Nothing confirmed you can see.", "Nothing marked you can see."]);
   });
 
   it("EX9: no node, link, group or load id is anywhere in the page", async () => {
@@ -425,7 +426,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       "a: Site · 1",
       "a: Supplier · 1",
       "a: Show the next 10",
-      "a: Show the next 10",
+      "a: Show the next 2",
       "a: Back to the case",
       "a: Back to Home",
     ]);

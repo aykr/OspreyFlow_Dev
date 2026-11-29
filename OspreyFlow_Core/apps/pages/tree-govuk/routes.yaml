@@ -23,3 +23,5 @@ routes:
   - /cases/graph/batch
   - /cases/graph/add
   - /cases/timeline
+  - /cases/explore
+  - /cases/connections

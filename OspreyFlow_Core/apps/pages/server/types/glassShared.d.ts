@@ -214,3 +214,17 @@ export function viewBody(view: ViewToSave): Record<string, unknown>;
  */
 export type EventsElsewhereParts = { lead: string; cases: { investigation_id: string; name: string; after: string }[] };
 export function eventsElsewhereParts(found: { has_events: boolean; held_by?: { investigation_id: string; name?: string | null }[] } | null): EventsElsewhereParts | null;
+
+/*
+ * For the Explore and Find connections pages' words (`server/views/exploreWords.ts`; slice GG4g): a link's type by its name in sentence
+ * case and its count by what it counts (`packages/glass-shared/src/canvas/linkLabel.ts`), and what an email link's count is called
+ * (`packages/glass-shared/src/inspector/linkEventsApi.ts`). `test/govuk/explore.test.ts` holds these to the package's own types.
+ */
+export interface NamedType {
+  name: string;
+  label?: string | null;
+}
+export function linkTypeName(type: string, types: readonly NamedType[]): string;
+export type EventsNoun = "emails" | "messages" | "events";
+export function linkCaption(typeName: string, count: number, noun: EventsNoun): string;
+export function eventsNoun(edgeType: string, source: { type: string; properties?: { [k: string]: unknown } } | undefined): EventsNoun;

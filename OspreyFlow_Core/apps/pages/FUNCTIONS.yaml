@@ -279,9 +279,18 @@ functions:
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
   - id: graph-extras
     name: "Graph extras: Explore panel, find connections (layouts, menus, icons, labels, zoom are inside `W/canvas/`)"
-    where: "apps/workspace/src/explore/, apps/workspace/src/connections/"
+    where: "apps/workspace/src/explore/"
     slice: "R6"
-    scenario: "A9, B21"
+    scenario: "A9, B21, EX1, EX2, EX3, EX4, EX5, EX6, EX7, EX8, EX9, EX15, EX16, EX17, EX18, EX19, EX20, EX21, EX22"
+    route: ""
+    status: "planned"
+  # GG4g question 2 (a): Find connections is its own page, so its own row, as GR4a's board page was given its own; split from
+  # graph-extras, which keeps the Explore panel. Its route stays empty until the function is whole (a route put on the graph, later).
+  - id: find-connections
+    name: "Find connections"
+    where: "apps/workspace/src/connections/"
+    slice: "GG4g"
+    scenario: "EX10, EX11, EX12, EX13, EX14, EX15, EX16, EX17, EX18, EX19, EX20, EX21, EX22"
     route: ""
     status: "planned"
   - id: drawing-boards
