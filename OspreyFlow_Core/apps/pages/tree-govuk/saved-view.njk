@@ -1,0 +1,96 @@
+{#- One saved view of a case, read-only (slice GG2b; scenario GV), drawn on the server and complete without a script: the view's items and
+    links as two tables, each with a caption, column headers (th, scope col) and a row header for each row, in the order the route sent them,
+    each a page of the route's rows with a sentence saying which, and links to the page before and after (GOV.UK pagination). With scripts
+    on, the graph module (`modules/graph/saved-view.page.ts`) shows the canvas region, which stays hidden without it, draws the view at its
+    saved places, and closes the details element, which holds the same tables below the canvas. The page has no form and writes nothing.
+    The words are `server/views/savedViewWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% macro pager(p, words) %}
+{% if p.previous or p.next %}<nav class="govuk-pagination" aria-label="{{ p.range }}">
+{% if p.previous %}<div class="govuk-pagination__prev"><a class="govuk-pagination__link" href="{{ p.previous }}" rel="prev"><span class="govuk-pagination__link-title">{{ words.previous }}</span></a></div>
+{% endif %}{% if p.next %}<div class="govuk-pagination__next"><a class="govuk-pagination__link" href="{{ p.next }}" rel="next"><span class="govuk-pagination__link-title">{{ words.next }}</span></a></div>
+{% endif %}</nav>
+{% endif %}
+{% endmacro %}
+{% block content %}
+{% if view.kind == "view" %}
+<h1>{{ view.name }}</h1>
+<p>{{ words.lede }}</p>
+{% if view.missing %}<p class="govuk-inset-text">{{ view.missing }}</p>{% endif %}
+<div class="saved-view__graph" id="saved-view-graph" hidden>
+<p id="saved-view-help" class="govuk-hint">{{ words.canvasHelp }}</p>
+<div class="saved-view__zoom" role="group" aria-label="Zoom">
+<button type="button" class="btn" data-action="zoom-in">{{ words.zoomIn }}</button>
+<button type="button" class="btn" data-action="zoom-out">{{ words.zoomOut }}</button>
+<button type="button" class="btn" data-action="fit">{{ words.fit }}</button>
+</div>
+<p class="saved-view__status" id="saved-view-status">{{ words.drawing }}</p>
+<div class="saved-view__canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="saved-view-help"></div>
+<p class="saved-view__announce" id="saved-view-announce" role="status" aria-live="polite"></p>
+<div class="saved-view__panel">
+<h2>{{ words.panelTitle }}</h2>
+<dl>
+<dt>{{ words.panelItem }}</dt><dd id="saved-view-panel-label">{{ words.nothingSelected }}</dd>
+<dt>{{ words.panelType }}</dt><dd id="saved-view-panel-type"></dd>
+</dl>
+</div>
+</div>
+<details class="govuk-details" id="saved-view-tables" open>
+<summary class="govuk-details__summary"><span class="govuk-details__summary-text">{{ words.tablesSummary }}</span></summary>
+<div class="govuk-details__text">
+{% if view.nodes.length %}
+<table class="table govuk-table">
+<caption class="caption govuk-table__caption">{{ words.nodesCaption }}</caption>
+<thead>
+<tr>{% for column in words.nodeColumns %}<th scope="col" class="govuk-table__header">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for r in view.nodes %}<tr><th scope="row" class="govuk-table__header">{{ r.label }}</th><td class="govuk-table__cell">{{ r.type }}</td></tr>
+{% endfor %}</tbody>
+</table>
+<p>{{ view.nodesPager.range }}{% if view.nodesPager.pageOf %}. {{ view.nodesPager.pageOf }}{% endif %}</p>
+{{ pager(view.nodesPager, words) }}
+{% else %}
+<p>{{ words.noNodes }}</p>
+{% endif %}
+{% if view.links.length %}
+<table class="table govuk-table">
+<caption class="caption govuk-table__caption">{{ words.linksCaption }}</caption>
+<thead>
+<tr>{% for column in words.linkColumns %}<th scope="col" class="govuk-table__header">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for r in view.links %}<tr><th scope="row" class="govuk-table__header">{{ r.from }}</th><td class="govuk-table__cell">{{ r.type }}</td><td class="govuk-table__cell">{{ r.to }}</td></tr>
+{% endfor %}</tbody>
+</table>
+<p>{{ view.linksPager.range }}{% if view.linksPager.pageOf %}. {{ view.linksPager.pageOf }}{% endif %}</p>
+{{ pager(view.linksPager, words) }}
+{% else %}
+<p>{{ words.noLinks }}</p>
+{% endif %}
+</div>
+</details>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "too-large" %}
+<h1>{{ words.tooLargeTitle }}</h1>
+<p>{{ view.says }}</p>
+<h2>{{ words.whatYouCanDo }}</h2>
+<ul>
+{% for option in view.options %}<li>{{ option }}</li>
+{% endfor %}</ul>
+<p>{{ words.noPageYet }}</p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.unreadable }}</h1>
+<div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<h1>{{ words.unreadable }}</h1>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}
+{% block page_data %}{% if draws %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block scripts %}{% if draws %}{% set graph = assetIfBuilt('modules/graph/saved-view.page.ts') %}{% if graph %}<script type="module" src="{{ graph }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}{% endblock %}

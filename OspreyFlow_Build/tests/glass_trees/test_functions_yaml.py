@@ -67,7 +67,7 @@ SCOPES = (WHOLE, PART, SCRIPTS_OFF)
 SCRIPTS_OFF_CLASS = ("scripts-off-resize", "scripts-off-reorder", "scripts-off-drawn-canvas")
 
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-EXPECTED_FUNCTIONS = 50
+EXPECTED_FUNCTIONS = 51
 
 # Functions with no spec/08 scenario today (ADR-152 decision 12: each gets one before its page is built).
 # The list may only shrink: a new function with none fails the test. A slice that writes a scenario removes

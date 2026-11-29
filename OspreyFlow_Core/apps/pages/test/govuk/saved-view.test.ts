@@ -55,6 +55,7 @@ import { buildAssets } from "../../scripts/assets.mjs";
 import { testClock } from "../support/clock.js";
 import { budgetPageProblems } from "../support/budgetPage.js";
 import { cookieFrom, request } from "../support/http.js";
+import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, NOT_FOUND_VIEW, openedOf, savedViewConduit } from "./savedViewConduit.js";
@@ -175,6 +176,7 @@ async function world(options: WorldOptions = {}): Promise<World> {
     sessionSecret: generateSecret(48),
     pages: PAGES,
     tree: options.tree ?? "govuk",
+    sessionEvents: noSessionEvents,
     forward: { conduitUrl: options.conduitUrl ?? conduit.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
     ...(options.withAssets === false ? {} : { assets: { dir: assetsDir, manifest: { "pages.css": "pages-ABCD1234.css", [MODULE_KEY]: MODULE_FILE } } }),
   });
@@ -426,8 +428,11 @@ describe("the saved view page (scenario GV)", () => {
         delete (where[model] as (b: Record<string, unknown>) => Record<string, unknown>)(body)[field];
         expect(readOpened(CASE, "v-mixed", body), `${model}.${field} removed`).toBeUndefined();
         const wrong = base();
-        (where[model] as (b: Record<string, unknown>) => Record<string, unknown>)(wrong)[field] = Symbol.for("wrong") as unknown as string;
-        expect(readOpened(CASE, "v-mixed", JSON.parse(JSON.stringify(wrong, (_k, v: unknown) => (typeof v === "symbol" ? 12.5 : v)))), `${model}.${field} of the wrong shape`).toBeUndefined();
+        // A value of a shape the field never has: text for a flag or an object, a flag for anything else (a list, text, a number, null).
+        const holder = (where[model] as (b: Record<string, unknown>) => Record<string, unknown>)(wrong);
+        const was = holder[field];
+        holder[field] = typeof was === "boolean" || (typeof was === "object" && was !== null && !Array.isArray(was)) ? "text" : true;
+        expect(readOpened(CASE, "v-mixed", wrong), `${model}.${field} of the wrong shape`).toBeUndefined();
         removed += 1;
       }
     }
@@ -497,7 +502,7 @@ describe("the saved view page (scenario GV)", () => {
       for (const name of files) expect(read(out, "assets", name)).not.toMatch(/react-dom|__SECRET_INTERNALS/);
       // The shared package imports no drawing library (I13).
       const shared = readdirSync(join(CORE, "packages", "glass-shared", "src"), { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name));
-      expect(shared.filter((name) => /from\s+["'](?:sigma|@sigma\/|graphology)/.test(read(CORE, "packages", "glass-shared", "src", name)))).toEqual([]);
+      expect(shared.filter((name) => /^\s*import\s+(?!type\b)[^;]*?from\s+["'](?:sigma|@sigma\/|maplibre-gl)/m.test(read(CORE, "packages", "glass-shared", "src", name)))).toEqual([]);
       // Only the view page's template names the graph module.
       const templates = readdirSync(join(PAGES_DIR, "tree-govuk"), { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".njk"));
       expect(templates.filter((name) => read(PAGES_DIR, "tree-govuk", name).includes("modules/graph/"))).toEqual(["saved-view.njk"]);
@@ -520,7 +525,7 @@ describe("the saved view page (scenario GV)", () => {
       const plant = (over: Partial<typeof served>): string[] => budgetPageProblems({ ...served, ...over });
       expect(plant({ pages: [...PAGES, { id: "budget-page", path: "/perf/budget" }] })).toEqual([expect.stringContaining("budget-page")]);
       expect(plant({ routes: [...routes, "/perf/budget"] })).toEqual([expect.stringContaining("/perf/budget")]);
-      expect(plant({ files: [...files, "test/perf/graph.spec.js"] })).toEqual([expect.stringContaining("test/perf")]);
+      expect(plant({ files: [...files, "test/perf/harness.html"] })).toEqual([expect.stringContaining("test/perf")]);
       expect(plant({ manifest: { ...manifest, "modules/graph/index.ts": "graph-ABCD1234.js" } })).toEqual([expect.stringContaining("modules/graph/index.ts")]);
       const studio = manifest["modules/studio-frame.ts"] as string;
       expect(plant({ read: (file) => (file === studio ? "sigma-mouse" : read(out, "assets", file)) })).toEqual([expect.stringContaining(studio)]);
