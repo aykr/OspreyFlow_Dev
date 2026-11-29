@@ -49,7 +49,7 @@ async function chooseRadio(page: Page, first: string, name: string): Promise<voi
 /** Tab to a button that posts, press it, and wait for the page it opens. */
 async function press(page: Page, name: string, key = "Enter"): Promise<void> {
   await tabTo(page, name);
-  await Promise.all([page.waitForEvent("framenavigated"), page.keyboard.press(key)]);
+  await Promise.all([page.waitForEvent("framenavigated"), key === "Enter" ? page.keyboard.press("Enter") : page.keyboard.press(key)]);
   await page.waitForLoadState("load");
 }
 

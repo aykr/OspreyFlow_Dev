@@ -25,3 +25,4 @@ routes:
   - /studio/sources
   - /cases/timeline
   - /studio/screening-lists
+  - /studio/connect

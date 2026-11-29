@@ -1,0 +1,364 @@
+/**
+ * Connect, as a page of the GOV.UK tree (slice IS5f1; `spec/09_INGEST_STUDIO.md` §2, Connect; ADR-067, ADR-068, ADR-127 decision 3;
+ * FUNCTIONS row `studio-connect`; scenario CN). The route, and what it draws:
+ *
+ *   GET  /studio/connect?case=<case>                       a new pipeline draft's Connect form
+ *   GET  /studio/connect?case=<case>&pipeline=<id>         that draft's own settings, as stored
+ *   POST /studio/connect                                   `op` save (`POST` a draft, or `PATCH` it), or add-unit (redrawn, nothing sent)
+ *
+ * In the Studio's frame, with Pipelines as the open place. React's `ConnectScreen` as one GOV.UK form, in React's order and words: the
+ * label; the connector as radios (one not yet available is a disabled radio, with React's words); where the data is (a file already on
+ * the server, as radios, or a typed path or address); the handling marking (the scheme's classifications at or below the reader's
+ * clearance as radios, none chosen, with React's words for a blank); the handling code, the originator and the owning unit; the units
+ * the source's rows may name, each a field, *Add unit* a submit button that draws one more and saves nothing (the brief's question 2
+ * (a)); the columns that carry the marking; and the legal basis.
+ *
+ * Every read and write is made as the person (rules 3 and 4): the connectors, the handling scheme, the reader's clearance, the case's
+ * files on the server and, when editing, the draft. The draft, or a case not theirs, refused is one sentence; the file listing refused
+ * is said where the files would be. Saving is a post sent whatever the page guesses, of exactly `ConnectDraftInput` as React's
+ * `formToInput` builds it, never `deduplicate` (IS5f3's). Its outcome is a banner held in the session for the draft's page, never in the
+ * address. *Continue to Profile* waits for its page (IS5f2): until then, a draft not yet ready says React's sentence.
+ */
+import type { Request, Response } from "express";
+
+import { ConduitUnreachable, v1 } from "./conduit.js";
+import type { Conduit, Reply } from "./conduit.js";
+import type { PageModule } from "./pages.js";
+import { context, loadFrame, one } from "./studio.js";
+import type { Frame } from "./studio.js";
+import { offeredMarkings } from "./views/sourceGovernanceWords.js";
+import {
+  CONNECT_WORDS,
+  EMPTY_FORM,
+  HANDLING_BINDABLE,
+  HANDLING_PART_LABELS,
+  blankRecordedAs,
+  describeFileSize,
+  draftToForm,
+  formFrom,
+  formToInput,
+  sourceDeclarationProblem,
+} from "./views/connectWords.js";
+import type { ConnectForm } from "./views/connectWords.js";
+import { refusalWords, whyNot } from "./views/studioWords.js";
+
+declare module "express-session" {
+  interface SessionData {
+    /** A draft just created or saved: its Connect page says so once (slice IS5f1). */
+    connectSaved?: { caseId: string; recipeId: string; words: string };
+  }
+}
+
+const PATH = "/studio/connect";
+const MAX_ID_CHARS = 200;
+const SAVE_NEEDS = ["edit_pipelines"] as const;
+const FILE_NEEDS = ["add_ingest_files"] as const;
+
+interface View {
+  kind: "refused" | "unreadable" | "stopped" | "form";
+  problem: string[] | null;
+  banner: string | null;
+  /** The draft being edited (the code's recipe), or null for a new one. */
+  pipelineId: string | null;
+  form: ConnectForm;
+  sourceKind: "file" | "typed";
+  connectors: { group: string; entries: { value: string; label: string; checked: boolean; disabled: boolean; id: string }[] }[];
+  greyed: boolean;
+  files: { value: string; label: string; checked: boolean; id: string }[] | null;
+  filesNote: string | null;
+  markings: { value: string; label: string; checked: boolean; id: string }[];
+  leftBlank: string | null;
+  codes: { value: string; label: string; selected: boolean }[];
+  units: string[];
+  columns: { part: string; label: string; value: string; id: string }[];
+  notReady: boolean;
+  whySave: string | null;
+  whyFile: string | null;
+}
+
+const plainId = (value: string | undefined): string | null =>
+  value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) ? value : null;
+const pageHref = (caseId: string, recipeId?: string): string =>
+  `${PATH}?${new URLSearchParams(recipeId === undefined ? { case: caseId } : { case: caseId, pipeline: recipeId }).toString()}`;
+
+async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Reply | undefined> {
+  try {
+    return await conduit(call);
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return undefined;
+    throw error;
+  }
+}
+
+const refused = (reply: Reply | undefined): number | null => {
+  if (reply?.status === 401 || reply?.status === 403) return reply.status;
+  if (reply?.status === 404 && typeof (reply.json as { detail?: unknown } | undefined)?.detail !== "object") return 404;
+  return null;
+};
+
+function render(req: Request, res: Response, frame: Frame, view: View, status = 200): void {
+  res.status(status).render("studio/connect", context(req, frame, { title: CONNECT_WORDS.title, cv: view, cw: CONNECT_WORDS }));
+}
+
+function bare(kind: View["kind"], problem: string[] | null): View {
+  return {
+    kind,
+    problem,
+    banner: null,
+    pipelineId: null,
+    form: EMPTY_FORM,
+    sourceKind: "file",
+    connectors: [],
+    greyed: false,
+    files: null,
+    filesNote: null,
+    markings: [],
+    leftBlank: null,
+    codes: [],
+    units: [],
+    columns: [],
+    notReady: false,
+    whySave: null,
+    whyFile: null,
+  };
+}
+
+interface Catalogue {
+  id: string;
+  label: string;
+  group: string;
+  available: boolean;
+}
+
+function readCatalogue(value: unknown): Catalogue[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out: Catalogue[] = [];
+  for (const e of value as unknown[]) {
+    const r = e as Record<string, unknown> | null;
+    if (r === null || typeof r !== "object" || typeof r["id"] !== "string" || typeof r["label"] !== "string" || typeof r["group"] !== "string") return undefined;
+    out.push({ id: r["id"], label: r["label"], group: r["group"], available: r["available"] === true });
+  }
+  return out;
+}
+
+/**
+ * Draws the form: reads what it offers as the person, and, when editing, the draft. `over.form` is the form as posted (kept on a
+ * refusal or an *Add unit*); otherwise the draft's own, or an empty one.
+ */
+async function show(
+  req: Request,
+  res: Response,
+  frame: Frame,
+  recipeId: string | null,
+  over: { problem?: string[]; status?: number; form?: ConnectForm; sourceKind?: "file" | "typed"; units?: string[] } = {},
+): Promise<void> {
+  const conduit = frame.conduit as Conduit;
+  const caseId = frame.caseId as string;
+  const [catalogueReply, schemeReply, meReply, filesReply, draftReply] = await Promise.all([
+    ask(conduit, { path: "/v1/ingest/connectors" }),
+    ask(conduit, { path: "/v1/handling-scheme" }),
+    ask(conduit, { path: "/v1/me" }),
+    ask(conduit, { path: v1("investigations", caseId, "ingest", "source-files") }),
+    recipeId === null ? Promise.resolve(undefined) : ask(conduit, { path: v1("investigations", caseId, "ingest", "recipes", recipeId) }),
+  ]);
+  // The draft (another unit's, or none, alike), a case not theirs, or a session ended: one sentence, and nothing of the form.
+  const stop = refused(catalogueReply) ?? (recipeId === null ? null : refused(draftReply)) ?? (filesReply?.status === 404 || filesReply?.status === 401 ? filesReply.status : null);
+  if (stop !== null) {
+    render(req, res, frame, bare("refused", [refusalWords(stop, undefined, CONNECT_WORDS.refusedWhat)]), stop);
+    return;
+  }
+  const catalogue = catalogueReply?.status === 200 ? readCatalogue(catalogueReply.json) : undefined;
+  const draft = recipeId === null ? null : draftReply?.status === 200 ? (draftReply.json as Record<string, unknown> | undefined) : undefined;
+  if (catalogue === undefined || draft === undefined || (draft !== null && typeof draft["recipe_id"] !== "string")) {
+    render(req, res, frame, bare("unreadable", [CONNECT_WORDS.unreadable]), 502);
+    return;
+  }
+  const scheme = schemeReply?.status === 200 ? (schemeReply.json as { classification?: unknown; handling_codes?: unknown } | undefined) : undefined;
+  if (!scheme || !Array.isArray(scheme.classification) || !scheme.classification.every((c) => typeof c === "string")) {
+    render(req, res, frame, bare("unreadable", [CONNECT_WORDS.schemeUnreadable]), 502);
+    return;
+  }
+  const levels = scheme.classification as string[];
+  const codes = typeof scheme.handling_codes === "object" && scheme.handling_codes !== null ? Object.entries(scheme.handling_codes as Record<string, { label?: unknown }>) : [];
+  const me = meReply?.status === 200 ? (meReply.json as { clearance?: unknown } | undefined) : undefined;
+  const clearance = typeof me?.clearance === "string" ? me.clearance : null;
+  const form = over.form ?? (draft === null ? EMPTY_FORM : draftToForm(draft));
+  // The case's files on the server: refused is said where they would be (the right to add ingest files, or the role), never as none.
+  let files: View["files"] = null;
+  let filesNote: string | null = null;
+  const listed = filesReply?.status === 200 ? (filesReply.json as { root?: unknown; files?: unknown } | undefined) : undefined;
+  if (filesReply?.status === 403) filesNote = CONNECT_WORDS.filesRefused;
+  else if (listed === undefined || !Array.isArray(listed.files)) filesNote = CONNECT_WORDS.filesUnreadable;
+  else {
+    files = (listed.files as Record<string, unknown>[])
+      .filter((f) => typeof f["name"] === "string" && typeof f["source_location"] === "string")
+      .map((f, i) => ({
+        value: f["source_location"] as string,
+        label: `${f["name"] as string} (${describeFileSize(typeof f["size_bytes"] === "number" ? f["size_bytes"] : 0)}${f["uploaded"] === true ? CONNECT_WORDS.uploaded : ""})`,
+        checked: f["source_location"] === form.sourceLocation,
+        id: `connect-file-${i + 1}`,
+      }));
+    if (files.length === 0) filesNote = CONNECT_WORDS.noFiles(typeof listed.root === "string" ? listed.root : "");
+  }
+  const onServer = files !== null && files.some((f) => f.value === form.sourceLocation);
+  const sourceKind = over.sourceKind ?? (form.sourceLocation !== "" && !onServer ? "typed" : "file");
+  const groups = new Map<string, View["connectors"][number]["entries"]>();
+  for (const [i, c] of catalogue.entries()) {
+    const list = groups.get(c.group) ?? [];
+    list.push({ value: c.id, label: c.available ? c.label : `${c.label}${CONNECT_WORDS.notYet}`, checked: c.id === form.connectorProfile, disabled: !c.available, id: `connect-connector-${i + 1}` });
+    groups.set(c.group, list);
+  }
+  const held = req.session.connectSaved;
+  if (held !== undefined) delete req.session.connectSaved;
+  const units = over.units ?? (form.units.length > 0 ? form.units : [""]);
+  render(
+    req,
+    res,
+    frame,
+    {
+      ...bare("form", over.problem ?? null),
+      banner: held !== undefined && held.caseId === caseId && held.recipeId === recipeId ? held.words : null,
+      pipelineId: recipeId,
+      form,
+      sourceKind,
+      connectors: [...groups.entries()].map(([group, entries]) => ({ group, entries })),
+      greyed: catalogue.some((c) => !c.available),
+      files,
+      filesNote,
+      markings: offeredMarkings(levels, clearance, form.classification || null).map((m) => ({ value: m, label: m, checked: m === form.classification, id: `connect-classification-${m.replace(/[^A-Za-z0-9-]/g, "-")}` })),
+      leftBlank: form.classification === "" ? CONNECT_WORDS.leftBlank(blankRecordedAs(levels)) : null,
+      codes: codes.map(([code, h]) => ({ value: code, label: `${code} — ${typeof h?.label === "string" ? h.label : code}`, selected: code === form.handlingCode })),
+      units,
+      columns: HANDLING_BINDABLE.map((part) => ({ part, label: CONNECT_WORDS.columnOf(HANDLING_PART_LABELS[part] as string), value: form.handlingColumns[part] ?? "", id: `connect-column-${part.replace(/_/g, "-")}` })),
+      notReady: draft !== null && draft["ready_for_profile"] !== true,
+      whySave: whyNot(frame.rights, SAVE_NEEDS),
+      whyFile: whyNot(frame.rights, FILE_NEEDS),
+    },
+    over.status ?? 200,
+  );
+}
+
+function fieldsOf(req: Request): { fields: Record<string, string>; units: string[] } {
+  const fields: Record<string, string> = {};
+  let units: string[] = [];
+  const body: unknown = req.body;
+  if (typeof body === "object" && body !== null) {
+    for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
+      if (key === "unit") units = (Array.isArray(value) ? value : [value]).filter((u): u is string => typeof u === "string");
+      else if (typeof value === "string") fields[key] = value;
+    }
+  }
+  return { fields, units };
+}
+
+async function connectGet(req: Request, res: Response): Promise<void> {
+  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", caseId: one(req.query["case"]) });
+  if (frame === "sent") return;
+  if (frame.caseId === null || frame.conduit === undefined) {
+    render(req, res, frame, bare("refused", [refusalWords(404, undefined, CONNECT_WORDS.refusedWhat)]), 404);
+    return;
+  }
+  const asked = one(req.query["pipeline"]);
+  const recipeId = asked === undefined ? null : plainId(asked);
+  if (asked !== undefined && recipeId === null) {
+    // An id the page cannot use is a draft that is not there: the same sentence as the Conduit's for one.
+    render(req, res, frame, bare("refused", [refusalWords(404, undefined, CONNECT_WORDS.refusedWhat)]), 404);
+    return;
+  }
+  await show(req, res, frame, recipeId);
+}
+
+async function connectPost(req: Request, res: Response): Promise<void> {
+  const { fields, units } = fieldsOf(req);
+  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", caseId: fields["case"] });
+  if (frame === "sent") return;
+  if (frame.caseId === null || frame.conduit === undefined) {
+    render(req, res, frame, bare("refused", [refusalWords(404, undefined, CONNECT_WORDS.refusedWhat)]), 404);
+    return;
+  }
+  const caseId = frame.caseId;
+  const recipeId = fields["pipeline"] === undefined || fields["pipeline"] === "" ? null : plainId(fields["pipeline"]);
+  if (fields["pipeline"] !== undefined && fields["pipeline"] !== "" && recipeId === null) {
+    render(req, res, frame, bare("refused", [refusalWords(404, undefined, CONNECT_WORDS.refusedWhat)]), 404);
+    return;
+  }
+  const form = formFrom(fields, units);
+  const sourceKind = fields["source_kind"] === "typed" ? "typed" : "file";
+  if (fields["op"] === "add-unit") {
+    // The GOV.UK "add another" without a script: the form drawn again with one more unit field, and nothing sent.
+    await show(req, res, frame, recipeId, { form, sourceKind, units: [...units, ""] });
+    return;
+  }
+  if (fields["op"] !== "save") {
+    await show(req, res, frame, recipeId, { form, sourceKind, units, problem: [refusalWords(400, { detail: "That was not understood: nothing was saved." }, CONNECT_WORDS.saveWhat)], status: 400 });
+    return;
+  }
+  // React's own checks before a save: a label and a connector, and a unit column with a unit to name.
+  const gaps = [!form.label && "a label", !form.connectorProfile && "a connector"].filter(Boolean) as string[];
+  const declaration = sourceDeclarationProblem(form);
+  if (gaps.length > 0 || declaration !== null) {
+    await show(req, res, frame, recipeId, { form, sourceKind, units, problem: [...(gaps.length > 0 ? [CONNECT_WORDS.stillToGive(gaps)] : []), ...(declaration === null ? [] : [declaration])], status: 400 });
+    return;
+  }
+  const conduit = frame.conduit;
+  let previous: Record<string, unknown> | null = null;
+  if (recipeId !== null) {
+    // The draft as stored, so a declaration emptied is sent empty (React's `formToInput`); a refusal of it is the save's.
+    const stored = await ask(conduit, { path: v1("investigations", caseId, "ingest", "recipes", recipeId) });
+    previous = stored?.status === 200 ? ((stored.json as Record<string, unknown> | undefined) ?? null) : null;
+  }
+  const body = formToInput(form, previous);
+  const reply = await ask(
+    conduit,
+    recipeId === null
+      ? { method: "POST", path: v1("investigations", caseId, "ingest", "recipes"), json: body }
+      : { method: "PATCH", path: v1("investigations", caseId, "ingest", "recipes", recipeId), json: body },
+  );
+  const saved = reply?.status === 201 || reply?.status === 200 ? (reply.json as { recipe_id?: unknown; version?: unknown; label?: unknown } | undefined) : undefined;
+  if (saved !== undefined && typeof saved.recipe_id === "string") {
+    const label = typeof saved.label === "string" ? saved.label : form.label;
+    req.session.connectSaved = {
+      caseId,
+      recipeId: saved.recipe_id,
+      words: recipeId === null ? CONNECT_WORDS.created(label) : CONNECT_WORDS.saved(label, typeof saved.version === "number" ? saved.version : 1),
+    };
+    res.redirect(303, pageHref(caseId, saved.recipe_id));
+    return;
+  }
+  const said = reply?.json as { error?: unknown; detail?: unknown } | undefined;
+  const stop = refused(reply);
+  if (stop !== null) {
+    // The right, the role, the case's gate, or the draft: one sentence, and nothing of the form.
+    render(req, res, frame, bare("refused", [refusalWords(stop, undefined, CONNECT_WORDS.saveWhat)]), stop);
+    return;
+  }
+  if (reply?.status === 409 && (said?.error === "composite_read_only" || said?.error === "drawn_not_loaded")) {
+    render(req, res, frame, bare("stopped", [typeof said.detail === "string" ? said.detail : refusalWords(409, reply.json, CONNECT_WORDS.saveWhat)]), 409);
+    return;
+  }
+  if (reply !== undefined && reply.status >= 400 && reply.status < 500) {
+    const d = said?.detail;
+    const words =
+      typeof d === "object" && d !== null && !Array.isArray(d) && typeof (d as { detail?: unknown }).detail === "string"
+        ? [(d as { detail: string }).detail]
+        : Array.isArray(d)
+          ? d.map((e) => (e as { msg?: unknown })?.msg).filter((m): m is string => typeof m === "string")
+          : [refusalWords(reply.status, reply.json, CONNECT_WORDS.saveWhat)];
+    await show(req, res, frame, recipeId, { form, sourceKind, units, problem: words.length > 0 ? words : [refusalWords(reply.status, reply.json, CONNECT_WORDS.saveWhat)], status: reply.status });
+    return;
+  }
+  await show(req, res, frame, recipeId, { form, sourceKind, units, problem: [refusalWords(502, undefined, CONNECT_WORDS.saveWhat)], status: 502 });
+}
+
+export const studioConnect: PageModule = {
+  id: "studio-connect",
+  path: "/studio/connect",
+  methods: ["GET", "POST"],
+  // The GOV.UK tree's alone (slice IS5f1; the Default twin is owed for 0.7.5).
+  trees: ["govuk"],
+  // No place of its own: Connect is a step of Pipelines, which opens with it marked (`loadFrame`'s `place`).
+  handler: async (req, res) => {
+    if (req.method === "POST") await connectPost(req, res);
+    else await connectGet(req, res);
+  },
+};

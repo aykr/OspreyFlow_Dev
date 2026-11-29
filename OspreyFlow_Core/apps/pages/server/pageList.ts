@@ -31,6 +31,7 @@ import { studioSources } from "./studioSources.js";
 import { askPage } from "./ask.js";
 import { timelinePage } from "./timeline.js";
 import { screeningLists } from "./screeningLists.js";
+import { studioConnect } from "./studioConnect.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -50,4 +51,5 @@ export const PAGES: readonly PageModule[] = [
   studioSources,
   timelinePage,
   screeningLists,
+  studioConnect,
 ];

@@ -144,7 +144,7 @@ def problems(data: dict[str, Any]) -> list[str]:
     if not rows:
         return [f"spec/08 has no `{SECTION}` section with scenario rows"]
     if section_follows(data["spec"]) != AFTER:
-        found.append(f"Scenario SL follows {section_follows(data['spec'])!r}, not {AFTER}")
+        found.append(f"Scenario CN follows {section_follows(data['spec'])!r}, not {AFTER}")
     titled = {name: set(TITLE.findall(text)) for name, text in data["tests"].items()}
     for name in PAGE_TESTS:
         if name not in data["tests"]:

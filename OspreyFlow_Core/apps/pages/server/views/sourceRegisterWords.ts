@@ -192,4 +192,5 @@ export const REGISTER_WORDS = {
   addFilesNote: "Images, video and text added straight to the dataset, each a Document with its own marking.",
   addFiles: "Add files",
   screeningLists: "Screening lists",
+  startPipeline: "Start a pipeline from a file",
 } as const;

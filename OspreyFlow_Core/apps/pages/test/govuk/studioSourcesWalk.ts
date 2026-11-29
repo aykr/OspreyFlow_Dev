@@ -61,6 +61,7 @@ export const SOURCES_TAB_ORDER = [
   "a: Subscribers",
   "a: Register a source",
   "a: Screening lists",
+  "a: Start a pipeline from a file",
   "a: Add files",
 ];
 

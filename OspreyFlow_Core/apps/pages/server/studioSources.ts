@@ -74,6 +74,8 @@ interface ListView {
   addFilesHref?: string;
   /** The dataset's screening lists, their own page (slice IS5c1). */
   listsHref?: string;
+  /** Connect, for a new pipeline draft from a file (slice IS5f1). */
+  connectHref?: string;
 }
 
 interface SourceView {
@@ -148,6 +150,7 @@ async function showList(req: Request, res: Response, frame: Frame): Promise<void
     registerHref: `${PATH}?${new URLSearchParams({ case: caseId, register: "1", step: "connection" }).toString()}`,
     addFilesHref: `/cases/document?${new URLSearchParams({ case: caseId, add: "1" }).toString()}`,
     listsHref: `/studio/screening-lists?${new URLSearchParams({ case: caseId }).toString()}`,
+    connectHref: `/studio/connect?${new URLSearchParams({ case: caseId }).toString()}`,
   });
 }
 

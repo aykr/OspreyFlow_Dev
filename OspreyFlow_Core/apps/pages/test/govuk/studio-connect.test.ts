@@ -98,6 +98,8 @@ describe("Connect on the GOV.UK tree (Scenario CN)", () => {
     for (const n of [0, 1, 900, 2048, 5 * 1024 * 1024]) expect(describeFileSize(n)).toBe(reactSize.describeFileSize(n));
 
     const w = await make();
+    // The Sources page links here.
+    expect(placeOf((await w.get(`/studio/sources?case=${CASE_ID}`)).text)).toContain(`<a class="govuk-link" href="/studio/connect?case=${CASE_ID}">Start a pipeline from a file</a>`);
     const form = placeOf((await w.get(PAGE)).text);
     expect(form).toContain('<h2 class="govuk-heading-l">Connect</h2>');
     expect(radiosOf(form, "connector_profile")).toEqual(["comms-cdr-ipdr", "generic-csv", "generic-xml"]);
