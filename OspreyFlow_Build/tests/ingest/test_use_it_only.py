@@ -418,3 +418,17 @@ async def test_test_reports_what_a_load_would_hold(tmp_path: Path) -> None:
 
     assert report.would_hold == {"supplier": 1}
     assert report.entities_by_type["Person"].created == 1
+
+
+async def test_a_held_row_is_held_at_its_rows_own_higher_marking() -> None:
+    """Catch-up review, 29 November 2026 (rules 3 and 4): the held row's marking is what the store's
+    every read filters on, so it must be the row's own (`row_marking`), not the pipeline's default.
+    The case above cannot tell the two apart (both are OFFICIAL); here the supplier is marked
+    SECRET in the template, so a row held at the default would be read by an OFFICIAL reader."""
+    graph, held = HiddenGraph(ONTOLOGY), HeldStore()
+    recipe = _recipe(handling={**OFFICIAL, "classification": "SECRET"})
+
+    await _load(graph, [_row("SUP-0042")], recipe=recipe, held=held)
+
+    (row,) = held.rows
+    assert row.handling.classification == "SECRET", "held below its own row's marking"

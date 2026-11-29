@@ -405,3 +405,37 @@ def _marking(classification: str) -> Any:
     from schemas.domain import Handling
 
     return Handling(**{**OFFICIAL, "classification": classification})
+
+
+TALL_LOADER = Principal(id="loader-2", clearance="SECRET", org_unit="unit-1")
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="open, holds IS4f (catch-up 29 November 2026): a re-run as a more-cleared run's principal "
+    "tells a less-cleared releaser that an item it may not see exists; the owner's question R1",
+)
+async def test_a_release_tells_its_releaser_nothing_of_an_item_only_the_run_may_see(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Catch-up review, 29 November 2026 (rule 3): the converse of the case above. The run that
+    held the row ran as a SECRET identity; the person releasing it is OFFICIAL. A supplier loaded
+    since at SECRET is found by the re-run (O4 (a)), so the row is written and its hold closed. The
+    OFFICIAL releaser, who may not see that supplier, must not be able to tell this release from
+    one where no such supplier exists: not by the hold's status, nor by the answer's words."""
+
+    async def outcome(hidden: bool) -> tuple[str, list[str]]:
+        graph = HiddenGraph(ONTOLOGY)
+        held = Held(await _held_by_a_run(graph))
+        if hidden:
+            await _seed(graph, "SUP-0042", marking="SECRET")
+        answer = await _release(
+            monkeypatch, graph, held, REVIEWER,
+            runs=Runs({"load-1": TALL_LOADER.id}), owners=Owners({TALL_LOADER.id: TALL_LOADER}),
+        )  # fmt: skip
+        (row,) = held.rows.values()
+        return row.status, list(answer.release_notes)
+
+    assert await outcome(hidden=True) == await outcome(hidden=False), (
+        "the releaser learnt that an item it may not see exists"
+    )
