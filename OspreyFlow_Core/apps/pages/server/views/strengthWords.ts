@@ -139,3 +139,68 @@ export function readStrength(body: unknown):
     override: isObject(body["override"]) ? body["override"] : null,
   };
 }
+
+// ------------------------------------------------------------------------------------------------ the installation set (RM4b1)
+
+export const SET_WORDS = {
+  title: "This installation's influencers",
+  lede: "A new version changes nothing until a second person who holds the right approves it. Every version is kept.",
+  noneApproved: "No version approved yet: the shipped defaults are in force.",
+  version: (n: number, status: string): string => `Version ${n}: ${status}.`,
+  statuses: { pending: "waiting for a second person", in_force: "in force", approved: "approved, since replaced" } as Record<string, string>,
+  sentBack: (by: string, words: string): string => `sent back by ${by}${words ? `: ${words}` : ""}`,
+  proposed: (by: string, words: string): string => `Proposed by ${by}${words ? `: ${words}` : ""}.`,
+  approvedBy: (by: string): string => `Approved by ${by}.`,
+  influencer: (label: string, how: string, types: string): string => `${label}: ${how} on ${types}`,
+  defaults: "What OspreyFlow ships:",
+  you: "you",
+  approve: "Approve",
+  sendBack: "Send it back",
+  why: "Why, in words",
+  confirmApprove: (n: number): string => `Approve version ${n} of the installation's influencers?`,
+  yesApprove: "Yes, approve it",
+  done: { approved: "Approved. It is the set in force now.", sentBack: "Sent back, with your words. The set in force is unchanged." } as Record<string, string>,
+  problems: {
+    ownChange: "You proposed this version, so someone else must approve it.",
+    notWaiting: "This version is no longer waiting: here is the set now.",
+  } as Record<string, string>,
+  whyNeeded: "Enter why it is sent back",
+} as const;
+
+export interface VersionView {
+  version: number;
+  lines: string[];
+  waiting: boolean;
+  own: boolean;
+}
+
+function influencerLine(i: Fields): string {
+  const types = (isList(i["link_types"]) ? (i["link_types"] as string[]) : []).map((t) => (t === "SHARED_VALUE" ? STRENGTH_WORDS.sharedValue : t)).join(", ");
+  return SET_WORDS.influencer(i["label"] as string, STRENGTH_WORDS.change(isText(i["change"]) ? i["change"] : "add", isNumber(i["size"]) ? i["size"] : 0), types);
+}
+
+/** `GET /v1/strength-influencers`'s `InfluencerSetHistory`, strictly, as its versions and the shipped defaults; `undefined` when not one. */
+export function readHistory(body: unknown, me: string | undefined): { versions: VersionView[]; defaults: string; noneApproved: boolean } | undefined {
+  if (!isObject(body) || !isList(body["versions"]) || !isList(body["defaults"]) || !body["defaults"].every(isInfluencer)) return undefined;
+  const versions: VersionView[] = [];
+  const name = (n: unknown, id: unknown): string => (id === me ? SET_WORDS.you : isText(n) ? n : STRENGTH_WORDS.someone);
+  for (const v of body["versions"]) {
+    if (!isObject(v) || !isNumber(v["version"]) || !isList(v["influencers"]) || !v["influencers"].every(isInfluencer)) return undefined;
+    if (!oneOf("pending", "approved", "sent_back")(v["status"]) || !isText(v["proposed_by"]) || !isText(v["proposed_at"])) return undefined;
+    const status = v["status"] as string;
+    const head =
+      status === "sent_back" ? SET_WORDS.sentBack(name(v["decided_by_name"], v["decided_by"]), isText(v["decision_words"]) ? v["decision_words"] : "")
+      : status === "pending" ? (SET_WORDS.statuses["pending"] as string)
+      : v["in_force"] === true ? (SET_WORDS.statuses["in_force"] as string)
+      : (SET_WORDS.statuses["approved"] as string);
+    const lines = [
+      SET_WORDS.version(v["version"], head),
+      SET_WORDS.proposed(name(v["proposed_by_name"], v["proposed_by"]), isText(v["words"]) ? v["words"] : ""),
+      ...(status === "approved" && isText(v["decided_by"]) ? [SET_WORDS.approvedBy(name(v["decided_by_name"], v["decided_by"]))] : []),
+      ...(v["influencers"] as Fields[]).map(influencerLine),
+    ];
+    versions.push({ version: v["version"], lines, waiting: status === "pending", own: v["proposed_by"] === me });
+  }
+  const defaults = `${SET_WORDS.defaults} ${(body["defaults"] as Fields[]).map(influencerLine).join("; ")}.`;
+  return { versions, defaults, noneApproved: !versions.some((v) => v.lines[0]?.includes(SET_WORDS.statuses["in_force"] as string)) };
+}

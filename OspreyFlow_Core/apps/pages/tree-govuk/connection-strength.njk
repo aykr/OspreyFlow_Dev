@@ -44,6 +44,21 @@
 <button type="submit" class="govuk-button">{{ words.save }}</button>
 </form>
 {% endif %}
+{% if view.set %}<h2>{{ view.setWords.title }}</h2>
+{% if view.problem %}<p role="alert">{{ view.problem }}</p>
+{% endif %}<p>{{ view.setWords.lede }}</p>
+{% if view.set.noneApproved %}<p>{{ view.setWords.noneApproved }}</p>
+{% endif %}<p>{{ view.set.defaults }}</p>
+{% if view.set.versions.length > 0 %}<ol class="strength__versions">
+{% for v in view.set.versions %}<li>{% for line in v.lines %}<p>{{ line }}</p>{% endfor %}{% if v.waiting and not v.own %}{% if view.confirmVersion == v.version %}<p>{{ view.setWords.confirmApprove(v.version) }}</p>
+<form method="post" action="{{ view.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="approve"><input type="hidden" name="version" value="{{ v.version }}"><input type="hidden" name="confirm" value="1"><button type="submit" class="govuk-button">{{ view.setWords.yesApprove }}</button></form>
+{% else %}<form method="post" action="{{ view.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="approve"><input type="hidden" name="version" value="{{ v.version }}"><button type="submit" class="govuk-button">{{ view.setWords.approve }}<span class="visually-hidden"> version {{ v.version }}</span></button></form>
+{% endif %}<form method="post" action="{{ view.action }}" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="send-back"><input type="hidden" name="version" value="{{ v.version }}"><input type="hidden" name="confirm" value="1">
+<div class="govuk-form-group"><label class="govuk-label" for="send-back-{{ v.version }}">{{ view.setWords.why }}<span class="visually-hidden">: version {{ v.version }}</span></label><textarea class="govuk-textarea" id="send-back-{{ v.version }}" name="words" rows="2" maxlength="500"></textarea></div>
+<button type="submit" class="govuk-button govuk-button--secondary">{{ view.setWords.sendBack }}<span class="visually-hidden"> version {{ v.version }}</span></button></form>
+{% endif %}</li>
+{% endfor %}</ol>
+{% endif %}{% endif %}
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "level" %}
 <h1>{{ words.title }}</h1>

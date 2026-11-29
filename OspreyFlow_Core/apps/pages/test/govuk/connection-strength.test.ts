@@ -133,7 +133,9 @@ describe("connection strength on the GOV.UK tree", () => {
     const author = await (await visit()).get(PAGE);
     expect(mainOf(author.text)).toContain('name="off"');
     const viewer = await (await visit("strength-viewer")).get(PAGE);
-    expect(mainOf(viewer.text)).not.toMatch(/method="post"/);
+    // RM4b1: a holder of manage_strength_influencers may also decide the installation's set; the case's override form is what is not drawn.
+    expect(mainOf(viewer.text)).not.toContain('name="off"');
+    expect(mainOf(viewer.text)).not.toContain('name="composition"');
   });
 
   it("CN4: an influencer refused by the route is said against it, in the route's words, and nothing is saved", async () => {
