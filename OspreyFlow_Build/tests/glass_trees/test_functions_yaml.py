@@ -92,7 +92,6 @@ KNOWN_WITHOUT_SCENARIO = {
     "needs-you",
     "top-bar-home",
     "panel-frames",
-    "sign-in-session",
     "signin-govuk-assets",
 }
 

@@ -1134,6 +1134,33 @@ first source. It needs a live stack to confirm and is recorded here rather than 
 
 **Built in the narrower reading until he rules otherwise** (each is in the slice's report): in a deployment where the workspace still serves `/v1`, the front door sends the file's address to the workspace and not to this service's forwarder, so the picture and the film load only where the page service carries `/v1` (his to rule, an ADR-152 decision 7 matter); a span whose place is not in the text is drawn as a row that says so rather than making the document "could not be read", since the real route can send one (the designation route checks the words with a Python slice, which accepts an end past the text, and a second extraction replaces the kept text under spans accepted from the first); the words for an unresolved span are this slice's; an asserted span says "Marked by a person"; the time says UTC; a TIFF or HEIC picture is an `<img>` whatever the browser can draw; and only a 403 or 404 is the not-found page.
 
+## Scenario SG — Signing in and the account (slices SI1, SI2, SA1 and SI3, GOV.UK tree)
+
+**Status: written first (29 November 2026, slice SI1), with no React-first proof of its own.** The React account menu
+(`apps/workspace/src/auth/AccountMenu.tsx`) is the model. The proof is `apps/pages/test/govuk/account.test.ts` (vitest, the real
+service for the GOV.UK tree, the real page list, a fixture Conduit that serves `GET /v1/me` as the real route does and refuses what
+it refuses) and its keyboard case `keyboard/cases.spec.ts` AK1. SI2, SA1 and SI3 add their rows here.
+
+**What the account page is.** `/account`, linked from every page's header after the sign-out, says the person's name (the session's),
+their clearance, unit, the handling codes they may receive and their roles, from one `GET /v1/me` asked as the person. A built-in
+role is said by the Help page's label, a custom role as "A custom role"; the person's id, their identity provider's subject, is
+never drawn (questions 1 (a) and 2 (a)).
+
+`tests/glass_trees/test_govuk_account_scenario.py` holds this table, the page test, the `sign-in-session` row and the section's place
+in step.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| SG1 | The page is a summary list of the person's name, clearance, unit, the handling codes they may receive and their roles; a built-in role by its label, a custom role as "A custom role", no role by its id. | `apps/workspace/src/auth/AccountMenu.tsx` "Clearance" | `account.test.ts` | GOV.UK |
+| SG2 | **Access control:** the page asks one `GET /v1/me`, as the person, with their bearer alone and nothing of the browser's. | `packages/schemas/rights.py` "nothing of anyone else's and no count" | `account.test.ts` | GOV.UK |
+| SG3 | **Access control:** a request with no session for `/account` is sent to sign-in and asks nothing. | `apps/pages/server/pages.ts` "an unsigned request is sent to sign-in" | `account.test.ts` | GOV.UK |
+| SG4 | A 401 is the session's words; a failure, an answer that never comes or a body that is not the person's principal is "Your account's details could not be read." with 502, and never part of the list. | `apps/pages/server/views/accountWords.ts` "Your account's details could not be read." | `account.test.ts` | GOV.UK |
+| SG5 | The person's id, their identity provider's subject, is nowhere in the page. | `apps/pages/server/views/accountWords.ts` "is read and never drawn" | `account.test.ts` | GOV.UK |
+| SG6 | Every page's header links *Your account* after the sign-out. | `apps/pages/tree-govuk/layout.njk` "Your account" | `account.test.ts` | GOV.UK |
+| SG7 | The page needs no script and has no control of its own; *Your account* is reached by Tab and opened by Enter, and the page's sign-out works by Enter (`keyboard/cases.spec.ts` AK1). It answers GET alone. | `apps/pages/server/account.ts` "GET is the only method it answers" | `account.test.ts` | GOV.UK |
+
+---
+
 ## Scenario S — The Ingest Studio's frame and Releases as server-rendered pages (slice IS5a, Default tree)
 
 **Status: written first, against today's React screen, as ADR-152 decision 12 asks** (21 November 2026, slice IS5a; the first batch of the owner's answer 9

@@ -399,9 +399,9 @@ functions:
     status: "planned"
   - id: sign-in-session
     name: "Sign-in, session renewal, account menu, launcher handoff"
-    where: "apps/workspace/src/auth/ (userManager.ts uses oidc-client-ts)"
-    slice: "PL9"
-    scenario: ""
+    where: "apps/workspace/src/auth/ (userManager.ts uses oidc-client-ts); GOV.UK account page apps/pages/server/account.ts"
+    slice: "PL9; SI1"
+    scenario: "SG1, SG2, SG3, SG4, SG5, SG6, SG7"
     route: ""
     status: "planned"
   # No function: the app shell and shared infrastructure. A whole-function line in PARITY_EXCEPTIONS.yaml.
