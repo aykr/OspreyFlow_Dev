@@ -34,6 +34,11 @@ export const LIVE_WORDS = {
   legendIcons: "Icons by value",
   // GG3h: what is lit, from the timeline's window.
   selectLit: "Select what is lit",
+  // GG3i: playback.
+  playback: "Playback",
+  play: "Play",
+  speed: "Speed",
+  playStart: "Back to the start",
   panelTitle: "Selected item",
   panelItem: "Item",
   panelType: "Type",

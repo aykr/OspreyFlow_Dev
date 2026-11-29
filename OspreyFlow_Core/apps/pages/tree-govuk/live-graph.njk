@@ -69,6 +69,15 @@
 </div>
 <p><button type="button" class="btn" data-action="show-hidden-links" hidden>{{ words.showHidden }}</button></p>
 <p id="live-graph-lit" role="status" aria-live="polite" hidden></p>
+{#- GG3i: playback, shown by the module once its one first-seen read says there is something to play. -#}
+<div class="live-graph__playback" id="live-graph-playback" role="group" aria-label="{{ words.playback }}" hidden>
+<button type="button" class="btn" data-action="play" aria-pressed="false">{{ words.play }}</button>
+<label class="label" for="live-graph-speed">{{ words.speed }}</label>
+<select id="live-graph-speed">{% for speed in [0.5, 1, 2, 4, 8] %}<option value="{{ speed }}"{% if speed == 1 %} selected{% endif %}>{{ speed }} times</option>{% endfor %}</select>
+<button type="button" class="btn" data-action="play-start">{{ words.playStart }}</button>
+<p id="live-graph-playback-at" role="status" aria-live="polite"></p>
+</div>
+<p id="live-graph-playback-none" hidden></p>
 <p><button type="button" class="btn" data-action="select-lit" hidden>{{ words.selectLit }}</button></p>
 <div class="live-graph__save" id="live-graph-save" hidden>
 <h2 id="live-graph-save-heading">{{ words.saveTitle }}</h2>

@@ -8,6 +8,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
 import { OFFERED_LIVE_ACTIONS, OFFERED_LIVE_MATRIX_ACTIONS } from "../../../modules/graph/liveActions.js";
+import { OFFERED_TIMELINE_PLAYBACK } from "../../../modules/graph/livePlayback.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { limitOf } from "../expandConduit.js";
@@ -774,6 +775,56 @@ test("LT3: Undo select what is lit from the selection's menu, by the backslash, 
   await expect(litSelected(page)).toHaveText("1 selected");
   registerCovered("CANVAS_ACTIONS", "undo-select-what-is-lit-from-the-selections-menu");
 }));
+
+// Playback by keyboard (slice GG3i; scenario GW125): Play by Tab and Enter advances the clock; a case with no dated events says so,
+// and Tab reaches no Play.
+const PLAY_WORLD = {
+  seq: 1,
+  op: "snapshot",
+  withheld: false,
+  nodes: [nodeOf("ps", "Supplier", { name: "Northgate Supplies" }), nodeOf("po", "Order", { name: "Order 4471" })],
+  edges: [edgeOf("pe", "ps", "po")],
+};
+test("LP1: Play by Tab and Enter advances the clock, and Enter again pauses it", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await openLive(page, base, "/cases/graph?case=k-harbour&from=2026-03-01&to=2026-03-31");
+      await expect(page.locator(READY)).toHaveCount(1);
+      await expect(canvasOf(page)).toHaveAttribute("data-playback", "ready");
+      const play = page.getByRole("button", { name: "Play" });
+      await tabTo(page, play);
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("button", { name: "Pause" })).toHaveAttribute("aria-pressed", "true");
+      await expect.poll(async () => Date.parse((await canvasOf(page).getAttribute("data-playback-at")) ?? "0")).toBeGreaterThan(Date.parse("2026-03-01T00:00:00Z"));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("button", { name: "Play" })).toHaveAttribute("aria-pressed", "false");
+      registerCovered("TIMELINE_PLAYBACK_ACTIONS", "toggle-playback-advances-the-clock");
+    },
+    { snapshots: [PLAY_WORLD], world: { around: {}, firstSeen: [{ pe: "2026-03-05T09:00:00Z" }] } as ExpandWorld },
+  );
+});
+
+test("LP2: a case with no dated events says so, and Tab reaches no playback control", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await expect(canvasOf(page)).toHaveAttribute("data-playback", "none");
+      await expect(page.locator("#live-graph-playback-none")).toHaveText("This case has no dated events, so there is nothing to play.");
+      for (let i = 0; i < 80; i += 1) {
+        await page.keyboard.press("Tab");
+        expect(await page.evaluate(() => document.activeElement?.closest("#live-graph-playback") === null)).toBe(true);
+      }
+      registerCovered("TIMELINE_PLAYBACK_ACTIONS", "no-dated-events-says-so-and-offers-no-brush-or-playback");
+    },
+    { snapshots: [PLAY_WORLD], world: { around: {}, firstSeen: [{}] } as ExpandWorld },
+  );
+});
+
+test("LP3: every playback action the live page offers was proved by a case above", () => {
+  assertAllCovered("TIMELINE_PLAYBACK_ACTIONS", OFFERED_TIMELINE_PLAYBACK);
+});
 
 test("LK14: every action the live page offers was proved by a case above", () => {
   assertAllCovered("CANVAS_ACTIONS", OFFERED_LIVE_ACTIONS);

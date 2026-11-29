@@ -12,7 +12,7 @@
 // GG2h2 adds *Labels* (one picker for each type on the canvas, kept in this browser only: `liveLabels.ts`) and the legend's value icons.
 // No inline style attribute and no markup written as a string (decision 3): text is set with `textContent`, elements made with
 // `createElement`, and the one CSSOM write is `setCanvasHeight`, the named helper.
-import { chosenLabelFrom, glyphImageUri } from "@ospreyflow/glass-shared";
+import { chosenLabelFrom, glyphImageUri, litSet } from "@ospreyflow/glass-shared";
 import type { WorkingSet, WorkingSetGraph } from "@ospreyflow/glass-shared";
 
 import { attachGrid } from "../matrix/grid.js";
@@ -37,6 +37,8 @@ import { startLive } from "./liveLogic.js";
 import type { LiveWords, SocketLike } from "./liveLogic.js";
 import { DEFAULT_LIVE_QUERY, matrixOf, selectionOf, sortController } from "./liveMatrix.js";
 import { LIT_WORDS, litSelection, litWindowOf, readLitLive } from "./liveLit.js";
+import { PLAY_WORDS, clockOver, dayOf, itemTimes, rangeOf, readFirstSeen, saidEvery } from "./livePlayback.js";
+import type { Clock, FirstSeenAnswer } from "./livePlayback.js";
 import type { LiveQuery, LiveTable } from "./liveMatrix.js";
 import { cycle } from "./savedViewLogic.js";
 
@@ -902,13 +904,17 @@ function start(): void {
     canvas.setAttribute("data-dimmed-items", String(dimmed));
     h.renderer.refresh();
   };
+  // The page's one first-seen read at load (GG3h's dimming and GG3i's playback ask the same filter: the case and the window), made once.
+  let loadRead: Promise<FirstSeenAnswer | undefined> | null = null;
+  const firstSeenOnce = (): Promise<FirstSeenAnswer | undefined> => (loadRead ??= readFirstSeen(data.case, csrf, litWindow));
   const askLit = (): void => {
     if (litWindow === null || litAsked || !graph()) return;
     litAsked = true;
-    void readLitLive(data.case, csrf, litWindow, storeLinks()).then((read) => {
-      litNodes = read.ok ? new Set(read.lit.nodeIds.filter((id) => graph()?.hasNode(id))) : new Set();
+    void firstSeenOnce().then((answer) => {
+      const window = litWindow;
+      litNodes = answer && window ? new Set(litSet(answer, window, storeLinks()).nodeIds.filter((id) => graph()?.hasNode(id))) : new Set();
       applyLit();
-      if (!read.ok && noticeBox) noticeBox.textContent = LIT_WORDS.failed;
+      if (!answer && noticeBox) noticeBox.textContent = LIT_WORDS.failed;
     });
   };
   if (data.window && litSaid && selectLitButton) {
@@ -931,6 +937,130 @@ function start(): void {
       });
     });
   }
+
+  // ------------------------------------------------------------------------------------------ playback (GG3i)
+  const playBox = byId("live-graph-playback");
+  const playNone = byId("live-graph-playback-none");
+  const playButton = playBox?.querySelector<HTMLButtonElement>('button[data-action="play"]') ?? null;
+  const playAt = byId("live-graph-playback-at");
+  const speedSelect = byId<HTMLSelectElement>("live-graph-speed");
+  const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let clock: Clock | null = null;
+  let times = new Map<string, number>();
+  let playAsked = false;
+  let frame: number | null = null;
+  let playedOnce = false;
+  const quietColours = new Map<string, string | undefined>();
+  const sayOnce = saidEvery(1000, () => performance.now());
+  /** Each drawn item quiet until the clock passes its first-seen time, from the store's own items; the canvas counts those shown. */
+  const drawClock = (said: boolean): void => {
+    const h = handle;
+    if (!h || !clock) return;
+    const at = clock.instant().getTime();
+    const quiet = getComputedStyle(canvas).getPropertyValue("--border").trim();
+    let shown = 0;
+    h.graph.forEachNode((id) => {
+      if (!quietColours.has(id)) quietColours.set(id, h.graph.getNodeAttribute(id, "color") as string | undefined);
+      const t = times.get(id);
+      const visible = t !== undefined && t <= at;
+      if (visible) shown += 1;
+      const own = quietColours.get(id);
+      if (visible) {
+        if (own === undefined) h.graph.removeNodeAttribute(id, "color");
+        else h.graph.setNodeAttribute(id, "color", own);
+      } else if (quiet) h.graph.setNodeAttribute(id, "color", quiet);
+    });
+    canvas.setAttribute("data-playback-shown", String(shown));
+    canvas.setAttribute("data-playback-at", new Date(at).toISOString());
+    h.renderer.refresh();
+    const day = PLAY_WORDS.at(dayOf(new Date(at)));
+    if (said) sayOnce(() => playAt && (playAt.textContent = day));
+  };
+  const stopFrames = (): void => {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+  };
+  const run = (): void => {
+    stopFrames();
+    let last = performance.now();
+    const step = (now: number): void => {
+      if (!clock?.playing) {
+        playButton?.setAttribute("aria-pressed", "false");
+        if (playButton) playButton.textContent = PLAY_WORDS.play;
+        frame = null;
+        drawClock(true);
+        return;
+      }
+      clock.tick(now - last);
+      last = now;
+      drawClock(true);
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  };
+  const askPlayback = (): void => {
+    if (playAsked || !graph()) return;
+    playAsked = true;
+    void firstSeenOnce().then((answer) => {
+      const g = graph();
+      if (!answer || !g) {
+        if (playNone) {
+          playNone.hidden = false;
+          playNone.textContent = PLAY_WORDS.failed;
+        }
+        return;
+      }
+      times = itemTimes(answer, g.nodes(), g.mapEdges((id, _a, source, target) => ({ id, source, target })));
+      const range = rangeOf(times, litWindow);
+      if (range === null || times.size === 0) {
+        if (playNone) {
+          playNone.hidden = false;
+          playNone.textContent = PLAY_WORDS.noDated;
+        }
+        canvas.setAttribute("data-playback", "none");
+        return;
+      }
+      clock = clockOver(range, reducedMotion);
+      if (playBox) playBox.hidden = false;
+      canvas.setAttribute("data-playback", "ready");
+    });
+  };
+  playButton?.addEventListener("click", () => {
+    if (!clock) return;
+    playedOnce = true;
+    if (clock.playing) {
+      clock.pause();
+      stopFrames();
+      playButton.setAttribute("aria-pressed", "false");
+      playButton.textContent = PLAY_WORDS.play;
+      drawClock(true);
+      return;
+    }
+    clock.play();
+    if (reducedMotion) {
+      drawClock(true);
+      return;
+    }
+    playButton.setAttribute("aria-pressed", "true");
+    playButton.textContent = PLAY_WORDS.pause;
+    run();
+  });
+  speedSelect?.addEventListener("change", () => {
+    if (clock) clock.speed = Number(speedSelect.value);
+  });
+  playBox?.querySelector('button[data-action="play-start"]')?.addEventListener("click", () => {
+    if (!clock) return;
+    playedOnce = true;
+    clock.start();
+    stopFrames();
+    playButton?.setAttribute("aria-pressed", "false");
+    if (playButton) playButton.textContent = PLAY_WORDS.play;
+    drawClock(true);
+  });
+  // Pause on leave: the clock stops when the page is hidden.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && clock?.playing) playButton?.click();
+  });
 
   // ------------------------------------------------------------------------------------------ the drawing
   const draw = (): void => {
@@ -969,6 +1099,8 @@ function start(): void {
     markDrawn();
     askLit();
     applyLit();
+    askPlayback();
+    if (playedOnce) drawClock(false);
     // The selection and the bar follow the store (an item taken out leaves the selection: GG2g2).
     show();
   };
