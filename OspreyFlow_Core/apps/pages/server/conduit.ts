@@ -61,14 +61,14 @@ export async function conduitFor(
     const url = new URL(call.path, base);
     for (const [key, value] of Object.entries(call.query ?? {})) url.searchParams.set(key, String(value));
     const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: "application/json" };
-    let body: string | Uint8Array | undefined;
+    let body: string | Blob | undefined;
     if (call.json !== undefined) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(call.json);
     } else if (call.bytes !== undefined) {
+      // A Blob of the bytes: fetch sends its length, computed, and the type is set here, once.
       headers["Content-Type"] = call.bytes.type;
-      headers["Content-Length"] = String(call.bytes.data.length);
-      body = new Uint8Array(call.bytes.data);
+      body = new Blob([new Uint8Array(call.bytes.data)]);
     }
     let response: Response;
     try {
