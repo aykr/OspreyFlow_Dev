@@ -118,6 +118,13 @@ asserts the yard above the reader's clearance is not in what is said.
 | The scenario and list checks (`test_govuk_explore_scenario.py`, `test_govuk_live_graph_scenario.py`, `test_functions_yaml.py`, `test_tree_parity.py`, `test_route_pins.py`, `test_page_lists_merge.py`, the help and admin scenario tests, `test_pages_setting.py`, the words checks) | all passed but the explore scenario's page-name match, which this part then fixed (`paths.test.ts` is inside `live-paths.test.ts`); then `44 passed` |
 | `npm run typecheck` | clean |
 
+## Found after this report, and fixed here
+
+- **A literal colour in the live pathfinder** (`live-graph.page.ts`: the quiet colour fell back to `#b1b4b6` when the token read
+  empty). `test_design_css_location.py`'s and `test_design_tokens_location.py`'s drift check and `test_pages_foundation.py`'s word rule
+  refused it, in a later part's fuller run of `tests/glass_trees/`. The quiet colour is now the token's alone, as GG3h's dimming takes
+  it. The same fix is on the later branches' tip (`away/PL8c`); `away/GG4e2` and `away/GG2f1b`, cut before it, carry the literal.
+
 ## What I could not check
 
 - WebKit: not installed for this account (the policy spec's WebKit case could not launch); Chromium only.

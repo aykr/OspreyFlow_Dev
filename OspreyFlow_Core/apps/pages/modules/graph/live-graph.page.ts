@@ -483,7 +483,8 @@ function start(): void {
     const route = routes[routeAt.at()];
     if (!h || !route || !resultSaid || !resultMissing || !resultTable) return;
     putBack();
-    const quiet = getComputedStyle(canvas).getPropertyValue("--border").trim() || "#b1b4b6";
+    // A token's colour, as GG3h's dimming takes it; never a colour written here (the design's drift check refuses one).
+    const quiet = getComputedStyle(canvas).getPropertyValue("--border").trim();
     const lit = lightRoute(h.graph as never, route, quiet);
     unlight = lit.restore;
     canvas.setAttribute("data-path-lit", String(lit.lit.length));
