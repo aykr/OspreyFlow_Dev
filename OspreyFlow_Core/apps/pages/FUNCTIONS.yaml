@@ -280,12 +280,13 @@ functions:
     scenario: "A3, A7, A8, A12, B9, B10, B19"
     route: ""
     status: "planned"
-  # The plan has not yet named a build for this row; the inventory's own slice is kept.
+  # The plan has not yet named a build for this row; the inventory's own slice is kept. Slice AE1 built the assessment page
+  # (`/cases/assessment`, scenario AS); its route stays empty until export (AE2, AE3) makes the function whole.
   - id: assessment-export
     name: "Assessment and export"
     where: "apps/workspace/src/assessment/, apps/workspace/src/export/"
     slice: "R7"
-    scenario: "A13, A14, A15"
+    scenario: "A13, A14, A15, AS1, AS2, AS3, AS4, AS5, AS6, AS7, AS8, AS9, AS10, AS11, AS12, AS13, AS14, AS15, AS16, AS17, AS18, AS19"
     route: ""
     status: "planned"
   # Split from the old `reports` row by the owner's ruling of 24 November 2026: the figures are slice GR3's. C8, C11 and C12 (spec/08) are proposed, not owner-ruled.
