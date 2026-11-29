@@ -153,6 +153,18 @@ describe("Verify on the GOV.UK tree, as tables (Scenario VF)", () => {
       expect(res.status, code).toBe(status);
       expect(summaryOf(res.text), code).toBe(words);
     }
+    // Catch-up, 29 November 2026: a refusal said in `problems` (`recipe_rule`, which is how the Test refuses a sample holding rows
+    // above the person's clearance) or in `message` (`deduplicate_changed`) is said in its words with the route's status, as React's
+    // `causeOf` says it, never as "try again".
+    const withheld = "Some rows of the sample are marked above your clearance, so the test cannot be run as you.";
+    for (const [status, body, words] of [
+      [422, { error: "recipe_rule", problems: [withheld, "A second synthetic problem."] }, `${withheld} A second synthetic problem.`],
+      [409, { error: "deduplicate_changed", loads: 2, message: "The key changed since 2 loads were made under it." }, "The key changed since 2 loads were made under it."],
+    ] as const) {
+      const w = await make({}, {}, { r1: { status, body } });
+      const res = await test(w, "r1");
+      expect([res.status, summaryOf(res.text)]).toEqual([status, words]);
+    }
     // A failing Conduit: the Test did not run, and nothing was marked.
     const failing = await make();
     failing.conduit.failing.add("/verify");

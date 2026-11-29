@@ -64,10 +64,15 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 export function refusalOfTest(json: unknown): string | null {
-  const said = json as { error?: unknown; detail?: unknown } | undefined;
+  const said = json as { error?: unknown; detail?: unknown; problems?: unknown; message?: unknown } | undefined;
   if (typeof said?.error === "string" && ERROR_MESSAGES[said.error] !== undefined) return ERROR_MESSAGES[said.error] as string;
-  // A refusal the route names by a code of its own: its words; a refusal with no code (the right, the case, the recipe) is not one.
-  return typeof said?.error === "string" && typeof said.detail === "string" && said.detail.trim() !== "" ? said.detail : null;
+  // A refusal the route names by a code of its own: its words, as React's `causeOf` reads them (`detail`, then `problems`, then
+  // `message`); a refusal with no code (the right, the case, the recipe) is not one.
+  if (typeof said?.error !== "string") return null;
+  if (typeof said.detail === "string" && said.detail.trim() !== "") return said.detail;
+  if (Array.isArray(said.problems) && said.problems.length > 0 && said.problems.every((p) => typeof p === "string")) return (said.problems as string[]).join(" ");
+  if (typeof said.message === "string" && said.message.trim() !== "") return said.message;
+  return null;
 }
 
 export const VERIFY_WORDS = {
