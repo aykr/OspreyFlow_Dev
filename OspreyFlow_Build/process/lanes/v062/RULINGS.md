@@ -3,6 +3,39 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 17:15 UTC: WS4b and CO3c, a load red, rerun (the night rule; for both builders, this binds their round)
+
+The train of WS4b, CO3c and CO3g was refused because `MatrixView.budget.test.tsx` (budget 2,500 ms) took 4,967 ms and 10,854 ms in WS4b's and CO3c's checks, at a load of 72 on 12 cores. Neither part changes a Matrix file. CO3g merged alone (`28979a5d`).
+- **Both are sent back as a load red:** rerun the frozen checks on the branch merged with main, and change nothing.
+- **If the Matrix budget test is red on a quiet Mac (load under 4),** stop and report its figures. That is a finding, not load.
+- **WS4b's table** is `slices/WS4b_ROUND5_TABLE.md`.
+- **Then the verifier, then one train together, with the pre-flight in front.**
+
+**Also from 17:05:** the analytics end leak (SE9m) is for 0.7.1, built now on the server. GG5c and GG5d2 move to 0.7.1. GG3h and GG3i are released to 0.7.0 under the known issue: they draw and print only their own visible items' ids. GR3d and the rules stream's alert pages are released: an alert's transaction ends are its referents, and a hidden referent refuses the whole alert.
+
+## 29 November 2026, about 17:00 UTC: the analytics end leak (the owner, in chat; a security finding)
+
+**The finding:** GG5c's conformance case is red on DuckDB. A read-only trace found the leak live on main: the workspace map's `HotspotHistogram` (`POST /v1/analytics/cross-filter`, with a `target_id` dimension) shows a hidden end's id and count. Also exposed:
+- `POST /v1/analytics/histogram` takes any caller-chosen field.
+- `POST /v1/analytics/first-seen` returns hidden end ids.
+- `node_ids` and `value_filters` are an existence oracle on every analytics route.
+
+**The cause:** `EventRecord` carries no handling for its ends, and `AccessFilter.predicate` reads only the event's own handling. The details are in `slices/SE9m.md`.
+
+1. **No deployment anywhere holds real data;** synthetic only. So this is a 0.7.0 fix: no patch to an earlier version, no notice to an operator, and the running demo is not changed. 0.7.0's release notes name it as a security fix, in plain words.
+2. **The brief as proposed is agreed** (SE9m):
+   - **The fix is in the Vault:** `EventRecord` carries each end's handling, and both adapters filter on it in their own `WHERE`.
+   - **Access cases, red first on both adapters,** for histogram, cross-filter, first-seen, geobins and sightings, and for the `node_ids` and `value_filters` oracle.
+   - **Five more cases, each with its own red-first case, none accepted narrower:**
+     - **(a)** events already stored by 0.6.x: how they get their ends' handling, proved on an upgraded store (it joins RL2's upgrade test);
+     - **(b)** a node raised to SECRET after its events were written stops being counted and named at once;
+     - **(c)** fail closed: an end whose handling is unknown or missing is neither counted nor named;
+     - **(d)** the same answer whatever is hidden: total, bucket count, status, error and timing; the empty and refused cases included;
+     - **(e)** whether `source_id` and `target_id` stay allowed as histogram keys once the Vault filters, or are refused. The page adds no rule, and the Conduit is not the page.
+3. **An alert explanation's transactions' ends are traced now,** by a read-only scout, yes or no. Until then, GR3d and the rules stream's alert pages are held, with GG3h and GG3i (`first-seen`).
+4. **If `EventRecord`'s change needs a decision record,** the diff is prepared for the owner as today's others, with its hash and its tests run. **The conductor's check:** it does. `01_DOMAIN_MODEL.md` §9 says handling is "carried per row, so a filtered query never joins back to the graph store", and (a) and (b) change that. SE9m's step 0 writes the amendment as a diff for the owner, `SE9m_ADR.diff`, and stops on it (a decision-record question).
+5. **When SE9m's row and brief are on main and pushed,** the owner is told, and the adviser gives him the server's start block. **Order unchanged:** after CO3m, ahead of everything else.
+
 ## 29 November 2026, about 15:40 UTC: IS4a's round 4 (the owner's send-back line; for IS4a's builder, this binds its round)
 
 The train of SE9j, CO3l and IS4a was red at the full gate (`~/.ospreyflow/slice-line/trains/train-5446c1d2.log`, about line 3970):
