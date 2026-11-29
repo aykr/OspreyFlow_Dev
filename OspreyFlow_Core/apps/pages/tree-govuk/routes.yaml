@@ -31,3 +31,7 @@ routes:
   - /studio/runs/external
   - /studio/verify
   - /studio/pipelines/canvas
+  - /cases/views
+  - /cases/graph
+  - /cases/graph/batch
+  - /cases/graph/add

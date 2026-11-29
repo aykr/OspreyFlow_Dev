@@ -36,6 +36,10 @@ import { studioPromotions } from "./promotions.js";
 import { studioDrawnMerge } from "./drawnMerge.js";
 import { studioExternal } from "./external.js";
 import { studioVerify } from "./verify.js";
+import { savedViewPage } from "./savedView.js";
+import { liveGraphPage } from "./liveGraph.js";
+import { batchExpansionPage } from "./batchExpansion.js";
+import { addByListPage } from "./addByList.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -62,4 +66,8 @@ export const PAGES: readonly PageModule[] = [
   studioDrawnMerge,
   studioExternal,
   studioVerify,
+  savedViewPage,
+  liveGraphPage,
+  batchExpansionPage,
+  addByListPage,
 ];
