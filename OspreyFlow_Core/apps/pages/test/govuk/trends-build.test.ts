@@ -122,6 +122,12 @@ describe("a trend built on the GOV.UK Trends page", () => {
     // Each declares a duration (a number) and a category of its own (place, caller): only the shared number is offered.
     expect(offered(second.text, "measure_field")).toEqual(["duration"]);
     expect(offered(second.text, "group_by")).toEqual(["", "event_type"]);
+    // Catch-up, 29 November 2026: a filter is checked by the route as a category (`trends.py`'s `declared(f.field, "category")`), so a
+    // number is never offered as a filter's field: the route would refuse every one.
+    const filterChoices = [...((/<select\b[^>]*name="filter_field_1"[^>]*>([\s\S]*?)<\/select>/.exec(mainOf(second.text))?.[1] as string | undefined) ?? "")
+      .matchAll(/<option value="([^"]*)"/g)].map((m) => m[1] as string);
+    expect(filterChoices.length).toBeGreaterThan(0);
+    expect(filterChoices).not.toContain("duration");
     expect(writesOf(p)).toEqual([]);
   });
 

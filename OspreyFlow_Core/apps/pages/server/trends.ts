@@ -196,7 +196,8 @@ function offeredOf(build: Build, options: TrendOptionsView): { numbers: string[]
   };
   const numbers = shared("number");
   const groups = ["event_type", ...shared("category")];
-  return { numbers, groups, filterFields: [...shared("category"), ...numbers] };
+  // A filter is the route's category check (`trends.py`: `declared(f.field, "category")`): a number offered there is refused every time.
+  return { numbers, groups, filterFields: shared("category") };
 }
 
 function stepOneErrors(build: Build): string[] {
