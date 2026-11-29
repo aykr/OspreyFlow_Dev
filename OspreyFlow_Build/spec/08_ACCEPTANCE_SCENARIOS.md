@@ -928,7 +928,7 @@ through the forwarder, the labels' glyphs come from the page service's own glyph
 module `buildDrawingModule("map")` builds, with its worker a same-origin `.js`, under the page service's one policy, unchanged.
 `spec/02_GLASS_FRONTEND.md` §3.5 has the text. The rows run on no tree of their own (the module is kept once for both); the
 case's map page that uses them is GG5b2's, on the GOV.UK tree, and its rows follow these. Each row's planted fault (rule 15) is
-recorded with the part's away report (`process/lanes/v062/away/GG5b1_AWAY_REPORT.md`).
+recorded with the part's away report.
 
 | # | Behaviour | Read from (path and words) | Test | Tree |
 | --- | --- | --- | --- | --- |
