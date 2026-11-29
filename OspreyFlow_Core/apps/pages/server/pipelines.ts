@@ -18,8 +18,17 @@
  * answer: the same words and status (the Default tree), or the page of a path nothing serves (the GOV.UK tree). A read that fails is
  * said, never drawn as an empty list or a pipeline with no steps (rule 2).
  *
- * It writes nothing and takes GET alone. No script is needed. Editing, the node's drawer and its preview, Test, Deploy and Show YAML
- * are later slices of IS4; until then the page links to the Studio in the workspace.
+ * It writes nothing and takes GET alone. No script is needed. Editing, the preview, Test, Deploy and the definition are later parts
+ * of IS4; until then the page links to the Studio in the workspace.
+ *
+ * **A step's drawer, on the GOV.UK tree** (slice IS4b; `spec/09_INGEST_STUDIO.md` §1.5; Scenario PD):
+ *
+ *   GET  /studio/pipelines?case=<case>&pipeline=<pipeline>&step=<step id>|&item=<n>|&link=<n>
+ *
+ * Each step, and each item and link the pipeline makes, is a link to the same page with it chosen, and the chosen one's settings are
+ * said in a drawer beside the steps (`views/pipelineWords.ts`). The drawer is drawn from the pipeline's own read, which the page has
+ * already made, so it asks the Conduit for nothing more and its access control is that read's. The Default tree's page has none of
+ * it until its twin (0.7.5).
  */
 import type { Request, Response } from "express";
 

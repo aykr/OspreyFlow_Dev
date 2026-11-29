@@ -6,13 +6,13 @@
     does not hold gets one notice and no drawer. Every word is `server/views/pipelineWords.ts`'s. -#}
 <h2 class="govuk-heading-m" id="made-heading">{{ dw.makesHeading }}</h2>
 {% if pv.made.length > 0 %}<ol class="govuk-list pipeline-made" aria-labelledby="made-heading">
-{% for thing in pv.made %}<li id="{{ thing.anchor }}"><a class="govuk-link" href="{{ thing.href }}"{% if thing.current %} aria-current="step"{% endif %}><span class="caption">{{ thing.heading }}</span> <span class="label">{{ thing.kind }}</span> {{ thing.name }}</a></li>
+{% for thing in pv.made %}<li id="{{ thing.anchor }}" tabindex="-1"><a class="govuk-link" href="{{ thing.href }}"{% if thing.current %} aria-current="step"{% endif %}><span class="caption">{{ thing.heading }}</span> <span class="label">{{ thing.kind }}</span> {{ thing.name }}</a></li>
 {% endfor %}</ol>
 {% else %}<p class="govuk-body">{{ dw.makesNothing }}</p>
 {% endif %}
 {% if pv.notice %}<div class="govuk-inset-text" id="drawer"><p class="govuk-body">{{ pv.notice }}</p></div>
 {% endif %}
-{% if pv.drawer %}{% set d = pv.drawer %}<aside class="pipeline-drawer" id="drawer" aria-label="{{ d.label }}">
+{% if pv.drawer %}{% set d = pv.drawer %}<aside class="pipeline-drawer" id="drawer" aria-label="{{ d.label }}" tabindex="-1">
 <div class="govuk-summary-card">
 <div class="govuk-summary-card__title-wrapper">
 <h2 class="govuk-summary-card__title">{{ d.title }} <span class="govuk-caption-m">{{ d.kind }}</span></h2>

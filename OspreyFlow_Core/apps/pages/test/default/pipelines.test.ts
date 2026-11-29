@@ -160,7 +160,8 @@ interface Step {
 function stepsOf(html: string): Step[] {
   const list = /<ol class="pipeline-steps"[^>]*>([\s\S]*?)<\/ol>/.exec(strip(html))?.[1] ?? "";
   const part = (inner: string, cls: string): string => textOf(new RegExp(`<span class="${cls}">([\\s\\S]*?)</span>`).exec(inner)?.[1] ?? "");
-  return [...list.matchAll(/<li class="pipeline-step-item" id="([^"]+)">([\s\S]*?)<\/li>/g)].map((m) => {
+  // The GOV.UK tree's step places are focusable fragment targets (tabindex -1, slice IS4b); PP5 holds that to nothing else.
+  return [...list.matchAll(/<li class="pipeline-step-item" id="([^"]+)"(?: tabindex="-1")?>([\s\S]*?)<\/li>/g)].map((m) => {
     const inner = m[2] as string;
     const link = /<a class="pipeline-step" href="([^"]+)">([\s\S]*?)<\/a>/.exec(inner);
     const words = link?.[2] ?? "";
@@ -393,7 +394,11 @@ describe("one pipeline's page", () => {
       const stops = [...place.matchAll(/<a class="pipeline-step"[^>]*\bhref="([^"]+)"/g)].map((m) => m[1]);
       expect(stops).toEqual(stepsOf(place).map((s, i) => (tree === "govuk" ? s.href : `#step-${i + 1}`)));
       if (tree === "govuk") expect(stops.every((href) => DRAWER_LINK.test(href ?? ""))).toBe(true);
-      expect(place).not.toContain("tabindex");
+      // No tab stop of its own: on the GOV.UK tree a fragment's target (a step's place, the drawer) is focusable, tabindex -1,
+      // so that the browser gives it focus when the address names it and Tab goes on from there (slice IS4b); nothing else is.
+      const focusable = [...place.matchAll(/<[a-z]+\b([^>]*)\btabindex="([^"]*)"/g)];
+      expect(focusable.every((m) => tree === "govuk" && m[2] === "-1" && /\bid="[^"]+"/.test(m[1] ?? ""))).toBe(true);
+      if (tree === "default") expect(place).not.toContain("tabindex");
       expect(place).not.toMatch(/<(script|canvas|foreignObject)\b/i);
       const list = await w.get(LIST);
       expect(controlProblems(list.text)).toEqual([]);

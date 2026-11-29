@@ -17,7 +17,7 @@
 {% for join in drawing.joins %}<path class="pipeline-join" d="{{ join.line }}" fill="none" stroke="currentColor"></path><path class="pipeline-join-head" d="{{ join.head }}" fill="currentColor"></path>
 {% endfor %}</svg>
 <ol class="pipeline-steps" aria-label="{{ pv.pipeline.stepsLabel }}">
-{% for step in pv.steps %}<li class="pipeline-step-item" id="step-{{ step.number }}">
+{% for step in pv.steps %}<li class="pipeline-step-item" id="step-{{ step.number }}" tabindex="-1">
 <a class="pipeline-step" href="{{ step.href }}"{% if step.current %} aria-current="step"{% endif %}><span class="caption pipeline-step__number">{{ step.heading }}</span> <span class="label pipeline-step__kind">{{ step.kind }}</span> <span class="pipeline-step__name">{{ step.name }}</span></a>
 <p class="caption pipeline-step__fed">{{ step.fed }}</p>
 </li>

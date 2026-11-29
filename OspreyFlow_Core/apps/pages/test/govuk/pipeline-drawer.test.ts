@@ -126,7 +126,7 @@ function closeProblems(html: string, id: string): string[] {
   const found: string[] = [];
   const anchor = /#(step-\d+)$/.exec(decode(close ?? ""))?.[1];
   if (close === undefined || anchor === undefined || !decode(close).startsWith(PIPELINE)) return [`Close goes to ${close}`];
-  const place = new RegExp(`<li class="pipeline-step-item" id="${anchor}">\\s*<a class="pipeline-step" href="[^"]*step=${id}#drawer"`).test(html);
+  const place = new RegExp(`<li class="pipeline-step-item" id="${anchor}" tabindex="-1">\\s*<a class="pipeline-step" href="[^"]*step=${id}#drawer"`).test(html);
   if (!place) found.push(`#${anchor} is not the step's own place`);
   if (!aside.includes(`href="${PIPELINE.replace(/&/g, "&amp;")}&amp;step=${id}&amp;view=preview#drawer">Preview</a>`)) found.push("no Preview of the step");
   return found;

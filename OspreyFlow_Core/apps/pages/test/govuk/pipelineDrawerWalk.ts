@@ -15,6 +15,8 @@ export async function drawerWalk(page: Page, base: string): Promise<void> {
   await join.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/&step=join_suppliers#drawer$/);
+  // The address's fragment is a focusable place (tabindex -1, never a tab stop), so the browser gives it focus: Tab goes on from it.
+  await expect(page.locator(":target")).toBeFocused();
   const drawer = page.getByRole("complementary", { name: "The drawer of Orders with suppliers" });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByText("Every left row")).toBeVisible();
@@ -27,6 +29,8 @@ export async function drawerWalk(page: Page, base: string): Promise<void> {
   await expect(drawer.getByRole("link", { name: "Close the drawer" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`pipeline=${PIPELINE_ID}#step-\\d+$`));
+  // The address's fragment is a focusable place (tabindex -1, never a tab stop), so the browser gives it focus: Tab goes on from it.
+  await expect(page.locator(":target")).toBeFocused();
   await expect(page.getByRole("complementary")).toHaveCount(0);
   // Back at the step's own place: the next Tab is the step itself.
   await page.keyboard.press("Tab");
@@ -37,10 +41,16 @@ export async function drawerWalk(page: Page, base: string): Promise<void> {
   await item.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/&item=1#drawer$/);
-  await expect(page.getByRole("complementary", { name: "The drawer of Organisation" }).getByText("use it, or create")).toBeVisible();
+  // The address's fragment is a focusable place (tabindex -1, never a tab stop), so the browser gives it focus: Tab goes on from it.
+  await expect(page.locator(":target")).toBeFocused();
+  const itemDrawer = page.getByRole("complementary", { name: "The drawer of Organisation" });
+  await expect(itemDrawer.getByText("use it, or create")).toBeVisible();
   await page.keyboard.press("Tab");
+  await expect(itemDrawer.getByRole("link", { name: "Close the drawer" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#item-1$/);
+  // The address's fragment is a focusable place (tabindex -1, never a tab stop), so the browser gives it focus: Tab goes on from it.
+  await expect(page.locator(":target")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Item 1 Item Organisation" })).toBeFocused();
 }
