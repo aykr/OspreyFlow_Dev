@@ -84,3 +84,54 @@ was.
    not a delta's redraw; this is the place a later speed fix would go.
 3. `keyboard/live-graph.spec.ts` against the workspace canvas's own keys, and WebKit for the policy specs.
 4. `NOT_OFFERED_LIVE_ACTIONS`' slice names.
+
+## Catch-up, 29 November 2026
+
+GRAPH1 review (away review session, branch `catchup/graph`), with GG2b to GG2g4 as one unit; the unit report is `GRAPH1_UNIT_REPORT.md`.
+
+**Level with:** origin/main `7a256e323`.
+
+**Tests run** (the unit's whole run, through `d246_ns.sh` at nice 19):
+- Run 2, on this review's fixes (`GRAPH1_records/full.sh`, record `GRAPH1_records/run2-summary.txt`): page service vitest 1,366 of 1,369
+  (the 3 were 5-second timeouts under load; those files alone: 51 of 51); glass-shared 525 of 525; workspace 3,962 of 3,962, and its
+  budget file 2 of 3 (`MatrixView.budget.test.tsx`, a load red: below); lint, typecheck, `no_react_check`, `version_isolation_check`:
+  pass; the GOV.UK Playwright config 210 of 210; `test:keyboard` 21 and 132, all passed; the CSP live-graph spec 1 of 1 (Chromium);
+  the whole of `OspreyFlow_Build/tests/glass_trees` with the words, client-name and pages-setting tests: 2,460 passed, 24 skipped,
+  **6 failed**: the five glass-shared guards of Q-GRAPH1-4 and `test_the_real_trees_hold_the_window` (red until WS4b); ruff: pass;
+  `make licence-check`: 94 packages, all allowed.
+- Run 1, on the merge alone (`run1-summary.txt`): the same, but 28 glass-trees failures: 22 fixed by `848030827` (its message says 23; it is 17, 3 and 2), and the 6 of run 2 left.
+- After main's next merge (`7a256e323`): `test_explore_routes.py`, `test_model_admin_lock_cannot_hang.py`, `test_investigation_levels.py`, `test_functions_yaml.py` and
+  `test_govuk_live_graph_scenario.py` 341 passed; ruff: pass; the workspace's budget files 3 of 3 (`MatrixView.budget.test.tsx`
+  green at a load of about 6); the workspace's keyboard suite (`OSPREY_PORTS_SLOT=1`, inside the namespace) 1,507 passed, 5 skipped,
+  10 failed, all in `case-brief.spec.ts`, `refresh-sign-in.spec.ts` and `ingest-studio.spec.ts`, which no GRAPH1 file reaches, at a
+  load of 18 to 21; those three specs alone afterwards: 74 of 74.
+- By hand: `GRAPH1_records/checks-by-hand.md` (each fix red then green; the anti-forgery plant; the parity line applied and taken out).
+
+**Findings, by kind.**
+
+1. *Behaviour.*
+   - **Fixed on `catchup/graph` (`1d66b96a1`), red first:** the live Matrix's sort said the page service's own refusals as a missing
+     right. The forwarder answers an anti-forgery failure (403) and an ended session (401) as `{"detail": "<words>"}`; the shared client
+     (`packages/glass-shared/src/strength/api.ts`) read only `detail.message`, so the page said "You cannot sort links … in this case" for
+     a failed anti-forgery check and "The request was refused (401)." for an ended session. The client now keeps the status and a
+     plain-string detail on the error (its message unchanged, so the workspace is as before) and `sortClient.ts` says them. A GW23 case with
+     the forwarder's own `CSRF_REFUSED` and `SIGNED_OUT_WORDS` was red (got `sortRefused`), then green.
+   - **Open (minor):** the links grid marks its selection by row position, and each delta's redraw drops it.
+2. *Security and access.* None found. Strength and rarity are the Conduit's (`POST …/connection-strength`, `POST …/rarity`, both
+   `require_right(INVESTIGATE)` and worked out under the reader's access, `app.py`); the page counts nothing itself. Gap below.
+3. *Test gaps (backlog).*
+   - The sort's two POSTs never go through the real forwarder (the vitest stubs `fetch`; LM4 answers with `page.route`), so the token and
+     `X-CSRF-Token` on these calls rest on `forward.ts`'s own tests.
+   - LM2 ("a new item does not move it") pushes no delta; LM4 presses only the strength button, so the rarity sort's keyboard route is
+     not proved (rule 13; `sort-links-by-strength-and-rarity-by-keyboard` is registered as proved).
+   - GW25's plant is in `sortController`, not in the page's `draw()`/`redraw()`; GW19's module-level cache is per page in a real browser.
+   - Chromium only.
+4. *Owner's questions.* None of GG2e2's own beyond the unit's. GG2e2 changed the shared `strength/api.ts` signature (caller headers now
+   override `Authorization`); that file has no test of its own.
+
+**Event ends, cross-filter, histogram, first-seen:** **yes, by a link's ends, over the reader's own filtered store:** `sortClient.ts`
+groups link ids by the unordered pair of their ends to ask rarity, and each link takes its pair's score; the Matrix counts and shows each
+item's links. These are working-set graph links, not event records; it reads no cross-filter, histogram or first-seen. The analytics leak
+(SE9m, `EventRecord` carrying no handling for its ends) does not reach it. Not held on that leak.
+
+**Once WS4b is on main:** no GG2e2 code changes. The Matrix is rebuilt on every delta and is in the first frame; that is unmeasured.

@@ -93,3 +93,82 @@ No dashed drawing program (question 1). The amendment is not applied and has no 
 1. The C15 diff, for the owner.
 2. Question 1: whether a quiet colour is enough until the module has a dashed program.
 3. Question 2: the menu now selects the item it is opened on, as §3.1d says; GG2g1's cases were all re-run green with it.
+
+## Catch-up, 29 November 2026
+
+GRAPH1 review (away review session, branch `catchup/graph`), with GG2b to GG2g4 as one unit; the unit report is `GRAPH1_UNIT_REPORT.md`.
+
+**Level with:** origin/main `7a256e323`.
+
+**Tests run** (the unit's whole run, through `d246_ns.sh` at nice 19):
+- Run 2, on this review's fixes (`GRAPH1_records/full.sh`, record `GRAPH1_records/run2-summary.txt`): page service vitest 1,366 of 1,369
+  (the 3 were 5-second timeouts under load; those files alone: 51 of 51); glass-shared 525 of 525; workspace 3,962 of 3,962, and its
+  budget file 2 of 3 (`MatrixView.budget.test.tsx`, a load red: below); lint, typecheck, `no_react_check`, `version_isolation_check`:
+  pass; the GOV.UK Playwright config 210 of 210; `test:keyboard` 21 and 132, all passed; the CSP live-graph spec 1 of 1 (Chromium);
+  the whole of `OspreyFlow_Build/tests/glass_trees` with the words, client-name and pages-setting tests: 2,460 passed, 24 skipped,
+  **6 failed**: the five glass-shared guards of Q-GRAPH1-4 and `test_the_real_trees_hold_the_window` (red until WS4b); ruff: pass;
+  `make licence-check`: 94 packages, all allowed.
+- Run 1, on the merge alone (`run1-summary.txt`): the same, but 28 glass-trees failures: 22 fixed by `848030827` (its message says 23; it is 17, 3 and 2), and the 6 of run 2 left.
+- After main's next merge (`7a256e323`): `test_explore_routes.py`, `test_model_admin_lock_cannot_hang.py`, `test_investigation_levels.py`, `test_functions_yaml.py` and
+  `test_govuk_live_graph_scenario.py` 341 passed; ruff: pass; the workspace's budget files 3 of 3 (`MatrixView.budget.test.tsx`
+  green at a load of about 6); the workspace's keyboard suite (`OSPREY_PORTS_SLOT=1`, inside the namespace) 1,507 passed, 5 skipped,
+  10 failed, all in `case-brief.spec.ts`, `refresh-sign-in.spec.ts` and `ingest-studio.spec.ts`, which no GRAPH1 file reaches, at a
+  load of 18 to 21; those three specs alone afterwards: 74 of 74.
+- By hand: `GRAPH1_records/checks-by-hand.md` (each fix red then green; the anti-forgery plant; the parity line applied and taken out).
+
+**The ADR-143 C15 amendment** (the owner's; **Q-GRAPH1-2** in the unit report, with its options).
+- **`GG2G4_ADR143_C15.diff` no longer applies to `spec/06`** (`git apply --check` fails: main has appended since; with full fuzz it
+  would land mid-file at :42272), and **it names a function that does not exist**, `withhold_board_id`: the projection is
+  `packages/ontology/handling.py`'s `_board_as_known`, which `withhold_sources` applies on every read path. The same words, re-cut to append
+  at the end of today's `spec/06` with the right name, are **`GG2G4_ADR143_C15_after_main.diff`** beside this report (`83c46968f`;
+  `git apply --check` passes). The old file is left as it was. The comment at `test/govuk/liveGraphServer.ts` that names
+  `withhold_board_id` is a nit.
+- Its number is the owner's: Amendment 8 of ADR-143 is taken (26 November), so it would be 9 at the earliest, with a reservation row.
+- It goes beyond Q8 (a)'s words in two places: decision 1 adds "no expansion from the item's menu", and it drops "dashed" for the GOV.UK
+  page (drawn items are drawn in the `--text-secondary` colour until the module has a dashed program; WS4b brings Sigma 4 dotted edge
+  programs to the workspace, `dottedEdgePrograms.ts`, which weakens the reason).
+- **What cannot be proved until it is applied:** nothing turns red or green with it; no test reads the ADR text (GW95 to GW97 cite
+  `liveMarks.ts` and `handling.py`). The code already relies on it (`boardOf`/`boardHref`, the `isDrawn` gates in `markItems`,
+  `liveExpandUi.ts` and the selection, the colour for dashes). If it were rejected, the page is wrong under C15 as written, and giving
+  every reader *Edit on board* needs the withheld board id: a Conduit change.
+- The author-only rule is the Conduit's and is proved there: `_board_as_known` empties `board_id` for anyone but the author, and
+  `test_boards.py` (about :1500) asserts a non-author's drawn nodes carry `board_id == ""`. The page's GW96 fixture, though, sends a
+  `board_id` to a reader while `asserted_by` is another account, which the real Conduit never does, and GW97 is one reader with an empty
+  id, so "no board id in the page" passes by construction (test gap below).
+
+**Findings, by kind.**
+
+1. *Behaviour.*
+   - **Fixed on `catchup/graph` (`b2d899def`), red first:** the menu offered *Mark for suppression* for an item whose mark had not been
+     read. The set of marked ids was empty until `GET …/suppression-marks` answered, stayed empty if that read failed, and missed items
+     that arrived before the re-read answered (`marksAsked` was set but never read). The store writes a new mark over the old (`ON CONFLICT
+     (node_id) DO UPDATE`), so a second reader could replace an earlier reason and author: §9.5's "never the mark again". Now the mark is
+     offered only for an id a read that answered covered, and a failed read is asked again at the next frame. A GW92 case with the marks
+     read answering 503 and a mark on "a" was red (*Mark* offered: expected 0, received 1), then green with the suppression and keyboard
+     specs.
+   - **Not a fault (checked):** a reviewer's reading that a drawn item arriving in a later frame is not drawn as drawn. A GW95 case
+     pushing a drawn node after the snapshot is green on the tree as built (`89f1171c9`, kept as its proof).
+2. *Security and access.*
+   - **Fixed on `catchup/graph` (`ccd567d56`), red first, in the Conduit (the route predates GG2g4; GG2g4's page calls it):** `POST
+     …/nodes/{node_id}/suppression-mark` gated the path's case (`InvestigationEditorDep`) but wrote the mark and its audit entry under
+     `body.investigation_id`, which nothing checked, so an Editor on one case could write a mark and an audit line against a case they may
+     not open (rule 3). It now uses the gated case. A test in `test_explore_routes.py` posting to `case-e` with a body naming another case
+     was red (written under the other case), then green.
+   - **Open, and it holds this part (Q-GRAPH1-12):** the mark store is keyed by node alone (`suppression_marks.node_id` PRIMARY KEY), and
+     `marked_among` has no case filter, so a mark made in case A, its reason and its author, is read back to any reader of case B who
+     may see the node, and *Remove* (DELETE by `node_id`, `suppression.py`) removes case A's mark from case B. GG2g4's page is the first
+     GOV.UK surface to read and remove these marks. Whether a mark is the record's (one for every case) or the case's is a decision, so
+     the fix is not mine to choose. GG2g4's fixture keeps marks per case, so no page test can show this. By reading the store, not run
+     (`test_suppression.py` needs Postgres).
+   - The reason box: sent as JSON, never drawn back, `maxlength=1000` as the workspace's `ReasonPrompt`.
+3. *Test gaps (backlog).*
+   - GW96/GW97: the fixture models a payload the real Conduit never sends (above); "another reader of the same item" is not two readers.
+   - The fixture answers 404 `markGone` before the 422 reason check, where the real route validates the body first.
+   - No case for a Viewer holding `edit_graph`, and no plant on `expansion.canChange()`; no case posts a mark without `X-CSRF-Token`.
+   - GW95 checks for the literal "Expand"; planting the link-type entries back on a drawn item's menu stays green.
+   - *Remove suppression mark* has no registry id, and GW92 reaches it with `focus()` (rule 13).
+4. *Owner's questions.* **Q-GRAPH1-2** (C15). The report's question 1 (a quiet colour until a dashed program) is folded into it.
+
+**Event ends, cross-filter, histogram, first-seen:** none. Not held.
+
+**Once WS4b is on main:** nothing in GG2g4's code changes; WS4b's dotted edge programs bear on Q-GRAPH1-2's "dashed".

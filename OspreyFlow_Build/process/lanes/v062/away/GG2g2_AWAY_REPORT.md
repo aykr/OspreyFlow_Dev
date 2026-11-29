@@ -78,3 +78,56 @@ check .` clean; Playwright (arrange, select, expand, batch, live graph, its keyb
 
 1. Question 2 (previous positions as a list) against the workspace's marks.
 2. The drag with a real mouse and the camera's panning switched off during it.
+
+## Catch-up, 29 November 2026
+
+GRAPH1 review (away review session, branch `catchup/graph`), with GG2b to GG2g4 as one unit; the unit report is `GRAPH1_UNIT_REPORT.md`.
+
+**Level with:** origin/main `7a256e323`.
+
+**Tests run** (the unit's whole run, through `d246_ns.sh` at nice 19):
+- Run 2, on this review's fixes (`GRAPH1_records/full.sh`, record `GRAPH1_records/run2-summary.txt`): page service vitest 1,366 of 1,369
+  (the 3 were 5-second timeouts under load; those files alone: 51 of 51); glass-shared 525 of 525; workspace 3,962 of 3,962, and its
+  budget file 2 of 3 (`MatrixView.budget.test.tsx`, a load red: below); lint, typecheck, `no_react_check`, `version_isolation_check`:
+  pass; the GOV.UK Playwright config 210 of 210; `test:keyboard` 21 and 132, all passed; the CSP live-graph spec 1 of 1 (Chromium);
+  the whole of `OspreyFlow_Build/tests/glass_trees` with the words, client-name and pages-setting tests: 2,460 passed, 24 skipped,
+  **6 failed**: the five glass-shared guards of Q-GRAPH1-4 and `test_the_real_trees_hold_the_window` (red until WS4b); ruff: pass;
+  `make licence-check`: 94 packages, all allowed.
+- Run 1, on the merge alone (`run1-summary.txt`): the same, but 28 glass-trees failures: 22 fixed by `848030827` (its message says 23; it is 17, 3 and 2), and the 6 of run 2 left.
+- After main's next merge (`7a256e323`): `test_explore_routes.py`, `test_model_admin_lock_cannot_hang.py`, `test_investigation_levels.py`, `test_functions_yaml.py` and
+  `test_govuk_live_graph_scenario.py` 341 passed; ruff: pass; the workspace's budget files 3 of 3 (`MatrixView.budget.test.tsx`
+  green at a load of about 6); the workspace's keyboard suite (`OSPREY_PORTS_SLOT=1`, inside the namespace) 1,507 passed, 5 skipped,
+  10 failed, all in `case-brief.spec.ts`, `refresh-sign-in.spec.ts` and `ingest-studio.spec.ts`, which no GRAPH1 file reaches, at a
+  load of 18 to 21; those three specs alone afterwards: 74 of 74.
+- By hand: `GRAPH1_records/checks-by-hand.md` (each fix red then green; the anti-forgery plant; the parity line applied and taken out).
+
+**Findings, by kind.**
+
+1. *Behaviour.*
+   - **Fixed on `catchup/graph` (`57d10d35e`, spec, rule 11):** `spec/08`'s arranging paragraph and `liveArrange.ts`'s header said
+     "nothing about a place is ever sent", which is false beside GG2g1's save (GW69 asserts the `layout` it sends). Now: a drag or a
+     layout sends nothing; a selection saved as a view sends its places. Prose: no plant applies.
+   - **Open (minor):** *Show previous positions* is a list of "Where ‹name› was" with no place in it (`live-graph.page.ts`); see
+     Q-GRAPH1-5.
+   - **Open (minor):** the *Clear the graph* dialog is `aria-modal="true"` but keeps no focus in it; Tab can leave it while it is open.
+2. *Security and access.* None found. `DELETE …/nodes` needs Editor at the Conduit (`test_investigation_levels.py`); the fixture's 404
+   for another case and 403 below the level match the real route. "A drawn item is never removed" is enforced **only in the page**
+   (`liveArrange.ts` `isDrawn`): the Conduit's `DELETE …/nodes` takes any id, so a hand-made DELETE or the workspace can take a drawn item
+   off the case's view (it is not deleted from the data). `spec/08` claims only "never taken off by the page", which is true; it is not
+   a protection, and no test shows the real stream's nodes carry `provenance.drawn` (the Conduit's `test_boards.py` shows they carry it,
+   with `board_id` emptied for a non-author). Recorded, not a defect of this part.
+3. *Test gaps (backlog).*
+   - Case 4's plant ("the response's `seq` applied without the frame") was never run; the fixture always pushes the frame before it
+     answers (`expandConduit.ts`), so a page that removed on the 200 alone would pass.
+   - Case 6 asks for "a hand post's 403 in words"; GW79 checks the raw status. `ARRANGE_WORDS.removeRefused` and every `SELECT_WORDS`
+     refusal are shown by no test.
+   - The red-first record (`red-1.txt`) is a module-load SyntaxError: no case was shown red for its own reason.
+   - GW76 picks layouts with `selectOption`, not keys (LA2 and LA3 use keys); LA4 and LA5 check `aria-pressed` only.
+4. *Owner's questions.* **Q-GRAPH1-5:** the report's questions 2 (previous positions as a list) and 3 (*Clear* leaves drawn items,
+   against Q4 (a)'s "sends every node on the reader's canvas once") were labelled "not the owner's kind"; both depart from a ruled answer
+   or from the workspace's behaviour.
+
+**Event ends, cross-filter, histogram, first-seen:** the layouts read link ends only to place items; nothing is counted or grouped by an
+event's end; no analytics read. Not held.
+
+**Once WS4b is on main:** nothing in GG2g2 changes; GW74's pointer drag is worth re-running on the result in case picking changes.

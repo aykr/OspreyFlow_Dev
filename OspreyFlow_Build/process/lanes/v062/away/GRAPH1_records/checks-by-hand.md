@@ -11,7 +11,7 @@ Each through `REPO=~/away-rv-graph bash ~/osprey-d246/d246_ns.sh` from `OspreyFl
 | `67101468e` GG2g3 | `live-graph-groups.spec.ts` GW83 "a folded group whose stand-in the stream takes away" | `data-hidden-items` expected "1", received "2" | 90 passed (groups, suppression, arrange, select, keyboard) |
 | `1d66b96a1` GG2e2 | `live-graph-actions.test.ts` GW23 "the page service's own refusals" | refused was `sortRefused`, expected `CSRF_REFUSED` | 13 of 13; glass-shared 525; workspace strength and matrix 45 |
 | `ccd567d56` Conduit | `test_explore_routes.py::test_a_suppression_mark_is_kept_and_audited_under_the_case_the_route_gated` | `assert ['case-not-gated'] == ['case-e']` | 2 suppression cases; 1,666 in the three route files (5 errors: `test_suppression.py` needs Postgres) |
-| `848030827` level with main | the 23 glass-trees failures of run 1 (`run1-pytest-failures.txt`) | 28 failed | 5 failed of 606 in those files, the five Q-GRAPH1-4 guards |
+| `848030827` level with main | the 22 glass-trees failures of run 1 it names (`run1-pytest-failures.txt`) | 28 failed in all | 5 failed of 606 in those files, the five Q-GRAPH1-4 guards |
 
 `89f1171c9` (GG2g4, GW95 "a drawn item that arrives in a later frame") was green before any change: the reviewer's finding it was
 written for is not a fault.
