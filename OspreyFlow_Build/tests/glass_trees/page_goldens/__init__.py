@@ -35,6 +35,7 @@ from . import (
     alert_queue_route,
     alert_work_route,
     case_list_route,
+    held_routes,
     me_rights,
     me_route,
     pack_routes,
@@ -61,7 +62,7 @@ ROUTES: dict[str, ModuleType] = {
     for m in (
         report_route, report_feed, me_rights, pack_routes,
         alert_queue_route, case_list_route, alert_address_route, alert_explain_route, me_route, alert_work_route,
-        rules_routes, rule_routes,
+        rules_routes, rule_routes, held_routes,
     )
 }  # fmt: skip
 
