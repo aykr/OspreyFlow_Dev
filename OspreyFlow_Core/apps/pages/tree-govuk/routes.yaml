@@ -21,3 +21,4 @@ routes:
   - /cases/graph/batch
   - /cases/graph/add
   - /cases/map
+  - /cases/sites

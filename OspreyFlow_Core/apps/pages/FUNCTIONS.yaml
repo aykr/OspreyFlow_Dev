@@ -425,6 +425,13 @@ functions:
     scenario: "A1, A2, A3, B17, MP20, MP21, MP22, MP23, MP24, MP25, MP26, MP27, MP28, MP29, MP30, MP31, MP32, MP33, MP34, MP35, MP36, MP37, MP38, MP39, MP40, MP41, MP42, MP43, MP44, MP45, MP46, MP47, MP48"
     route: ""
     status: "planned"
+  - id: site-plans
+    name: "Site plans (uploaded, calibrated by four control points, given a grid, viewed over the map)"
+    where: "apps/workspace/src/site/ (the calibration wizard); GOV.UK page apps/pages/server/sitePlans.ts"
+    slice: "GG5e1"
+    scenario: "MP49, MP50, MP51, MP52, MP53, MP54, MP55, MP56, MP57, MP58, MP59, MP60, MP61, MP62, MP63, MP64, MP65"
+    route: ""
+    status: "planned"
   - id: sign-in-session
     name: "Sign-in, session renewal, account menu, launcher handoff"
     where: "apps/workspace/src/auth/ (userManager.ts uses oidc-client-ts)"

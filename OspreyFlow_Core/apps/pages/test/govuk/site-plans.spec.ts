@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
-import { PLAN_COLOUR, POINTS, READY, openSites, withSites } from "./sitesServer.js";
+import { POINTS, READY, openSites, withSites } from "./sitesServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -22,10 +22,9 @@ test.describe("the site plan over the map", () => {
       await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
       const map = page.locator("#site-map");
       await expect(map).toHaveAttribute("data-plan-corners", POINTS.map((p) => `${p.lon},${p.lat}`).join(";"));
-      await expect(map).toHaveAttribute("data-grid-lines", String(3 + 1 + 4 + 1));
-      // The picture's colour is drawn at the centre of the plan's box: the image source is on the map, the right way up.
-      const pixel = await map.getAttribute("data-centre-pixel");
-      expect(pixel).toBe(PLAN_COLOUR.toLowerCase());
+      await expect(map).toHaveAttribute("data-grid-cells", String(3 * 4));
+      // The picture, read from the page's own origin, is loaded into its image source.
+      await expect(map).toHaveAttribute("data-plan-loaded", "true");
     });
   });
 

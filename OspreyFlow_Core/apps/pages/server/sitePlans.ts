@@ -1,0 +1,348 @@
+/**
+ * Site plans on the GOV.UK tree (slice GG5e1; ADR-152 decisions 1, 3, 5, 6, 8 and 9; FUNCTIONS row `site-plans`; scenario MP49 to MP65;
+ * the owner's answers of 27 November to Q1 to Q3, each (a)):
+ *
+ *   GET  /cases/sites?case=<id>              the case's site plans (the amendment's `GET .../sites`, not yet applied: until it is, the
+ *                                            page says the list is not available) and, for a reader holding `edit_graph`, the upload
+ *   GET  /cases/sites?case=<id>&site=<id>    one plan: its picture with its grid drawn over it as lines and the table of its four points;
+ *                                            with scripts on, the map module (`modules/map/site-plan.page.ts`) draws the picture at its
+ *                                            points over the basemap; for a reader holding `edit_graph`, the points' steps and the grid
+ *   POST /cases/sites                        the upload (multipart), a point's step, or the grid (url-encoded)
+ *
+ * **The upload is the page's own route** (Q1 (a); the forwarder still refuses a multipart post to `.../sites`). `readUploadForm` checks the
+ * anti-forgery token as the form's first part; then, before any byte of the file is read, the person's rights are read
+ * (`GET /v1/me/rights`) and a reader without `edit_graph` is refused; the file is held under the page service's own upload cap; then the
+ * server half sends one multipart post to `POST /v1/investigations/{case}/sites`, with `label` and `image` alone, and answers a `303` to the
+ * new plan's page.
+ *
+ * Every call goes as the person (`conduit.ts`), and the Conduit authorises each (rules 3 and 4): a site behind the case's level and
+ * `investigate`; a change behind `edit_graph` and the Editor level. The forms are offered only when the rights hold `edit_graph`; the
+ * Conduit refuses anyone else all the same. A site of another unit, of another case, or none, is the page of a path nothing serves, with
+ * none of the Conduit's words. The page keeps nothing between renders, and shows a site by its label, never its id.
+ *
+ * It is the GOV.UK tree's alone.
+ */
+import type { Request, Response } from "express";
+
+import { SessionEnded } from "./accessToken.js";
+import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
+import type { Call, Conduit, Reply } from "./conduit.js";
+import type { ForwardSettings } from "./config.js";
+import { formKind } from "./csrf.js";
+import type { PageModule } from "./pages.js";
+import { UploadRefusal, drainBody, readUploadForm } from "./upload.js";
+import type { UploadedForm } from "./upload.js";
+import { basemapOf } from "./views/caseMapWords.js";
+import { caseHref } from "./views/casesWords.js";
+import { NOT_FOUND } from "./views/notFoundWords.js";
+import { CORNERS, SITE_WORDS, carriedOf, gridLines, gridSizeOf, pixelOf, readSite, simplePlan, whereOf } from "./views/sitePlansWords.js";
+import type { PointRecord, SiteRead } from "./views/sitePlansWords.js";
+import { refusalWords } from "./views/studioWords.js";
+
+interface Settings {
+  forward: ForwardSettings | undefined;
+  log: (message: string) => void;
+  bodyStallMs?: number;
+}
+
+declare module "express-session" {
+  interface SessionData {
+    /** What a site plan's change did, said once on its page (slice GG5e1). */
+    siteSaid?: { caseId: string; siteId: string; said: string };
+  }
+}
+
+const PATH = "/cases/sites";
+const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
+const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
+const siteHref = (caseId: string, siteId: string): string => `${PATH}?case=${encodeURIComponent(caseId)}&site=${encodeURIComponent(siteId)}`;
+const listHref = (caseId: string): string => `${PATH}?case=${encodeURIComponent(caseId)}`;
+const imageHref = (caseId: string, siteId: string): string => v1("investigations", caseId, "sites", siteId, "image");
+
+class Ended extends Error {}
+class Unreadable extends Error {}
+
+function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return { title, page: "site-plans", words: SITE_WORDS, corners: CORNERS, view, ...extra };
+}
+
+async function conduitOf(req: Request): Promise<Conduit | undefined> {
+  const settings = req.app.locals["studio"] as Settings;
+  const auth = req.session.auth;
+  if (!auth || !settings.forward) return undefined;
+  try {
+    return await conduitFor(settings.forward, auth, settings.log);
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    return undefined;
+  }
+}
+
+async function ask(conduit: Conduit, call: Call): Promise<Reply> {
+  try {
+    const reply = await conduit(call);
+    if (reply.status === 401) throw new Ended();
+    return reply;
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) throw new Unreadable();
+    throw error;
+  }
+}
+
+async function mayEdit(conduit: Conduit): Promise<boolean> {
+  const reply = await ask(conduit, { path: v1("me", "rights") });
+  const rights = reply.status === 200 ? (reply.json as Record<string, unknown> | undefined)?.["rights"] : undefined;
+  return Array.isArray(rights) && rights.includes("edit_graph");
+}
+
+function failedPage(res: Response, caseId: string, status: number, words: string = SITE_WORDS.changeFailed): void {
+  res.status(status).render("site-plans", context(words, { kind: "failed", says: words, toCase: caseHref(caseId) }));
+}
+
+function endedPage(res: Response): void {
+  res.status(401).render("site-plans", context(SITE_WORDS.changeFailed, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
+}
+
+// ------------------------------------------------------------------------------------------------ the list
+
+async function drawList(req: Request, res: Response, conduit: Conduit, caseId: string, over: { status?: number; problem?: string } = {}): Promise<void> {
+  const edit = await mayEdit(conduit);
+  const reply = await ask(conduit, { path: v1("investigations", caseId, "sites") });
+  let sites: { label: string; href: string; calibrated: boolean }[] | undefined;
+  let says: string | undefined;
+  if (reply.status === 404 || reply.status === 403) return notFound(res);
+  if (reply.status === 405) says = SITE_WORDS.listUnavailable;
+  else if (reply.status === 200 && Array.isArray(reply.json)) {
+    sites = [];
+    for (const row of reply.json as unknown[]) {
+      const r = row as Record<string, unknown>;
+      if (typeof r !== "object" || r === null || !plain(r["id"]) || typeof r["label"] !== "string" || typeof r["calibrated"] !== "boolean") {
+        sites = undefined;
+        break;
+      }
+      sites.push({ label: r["label"], href: siteHref(caseId, r["id"]), calibrated: r["calibrated"] });
+    }
+    if (sites === undefined) says = SITE_WORDS.listFailed;
+    else if (sites.length === 0) says = SITE_WORDS.noSites;
+  } else says = SITE_WORDS.listFailed;
+  res.status(over.status ?? 200).render("site-plans", context(SITE_WORDS.listTitle, { kind: "list", caseId, sites, says, mayEdit: edit, problem: over.problem, toCase: caseHref(caseId) }));
+}
+
+// ------------------------------------------------------------------------------------------------ one site
+
+interface StepState {
+  step: number;
+  carried: PointRecord[];
+  problem?: string;
+}
+
+async function readOne(conduit: Conduit, caseId: string, siteId: string): Promise<SiteRead | "refused"> {
+  const reply = await ask(conduit, { path: v1("investigations", caseId, "sites", siteId) });
+  if (reply.status === 403 || reply.status === 404) return "refused";
+  const site = reply.status === 200 ? readSite(reply.json, caseId) : undefined;
+  if (site === undefined || site.id !== siteId) throw new Unreadable();
+  return site;
+}
+
+async function drawSite(req: Request, res: Response, conduit: Conduit, caseId: string, site: SiteRead, over: { status?: number; steps?: StepState; gridProblem?: string } = {}): Promise<void> {
+  const edit = await mayEdit(conduit);
+  const providers = await ask(conduit, { path: v1("map", "providers") });
+  const basemap = providers.status === 200 ? basemapOf(providers.json) : null;
+  const flash = req.session.siteSaid;
+  let said: string | undefined;
+  if (flash !== undefined && flash.caseId === caseId && flash.siteId === site.id && over.status === undefined) {
+    said = flash.said;
+    delete req.session.siteSaid;
+  }
+  const steps = over.steps ?? { step: 1, carried: [] };
+  const corner = CORNERS[steps.step - 1] ?? "top-left";
+  const view = {
+    kind: "site",
+    caseId,
+    siteId: site.id,
+    label: site.label,
+    image: imageHref(caseId, site.id),
+    width: site.width,
+    height: site.height,
+    points: site.points?.map((p, i) => ({ corner: SITE_WORDS.cornerName[CORNERS[i] as (typeof CORNERS)[number]], ...p, where: `${p.lat}, ${p.lon}` })),
+    lines: site.points && site.rows && site.cols ? gridLines(site.width, site.height, site.rows, site.cols) : [],
+    mayEdit: edit,
+    offerPoints: edit && site.points === null,
+    offerGrid: edit && site.points !== null,
+    step: steps.step,
+    stepTitle: SITE_WORDS.pointStep(steps.step, corner),
+    carried: steps.carried.map((p, i) => ({ name: `p${i + 1}`, value: `${p.px};${p.py};${p.lat};${p.lon}` })),
+    stepProblem: steps.problem,
+    gridProblem: over.gridProblem,
+    said,
+    toList: listHref(caseId),
+    toCase: caseHref(caseId),
+  };
+  const worker = (res.locals["assetIfBuilt"] as (name: string) => string)("modules/map/worker.js");
+  const data = site.points ? JSON.stringify({ page: "site-plan", basemap, worker, image: view.image, points: site.points, rows: site.rows, cols: site.cols, words: { mapLabel: SITE_WORDS.mapLabel, mapFailed: SITE_WORDS.mapFailed } }).replace(/</g, "\\u003c") : undefined;
+  res.status(over.status ?? 200).render("site-plans", context(SITE_WORDS.title(site.label), view, data ? { pageData: data, draws: true } : {}));
+}
+
+// ------------------------------------------------------------------------------------------------ the routes
+
+async function sitesGet(req: Request, res: Response): Promise<void> {
+  const caseId = req.query["case"];
+  const siteId = req.query["site"];
+  if (!plain(caseId) || (siteId !== undefined && !plain(siteId))) return notFound(res);
+  const conduit = await conduitOf(req);
+  if (conduit === undefined) return failedPage(res, caseId, 503, SITE_WORDS.listFailed);
+  try {
+    if (siteId === undefined) return await drawList(req, res, conduit, caseId);
+    const site = await readOne(conduit, caseId, siteId);
+    if (site === "refused") return notFound(res);
+    return await drawSite(req, res, conduit, caseId, site);
+  } catch (error) {
+    if (error instanceof Ended) return endedPage(res);
+    if (error instanceof Unreadable) return failedPage(res, caseId, 502, SITE_WORDS.listFailed);
+    throw error;
+  }
+}
+
+/** The upload (Q1 (a)): the token first (the reader), the right before any byte of the file, the cap, then one multipart post. */
+async function uploadPost(req: Request, res: Response): Promise<void> {
+  const settings = req.app.locals["studio"] as Settings;
+  const auth = req.session.auth;
+  if (!auth || !settings.forward) {
+    drainBody(req);
+    return failedPage(res, "", 503, SITE_WORDS.uploadFailed);
+  }
+  let conduit: Conduit | undefined;
+  let caseId: string | undefined;
+  let form: UploadedForm;
+  try {
+    form = await readUploadForm(req, {
+      auth,
+      maxBytes: settings.forward.uploadMaxBytes,
+      maxFiles: 1,
+      stallMs: settings.bodyStallMs ?? 30_000,
+      tooLarge: SITE_WORDS.tooLarge(settings.forward.uploadMaxBytes),
+      tooMany: SITE_WORDS.tooMany,
+      // Before a byte of the picture is read: a reader without the right is refused, the file unread.
+      beforeFiles: async (fields) => {
+        caseId = fields["case"];
+        if (!plain(caseId)) throw new UploadRefusal(422, SITE_WORDS.uploadFailed);
+        conduit = await conduitOf(req);
+        if (conduit === undefined) throw new UploadRefusal(422, SITE_WORDS.uploadFailed);
+        if (!(await mayEdit(conduit))) throw new UploadRefusal(403, SITE_WORDS.noRight);
+      },
+    });
+  } catch (error) {
+    if (error instanceof Ended) return endedPage(res);
+    if (!(error instanceof UploadRefusal)) throw error;
+    drainBody(req);
+    if (error.token) {
+      res.status(403).render("error", { title: "Request not carried out", message: "This request could not be checked, so it was not carried out. Go back, reload the page and try again." });
+      return;
+    }
+    res.status(error.status).render("site-plans", context(error.words, { kind: "failed", says: error.words, toCase: plain(caseId) ? caseHref(caseId) : "/" }));
+    return;
+  }
+  const at = form.fields["case"];
+  const label = (form.fields["label"] ?? "").trim();
+  const file = form.files[0];
+  if (!plain(at) || conduit === undefined) return failedPage(res, "", 422, SITE_WORDS.uploadFailed);
+  try {
+    if (label === "") return await drawList(req, res, conduit, at, { status: 422, problem: SITE_WORDS.noLabel });
+    if (file === undefined || file.data.length === 0) return await drawList(req, res, conduit, at, { status: 422, problem: SITE_WORDS.noFile });
+    const reply = await ask(conduit, { method: "POST", path: v1("investigations", at, "sites"), multipart: { fields: { label }, file: { name: "image", filename: "site-plan", data: file.data } } });
+    if (reply.status === 201) {
+      const made = (reply.json as Record<string, unknown> | undefined)?.["id"];
+      if (!plain(made)) return failedPage(res, at, 502, SITE_WORDS.uploadFailed);
+      res.redirect(303, siteHref(at, made));
+      return;
+    }
+    if (reply.status === 422) return failedPage(res, at, 422, SITE_WORDS.onlyPicture);
+    if (reply.status === 403) return failedPage(res, at, 403, SITE_WORDS.notEditor);
+    if (reply.status === 404) return notFound(res);
+    return failedPage(res, at, 502, SITE_WORDS.uploadFailed);
+  } catch (error) {
+    if (error instanceof Ended) return endedPage(res);
+    if (error instanceof Unreadable) return failedPage(res, at, 502, SITE_WORDS.uploadFailed);
+    throw error;
+  }
+}
+
+/** A url-encoded form's fields, each one string; `undefined` for anything else. */
+function fieldsOf(req: Request): Record<string, string> | undefined {
+  const body: unknown = req.body;
+  if (typeof body !== "object" || body === null) return undefined;
+  const fields: Record<string, string> = {};
+  for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
+    if (typeof value !== "string") return undefined;
+    if (key !== "_csrf") fields[key] = value;
+  }
+  return fields;
+}
+
+async function changePost(req: Request, res: Response): Promise<void> {
+  const fields = fieldsOf(req);
+  const caseId = fields?.["case"];
+  const siteId = fields?.["site"];
+  const action = fields?.["action"];
+  if (fields === undefined || !plain(caseId) || !plain(siteId) || (action !== "point" && action !== "grid")) return notFound(res);
+  const conduit = await conduitOf(req);
+  if (conduit === undefined) return failedPage(res, caseId, 503);
+  try {
+    const site = await readOne(conduit, caseId, siteId);
+    if (site === "refused") return notFound(res);
+    if (action === "grid") {
+      const rows = gridSizeOf(fields["rows"]);
+      const cols = gridSizeOf(fields["cols"]);
+      if (rows === undefined || cols === undefined) return await drawSite(req, res, conduit, caseId, site, { status: 422, gridProblem: SITE_WORDS.gridBounds });
+      const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "sites", siteId, "grid"), json: { rows, cols } });
+      if (reply.status === 422) return await drawSite(req, res, conduit, caseId, site, { status: 422, gridProblem: SITE_WORDS.needsPoints });
+      if (reply.status === 403) return failedPage(res, caseId, 403, SITE_WORDS.notEditor);
+      if (reply.status === 404) return notFound(res);
+      if (reply.status !== 200) return failedPage(res, caseId, 502);
+      req.session.siteSaid = { caseId, siteId, said: SITE_WORDS.gridDrawn };
+      res.redirect(303, siteHref(caseId, siteId));
+      return;
+    }
+    // A point's step: the earlier steps' points carried in the form, this step's read, the next step drawn or the four sent.
+    const step = Number(fields["step"]);
+    if (!Number.isInteger(step) || step < 1 || step > 4) return notFound(res);
+    const carried: PointRecord[] = [];
+    for (let i = 1; i < step; i += 1) {
+      const point = carriedOf(fields[`p${i}`], site.width, site.height);
+      if (point === undefined) return notFound(res);
+      carried.push(point);
+    }
+    const pixel = pixelOf(fields);
+    const where = whereOf(fields["where"]);
+    const again = (problem: string): Promise<void> => drawSite(req, res, conduit, caseId, site, { status: 422, steps: { step, carried, problem } });
+    if (pixel === undefined || pixel.px > site.width || pixel.py > site.height) return await again(SITE_WORDS.badPixel(site.width, site.height));
+    if (where === undefined) return await again(SITE_WORDS.badWhere);
+    const points = [...carried, { px: pixel.px, py: pixel.py, lon: where.lon, lat: where.lat }];
+    if (step < 4) return await drawSite(req, res, conduit, caseId, site, { steps: { step: step + 1, carried: points } });
+    if (!simplePlan(points)) return await drawSite(req, res, conduit, caseId, site, { status: 422, steps: { step: 1, carried: [], problem: SITE_WORDS.crossed } });
+    const reply = await ask(conduit, { method: "PATCH", path: v1("investigations", caseId, "sites", siteId, "control-points"), json: { control_points: points } });
+    if (reply.status === 403) return failedPage(res, caseId, 403, SITE_WORDS.notEditor);
+    if (reply.status === 404) return notFound(res);
+    if (reply.status !== 200) return failedPage(res, caseId, reply.status === 422 ? 422 : 502, reply.status === 422 ? SITE_WORDS.pointsRefused : SITE_WORDS.changeFailed);
+    req.session.siteSaid = { caseId, siteId, said: SITE_WORDS.pointsSaved };
+    res.redirect(303, siteHref(caseId, siteId));
+  } catch (error) {
+    if (error instanceof Ended) return endedPage(res);
+    if (error instanceof Unreadable) return failedPage(res, caseId, 502);
+    throw error;
+  }
+}
+
+async function sitesRoute(req: Request, res: Response): Promise<void> {
+  if (req.method !== "POST") return sitesGet(req, res);
+  return formKind(req.headers["content-type"]) === "multipart" ? uploadPost(req, res) : changePost(req, res);
+}
+
+export const sitePlansPage: PageModule = {
+  id: "site-plans",
+  path: PATH,
+  methods: ["GET", "POST"],
+  trees: ["govuk"],
+  upload: true,
+  handler: sitesRoute,
+};
