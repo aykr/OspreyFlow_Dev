@@ -1,0 +1,15 @@
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_the_admin_routes_are_registered
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_the_other_units_administrator_is_the_routes_own_answer
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_the_role_labels_are_the_routes_own
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_the_sign_in_kind_is_the_routes_own_on_each_world
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_no_admin_world_opens_a_connection
+ERROR ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_each_admin_golden_is_what_its_route_answers_now[admin-people]
+ERROR ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_each_admin_golden_is_what_its_route_answers_now[admin-roles]
+ERROR ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_each_admin_golden_is_what_its_route_answers_now[admin-sign-in]
+ERROR ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_the_admin_refusals_are_the_routes_own_and_ask_no_store[admin-people]
+ERROR ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_the_admin_refusals_are_the_routes_own_and_ask_no_store[admin-roles]
+ERROR ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_the_admin_refusals_are_the_routes_own_and_ask_no_store[admin-sign-in]
+ERROR ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_writing_one_admin_route_touches_no_other
+5 failed, 18 passed, 1 warning, 7 errors in 8.25s

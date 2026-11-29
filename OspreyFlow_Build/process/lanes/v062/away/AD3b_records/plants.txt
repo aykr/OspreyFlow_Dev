@@ -1,0 +1,8 @@
+RED  | a golden edited by hand (a name): the moved page cases | exit 1 |      × AP1: is a table of the people the Conduit sends, with a caption, column headers and a row header, in the order sent 96ms
+RED  | a golden edited by hand (a name): the drift check | exit 1 | FAILED ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_each_admin_golden_is_what_its_route_answers_now[admin-people]
+RED  | a case left on the hand fixture with no reason given | exit 1 |      × AP1: is a table of the people the Conduit sends, with a caption, column headers and a row header, in the order sent 93ms
+RED  | a label copied into the fixture that is not the route's | exit 1 |      × AP2: says each role in words: a built-in role by its label, a custom role by its name, a single right by its name, an older grant as such 
+RED  | a refusal golden hand-written as the Conduit's 404 | exit 1 | FAILED ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_each_admin_golden_is_what_its_route_answers_now[admin-roles]
+RED  | the right asked after the store (the stand-in asked first) | exit 1 | FAILED ../OspreyFlow_Build/tests/glass_trees/test_page_goldens.py::test_the_admin_refusals_are_the_routes_own_and_ask_no_store[admin-people]
+RED  | the page test with no goldens written | exit 1 | Error: ENOENT: no such file or directory, scandir '/home/ospreyflow_build/away-misc/OspreyFlow_Core/apps/pages/test/goldens/admin-roles'
+== all plants red

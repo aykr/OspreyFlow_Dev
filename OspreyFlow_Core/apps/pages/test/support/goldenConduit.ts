@@ -32,7 +32,16 @@ import { fileURLToPath } from "node:url";
 
 export const GOLDENS = join(dirname(fileURLToPath(import.meta.url)), "..", "goldens");
 
-export type GoldenReader = "official-editor" | "secret-editor" | "official-viewer" | "no-right" | "outsider";
+export type GoldenReader =
+  | "official-editor"
+  | "secret-editor"
+  | "official-viewer"
+  | "no-right"
+  | "outsider"
+  // Slice AD3b: the Admin › People list's readers.
+  | "administrator"
+  | "other-unit-administrator"
+  | "entra-administrator";
 
 export interface Seen {
   method: string;
@@ -105,11 +114,19 @@ const reply = (res: ServerResponse, status: number, body: unknown): void => {
   res.end(JSON.stringify(body));
 };
 
-export async function goldenConduit(routeId: string, tokens: Record<string, string>): Promise<GoldenConduit> {
+/** One route's goldens, or several routes' at once (slice AD3b: a page that reads three routes on one render is served all three). Two
+ * goldens answering the same reader, method, path and query are refused: one request has one answer. */
+export async function goldenConduit(routes: string | readonly string[], tokens: Record<string, string>): Promise<GoldenConduit> {
   const answers = new Map<string, Omit<GoldenAnswer, "writtenBy">>();
-  for (const file of filesOf(routeId)) {
-    if (tokens[file.reader] === undefined) throw new Error(`no bearer for the golden reader ${file.reader} (${routeId}/${file.world}.${file.reader}.json)`);
-    for (const answer of file.answers) answers.set(keyOf(file.reader, answer.method, answer.path, answer.query), answer);
+  for (const routeId of typeof routes === "string" ? [routes] : routes) {
+    for (const file of filesOf(routeId)) {
+      if (tokens[file.reader] === undefined) throw new Error(`no bearer for the golden reader ${file.reader} (${routeId}/${file.world}.${file.reader}.json)`);
+      for (const answer of file.answers) {
+        const key = keyOf(file.reader, answer.method, answer.path, answer.query);
+        if (answers.has(key)) throw new Error(`two goldens answer ${key} (${routeId}/${file.world}.${file.reader}.json)`);
+        answers.set(key, answer);
+      }
+    }
   }
   const readerOf = new Map(Object.entries(tokens).map(([reader, token]) => [token, reader]));
   const conduit: GoldenConduit = {
