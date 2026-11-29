@@ -146,7 +146,9 @@ async function watchesPost(req: Request, res: Response, caseId: string): Promise
     const m = field(req.body, "review-month").trim();
     const y = field(req.body, "review-year").trim();
     const review = /^\d{1,2}$/.test(d) && /^\d{1,2}$/.test(m) && /^\d{4}$/.test(y) ? `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}` : undefined;
-    const real = review !== undefined && new Date(`${review}T00:00:00Z`).toISOString().slice(0, 10) === review;
+    // A month or day no calendar has (13, 32, 00) is an invalid date, whose `toISOString` throws: not a date, never the service's 500.
+    const asDate = review === undefined ? undefined : new Date(`${review}T00:00:00Z`);
+    const real = asDate !== undefined && !Number.isNaN(asDate.getTime()) && asDate.toISOString().slice(0, 10) === review;
     if (identifierTyped === "" || identifierTyped.length > 200) return drawPage(req, res, caseId, conduit, 400, { errors: { identifier: WATCHES_WORDS.errors["identifier"] } });
     if (!real) return drawPage(req, res, caseId, conduit, 400, { errors: { date: WATCHES_WORDS.errors["date"] } });
     if ((review as string) <= new Date().toISOString().slice(0, 10)) return drawPage(req, res, caseId, conduit, 400, { errors: { date: WATCHES_WORDS.errors["future"] } });

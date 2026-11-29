@@ -132,6 +132,10 @@ describe("hotlists on the GOV.UK watches page", () => {
     await v.get(PAGE);
     for (const [change, said] of [
       [{ "review-day": "30", "review-month": "2" }, "Enter a real review date"],
+      // Catch-up, 29 November 2026: a month or day no calendar has is the same error summary, never the service's 500.
+      [{ "review-day": "1", "review-month": "13" }, "Enter a real review date"],
+      [{ "review-day": "32", "review-month": "1" }, "Enter a real review date"],
+      [{ "review-day": "00", "review-month": "1" }, "Enter a real review date"],
       [{ "review-year": "2020" }, "Enter a review date in the future"],
       [{ identifier: " " }, "Enter the identifier"],
     ] as [Record<string, string>, string][]) {
