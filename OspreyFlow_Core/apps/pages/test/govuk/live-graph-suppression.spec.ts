@@ -114,6 +114,17 @@ test.describe("the suppression mark and drawn items", () => {
     await expect(markItem(page)).toHaveCount(1);
   }, { marked: ["a"] }));
 
+  test("GW92: while the marks cannot be read, the menu offers no mark, so one is never put over a reason already given (GRAPH1 review)", async ({ page }) => {
+    await page.route(/\/suppression-marks(\?|$)/, (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "unavailable" }) }));
+    await run(async (p, server) => {
+      await openMenu(p);
+      await expect(p.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+      await expect(markItem(p)).toHaveCount(0);
+      await expect(p.getByRole("menuitem", { name: "Remove suppression mark" })).toHaveCount(0);
+      expect(marks(server)).toEqual([]);
+    }, { marked: ["a"] })({ page });
+  });
+
   test("GW93: a reader without edit_graph is not offered the mark, and a mark posted by hand is the route's 403", run(async (page) => {
     await openMenu(page);
     await expect(markItem(page)).toHaveCount(0);
@@ -140,6 +151,13 @@ test.describe("the suppression mark and drawn items", () => {
     await openMenu(page);
     const items = await page.getByRole("menu").getByRole("menuitem").allInnerTexts();
     for (const editing of ["Mark for suppression (hides nothing yet)", "Remove from view", "Expand"]) expect(items).not.toContain(editing);
+  }));
+
+  test("GW95: a drawn item that arrives in a later frame is drawn as drawn too (GRAPH1 review)", run(async (page, server) => {
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-as-drawn", "2");
+    server.push({ op: "add", nodes: [drawnNodeOf("g", "Person", { name: "Second sketch" })], edges: [] });
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "4");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-as-drawn", "3");
   }));
 
   test("GW96: Edit on board, for the drawn item's author, links to the board on the case's boards page", run(async (page) => {

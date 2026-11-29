@@ -15,6 +15,11 @@ export type SortAnswer = { values: LinkValues } | { refused: string };
 /** The shared client's error, in the page's words: a refused right (403) and a case gone (404) said plainly, the route's own words else. */
 function said(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
+  // The page service's own refusals, said in its own words (GRAPH1 review): a session ended (401) and a failed anti-forgery check (403
+  // with the forwarder's plain words) are not a missing right.
+  const { status, plainDetail } = (error ?? {}) as { status?: unknown; plainDetail?: unknown };
+  if (typeof plainDetail === "string" && plainDetail !== "" && (status === 401 || status === 403)) return plainDetail;
+  if (status === 401) return LIVE_ACTION_WORDS.sortFailed;
   if (/\(403\)/.test(message)) return LIVE_ACTION_WORDS.sortRefused;
   if (/\(404\)/.test(message)) return LIVE_ACTION_WORDS.caseGone;
   return message !== "" ? message : LIVE_ACTION_WORDS.sortFailed;

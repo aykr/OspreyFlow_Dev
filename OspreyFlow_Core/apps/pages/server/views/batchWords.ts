@@ -33,7 +33,8 @@ export const BATCH_WORDS = {
 } as const;
 
 export const ADD_WORDS = {
-  title: (name: string): string => `Add many to the graph: ${name}`,
+  // A refusal page has no case name to give: its title is then the page's own, never one that ends at its colon (GRAPH1 review).
+  title: (name: string): string => (name === "" ? "Add many to the graph" : `Add many to the graph: ${name}`),
   lede: "Paste identifiers, one to a line or separated by commas. They are counted first, and nothing is added until you say so.",
   label: "Identifiers",
   hint: "At most 5,000 at once.",

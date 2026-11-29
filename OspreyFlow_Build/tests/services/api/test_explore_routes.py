@@ -604,6 +604,40 @@ def test_a_suppression_mark_needs_words_and_keeps_them_trimmed(client: Any) -> N
     assert written == ["a duplicate of n-7"]
 
 
+def test_a_suppression_mark_is_kept_and_audited_under_the_case_the_route_gated(client: Any) -> None:
+    """Rule 3 (GRAPH1 review): the route gates the case in its path (`InvestigationEditorDep`);
+    the mark is kept, and its audit entry written, under that case, never under an
+    `investigation_id` the body names, which the Editor gate never checked (a reader at Editor on
+    one case would otherwise write a mark, and an audit line, against a case they may not open)."""
+    import services.api.app as app_module
+    from services.api.suppression import SuppressionMark
+
+    http, graph, audit = client
+    written: list[str] = []
+
+    class _Marks:
+        async def mark(self, node_id, investigation_id, principal, graph, *, reason):  # type: ignore[no-untyped-def]
+            written.append(investigation_id)
+            return SuppressionMark(
+                node_id=node_id,
+                investigation_id=investigation_id,
+                marked_by=principal.id,
+                marked_at=datetime(2026, 11, 14, tzinfo=UTC),
+                reason=reason,
+            )
+
+    app.dependency_overrides[app_module.get_suppression_marks] = _Marks
+    url = "/v1/investigations/case-e/nodes/n-1/suppression-mark"
+    answer = http.post(
+        url, json={"investigation_id": "case-not-gated", "reason": "a duplicate of n-7"}
+    )
+    assert answer.status_code == 200
+    assert written == ["case-e"]
+    assert answer.json()["investigation_id"] == "case-e"
+    assert audit.records[-1]["action"] == "mark_node_for_suppression"
+    assert audit.records[-1]["investigation_id"] == "case-e"
+
+
 def test_an_answers_items_are_put_on_the_canvas_by_id_as_the_case_reader(client: Any) -> None:
     """v0.6.0 #5 (*Show all on graph*): the route asks the working set by id with the case's
     principal (its datasets), audits it, refuses without a principal, and passes a cap refusal

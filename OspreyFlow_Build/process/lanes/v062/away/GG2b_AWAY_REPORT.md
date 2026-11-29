@@ -148,3 +148,52 @@ check inside their own cases.
    It times navigation to ready through the real page, the forwarder and the strict reader at 50,000 / 250,000, so it measures more
    than GG2a's budget page did.
 5. The keyboard semantics against the workspace canvas (`keyboard/saved-view.spec.ts` GK1 to GK11).
+
+## Catch-up, 29 November 2026
+
+GRAPH1 review (away review session, branch `catchup/graph`). Reviewed as one unit with GG2d to GG2g4; the unit report is
+`GRAPH1_UNIT_REPORT.md` beside this file.
+
+**Level with:** origin/main `7a256e323` (all ten parts merged in from `away/GG2g4`, which holds them all; conflicts and their resolution in
+the unit report).
+
+**Tests run** (all through `d246_ns.sh` at nice 19 from the worktree's `OspreyFlow_Core`; the unit's whole run, not only this part's):
+- Run 2, on this review's fixes (`GRAPH1_records/full.sh`, record `GRAPH1_records/run2-summary.txt`): page service vitest 1,366 of 1,369
+  (the 3 were 5-second timeouts under load; those files alone: 51 of 51); glass-shared 525 of 525; workspace 3,962 of 3,962, and its
+  budget file 2 of 3 (`MatrixView.budget.test.tsx`, a load red: below); lint, typecheck, `no_react_check`, `version_isolation_check`:
+  pass; the GOV.UK Playwright config 210 of 210; `test:keyboard` 21 and 132, all passed; the CSP live-graph spec 1 of 1 (Chromium);
+  the whole of `OspreyFlow_Build/tests/glass_trees` with the words, client-name and pages-setting tests: 2,460 passed, 24 skipped,
+  **6 failed**: the five glass-shared guards of Q-GRAPH1-4 and `test_the_real_trees_hold_the_window` (red until WS4b); ruff: pass;
+  `make licence-check`: 94 packages, all allowed.
+- Run 1, on the merge alone (`run1-summary.txt`): the same, but 28 glass-trees failures: 22 fixed by `848030827` (its message says 23; it is 17, 3 and 2), and the 6 of run 2 left.
+- After main's next merge (`7a256e323`): `test_explore_routes.py`, `test_model_admin_lock_cannot_hang.py`, `test_investigation_levels.py`, `test_functions_yaml.py` and
+  `test_govuk_live_graph_scenario.py` 341 passed; ruff: pass; the workspace's budget files 3 of 3 (`MatrixView.budget.test.tsx`
+  green at a load of about 6); the workspace's keyboard suite (`OSPREY_PORTS_SLOT=1`, inside the namespace) 1,507 passed, 5 skipped,
+  10 failed, all in `case-brief.spec.ts`, `refresh-sign-in.spec.ts` and `ingest-studio.spec.ts`, which no GRAPH1 file reaches, at a
+  load of 18 to 21; those three specs alone afterwards: 74 of 74.
+- By hand: `GRAPH1_records/checks-by-hand.md` (each fix red then green; the anti-forgery plant; the parity line applied and taken out).
+
+**Findings, by kind.**
+
+1. *Behaviour.* None found in GG2b's own code beyond the words below.
+   - **Open (nit):** `savedViewWords.ts:65`, `unnamed`, picks "An" by a vowel letter, so a type such as "User" reads "An User with no name".
+2. *Security and access.* None found. The page makes one read as the person (`savedView.ts:104,112`) and trims nothing after it. GV4
+   (two readers of different clearance; a planted cache keyed by view id is red) and GV7 (another's private view, another case's view, no
+   level, another unit; the fixture refuses in the real route's order, `_authorized_at`, `app.py`) hold the read. `pageData | safe`
+   (`saved-view.njk`) is safe because `savedView.ts` escapes `<`. No token or secret is printed, logged or drawn.
+3. *Test gaps (backlog).*
+   - The module's own `/v1` read of the view (the drawing) has one reader in the browser fixture (`savedViewServer.ts`); brief case 4's
+     "each reader's canvas" is proved for the server's rows (GV4), not for the drawing's read. (Not kind 2: the Conduit gates the read and
+     GV4/GV7 prove the gate; the page adds no filter of its own.)
+   - "Drawn at the saved places" (case 1) is checked by counts only (`saved-view.spec.ts`); dropping `place` stays green.
+   - GK9 and GK10 reach the zoom buttons with `.focus()`, not Tab.
+   - Not run: the perf spec (no figure, no lease), WebKit for the CSP spec, an axe scan of `/cases/views`.
+4. *Owner's questions.* GG2b's O1 is ruled (a) (`RULINGS.md`) and built so. GG2b also changed the I20 window check's planted cases
+   (`planted()`), which its brief does not name; the check's docstring still says no tree mounts Sigma. **Q-GRAPH1-6** in the unit report
+   (resolution: a resolved cluster shows as separate items with their same-as links in the saved view's canvas and Matrix).
+
+**Event ends, cross-filter, histogram, first-seen:** it counts a view's links by their ends ("Links in view", From and To, over the
+route's own filtered links); it reads no event record, no cross-filter, histogram or first-seen. Not held on the analytics leak.
+
+**Once WS4b is on main:** `test_the_real_trees_hold_the_window` goes green (WS4b empties `VERSION_WINDOW.yaml`); nothing in GG2b's code
+changes. The page keeps Sigma 4's own link labels and default picking, so its look will differ from WS4b's accepted workspace look.

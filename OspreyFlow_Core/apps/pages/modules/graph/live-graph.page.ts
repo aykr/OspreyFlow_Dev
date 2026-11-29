@@ -352,12 +352,20 @@ function start(): void {
   let mayMark = false;
   let marked = new Set<string>();
   let marksAsked = new Set<string>();
+  // The ids a read that answered covered (GRAPH1 review): the mark is offered only for one of these, so that it is never put over a mark
+  // the page has not yet read, or could not read (the store would write it over the earlier reason and author). A read that failed is
+  // asked again at the next frame.
+  let marksKnown = new Set<string>();
   const readMarks = (): void => {
     const g = graph();
     if (!g) return;
-    marksAsked = new Set(g.nodes());
+    const asking = new Set(g.nodes());
+    marksAsked = asking;
     void marking.marked().then((found) => {
-      if (found) marked = found;
+      if (found) {
+        marked = found;
+        marksKnown = asking;
+      } else marksAsked = marksKnown;
     });
   };
   void marking.mayMark().then((may) => {
@@ -404,6 +412,7 @@ function start(): void {
         say(refused ?? MARK_WORDS.unmarked);
       }) }];
     }
+    if (!marksKnown.has(id)) return [];
     return [{ says: MARK_WORDS.mark, act: () => {
       if (!reasonBox || !reasonText) return;
       reasonFor = id;
@@ -769,6 +778,12 @@ function start(): void {
     redraw();
     expansion.changed();
     markDrawn();
+    // The groups follow the store (GRAPH1 review): an item the stream takes away leaves its group, so a folded group keeps a stand-in that
+    // is on the canvas and counts only what is left; a group left with nothing goes.
+    if (communities) {
+      communities = communities.map((c) => ({ ...c, members: c.members.filter((id) => store.hasNode(id)) })).filter((c) => c.members.length > 0);
+      applyFolds();
+    }
     // The selection and the bar follow the store (an item taken out leaves the selection: GG2g2).
     show();
   };

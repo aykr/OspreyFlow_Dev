@@ -160,3 +160,56 @@ GG2f1b	GG2	Add to the case's graph on a GOV.UK search hit, scripts on and off: o
 2. The fixture's refusal order (`expandConduit.ts`) against `app.py`'s dependencies, in particular the right before the case's gate.
 3. WebKit for `live-graph-expand.spec.ts` and `keyboard/live-graph.spec.ts`.
 4. Question 1 (the level read in the module) and question 3 (the refusal's title, not the case page's).
+
+## Catch-up, 29 November 2026
+
+GRAPH1 review (away review session, branch `catchup/graph`), with GG2b to GG2g4 as one unit; the unit report is `GRAPH1_UNIT_REPORT.md`.
+
+**Level with:** origin/main `7a256e323`.
+
+**Tests run** (the unit's whole run, through `d246_ns.sh` at nice 19):
+- Run 2, on this review's fixes (`GRAPH1_records/full.sh`, record `GRAPH1_records/run2-summary.txt`): page service vitest 1,366 of 1,369
+  (the 3 were 5-second timeouts under load; those files alone: 51 of 51); glass-shared 525 of 525; workspace 3,962 of 3,962, and its
+  budget file 2 of 3 (`MatrixView.budget.test.tsx`, a load red: below); lint, typecheck, `no_react_check`, `version_isolation_check`:
+  pass; the GOV.UK Playwright config 210 of 210; `test:keyboard` 21 and 132, all passed; the CSP live-graph spec 1 of 1 (Chromium);
+  the whole of `OspreyFlow_Build/tests/glass_trees` with the words, client-name and pages-setting tests: 2,460 passed, 24 skipped,
+  **6 failed**: the five glass-shared guards of Q-GRAPH1-4 and `test_the_real_trees_hold_the_window` (red until WS4b); ruff: pass;
+  `make licence-check`: 94 packages, all allowed.
+- Run 1, on the merge alone (`run1-summary.txt`): the same, but 28 glass-trees failures: 22 fixed by `848030827` (its message says 23; it is 17, 3 and 2), and the 6 of run 2 left.
+- After main's next merge (`7a256e323`): `test_explore_routes.py`, `test_model_admin_lock_cannot_hang.py`, `test_investigation_levels.py`, `test_functions_yaml.py` and
+  `test_govuk_live_graph_scenario.py` 341 passed; ruff: pass; the workspace's budget files 3 of 3 (`MatrixView.budget.test.tsx`
+  green at a load of about 6); the workspace's keyboard suite (`OSPREY_PORTS_SLOT=1`, inside the namespace) 1,507 passed, 5 skipped,
+  10 failed, all in `case-brief.spec.ts`, `refresh-sign-in.spec.ts` and `ingest-studio.spec.ts`, which no GRAPH1 file reaches, at a
+  load of 18 to 21; those three specs alone afterwards: 74 of 74.
+- By hand: `GRAPH1_records/checks-by-hand.md` (each fix red then green; the anti-forgery plant; the parity line applied and taken out).
+
+**Findings, by kind.**
+
+1. *Behaviour.*
+   - **Open:** a 403 for a missing right is said as a level problem, and a refused preview offers *Add all of them*. Every 403 becomes
+     "You need the Editor level…" (`liveExpand.ts`, `written()`: `if (answer.status === 403) return { kind: "editor" }`), though the
+     body has already been read and the right's refusal carries `detail.error: "right_required"` (this report's Q8 says the two cannot be
+     told apart; they can). A 403 or 404 on the preview is "count unavailable" (`liveExpand.ts`, `preview()`), so the gate asks and offers
+     *Add all of them*, a write the Conduit is certain to refuse. GW41b pins the level sentence. Smallest fix: map `right_required` to its
+     own sentence, and send a preview's 403/404 to the error path. Red first: GW41b expecting the right's sentence and no *Add all*. Left
+     open because the right's sentence is new on-screen words.
+   - **Open (nit):** `liveActions.ts` still assigns four pathfinder ids to "GG2f1", which no longer exists after the split, and
+     `expand-from-a-row-by-keyboard` has no owner.
+2. *Security and access.* None found. Expand, links-among and preview each carry `require_right(INVESTIGATE)` and the Editor gate in
+   `app.py`, which the fixture models; a Viewer is stopped on the page and by the Conduit, and GW36 fails if a post goes out anyway (so
+   hiding the button alone would not pass). No truncation near the working set (rule 2). Gap below (links-among).
+3. *Test gaps (backlog).*
+   - links-among has no access case of its own: no Viewer's or no-right links-among, and the fixture's Editor gate for it was never planted.
+   - Rule 13: the refusal's three choices are `CANVAS_CAP_ACTIONS` (`actionRegistry.ts`), but no `apps/pages` spec walks that registry;
+     *Expand by one relationship instead* is never pressed (GW31 checks only that it is visible).
+   - GW41's fixture checks (404, 422, an unknown key dropped) have no plant; the red-first run failed 16 of 16 for one shared reason (the
+     missing `data-level`), not each for its own.
+   - Chromium only. The workspace budget was not judged (the report's 7.2 s against 2.5 s is the load red the conductor ruled on, 29
+     November about 17:15, `RULINGS.md`).
+4. *Owner's questions.* Q3 (the refusal's title "This expansion is too large", not GR1d's case page) and question 11 (GG2f1a and GG2f2 in
+   one train) stand as the report says; the unit merges as one train, so question 11 is met by the unit.
+
+**Event ends, cross-filter, histogram, first-seen:** none; the module reads only node and link ids from an answer. Not held.
+
+**Once WS4b is on main:** no GG2f1a code changes. Its workspace edits (`ViewOverCapDialog.tsx`, `linksAmong.test.ts`) merge with WS4b's
+port without a textual conflict (`git merge-tree`).
