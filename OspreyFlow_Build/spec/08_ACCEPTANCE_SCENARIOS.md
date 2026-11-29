@@ -411,6 +411,37 @@ stay proven at the in-process tier only, and this section's table stays as it re
 
 ---
 
+## Scenario SB — The protective marking strip and the withheld sentence (slices SB2 and SB1, GOV.UK tree)
+
+**Status: written first (29 November 2026, slice SB2), with no React-first proof of its own.** The React strip
+(`apps/workspace/src/shell/ClassificationStrip.tsx`) is the model. The proof is `apps/pages/test/govuk/marking-strip.test.ts`
+(vitest, the real service for the GOV.UK tree, the real page list, a fixture Conduit that serves the board routes and the handling
+scheme and refuses what the real ones refuse) and, for the harness, `OspreyFlow_Build/tests/glass_trees/test_govuk_status_bar_scenario.py`
+(its `test_sb7_*` cases). SB1 (the withheld sentence) adds its rows here.
+
+**What the strip is.** Every page of the GOV.UK tree carries one protective marking strip under the skip link and above the header:
+a note labelled "Protective marking", neutral and never colour-coded. It says the deployment's marking (`OSPREY_PAGES_MARKING`, the
+harness's `marking_floor`) on a page with no case data, and on a page that draws marked items the highest of their classifications,
+never below the deployment's, in the handling scheme's order. The scheme is read once per render after the page has decided, so the
+404 page and every refusal say the floor alone and make no read. The strip is always shown: there is no "none".
+
+`tests/glass_trees/test_govuk_status_bar_scenario.py` holds this table, the page test, the harness cases and the `status-bar` row of
+`apps/pages/FUNCTIONS.yaml` in step.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| SB1 | A page with no case data shows the deployment's marking in the strip, once, under the skip link and above the header. | `spec/06_DECISIONS.md` "The strip is always shown" | `marking-strip.test.ts` | GOV.UK |
+| SB2 | A page that draws an item marked above the deployment's marking says that item's marking; one marked below says the deployment's. | `apps/workspace/src/shell/ClassificationStrip.tsx` "It says the highest classification among the nodes and links in the view" | `marking-strip.test.ts` | GOV.UK |
+| SB3 | **Access control:** the strip is the highest of the items the page itself draws: an item withheld from the reader, and the route's own list of markings, move nothing. | `apps/pages/server/markingStrip.ts` "never of items it withheld or was not sent" | `marking-strip.test.ts` | GOV.UK |
+| SB4 | **Access control:** the 404 page, and a page that answers 404 for a refusal, says the deployment's marking alone, is the same page for every reader, and makes no scheme read. | `apps/pages/server/markingStrip.ts` "never for the 404 page or a refusal" | `marking-strip.test.ts` | GOV.UK |
+| SB5 | A scheme read that fails, or never answers, leaves the deployment's marking alone, and says nothing of the failure. | `apps/pages/server/markingStrip.ts` "A read that fails leaves the floor alone, said nowhere" | `marking-strip.test.ts` | GOV.UK |
+| SB6 | A marking the scheme does not know is shown as itself, ranked above all. | `packages/glass-shared/src/marking/highestMarking.ts` "A marking the scheme does not know is shown as itself, ranked above all, rather than hidden." | `marking-strip.test.ts` | GOV.UK |
+| SB7 | With the page service on, the harness passes `OSPREY_PAGES_MARKING` in the service's own block, always: the deployment's `governance.marking`, or the scheme's lowest; a marking outside the scheme is refused at render. | `harness/site.py` "The marking a surface with no case data shows" | `test_govuk_status_bar_scenario.py` | GOV.UK |
+| SB8 | The strip is F2's macro: a note labelled "Protective marking", with no style and no colour class. | `apps/pages/tree-govuk/macros/marking.njk` "neutral and never colour-coded" | `marking-strip.test.ts` | GOV.UK |
+| SB9 | The strip adds no stop and needs no script. | `apps/pages/tree-govuk/macros/marking.njk` "Markup only: no control, no script." | `marking-strip.test.ts` | GOV.UK |
+
+---
+
 ## Scenario A — Fixed-site geospatial and temporal analysis
 
 Derived from the HMP Hollywood intelligence development summary. Exercises site geospatial,

@@ -2701,6 +2701,9 @@ VALUES: dict[str, tuple[str, str] | None] = {
     "OSPREY_PAGES_ORGANISATION": ("", "OSPREY_PAGES_ORGANISATION must not be empty"),
     "OSPREY_PAGES_PHASE": ("gamma", "OSPREY_PAGES_PHASE must be alpha, beta, live or none"),
     "OSPREY_PAGES_BANNER_TEXT": ("x" * 201, "must be one line of at most 200 characters"),
+    # The GOV.UK identity's switch (slice GF2) and the marking strip's floor (slice SB2).
+    "OSPREY_PAGES_GOVUK_IDENTITY": ("yes please", "OSPREY_PAGES_GOVUK_IDENTITY must be 1 or true"),
+    "OSPREY_PAGES_MARKING": ("", "OSPREY_PAGES_MARKING must be one line of at most 64 characters"),
 }
 
 
