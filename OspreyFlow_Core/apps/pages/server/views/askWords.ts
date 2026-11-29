@@ -317,7 +317,7 @@ export function askFields(posted: unknown): { question: string; action: AskActio
   if (!isObject(posted)) return undefined;
   const { question, action, ...rest } = posted;
   if (Object.keys(rest).some((key) => key !== "_csrf")) return undefined;
-  if (!isText(question) || (action !== "check" && action !== "ask")) return undefined;
+  if (typeof question !== "string" || (action !== "check" && action !== "ask")) return undefined;
   return { question, action };
 }
 
