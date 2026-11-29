@@ -28,6 +28,7 @@ import { modelProposals } from "./modelProposals.js";
 import { packTrends } from "./packTrends.js";
 import { studioFrame, studioReleases } from "./studio.js";
 import { studioSources } from "./studioSources.js";
+import { askPage } from "./ask.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -41,6 +42,7 @@ export const PAGES: readonly PageModule[] = [
   casesPage,
   boardsPage,
   alertQueue,
+  askPage,
   documentPage,
   modelProposals,
   studioSources,

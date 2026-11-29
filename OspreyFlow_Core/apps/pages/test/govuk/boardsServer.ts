@@ -52,7 +52,8 @@ export const BOARD_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "
 /** The stops of the list and of the board not yet shared, for a person who may draw: the writes' controls in their places. */
 // The helper names a stop by its own text, and a text field has none: its label is checked by name where it is typed into (BK4).
 export const DRAW_LIST_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Quay sketch", "a: Empty start", "input: ", "button: Make a blank board", "a: Back to this case", "a: Back to Home"];
-export const DRAW_BOARD_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Share with the case", "a: Delete this board", "a: Back to this case's boards", "a: Back to Home"];
+// The empty board offers drawing's one link that needs no item (slice GG4d), before the board's own writes.
+export const DRAW_BOARD_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Add an item", "button: Share with the case", "a: Delete this board", "a: Back to this case's boards", "a: Back to Home"];
 export const CONFIRM_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Delete board", "a: Cancel and go back to the board", "a: Back to Home"];
 export const EMPTY_PATH = `/cases/boards?case=${CASE}&board=k-empty`;
 /** The rights of a person who may make, share and delete boards. */
@@ -73,7 +74,8 @@ export async function withBoards(assets: Assets, run: (base: string) => Promise<
   });
   // Each request to whichever fixture models its route: the boards' routes to the boards fixture, every other to the cases fixture.
   const front = createServer((req, res) => {
-    const target = new URL(/^\/v1\/(?:investigations\/[^/]+\/boards(?:\/|$|\?)|me\/rights$)/.test(req.url ?? "") ? conduit.url : cases.url);
+    // Drawing's routes too (slice GG4d): a drawn item's own (`board-items`) and the model (`/v1/ontology`).
+    const target = new URL(/^\/v1\/(?:investigations\/[^/]+\/(?:boards|board-items)(?:\/|$|\?)|me\/rights$|ontology$)/.test(req.url ?? "") ? conduit.url : cases.url);
     const onward = forward({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
       res.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(res);

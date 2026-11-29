@@ -32,6 +32,7 @@ from services.extract.candidates import ExtractionCandidate
 from services.extract.recognised import properties_for
 
 from conduit_common.identity import new_edge_id, new_id, new_node_id
+from ontology.handling import without_legal_basis
 from ports.analytics import AnalyticsPort
 from ports.graph import GraphPort
 from ports.media import MediaNotFoundError, MediaStore
@@ -188,6 +189,8 @@ class DocumentReaderService:
         document = await self._working_set.visible_node(investigation_id, document_id, principal)
         if document is None:
             raise DocumentNotFoundError(document_id)
+        # The Document's marking, never its legal basis (ADR-094 Amendment 2).
+        marking = without_legal_basis(document.handling)
         now = datetime.now(UTC)
         source = SourceRef(
             document_id=document_id,
@@ -203,7 +206,7 @@ class DocumentReaderService:
             type=designation.entity_type,
             properties=properties_for(designation.entity_type, designation.text),
             provenance=provenance,
-            handling=document.handling,
+            handling=marking,
             created_by=principal.id,
             created_at=now,
             datasets=into,
@@ -214,7 +217,7 @@ class DocumentReaderService:
             source=node.id,
             target=document_id,
             provenance=provenance,
-            handling=document.handling,
+            handling=marking,
             created_by=principal.id,
             created_at=now,
             datasets=into,
@@ -246,7 +249,7 @@ class DocumentReaderService:
                     model=f"analyst:{principal.id}",
                     locator=source.locator,
                     excerpt_hash=source.excerpt_hash,
-                    handling=document.handling,
+                    handling=marking,
                 )
             ],
             principal,

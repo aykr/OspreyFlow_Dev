@@ -7967,10 +7967,9 @@ async def upload_document_route(
     holder: str | None = Query(default=None),
 ) -> DocumentUploadResult:
     """A file added straight to the case (ADR-094 step 3, spec 09 §7): an image, a video or a text
-    file, kept in the media store as a Document, held by `holder` if one is named. Like every
-    source, it needs a handling marking and a legal basis (spec 09 §2); the marking must be one the
-    uploader could read. Audited with the name, size, marking and legal basis, never the
-    contents."""
+    file, kept as a Document in the media store, held by `holder` if one is named. It needs a
+    marking the uploader could read and a legal basis (spec 09 §2), which the Document keeps
+    (ADR-094 Amendment 2). Audited with the name, size, marking and legal basis, not contents."""
     limit = max_upload_bytes()
     declared = request.headers.get("content-length")
     if declared is not None and declared.isdigit() and int(declared) > limit:
@@ -7995,6 +7994,7 @@ async def upload_document_route(
         handling_code=handling_code,
         originator=principal.org_unit,
         owning_unit=principal.org_unit,
+        legal_basis=legal_basis,
     )
     result = await document_content.upload(
         investigation.id,
@@ -11984,9 +11984,7 @@ async def admin_delete_removed_case_layer(
     unit alone (the owner's ruling of 9 November 2026; ADR-143 Amendment 5): a destructive write
     with no undo. Another unit's administrator, or one with no unit, is answered as for a dataset
     that does not exist, before anything is read (fails closed)."""
-    dataset = await _admin_dataset_of(datasets, dataset_id)
-    if principal.org_unit is None or dataset.owning_unit != principal.org_unit:
-        raise UnknownDatasetEgressError(dataset_id)
+    await _admin_dataset_of_own_unit(datasets, dataset_id, principal)
     return await _delete_layer(dataset_id, investigation_id, principal, datasets, investigations,
                                graph, promotions, audit)  # fmt: skip
 
@@ -21524,6 +21522,7 @@ async def set_dataset_egress_route(
     """ADR-136 decision 2: an administrator sets where a dataset's material may go — `none`,
     `contracted` or `any` — and each change is audited: who (the principal), when (the audit row's
     own time), and from what to what."""
+    await _admin_dataset_of_own_unit(datasets, dataset_id, principal)  # SE4c: before anything
     before, changed = await datasets.set_egress(dataset_id, body.egress)
     await audit.record(
         principal=principal,
@@ -21548,7 +21547,8 @@ async def set_dataset_promotion_policy_route(
     """ADR-145 decision 8: *Author promotes* or *Second person reviews*, set by an administrator
     and audited (who, when, from what to what). The promotion enforces it (L3.4). A composite
     holds no drawn items of its own, so it has none: 409 `composite_read_only`."""
-    if (await _admin_dataset_of(datasets, dataset_id)).kind == "composite":
+    # The unit is asked before the composite's 409, which would tell that the dataset exists.
+    if (await _admin_dataset_of_own_unit(datasets, dataset_id, principal)).kind == "composite":
         raise LayerActionRefused(
             409, "composite_read_only",
             "A composite holds none of its members' data, so nothing is promoted into it: set "
@@ -21572,6 +21572,19 @@ async def _admin_dataset_of(datasets: DatasetStore, dataset_id: str) -> Dataset:
     if found is None or found.kind == "analyst_layer":
         raise UnknownDatasetEgressError(dataset_id)
     return found
+
+
+async def _admin_dataset_of_own_unit(
+    datasets: DatasetStore, dataset_id: str, principal: Principal
+) -> Dataset:
+    """`_admin_dataset_of`, for an administrator of the dataset's own unit alone (the owner's ruling
+    (a) of 9 November 2026, ADR-143 Amendment 5, and SE4c). A dataset of another unit, or any
+    dataset for an administrator with no unit, is answered exactly as for no dataset (the same 404),
+    so its existence is not told (rule 3); the caller reads and changes nothing before this."""
+    dataset = await _admin_dataset_of(datasets, dataset_id)
+    if principal.org_unit is None or dataset.owning_unit != principal.org_unit:
+        raise UnknownDatasetEgressError(dataset_id)
+    return dataset
 
 
 async def _promotion_recipients(
@@ -21654,12 +21667,15 @@ def approver_ids(
 async def admin_dataset_authors_route(
     dataset_id: str,
     request: Request,
+    principal: PrincipalDep,
     datasets: DatasetsDep,
     investigations: InvestigationsDep,
 ) -> AdminDatasetAuthors:
     """ADR-145 Amendment 4 decision 3: a dataset's Authors, its home case's Authors, by account and
-    name, each marked when they may approve a promotion. Nothing of the home case's contents."""
-    await _admin_dataset_of(datasets, dataset_id)
+    name, each marked when they may approve a promotion. Nothing of the home case's contents. Only
+    for an administrator of the dataset's own unit; another unit's dataset is "no such dataset"
+    (SE4c round 2, rule 3), and nothing is read before that."""
+    await _admin_dataset_of_own_unit(datasets, dataset_id, principal)
     home = await datasets.home_case_of(dataset_id)
     if home is None:
         return AdminDatasetAuthors(dataset_id=dataset_id, has_home_case=False)
@@ -21701,7 +21717,8 @@ async def change_dataset_owners_route(
     service account), audited. The named people become the home case's Authors and
     every other Author's grant ends. A dataset not yet live has no home case, so its owners are
     named at its first *Make live*, not here."""
-    await _admin_dataset_of(datasets, dataset_id)
+    # The unit is asked before the not-yet-live 409, which would tell that the dataset exists.
+    await _admin_dataset_of_own_unit(datasets, dataset_id, principal)
     home = await datasets.home_case_of(dataset_id)
     if home is None:
         raise OwnerNeeded(
@@ -21721,7 +21738,9 @@ async def change_dataset_owners_route(
 
     # One transaction: the grants, their history and the audit entry commit or fail together.
     await investigations.replace_authors(home.investigation_id, owners, by=principal, audit=audited)
-    return await admin_dataset_authors_route(dataset_id, request, datasets, investigations)
+    return await admin_dataset_authors_route(
+        dataset_id, request, principal, datasets, investigations
+    )
 
 
 async def _linked_cases(
@@ -21786,7 +21805,7 @@ async def admin_dataset_cases_route(
     every case, member or not, its name, state and layer's counts, and never the layer's contents:
     no item, label or property (`test_admin_dataset_cases.py`). Audited, since it reads across
     cases."""
-    dataset = await _admin_dataset_of(datasets, dataset_id)
+    dataset = await _admin_dataset_of_own_unit(datasets, dataset_id, principal)
     cases = await _linked_cases(dataset, datasets, investigations, graph, principal)
     await audit.record(
         principal=principal,
@@ -21853,12 +21872,10 @@ async def layer_action_dry_run_route(
     if action not in get_args(LayerAction):
         raise HTTPException(status_code=404, detail={"error": "no_such_action"})
     action = cast(LayerAction, action)
-    dataset = await _admin_dataset_of(datasets, dataset_id)
     # The owner's ruling (a) of 9 November 2026 (ADR-143 Amendment 5), as Admin's Delete: another
     # unit's administrator, or one with none, is answered as for no dataset before anything is
     # read.
-    if principal.org_unit is None or dataset.owning_unit != principal.org_unit:
-        raise UnknownDatasetEgressError(dataset_id)
+    dataset = await _admin_dataset_of_own_unit(datasets, dataset_id, principal)
     row = next(
         (c for c in await _linked_cases(dataset, datasets, investigations, graph, principal,
                                         only=investigation_id)

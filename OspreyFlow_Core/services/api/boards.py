@@ -46,6 +46,7 @@ from ontology.handling import (
     HandlingScheme,
     cited_documents_kept,
     merge_handling,
+    without_legal_basis,
 )
 from ontology.validation import validate_properties
 from ports.graph import GraphPort, SuggestOptions
@@ -1280,7 +1281,8 @@ def match_writes(
                 ],
                 first_seen=now,
             ),  # fmt: skip
-            handling=stricter,
+            # Combined from the two ends, so neither's legal basis (ADR-094 Amendment 2).
+            handling=without_legal_basis(stricter),
             created_by=principal.id,
             created_at=now,
             datasets=[into],
