@@ -177,5 +177,8 @@ export const admin: PageModule = {
   path: "/admin",
   methods: ["GET", "POST"],
   trees: ["govuk"],
+  // Admin › Themes' logo (slice AD4b): a section may take a file upload, read by its own `readUploadForm`, which checks the
+  // anti-forgery token as the form's first part before any file is read (`csrf.ts` leaves a multipart body of this path to it).
+  upload: true,
   handler: adminPage,
 };

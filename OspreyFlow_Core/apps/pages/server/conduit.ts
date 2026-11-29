@@ -21,6 +21,8 @@ export interface Reply {
   json: unknown;
   /** The body as text: a release's file is text. */
   text: string;
+  /** The answer's media type alone (`image/png`), when it said one (slice AD4b: the logo's kind). */
+  type?: string;
 }
 
 export interface Call {
@@ -31,6 +33,9 @@ export interface Call {
   path: string;
   query?: Record<string, string | number | boolean>;
   json?: unknown;
+  /** A file's bytes, sent as they are with their own type and a computed length, never logged (slice AD4b: the Themes logo, PNG or
+   * SVG). Never with `json`. */
+  bytes?: { data: Buffer; type: "image/png" | "image/svg+xml" };
 }
 
 /** The Conduit could not be reached, or gave no answer in time. The reason is never kept: it could name an address. */
@@ -56,10 +61,14 @@ export async function conduitFor(
     const url = new URL(call.path, base);
     for (const [key, value] of Object.entries(call.query ?? {})) url.searchParams.set(key, String(value));
     const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: "application/json" };
-    let body: string | undefined;
+    let body: string | Uint8Array | undefined;
     if (call.json !== undefined) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(call.json);
+    } else if (call.bytes !== undefined) {
+      headers["Content-Type"] = call.bytes.type;
+      headers["Content-Length"] = String(call.bytes.data.length);
+      body = new Uint8Array(call.bytes.data);
     }
     let response: Response;
     try {
@@ -88,6 +97,7 @@ export async function conduitFor(
       json = undefined;
     }
     if (response.status >= 500) log(`pages: studio: the Conduit answered ${response.status}`);
-    return { status: response.status, json, text };
+    const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+    return { status: response.status, json, text, ...(type ? { type } : {}) };
   };
 }
