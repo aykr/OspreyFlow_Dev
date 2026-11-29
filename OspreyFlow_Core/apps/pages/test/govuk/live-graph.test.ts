@@ -360,7 +360,8 @@ describe("the live graph page (scenario GW)", () => {
   it("GW14: /cases/graph is in the route list once; the GOV.UK tree serves it; the Default tree answers it as a path nothing serves", async () => {
     const routes = (read(PAGES_DIR, "tree-govuk", "routes.yaml").match(/^\s*-\s*(\S+)\s*$/gm) ?? []).map((l) => l.replace(/^\s*-\s*/, "").trim());
     expect(routes.filter((r) => r === PATH)).toHaveLength(1);
-    expect(PAGES.find((p) => p.path === PATH)).toMatchObject({ id: "working-set", methods: ["GET"], trees: ["govuk"] });
+    // GG3d2: the inspector's note forms post to the page's own path (`liveGraphPost`), so it answers POST too.
+    expect(PAGES.find((p) => p.path === PATH)).toMatchObject({ id: "working-set", methods: ["GET", "POST"], trees: ["govuk"] });
     const w = await world({ tree: "default" });
     const res = await getAs(w, `${PATH}?case=${CASE}`);
     expect(res.status).toBe(404);

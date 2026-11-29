@@ -14,7 +14,7 @@
  *    is loaded, so the stream is never opened for a case the reader may not open;
  *  - a 401: the Studio's words, to sign in again;
  *  - the Conduit failing, not answering, or answering what the page cannot read: could not be read (a 502).
- * GET only; the GOV.UK tree's alone. Its id is the `working-set` row's, whose route stays empty until I8.
+ * GET, and POST for the inspector's note forms (slice GG3d2, `liveGraphPost` below); the GOV.UK tree's alone. Its id is the `working-set` row's, whose route stays empty until I8.
  */
 import type { Request, Response } from "express";
 
