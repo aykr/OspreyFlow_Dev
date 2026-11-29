@@ -28,6 +28,8 @@ import { studioModel } from "./model.js";
 import { modelProposals } from "./modelProposals.js";
 import { publishPage } from "./publish.js";
 import { packTrends } from "./packTrends.js";
+import { studioPipelines, studioPipelinesGovuk } from "./pipelines.js";
+import { caseSearchPage } from "./search.js";
 import { studioFrame, studioReleases } from "./studio.js";
 import { askPage } from "./ask.js";
 import { studioSources } from "./studioSources.js";
@@ -44,7 +46,10 @@ export const PAGES: readonly PageModule[] = [
   casesPage,
   boardsPage,
   alertQueue,
+  caseSearchPage,
   askPage,
+  studioPipelines,
+  studioPipelinesGovuk,
   documentPage,
   modelProposals,
   studioSources,

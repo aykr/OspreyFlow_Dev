@@ -145,6 +145,7 @@ async function typeInto(page: Page, label: RegExp, text: string) {
 test("a dataset subscribes to a list by its id, and reads it", async ({ page }) => {
   const state = await serve(page);
   await page.goto(HARNESS);
+  await expect(page.getByLabel("Subscribe this dataset to OFAC SDN (synthetic)", { exact: true })).toBeVisible();
   await tabTo(page, /^Subscribe this dataset to OFAC SDN \(synthetic\)$/);
   await page.keyboard.press("Space");
   await expect(page.getByRole("status")).toHaveText("This dataset now reads OFAC SDN (synthetic).");
@@ -157,6 +158,7 @@ test("a dataset subscribes to a list by its id, and reads it", async ({ page }) 
 test("a list is imported through a format's template, refreshed now, and scheduled", async ({ page }) => {
   const state = await serve(page, { canManage: true });
   await page.goto(HARNESS);
+  await expect(page.getByRole("button", { name: "Import a list", exact: true })).toBeVisible();
   await tabTo(page, /^Import a list$/);
   await page.keyboard.press("Enter");
   await typeInto(page, /^List name$/, "UK list (synthetic)");
@@ -195,6 +197,7 @@ test("a list is imported through a format's template, refreshed now, and schedul
 test("your organisation's own list is imported through the blank template's column picks", async ({ page }) => {
   const state = await serve(page, { canManage: true });
   await page.goto(HARNESS);
+  await expect(page.getByRole("button", { name: "Import a list", exact: true })).toBeVisible();
   await tabTo(page, /^Import a list$/);
   await page.keyboard.press("Enter");
   await typeInto(page, /^List name$/, "Client list");
@@ -223,6 +226,7 @@ test("your organisation's own list is imported through the blank template's colu
 test("a dataset's own list's rows are imported from one of its files", async ({ page }) => {
   const state = await serve(page);
   await page.goto(HARNESS);
+  await expect(page.getByRole("button", { name: "Import rows for one of this dataset's lists", exact: true })).toBeVisible();
   await tabTo(page, /^Import rows for one of this dataset's lists$/);
   await page.keyboard.press("Enter");
   await typeInto(page, /^The list's id, as the domain model names it$/, "rl-est");
@@ -239,6 +243,7 @@ test("a dataset's own list's rows are imported from one of its files", async ({ 
 test("a source is registered through a SQL connection by its read", async ({ page }) => {
   const state = await serve(page);
   await page.goto(`${HARNESS}?view=wizard`);
+  await expect(page.getByRole("combobox", { name: "Connection", exact: true })).toBeVisible();
   await tabTo(page, /^Connection$/);
   await page.getByRole("combobox", { name: "Connection" }).selectOption("c-sql");
   await tabTo(page, /^Next$/);
@@ -275,6 +280,7 @@ test("a source is registered through a SQL connection by its read", async ({ pag
 /** Through the wizard to Register on a connection, with the read step filled by `fillRead`. */
 async function registerThrough(page: Page, connection: string, fillRead: () => Promise<void>) {
   await page.goto(`${HARNESS}?view=wizard`);
+  await expect(page.getByRole("combobox", { name: "Connection", exact: true })).toBeVisible();
   await tabTo(page, /^Connection$/);
   await page.getByRole("combobox", { name: "Connection" }).selectOption(connection);
   await tabTo(page, /^Next$/);
@@ -367,6 +373,7 @@ test("a source is registered through an Athena connection by a named query", asy
 test("a dataset unsubscribes from a list, and no longer reads it", async ({ page }) => {
   const state = await serve(page);
   await page.goto(HARNESS);
+  await expect(page.getByLabel("Subscribe this dataset to OFAC SDN (synthetic)", { exact: true })).toBeVisible();
   await tabTo(page, /^Subscribe this dataset to OFAC SDN \(synthetic\)$/);
   await page.keyboard.press("Space");
   await expect(page.getByRole("status")).toHaveText("This dataset now reads OFAC SDN (synthetic).");
@@ -380,6 +387,7 @@ test("a dataset unsubscribes from a list, and no longer reads it", async ({ page
 test("a list's schedule is stopped, so it is refreshed by hand only", async ({ page }) => {
   const state = await serve(page, { canManage: true });
   await page.goto(HARNESS);
+  await expect(page.getByRole("button", { name: "Schedule OFAC SDN (synthetic)", exact: true })).toBeVisible();
   await tabTo(page, /^Schedule OFAC SDN \(synthetic\)$/);
   await page.keyboard.press("Enter");
   await tabTo(page, /^Refresh by hand only$/);
@@ -393,6 +401,7 @@ test("a list's schedule is stopped, so it is refreshed by hand only", async ({ p
 test("a SQL source is read again by Refresh now", async ({ page }) => {
   const state = await serve(page);
   await page.goto(`${HARNESS}?view=source`);
+  await expect(page.getByRole("button", { name: "Refresh now", exact: true })).toBeVisible();
   await tabTo(page, /^Refresh now$/);
   await page.keyboard.press("Enter");
   await expect(page.getByText("Read again: 2 rows read into visit_bookings.csv.")).toBeVisible();

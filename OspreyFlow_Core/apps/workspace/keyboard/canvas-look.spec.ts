@@ -261,6 +261,7 @@ test("links come back once a pinch zoom-out stops", async ({ page }) => {
   await page.goto("/keyboard/harness.html");
   await layoutSettled(page, ["n1", "n2"]);
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   const box = (await canvas.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.keyboard.down("Control");

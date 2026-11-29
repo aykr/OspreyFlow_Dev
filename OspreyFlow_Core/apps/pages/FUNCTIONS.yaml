@@ -92,11 +92,14 @@ functions:
     scenario: ""
     route: ""
     status: "planned"
+  # Slice IS4a built the first part, read-only, in both trees: a dataset's pipelines, and one pipeline's steps in order (scenario PP).
+  # The node's drawer and its preview, the editing steps, Test, Deploy and Show YAML are later slices, so the row stays "planned" and
+  # its route stays empty (the path is in `tree-govuk/routes.yaml`, as `/alert-queue` is).
   - id: studio-pipelines-place
     name: "Studio: Pipelines place (home, guided list, node drawer, YAML, staging step, expert SQL and fuzzy-match drawers)"
-    where: "apps/workspace/src/ingest/dag/ except the canvas and NodePreview: PipelineStudio.tsx, GuidedSteps.tsx, NodeDrawer.tsx, StagingDrawer.tsx+stagePanels.tsx+stagingSteps.ts (948), ExpertStepDrawer.tsx (414), PipelineYaml.tsx, studioMode.ts"
+    where: "apps/workspace/src/ingest/dag/ except the canvas and NodePreview: PipelineStudio.tsx, GuidedSteps.tsx, NodeDrawer.tsx, StagingDrawer.tsx+stagePanels.tsx+stagingSteps.ts (948), ExpertStepDrawer.tsx (414), PipelineYaml.tsx, studioMode.ts; pages apps/pages/server/pipelines.ts (the list and a pipeline's steps, read-only, both trees)"
     slice: "IS4"
-    scenario: "B13"
+    scenario: "B13, PP1, PP2, PP3, PP4, PP5, PP6, PP7, PP8, PP9, PP10, PP11, PP12, PP13, PP14, PPK1, PPO1, PPK2, PPO2"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -223,7 +226,7 @@ functions:
     name: "Search and the results page"
     where: "apps/workspace/src/search/"
     slice: "R5"
-    scenario: "B4"
+    scenario: "B4, SP1, SP2, SP3, SP4, SP5, SP6, SP7, SP8, SP9, SP10, SP11, SP12, SP13, SP14, SP15, SP16, SP17"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.

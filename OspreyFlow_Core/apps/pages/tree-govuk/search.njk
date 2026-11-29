@@ -1,0 +1,97 @@
+{#- The case's search panel (slice GG3a; scenario SP), read-only, drawn on the server and complete without a script.
+
+    The panel is PL8's frame with scripts off: the side frame in its normal state, the one `search` slot open, its header and its body,
+    and no control (the owner's ruling of 24 November 2026). The `data-panel-*` hooks are the ones PL8's attach function reads
+    (`packages/glass-shared/src/layout/panelFrameAttach.ts`); `data-id` names the panel (ADR-152 decision 3). No frame is mounted
+    here. PL8 has no `search` panel yet (its side panels are `panelOrder.ts`'s four), so its fold, move and resize would do nothing for
+    this slot; whether `search` becomes one of them is open (scenario SP). There is no inline style.
+
+    The form is a GET to this page, so a search has an address; it holds no page number, so a changed search starts at the first page.
+    No field has a length limit: a query too long is refused by the Conduit in words, never cut by the browser. A refused search is said
+    in an error summary above the form (GOV.UK's pattern), each line a link to the part of the form it is about. The results are a
+    table with a caption, column headers (th, scope col) and a row header for each result holding its name; that a result is limited is
+    said above the table. Nothing here counts, sorts or leaves a result out: the page draws what it is given, in the order given. The
+    words are `server/views/searchWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+<div data-panel-frame="side" data-panel-mode="normal">
+<section data-panel-slot="search" data-id="search" data-folded="false" aria-labelledby="search-heading">
+<div data-panel-header="search">
+<h1 id="search-heading">{{ words.title }}</h1>
+</div>
+<div data-panel-body="search">
+{% if view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+{% if view.kind == "refused" %}
+<div class="error-summary" role="alert">
+<h2>{{ words.problem }}</h2>
+<ul>{% for error in view.errors %}<li><a href="#{{ error.field }}">{{ error.message }}</a></li>{% endfor %}</ul>
+</div>
+{% endif %}
+<p>{{ words.lede }}</p>
+<form method="get" action="/cases/search">
+<input type="hidden" name="case" value="{{ form.caseId }}">
+<div>
+<label for="search-words">{{ words.words }}</label>
+{% if form.errors["search-words"] %}<p id="search-words-error">{{ form.errors["search-words"] }}</p>
+{% endif %}<input class="input" type="text" id="search-words" name="q" value="{{ form.q }}"{% if form.errors["search-words"] %} aria-invalid="true" aria-describedby="search-words-error"{% endif %}>
+</div>
+{% if form.groups.length %}
+<fieldset id="search-group"{% if form.errors["search-group"] %} aria-describedby="search-group-error"{% endif %}>
+<legend>{{ words.group }}</legend>
+{% if form.errors["search-group"] %}<p id="search-group-error">{{ form.errors["search-group"] }}</p>
+{% endif %}{% for option in form.groups %}<div><input type="radio" id="{{ option.id }}" name="group" value="{{ option.value }}"{% if option.checked %} checked{% endif %}> <label for="{{ option.id }}">{{ option.label }}</label></div>
+{% endfor %}</fieldset>
+{% endif %}
+{% if form.datasets.length %}
+<fieldset id="search-datasets"{% if form.errors["search-datasets"] %} aria-describedby="search-datasets-error"{% endif %}>
+<legend>{{ words.datasets }}</legend>
+{% if form.errors["search-datasets"] %}<p id="search-datasets-error">{{ form.errors["search-datasets"] }}</p>
+{% endif %}{% for option in form.datasets %}<div><input class="checkbox" type="checkbox" id="{{ option.id }}" name="dataset" value="{{ option.value }}"{% if option.checked %} checked{% endif %}> <label for="{{ option.id }}">{{ option.label }}</label></div>
+{% endfor %}</fieldset>
+{% endif %}
+<p id="search-date-hint">{{ words.dateHint }}</p>
+<div>
+<label for="search-from">{{ words.from }}</label>
+{% if form.errors["search-from"] %}<p id="search-from-error">{{ form.errors["search-from"] }}</p>
+{% endif %}<input class="input" type="text" id="search-from" name="from" value="{{ form.from }}" aria-describedby="search-date-hint{% if form.errors["search-from"] %} search-from-error{% endif %}"{% if form.errors["search-from"] %} aria-invalid="true"{% endif %}>
+</div>
+<div>
+<label for="search-to">{{ words.to }}</label>
+{% if form.errors["search-to"] %}<p id="search-to-error">{{ form.errors["search-to"] }}</p>
+{% endif %}<input class="input" type="text" id="search-to" name="to" value="{{ form.to }}" aria-describedby="search-date-hint{% if form.errors["search-to"] %} search-to-error{% endif %}"{% if form.errors["search-to"] %} aria-invalid="true"{% endif %}>
+</div>
+<button type="submit" class="btn btn--primary">{{ words.search }}</button>
+</form>
+{% if view.kind == "unreadable" %}
+<p role="alert">{{ words.unreadable }}</p>
+{% elif view.kind == "results" %}
+<h2>{{ words.results }}</h2>
+{% if view.limited %}<p class="search-limited">{{ view.limited }}</p>
+{% endif %}<p>{{ view.summary }}</p>
+{% if view.dated %}<p>{{ view.dated }}</p>
+{% endif %}{% if view.nothing %}<p>{{ view.nothing }}</p>
+{% else %}<table class="table">
+<caption class="caption">{{ view.caption }}</caption>
+<thead>
+<tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for row in view.rows %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.type }}</td><td>{{ row.why }}</td><td>{% if row.passage.length %}{% for part in row.passage %}{% if part.match %}<mark>{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ words.noPassage }}{% endif %}</td><td>{{ row.date }}</td><td>{% if row.datasets.length %}<ul>{% for dataset in row.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>{% else %}{{ words.noDatasets }}{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}{% if view.previous or view.next %}<nav aria-label="{{ words.pages }}">
+<p>{{ view.page }}</p>
+{% if view.previous %}<p><a href="{{ view.previous }}" rel="prev">{{ words.previous }}</a></p>
+{% endif %}{% if view.next %}<p><a href="{{ view.next }}" rel="next">{{ words.next }}</a></p>
+{% endif %}</nav>
+{% endif %}
+{% endif %}
+{% endif %}
+</div>
+</section>
+</div>
+<p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

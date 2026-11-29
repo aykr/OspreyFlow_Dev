@@ -1,0 +1,61 @@
+{#- The Studio's Pipelines page on the GOV.UK tree, read-only (slice IS4a; ADR-140 Amendment 22 items 1 and 2; scenario PP). That tree
+    has no Studio frame yet, so the page stands on its own: the cases to choose from; one case's pipelines as a captioned table with each
+    name a link; or one pipeline's steps, an ordered list in one row, left to right, each a link to itself (a native tab stop), with the
+    joins drawn above the row (the view model's lines, read by nobody) and said in words under each step. Complete without a script; the
+    only form is the layout's sign-out. Every word is `server/views/pipelinesWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if pv.kind == "pipeline" %}
+<h1>{{ pv.pipeline.name }}</h1>
+<p>{{ pv.pipeline.facts }}</p>
+<p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
+{% set drawing = pv.pipeline.drawing %}
+{% if drawing %}
+<p>{{ pw.order }}</p>
+<div class="pipeline-flow">
+<svg class="pipeline-joins" aria-hidden="true" focusable="false" width="{{ drawing.width }}" height="4rem" viewBox="{{ drawing.viewBox }}">
+{% for join in drawing.joins %}<path class="pipeline-join" d="{{ join.line }}" fill="none" stroke="currentColor"></path><path class="pipeline-join-head" d="{{ join.head }}" fill="currentColor"></path>
+{% endfor %}</svg>
+<ol class="pipeline-steps" aria-label="{{ pv.pipeline.stepsLabel }}">
+{% for step in drawing.steps %}<li class="pipeline-step-item" id="step-{{ step.number }}">
+<a class="pipeline-step" href="#step-{{ step.number }}"><span class="caption pipeline-step__number">{{ step.heading }}</span> <span class="label pipeline-step__kind">{{ step.kind }}</span> <span class="pipeline-step__name">{{ step.name }}</span></a>
+<p class="caption pipeline-step__fed">{{ step.fed }}</p>
+</li>
+{% endfor %}</ol>
+</div>
+{% else %}
+<p>{{ pw.noSteps }}</p>
+{% endif %}
+<p><a href="{{ listHref }}">{{ pw.allPipelines }}</a></p>
+{% else %}
+<h1>{{ pw.heading }}</h1>
+{% if pv.kind == "list" %}
+<p>{{ pw.intro }}</p>
+<p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
+<table class="table">
+<caption class="caption">{{ pv.caption }}</caption>
+<thead>
+<tr>{% for column in pw.columns %}<th scope="col">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody>
+{% for row in pv.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th><td>{{ row.status }}</td><td>{{ row.version }}</td>
+</tr>
+{% endfor %}</tbody>
+</table>
+<p class="caption">{{ pw.sorted }}</p>
+{% elif pv.kind == "empty" %}
+<p>{{ pw.empty }}</p>
+<p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
+{% elif pv.kind == "cases" %}
+<p>{{ pw.casesLede }}</p>
+<ul>
+{% for item in pv.cases %}<li><a href="{{ item.href }}">{{ item.name }}</a></li>
+{% endfor %}</ul>
+{% else %}
+<p>{{ pv.words }}</p>
+{% endif %}
+{% endif %}
+{% if caseId %}<p><a href="{{ pagePath }}">{{ pw.allCases }}</a></p>
+{% endif %}<p><a href="/">{{ pw.back }}</a></p>
+{% endblock %}

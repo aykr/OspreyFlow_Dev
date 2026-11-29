@@ -41150,8 +41150,9 @@ template and sign-in.
     | X5 | **The model draft's owner and version** (C186, SE3): save, replace and delete check the draft's creator and an expected version. | Conduit | `test_a_second_person_cannot_save_into_replace_or_delete_another_persons_draft`; `test_a_stale_version_is_refused_in_words`. |
     | X6 | **The Model step's routes** (slice B): a list of the model's versions; a reference list created without a Make live (S20). | Conduit | `test_versions_are_listed_only_to_a_reader_of_the_dataset`; `test_a_reference_list_is_created_only_by_a_holder_of_edit_target_model`. |
     | X7 | **A type per dataset** (S10, S11, slice C): the ontology composed per dataset wherever it is read, a type record with its class, identifiers and matching rule; the adapter's refusal of an unknown type (`adapter.py:353`) reads the composed ontology. | Conduit and Vault | `test_a_type_added_to_one_dataset_is_not_seen_from_another`; the leak test over a world with a dataset-only type; `test_search_never_finds_a_node_of_another_datasets_type`. |
-    | X8 | **Admin › Themes** (the owner's answer 2), when that menu is built, not before: an appearance file in the Conduit's own volume, written through Admin behind `administer_system`; `GET /v1/appearance`, read before sign-in, carrying the presentational settings only; the logo served from the deployment's own origin. `appearance.brand` is not among them (decision 14). | Conduit | `test_only_a_holder_of_administer_system_changes_the_appearance` (red with the route's `require_right` removed); `test_the_public_appearance_read_carries_only_the_presentational_settings` (the response's keys against a fixed list; red with the whole file returned); `test_the_brand_cannot_be_changed_through_the_themes_route`; `test_a_logo_that_is_not_png_or_svg_or_is_over_the_limit_is_refused_in_words`; `test_the_logo_is_served_with_nosniff_and_a_policy_of_its_own`; `test_every_appearance_change_is_audited_with_who_made_it`. |
+    | X8 | **Admin › Themes** (the owner's answer 2), when that menu is built, not before: an appearance file in the Conduit's own volume, written through Admin behind `administer_system`; `GET /v1/appearance`, read before sign-in, carrying the presentational settings only; the logo served from the deployment's own origin. `appearance.brand` is not among them (decision 14). Amended by Amendment 6: `appearance.govuk_identity` is not among them either; the file is in a volume of its own, `appearance-settings`; the logo's limits and the wider list's keys are fixed there. | Conduit | `test_only_a_holder_of_administer_system_changes_the_appearance` (red with the route's `require_right` removed); `test_the_public_appearance_read_carries_only_the_presentational_settings` (the response's keys against a fixed list; red with the whole file returned); `test_the_brand_cannot_be_changed_through_the_themes_route`; `test_a_logo_that_is_not_png_or_svg_or_is_over_the_limit_is_refused_in_words`; `test_the_logo_is_served_with_nosniff_and_a_policy_of_its_own`; `test_every_appearance_change_is_audited_with_who_made_it`; and the tests Amendment 6 adds. |
     | X9 | **A drawn item's source document** (ADR-143, Amendment 8; slice GG4b, a security part): on every read path that sends a drawn node or link, a cited document is re-read with the reader's own principal, in one batched read for the answer, and its id is sent only if that read finds it; a drawn item needs a source note. A defect the GOV.UK board page found (GG4a): the id reached every member of the case who could see the item. No new route and no new stored field. | Conduit, the ontology package and Vault (the graph adapter's serialisation) | `test_a_drawn_items_source_document_is_not_sent_to_a_reader_who_may_not_read_it`; `test_the_working_set_never_sends_a_drawn_items_source_document_its_reader_may_not_read`; `test_search_never_returns_a_drawn_items_source_document_its_reader_may_not_read`; the graph adapter's conformance case for a drawn node and a drawn link, written before the change; the leak test over the same three readers (each red first, ADR-143 Amendment 8). |
+    | X10 | **A pipeline that writes nothing** (ADR-140 Amendment 23 point 4): Test and Deploy refuse a pipeline whose row template holds no item and no link, in words (422 `pipeline_writes_nothing`), and Test refuses before it marks the draft verified. No new route and no new stored field. | Conduit | `test_a_pipeline_that_writes_nothing_is_refused_at_test`; `test_a_pipeline_that_writes_nothing_is_refused_at_deploy`; `test_a_pipeline_that_writes_nothing_is_never_marked_verified` (each red first on a `RowTemplate` with no entity and no edge, the shape `PUT …/row-template` accepts today). |
 
     No other change below the Glass is made under this record. Anything else found needed comes back to the
     owner as an amendment.
@@ -41214,6 +41215,10 @@ template and sign-in.
         docstring already anticipates "the Admin console's Appearance tab".
       - Not checked: how the Keycloak sign-in page, rendered at install, would pick up a change made in Admin
         (question 25).
+      - **Amended by Amendment 6 (29 November 2026):** the GOV.UK identity switch leaves this list and stays a
+        deployment setting, shown in Admin as a fact; the appearance file is in a volume of its own; the logo's
+        checks, the wider list, who reads the route, the sign-in page, the audit and the override's sentence are
+        settled there.
 
 ### Invariants, each with the test that fails if it is broken (rule 12)
 
@@ -41411,6 +41416,49 @@ Tests that would fail: ADR-152 I14, I15 and I21.
 Tests that would fail: the acceptance of `SPEC_INGEST_STUDIO.md` §9 and its revision §4, written first per
 slice (D10); `test_a_person_without_write_sql_transforms_is_not_offered_edit_as_sql`;
 `test_no_studio_page_offers_a_mode_switch`; X4 to X7 of ADR-152.
+
+### ADR-140, Amendment 23 (29 November 2026) — the pipeline editor and the drawn dataset map as the owner described them on 29 November 2026 — Proposed for the owner, 29 November 2026
+
+The owner's word of 29 November 2026 (an away drafting session's brief): the whole pipeline editor is built in one go, not
+as a first cut and a later batch; the dataset map drawn with lines is in 0.7.0. The briefs are
+`process/lanes/v062/slices/drafts_2026-11-29/studio_editor/` (IS4b to PV2, IS4f, DM1, DM2). The amendment's number is to be
+reserved in `spec/ADR_RESERVATIONS.md` by the owner; if 23 is taken, the next free one.
+
+1. **The editor.** A palette of sources, transformations, and the domain model's items and links; boxes dragged onto a
+   canvas, left to right; boxes joined by their dots, by pointer and by keyboard (press one dot, then the other). Every
+   drawn action has a form beside it that does the same job, with scripts off, and a keyboard way (ADR-152 decision 1;
+   `PARITY_EXCEPTIONS.yaml`'s `scripts-off-drawn-canvas`, scripts off only). A drawn gesture submits the same form, so the
+   two share one path, one gate and one set of access tests.
+2. **The domain model's items and links are the pipeline's last columns.** They are the recipe's one row template
+   (`RowTemplate`): an item is a template entity, a link a template edge, joined from its two items. The domain root, each
+   source's profile, the map and the load are stored as today and are not drawn; the load is drawn as the pipeline's end.
+   The recipe's schema does not change, and a v1 recipe still reads as its canonical chain (`09_INGEST_STUDIO.md` §1.0).
+3. **One table for every target.** Every item and link reads the table Map reads: the last step's, or each source's rows
+   alike where there is no step (`09_INGEST_STUDIO.md` §1, "Every branch runs the recipe's one committed row template").
+   A line from any other box into a target is refused in words naming the table. A table per target is future work.
+4. **A pipeline must finish in at least one item or link of the domain model.** While it writes nothing, the page says so
+   in words and offers neither Test nor Deploy; the draft may still be saved. Test and Deploy refuse it in words
+   (`pipeline_writes_nothing`), Test before it marks the draft verified: ADR-152 decision 11 row X10.
+5. **"Use it only"** (Amendment 22 item 6, ADR-152 X4) is the third of a target item's choices, worded "use it, or create"
+   (`reference`), "use it only" (`reference_only`) and "create" (`create`), with none chosen for the person.
+6. **"Edit as SQL"** (Amendment 22 item 2) is the SQL step's editor, offered only to holders of `write_sql_transforms`; on
+   any other box it adds an SQL step reading that box. It never writes SQL for the person and never translates a guided
+   step into SQL.
+7. **The suggested mapping** is worked out by the page from the profile's recognised patterns
+   (`PATTERN_MATCH_THRESHOLD`), shown as suggestions, each confirmed by the person one at a time, never stored, with no
+   "accept all" (`CLAUDE.md` rule 5: nothing promoted on the person's behalf). It adds no route.
+8. **The dataset map is drawn**, reversing the owner's ruling of 20 November 2026 that its lines are an enhancement: lines
+   from the sources through the pipelines to the domain model's items and links, a table of the same beside it, and a
+   detail panel from which a pipeline is tested, deployed, or deployed and run now (Load now, item 7). No line joins two
+   pipelines; the stored order stays the table's column (`09_INGEST_STUDIO.md` §1.2, the owner's ruling of 21 November).
+9. **Drawn on the server where it can be.** The pipeline canvas and the dataset map are plain SVG drawn by the `pages`
+   service, each box a link, so the drawings work with scripts off; their editing is a plain TypeScript module. Only the
+   Map step's row template and the graph preview draw with Sigma, through the graph module, and merge after WS4b
+   (ADR-152 decision 9).
+
+Tests that would fail: `test_a_person_without_write_sql_transforms_is_not_offered_edit_as_sql` (Amendment 22); X4's and
+X10's tests; the scenarios PD, PE, PC and MF and Scenario DM's rows from DM25, each written first (ADR-152 decision 12);
+"no drawn action without its form", each part's planted fault being an action reachable only by pointer.
 
 ### ADR-141, Amendment 2 (19 November 2026) — the whole-dataset load — Accepted by the owner, 19 November 2026
 
@@ -42134,6 +42182,121 @@ allowlist); the fonts test applied to the theme folder's list (a face not in eit
 file and no GOV.UK token or font once the move has landed, and holds them when the identity is on; the re-recorded baseline differs from the old only
 in GOV.UK files; and a deployment with the GOV.UK brand and the switch off refuses to start.
 
+### ADR-152, Amendment 6 (29 November 2026) — Admin › Themes: the appearance file in a volume of its own, `GET /v1/appearance` before sign-in, the logo's checks, the wider list; the brand and the GOV.UK identity switch stay deployment settings — Proposed for the owner's approval
+
+Status: **Proposed**, for the owner's approval by this diff. It writes down the owner's answers of 29 November 2026 to the AD4
+decision draft (`process/lanes/v062/slices/drafts_2026-11-25/AD4_DECISION_DRAFT.md`), every question answered (a), and his ruling of
+28 November 2026 that AD4 is in 0.7.0 (`process/lanes/v062/RULINGS.md`, 28 November, about 12:10 UTC, item 2). It amends decision 14
+("When Admin › Themes is built"), exception X8 of decision 11, and the wider list of Amendment 1 decision 4. A point this text adds that
+the answers did not settle is marked **[for approval]**; everything else is the owner's answer in the draft's words.
+
+1. **What AD4 is (the draft's question 0).** Decision 14's Themes list, less the two settings of point 4, with the wider list of
+   Amendment 1 decision 4 (point 6). Amendment 1 decision 4 already says "AD4 builds the wider Themes list", and the owner's answer 5
+   takes the wider list as the draft set it out. *Admin › Themes* is built in 0.7.0, which settles this record's "Not decided here" item
+   "when Admin › Themes is built".
+2. **Who may change them (answer 1).** `administer_system` alone (A1, `packages/schemas/rights.py:98`). No new right.
+3. **Where they are kept (answer 2).** In **`appearance.yaml`, mode `600`, in a new Conduit volume of its own, `appearance-settings`**
+   (mounted at `/run/osprey/appearance-settings`), not in ADR-147's `map-settings`. It is written atomically (a temporary file in the same
+   folder renamed over the old, as `services/api/map_admin.py:120-131` writes `maps.yaml`), one change at a time under an advisory lock on
+   a file beside it (`_Exclusive`, `services/api/model_admin.py:811`), and the file is read afresh under the lock before each change.
+   - `osprey.yaml`'s `appearance:` is where a deployment starts. The first change made in Admin writes the file with every Themes key.
+     From then on the file replaces `osprey.yaml`'s `appearance:` keys whole, **except `brand` and `govuk_identity`**, which are always
+     read from `osprey.yaml`. A Themes key the file leaves out takes its default, never `osprey.yaml`'s value: there is no key-by-key
+     overlay.
+   - The logo sits beside the file.
+   - The volume is rendered wherever the Conduit is, and is backed up and restored as `maps.yaml` is (`harness/backup.py:907-910`,
+     `harness/restore.py:701-725`, `harness/cloud_platform_backups.py:341`, `harness/cluster.py:107`).
+   - This replaces decision 14's "in the Conduit's own settings volume".
+4. **The brand and the identity switch stay deployment settings (answer 3).** `appearance.brand` and `appearance.govuk_identity` are
+   changed only by a re-render, by whoever runs the deployment. **Decision 14's menu list loses "the GOV.UK identity switch".**
+   - The reason: the switch decides at build time whether an image holds GDS Transport and the crown. The workspace's image is built with
+     them only when it is on (`apps/workspace/Dockerfile:65`; `harness/render.py:311-313`, `:1098-1103`;
+     `apps/workspace/scripts/sync_govuk_assets.mjs:13`), and the page service's image is built the same way (the owner's answer O-F2 (a),
+     28 November 2026). A switch turned on in Admin would ask for a face the running image does not hold. A switch that needed no build
+     would need the face in every image, which reverses PL7c's rule.
+   - *Admin › Themes* shows both as read-only facts, in words: for example, "The GOV.UK identity is off. It is changed when the deployment
+     is set up again."
+   - Neither is in the appearance file. A `PUT` that names either is refused in words, and nothing is written.
+   - Decision 14's rules for the switch are unchanged: off by default; the crown, Crown copyright and the Open Government Licence only on a
+     gov.uk address; nothing of it under `ospreyflow` (I9).
+5. **The logo (answer 4).** A PNG or an SVG, at most 256 KB and 2,000 by 2,000 pixels.
+   - An SVG is refused if it holds a `script` element, an attribute whose name begins `on`, a `foreignObject`, or an `href` or
+     `xlink:href` that is not a same-document fragment (`#…`), at whatever depth it sits.
+   - Each refusal is in words naming the reason, and the logo already in force stays.
+   - It is served from the deployment's own origin at a fixed address, `GET /v1/appearance/logo`, with `X-Content-Type-Options: nosniff`,
+     the content type of what was checked (`image/png` or `image/svg+xml`), and a policy of its own
+     (`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`).
+   - It is drawn only as an `<img>`, never inlined, so neither tree's policy changes.
+   - **[for approval]** Three points the answer did not settle, each proposed as the safer reading:
+     - an SVG that holds a document type declaration or an entity is refused, and the parser fetches nothing, because an XML parser left
+       to its defaults can be made to read a file or to expand without end;
+     - an SVG's size is its `width` and `height`, else its `viewBox`, and an SVG with none of them is refused, so that "2,000 by 2,000
+       pixels" can be checked;
+     - the logo is put in place only through *Admin › Themes* and the command line of point 10, never from a file named in `osprey.yaml`.
+       Decision 14's "with the logo file in the deployment folder" is withdrawn. No logo setting was ever built (none exists in
+       `packages/schemas/deployment.py`), and the Conduit then reads no file from the deployment folder.
+6. **The wider list (answer 5; Amendment 1 decision 4).** Typed data with fixed limits, drawn only through the GOV.UK tree's own macros
+   with escaping on, never as markup:
+   - **header links and footer links**: at most 8 in each list; each link's text at most 60 characters; its address a same-origin path
+     (one `/` then a path, never `//`) or an `https://` address. Anything else (`javascript:`, `data:`, `http:`, a relative or a
+     protocol-relative address) is refused in words;
+   - **standard wording**, in named slots only, each plain text with no markup and no template syntax: the banner's words (`banner_text`,
+     already one line of at most 200 characters, `packages/schemas/deployment.py:1769-1775`), a footer statement and the sign-in page's
+     sentence, each of the last two at most 500 characters. **[for approval]** "No markup and no template syntax" is checked as: no `<`
+     or `>`, no `{{`, `{%` or `{#`, and no line break;
+   - **statement links**: the accessibility statement, the privacy notice and the cookies page, each an address under the rule for links.
+     Where one is set the footer links to it; where it is not, the footer links to the page service's own statements page.
+
+   The keys join `AppearanceConfig` (`packages/schemas/deployment.py:1709`) with the same limits, so that `osprey.yaml` can start them,
+   and one model validates the appearance file and `osprey.yaml` alike.
+7. **Who reads them, and how (answer 6).** Everyone, before sign-in as well as after, through **`GET /v1/appearance`, which needs no
+   sign-in**.
+   - It answers exactly the presentational keys, a fixed list in its test: `service_name`, `organisation`, `phase`, `banner_text`, the
+     wider list's keys, and the logo's address and SHA-256 digest when a logo is set. It never answers the file's path, the audit, who
+     changed anything or when.
+   - **[for approval]** It also answers `brand` and `govuk_identity`, read from `osprey.yaml`, as facts that no `PUT` changes. Both front
+     ends need them to draw the identity, and both are already public in `/deployment.json` today (`harness/site.py:548`).
+   - The page service reads the route on the server, and caches the answer for at most 30 seconds.
+   - The React workspace reads it in place of `/deployment.json`'s `appearance` section. `/deployment.json` keeps that section until
+     both front ends read the route.
+8. **The sign-in page (answer 7; decision 14's "Not checked", question 25).** A change reaches the sign-in page at the next re-render
+   (`ospreyflow start`).
+   - The renderer reads the appearance in force through the Conduit's command line in the running container, as `ospreyflow map` runs
+     `python -m services.api.map_admin` (`cli/ospreyflow/maps.py:31`). It uses `osprey.yaml` when the Conduit is not running.
+   - *Admin › Themes* says so in words beside its Save button: "The sign-in page shows this after the deployment is next restarted."
+9. **The audit (answer 8).** The general audit (`AuditWriter.record`, `services/api/audit.py:251`), with the actions
+   `appearance_changed`, `appearance_logo_changed` and `appearance_reset`. A row holds who and when, the keys changed with their old and
+   new values, and the logo's SHA-256 digest, never its bytes.
+10. **When the file overrides `osprey.yaml` (answer 9).**
+    - The command line is `python -m services.api.appearance_admin show` and `… reset --by <who>`. `reset`, audited, removes the file and
+      the logo, so that `osprey.yaml` is in force again.
+    - The operator's command says in words when the file exists and `osprey.yaml`'s `appearance:` (other than `brand` and
+      `govuk_identity`) differs from it: "osprey.yaml's appearance is not in force: Admin › Themes changed it on <day>."
+    - **[for approval]** The answer names `ospreyflow check`, and there is no `check` verb (`cli/ospreyflow/main.py:238-432` has
+      `doctor`, which checks the machine's prerequisites, and `status`, which says each service's state). The sentence goes in
+      `ospreyflow status`, which reads the running deployment.
+11. **The parts (answer 10).** The slicing is the conductor's. Proposed: the Conduit half first (AD4a1, the store and the two routes;
+    AD4a2, the logo, the audit, the command line, backup and restore), then the GOV.UK page (AD4b), both front ends reading the route
+    (AD4c), the wider list (AD4e) and, optionally, a React section for a default deployment (AD4d). Every new route has its access-control
+    test written first (rule 4).
+12. **Citations corrected.** In decision 14: `packages/schemas/deployment.py:1656` is now `:1709`; `harness/render.py:1045` is now
+    `:1160`; `isGovUkHost` is now in `packages/glass-shared/src/brand/brand.ts:61`.
+
+Tests that would fail (rule 12; each new, each shown red first against a planted fault in the shape the code writes it, rule 15). X8's
+six tests stand. These join them:
+- `test_the_govuk_identity_cannot_be_changed_through_the_themes_route` (red with the key let through to the file);
+- `test_the_public_appearance_read_names_no_person_and_no_time` (red with the audit's last row added to the answer);
+- `test_two_changes_at_once_are_both_applied_one_after_the_other` (red with the lock removed; the two writers interleaved by the test,
+  not by chance);
+- `test_the_appearance_file_replaces_osprey_yamls_themes_keys_whole` (red with a key-by-key overlay);
+- `test_the_appearance_file_is_written_atomically_and_600` (red with mode `0o644`, or a write that is not a rename);
+- `test_an_svg_logo_with_a_script_an_on_attribute_a_foreign_object_or_an_outside_href_is_refused` (each planted in a nested element, as
+  a real upload would carry it);
+- `test_a_link_or_a_wording_outside_its_limits_is_refused_in_words`;
+- `test_the_appearance_file_and_the_logo_come_back_byte_for_byte_from_a_backup` (red with the volume left out of `harness/backup.py`);
+- `test_status_says_when_the_appearance_file_overrides_osprey_yaml` and
+  `test_reset_puts_osprey_yaml_back_in_force_and_is_audited`.
+
 ### ADR-143, Amendment 8 (26 November 2026) — a drawn item's source document is told only to a reader who may read it when it is sent, and a drawn item needs a source note — Proposed for the owner's approval
 
 Status: **Proposed**, for the owner's approval by this diff (slice GG4b, a security part, never accepted narrower). It rests on the owner's
@@ -42272,3 +42435,72 @@ of the Document is given it, and one whose case does not is given null with `sou
 hidden from gets the same answer as for a missing one; a second upload of the same file leaves the first basis in the store and in the
 answer; a finding, an accepted entity, a hand-marked entity, their links and a combined marking hold none; a later revision of the
 Document keeps it; a Document stored without one reads null; the two audit entries are as before.
+
+### ADR-010, Amendment 2 (27 November 2026) — a site plan carries a marking, and a reader below it is never sent the site (SE9j)
+
+Status: proposed by slice SE9j from the owner's ruling of 27 November 2026 (GG5e1's question 3: a Conduit security part, before RL2,
+gives a site a marking). It takes effect on the owner's approval line. The unnumbered amendment of 27 October 2026 is this record's
+first. This record owns handling markings; ADR-143 owns drawn items' markings and is not changed.
+
+**Context.** A site (`services/api/sites.py`) carries no marking, so every reader of its case in its unit is sent its record and its
+image. Its grid is the plan again: `recipes/site_grid.yaml` writes each cell and its polygon at a fixed `OFFICIAL`, with the site's
+id in the cell's `site_ref` and sources, the grid's shape in the cells and the plan's footprint in the polygons. The draw also writes
+`site_cell`, the cell's node id, onto each incident it places, and an incident is read at its own marking. A marking on the site's
+record alone would still send the site to a reader below it.
+
+**Decision.**
+1. **The marking.** A site has one classification of the deployment's handling scheme, kept with its record (`sites.marking`). It has
+   no handling code, action code or sanitisation code. Which units may read a site does not change: its owning unit alone.
+2. **At upload.** `POST .../sites` takes the form field `marking`, required and never assumed (a note's rule, ADR-113 Amendment 1
+   point 3). It is refused in words before the image or the record is stored, asked in this order: not a classification of the scheme,
+   or none given (422 `not_a_marking`); above the uploader's clearance (409 `above_your_clearance`; a clearance the scheme does not
+   know clears none); above the deployment's highest marking (ADR-148 decision 10, 422 `above_the_deployments_highest_marking`: a
+   site plan is an import that carries its own marking); above the case's ceiling (ADR-143 Amendment 2 decision 3, 409
+   `above_the_ceiling`), because its cells are written into what the case reads. The clearance is asked first, so the refusal of a
+   marking above the uploader's clearance does not depend on either ceiling. A refusal names no ceiling above the uploader's clearance
+   (the owner's ruling of 26 November 2026, built by GG4j: they are told the highest marking both under the ceiling and within their
+   clearance). The upload is audited with its marking.
+3. **Fixed.** No route changes or lowers a site's marking.
+4. **Who is sent a site.** `SiteStore.get_authorized`, which every site route reads through, asks the marking in its own `WHERE`
+   beside the owning unit: the site's marking, or for a site with none the reading of decision 7, is one of the classifications at or
+   below the reader's clearance. A clearance the scheme does not know reads no site. A site is never fetched and then compared (rule
+   3; ADR-041). To a reader below the marking, the record, the image, the control points and the grid are answered as for a site that
+   does not exist: 404 `site_not_found`, the same body and the same audit record, to an Editor as to a Viewer, after the case's own
+   level check, as now. The reader is sent no site, no count and no image. A route added later that reads sites, a list of a case's
+   sites included, uses the same clause in its query and sends no total of what it left out.
+5. **What the grid writes.** Each cell `Location` and its polygon (`GeometryRecord`) are marked at the higher of the site's marking
+   and the recipe's own (where the scheme does not define the recipe's word, at the site's). The run's own defaults carry that
+   marking, so no cell is written lower and raised afterwards. The handling code and units stay the recipe's. A polygon of a site
+   marked above the recipe's own has a `geometry_ref` no other site's polygon can have. Today the ref is a hash of the coordinate
+   system and the four corners alone, so two sites with the same corners share it. In the DuckDB adapter, whose partition is keyed by
+   ref and version, a lower reader's draw would then fail on a row they cannot see, which tells them it is there.
+6. **Which incidents are placed.** An incident is geocoded into a cell, with `site_cell` and the `PRESENT_AT` edge, only when its
+   classification is at or above the cell's. `GeocodeRequest.at_least` carries that, and `geocode_events` asks it in its own query in
+   every adapter, the conformance case written first (rule 1). An incident below it is not returned, written or cleared, so what a
+   lower grid recorded on it stands. The edge still carries the incident's handling (owner ruling R10). The draw's answer says nothing
+   of how many incidents were left out. This also holds for a grid at the recipe's own marking: an incident marked below `OFFICIAL`
+   is no longer placed in it, since its reader cannot see the cell.
+7. **Sites stored before this.** The column is added empty. No row is rewritten and no marking is made up. A site with none is read
+   as the marking the shipped recipe gives its cells, `OFFICIAL`, which is what an existing grid already holds in the graph and the
+   geometry store; where the scheme does not define that word, as the scheme's highest. So a reader cleared for `OFFICIAL` keeps it,
+   and a reader below that is no longer sent it. Its `marking` is sent as `null`. No route gives it one: a plan that needs a higher
+   marking is uploaded again, and the old site stays readable as before. A `site_cell` already on an incident is not removed.
+8. **The workspace.** The upload step offers a *Marking* choice, none chosen beforehand, reachable by keyboard (rule 13)
+   (`02_GLASS_FRONTEND.md` §3.5). Every front end that uploads a site plan sends one.
+
+**Not changed.** The case levels and rights of the site routes, the unit rule, who may draw a grid, and how a grid's cells are
+matched on a redraw.
+
+**Tests that would fail** (rules 1, 4, 12; each to be shown red against a planted fault at the real call site, rule 15):
+- `tests/services/api/test_site_marking.py`:
+  `test_each_site_route_answers_a_reader_below_the_marking_as_for_a_missing_site` (the four routes);
+  `test_the_marking_is_asked_in_the_stores_own_query`; `test_every_site_route_reads_its_site_through_the_gate`;
+  `test_an_upload_the_marking_rules_refuse_stores_nothing` (each refusal of decision 2, in its order);
+  `test_a_site_stored_with_no_marking_is_read_as_the_recipes_own`;
+  `test_the_grid_marks_its_cells_and_polygons_at_the_sites_marking`; `test_a_marked_sites_polygons_have_refs_of_their_own`;
+  `test_the_grid_places_no_incident_marked_below_its_cells`.
+- Beside `tests/services/api/test_sites_store.py`, against the real store:
+  `test_a_site_above_the_readers_clearance_is_not_found` and `test_a_site_table_from_before_the_marking_gains_an_empty_column`.
+- `tests/conformance/analytics_port/test_suite.py`:
+  `test_geocode_events_leaves_an_event_below_the_asked_marking_untouched`.
+- The keyboard suite: the upload step's marking, chosen and sent by keyboard.

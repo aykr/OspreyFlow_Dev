@@ -1,0 +1,58 @@
+{% extends "studio/frame.njk" %}
+{#- Studio › Pipelines, read-only (slice IS4a; ADR-140 Amendment 22 items 1 and 2; scenario PP): in the Studio's frame, the pipelines that
+    load the dataset as a table with each name a link, or one pipeline's steps. The steps are an ordered list in one row, left to right, in
+    the canvas's order; each is a link to itself, so every step is a native tab stop; the joins are drawn above the row (the view model's
+    lines, read by nobody) and said in words under each step. Complete without a script. Every word is `server/views/pipelinesWords.ts`'s. -#}
+{% block place %}
+{% if pv.kind == "list" %}
+<section class="studio-pipelines" aria-labelledby="pipelines-heading">
+<h2 id="pipelines-heading">{{ pw.heading }}</h2>
+<p>{{ pw.intro }}</p>
+<p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
+<table class="table">
+<caption class="caption">{{ pv.caption }}</caption>
+<thead>
+<tr>{% for column in pw.columns %}<th scope="col">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody>
+{% for row in pv.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th><td>{{ row.status }}</td><td>{{ row.version }}</td>
+</tr>
+{% endfor %}</tbody>
+</table>
+<p class="caption">{{ pw.sorted }}</p>
+</section>
+{% elif pv.kind == "pipeline" %}
+<section class="studio-pipelines" aria-labelledby="pipeline-heading">
+<h2 id="pipeline-heading">{{ pv.pipeline.name }}</h2>
+<p>{{ pv.pipeline.facts }}</p>
+<p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
+{% set drawing = pv.pipeline.drawing %}
+{% if drawing %}
+<p>{{ pw.order }}</p>
+<div class="pipeline-flow">
+<svg class="pipeline-joins" aria-hidden="true" focusable="false" width="{{ drawing.width }}" height="4rem" viewBox="{{ drawing.viewBox }}">
+{% for join in drawing.joins %}<path class="pipeline-join" d="{{ join.line }}" fill="none" stroke="currentColor"></path><path class="pipeline-join-head" d="{{ join.head }}" fill="currentColor"></path>
+{% endfor %}</svg>
+<ol class="pipeline-steps" aria-label="{{ pv.pipeline.stepsLabel }}">
+{% for step in drawing.steps %}<li class="pipeline-step-item" id="step-{{ step.number }}">
+<a class="pipeline-step" href="#step-{{ step.number }}"><span class="caption pipeline-step__number">{{ step.heading }}</span> <span class="label pipeline-step__kind">{{ step.kind }}</span> <span class="pipeline-step__name">{{ step.name }}</span></a>
+<p class="caption pipeline-step__fed">{{ step.fed }}</p>
+</li>
+{% endfor %}</ol>
+</div>
+{% else %}
+<p>{{ pw.noSteps }}</p>
+{% endif %}
+<p><a href="{{ listHref }}">{{ pw.allPipelines }}</a></p>
+</section>
+{% elif pv.kind == "empty" %}
+<section class="studio-pipelines" aria-labelledby="pipelines-heading">
+<h2 id="pipelines-heading">{{ pw.heading }}</h2>
+<p>{{ pw.empty }}</p>
+<p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
+</section>
+{% elif pv.kind == "message" %}
+{% if pv.alert %}<p role="alert">{{ pv.words }}</p>{% else %}<p class="caption" role="note">{{ pv.words }}</p>{% endif %}
+{% endif %}
+{% endblock %}

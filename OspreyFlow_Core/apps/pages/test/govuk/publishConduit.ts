@@ -132,6 +132,9 @@ export function answerPublish(res: ServerResponse, asked: PublishAsked): boolean
   const { method, action, person } = asked;
   const route = method === "GET" && action === "" ? "read" : method === "POST" && (action === "publish" || action === "run") ? action : null;
   if (route === null) return false;
+  // The read is this fake's for a person a test seeded with drafts; anyone else's is the shared fake's one-pipeline read (slice
+  // IS4a: the same real route, answered there from the person's pipelines).
+  if (route === "read" && !HELD.has(person)) return false;
   const right = route === "read" ? "edit_pipelines" : route === "publish" ? "publish_pipelines" : "run_pipelines";
   // 1. the right.
   if (!asked.has(right)) return json(res, 403, { detail: `Missing right: ${right}` });

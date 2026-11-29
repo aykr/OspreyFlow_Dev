@@ -39,6 +39,7 @@ async function brassAround(page: Page, nodeId: string): Promise<number> {
 
 test("a selected node shows a brass ring that can be seen, and loses it when deselected", async ({ page }) => {
   await page.goto("/keyboard/harness.html");
+  await expect(page.getByRole("application", { name: "Network canvas" })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await expect.poll(() => page.evaluate(() => window.__KEYBOARD__?.selection)).toEqual(["n0"]);
   // The ring is drawn on the frame after the selection changes, which on a slow machine is later

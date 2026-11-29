@@ -194,6 +194,7 @@ async function serve(page: Page, declared: Record<string, unknown> = {}, options
 
 async function openPipeline(page: Page) {
   const open = page.getByRole("button", { name: "Open Carrier B intake" });
+  await expect(open).toBeVisible();
   await open.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("group", { name: "Pipeline" })).toBeVisible();
@@ -201,6 +202,7 @@ async function openPipeline(page: Page) {
 
 test("a pipeline is named and created by keyboard", async ({ page }) => {
   await serve(page);
+  await expect(page.getByLabel("Pipeline name")).toBeVisible();
   await page.getByLabel("Pipeline name").focus();
   await page.keyboard.type("Fresh");
   await page.getByRole("button", { name: "New pipeline" }).focus();

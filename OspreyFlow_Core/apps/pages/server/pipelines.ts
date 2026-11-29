@@ -1,0 +1,262 @@
+/**
+ * The Ingest Studio's Pipelines page, read-only, as a server-rendered page of both trees (slice IS4a; ADR-140 Amendment 22 items 1
+ * and 2; ADR-152 decisions 6, 7 and 12; FUNCTIONS row `studio-pipelines-place`; scenario PP of `spec/08_ACCEPTANCE_SCENARIOS.md`):
+ *
+ *   GET  /studio/pipelines?case=<case>[&dataset=<dataset>]   the pipelines that load the dataset
+ *   GET  /studio/pipelines?case=<case>&pipeline=<pipeline>   one pipeline's steps, in order, left to right
+ *   GET  /studio/pipelines                                   GOV.UK tree: the cases the person holds, each a link to its pipelines
+ *
+ * On the Default tree the page stands in the Studio's frame (its dataset switch, readiness strip and five places). The GOV.UK tree
+ * has no Studio frame yet, so its page stands on its own, as that tree's other pages do, and the case is chosen on it: its dataset is
+ * the one the case loads into, as the frame's is.
+ *
+ * **Access control is the Conduit's, and this page adds none and takes none away** (rules 3, 4 and 7). Every read is made as the
+ * person (`conduit.ts`: their bearer and nothing the browser sent): the case's list of pipelines (`.../ingest/recipe-registry`) and
+ * one pipeline's own read (`.../ingest/recipes/{recipe_id}`), each of which asks Edit pipelines and reads only the person's unit's
+ * pipelines in the case's datasets. A pipeline is asked for only when that list holds it as one of this dataset's, so an identifier
+ * out of an address that the list did not give is never sent on. A pipeline that is not there and one the person may not see get one
+ * answer: the same words and status (the Default tree), or the page of a path nothing serves (the GOV.UK tree). A read that fails is
+ * said, never drawn as an empty list or a pipeline with no steps (rule 2).
+ *
+ * It writes nothing and takes GET alone. No script is needed. Editing, the node's drawer and its preview, Test, Deploy and Show YAML
+ * are later slices of IS4; until then the page links to the Studio in the workspace.
+ */
+import type { Request, Response } from "express";
+
+import { SessionEnded } from "./accessToken.js";
+import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
+import type { Conduit } from "./conduit.js";
+import type { ForwardSettings } from "./config.js";
+import type { PageModule } from "./pages.js";
+import { identifier } from "./plainName.js";
+import { context, loadFrame, one } from "./studio.js";
+import type { Frame } from "./studio.js";
+import { NOT_FOUND } from "./views/notFoundWords.js";
+import { PIPELINES_PATH, PIPELINES_WORDS, isListed, pipelineHref, pipelineLinks, readPipeline, readRegistry } from "./views/pipelinesWords.js";
+import type { DrawnPipeline, PipelineLink } from "./views/pipelinesWords.js";
+import { currentDataset, studioDatasets, workspaceStudioHref } from "./views/studioWords.js";
+import type { CaseListing } from "./views/studioWords.js";
+
+/** The page's identity, the same in both trees: a page and its twin are one function (`pages.ts`). */
+const PAGE = { id: "studio-pipelines-place", path: "/studio/pipelines", methods: ["GET"] } as const;
+
+/** What the Conduit's reads come to, before either tree draws it. */
+type Outcome =
+  | { kind: "list"; caption: string; rows: PipelineLink[] }
+  | { kind: "empty" }
+  | { kind: "pipeline"; pipeline: DrawnPipeline }
+  | { kind: "refused" }
+  | { kind: "unreadable" }
+  | { kind: "ended" };
+
+/** The pipeline an address asks for: `null` when it asks for none; no `id` when what it gives is not one plain name. */
+type Asked = { id: string | undefined } | null;
+
+const askedOf = (req: Request): Asked => (req.query["pipeline"] === undefined ? null : { id: identifier(req.query["pipeline"]) });
+
+interface Answer {
+  /** 0 for a Conduit that could not be reached. */
+  status: number;
+  /** The body, when the status was 200. */
+  json: unknown;
+}
+
+async function readAs(conduit: Conduit, path: string): Promise<Answer> {
+  try {
+    const reply = await conduit({ path });
+    return { status: reply.status, json: reply.status === 200 ? reply.json : undefined };
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return { status: 0, json: undefined };
+    throw error;
+  }
+}
+
+/** What a status that is not 200 comes to: a 4xx is the Conduit saying no, which no retry changes; anything else is a failure. */
+function failed(status: number): Outcome {
+  if (status === 401) return { kind: "ended" };
+  return status >= 400 && status < 500 ? { kind: "refused" } : { kind: "unreadable" };
+}
+
+interface Place {
+  conduit: Conduit;
+  caseId: string;
+  datasetId: string;
+  datasetName: string;
+}
+
+/**
+ * The list, or the one pipeline asked for, from the case's list as the Conduit answered it (`registry`). The pipeline's own read is
+ * made only when the list holds it as one of this dataset's.
+ */
+async function outcomeOf(place: Place, registry: Answer, asked: Asked): Promise<Outcome> {
+  if (registry.status !== 200) return failed(registry.status);
+  const listed = readRegistry(registry.json);
+  if (listed === undefined) return { kind: "unreadable" };
+  if (asked === null) {
+    const rows = pipelineLinks(listed, place.datasetId, place.caseId);
+    return rows.length === 0 ? { kind: "empty" } : { kind: "list", caption: PIPELINES_WORDS.caption(place.datasetName), rows };
+  }
+  if (asked.id === undefined || !isListed(listed, place.datasetId, asked.id)) return { kind: "refused" };
+  const reply = await readAs(place.conduit, v1("investigations", place.caseId, "ingest", "recipes", asked.id));
+  if (reply.status !== 200) return failed(reply.status);
+  const pipeline = readPipeline(reply.json, place.datasetId, asked.id);
+  if (pipeline === "refused") return { kind: "refused" };
+  return pipeline === "unreadable" ? { kind: "unreadable" } : { kind: "pipeline", pipeline };
+}
+
+// ------------------------------------------------------------------------------------------------- the Default tree
+
+/** What the Default tree's template draws in the frame's place: `none` when the frame has already said why there is nothing. */
+type StudioView = Exclude<Outcome, { kind: "refused" | "unreadable" | "ended" }> | { kind: "none" } | { kind: "message"; words: string; alert: boolean };
+
+/** The words and status of an outcome in the Studio's frame. Every refusal of a pipeline has one status, whatever its reason. */
+function inFrame(outcome: Outcome, asked: Asked): { view: StudioView; status: number } {
+  if (outcome.kind === "refused") {
+    const words = asked === null ? PIPELINES_WORDS.listRefused : PIPELINES_WORDS.oneRefused;
+    return { view: { kind: "message", words, alert: false }, status: asked === null ? 403 : 404 };
+  }
+  if (outcome.kind === "unreadable") {
+    const words = asked === null ? PIPELINES_WORDS.listUnreadable : PIPELINES_WORDS.oneUnreadable;
+    return { view: { kind: "message", words, alert: true }, status: 502 };
+  }
+  if (outcome.kind === "ended") return { view: { kind: "message", words: PIPELINES_WORDS.ended, alert: true }, status: 401 };
+  return { view: outcome, status: 200 };
+}
+
+async function studioView(frame: Frame, asked: Asked): Promise<{ view: StudioView; status: number }> {
+  if (frame.caseId === null || frame.casesProblem !== null) return { view: { kind: "none" }, status: 200 };
+  // A dataset asked for that no case of the person's loads into, a case that is not theirs or loads into none: refused.
+  if (frame.switchProblem !== null || frame.datasetId === null || frame.conduit === undefined || frame.registry === null) {
+    const refused = inFrame({ kind: "refused" }, asked);
+    // The list's refusal keeps the frame's own status here, as the dataset map's does; a pipeline's has its one status.
+    return asked === null ? { view: refused.view, status: 200 } : refused;
+  }
+  const place = { conduit: frame.conduit, caseId: frame.caseId, datasetId: frame.datasetId, datasetName: frame.datasetName };
+  return inFrame(await outcomeOf(place, { status: frame.registry.status, json: frame.registry.list }, asked), asked);
+}
+
+async function studioPipelinesGet(req: Request, res: Response): Promise<void> {
+  const wanted = one(req.query["dataset"]);
+  const frame = await loadFrame(req, res, {
+    path: PIPELINES_PATH,
+    place: "pipelines",
+    caseId: one(req.query["case"]),
+    ...(wanted === undefined ? {} : { wantsDataset: wanted }),
+  });
+  if (frame === "sent") return;
+  // The frame's own note about a pipelines read that did not work is this page's to say, once.
+  frame.pipelinesProblem = null;
+  const { view, status } = await studioView(frame, askedOf(req));
+  res.status(status).render(
+    "studio/pipelines",
+    context(req, frame, {
+      title: PIPELINES_WORDS.title,
+      pv: view,
+      pw: PIPELINES_WORDS,
+      listHref: frame.caseId === null ? null : pipelineHref(frame.caseId),
+      workspaceHref: frame.caseId === null ? null : workspaceStudioHref(frame.caseId),
+    }),
+  );
+}
+
+/** The Default tree's 3 Pipelines place: the path `PLACES` held here before a page named its own place (slices IS4a and F1). */
+export const studioPipelines: PageModule = { ...PAGE, place: { area: "studio", id: "pipelines" }, handler: studioPipelinesGet };
+
+// ------------------------------------------------------------------------------------------------- the GOV.UK tree
+
+/** What the app keeps for the pages that call the Conduit (`app.ts`: the Conduit's address and the log), settings and never a request's own. */
+interface Settings {
+  forward: ForwardSettings | undefined;
+  log: (message: string) => void;
+}
+
+type GovukView =
+  | Extract<Outcome, { kind: "list" | "empty" | "pipeline" }>
+  | { kind: "cases"; cases: { name: string; href: string }[] }
+  | { kind: "message"; words: string };
+
+/** A refusal of any kind: the words and the status of a path nothing serves, the same page for every reason (rule 7). */
+const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
+
+function draw(res: Response, status: number, view: GovukView, caseId: string | null): void {
+  res.status(status).render("pipelines", {
+    title: view.kind === "pipeline" ? `${view.pipeline.name} · ${PIPELINES_WORDS.heading}` : PIPELINES_WORDS.heading,
+    page: "pipelines",
+    pv: view,
+    pw: PIPELINES_WORDS,
+    caseId,
+    listHref: caseId === null ? null : pipelineHref(caseId),
+    workspaceHref: caseId === null ? null : workspaceStudioHref(caseId),
+    pagePath: PIPELINES_PATH,
+  });
+}
+
+const isTextList = (value: unknown): boolean => value === undefined || (Array.isArray(value) && value.every((v) => typeof v === "string"));
+
+/** The cases the person holds, as the Conduit sent them, or `undefined` when the answer is not a list of cases. */
+function casesOf(body: unknown): CaseListing[] | undefined {
+  if (!Array.isArray(body)) return undefined;
+  const sound = (body as unknown[]).every((item) => {
+    const row = item as Partial<CaseListing> | null;
+    return typeof row === "object" && row !== null && typeof row.id === "string" && typeof row.name === "string" && isTextList(row.datasets) && isTextList(row.dataset_ids);
+  });
+  return sound ? (body as CaseListing[]) : undefined;
+}
+
+async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
+  const settings = req.app.locals["studio"] as Settings;
+  const auth = req.session.auth;
+  if (!auth || !settings.forward) {
+    res.status(503).render("error", { ...PIPELINES_WORDS.unavailable });
+    return;
+  }
+  const wanted: unknown = req.query["case"];
+  const caseId = wanted === undefined || wanted === "" ? null : identifier(wanted);
+  const asked = askedOf(req);
+  // A case that is not one plain name, or a pipeline with no case, is no page here: nothing is asked.
+  if (caseId === undefined || (caseId === null && asked !== null)) return notFound(res);
+  let conduit: Conduit;
+  try {
+    conduit = await conduitFor(settings.forward, auth, settings.log);
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    settings.log("pages: pipelines: the person's access could not be prepared (502)");
+    res.status(502).render("error", { ...PIPELINES_WORDS.unavailable });
+    return;
+  }
+  const answer = await readAs(conduit, v1("investigations"));
+  const cases = answer.status === 200 ? casesOf(answer.json) : undefined;
+  if (cases === undefined) {
+    const why = answer.status === 200 ? { kind: "unreadable" as const } : failed(answer.status);
+    if (why.kind === "refused") return notFound(res);
+    const ended = why.kind === "ended";
+    return draw(res, ended ? 401 : 502, { kind: "message", words: ended ? PIPELINES_WORDS.ended : PIPELINES_WORDS.casesUnreadable }, null);
+  }
+  if (caseId === null) {
+    const view: GovukView =
+      cases.length === 0
+        ? { kind: "message", words: PIPELINES_WORDS.noCases }
+        : { kind: "cases", cases: cases.map((c) => ({ name: c.name, href: pipelineHref(c.id) })) };
+    return draw(res, 200, view, null);
+  }
+  // A case the person does not hold is never asked about.
+  if (!cases.some((c) => c.id === caseId)) return notFound(res);
+  const datasetId = currentDataset(cases, caseId);
+  if (datasetId === null) {
+    if (asked !== null) return notFound(res);
+    return draw(res, 200, { kind: "message", words: PIPELINES_WORDS.noDataset }, caseId);
+  }
+  // The open case's dataset comes first.
+  const datasetName = studioDatasets(cases, caseId)[0]?.name ?? datasetId;
+  const registry = await readAs(conduit, v1("investigations", caseId, "ingest", "recipe-registry"));
+  const outcome = await outcomeOf({ conduit, caseId, datasetId, datasetName }, registry, asked);
+  if (outcome.kind === "refused") return notFound(res);
+  if (outcome.kind === "ended") return draw(res, 401, { kind: "message", words: PIPELINES_WORDS.ended }, caseId);
+  if (outcome.kind === "unreadable") {
+    const words = asked === null ? PIPELINES_WORDS.listUnreadable : PIPELINES_WORDS.oneUnreadable;
+    return draw(res, 502, { kind: "message", words }, caseId);
+  }
+  draw(res, 200, outcome, caseId);
+}
+
+export const studioPipelinesGovuk: PageModule = { ...PAGE, trees: ["govuk"], handler: govukPipelinesGet };

@@ -12,6 +12,11 @@ does not touch the provider registry at all. Persisted the same way
 `services/api/investigations.py` persists investigation metadata:
 Postgres, idempotent bootstrap SQL, no migration framework — small,
 relational, control-plane data, not graph/analytics content.
+
+**A site carries a marking (ADR-010 Amendment 2).** One classification of the handling scheme,
+given at upload and never changed. `SiteStore.get_authorized`, which every site route reads
+through, asks it in its own `WHERE` beside the owning unit (`CLAUDE.md` rule 3), so a reader
+below it is answered as for a site that does not exist.
 """
 
 from __future__ import annotations
@@ -23,7 +28,12 @@ import asyncpg
 from pydantic import BaseModel, Field, model_validator
 
 from conduit_common.identity import new_id
+from ontology.handling import HandlingScheme, load_uk_le_scheme
 from schemas.domain import Principal
+
+#: What the shipped site-grid recipe (`recipes/site_grid.yaml`) marks its cells, and so what a
+#: site stored before the marking is read as. `test_sites_routes.py` holds it to the recipe.
+SITE_GRID_MARKING = "OFFICIAL"
 
 _BOOTSTRAP_SQL = """
 CREATE TABLE IF NOT EXISTS sites (
@@ -40,6 +50,7 @@ CREATE TABLE IF NOT EXISTS sites (
     grid_rows INTEGER,
     grid_cols INTEGER
 );
+ALTER TABLE sites ADD COLUMN IF NOT EXISTS marking TEXT;
 """
 
 
@@ -73,6 +84,9 @@ class Site(BaseModel):
     control_points: ControlPointQuad | None = None
     grid_rows: int | None = None
     grid_cols: int | None = None
+    #: ADR-010 Amendment 2. `None` only for a site stored before the marking: it is read as
+    #: `unmarked_reads_as` says, and nothing is written into it.
+    marking: str | None = None
 
     @model_validator(mode="after")
     def _grid_needs_control_points(self) -> Site:
@@ -83,9 +97,39 @@ class Site(BaseModel):
 
 class SiteNotFoundError(Exception):
     """Also raised — deliberately, not a 403 — when the site exists but
-    `principal.org_unit` does not match `owning_unit`: the same
+    `principal.org_unit` does not match `owning_unit`, or its marking is above
+    the principal's clearance (ADR-010 Amendment 2): the same
     existence-leak discipline `InvestigationNotFoundError`
     (`services/api/investigations.py`) already applies."""
+
+
+class SiteMarkingRefused(Exception):
+    """A marking an upload may not give a site, refused in words before the image or the record
+    is stored (ADR-010 Amendment 2 decision 2)."""
+
+    def __init__(self, code: str, message: str, *, status: int = 409) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status = status
+
+
+def unmarked_reads_as(scheme: HandlingScheme) -> str:
+    """What a site stored with no marking is read as (decision 7): the shipped recipe's own, or
+    the scheme's highest where the scheme does not define that word."""
+    if SITE_GRID_MARKING in scheme.classification:
+        return SITE_GRID_MARKING
+    return scheme.classification[-1]
+
+
+def cell_marking(site: Site, recipe_marking: str, scheme: HandlingScheme) -> str:
+    """What a site's grid cells and polygons are marked (decision 5): the higher of the site's
+    marking and the recipe's own; where the scheme does not define the recipe's word, the
+    site's."""
+    own = site.marking if site.marking is not None else unmarked_reads_as(scheme)
+    if recipe_marking not in scheme.classification:
+        return own
+    return max((own, recipe_marking), key=scheme.classification.index)
 
 
 def _row_to_site(row: asyncpg.Record) -> Site:
@@ -100,17 +144,22 @@ def _row_to_site(row: asyncpg.Record) -> Site:
 
 
 class SiteStore:
-    def __init__(self, pool: asyncpg.Pool) -> None:
+    def __init__(self, pool: asyncpg.Pool, scheme: HandlingScheme | None = None) -> None:
+        """`scheme` is what a reader's clearance is judged by; the Conduit passes its own. With
+        none given it is the UK scheme, the one the Conduit loads (`DeploymentCeiling.from_env`'s
+        rule). A scheme that is not the deployment's knows none of its clearances, so reads no
+        site."""
         self._pool = pool
+        self._scheme = scheme or load_uk_le_scheme()
 
     @classmethod
-    async def connect(cls, dsn: str) -> SiteStore:
+    async def connect(cls, dsn: str, scheme: HandlingScheme | None = None) -> SiteStore:
         # `min_size`/`max_size` — `hotlists.py::HotlistStore.connect`'s own comment has the full
         # Stage 6c connection-ceiling reasoning.
         pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=5)
         async with pool.acquire() as conn:
             await conn.execute(_BOOTSTRAP_SQL)
-        return cls(pool)
+        return cls(pool, scheme)
 
     async def close(self) -> None:
         await self._pool.close()
@@ -124,6 +173,7 @@ class SiteStore:
         image_object_key: str,
         image_width_px: int,
         image_height_px: int,
+        marking: str,
         site_id: str | None = None,
     ) -> Site:
         """`site_id` is normally left to mint itself, exactly like
@@ -132,7 +182,10 @@ class SiteStore:
         call to name the uploaded image's object key
         (`services/api/site_images.py`'s `object_key_for`) — minting it
         there and passing it through keeps that one id, rather than this
-        store silently generating a second one nothing would ever use."""
+        store silently generating a second one nothing would ever use.
+
+        `marking` is the caller's to have judged (the route's `refuse_site_marking`); nothing
+        here or later changes it."""
         site = Site(
             id=site_id or new_id(),
             investigation_id=investigation_id,
@@ -143,12 +196,13 @@ class SiteStore:
             image_object_key=image_object_key,
             image_width_px=image_width_px,
             image_height_px=image_height_px,
+            marking=marking,
         )
         async with self._pool.acquire() as conn:
             await conn.execute(
                 "INSERT INTO sites (id, investigation_id, owning_unit, created_at, "
-                "created_by, label, image_object_key, image_width_px, image_height_px) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+                "created_by, label, image_object_key, image_width_px, image_height_px, marking) "
+                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
                 site.id,
                 site.investigation_id,
                 site.owning_unit,
@@ -158,6 +212,7 @@ class SiteStore:
                 site.image_object_key,
                 site.image_width_px,
                 site.image_height_px,
+                site.marking,
             )
         return site
 
@@ -177,12 +232,20 @@ class SiteStore:
         and `pattern_store.py`'s `get_authorized` already use. A hazard, not a leak, before this
         fix: the Python-side check below it replaced correctly rejected a mismatched principal
         (checked directly — no caller of `get()` elsewhere bypasses it), it just pulled the full
-        row into process memory first."""
+        row into process memory first.
+
+        The marking is asked in the same `WHERE` (ADR-010 Amendment 2 decision 4): the site's
+        own, or `unmarked_reads_as` for one with none, is among the classifications at or below
+        the reader's clearance. A clearance the scheme does not know reads no site. A query
+        added later that reads sites asks the same."""
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT * FROM sites WHERE id = $1 AND owning_unit = $2",
+                "SELECT * FROM sites WHERE id = $1 AND owning_unit = $2 "
+                "AND COALESCE(marking, $3) = ANY($4::text[])",
                 site_id,
                 principal.org_unit,
+                unmarked_reads_as(self._scheme),
+                self._scheme.cleared_by(principal.clearance),
             )
         if row is None:
             raise SiteNotFoundError(site_id)
@@ -197,7 +260,7 @@ class SiteStore:
             await conn.execute(
                 "UPDATE sites SET control_points = $1 WHERE id = $2", payload, site_id
             )
-        return await self.get(site_id)
+        return await self.get_authorized(site_id, principal)
 
     async def set_grid(self, site_id: str, principal: Principal, *, rows: int, cols: int) -> Site:
         site = await self.get_authorized(site_id, principal)
@@ -210,4 +273,4 @@ class SiteStore:
                 cols,
                 site_id,
             )
-        return await self.get(site_id)
+        return await self.get_authorized(site_id, principal)

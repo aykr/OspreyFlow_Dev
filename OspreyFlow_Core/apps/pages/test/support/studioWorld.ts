@@ -2,8 +2,8 @@
  * The Studio pages' test world (slice IS5a): the real app with the real page list, an in-memory store, a fake Conduit that
  * refuses what the real one refuses, and a sign-in whose bearer is the fake's person's. Synthetic throughout (rule 9).
  */
-import { PAGES } from "../../server/pageList.js";
 import type { PagesTree } from "../../server/config.js";
+import { PAGES } from "../../server/pageList.js";
 import type { IdentityProvider } from "../../server/identity.js";
 import type { PageModule } from "../../server/pages.js";
 import type { MemorySessionStore, SessionStore } from "../../server/sessionStore.js";
@@ -77,6 +77,8 @@ export interface World extends Built {
 }
 
 export interface WorldOptions {
+  /** The tree the service serves (`OSPREY_PAGES_TREE`): the default tree when left out (slice IS4a: a page of both trees). */
+  tree?: PagesTree;
   /** How long the sign-in lasts by the app's own clock, in seconds, when a test wants the session's end to be near. */
   sessionSeconds?: number;
   /**
@@ -86,8 +88,6 @@ export interface WorldOptions {
   sessionStoreWrites?: string[];
   /** The page list, when a test wants its own (a throw-away page beside the real ones): the real list when left out. */
   pages?: readonly PageModule[];
-  /** The tree the service serves: the Default tree when left out. */
-  tree?: PagesTree;
   /** Extra template folders, searched after the tree's. */
   viewDirs?: readonly string[];
 }
