@@ -73,6 +73,8 @@ const CASE = WORLD.case_id;
 const pageOf = (id: string): string => `${PATH}?case=${encodeURIComponent(id)}`;
 const THE_PAGE = pageOf(CASE);
 const THE_READ = `GET /v1/investigations/${CASE}/questions`;
+/** One render's reads, in order (slice GA1b): the conversation (the case's gate), then whether to offer the question's form. */
+const THE_READS = [THE_READ, "GET /v1/me/rights", "GET /v1/investigations"];
 
 // ------------------------------------------------------------------------------------------------ the world
 
@@ -527,7 +529,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     expect(sent.map((a) => a.id)).toEqual(["q-old", "q-documents", "q-graph-in", "q-secret", "q-case"]);
     expect(conversationProblems(res.text, sent)).toEqual([]);
     expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "Ask & Chat" });
-    expect(headings(mainOf(res.text)).filter((h) => h.level === 2).map((h) => h.text)).toEqual(sent.map((a) => a["question"]));
+    // Each question a heading of the second level, then the question's form's own (slice GA1b: the senior may ask).
+    expect(headings(mainOf(res.text)).filter((h) => h.level === 2).map((h) => h.text)).toEqual([...sent.map((a) => a["question"]), "Ask a question"]);
     // An answer's own lines are kept as lines.
     expect(entriesOf(res.text)[1]).toMatch(/berth four \[1\]\.\s*<br>\s*It does not say/);
   });
@@ -550,7 +553,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     expect(hiddenProblems(junior.text)).toEqual([]);
     // The page is a function of what was sent and of nothing else: the same bytes as a page sent the senior's answers with that one
     // taken out, so there is no gap, number or sentence where it was.
-    const without = await pageAs("senior", WORLD.sent.senior.filter((a) => a.id !== "q-secret"));
+    // The same reader for both (slice GA1b: whether the form is drawn is the reader's level, not what was sent).
+    const without = await pageAs("junior", WORLD.sent.senior.filter((a) => a.id !== "q-secret"));
     expect(steady(junior.text)).toBe(steady(without.text));
     // And the page never filters: were the route to send the lower reader that answer, it would be drawn. Hiding is the route's.
     const all = await pageAs("junior", WORLD.sent.senior);
@@ -581,7 +585,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
   });
 
   it("AC6: a case with no question the route sends says nobody has asked one, and draws no list", async () => {
-    const res = await pageAs("senior", []);
+    // A Viewer's page, to whom it is read-only (slice GA1b: an Editor's carries the question's form, AC30).
+    const res = await pageAs("junior", []);
     expect(res.status).toBe(200);
     expect(emptyProblems(res.text)).toEqual([]);
     expect(headings(mainOf(res.text))).toEqual([{ level: 1, text: "Ask & Chat" }]);
@@ -706,7 +711,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
   it("AC11: one render reads the conversation exactly once, the case's own and no view's, as the person; no write, nothing unsigned", async () => {
     const w = await signedIn();
     await getAs(w, THE_PAGE).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    expect(callProblems(calls(w.conduit), [THE_READ])).toEqual([]);
+    expect(callProblems(calls(w.conduit), THE_READS)).toEqual([]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
@@ -714,7 +719,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     // A view's conversation is not this page's: nothing of the address but the case goes on.
     w.conduit.calls.splice(0);
     await getAs(w, `${THE_PAGE}&view_id=v-quay&limit=1`);
-    expect(callProblems(calls(w.conduit), [THE_READ])).toEqual([]);
+    expect(callProblems(calls(w.conduit), THE_READS)).toEqual([]);
     w.conduit.calls.splice(0);
     const unsigned = await request(w.app).get(THE_PAGE);
     expect(unsigned.status).toBe(302);
@@ -738,7 +743,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
   });
 
   it("AC13: the page is whole in structure and read-only, and its stops come in order: skip link, sign-out, the case, Home", async () => {
-    const res = await pageAs("senior");
+    // A Viewer's page, to whom it is still read-only: an Editor's form is AC30's (slice GA1b).
+    const res = await pageAs("junior");
     expect(structureProblems(res.text)).toEqual([]);
     expect(stopProblems(res.text)).toEqual([]);
     expect(focusable(res.text).map((s) => s.text).slice(2)).toEqual(["Back to the case", "Back to Home"]);
@@ -780,7 +786,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("ask-chat");
     expect(page?.trees).toEqual(["govuk"]);
-    expect(page?.methods).toEqual(["GET"]);
+    expect(page?.methods).toEqual(["GET", "POST"]);
     expect(read(PAGES_DIR, "tree-govuk", "routes.yaml")).toMatch(/^ {2}- \/cases\/ask$/m);
     const sources = sourcesOfThePage();
     for (const s of sources) {
@@ -842,7 +848,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     });
 
     it("AC18: the structure fails for a control or a link out of the tab order, scripts off for a script or a fold", async () => {
-      const html = await real();
+      // The Viewer's page, which AC13 holds read-only (slice GA1b).
+      const html = (await pageAs("junior")).text;
       expect(structureProblems(planted(html, "</h1>", '</h1><form method="post" action="/cases/ask"><button>Ask</button></form>'))).not.toEqual([]);
       expect(structureProblems(planted(html, "<h2>", "<h4>").replace("</h2>", "</h4>"))).not.toEqual([]);
       expect(stopProblems(planted(html, `<a href="/cases?case=${CASE}"`, `<a tabindex="-1" href="/cases?case=${CASE}"`))).not.toEqual([]);

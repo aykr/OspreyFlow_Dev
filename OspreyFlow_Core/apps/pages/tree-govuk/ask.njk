@@ -1,12 +1,15 @@
-{#- A case's Ask & Chat (slice GA1a; scenario AC), read-only, drawn on the server and complete without a script. The conversation is an
+{#- A case's Ask & Chat (slices GA1a and GA1b; scenario AC), drawn on the server and complete without a script. The conversation is an
     ordered list, oldest first, each question a heading; its answer's words, what they cite, who answered and what was read, then the
-    model's proposals under their own heading, each with its state in words, so that none is drawn as a fact (rule 5). Nothing here is a
-    form, a button or a control, and nothing chooses or counts: the page draws what it is given, in the order given. The words are
-    `server/views/askWords.ts`'s. -#}
+    model's proposals under their own heading, each with its state in words, so that none is drawn as a fact (rule 5). Nothing here
+    chooses or counts: the page draws what it is given, in the order given. After the conversation, for a reader who may ask, the
+    question's form (slice GA1b): a plain form with no address of its own (it posts to the page's), the anti-forgery token, one field and
+    two buttons, *Check what will be read* and *Ask*, each a submit button naming its action; what a check said is above the form. A
+    problem with a post is the error summary under the heading, its link going to the field. The words are `server/views/askWords.ts`'s. -#}
 {% extends "layout.njk" %}
 {% block content %}
-<h1>{{ title }}</h1>
-{% if view.kind == "conversation" %}
+<h1>{{ heading }}</h1>
+{% if offer and offer.kind == "form" and offer.problems.length %}<div role="alert" tabindex="-1" aria-labelledby="problem-title"><h2 id="problem-title">{{ formWords.problem }}</h2><ul>{% for p in offer.problems %}<li>{% if p.href %}<a href="{{ p.href }}">{{ p.text }}</a>{% else %}{{ p.text }}{% endif %}</li>{% endfor %}</ul></div>
+{% endif %}{% if view.kind == "conversation" %}
 <p>{{ words.lede }}</p>
 <ol>
 {% for entry in view.entries %}<li>
@@ -30,10 +33,42 @@
 {% endfor %}</ol>
 {% elif view.kind == "none" %}
 <p>{{ words.noQuestions }}</p>
+{% elif view.kind == "cannot" %}
+<p>{{ formWords.cannotLede }}</p>
+<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
+{% elif view.kind == "not-asked" %}
+<p role="alert">{{ formWords.notAsked }}</p>
+<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
+{% elif view.kind == "check-failed" %}
+<p role="alert">{{ formWords.checkFailed }}</p>
+<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
+{% elif view.kind == "deadline" %}
+<p role="alert">{{ formWords.deadline }}</p>
+<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "ended" %}
 <p role="alert">{{ ended }}</p>
 {% else %}
 <p role="alert">{{ words.unreadable }}</p>
+{% endif %}{% if offer and offer.kind == "form" %}
+<h2 id="ask">{{ formWords.heading }}</h2>
+{% if offer.will %}<h3>{{ formWords.willReadHeading }}</h3>
+{% for line in offer.will %}<p>{{ line }}</p>
+{% endfor %}{% endif %}<form method="post" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<p>{{ formWords.about }}</p>
+<div>
+<label class="label" for="question">{{ formWords.label }}</label>
+<p id="question-hint">{{ formWords.hint }}</p>
+{% if offer.beside %}<p id="question-error"><span class="visually-hidden">{{ formWords.errorPrefix }}</span> {{ offer.beside }}</p>
+{% endif %}<textarea class="input" id="question" name="question" rows="5" aria-describedby="question-hint{% if offer.beside %} question-error{% endif %}"{% if offer.beside %} aria-invalid="true"{% endif %}>
+{{ offer.typed }}</textarea>
+</div>
+<p>{{ formWords.wait }}</p>
+<button type="submit" class="btn" name="action" value="check">{{ formWords.check }}</button>
+<button type="submit" class="btn btn--primary" name="action" value="ask">{{ formWords.ask }}</button>
+</form>
+{% elif offer and offer.kind == "unread" %}
+<p>{{ formWords.offerUnread }}</p>
 {% endif %}
 <p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>

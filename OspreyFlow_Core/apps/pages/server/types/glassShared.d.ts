@@ -156,3 +156,9 @@ export function buildReportArtefact(input: ReportArtefactInput): string;
  */
 export type EventsElsewhereParts = { lead: string; cases: { investigation_id: string; name: string; after: string }[] };
 export function eventsElsewhereParts(found: { has_events: boolean; held_by?: { investigation_id: string; name?: string | null }[] } | null): EventsElsewhereParts | null;
+
+/** The Ask page's question (slice GA1b; `server/views/askWords.ts`): the Glass's own bound on a call that waits for a model, and its
+ * words when no answer came in it (`packages/glass-shared/src/models/modelDeadline.ts`). `test/govuk/ask-post.test.ts` holds each to
+ * the package's own type. */
+export const MODEL_DEADLINE_MS: number;
+export const MODEL_DEADLINE_WORDS: string;

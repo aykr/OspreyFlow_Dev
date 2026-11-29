@@ -45,6 +45,15 @@
    "clearance": "SECRET",
    "roles": [],
    "level": "author"
+  },
+  "engineer": {
+   "id": "acct-engineer",
+   "unit": "harbour-unit",
+   "clearance": "SECRET",
+   "roles": [
+    "data_engineer"
+   ],
+   "level": "editor"
   }
  },
  "names": {
@@ -1042,6 +1051,338 @@
      "error": "right_required",
      "right": "investigate"
     }
+   }
+  }
+ },
+ "asking": {
+  "about": "Asking (slice GA1b). `refusals` are what the real asking routes (POST .../questions and .../questions/will-read) answer each refused post, in their order: the right, the case's gate and level, the body; `<as sent>` stands for the question as posted. `answer` is the fixture's answer to a question asked (a QuestionAnswer over the whole case, its proposal pending), `will_read` its will-read, and `bound` the Conduit's own words for the engine's bound. tests/glass_trees/test_govuk_ask_scenario.py holds each to the real routes and models.",
+  "refusals": {
+   "ask": {
+    "no_right": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "ask_model"
+      }
+     }
+    },
+    "no_right_no_case": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "ask_model"
+      }
+     }
+    },
+    "engineer": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "ask_model"
+      }
+     }
+    },
+    "unshared": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "elsewhere": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "no_case": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "viewer": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "viewer_bad_body": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "too_short": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "string_too_short",
+        "loc": [
+         "body",
+         "question"
+        ],
+        "msg": "String should have at least 1 character",
+        "input": "<as sent>",
+        "ctx": {
+         "min_length": 1
+        }
+       }
+      ]
+     }
+    },
+    "too_long": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "string_too_long",
+        "loc": [
+         "body",
+         "question"
+        ],
+        "msg": "String should have at most 2000 characters",
+        "input": "<as sent>",
+        "ctx": {
+         "max_length": 2000
+        }
+       }
+      ]
+     }
+    },
+    "bad_read_from": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "literal_error",
+        "loc": [
+         "body",
+         "read_from"
+        ],
+        "msg": "Input should be 'selection', 'graph' or 'case'",
+        "input": "board",
+        "ctx": {
+         "expected": "'selection', 'graph' or 'case'"
+        }
+       }
+      ]
+     }
+    }
+   },
+   "will_read": {
+    "no_right": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "ask_model"
+      }
+     }
+    },
+    "no_right_no_case": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "ask_model"
+      }
+     }
+    },
+    "engineer": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "ask_model"
+      }
+     }
+    },
+    "unshared": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "elsewhere": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "no_case": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "viewer": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "viewer_bad_body": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "too_long": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "string_too_long",
+        "loc": [
+         "body",
+         "question"
+        ],
+        "msg": "String should have at most 2000 characters",
+        "input": "<as sent>",
+        "ctx": {
+         "max_length": 2000
+        }
+       }
+      ]
+     }
+    },
+    "bad_read_from": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "literal_error",
+        "loc": [
+         "body",
+         "read_from"
+        ],
+        "msg": "Input should be 'selection', 'graph' or 'case'",
+        "input": "board",
+        "ctx": {
+         "expected": "'selection', 'graph' or 'case'"
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  "answer": {
+   "id": "q-asked",
+   "author": "acct-senior",
+   "author_name": "Sam Seniorname",
+   "question": "<as sent>",
+   "answer": "The lease ledger names Harbour Holdings as the tenant of unit seven from March [S-1].",
+   "citations": [
+    {
+     "document_id": "doc-lease",
+     "title": "Lease ledger, March"
+    }
+   ],
+   "candidates": [
+    {
+     "id": "cand-asked",
+     "document_id": "doc-lease",
+     "entity_type": "Organisation",
+     "properties": {
+      "name": "Harbour Holdings"
+     },
+     "confidence": 0.67,
+     "model": "qwen2.5-case-test",
+     "locator": "char span 40-56",
+     "excerpt_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "handling": {
+      "classification": "OFFICIAL",
+      "handling_code": "P",
+      "action_code": null,
+      "sanitisation_code": null,
+      "originator": "harbour-unit",
+      "owning_unit": "harbour-unit",
+      "review_date": null,
+      "legal_basis": null
+     },
+     "status": "pending",
+     "owning_unit": "harbour-unit",
+     "created_by": "acct-senior",
+     "created_at": "2026-11-29T09:00:00Z",
+     "reviewed_by": null,
+     "reviewed_at": null,
+     "node_id": null,
+     "dataset_id": null,
+     "view_id": null
+    }
+   ],
+   "unplaced": 0,
+   "created_at": "2026-11-29T09:00:00Z",
+   "graph_citations": [],
+   "engine": "local",
+   "model": "qwen2.5-case-test",
+   "read": {
+    "read_from": "case",
+    "documents": 1,
+    "documents_without_text": 0,
+    "items": 1,
+    "links": 0,
+    "events": 0,
+    "selected": 0,
+    "first_selected": null,
+    "found": 2,
+    "passages": 0,
+    "limited_reason": null,
+    "counts_exact": true,
+    "more": false
+   },
+   "search_citations": [
+    {
+     "number": 1,
+     "label": "[S-1]",
+     "name": "Harbour Holdings",
+     "type": "Organisation",
+     "why": "Named 'unit seven'",
+     "node_ids": [
+      "n-holdings"
+     ]
+    }
+   ]
+  },
+  "will_read": {
+   "read": {
+    "read_from": "case",
+    "documents": 1,
+    "documents_without_text": 0,
+    "items": 1,
+    "links": 0,
+    "events": 0,
+    "selected": 0,
+    "first_selected": null,
+    "found": 2,
+    "passages": 0,
+    "limited_reason": null,
+    "counts_exact": true,
+    "more": false
+   },
+   "engine": "local",
+   "engine_label": "This deployment's own model",
+   "model": "qwen2.5-case-test",
+   "unusable": [
+    {
+     "name": "anthropic",
+     "label": "Anthropic",
+     "reason": "This case holds material that may not leave this deployment."
+    }
+   ],
+   "refused": null
+  },
+  "bound": {
+   "status": 504,
+   "body": {
+    "error": "model_engine_refused",
+    "kind": "timed_out",
+    "detail": "This deployment's own model did not answer within the time this deployment allows (900 seconds), so the request was stopped. Try again, or with less text. Nothing was recorded."
    }
   }
  }

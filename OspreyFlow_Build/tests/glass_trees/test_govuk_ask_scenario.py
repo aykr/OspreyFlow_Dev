@@ -56,6 +56,7 @@ which finds nothing in them.
 from __future__ import annotations
 
 import ast
+import asyncio
 import copy
 import json
 import re
@@ -74,6 +75,7 @@ from services.api.investigations import (
     InvestigationNotFoundError,
 )
 from services.api.questions import (
+    AskRequest,
     Citation,
     GraphCitation,
     InMemoryQuestionStore,
@@ -81,6 +83,7 @@ from services.api.questions import (
     QuestionEntry,
     QuestionsService,
     SearchCitation,
+    WillReadRequest,
 )
 from services.api.review import CandidateStatus, ExtractionCandidateRecord
 from services.api.working_set.service import WorkingSetService
@@ -97,7 +100,7 @@ from schemas.domain import (
     SourceRef,
     Subgraph,
 )
-from schemas.questions import ReadSummary
+from schemas.questions import ReadSummary, UnusableEngine, WillRead
 from tests.services.api.test_email_extraction import InMemoryCandidates
 from tests.services.api.working_set.fakes import FakeGraphPort, FakeWorkingSetStore
 
@@ -126,8 +129,12 @@ SECTION = "## Scenario AC "
 ID = re.compile(r"^AC\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AC\d+): """)
 PAGE_TEST_NAME = "ask.test.ts"
+#: GA1b's page test: the asking rows (AC19 on) name it, and GA1a's name `ask.test.ts`.
+POST_TEST_NAME = "ask-post.test.ts"
+POST_TEST = PAGES / "test" / "govuk" / POST_TEST_NAME
+FIRST_ASKING_ROW = 19
 PATH = "/cases/ask"
-EXPECTED_IDS = [f"AC{n}" for n in range(1, 19)]
+EXPECTED_IDS = [f"AC{n}" for n in range(1, 34)]
 ROW = "ask-chat"
 ROW_NAME = "Ask & Chat"
 ROW_WHERE = "apps/workspace/src/questions/ (also uses apps/workspace/src/models/engines.tsx, counted under Admin)"
@@ -141,6 +148,13 @@ MODELS = {
     "SearchCitation": SearchCitation,
     "ReadSummary": ReadSummary,
 }
+
+#: GA1b: each request model a post is a body of, and each model of the will-read's answer, read as pydantic has them.
+SENT_MODELS = {"AskRequest": AskRequest, "WillReadRequest": WillReadRequest}
+WILL_MODELS = {"WillRead": WillRead, "UnusableEngine": UnusableEngine}
+#: What a post sends, and what it leaves out: the selection, the timeline window, a choice of engine and a view.
+SENT_FIELDS = ["question", "read_from"]
+LEFT_OUT_OF_A_POST = ["engine", "selected_link_ids", "selected_node_ids", "view_id", "window"]
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
@@ -162,6 +176,22 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the three kinds of answer": ("AC16",),
     "the trees, the lists and the words": ("AC17",),
     "each check red against the real page with one thing changed": ("AC18",),
+    # GA1b: asking a question.
+    "an ask over the whole case, then a 303 to the answer": ("AC19",),
+    "check what will be read, no model call": ("AC20",),
+    "a question too long or empty, nothing sent": ("AC21",),
+    "a Viewer: no form, a hand post refused": ("AC22",),
+    "an Editor without ask_model: the same": ("AC23",),
+    "a model's refusal in the Conduit's words": ("AC24",),
+    "no answer in 16 minutes": ("AC25",),
+    "the answer's proposals pending, never facts": ("AC26",),
+    "anti-forgery": ("AC27",),
+    "no answer or a 401 from the Conduit": ("AC28",),
+    "one post per question": ("AC29",),
+    "keyboard and scripts off with the form": ("AC30",),
+    "the fixture refuses as the routes do": ("AC31",),
+    "every other call on the upstream setting": ("AC32",),
+    "the asker not shown": ("AC33",),
 }
 
 
@@ -452,10 +482,13 @@ def inputs() -> dict[str, Any]:
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read_if_there(PAGE_TEST),
+        "post_test": read_if_there(POST_TEST),
         "page_module": read_if_there(PAGE_MODULE),
         "page_list": read_if_there(PAGE_LIST),
         "words": read_if_there(WORDS),
         "models": {name: list(model.model_fields) for name, model in MODELS.items()},
+        "sent_models": {name: list(model.model_fields) for name, model in SENT_MODELS.items()},
+        "will_models": {name: list(model.model_fields) for name, model in WILL_MODELS.items()},
         "excluded": sorted(
             f"{name}.{field}"
             for name, model in MODELS.items()
@@ -502,15 +535,16 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the Ask & Chat page is the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        if PAGE_TEST_NAME not in page_test:
-            found.append(f"{row_id} names no page test")
+        named = POST_TEST_NAME if int(row_id[2:] or 0) >= FIRST_ASKING_ROW else PAGE_TEST_NAME
+        if not re.search(rf"`{re.escape(named)}`", page_test):
+            found.append(f"{row_id} names no page test (it should name {named})")
     if list(rows) != EXPECTED_IDS:
         found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")
     for behaviour, ids in BRIEF.items():
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    named_in_tests = set(TITLE.findall(data["page_test"]))
+    named_in_tests = set(TITLE.findall(data["page_test"])) | set(TITLE.findall(data["post_test"]))
     for row_id in sorted(set(rows) - named_in_tests):
         found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
     for row_id in sorted(named_in_tests - set(rows)):
@@ -538,6 +572,15 @@ PROSE = (
     ("the filtering rule", "filters nothing after the answer comes"),
     ("the address", "`/cases/ask?case=<id>`"),
     ("the asker", "who asked is left out for 0.7.0"),
+    # GA1b: asking a question.
+    ("what asking is", "**What asking is.**"),
+    ("the whole case only", "**The whole case only:**"),
+    ("who may ask", "**Who may ask.**"),
+    ("waiting for the model", "**Waiting for the model.**"),
+    ("when it does not work", "**What is said when it does not work.**"),
+    ("what a post sends", "**Sent and read, by field name.**"),
+    ("the proxies' timeouts recorded", "none cuts a request under 16 minutes"),
+    ("press Ask once", "Keep this page open, and press Ask once."),
 )
 
 
@@ -599,7 +642,7 @@ def module_problems(data: dict[str, Any]) -> list[str]:
         ("its id", f'id: "{ROW}"'),
         ("its path", f'path: "{PATH}"'),
         ("the GOV.UK tree alone", 'trees: ["govuk"]'),
-        ("GET alone", 'methods: ["GET"]'),
+        ("GET and POST alone (POST is the question's form, slice GA1b)", 'methods: ["GET", "POST"]'),
     ):
         if needle not in text:
             found.append(f"the page module does not name {label}: {needle!r}")
@@ -635,6 +678,53 @@ def census_problems(data: dict[str, Any]) -> list[str]:
     # A field never on the wire would make the page's strict reader ask for what is never sent.
     if data["excluded"]:
         found.append(f"fields never on the wire, which the page's reader does not allow for: {data['excluded']}")
+    return found
+
+
+SENT_LINE = re.compile(r"^\s*(\w+): \{ sent: \[([^\]]*)\], left: \[([^\]]*)\] \},?$", re.MULTILINE)
+
+
+def _block(words: str, name: str) -> str:
+    found = re.search(rf"export const {name} = \{{(.*?)\n\}} as const;", words, flags=re.DOTALL)
+    return found.group(1) if found else ""
+
+
+def _sentence_of(section: str, head: str) -> str:
+    return next((p for p in section.split("\n\n") if p.startswith(head)), "")
+
+
+def sent_census_problems(data: dict[str, Any]) -> list[str]:
+    """GA1b: what a post sends of `AskRequest` and `WillReadRequest` (`SENT` in askWords.ts) is exactly `question` and
+    `read_from`, the rest named as left out; what the will-read draws of `WillRead` and `UnusableEngine` (`WILL_CENSUS`) is
+    every field drawn or left out; and the scenario's "Sent and read" sentence names each left-out field."""
+    found: list[str] = []
+    sentence = _sentence_of(section_of(data["spec_08"]), "**Sent and read, by field name.**")
+    sent = {m.group(1): (names(m.group(2)), names(m.group(3))) for m in SENT_LINE.finditer(_block(data["words"], "SENT"))}
+    for model, fields in data["sent_models"].items():
+        if model not in sent:
+            found.append(f"the page's SENT has no line for {model}")
+            continue
+        posted, left = sent[model]
+        if sorted(posted) != SENT_FIELDS:
+            found.append(f"the page sends {posted} of {model}, not {SENT_FIELDS}")
+        if sorted(left) != LEFT_OUT_OF_A_POST:
+            found.append(f"the page leaves out {left} of {model}, not the selection, window, engine and view")
+        if sorted(posted + left) != sorted(fields):
+            found.append(f"{model}'s fields are {sorted(fields)}, the page names {sorted(posted + left)}")
+        if f"`{model}`" not in sentence or any(f"`{field}`" not in sentence for field in left):
+            found.append(f"the scenario's sent sentence does not name {model} and what it leaves out of it")
+    will = {m.group(1): (names(m.group(2)), names(m.group(3))) for m in CENSUS_LINE.finditer(_block(data["words"], "WILL_CENSUS"))}
+    for model, fields in data["will_models"].items():
+        if model not in will:
+            found.append(f"the page's WILL_CENSUS has no line for {model}")
+            continue
+        drawn, left = will[model]
+        for field in sorted(set(fields) - set(drawn) - set(left)):
+            found.append(f"{model}.{field} is neither drawn by the page nor named as left out")
+        for field in sorted((set(drawn) | set(left)) - set(fields)):
+            found.append(f"the census names {model}.{field}, which the model does not have")
+        if f"`{model}`" not in sentence or any(f"`{field}`" not in sentence for field in left):
+            found.append(f"the scenario's sent sentence does not name {model} and what it leaves out of it")
     return found
 
 
@@ -752,6 +842,14 @@ WORKSPACE_WORDS: tuple[tuple[str, str, str], ...] = (
     ("panel", 'counted(read.items, "other record", "other records")', 'counted(read.items, "other record", "other records")'),
     ("panel", '`${counted(read.found, "match", "matches")} found in the case: ${listed(parts.length ? parts : ["nothing to read"])}', '`${counted(read.found, "match", "matches")} found in the case: ${listed(parts.length ? parts : ["nothing to read"])}'),
     ("panel", '`; ${counted(read.documents_without_text, "document has", "documents have")} no text to read`', '`; ${counted(read.documents_without_text, "document has", "documents have")} no text to read`'),
+    # GA1b: the question's form and what a check says, in the workspace's words.
+    ("panel", '"About: the whole case, searched with your question\'s words"', 'about: "About: the whole case, searched with your question\'s words",'),
+    ("panel", "Your question", 'label: "Your question",'),
+    ("panel", ">Will read: {readWords(will.read)}</p>", "`Will read: ${what}`"),
+    ("panel", '"No document will be read whole: the answer will come from what the search found."', 'noDocumentWhole: "No document will be read whole: the answer will come from what the search found.",'),
+    ("panel", "Will be answered by {will.engine_label}", "`Will be answered by ${label}${model ? ` (${model})` : \"\"}`"),
+    ("panel", '{will.refused ?? "No engine may answer this question."}', 'noEngine: "No engine may answer this question.",'),
+    ("panel", "{`${engine.label}: ${engine.reason}`}", "`${label}: ${reason}`"),
 )
 
 
@@ -774,6 +872,7 @@ CHECKS = (
     module_problems,
     census_problems,
     values_problems,
+    sent_census_problems,
     nullable_problems,
     workspace_words_problems,
     rights_problems,
@@ -820,6 +919,10 @@ def test_the_page_module_is_the_ask_rows_at_its_path() -> None:
 
 def test_the_field_census_is_the_models_fields() -> None:
     assert census_problems(inputs()) == []
+
+
+def test_a_post_sends_the_question_and_the_whole_case_alone() -> None:
+    assert sent_census_problems(inputs()) == []
 
 
 def test_the_page_allows_exactly_the_models_values() -> None:
@@ -927,6 +1030,225 @@ async def test_the_route_check_fails_for_each_planted_fault() -> None:
     assert "q-secret" in asked(sent["junior"])
 
 
+# ---------------------------------------------------------------------------------------------------- asking (slice GA1b)
+
+#: The two routes the page posts to, by the fixture's name for them.
+ASK_ROUTES = {"ask": "questions", "will_read": "questions/will-read"}
+
+#: Each refusal the fixture models for a post, before anything is asked of a model, in the routes' order (the right, the
+#: case's gate and level, the body): the reader who meets it, the case (None: the world's) and the body posted.
+ASK_REFUSED: dict[str, tuple[str, str | None, dict[str, Any]]] = {
+    "no_right": ("no-right", None, {"question": "Which orders were late?", "read_from": "case"}),
+    "no_right_no_case": ("no-right", "c-no-such-case", {"question": "Which orders were late?", "read_from": "case"}),
+    "engineer": ("engineer", None, {"question": "Which orders were late?", "read_from": "case"}),
+    "unshared": ("unshared", None, {"question": "Which orders were late?", "read_from": "case"}),
+    "elsewhere": ("elsewhere", None, {"question": "Which orders were late?", "read_from": "case"}),
+    "no_case": ("senior", "c-no-such-case", {"question": "Which orders were late?", "read_from": "case"}),
+    "viewer": ("junior", None, {"question": "Which orders were late?", "read_from": "case"}),
+    # The level before the body: a Viewer's bad body is the level's refusal, not the body's.
+    "viewer_bad_body": ("junior", None, {"question": "", "read_from": "case"}),
+    "too_short": ("senior", None, {"question": "", "read_from": "case"}),
+    "too_long": ("senior", None, {"question": "x" * 2001, "read_from": "case"}),
+    "bad_read_from": ("senior", None, {"question": "Which orders were late?", "read_from": "board"}),
+}
+
+#: A refusal's body holds the question as posted where the route echoes it; the world file holds this mark in its place.
+AS_SENT = "<as sent>"
+
+
+class _NoModel:
+    """Stands in for every store a post's route depends on past its gates: reached, it fails the test (nothing here asks a
+    model, reads a view or searches)."""
+
+    def __getattr__(self, name: str) -> Any:
+        raise AssertionError(f"a refused post reached {name}: the route's order is not the fixture's")
+
+
+def post_answer(
+    data: dict[str, Any], key: str, route: str, body: dict[str, Any], case: str | None = None
+) -> tuple[int, Any]:
+    """What the real app answers the reader `key` posting `body` to one of the case's two asking routes: the route's right, its
+    case gate and level, and its body's validation, in the real order. A post that would pass reaches `_NoModel`."""
+    who = data["readers"][key]
+    principal = Principal(
+        id=who["id"], clearance=who["clearance"], org_unit=who["unit"], roles=who["roles"]
+    )
+    overrides: dict[Callable[..., Any], Callable[[], Any]] = {
+        conduit.get_principal: lambda: principal,
+        conduit.get_investigations: lambda: _Investigations(data, who["level"], data["unit"]),
+        conduit.get_audit: lambda: _Audit(),
+        conduit.get_questions: lambda: _NoModel(),
+        conduit.get_principal_names: lambda: _Names(data["names"]),
+        conduit.get_case_views: lambda: _NoModel(),
+        conduit.get_working_set: lambda: _NoModel(),
+        conduit.get_search_index: lambda: None,
+        conduit.get_search_working_set: lambda: None,
+    }
+    before = dict(conduit.app.dependency_overrides)
+    conduit.app.dependency_overrides.update(overrides)
+    try:
+        response = TestClient(conduit.app, raise_server_exceptions=False).post(
+            f"/v1/investigations/{case or data['case_id']}/{route}", json=body
+        )
+    finally:
+        conduit.app.dependency_overrides.clear()
+        conduit.app.dependency_overrides.update(before)
+    # A 500 (a post that reached `_NoModel`, or anything else unforeseen) is text: said as text, never a fixture's body.
+    try:
+        return response.status_code, response.json()
+    except ValueError:
+        return response.status_code, response.text
+
+
+def _as_sent(value: Any, question: Any) -> Any:
+    """A refusal's body with the posted question put back where the world file holds `AS_SENT`."""
+    if isinstance(value, dict):
+        return {k: _as_sent(v, question) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_as_sent(v, question) for v in value]
+    return question if value == AS_SENT else value
+
+
+def real_ask_refusals(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """`{route: {refusal: {status, body}}}`: what the real routes answer each refused post."""
+    out: dict[str, dict[str, Any]] = {}
+    for name, route in ASK_ROUTES.items():
+        out[name] = {}
+        for refusal, (key, case, body) in ASK_REFUSED.items():
+            status, answer = post_answer(data, key, route, body, case)
+            out[name][refusal] = {"status": status, "body": answer}
+    return out
+
+
+#: The rights of the world's roles that the page and the routes ask about: the fixture's `ROLE_RIGHTS`, held to `rights_for`.
+ASKED_RIGHTS = {"ask_model", "investigate"}
+
+
+def ask_fixture_problems(data: dict[str, Any], fixture: str) -> list[str]:
+    """Where what the fixture Conduit answers a post (the world's `asking`, and its `ROLE_RIGHTS`) differs from the real
+    routes, or is not a body of the routes' models."""
+    from services.api.app import _model_engine_refused_handler
+    from adapters.model_litellm.errors import ModelEngineRefused
+    from schemas.questions import WillRead
+    from schemas.rights import rights_for
+
+    found: list[str] = []
+    asking = data.get("asking", {})
+    real = real_ask_refusals(data)
+    for route, refusals in real.items():
+        for refusal, said in refusals.items():
+            if route == "will_read" and refusal == "too_short":
+                continue  # will read takes an empty question (the next test shows it): no refusal to model
+            held = asking.get("refusals", {}).get(route, {}).get(refusal)
+            question = ASK_REFUSED[refusal][2]["question"]
+            if held is None or _as_sent(held, question) != said:
+                found.append(f"the fixture's refusal {refusal} of {route} is not the route's: {said}")
+    # The answer the fixture gives a question asked: a body of the route's model, read over the whole case, every proposal
+    # pending (rule 5: nothing a model proposes is accepted on the asker's behalf).
+    answer = asking.get("answer", {})
+    try:
+        model = QuestionAnswer.model_validate(answer)
+    except ValueError as error:
+        found.append(f"the fixture's answer to a question is not a QuestionAnswer: {error}")
+    else:
+        if set(answer) != set(QuestionAnswer.model_fields):
+            found.append("the fixture's answer to a question does not send every field")
+        if model.read is None or model.read.read_from != "case":
+            found.append("the fixture's answer to a question did not read the whole case")
+        if any(c.status != CandidateStatus.PENDING for c in model.candidates):
+            found.append("the fixture's answer to a question holds a proposal that is not pending")
+    will = asking.get("will_read", {})
+    try:
+        read = WillRead.model_validate(will)
+    except ValueError as error:
+        found.append(f"the fixture's will-read is not a WillRead: {error}")
+    else:
+        if set(will) != set(WillRead.model_fields) or read.read.read_from != "case":
+            found.append("the fixture's will-read does not send every field, or not of the whole case")
+    # The engine's bound, in the Conduit's own words, as its handler writes them.
+    bound = asking.get("bound", {})
+    made = asyncio.run(
+        _model_engine_refused_handler(
+            None,  # type: ignore[arg-type]
+            ModelEngineRefused("timed_out", engine_label="This deployment's own model", timeout_seconds=900),
+        )
+    )
+    if bound != {"status": made.status_code, "body": json.loads(made.body)}:
+        found.append(f"the fixture's bound is not the Conduit's: {made.status_code} {made.body!r}")
+    # The roles' rights the fixture reads, as the real table gives them.
+    block = re.search(r"export const ROLE_RIGHTS[^=]*= \{(.*?)\};", fixture, flags=re.DOTALL)
+    held_rights = {m.group(1): sorted(names(m.group(2))) for m in re.finditer(r"(\w+): \[([^\]]*)\]", block.group(1) if block else "")}
+    for role in sorted({r for reader in data["readers"].values() for r in reader["roles"]}):
+        wanted = sorted(ASKED_RIGHTS & {r.value for r in rights_for([role])})
+        if held_rights.get(role) != wanted:
+            found.append(f"the fixture gives {role} {held_rights.get(role)} of the asked rights, the real table {wanted}")
+    return found
+
+
+ASK_FIXTURE = PAGES / "test" / "govuk" / "askConduit.ts"
+
+
+def test_the_fixtures_posts_are_the_real_routes() -> None:
+    """Case 13: the fixture refuses as the two routes do, in their order (the right, the level, the body), answers a question
+    with a body of the route's model whose proposals are all pending, and says the engine's bound in the Conduit's words."""
+    assert ask_fixture_problems(world(), read(ASK_FIXTURE)) == []
+
+
+def test_the_routes_refuse_in_the_fixtures_order() -> None:
+    """The order itself, read from the real routes: the right before the case (no such case is told apart from nothing without
+    the right), the level before the body (a Viewer's empty question is the level's refusal)."""
+    real = real_ask_refusals(world())
+    for route in ASK_ROUTES:
+        said = real[route]
+        assert said["no_right"] == said["no_right_no_case"], route
+        assert said["no_right"]["status"] == 403 and said["engineer"] == said["no_right"], route
+        assert said["unshared"] == said["elsewhere"] == said["no_case"], route
+        assert said["no_case"]["status"] == 404, route
+        assert said["viewer"]["status"] == 403 and said["viewer_bad_body"] == said["viewer"], route
+        assert {said[k]["status"] for k in ("too_long", "bad_read_from")} == {422}, route
+    assert real["ask"]["too_short"]["status"] == 422
+    # Will read takes an empty question: only asking needs one.
+    assert real["will_read"]["too_short"]["status"] != 422
+
+
+def test_the_ask_fixture_check_fails_for_each_planted_fault() -> None:
+    """Rule 15: the world's `asking` and the fixture's rights changed one way at a time, as a hand edit would change them."""
+    real = world()
+    fixture = read(ASK_FIXTURE)
+    assert ask_fixture_problems(real, fixture) == []
+
+    def viewer_answered(data: dict[str, Any]) -> None:
+        data["asking"]["refusals"]["ask"]["viewer"] = {"status": 200, "body": data["asking"]["answer"]}
+
+    def body_before_level(data: dict[str, Any]) -> None:
+        data["asking"]["refusals"]["ask"]["viewer_bad_body"] = data["asking"]["refusals"]["ask"]["too_short"]
+
+    def accepted_proposal(data: dict[str, Any]) -> None:
+        data["asking"]["answer"]["candidates"][0]["status"] = "accepted"
+
+    def generic_bound(data: dict[str, Any]) -> None:
+        data["asking"]["bound"] = {"status": 500, "body": {"detail": "Internal Server Error"}}
+
+    def answer_from_the_graph(data: dict[str, Any]) -> None:
+        data["asking"]["answer"]["read"]["read_from"] = "graph"
+
+    for plant, expected in (
+        (viewer_answered, "refusal viewer of ask"),
+        (body_before_level, "refusal viewer_bad_body of ask"),
+        (accepted_proposal, "not pending"),
+        (generic_bound, "bound is not the Conduit's"),
+        (answer_from_the_graph, "did not read the whole case"),
+    ):
+        data = copy.deepcopy(real)
+        plant(data)
+        found = ask_fixture_problems(data, fixture)
+        assert any(expected in message for message in found), (plant.__name__, found)
+    engineer_asks = fixture.replace('data_engineer: ["investigate"]', 'data_engineer: ["ask_model", "investigate"]')
+    assert engineer_asks != fixture, "the plant's anchor is not in the fixture"
+    found = ask_fixture_problems(real, engineer_asks)
+    assert any("the fixture gives data_engineer" in message for message in found), found
+
+
 # ---------------------------------------------------------------------------------------------------- planted faults (rule 15)
 
 
@@ -964,6 +1286,21 @@ def _tree_of_row(row_id: str, tree: str) -> Callable[[dict[str, Any]], None]:
         index = next(i for i, line in enumerate(lines) if line.startswith(f"| {row_id} |"))
         assert lines[index].endswith("| GOV.UK |")
         lines[index] = lines[index][: -len("| GOV.UK |")] + f"| {tree} |"
+        data["spec_08"] = "\n".join(lines)
+
+    return plant
+
+
+def _page_test_of_row(row_id: str, named: str) -> Callable[[dict[str, Any]], None]:
+    """A row's page-test cell changed to `named` (the fourth of its five cells)."""
+
+    def plant(data: dict[str, Any]) -> None:
+        lines = data["spec_08"].splitlines()
+        index = next(i for i, line in enumerate(lines) if line.startswith(f"| {row_id} |"))
+        cells = lines[index].split(" | ")
+        assert len(cells) == 5, cells
+        cells[3] = named
+        lines[index] = " | ".join(cells)
         data["spec_08"] = "\n".join(lines)
 
     return plant
@@ -1030,10 +1367,10 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
         "its path",
     )
     yield (
-        "the page answering POST",
-        _replace("page_module", 'methods: ["GET"]', 'methods: ["GET", "POST"]'),
+        "the page answering PUT",
+        _replace("page_module", 'methods: ["GET", "POST"]', 'methods: ["GET", "POST", "PUT"]'),
         module_problems,
-        "GET alone",
+        "GET and POST alone",
     )
     yield (
         "the page for both trees",
@@ -1137,6 +1474,37 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
         "ask_question_route asks the case at InvestigationViewerDep",
     )
 
+    yield (
+        "a post that sends the engine",
+        _replace("words", 'AskRequest: { sent: ["question", "read_from"], left: ["selected_node_ids", "selected_link_ids", "window", "engine", "view_id"] }', 'AskRequest: { sent: ["question", "read_from", "engine"], left: ["selected_node_ids", "selected_link_ids", "window", "view_id"] }'),
+        sent_census_problems,
+        "the page sends",
+    )
+    yield (
+        "a field added to the will-read",
+        lambda d: d["will_models"]["WillRead"].append("cost"),
+        sent_census_problems,
+        "WillRead.cost is neither",
+    )
+    yield (
+        "the left-out view dropped from the sent sentence",
+        _in_section("`view_id` (the selection", "the view (the selection"),
+        sent_census_problems,
+        "sent sentence does not name",
+    )
+    yield (
+        "the proxies' timeouts not said",
+        _in_section("none cuts a request under 16 minutes", "they were read"),
+        prose_problems,
+        "timeouts recorded",
+    )
+    yield (
+        "an asking row naming the read-only page's test",
+        _page_test_of_row("AC24", "`ask.test.ts`"),
+        scenario_problems,
+        "AC24 names no page test",
+    )
+
 
 PLANT_NAMES = [
     "a scenario row removed",
@@ -1152,7 +1520,7 @@ PLANT_NAMES = [
     "the ask path left out of the list",
     "the ask path listed twice",
     "the page at the draft's other address",
-    "the page answering POST",
+    "the page answering PUT",
     "the page for both trees",
     "the page left out of the table of pages",
     "a field added to an answer",
@@ -1170,6 +1538,11 @@ PLANT_NAMES = [
     "the comment as it was",
     "the conversation's route asking Editor",
     "asking at Viewer",
+    "a post that sends the engine",
+    "a field added to the will-read",
+    "the left-out view dropped from the sent sentence",
+    "the proxies' timeouts not said",
+    "an asking row naming the read-only page's test",
 ]
 
 
