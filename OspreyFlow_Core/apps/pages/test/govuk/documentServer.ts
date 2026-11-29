@@ -58,7 +58,20 @@ export const KEYBOARD_DOCUMENTS: Doc[] = [
   doc({ id: "k-photo", title: "Gate photograph", media_kind: "image", has_file: true, file: { bytes: PNG, type: "image/png" } }),
   doc({ id: "k-film", title: "Quay camera", media_kind: "video", has_file: true, file: { bytes: Buffer.from("synthetic film"), type: "video/webm" } }),
   // Words twice in its text, for the marking's choice of place (slice GG3f1).
-  doc({ id: "k-twice", title: "Two sightings", text: "Ada Quill came at dusk. Ada Quill left at dawn." }),
+  doc({
+    id: "k-twice",
+    title: "Two sightings",
+    text: "Ada Quill came at dusk. Ada Quill left at dawn.",
+    // What each engine finds in it (slice GG3f2).
+    scan: {
+      recogniser: [
+        { id: "kf-ada", entity_type: "Person", name: "Ada Quill", status: "pending" },
+        { id: "kf-dusk", entity_type: "Location", name: "The east berth", status: "pending" },
+        { id: "kf-gate", entity_type: "Location", name: "The north gate", status: "pending" },
+      ],
+      model: [{ id: "kf-ferry", entity_type: "Location", name: "The night ferry", status: "pending" }],
+    },
+  }),
   doc({ id: "k-kept", title: "Kept text", text: "A kept note.", media_kind: "text", has_file: true, file: { bytes: Buffer.from("A kept note, from the file."), type: "text/plain" } }),
 ];
 
@@ -82,7 +95,8 @@ export async function withDocuments(assets: Assets, run: (base: string) => Promi
   });
   // One front: a document's path, the upload and the scheme to the reader's fixture, every other path to the cases fixture.
   const front: Server = createServer((req, res) => {
-    const ours = /^\/v1\/(?:investigations\/[^/]+\/documents(?:[/?]|$)|handling-scheme$)/.test(req.url ?? "");
+    // (A document's findings, slice GG3f2, are the reader's fixture's too.)
+    const ours = /^\/v1\/(?:investigations\/[^/]+\/(?:documents(?:[/?]|$)|ingest\/candidates(?:\?|$))|handling-scheme$)/.test(req.url ?? "");
     const target = new URL(ours ? documents.url : cases.url);
     const upstream = httpRequest({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
       res.writeHead(answer.statusCode ?? 502, answer.headers);
@@ -224,4 +238,29 @@ export async function markByKeyboard(page: Page, base: string): Promise<void> {
   await tabUntil(page, page.getByRole("button", { name: "Mark the words here" }));
   await page.keyboard.press("Enter");
   await expect(page.getByText("The words are marked as a Person.")).toBeVisible();
+}
+
+/** A document's findings by keyboard alone (slice GG3f2; DR62): *Quick scan* and *Deep read*, one accepted, one rejected, and the two
+ * left accepted together by *Accept all 2 pending*, each by Tab and Enter and each ending at its banner. */
+export async function findingsByKeyboard(page: Page, base: string): Promise<void> {
+  await openDocument(page, base, "k-twice");
+  await tabUntil(page, page.getByRole("link", { name: "Findings from this document" }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Findings from this document");
+  for (const button of ["Quick scan", "Deep read"]) {
+    await tabUntil(page, page.getByRole("button", { name: button }));
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("The document was scanned. Its findings are listed below.")).toBeVisible();
+  }
+  await expect(page.getByRole("rowheader")).toHaveCount(4);
+  await tabUntil(page, page.getByRole("button", { name: /^Accept as inferred/ }).first());
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The finding is accepted as inferred.")).toBeVisible();
+  await tabUntil(page, page.getByRole("button", { name: /^Reject/ }).first());
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The finding is rejected.")).toBeVisible();
+  await tabUntil(page, page.getByRole("button", { name: "Accept all 2 pending" }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("2 findings are accepted as inferred.")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Not yet reviewed" })).toHaveCount(0);
 }

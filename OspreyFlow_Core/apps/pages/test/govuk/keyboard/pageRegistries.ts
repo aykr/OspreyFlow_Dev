@@ -21,13 +21,9 @@ export const PAGE_REGISTRIES: readonly string[] = [
 ];
 
 export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
-  // The GOV.UK reader (slice GG3f1 proves `mark-an-entity-in-the-reader-by-keyboard`). Extraction and its findings are GG3f2's draft and
-  // opening the reader from a canvas the graph spine's, neither yet a row of slices.tsv: unowned until they are.
+  // The GOV.UK reader (slice GG3f1 proves `mark-an-entity-in-the-reader-by-keyboard`, GG3f2 the four of extraction and its findings).
+  // Opening and closing the reader from a canvas are the graph spine's, not yet a row of slices.tsv: unowned until it is.
   { registry: "READER_ACTIONS", id: "enter-on-a-document-opens-it-to-read", by: "unowned" },
   { registry: "READER_ACTIONS", id: "escape-closes-the-reader", by: "unowned" },
-  { registry: "READER_ACTIONS", id: "extract-and-accept-from-the-reader-by-keyboard", by: "unowned" },
   { registry: "READER_ACTIONS", id: "read-full-screen-from-a-documents-menu", by: "unowned" },
-  { registry: "READER_ACTIONS", id: "reject-a-finding-in-the-reader-by-keyboard", by: "unowned" },
-  { registry: "READER_ACTIONS", id: "accept-all-pending-in-the-reader-by-keyboard", by: "unowned" },
-  { registry: "READER_ACTIONS", id: "ask-the-model-to-extract-in-the-reader-by-keyboard", by: "unowned" },
 ];
