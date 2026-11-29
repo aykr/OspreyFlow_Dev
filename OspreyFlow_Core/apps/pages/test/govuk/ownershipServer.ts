@@ -81,7 +81,7 @@ export async function withOwnership(assets: Assets, run: (base: string) => Promi
   }
 }
 
-export async function openCase(page: Page, base: string): Promise<void> {
+export async function openCasePage(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}/cases?case=${CASE_ID}`);
 }

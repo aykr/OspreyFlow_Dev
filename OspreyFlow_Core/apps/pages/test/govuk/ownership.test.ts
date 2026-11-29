@@ -515,6 +515,24 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
     // More than the route sent: said, never shown as the whole list.
     const more = await world({ answers_over: { suggest: { status: 200, body: { ...suggestOf(), more: true } } } });
     expect(mainText((await getAs(more, findOf("Aegean"))).text)).toContain(OWNERSHIP_WORDS.more);
+    // A party with nothing to call it by is named by its type, never by the shared `nodeName`'s fallback, which ends in its id (rule 7);
+    // a name that looks like markup is drawn as text.
+    const unnamed = suggestOf();
+    ((unnamed["nodes"] as Json[])[0] as Json)["properties"] = {};
+    const blank = await getAs(await world({ answers_over: { suggest: { status: 200, body: unnamed } } }), findOf("Aegean"));
+    expect(mainText(blank.text)).toContain("An unnamed Organisation , Organisation");
+    expect(idProblems(blank.text)).toEqual([]);
+    expect(blank.text).not.toMatch(/Organisation [\w-]{6}</);
+    const marked = suggestOf();
+    ((marked["nodes"] as Json[])[0] as Json)["properties"] = { name: "<b>Bold</b> & Co" };
+    const escaped = await getAs(await world({ answers_over: { suggest: { status: 200, body: marked } } }), findOf("Aegean"));
+    expect(escaped.text).toContain("&lt;b&gt;Bold&lt;/b&gt; &amp; Co");
+    expect(mainOf(escaped.text)).not.toContain("<b>Bold</b>");
+    // The route's own 422 (a query the index cannot ask): said in the page's words, the query kept, never the Conduit's.
+    const refused = await getAs(await world({ answers_over: { suggest: { status: 422, body: { detail: "not an entity type: Organisation" } } } }), findOf("Aegean"));
+    expect(refused.status).toBe(422);
+    expect(mainOf(refused.text)).toContain(`<a href="#q">${OWNERSHIP_WORDS.queryRefused}</a>`);
+    expect(refused.text).not.toContain("not an entity type");
     // Too short (and only spaces around one character): the form again with the error summary, the words kept, and no suggestion asked.
     for (const q of ["A", " A ", "", "   "]) {
       e.conduit.calls.splice(0);
@@ -543,6 +561,16 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
     const drawn = await getAs(other, entityOf("n-halcyon", "Organisation"));
     expect(ownersTable(drawn.text)?.rows[0]?.[2]).toBe("39%");
     expect(traceProblems(drawn.text, said)).toEqual([]);
+    // A party with nothing to call it by, in the trace and in the due diligence (whose route names it by its id): its type, never an id.
+    const blank = traceBody();
+    ((blank["nodes"] as Json[]).find((n) => n["id"] === "n-trust") as Json)["properties"] = {};
+    const kyc = kycBody();
+    kyc["name"] = "n-halcyon";
+    const unnamed = await getAs(await world({ answers_over: { trace: { status: 200, body: blank }, kyc: { status: 200, body: kyc } } }), entityOf("n-halcyon", "Organisation"));
+    expect(ownersTable(unnamed.text)?.rows[1]?.[0]).toBe("An unnamed Organisation");
+    expect(ownersTable(unnamed.text)?.lists[0]).toEqual(["A. Petrov → An unnamed Organisation (100%) → Halcyon Shipping (40%) = 40%"]);
+    expect(headings(mainOf(unnamed.text))[1]?.text).toBe("Due diligence: An unnamed Organisation");
+    expect(idProblems(unnamed.text)).toEqual([]);
   });
 
   it("OW3: a link with no stated percentage: at least, the possible beneficial owner's notes, share not stated, share unknown, possibly more", async () => {

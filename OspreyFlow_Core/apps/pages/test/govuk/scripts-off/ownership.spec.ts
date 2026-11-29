@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { CASE_ID, ENTITY_TAB_ORDER, FIND_TAB_ORDER, FOUND_TAB_ORDER, openCase, withOwnership } from "../ownershipServer.js";
+import { CASE_ID, ENTITY_TAB_ORDER, FIND_TAB_ORDER, FOUND_TAB_ORDER, openCasePage, withOwnership } from "../ownershipServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -19,7 +19,7 @@ test.use({ javaScriptEnabled: false });
 test.describe("the Ownership page with scripts switched off", () => {
   test("OO1: the case's link, the find form and a match's link each work by keyboard with no script, and the stops come in order", async ({ page }) => {
     await withOwnership(assets, async (base) => {
-      await openCase(page, base);
+      await openCasePage(page, base);
       await page.getByRole("link", { name: "Ownership and due diligence in this case" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ownership");
@@ -38,7 +38,7 @@ test.describe("the Ownership page with scripts switched off", () => {
 
   test("OO2: the threshold form traces again at the typed threshold with no script, and the way back opens the case", async ({ page }) => {
     await withOwnership(assets, async (base) => {
-      await openCase(page, base);
+      await openCasePage(page, base);
       await page.goto(`${base}/cases/ownership?case=${CASE_ID}&node=n-halcyon&type=Organisation`);
       await expect(page.getByRole("table", { name: "Every owner and controller" }).getByRole("row")).toHaveCount(8);
       await expect(page.getByRole("table", { name: "Verifying documents" }).getByRole("row")).toHaveCount(3);

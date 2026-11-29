@@ -9,7 +9,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { CASE_ID, ENTITY_TAB_ORDER, FIND_TAB_ORDER, FOUND_TAB_ORDER, openCase, withOwnership } from "../ownershipServer.js";
+import { CASE_ID, ENTITY_TAB_ORDER, FIND_TAB_ORDER, FOUND_TAB_ORDER, openCasePage, withOwnership } from "../ownershipServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -22,7 +22,7 @@ test.beforeEach(async ({ context }) => {
 test.describe("the Ownership page with scripts", () => {
   test("OK1: from the case's page, Enter on its link opens the find form; typing a name and Enter finds it; the stops come in order", async ({ page }) => {
     await withOwnership(assets, async (base) => {
-      await openCase(page, base);
+      await openCasePage(page, base);
       await page.getByRole("link", { name: "Ownership and due diligence in this case" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/ownership\\?case=${CASE_ID}$`));
@@ -41,7 +41,7 @@ test.describe("the Ownership page with scripts", () => {
 
   test("OK2: Enter on a match opens its trace; typing a threshold and Enter traces again at it; the stops come in order", async ({ page }) => {
     await withOwnership(assets, async (base) => {
-      await openCase(page, base);
+      await openCasePage(page, base);
       await page.goto(`${base}/cases/ownership?case=${CASE_ID}&q=Aegean`);
       await page.getByRole("link", { name: "Aegean Fiduciary Trust" }).focus();
       await page.keyboard.press("Enter");
@@ -64,7 +64,7 @@ test.describe("the Ownership page with scripts", () => {
 
   test("OK3: a threshold out of bounds is said in the error summary; Enter on its link reaches the field; the way back opens the case", async ({ page }) => {
     await withOwnership(assets, async (base) => {
-      await openCase(page, base);
+      await openCasePage(page, base);
       await page.goto(`${base}/cases/ownership?case=${CASE_ID}&node=n-halcyon&type=Organisation&threshold=150`);
       const summary = page.getByRole("alert");
       await expect(summary).toContainText("The threshold is a percentage above 0 and at most 100.");
