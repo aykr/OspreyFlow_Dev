@@ -214,7 +214,10 @@ function rulesPlugin(allowedDrawing = ALLOWED_DRAWING) {
 /** The stylesheet's entry: a file that exists only in the build, importing the design files and the Default tree's faces. */
 function stylesheetEntry(extraStylesheets) {
   const faces = defaultFaces(FONT_LIST).flatMap((entry) => entry.weights.map((weight) => `${entry.source}/${weight}.css`));
-  const lines = ["tokens.css", "primitives.css", "panelFrame.css"].map((name) => `@import ${JSON.stringify(join(DESIGN, name))};`);
+  // Each design file is named in full: `tests/glass_trees/test_govuk_boards_scenario.py` reads this text for the file that
+  // holds the board picture's classes.
+  const design = [join(DESIGN, "tokens.css"), join(DESIGN, "primitives.css"), join(DESIGN, "panelFrame.css")];
+  const lines = design.map((path) => `@import ${JSON.stringify(path)};`);
   lines.push(...faces.map((spec) => `@import ${JSON.stringify(spec)};`));
   lines.push(...extraStylesheets.map((path) => `@import ${JSON.stringify(resolve(path))};`));
   return lines.join("\n");
