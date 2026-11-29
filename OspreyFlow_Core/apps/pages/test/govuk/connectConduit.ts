@@ -7,8 +7,9 @@
  *   GET   /v1/investigations/{c}/ingest/recipes/{r}               `get_studio_recipe_draft`
  *   PATCH /v1/investigations/{c}/ingest/recipes/{r}               `update_studio_recipe_draft`
  *   POST  /v1/investigations/{c}/ingest/source-files?name=        `upload_ingest_source_file` (round 2): the right, the case's gate and
- *         the composite, the role, then the file: a cap (413), a name refused (400), an empty file (400), a name already there (409),
- *         each a `detail` sentence with no `error` code (`_UPLOAD_REFUSAL_STATUS`); kept, it is offered in the listing as uploaded
+ *         the composite, the role, then the file in `save_upload`'s order: its name (400) and type (415), a name already there (409),
+ *         its size as it streams (413), then empty (400), each a `detail` sentence with no `error` code (`_UPLOAD_REFUSAL_STATUS`), in
+ *         `services/api/ingest_sources.py`'s words; kept, it is offered in the listing as uploaded
  *
  * It refuses as the real routes do, in their order (rule 15), which FastAPI fixes:
  *
@@ -109,13 +110,19 @@ export interface ConnectAsked {
   query?: URLSearchParams;
 }
 
-/** `save_upload`'s refusals, in its words (`services/api/ingest_sources.py`). */
+/** `validate_upload_name`'s and `save_upload`'s refusals, word for word (`services/api/ingest_sources.py`). */
 export const UPLOAD_REFUSALS = {
-  tooLarge: "That file is larger than the upload limit.",
-  badName: "That file name cannot be used: give the file a plain name, with no folder in it.",
-  empty: "That file is empty, so there is nothing to read.",
-  exists: "A file of that name is already in the ingest folder; rename yours, or choose that one.",
+  /** The route's own, for a declared length over the cap, before a byte is read. */
+  declaredTooLarge: "That file is larger than the upload limit.",
+  /** `save_upload`'s, as the file streams past a cap under 1 MiB. */
+  tooLarge: (cap: number) => `That file is larger than the limit of ${cap} bytes.`,
+  badName: "That file name cannot be used. Use a plain name of up to 200 characters, with no folders, and not starting with a dot.",
+  type: "That type of file cannot be uploaded.",
+  empty: "That file is empty.",
+  exists: "A file with that name is already in the ingest folder.",
 };
+/** `UPLOAD_EXTENSIONS` (`services/api/ingest_sources.py`), the studio's source formats. */
+const UPLOAD_EXTENSIONS = [".csv", ".tsv", ".txt", ".json", ".xml", ".xlsx", ".pdf", ".docx", ".rtf", ".eml", ".msg", ".html", ".htm", ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".heic", ".wav", ".mp3", ".m4a", ".mp4", ".zip", ".tar", ".gz", ".tgz"];
 
 /** Answers the five routes in their order; false for any other path or method. */
 export function answerConnect(res: ServerResponse, asked: ConnectAsked): boolean {
@@ -130,11 +137,14 @@ export function answerConnect(res: ServerResponse, asked: ConnectAsked): boolean
     if (!asked.has("edit_pipelines")) return json(res, 403, { detail: ROLE_WORDS });
     const name = asked.query?.get("name") ?? null;
     if (name === null) return pydantic(res, ["query", "name"], "Field required", "missing");
-    if (Buffer.byteLength(asked.body) > (world.cap ?? 512 * 1024 * 1024)) return json(res, 413, { detail: UPLOAD_REFUSALS.tooLarge });
-    if (name === "" || name.includes("/") || name.includes("\\") || name.startsWith(".")) return json(res, 400, { detail: UPLOAD_REFUSALS.badName });
-    if (asked.body.length === 0) return json(res, 400, { detail: UPLOAD_REFUSALS.empty });
+    const cap = world.cap ?? 512 * 1024 * 1024;
+    if (name.trim() === "") return json(res, 400, { detail: "The file needs a name." });
+    if (name.length > 200 || name.startsWith(".") || name.includes("/") || name.includes("\\")) return json(res, 400, { detail: UPLOAD_REFUSALS.badName });
+    if (!UPLOAD_EXTENSIONS.some((x) => name.toLowerCase().endsWith(x))) return json(res, 415, { detail: UPLOAD_REFUSALS.type });
     const location = `ingest/uploaded/${name}`;
-    if (world.files.some((f) => f.source_location === location)) return json(res, 409, { detail: UPLOAD_REFUSALS.exists });
+    if (world.files.some((f) => f.name === name)) return json(res, 409, { detail: UPLOAD_REFUSALS.exists });
+    if (Buffer.byteLength(asked.body) > cap) return json(res, 413, { detail: UPLOAD_REFUSALS.tooLarge(cap) });
+    if (asked.body.length === 0) return json(res, 400, { detail: UPLOAD_REFUSALS.empty });
     const kept = { name, source_location: location, size_bytes: Buffer.byteLength(asked.body), uploaded: true };
     world.files.push(kept);
     world.received = [...(world.received ?? []), asked.body];

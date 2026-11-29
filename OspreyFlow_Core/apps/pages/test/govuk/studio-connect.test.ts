@@ -280,9 +280,13 @@ describe("Connect on the GOV.UK tree (Scenario CN)", () => {
     connectWorldOf(w.me).cap = 64;
     const big = await upload(w, [{ name: "_csrf", value: w.signed.csrf }, { name: "file", filename: "big.csv", data: Buffer.alloc(200, 0x61) }]);
     expect(big.status).toBe(413);
-    expect(summaryOf(big.text)).toBe(UPLOAD_REFUSALS.tooLarge);
+    expect(summaryOf(big.text)).toBe(UPLOAD_REFUSALS.tooLarge(64));
     const badName = await upload(w, [{ name: "_csrf", value: w.signed.csrf }, { name: "file", filename: ".hidden.csv", data: Buffer.from("a") }]);
     expect([badName.status, summaryOf(badName.text)]).toEqual([400, UPLOAD_REFUSALS.badName]);
+    const kind = await upload(w, [{ name: "_csrf", value: w.signed.csrf }, { name: "file", filename: "calls.exe", data: Buffer.from("a") }]);
+    expect([kind.status, summaryOf(kind.text)]).toEqual([415, UPLOAD_REFUSALS.type]);
+    const again = await upload(w, [{ name: "_csrf", value: w.signed.csrf }, { name: "file", filename: "calls_2026.csv", data: Buffer.from("a") }]);
+    expect([again.status, summaryOf(again.text)]).toEqual([409, UPLOAD_REFUSALS.exists]);
     expect(connectWorldOf(w.me).files.map((f) => f.source_location)).toEqual(FILES.map((f) => f.source_location));
     // Without the right to add files the upload is refused by the route and said; the control is a disabled button with its reason.
     const noRight = await make({ rights: ALL_RIGHTS.filter((r) => r !== "add_ingest_files") });
