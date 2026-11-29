@@ -31,6 +31,8 @@ test.beforeEach(async ({ context }) => {
 const TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
+  // GR6a1: the Published place, for the Reports Viewer, once its page is served.
+  "a: Published",
   "a: Last 4 weeks",
   "a: Last 26 weeks",
   "a: Last 52 weeks",

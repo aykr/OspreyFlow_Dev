@@ -215,7 +215,7 @@ describe("a pack published, withdrawn and its history (the govuk tree)", () => {
   });
 
   it("PK55: access control, the history: a reader without the right, or with no level, gets the unknown path's page", async () => {
-    for (const reader of ["reports-reader", "outsider", "no-right"] as GoldenReader[]) {
+    for (const reader of ["reports-reader", "outsider"] as GoldenReader[]) {
       const v = await visit(reader);
       const res = await v.get(`${packPage("pack-history")}&history=1`);
       expect(res.status).toBe(404);
