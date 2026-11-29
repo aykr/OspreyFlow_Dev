@@ -183,3 +183,29 @@ INDEX.md names no owner's question for IS5b1. Both of the brief's were built as 
    and the role check being `edit_pipelines` (`_STUDIO_ROLE_RIGHT[SOURCE_AUTHOR]`).
 2. `readSources` in `views/studioSourcesWords.ts`: every field the table draws, and none read as a default.
 3. The `test_studio_frame_scenarios.py` lookup change (`"## Scenario S —"`).
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November). Nothing pushed, nothing
+merged into main.
+
+- **Level with main at `ac0fb1d5e`**, through `away/IS2d` (level, with its catch-up and GS1's pin fix): `git merge
+  --no-edit away/IS2d`, merge commit `69f95eb18`. **No conflicts.** Scenario SN sits directly after B, as the index says.
+- **Tests and checks**, through `d246_ns.sh` at nice 19 from `~/away-cu-studio`:
+  - GOV.UK Sources, GOV.UK frame, F1's places, HP: **64 passed**.
+  - GOV.UK walks (Sources keyboard and scripts off, frame keyboard): **6 passed**.
+  - `npm test --workspace apps/pages` (plain `TMPDIR`): **1362 passed, 3 failed**: BD26 (`boards-write.test.ts`), CS61
+    (`case-views.test.ts`) and one `renewal.test.ts` case, none of them this part's, under load (other sessions were
+    running on the machine). Alone, straight after: **74 of 74**.
+  - lint, typecheck, `no_react_check`, ruff: clean. The brief's 15 pytest files with the SN and MP scenario files: **923 passed**.
+  - `citation-check` (3457 files), `ui-words-check` and its test (8 passed), `design-check` and `colour_drift_check`,
+    `route-coverage-check` (435, no drift), `test-file-coverage-check` (1325, no drift): all exit 0.
+- **Review against the brief.** SN1 to SN10 each have a test. SN4 holds the four refusals to one sentence, and a dataset not
+  the person's and one that does not exist byte for byte but for the nonce. The fake's refusal order was checked against the
+  real route (`services/api/app.py`, `list_dataset_sources`): the right (route `dependencies`), then the dataset's gate
+  (`StudioDatasetDep`, the first parameter), then the Source author role. The fake models that order; the brief's order
+  (role before dataset) was wrong, as the report says. SN9's "table's links and *Register a source*": the brief itself defers
+  both (the links are IS5b2's, the button IS5b4's), so the walk reaches the tab and the table. No "recipe" on screen; no
+  folder walk; no fixed port.
+- **Findings:** none needing a change.
+- **Still open (the conductor's, as the report says):** the B ids on the row beside SN's, and the brief's refusal order.
