@@ -9794,7 +9794,7 @@ async def build_basemap_route(
     body = await _map_admin_body(request, BuildBasemapInput)
     if body.region not in GEOFABRIK_REGIONS:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"{body.region!r} is not a known Geofabrik region: {sorted(GEOFABRIK_REGIONS)}",
         )
     # ADR-147 Amendment 2 (the owner's ruling 8): the gazetteer's unit is the build's setting, the
@@ -9807,7 +9807,7 @@ async def build_basemap_route(
         )  # fmt: skip
     except map_places.UnknownUnit as unknown:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(unknown)
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(unknown)
         ) from None
 
     async def _events() -> AsyncIterator[bytes]:

@@ -53,7 +53,15 @@ export const DATASET_LOAD_WORDS = {
 };
 
 /** The Conduit's own codes for a start it refused in words (IS6b1): only these are shown as it said them. */
-const START_REFUSALS = new Set(["dataset_load_refused", "run_order_cycle", "run_order_refused", "dataset_load_running"]);
+const START_REFUSALS = new Set([
+  "dataset_load_refused",
+  "run_order_cycle",
+  "run_order_refused",
+  "dataset_load_running",
+  // The route's `NoLoadingInACompositeCase` (catch-up, 29 November 2026).
+  "composite_read_only",
+  "drawn_not_loaded",
+]);
 
 /** The Conduit's words for a refused start, when they are its own (its code, a string, not too long); else the page's own. */
 export function startRefusal(status: number, json: unknown): string {

@@ -21,7 +21,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { LOAD_REFUSALS } from "../support/fakeConduit.js";
+import { COMPOSITE_WORDS, DRAWN_WORDS, LOAD_REFUSALS } from "../support/fakeConduit.js";
 import type { Person } from "../support/fakeConduit.js";
 import { ALL_RIGHTS, caseRow, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
@@ -195,6 +195,17 @@ describe("the start", () => {
     expect(place).toContain(`Pipelines loading ${DS_NAME}`);
     expect(place).not.toMatch(/hidden|\b\d+ pipelines?\b/i);
     expect(w.conduit.loads.size).toBe(0);
+  });
+
+  it("a composite's or a drawn dataset's refusal of the start is shown in the Conduit's words (catch-up, 29 November 2026)", async () => {
+    for (const [kind, words] of [["composite", COMPOSITE_WORDS], ["drawn", DRAWN_WORDS]] as const) {
+      const w = await make({ datasetKind: kind });
+      const answer = await w.post("/studio/dataset-map", { action: "load", case: CASE, dataset: DS, expected_order_version: "0" });
+      expect(answer.status).toBe(409);
+      const summary = /<div class="govuk-error-summary"[^>]*>([\s\S]*?)<\/div><\/div>/.exec(answer.text)?.[1] ?? "";
+      expect(textOf(summary)).toBe(`There is a problem ${words}`);
+      expect(w.conduit.loads.size).toBe(0);
+    }
   });
 
   it("DL42: a cycle, an order that moved on and a load already running, each in the Conduit's words", async () => {

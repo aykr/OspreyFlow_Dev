@@ -687,6 +687,9 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     found = /^\/v1\/investigations\/([^/]+)\/datasets\/([^/]+)\/loads$/.exec(path);
     if (found && method === "POST") {
       if (!has("run_pipelines")) return json(res, 403, { detail: { error: "right_required", right: "run_pipelines" } });
+      // The real route's `NoLoadingInACompositeCase`, its next dependency (catch-up, 29 November 2026; rule 15).
+      if (person.datasetKind === "composite") return json(res, 409, { error: "composite_read_only", detail: COMPOSITE_WORDS });
+      if (person.datasetKind === "drawn") return json(res, 409, { error: "drawn_not_loaded", detail: DRAWN_WORDS });
       const opened = visibleCase(decodeURIComponent(found[1] as string));
       if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
       if (opened.level === "viewer") return json(res, 403, { detail: "this action needs the editor level on the case" });
