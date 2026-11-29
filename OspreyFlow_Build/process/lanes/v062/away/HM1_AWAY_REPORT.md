@@ -90,7 +90,20 @@ HO7 pins that each route is read once overall and once per case. For five cases 
 
 ## The fuller run
 
-`HM1-checks.log`; its results are at the end of this report.
+`HM1-checks.log`:
+
+- `npm test --workspace apps/pages`: 1321 passed, 4 failed:
+  - two are the namespace's known traversal probes;
+  - CS61's reader case and CS38 fail only under the whole suite's load. Each passes alone: `case-views.test.ts` 23 of 23, and
+    `cases-new.test.ts` 21 of 21 (`HM1-cn.log`). GF1's report saw CS61 do the same.
+- `test:keyboard:govuk`: 54 passed.
+- Lint, typecheck and `no_react_check` pass. Gates: all pass but one citation in SA1's report (a short path), fixed on `away/SA1`
+  and merged.
+- pytest, the standing list plus every scenario, theme, font, build and pages-setting file of this line: 1377 passed.
+- Ruff passes.
+- **The React workspace's unit run: 3990 tests passed, but one file failed to load.** `govukChrome.test.tsx` still read SA1's
+  moved script at its old path. That is SA1's fault: fixed there (`e4a7493fe`, its report says so) and merged here. The file
+  passes, 15 of 15.
 
 ## Review against the brief (as the line's verifier would)
 
