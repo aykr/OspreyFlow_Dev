@@ -100,3 +100,73 @@ is the Admin area's Operations; DF7 names it as left out. If the owner wants par
 1. `readFeeds`: every field the route sends is checked, and a withheld run is said from the route's own `withheld`.
 2. The goldens over the real handling scheme: the SECRET source's run withheld for OFFICIAL, its counts for SECRET (DF4).
 3. The ten files of count and route pins, and the line fix they call for.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**For the owner (what a user sees; not decided here).** The page leaves out a run's `metering` ("took 1.2 s, …"),
+which React's `runInWords` adds. This report's "Departures from React" calls it a one-function addition if the owner
+wants parity.
+- **Recommendation:** keep it as built. What a run cost belongs to the Admin area's Operations, and DF7 names it as left
+  out.
+
+The route's dataset reach (it lists the reader's own datasets' feeds, not the case's) is already in Scenario DF's
+paragraph for the owner. Nothing leaks, and it is unchanged here.
+
+**Level with main at `ac0fb1d5e`.** `away/GR6b` was checked out in `~/away-reports`. Its status was clean and no
+session was working there, so I freed it with `git switch --detach`. I then merged `away/GR3d`, which holds main, the
+whole Reports chain to GR3d, and RM1b and RM1c, with every catch-up.
+
+**Conflicts, in 11 files.** Both streams had added a FUNCTIONS row: RM1c's `alert-detail` and this part's
+`reports-data-feeds`.
+- **The counts.** Every count pin is now 52, which is what `FUNCTIONS.yaml` holds. That covers `test_functions_yaml.py`,
+  `test_tree_parity.py` (two pins), the help, admin-people, pack-trends and alert-queue scenario files, and
+  `foundation.test.ts`.
+- **The route checks.** The six other scenarios' checks keep GR3c's catch-up form (`reports-figures` left to scenario AM)
+  and allow this part's closed `/reports/data-feeds`.
+- **The goldens registry** holds every route of both streams, plus `data-feeds`.
+- After the merge, every golden is as its route answers now (9 routes).
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| `pytest tests/glass_trees/` (whole folder), `test_pages_setting.py`, the citation test and the two word tests | **1 failed**, 2,432 passed, 24 skipped. The one: finding 1 |
+| Finding 1's file and the data feeds scenario file, after the fix | 62 passed |
+| vitest `reports-data-feeds` (see the note below), `reports-figures-more`, `reports-figures-filter`, `alert-monitoring`, `alert`, `alert-queue` and `server/foundation` | 244 of 245 passed |
+| vitest `data-feeds.test.ts`, after finding 2 | 36/36 |
+| Playwright `keyboard/` and `scripts-off/` (every spec) | 61/61 |
+| `npm run lint`, `npm run typecheck` | both exit 0 |
+| citation-check | every cited path exists |
+| ui-words-check | exit 0 |
+| design-check | exit 0 |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | 1,326 files, no new drift |
+
+Notes on the vitest rows:
+- The one red is `foundation.test.ts`'s traversal probe, which is red on main itself.
+- In the first vitest run I named the file `reports-data-feeds.test.ts`, which does not exist, so the run used the other
+  six. The real file, `data-feeds.test.ts`, ran on its own: the last row of the table.
+
+**Findings and fixes.**
+
+1. **A merge seam in the alert-queue scenario file.** Its plant "a second row given a route" expected this part's
+   words, while the merged check used GR3c's catch-up words.
+   - **Fixed:** both now say "not Help's and Data feeds'". That file and the data feeds scenario file give 62 passed.
+2. **DF5's refusals were compared by the main landmark's words alone.** The page's title, or anything outside `<main>`,
+   could differ between a refusal and a missing case.
+   - **Fixed:** the four refusals must be one page byte for byte, except for each session's token and the nonce. This
+     is AM6's standard.
+   - **Red first, at the real call site:** `dataFeeds.ts`'s 403/404 refusal was rendered under another title. That passed
+     every earlier check and failed this one. After restoring, 36/36.
+
+**Reviewed and found right:**
+- DF sits directly after HP (:792) and before AP (:845).
+- `scan_rows/GR6b.tsv` records that the scenario file reads named files only.
+- DK2 is the Reports places' keyboard step that GR3c left to the first place page.
+
+**Still open:**
+- The owner's question above.
+- **The line fix this report asks for still stands.** There are 10 files of count and route pins, and every later part
+  that adds a row edits them all; the merges today showed the cost. That fix is the conductor's.
