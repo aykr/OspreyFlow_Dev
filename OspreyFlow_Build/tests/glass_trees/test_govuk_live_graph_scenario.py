@@ -14,6 +14,8 @@ This file holds the document, the page test, the `working-set` row, the route li
   alone, answering GET alone, or not in the one table of pages       -> `test_the_page_module_is_the_working_set_rows_at_its_path`
 * the owner's file written by the builder                            -> `test_the_parity_exceptions_are_left_to_the_owner`
 
+GG2f1a's rows (GW27 to GW41) name `apps/pages/test/govuk/live-graph-expand.spec.ts`, a browser spec whose cases are titled by their id.
+
 It checks its own path once, never the whole route list or a count of pages (`test_route_pins.py`). The page reads two models only in part
 (the case's `id` and `name`; a saved view's `id`, `case_id` and `name`, the rest read strictly by the cases page's own census), so its
 field census is the cases page's (`test_govuk_cases_scenario.py`), not repeated here.
@@ -42,10 +44,12 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 EXCEPTIONS = PAGES / "PARITY_EXCEPTIONS.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "live-graph.test.ts"
 ACTIONS_TEST = PAGES / "test" / "govuk" / "live-graph-actions.test.ts"
+EXPAND_TEST = PAGES / "test" / "govuk" / "live-graph-expand.spec.ts"
 BROWSER_TESTS = [
     PAGES / "test" / "govuk" / "live-graph.spec.ts",
     PAGES / "test" / "govuk" / "scripts-off" / "live-graph.spec.ts",
     PAGES / "test" / "govuk" / "keyboard" / "live-graph.spec.ts",
+    PAGES / "test" / "govuk" / "live-graph-expand.spec.ts",
     PAGES / "test" / "csp" / "live-graph.spec.ts",
     PAGES / "test" / "perf" / "live-graph.spec.ts",
 ]
@@ -57,11 +61,14 @@ ID = re.compile(r"^GW\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|'|`)(GW\d+): """)
 PAGE_TEST_NAME = "live-graph.test.ts"
 ACTIONS_TEST_NAME = "live-graph-actions.test.ts"
+EXPAND_TEST_NAME = "live-graph-expand.spec.ts"
 PATH = "/cases/graph"
-#: GG2e1's rows, then GG2e2's (the read-only actions and the live Matrix), each naming its own slice's page test.
+#: GG2e1's rows, then GG2e2's (the read-only actions and the live Matrix), then GG2f1a's (the expansion), each naming its own slice's
+#: page test.
 PAGE_IDS = [f"GW{n}" for n in range(1, 15)]
 ACTION_IDS = [f"GW{n}" for n in range(15, 27)]
-EXPECTED_IDS = PAGE_IDS + ACTION_IDS
+EXPAND_IDS = [f"GW{n}" for n in range(27, 42)]
+EXPECTED_IDS = PAGE_IDS + ACTION_IDS + EXPAND_IDS
 ROW = "working-set"
 ROW_NAME = 'Working set, delta stream, cap refusal, batch expansion ("large sets")'
 
@@ -92,6 +99,21 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "rarity past its cap": ("GW24",),
     "one call per sort asked": ("GW25",),
     "the registry's comment": ("GW26",),
+    "Enter: one preview, then one expansion, drawn from the stream": ("GW27",),
+    "the 500 gate: asked first, nothing sent": ("GW28",),
+    "an uncounted preview asks first": ("GW29",),
+    "would_breach: the refusal, nothing sent": ("GW30",),
+    "the cap's refusal word for word, three choices and Cancel": ("GW31",),
+    "no one relationship instead for one type": ("GW32",),
+    "edges said as links, the one sentence": ("GW33",),
+    "a 409 not the cap's": ("GW34",),
+    "Show links among past the cap; view_full": ("GW35",),
+    "the Viewer: counts only; a 403 in words": ("GW36",),
+    "the item taken out closes the refusal": ("GW37",),
+    "no internal id in the menu or the prompts": ("GW38",),
+    "the nine keyboard ids": ("GW39",),
+    "the menu's counts, unavailable, folded": ("GW40",),
+    "the fixture refuses as the routes do": ("GW41",),
 }
 
 
@@ -144,6 +166,7 @@ def inputs() -> dict[str, Any]:
         "exceptions": yaml.safe_load(read(EXCEPTIONS))["exceptions"],
         "page_test": read(PAGE_TEST),
         "actions_test": read(ACTIONS_TEST),
+        "expand_test": read(EXPAND_TEST),
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
     }
@@ -162,7 +185,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} says no behaviour, or nothing of what it was read from")
         if tree != "GOV.UK":
             found.append(f"{row_id} runs on {tree!r}: the live graph page is the GOV.UK tree's")
-        own = ACTIONS_TEST_NAME if row_id in ACTION_IDS else PAGE_TEST_NAME
+        own = ACTIONS_TEST_NAME if row_id in ACTION_IDS else EXPAND_TEST_NAME if row_id in EXPAND_IDS else PAGE_TEST_NAME
         if own not in page_test:
             found.append(f"{row_id} names no page test ({own})")
     if list(rows) != EXPECTED_IDS:
@@ -171,7 +194,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    for name, key, ids in ((PAGE_TEST_NAME, "page_test", PAGE_IDS), (ACTIONS_TEST_NAME, "actions_test", ACTION_IDS)):
+    for name, key, ids in ((PAGE_TEST_NAME, "page_test", PAGE_IDS), (ACTIONS_TEST_NAME, "actions_test", ACTION_IDS), (EXPAND_TEST_NAME, "expand_test", EXPAND_IDS)):
         named = set(TITLE.findall(data[key]))
         for row_id in sorted(set(ids) & set(rows) - named):
             found.append(f"{row_id} names {name} but no case of it is titled {row_id}")
@@ -198,6 +221,9 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the owner's line", "which is his file"),
         ("GG2e2's paragraph", "**The read-only actions and the live Matrix (slice GG2e2).**"),
         ("one call per sort", "one call when a sort is asked, never one for each delta"),
+        ("GG2f1a's paragraph", "**Expanding the live graph (slice GG2f1a).**"),
+        ("the 500 gate", "previews its size first"),
+        ("the stream draws it", "never from the answer's own delta"),
     ):
         if text not in section:
             found.append(f"the scenario does not say {label}: {text!r}")
@@ -342,6 +368,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a page test case with no scenario row", _without_row("GW14"), scenario_problems, "titled GW14"),
     ("a case retitled", _replace("page_test", 'it("GW3: ', 'it("GW33: '), scenario_problems, "titled GW3"),
     ("an actions case retitled", _replace("actions_test", 'it("GW22: ', 'it("GW222: '), scenario_problems, "titled GW22"),
+    ("an expansion case retitled", _replace("expand_test", 'test("GW30: ', 'test("GW300: '), scenario_problems, "titled GW30"),
+    ("GG2f1a's paragraph left out", _in_section("**Expanding the live graph (slice GG2f1a).**", "**Expanding.**"), prose_problems, "GG2f1a's paragraph"),
     ("GG2e2's paragraph left out", _in_section("**The read-only actions and the live Matrix (slice GG2e2).**", "**Actions.**"), prose_problems, "GG2e2's paragraph"),
     ("the refusal left out", _in_section("**the same 404 page, words and status, as a path nothing serves**", "a refusal"), prose_problems, "the refusal"),
     ("the stream's ends left out", _in_section("**The stream's ends, said truly.**", "**The stream.**"), prose_problems, "the stream's ends"),
