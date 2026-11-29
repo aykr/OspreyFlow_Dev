@@ -475,7 +475,9 @@ class ScheduleRunView(BaseModel):
     left out: a count of what a load wrote is a read (rule 3)."""
 
     run_id: str
-    trigger: Literal["manual", "schedule", "watch", "release", "source_refresh", "external"]
+    trigger: Literal[
+        "manual", "schedule", "watch", "release", "source_refresh", "external", "dataset_load"
+    ]
     slot: datetime | None = None
     started_at: datetime
     finished_at: datetime | None = None

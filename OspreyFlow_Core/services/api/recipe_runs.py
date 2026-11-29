@@ -39,7 +39,11 @@ from schemas.ingest import (
 from .run_quotas import QuotaLimit, QuotaRefused, quota_words
 
 #: `source_refresh` (ADR-110 Amendment 6 point 5): a run started by its source's refresh policy.
-RunTrigger = Literal["manual", "schedule", "watch", "release", "source_refresh", "external"]
+#: `dataset_load` (slice IS6b1; ADR-141 Amendment 4 item 2): one pipeline's run in a whole-dataset
+#: load a person started, run as Run now runs it, as that person.
+RunTrigger = Literal[
+    "manual", "schedule", "watch", "release", "source_refresh", "external", "dataset_load"
+]
 RunOutcome = Literal["running", "succeeded", "failed", "refused", "blocked", "skipped", "missed"]
 NotRunOutcome = Literal["refused", "blocked", "skipped", "missed"]
 _NOT_RUN = frozenset(get_args(NotRunOutcome))

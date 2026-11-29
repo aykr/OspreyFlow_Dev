@@ -364,10 +364,12 @@ def _steps(load: Any) -> list[tuple[str, str, str | None]]:
 
 
 async def test_dl1_every_pipeline_runs_in_the_stored_order_as_the_starter(world: SimpleNamespace) -> None:
-    """DL1. Red with the steps in name order, ignoring the links (Deliveries would run before Orders)."""
+    """DL1. Depot visits and Suppliers are ready first, and Depot visits is first by name; then Suppliers, Orders and
+    Deliveries, each once the one it runs after has run. Red with the steps in name order, ignoring the links
+    (Deliveries would run first), or with the links followed and the name ignored."""
     version = await _store_order(world, LINKS)
     load = await _load(world, await _start(world, version=version))
-    assert world.script.ran == ["p-suppliers", "p-orders", "p-deliveries", "p-depot"]
+    assert world.script.ran == ["p-depot", "p-suppliers", "p-orders", "p-deliveries"]
     assert [s.outcome for s in load.steps] == ["ran"] * 4
     assert load.status == "finished" and load.finished_at is not None
     assert load.order_version == version and load.order_stored and load.started_by == "ash"
@@ -391,13 +393,14 @@ async def test_dl2_a_failure_stops_only_what_runs_after_it(world: SimpleNamespac
     world.script.fails["p-orders"] = RuntimeError("the supplier file has no header row")
     load = await _load(world, await _start(world))
     assert _steps(load) == [
+        ("Depot visits", "ran", None),
         ("Suppliers", "ran", None),
         ("Orders", "failed", None),
         ("Deliveries", "not_run", "not run: runs after Orders, which failed"),
-        ("Depot visits", "ran", None),
     ]
-    assert load.steps[2].waited_for == "p-orders" and load.steps[2].run_id is None
-    assert world.script.ran == ["p-suppliers", "p-orders", "p-depot"]
+    assert load.steps[3].waited_for == "p-orders" and load.steps[3].run_id is None
+    assert load.steps[2].run_id is not None and world.ledger.rows[load.steps[2].run_id]["outcome"] == "failed"
+    assert world.script.ran == ["p-depot", "p-suppliers", "p-orders"]
 
 
 async def test_dl3_each_pipeline_not_run_names_its_own_wait(world: SimpleNamespace) -> None:
@@ -406,11 +409,12 @@ async def test_dl3_each_pipeline_not_run_names_its_own_wait(world: SimpleNamespa
     world.script.fails["p-suppliers"] = RuntimeError("no file")
     load = await _load(world, await _start(world))
     assert _steps(load) == [
+        ("Depot visits", "ran", None),
         ("Suppliers", "failed", None),
         ("Orders", "not_run", "not run: runs after Suppliers, which failed"),
         ("Deliveries", "not_run", "not run: runs after Orders, which was not run"),
-        ("Depot visits", "ran", None),
     ]
+    assert [s.waited_for for s in load.steps[2:]] == ["p-suppliers", "p-orders"]
 
 
 async def test_dl4_a_reopened_pipeline_runs_its_deployed_version(world: SimpleNamespace) -> None:
@@ -431,43 +435,29 @@ async def test_dl5_a_pipeline_not_deployed_and_what_runs_after_it_are_not_run(wo
     await _store_order(world, LINKS)
     load = await _load(world, await _start(world))
     assert _steps(load) == [
+        ("Depot visits", "ran", None),
         ("Suppliers", "ran", None),
         ("Orders", "not_run", "not run: not deployed"),
         ("Deliveries", "not_run", "not run: runs after Orders, which is not deployed"),
-        ("Depot visits", "ran", None),
     ]
-    assert load.steps[1].version is None
+    assert load.steps[2].version is None and "p-orders" not in world.script.ran
 
 
 async def test_dl6_a_quota_used_at_one_pipeline_stops_only_what_runs_after_it(world: SimpleNamespace) -> None:
-    """DL6. The real `begin_run` judges the quota (one run a day for the unit, Suppliers takes it). Red with the quota
-    refusal counted as ran (Deliveries would be attempted)."""
-    await world.quotas.set(RunQuota(scope="unit", key="north", runs_per_day=1))
+    """DL6. The real `begin_run` judges the quota: two runs a day for the unit, taken by Depot visits and Suppliers, so
+    Orders is refused at its start, as Ash, in the quota's words, and Deliveries is not run. Red with the quota refusal
+    counted as ran (Deliveries would be attempted), or with the whole load refused."""
+    await world.quotas.set(RunQuota(scope="unit", key="north", runs_per_day=2))
     await _store_order(world, LINKS)
     load = await _load(world, await _start(world))
-    orders = load.steps[1]
+    orders = load.steps[2]
     assert (orders.label, orders.outcome, orders.reason) == ("Orders", "not_run", "refused")
-    assert orders.words is not None and "quota of 1 run a day is used" in orders.words
-    assert orders.run_id is not None and world.ledger.rows[orders.run_id]["outcome"] == "refused"
-    assert load.steps[2].words == "not run: runs after Orders, which was not run"
-    # Depot visits runs after nothing and is judged on its own: the same quota refuses it too, in its own words.
-    assert load.steps[3].outcome == "not_run" and load.steps[3].reason == "refused"
-    assert world.script.ran == ["p-suppliers"]
-
-
-async def test_dl6_with_room_for_three_depot_visits_still_runs(world: SimpleNamespace) -> None:
-    """DL6, with the dataset's quota: of two a day, Suppliers and Orders (which fails) take both places and Depot visits
-    is refused in its own right; raised to five, the next load's Depot visits has its place. Red with a refusal that
-    stops the whole load, or with a failed run not counted toward the quota."""
-    await world.quotas.set(RunQuota(scope="dataset", key=DATASET, runs_per_day=2))
-    world.script.fails["p-orders"] = RuntimeError("bad row")
-    await _store_order(world, LINKS)
-    load = await _load(world, await _start(world))
-    assert [s.outcome for s in load.steps] == ["ran", "failed", "not_run", "not_run"]
-    assert load.steps[3].reason == "refused"
-    await world.quotas.set(RunQuota(scope="dataset", key=DATASET, runs_per_day=5))
-    load = await _load(world, await _start(world))
-    assert [s.outcome for s in load.steps] == ["ran", "failed", "not_run", "ran"]
+    assert orders.words is not None and "quota of 2 runs a day is used" in orders.words
+    (refused,) = [r for r in world.ledger.rows.values() if r.get("outcome") == "refused"]
+    assert (refused["recipe_id"], refused["run_as"], refused["trigger"]) == ("p-orders", "ash", "dataset_load")
+    assert load.steps[3].words == "not run: runs after Orders, which was not run"
+    assert [s.outcome for s in load.steps[:2]] == ["ran", "ran"]
+    assert world.script.ran == ["p-depot", "p-suppliers"]
 
 
 async def test_dl7_files_changed_since_test_are_refused_in_run_nows_words(world: SimpleNamespace) -> None:
@@ -477,13 +467,13 @@ async def test_dl7_files_changed_since_test_are_refused_in_run_nows_words(world:
     world.hashes["p-deliveries.csv"] = "changed"
     await _store_order(world, LINKS)
     load = await _load(world, await _start(world))
-    step = load.steps[2]
+    step = load.steps[3]
     assert (step.label, step.outcome, step.reason) == ("Deliveries", "not_run", "files_changed")
     assert step.words == (
         "p-deliveries.csv has changed since Test checked it. Nothing was loaded. Run Test again, then run."
     )
     assert "p-deliveries" not in world.script.ran and step.run_id is None
-    assert load.steps[3].outcome == "ran"
+    assert [s.outcome for s in load.steps[:3]] == ["ran"] * 3
 
 
 async def test_dl7_run_nows_route_calls_the_same_check(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -514,7 +504,7 @@ async def test_dl8_a_source_above_the_starters_clearance_is_not_run_and_the_rest
     world.recipes.rows.append(_recipe("p-depot", "Depot visits", handling=SECRET))
     await _store_order(world, LINKS)
     load = await _load(world, await _start(world))
-    depot = load.steps[3]
+    depot = load.steps[0]
     assert (depot.label, depot.outcome, depot.reason) == ("Depot visits", "not_run", "above_clearance")
     assert depot.words == (
         "This source is marked above your clearance, so you cannot load it. A loader cleared for its marking must run it."
@@ -533,7 +523,7 @@ async def test_dl9_a_hidden_pipeline_that_runs_after_the_starters_is_not_run_nam
     answer = await _start(world)
     load = await _load(world, answer)
     assert "p-returns" not in answer.text and "Returns" not in answer.text
-    assert [s.pipeline_id for s in load.steps] == ["p-suppliers", "p-orders", "p-deliveries", "p-depot"]
+    assert [s.pipeline_id for s in load.steps] == ["p-depot", "p-suppliers", "p-orders", "p-deliveries"]
     assert "p-returns" not in world.script.ran and world.recipes.named("p-returns") == []
     (started,) = world.audit.of("start_dataset_load")
     (finished,) = world.audit.of("finish_dataset_load")
@@ -801,13 +791,14 @@ async def test_dl19_every_refusal_reason_is_audited_by_its_code_alone(world: Sim
 async def test_dl20_a_step_that_raises_what_the_run_did_not_expect_is_failed_and_the_load_finishes(
     world: SimpleNamespace,
 ) -> None:
-    """DL20. The ledger cannot write Orders' row (an exception outside the run's own `try`). Orders is failed, Deliveries
-    not run, Depot visits runs and the load finishes. Red with the task dying with the record "running"."""
+    """DL20. The ledger cannot write Suppliers' row (an exception outside the run's own `try`). Suppliers is failed,
+    Orders and Deliveries not run, Depot visits (run first) stays ran, and the load finishes. Red with the task dying
+    with the record "running"."""
     await _store_order(world, LINKS)
-    world.ledger.start_raises.add("p-orders")
+    world.ledger.start_raises.add("p-suppliers")
     load = await _load(world, await _start(world))
-    assert [s.outcome for s in load.steps] == ["ran", "failed", "not_run", "ran"]
-    assert load.steps[2].words == "not run: runs after Orders, which failed"
+    assert [s.outcome for s in load.steps] == ["ran", "failed", "not_run", "not_run"]
+    assert load.steps[2].words == "not run: runs after Suppliers, which failed"
     assert load.status == "finished" and load.finished_at is not None
     (finished,) = world.audit.of("finish_dataset_load")
     assert finished["resolved_query"]["failed"] == 1
@@ -817,12 +808,13 @@ async def test_dl20_a_step_is_written_before_its_run_starts(world: SimpleNamespa
     """DL20 and the record: while Suppliers runs, its step reads "running", the rest "waiting", and the heartbeat is
     fresh. Red with the step written only when it ends (a load that died part way would not show where)."""
     await _store_order(world, LINKS)
-    world.script.hold["p-suppliers"] = asyncio.Event()
+    world.script.hold["p-depot"] = asyncio.Event()
     answer = await _start(world, wait=False)
     for _ in range(20):
         await asyncio.sleep(0)
     load = await world.loads.get(answer.json()["load_id"])
     assert [s.outcome for s in load.steps] == ["running", "waiting", "waiting", "waiting"]
+    assert load.steps[0].run_id in world.ledger.rows and world.ledger.rows[load.steps[0].run_id]["outcome"] == "running"
     assert load.status == "running" and datetime.now(UTC) - load.heartbeat_at < timedelta(seconds=30)
-    world.script.hold["p-suppliers"].set()
+    world.script.hold["p-depot"].set()
     await _settle()
