@@ -918,6 +918,43 @@ recorded with the part's away report (`process/lanes/v062/away/GG5b1_AWAY_REPORT
 | MP18 | No request leaves the page's own origin (I3). | `spec/02_GLASS_FRONTEND.md` §3.5 "with nothing from another origin" | `test/csp/map-module.spec.ts` | none |
 | MP19 | A worker address on another origin is refused by the module, in words, before MapLibre is asked; with that refusal taken out, the policy refuses it (`worker-src 'self'`). `maplibre-gl` is in the map module's bundle alone (no page bundle, no `glass-shared`; I13, I1), and one version of it across the two front ends (I20). | `apps/pages/scripts/assets.mjs` "DRAWING_MODULES"; `scripts/same_drawing_versions_check.mjs` | `test/csp/map-module.spec.ts`, `bundleRules.test.ts`, `test_same_drawing_versions.py` | none |
 
+**The case map (slice GG5b2, 29 November 2026, an away session; the owner's standing (a) to GG5b2's questions 1, 2 and 8).**
+**What the page is.** `/cases/map?case=<case id>&view=<view id>` shows a case's saved view's located places on the basemap,
+read-only, on the GOV.UK tree alone: MapLibre's own circles, coloured by type from the tokens (`--ch-<channel>`, the channel the
+ontology names for the type) and labelled as the Matrix names a place (`defaultLabel`; a place with no name is said as its type),
+with a table of the same places below the map: name, type, and where it is in words ("51.5072 N, 0.1276 W"). **Works with scripts
+off:** the table is drawn by the server and is whole without a script. A place is a node of a placeable type (`Location`, and every
+type the ontology declares a `geometry_ref` on) whose `geometry_ref` resolves; a node whose reference does not resolve is absent,
+not dimmed and not counted. The page reads, once per render and as the person, the view (`GET /v1/investigations/{case}/views/{view}`,
+GG2b's strict reader), the ontology (`GET /v1/ontology`), the map's providers (`GET /v1/map/providers`, for the default basemap's
+local source) and, when any node has a reference, one `POST /v1/analytics/geometries` with the view's unique references; it filters
+nothing after the answers come. **Who may see it.** The Conduit authorises every read: the view behind the case's level, the
+geometries behind `investigate` and each reference's own handling, which the analytics adapter applies (rule 3). **Past the cap,
+nothing:** a view past the working-set cap is GG2b's typed refusal, said with its three options in words, and no map and no table.
+Every refusal of the view is **the same 404 page, words and status, as a path nothing serves**. The places go to the map module
+in the data block with no node id and no reference. **Left out, by field name.** Of `GeometryRecord`: `version`, `source_crs`,
+`source_x`, `source_y` and `handling` (the adapter has applied it). Every other field of `GeometryRecord` is drawn or checked.
+The keyboard surface is the map's zoom buttons, the map itself and the table, in that order; the page offers none of
+`MAP_VIEW_ACTIONS`. It merges only after WS4b.
+
+| # | Behaviour | Read from (path and words) | Test | Tree |
+| --- | --- | --- | --- | --- |
+| MP20 | A view with 12 located places and 5 not placeable, scripts on: the map module reaches `data-map-state="ready"` with the basemap and 12 circles drawn; the table holds the same 12. | `apps/pages/modules/map/case-map.page.ts` "the circles and their labels" | `case-map.test.ts`, `case-map.spec.ts` | GOV.UK |
+| MP21 | With scripts off the table of 12 is whole, each place's position in words. | `apps/pages/server/views/caseMapWords.ts` "positionWords" | `case-map.test.ts`, `case-map.spec.ts` | GOV.UK |
+| MP22 | A `Person` carrying a `geometry_ref` its type does not declare is not placed. | `packages/glass-shared/src/map/geometries.ts` "is never placed, whatever a node of it happens to carry" | `case-map.test.ts` | GOV.UK |
+| MP23 | A reference that does not resolve, or that the reader may not see, is absent: not drawn, not in the table, not counted. | `packages/glass-shared/src/map/geometries.ts` "absent, not dimmed" | `case-map.test.ts` | GOV.UK |
+| MP24 | Two readers of different clearance each see only what their own reads sent, on the map and in the table. | `apps/pages/server/caseMap.ts` "never kept between renders" | `case-map.test.ts` | GOV.UK |
+| MP25 | One render makes one view read, one ontology read, one providers read and one geometries call with the unique references; none when no node has a reference. | `apps/pages/server/caseMap.ts` "once per render" | `case-map.test.ts` | GOV.UK |
+| MP26 | A basemap not built (the local source's 404) is "The map's basemap has not been built" in the page's own words, never the route's detail; the table stays whole. | `apps/pages/server/views/caseMapWords.ts` "The map's basemap has not been built" | `case-map.test.ts`, `case-map.spec.ts` | GOV.UK |
+| MP27 | No located place is "Nothing in this view has a map position", and the basemap is drawn at its own centre. | `apps/pages/server/views/caseMapWords.ts` "Nothing in this view has a map position" | `case-map.test.ts`, `case-map.spec.ts` | GOV.UK |
+| MP28 | A view past the cap is GG2b's three options in words, with no map and no table. | `apps/pages/server/views/savedViewWords.ts` "Nothing of this view is shown." | `case-map.test.ts` | GOV.UK |
+| MP29 | A view of another person not shared, another case's, one that does not exist and a case the reader holds no level on are the same 404 page; a reader without `investigate` is told so, with no map and no table. | `apps/pages/server/caseMap.ts` "the page of a path nothing serves" | `case-map.test.ts` | GOV.UK |
+| MP30 | Each circle's colour is a `--ch-*` token by the ontology's channel for its type, read from the page's own stylesheet; each name is the Matrix's; a nameless place is said as its type. | `apps/pages/modules/map/caseMapLogic.ts` "--ch-" | `case-map.test.ts`, `case-map.spec.ts` | GOV.UK |
+| MP31 | The map's zoom buttons, the map and the table are reached by Tab in that order, with scripts on; with scripts off the table is reached through its skip link. | `apps/pages/tree-govuk/case-map.njk` "Skip to the table of places" | `case-map.spec.ts` | GOV.UK |
+| MP32 | No node id and no `geometry_ref` is in the HTML or the data block. | `apps/pages/server/caseMap.ts` "no node id and no reference" | `case-map.test.ts` | GOV.UK |
+| MP33 | The plain geometry steps live once, in `glass-shared`; the workspace's map tests pass unchanged but for their imports. | `packages/glass-shared/src/map/geometries.ts` "placeableTypes" | `case-map.test.ts` | GOV.UK |
+| MP34 | The page's own path, `/cases/map`, is in the route list once, and the Default tree serves it as a path nothing serves. | `apps/pages/tree-govuk/routes.yaml` "/cases/map" | `case-map.test.ts` | GOV.UK |
+
 ## Scenario CS — The reader's cases and one case's page with its brief, its history and its saved views (slices GR1a, GR1e and GR1d), and New case as a form (slice GR1b), GOV.UK tree
 
 **Status: written first, and there is no React-first proof** (25 November 2026, slice GR1a; the owner's rulings of 25 November 2026 on GR1a's draft: every proposal (a), and GR1a started before GG2b by his exception). ADR-152 decision 12 runs a scenario against today's React screen "where one exists": the React case list (`apps/workspace/src/investigation/CaseList.tsx`) is a menu of buttons with each case's views beneath it, and the React brief (`apps/workspace/src/investigation/CaseBrief.tsx`) is an editor, and the `cases-and-views` row's scenarios (A7, B14, B21) are journeys none of which is about the case list or the case page. So each row is read from those screens, from the Conduit's own routes and from the ADR's text, and `apps/pages/test/govuk/cases.test.ts` (vitest, the real service started for the GOV.UK tree, the real page list, a fixture Conduit that refuses what the real routes refuse) is the proof. **Every row runs on the GOV.UK tree**; the Default tree has no cases page yet and answers `/cases` as a path nothing serves (CS14). **Rows CS27 to CS44 are slice GR1b's, New case** (written first, 27 November 2026; the owner's rulings of 26 November 2026 on GR1b's draft: every proposal (a)): their page test is `apps/pages/test/govuk/cases-new.test.ts`, and CS8, CS12 and CS14 are as GR1b's rulings change them (the list reads the reader's rights, and the page answers a POST). **Rows CS45 to CS61 are slice GR1d's, the saved views** (written first, 26 November 2026, as that slice's CS16 to CS32, and numbered after GR1b's when main was taken in, 28 November 2026): their page test is `apps/pages/test/govuk/case-views.test.ts`, and CS8, CS12, CS14 and CS25 are as the saved views change them.
