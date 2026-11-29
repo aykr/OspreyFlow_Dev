@@ -1,0 +1,75 @@
+diff --git a/OspreyFlow_Build/spec/03_CONDUIT_MIDDLEWARE.md b/OspreyFlow_Build/spec/03_CONDUIT_MIDDLEWARE.md
+index 590c05a..47eb1dd 100644
+--- a/OspreyFlow_Build/spec/03_CONDUIT_MIDDLEWARE.md
++++ b/OspreyFlow_Build/spec/03_CONDUIT_MIDDLEWARE.md
+@@ -1634,6 +1634,10 @@ Gemini specification asks for, and it needs to exist from the first extraction c
+ later — retrofitting a golden set means hand-labelling against a corpus you have already come to
+ believe in.
+ 
++**What runs it** (`06_DECISIONS.md` ADR-020, Amendment 1). No CI job runs the set's recall gate, so no CI build fails on a drop in
++recall. `make golden-set`, on a live stack, runs the gate against ADR-020's pinned model. For each release the set is run on the
++deployment model, on a GPU, and its figure recorded as release evidence; no floor is set for that model.
++
+ **Extraction never writes directly to the graph.** It writes candidates to the staging layer.
+ Resolution and load are separate stages so that a bad extraction run is revertible.
+ 
+diff --git a/OspreyFlow_Build/spec/06_DECISIONS.md b/OspreyFlow_Build/spec/06_DECISIONS.md
+index 9ce1991..bd8b61e 100644
+--- a/OspreyFlow_Build/spec/06_DECISIONS.md
++++ b/OspreyFlow_Build/spec/06_DECISIONS.md
+@@ -42209,3 +42209,43 @@ the node and the link, written before the change; the leak test over the same re
+ a new item with a document and no note is refused (red: the old rule kept); the promotion check asks for a note whoever asks; and the
+ working set with drawn items opens and takes deltas within its budget, with a number of document reads that does not grow with the number
+ of items (red: one read for each element).
++
++### ADR-020, Amendment 1 (28 November 2026) — CI's `conformance-model` job checks the pipeline with a small model of its own (CO3g)
++
++Status: proposed by slice CO3g from the owner's ruling of 27 November 2026, option (a): CI's job alone runs a small pinned model, so CI
++checks the pipeline, and the deployment model's golden-set recall is measured on a GPU as release evidence. It takes effect on the
++owner's approval line, together with the change to the CI job (`process/lanes/v062/CO3G_CI_MODEL.diff`, which the owner applies). Until
++that change is applied, CI's job runs as the record above says.
++
++1. **The model of CI's job.** Under the setting `OSPREY_CONFORMANCE_SETTING=ci`, which CI's `conformance-model` job alone sets, the
++   suite's `extract()` case, the witness-statement test and the Phase 6 end-to-end exit criterion call `smollm2:360m` (Apache-2.0,
++   Ollama manifest `297281b699fc`, 726 MB; the licence register's row W9). The job pulls it and checks its manifest as this record's
++   pull-then-verify does. **For that job only** this changes the Decision's sentence that the suite runs against
++   `qwen2.5:0.5b-instruct` in the model gateway the CI job brings up, the sentence that the CI job mirrors `dev.yaml`'s pull of the
++   extraction model, and the Cost's 397 MB. No deployment pulls the model or may choose it.
++2. **Everywhere else nothing changes.** With the setting unset or empty (a developer's stack, `make conformance-model`, any other run),
++   the pipeline tests call this record's pin. Any other value of the setting is refused. A CI runner's own variables choose nothing.
++   The pins for `embed()`, `transcribe()` and `describe_image()`, every deployment's models, and the `conformance-model-vision` job are
++   not changed. Where another record or spec says the conformance suite runs on `qwen2.5:0.5b-instruct` (`05_DEPLOYMENT.md`; ADR-095),
++   it speaks of every run but CI's job.
++3. **CI's route bounds the answer's length.** The gateway's route for `smollm2:360m` sets `max_tokens` to 1,024. The route for this
++   record's pin sets none, and the product sends none. The reason is measured (`process/lanes/v062/CO3G_MEASUREMENT.md`): a small model
++   held to a JSON Schema sometimes writes an answer that does not end, which runs into the deadline. A cut answer is not valid JSON, so
++   the client asks again. **So CI's job no longer shows that an unbounded call ends**, and the measurement does not promise that the job
++   is never red on the model's account: its estimate is somewhat under 1 run in 100.
++4. **No CI job runs the golden set's recall gate.** Under the setting, `test_golden_set_recall_has_not_regressed` is skipped with the
++   reason "recall is measured on the deployment model as release evidence (the owner, 27 November)". It is never held to the small
++   model's figure. This changes the Stage 3 addendum's "CI regression detector": `tests/golden/baseline.json` is still the baseline for
++   this record's pin, and is run by `make golden-set` on a live stack, by whoever runs it. **No CI job fails a build on a drop in
++   recall** (`03_CONDUIT_MIDDLEWARE.md` §5.2 is changed to say so).
++5. **Release evidence.** For each release, `tests/golden/release_evidence.py` runs the golden set on the deployment model, on a GPU,
++   and records the figure (the command and the record's shape: `process/lanes/v062/slices/RL2.md`). It compares the figure with no
++   baseline. No floor for the deployment model is set here; whether to set one is the owner's.
++
++Tests that would fail (rule 12; in `tests/conformance/model_port/test_ci_model_setting.py`):
++`test_each_pipeline_test_asks_the_model_the_setting_chooses`,
++`test_the_end_to_end_exit_criterion_extracts_with_the_model_the_setting_chooses`,
++`test_under_the_setting_the_recall_test_is_skipped_in_words_and_asks_no_model`,
++`test_without_the_setting_the_recall_test_runs_on_adr_020s_pin`, `test_a_value_that_is_not_the_setting_never_skips_the_recall_test`,
++`test_the_gateway_routes_cis_model_and_bounds_its_answer`, `test_the_diff_gives_the_setting_and_the_small_model_to_conformance_model_alone`
++and `test_the_ci_model_is_pinned_and_its_licence_passes_the_registers_weight_test`.
+diff --git a/OspreyFlow_Build/spec/ADR_RESERVATIONS.md b/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
+index cfa6898..8ac0feb 100644
+--- a/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
++++ b/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
+@@ -131,6 +131,7 @@ Status is `reserved` (the number is held; the lane has not written it) or `writt
+ | ADR-152 Amendment 3 | The page service in a deployment is a setting, `pages.enabled`, off by default and turned on per deployment by the owner; while it is off no deployment's rendered output changes (the owner's ruling of 21 Nov on PL7a2; reference render first, slice PL7a2a) | v062 conductor | 2026-11-21 | written |
+ | ADR-152 Amendment 4 | A theme's override block, fonts entry and sign-in theme live in the theme's own folder (`OspreyFlow_Core/packages/themes/<name>/`); the shared design package names no theme; the React GOV.UK look is not moved (F7); the Default baseline is re-recorded once, in PL12d, with a diff of GOV.UK files only (the owner's rulings of 21 Nov on PL12; slice PL12a) | v062 conductor | 2026-11-21 | written |
+ | ADR-143 Amendment 8 | A drawn item's source document is told only to a reader who may read it when it is sent, and a drawn item needs a source note; ADR-152 decision 11 row X9 (the owner's rulings of 26 November on GG4b) | v062 GG4b | 2026-11-26 | written |
++| ADR-020 Amendment 1 | CI's `conformance-model` job checks the pipeline with a small model of its own, its answer bounded; no CI job runs the golden set's recall gate, and the deployment model's recall is release evidence (the owner's ruling of 27 November, option (a); slice CO3g) | slice-CO3g | 2026-11-28 | written |
+ 
+ ## Baseline
+ 

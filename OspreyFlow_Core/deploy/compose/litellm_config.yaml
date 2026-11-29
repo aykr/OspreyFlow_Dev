@@ -10,6 +10,20 @@ model_list:
     litellm_params:
       model: ollama_chat/qwen2.5:0.5b-instruct
       api_base: http://ollama:11434
+  # CI's `conformance-model` job alone (`adapters.model_litellm.CI_PIPELINE_MODEL`, pulled and
+  # checked by that job; the developer stack pulls no copy, so here it is only unreachable).
+  # `max_tokens` bounds its answer: the gateway CI's job runs (LiteLLM 1.101.0) sends it to Ollama
+  # as `num_predict`, captured from that release (slice CO3g: `gateway_cap_capture.json`, beside
+  # the developer repository's model port conformance suite, made again if that gateway or this
+  # route moves). The product sends no bound, and Ollama's default has none: a small model under a
+  # JSON Schema sometimes writes an answer that does not end, which is what ran CI's job into the
+  # 900-second deadline (measured, slice CO3g). A cut answer is not valid JSON, so the client asks
+  # again, three times in all.
+  - model_name: smollm2:360m
+    litellm_params:
+      model: ollama_chat/smollm2:360m
+      api_base: http://ollama:11434
+      max_tokens: 1024
   # `embed()`'s own model — `ollama/`, not `ollama_chat/`: an embeddings
   # call is not a chat completion, and LiteLLM routes the two prefixes to
   # different Ollama endpoints (`/api/embed` vs `/api/chat`) accordingly.

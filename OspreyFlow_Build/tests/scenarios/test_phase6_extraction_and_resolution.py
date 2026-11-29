@@ -7,11 +7,12 @@ pass that re-verifies all three clauses together, the same discipline Phase 5a's
 `test_hmp_graph.py` established for its acceptance scenario rather than trusting five stages'
 worth of individually-passing tests to compose correctly.
 
-Real LiteLLM/Ollama, real ArcadeDB, real Valkey (`make dev-up`). Two stand-ins: the extraction
-candidate store below (an echo; persistence is proved elsewhere), and clause 3's case layer
-(`in_a_case_with_a_layer`, since ADR-143 Amendment 1 an analyst's split goes into one): the split
-lands in a test layer no case owns, read here with every dataset, so clause 3 proves the pair is
-kept apart and the conflict recorded, not a case's own `trigger.honoured_splits`
+Real LiteLLM/Ollama, real ArcadeDB, real Valkey (`make dev-up`). The extraction model is the
+setting's (`tests/conformance/model_port/model_setting.py`, slice CO3g). Two stand-ins: the
+extraction candidate store below (an echo; persistence is proved elsewhere), and clause 3's case
+layer (`in_a_case_with_a_layer`, since ADR-143 Amendment 1 an analyst's split goes into one): the
+split lands in a test layer no case owns, read here with every dataset, so clause 3 proves the
+pair is kept apart and the conflict recorded, not a case's own `trigger.honoured_splits`
 (`test_trigger_layers.py` has that).
 
 One test function, not many, for the same reason `test_hmp_graph.py` gives: building the shared
@@ -38,7 +39,6 @@ from services.resolve.same_as_writer import record_conflicts, write_same_as_edge
 from valkey.asyncio import Valkey
 
 from adapters.graph_arcadedb.testing import arcadedb_adapter
-from adapters.model_litellm import CONFORMANCE_MODEL
 from adapters.model_litellm.testing import model_litellm_adapter
 from conduit_common.identity import new_id
 from ontology.handling import load_uk_le_scheme
@@ -54,6 +54,7 @@ from schemas.domain import (
     ProvenanceState,
     SourceRef,
 )
+from tests.conformance.model_port.model_setting import pipeline_model
 from tests.scenarios.fixtures.witness_statement import WITNESS_STATEMENT_TEXT
 from tests.services.api.case_dataset import in_a_case_with_a_layer  # noqa: F401 (a fixture)
 
@@ -158,11 +159,11 @@ async def test_phase6_exit_criterion_end_to_end() -> None:
                     profile=profile,
                     handling=_handling(),
                     principal=CLEARED,
-                    extraction_model=CONFORMANCE_MODEL,
+                    extraction_model=pipeline_model(),
                 )
                 if candidates:
                     break
-            assert candidates  # the real pinned model found at least one located person
+            assert candidates  # the real model found at least one located person
 
             tx = await graph.begin_transaction()
             extracted_node_id = await write_candidate(

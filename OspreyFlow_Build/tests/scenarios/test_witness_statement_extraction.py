@@ -17,13 +17,16 @@ what `06_DECISIONS.md` ADR-020 already warns extraction *quality* assertions can
 pin, and precision/recall against a document like this one is what Stage 3's golden set exists to
 measure properly, with a real sample size and a stated threshold — not a single boolean check here.
 This test proves the mechanism runs end to end against a real paragraph of prose, nothing more.
+
+It is a pipeline test, so its model is the setting's (`model_setting.py`, slice CO3g): ADR-020's
+pin, or CI's smaller model under `OSPREY_CONFORMANCE_SETTING=ci`.
 """
 
 from __future__ import annotations
 
-from adapters.model_litellm import CONFORMANCE_MODEL
 from adapters.model_litellm.testing import model_litellm_adapter
 from schemas.model import ExtractionRequest
+from tests.conformance.model_port.model_setting import pipeline_model
 from tests.scenarios.fixtures.witness_statement import (
     WITNESS_STATEMENT_SCHEMA,
     WITNESS_STATEMENT_TEXT,
@@ -35,7 +38,7 @@ async def test_extract_returns_nonempty_persons_from_the_witness_statement() -> 
         document_id="witness-statement-1",
         text=WITNESS_STATEMENT_TEXT,
         json_schema=WITNESS_STATEMENT_SCHEMA,
-        model=CONFORMANCE_MODEL,
+        model=pipeline_model(),
     )
     async with model_litellm_adapter() as adapter:
         result = await adapter.extract(request)

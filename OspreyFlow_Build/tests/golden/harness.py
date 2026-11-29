@@ -2,6 +2,13 @@
 "Every model-facing prompt is versioned and evaluated. A prompt change
 runs the golden set and reports the delta on the pull request." Phase 6 Stage 3.
 
+**CI under its own setting does not run this baseline's gate** (slice CO3g; the owner, 27 November
+2026): the text below says "for CI" of the pin it was measured on. Once CI's job sets it
+(`process/lanes/v062/CO3G_CI_MODEL.diff`), the job runs a smaller model for the pipeline alone and
+skips the gate; `release_evidence.py` records the deployment model's figure at a release. The
+decision record's words for this are `process/lanes/v062/CO3G_ADR020_AMENDMENT.diff`, the owner's
+to approve.
+
 **What this baseline number is, and what it is not.** `tests/golden/baseline.json`'s numbers
 (currently ~0.75 recall, ~0.53 precision for the one case that exists) are a **regression
 detector scoped specifically to the small, deterministic model `06_DECISIONS.md` ADR-020 pins for

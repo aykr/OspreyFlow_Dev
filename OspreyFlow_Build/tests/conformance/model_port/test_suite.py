@@ -28,6 +28,7 @@ from adapters.model_litellm import CONFORMANCE_MODEL, CONFORMANCE_TRANSCRIBE_MOD
 from adapters.model_litellm.errors import ExtractionFailedError, InvalidExtractionSchemaError
 from schemas.model import ExtractionRequest, TranscribeRequest
 from tests.conformance.model_port.fixtures import SAMPLE_SPEECH_WAV
+from tests.conformance.model_port.model_setting import pipeline_model
 from tests.conformance.registry import MODEL_PORT_ADAPTERS, ModelAdapterFactory
 
 pytestmark = pytest.mark.parametrize("factory", MODEL_PORT_ADAPTERS, ids=str)
@@ -69,11 +70,12 @@ async def test_extract_returns_data_conforming_to_the_requested_schema(
         "required": ["name"],
         "additionalProperties": False,
     }
+    model = pipeline_model()
     req = ExtractionRequest(
         document_id="doc-1",
         text="Extract the person's name mentioned: Owen Wilson went to the store.",
         json_schema=schema,
-        model=CONFORMANCE_MODEL,
+        model=model,
     )
     async with factory.context() as adapter:
         try:
@@ -84,7 +86,7 @@ async def test_extract_returns_data_conforming_to_the_requested_schema(
             raise AssertionError(f"extract failed for another reason: {exc}") from exc
 
     assert result.document_id == "doc-1"
-    assert result.model == CONFORMANCE_MODEL
+    assert result.model == model
     assert set(result.data) == {"name"}
     assert isinstance(result.data["name"], str)
     assert result.data["name"]  # a small model may not extract it exactly, but never blank
