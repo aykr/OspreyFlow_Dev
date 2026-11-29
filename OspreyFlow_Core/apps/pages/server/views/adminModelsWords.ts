@@ -49,6 +49,36 @@ export const ADMIN_MODELS_WORDS = {
   historyColumns: ["When", "What", "Engine", "Outcome"],
   noHistory: "Nothing has been changed here yet.",
   unreadable: "Models could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
+  // An engine's own page and its key (slice AD3p1): the React section's words where it has them (`Models.tsx`'s `KeyForm`).
+  keyHeading: "Key",
+  keyLabel: (label: string, rotates: boolean): string => `${rotates ? "New key" : "Key"} for ${label} (not shown, never sent back)`,
+  keyHint: (rotates: boolean): string =>
+    rotates
+      ? "The new key is checked against each of the engine's models before it replaces the one held: a key the provider refuses changes nothing."
+      : "The key is checked against each of the engine's models before it is kept: a key the provider refuses is not kept.",
+  setKey: (rotates: boolean): string => (rotates ? "Rotate the key" : "Set the key"),
+  removeKey: "Remove the key",
+  removeKeyLabel: (label: string): string => `Remove the key for ${label}`,
+  removeTitle: (label: string): string => `Remove the key for ${label}?`,
+  removeLede: (label: string): string =>
+    `The model gateway deletes the key. ${label} is then offered to no analyst until a key is set again. Nothing of the key is shown, here or anywhere.`,
+  removeConfirm: "Yes, remove the key",
+  keepKey: "No, keep the key",
+  iamRole: "This engine signs in by the gateway's own IAM role, so no key is kept for it.",
+  /** What a key write did, said once by the engine's page. Fixed words: never anything of the key. */
+  keySaid: (what: "set" | "rotated" | "removed"): string =>
+    what === "removed"
+      ? "Key removed. The engine is offered to no analyst until a key is set again."
+      : `Key ${what}. It is kept by the model gateway and never shown again.`,
+  errorTitle: "There is a problem",
+  keyEmpty: "Enter the key",
+  keyTooLong: "The key must be 4,096 characters or fewer. Nothing was sent.",
+  keyIamRole: (label: string): string => `${label} signs in by the gateway's own IAM role, so no key is kept for it; nothing was sent.`,
+  /** Said instead of the Conduit's words if they were ever to hold what was typed. */
+  keyRefused: "The key was refused, and nothing was changed. Nothing of it is shown here.",
+  keyNotKnown: "The Conduit could not be reached, so it is not known whether the key was changed. The key is not kept here: read the engine's key state again before entering it.",
+  removeNotKnown: "The Conduit could not be reached, so it is not known whether the key was removed. Read the engine's key state again.",
+  backToModels: "Back to Models",
 } as const;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -60,7 +90,8 @@ const jobName = (role: string): string => JOB_WORDS[role] ?? role;
 
 export interface ModelsView {
   declared: string[];
-  engines: { cells: string[]; address: string | null; keyNote: string | null; notMade: string | null }[];
+  /** `name` is the engine's own, for its page's link (slice AD3p1); none for the deployment's own models. */
+  engines: { cells: string[]; name: string | null; address: string | null; keyNote: string | null; notMade: string | null }[];
   checks: { name: string; before: string }[];
   defaults: string[];
 }
@@ -83,6 +114,7 @@ export function modelsView(body: unknown): ModelsView | undefined {
         ADMIN_MODELS_WORDS.noKeyNeeded,
         ADMIN_MODELS_WORDS.noLimits,
       ],
+      name: null,
       address: null,
       keyNote: null,
       notMade: null,
@@ -115,6 +147,7 @@ export function modelsView(body: unknown): ModelsView | undefined {
           budget_period: limits["budget_period"] === "day" || limits["budget_period"] === "month" ? limits["budget_period"] : null,
         }),
       ],
+      name,
       address: isString(p["api_base"]) ? p["api_base"] : null,
       // The date a key was set; who set it is left out for 0.7.0.
       keyNote: state === "set" && isString(e["key_set_at"]) ? ADMIN_MODELS_WORDS.keySetOn(utcStampOf(e["key_set_at"])) : null,
@@ -132,6 +165,49 @@ export function modelsView(body: unknown): ModelsView | undefined {
     return `${jobName(job)}: ${isString(engine) && engine !== "local" ? (labels.get(engine) ?? engine) : ADMIN_MODELS_WORDS.ownModel}`;
   });
   return { declared, engines, checks, defaults };
+}
+
+/** One engine, for its own page (slice AD3p1): its name and label, its key's state as an identifier and in words, and its notes. */
+export interface EngineView {
+  name: string;
+  label: string;
+  state: keyof typeof KEY_WORDS;
+  stateWords: string;
+  keyNote: string | null;
+  notMade: string | null;
+  address: string | null;
+  /** A key is set, so a new one rotates it ("New key", *Rotate the key*), as React says. */
+  rotates: boolean;
+  /** A key is set or lost, so *Remove the key* is offered, as React offers it. */
+  removable: boolean;
+  /** Whether a key may be entered at all: not for an engine signed in by the gateway's IAM role. */
+  takesKey: boolean;
+}
+
+/**
+ * The engine named `name` in a view the page can draw: `undefined` for a body that is not one (rule 2), `null` for a name it does not
+ * list. Its named fields alone, as `modelsView` reads them.
+ */
+export function engineView(body: unknown, name: string): EngineView | null | undefined {
+  const drawn = modelsView(body);
+  if (drawn === undefined) return undefined;
+  const row = drawn.engines.find((e) => e.name === name);
+  const raw = ((body as Record<string, unknown>)["engines"] as Record<string, unknown>[]).find((e) => (e["provider"] as Record<string, unknown>)["name"] === name);
+  if (row === undefined || raw === undefined) return null;
+  const state = raw["key_state"] as keyof typeof KEY_WORDS;
+  const given = (raw["provider"] as Record<string, unknown>)["label"];
+  return {
+    name,
+    label: isString(given) && given !== "" ? given : name,
+    state,
+    stateWords: KEY_WORDS[state],
+    keyNote: row.keyNote,
+    notMade: row.notMade,
+    address: row.address,
+    rotates: state === "set",
+    removable: state === "set" || state === "lost",
+    takesKey: state !== "iam_role",
+  };
 }
 
 export interface UsageView {

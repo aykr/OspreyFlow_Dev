@@ -203,7 +203,7 @@ def key_path_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"the session is given something other than fixed words: {assignment.strip()!r}")
     if re.search(r"\b(?:console\.\w+|log)\s*\(", code):
         found.append("the module that carries a key logs")
-    if re.search(r"""location:\s*(?!engineHref\()""", code):
+    if re.search(r"""location:(?!\s*engineHref\()""", code):
         found.append("a redirect's address is made from something other than the engine's name")
     return found
 
