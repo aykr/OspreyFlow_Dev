@@ -127,7 +127,13 @@ def frame_environment(config: OspreyConfig) -> dict[str, str]:
     With the GOV.UK identity switched on for the deployment (`harness.render.wants_govuk_identity`:
     the GOV.UK brand and `appearance.govuk_identity`), `OSPREY_PAGES_GOVUK_IDENTITY` is `1` (slice
     GF2; ADR-152 decision 14), and the service's image is then a switch-on build of its own
-    (`render.GOVUK_IDENTITY_SERVICES`). Off, the variable is not written at all."""
+    (`render.GOVUK_IDENTITY_SERVICES`). Off, the variable is not written at all.
+
+    `OSPREY_PAGES_MARKING` is always written (slice SB2): `harness.site.marking_floor`, the
+    deployment's `governance.marking` or its handling scheme's lowest, so the strip is never
+    "none"; a marking outside the scheme is refused at render, in that function's words."""
+    from harness.site import marking_floor
+
     appearance = config.appearance
     identity = appearance.brand == "govuk" and bool(appearance.govuk_identity)
     named = {
@@ -136,6 +142,9 @@ def frame_environment(config: OspreyConfig) -> dict[str, str]:
         "OSPREY_PAGES_PHASE": None if appearance.phase == "none" else appearance.phase,
         "OSPREY_PAGES_BANNER_TEXT": appearance.banner_text,
         "OSPREY_PAGES_GOVUK_IDENTITY": "1" if identity else None,
+        # The protective marking strip's floor (slice SB2; ADR-115 decision 2): always set, the
+        # deployment's own or its scheme's lowest, and a value outside the scheme refused here.
+        "OSPREY_PAGES_MARKING": marking_floor(config),
     }
     return {name: value.replace("$", "$$") for name, value in named.items() if value is not None}
 

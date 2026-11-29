@@ -37,6 +37,20 @@ test.describe("the account link in the header, by keyboard (slice SI1; scenario 
       await page.getByRole("button", { name: "Sign out" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).not.toHaveURL(new RegExp(`^${base}/account$`));
+test.describe("the places in the header, by keyboard (slice HM2; scenario FR33)", () => {
+  test("PK1: the Glass is the stop after the skip link, marked as the current place, and Enter on it from a case's page opens the cases list", async ({ page }) => {
+    await withCases(assets, async (base) => {
+      await openCases(page, base, "/cases?case=k-harbour");
+      // The banner names the place and the case, from the page's own view.
+      await expect(page.getByRole("region", { name: "Where you are" })).toHaveText("You are in the Glass · Harbour watch");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      const glass = page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "The Glass" });
+      await expect(glass).toBeFocused();
+      await expect(glass).toHaveAttribute("aria-current", "page");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases$`));
+      await expect(page.getByRole("region", { name: "Where you are" })).toHaveText("You are in the Glass");
     });
   });
 });
@@ -143,6 +157,8 @@ test.describe("New case by keyboard", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?new=1$`));
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("New case");
         await tabTo(page, "a: Skip to main content");
+        // The frame's places (slice HM2): this reader's rights open the Glass.
+        await tabTo(page, "a: The Glass");
         await tabTo(page, "button: Sign out");
         await tabTo(page, "a: Your account");
         await tabTo(page, "input: Case name");
@@ -201,6 +217,8 @@ test.describe("New case by keyboard", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=c-made-1$`));
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Untitled case");
         await tabTo(page, "a: Skip to main content");
+        // The frame's places (slice HM2): this reader's rights open the Glass.
+        await tabTo(page, "a: The Glass");
         await tabTo(page, "button: Sign out");
         await tabTo(page, "a: Your account");
         await tabTo(page, "a: Open the Ingest Studio");

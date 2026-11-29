@@ -118,6 +118,13 @@ export interface FrameSettings {
    * address alone); empty when the deployment sets none, which is off gov.uk. Never a request's `Host` header.
    */
   govukIdentity?: { publicHost: string };
+  /**
+   * `OSPREY_PAGES_MARKING`: the deployment's protective marking (`harness/site.py`'s `marking_floor`: `governance.marking`, or the
+   * handling scheme's lowest; slice SB2, ADR-115 decision 2). The strip shows it on a page with no case data, and never anything below
+   * it. The harness always sets it with the page service on; left out here (a test, a developer's start) the strip shows the scheme's
+   * lowest, read with the scheme.
+   */
+  marking?: string;
 }
 
 export interface Config {
@@ -347,6 +354,10 @@ function frameSettings(env: NodeJS.ProcessEnv): FrameSettings {
   }
   const serviceName = name("OSPREY_PAGES_SERVICE_NAME");
   const organisation = name("OSPREY_PAGES_ORGANISATION");
+  const marking = env["OSPREY_PAGES_MARKING"];
+  if (marking !== undefined && (marking.trim() === "" || marking.length > 64 || /[\r\n]/.test(marking))) {
+    throw new Error("OSPREY_PAGES_MARKING must be one line of at most 64 characters, a classification of the handling scheme");
+  }
   const identity = env["OSPREY_PAGES_GOVUK_IDENTITY"];
   if (identity !== undefined && !["", "1", "true", "0", "false"].includes(identity.trim().toLowerCase())) {
     throw new Error("OSPREY_PAGES_GOVUK_IDENTITY must be 1 or true for on, or 0, false or left out for off");
@@ -357,6 +368,7 @@ function frameSettings(env: NodeJS.ProcessEnv): FrameSettings {
     ...(serviceName === undefined ? {} : { serviceName }),
     phase,
     ...(banner === undefined ? {} : { bannerText: banner }),
+    ...(marking === undefined ? {} : { marking }),
     ...(on ? { govukIdentity: { publicHost: hostOf(env["OSPREY_PAGES_PUBLIC_ORIGIN"]) } } : {}),
   };
 }

@@ -6,8 +6,8 @@ image was built with) only to a principal whose rights open the place the guide 
 guide with the Glass, the developer guide with the Ingest Studio, the administration guide with
 Admin. The architecture guide is not served. Home links a guide only under a card the person's
 rights already open, but that is a convenience, never the gate (rule 3): this check is the gate, and
-it is the same test the place switcher makes (`apps/workspace/src/shell/places.ts`'s `placesFor`):
-one of the place's rights, and every right it `needs`.
+it is the same test the place switcher makes (`placesFor`, in
+`packages/glass-shared/src/shell/places.ts`): one of the place's rights, and every right it `needs`.
 
 The places' rights are written here, not read from `places.json`, because the Conduit's image does
 not carry the workspace; `tests/services/api/test_guides.py` holds this table to `places.json`, so

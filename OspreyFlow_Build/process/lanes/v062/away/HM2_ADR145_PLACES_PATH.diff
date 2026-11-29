@@ -1,0 +1,12 @@
+HM2 moved the places' table out of the workspace into the shared package (convention 5). spec/06_DECISIONS.md names its
+old path twice; this session may not edit that file, so here is the change for the owner. Nothing else in either record
+changes.
+
+--- a/OspreyFlow_Build/spec/06_DECISIONS.md
++++ b/OspreyFlow_Build/spec/06_DECISIONS.md
+@@ -27367 +27367 @@
+-   `apps/workspace/src/shell/places.json` names the three places and the single rights that open each; a
++   `packages/glass-shared/src/shell/places.json` names the three places and the single rights that open each; a
+@@ -31546 +31546 @@
+-`read_audit` alone opens the Admin place (its entry in `shell/places.json` and `placesByRole.json`,
++`read_audit` alone opens the Admin place (its entry in `packages/glass-shared/src/shell/places.json` and `placesByRole.json`,

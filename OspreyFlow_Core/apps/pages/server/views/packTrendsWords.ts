@@ -83,6 +83,8 @@ export interface PackTrendsView {
   standing: string;
   withheld: boolean;
   trends: TrendView[];
+  /** Each drawn trend's own marking, for the marking strip (slice SB2): never the pack's, which can name an item this page does not draw. */
+  markings: string[];
 }
 
 // ------------------------------------------------------------------------------------------------ the strict reader
@@ -247,15 +249,17 @@ function view(body: Fields, title: string, standing: string): PackTrendsView | u
   const items = body["items"];
   if (!isList(items) || !items.every(isItem) || typeof body["withheld"] !== "boolean" || !optional(body, "marking", isText, true)) return undefined;
   const trends: TrendView[] = [];
+  const markings: string[] = [];
   for (const item of items) {
     if (item.kind !== "trend") continue;
     const figures = item["trend"] as TrendFigures;
     trends.push(trendView(figures, item.marking));
+    markings.push(item.marking);
   }
   // The pack's own marking (`body["marking"]`) is read (it must be text or null) and not drawn: it is the highest of every kind of item the
   // reader may see, and this page draws the trends alone, so naming it could name a marking higher than anything on the page. Each trend
   // says its own.
-  return { kind: "trends", pack: PACK_TRENDS_WORDS.pack(title), standing, withheld: body["withheld"], trends };
+  return { kind: "trends", pack: PACK_TRENDS_WORDS.pack(title), standing, withheld: body["withheld"], trends, markings };
 }
 
 /** `GET /v1/investigations/{id}/packs/{pack_id}`'s `PackDraft`, or `undefined` when it is not one (said as "could not be read"). */

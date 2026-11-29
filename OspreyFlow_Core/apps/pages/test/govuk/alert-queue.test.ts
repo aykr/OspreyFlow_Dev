@@ -29,6 +29,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
 import { FOOTER_HREFS, FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import type { Express } from "express";
 import { TYPOLOGY_LABELS, typologyLabel } from "@ospreyflow/glass-shared";
 
@@ -271,6 +272,8 @@ describe("the alert queue page (the govuk tree)", () => {
     ];
     const w = await world([reader], rows.map((r) => held(mine.id, r)));
     const p = await w.as(reader);
+    // The sign-in's own home render asked the frame's rights read (slice HM2): the calls read here are this render's.
+    w.conduit.calls.splice(0);
     const res = await p.get(queueUrl(mine.id));
     expect(res.status).toBe(200);
     expect(res.type).toMatch(/html/);
@@ -285,7 +288,7 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(leakProblems(res.text, rows.flatMap(MARKER_FIELDS))).toEqual([]);
     // One read of the queue, with no filter, and one of the case list for the case's name: nothing else, and never a write.
     expect(queueCalls(w.conduit)).toEqual([`/v1/investigations/${mine.id}/alert-queue`]);
-    expect(w.conduit.calls.map((c) => `${c.method} ${c.path}`).sort()).toEqual([`GET /v1/investigations`, `GET /v1/investigations/${mine.id}/alert-queue`]);
+    expect(w.conduit.calls.map((c) => `${c.method} ${c.path}`).sort()).toEqual([`GET /v1/investigations`, `GET /v1/investigations/${mine.id}/alert-queue`, ...FRAME_READS].sort());
     const heading = headings(mainOf(res.text));
     expect(heading[0]).toEqual({ level: 1, text: "Alert queue" });
   });
@@ -547,8 +550,9 @@ describe("the alert queue page (the govuk tree)", () => {
       expect(sameFor(res.text, p.signed.csrf), raw).toBe(sameFor((await p.get(NOWHERE)).text, p.signed.csrf));
     }
     // A request with no session learns nothing and is sent to sign-in; the Conduit is not asked.
+    const asOk = await w.as(ok);
     const before = w.conduit.calls.length;
-    const bare =await request((await w.as(ok)).app).get(queueUrl(mine.id));
+    const bare = await request(asOk.app).get(queueUrl(mine.id));
     expect(bare.status).toBe(302);
     expect(bare.headers["location"]).toBe("/session/sign-in");
     expect(w.conduit.calls.length).toBe(before);

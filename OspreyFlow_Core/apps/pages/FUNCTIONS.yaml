@@ -370,17 +370,17 @@ functions:
   - id: govuk-frame
     name: "GOV.UK frame (header, footer, phase banner, skip link) and light/dark switch"
     where: "apps/workspace/src/brand/, apps/workspace/src/theme/; GOV.UK frame apps/pages/tree-govuk/layout.njk, apps/pages/server/frame.ts, apps/pages/server/statements.ts"
-    slice: "R1 (header); GF1; GF2"
-    scenario: "FR1, FR2, FR3, FR4, FR5, FR6, FR7, FR8, FR9, FR10, FR11, FR12, FR13, FR14, FR15, FR16, FR17, FR18, FR19, FR20, FR21, FR22, FR23, FR24"
+    slice: "R1 (header); GF1; GF2; HM2"
+    scenario: "FR1, FR2, FR3, FR4, FR5, FR6, FR7, FR8, FR9, FR10, FR11, FR12, FR13, FR14, FR15, FR16, FR17, FR18, FR19, FR20, FR21, FR22, FR23, FR24, FR25, FR26, FR27, FR28, FR29, FR30, FR31, FR32, FR33, FR34"
     route: "/accessibility-statement"
     status: "owner to rule"
   # The owner rules on this row.
   - id: status-bar
     name: "Status bar (dimmed count, withheld sentence) and classification strip"
-    where: "apps/workspace/src/statusbar/ (71); apps/workspace/src/shell/ClassificationStrip.tsx (38, already in the shell count)"
-    slice: "none named"
-    scenario: "A3"
-    route: ""
+    where: "apps/workspace/src/statusbar/ (71); apps/workspace/src/shell/ClassificationStrip.tsx (38, already in the shell count); GOV.UK strip apps/pages/server/markingStrip.ts, apps/pages/tree-govuk/layout.njk"
+    slice: "none named; SB2; SB1"
+    scenario: "A3, SB1, SB2, SB3, SB4, SB5, SB6, SB7, SB8, SB9, SB10, SB11, SB12, SB13, SB14, SB15"
+    route: "/help"
     status: "owner to rule"
   # A function, built as PL8 (the owner, 20 November 2026): not an exception, whatever Amendment 1's earlier wording said.
   - id: panel-frames

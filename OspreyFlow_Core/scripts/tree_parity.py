@@ -32,6 +32,11 @@ for the other, and the tree read "complete" early (and I22 would then drop the w
 GOV.UK deployment). That is `ValueError` naming both rows and the route, whatever else the files
 say (an empty route is no route, so unrouted rows are not duplicates of one another).
 
+The one exception is the owner's P7 (a) of 28 November 2026: a row with no page of its own may
+name a route the service already serves, and so counts as having its page when that page is
+listed. Which rows may, on which route, is `BORROWED_ROUTES`, written out row by row (`/help` for
+the status bar, `/` for Home and Needs you); any other pair is refused as above (slice SB1).
+
 A file that exists but cannot be read as its shape says (not YAML, `routes` not a list of strings, a
 row that is not a mapping) raises `ValueError`: a corrupt record is an error to see, never a quiet
 "complete" or a quiet "partial".
@@ -96,12 +101,24 @@ def _routes(path: Path) -> list[str] | None:
     return items
 
 
+#: The rows that may name a route another row's page serves: the owner's P7 (a) of 28 November
+#: 2026 ("a row may name a route the service already serves"), for the rows with no page of their
+#: own, each named here with the route he gave it. Any other pair giving one route is refused.
+BORROWED_ROUTES: dict[str, frozenset[str]] = {
+    "/help": frozenset({"status-bar"}),
+    "/": frozenset({"top-bar-home", "needs-you"}),
+}
+
+
 def _check_unique_routes(rows: Sequence[dict[str, Any]]) -> None:
-    """Raise `ValueError` when two rows give the same (non-empty) GOV.UK route."""
+    """Raise `ValueError` when two rows give the same (non-empty) GOV.UK route, unless one is a
+    row the owner's P7 (a) lets borrow that route (`BORROWED_ROUTES`)."""
     owner: dict[str, Any] = {}
     for row in rows:
         route = row.get("route")
         if not isinstance(route, str) or route == "":
+            continue
+        if row.get("id") in BORROWED_ROUTES.get(route, frozenset()):
             continue
         if route in owner:
             raise ValueError(

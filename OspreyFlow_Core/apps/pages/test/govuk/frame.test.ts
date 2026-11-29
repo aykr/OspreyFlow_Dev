@@ -48,6 +48,7 @@ import { testClock } from "../support/clock.js";
 import { fakeConduit } from "../support/fakeConduit.js";
 import type { FakeConduit } from "../support/fakeConduit.js";
 import { csrfFromPage, cookieFrom, request } from "../support/http.js";
+import { FRAME_READS, asLines } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 
@@ -353,7 +354,9 @@ describe("the frame on every page", () => {
       expect(res.status, path).toBe(200);
       expect(textOf(headerOf(res.text)), path).toContain("A department");
     }
-    expect(conduit.calls).toEqual([]);
+    // The frame's settings read nothing and the two pages ask nothing; the one read per render is the places' rights (slice HM2, FR25):
+    // the sign-in's own home render, then each of the two pages.
+    expect(asLines(conduit.calls)).toEqual([...FRAME_READS, ...FRAME_READS, ...FRAME_READS]);
   });
 
   it("FR12: every GOV.UK page's stops end with the footer's two links, after the page's own", async () => {

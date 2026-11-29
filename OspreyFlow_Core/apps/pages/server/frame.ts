@@ -91,6 +91,9 @@ export interface FrameView {
   crown: boolean;
   /** The name after the logotype when `identity`: the service's, else the organisation's (the logotype is in the first name's place). */
   identityServiceName: string | null;
+  /** The deployment's marking (`OSPREY_PAGES_MARKING`, slice SB2): the strip's floor, and all it says on a page with no case data, the
+   * 404 page and every refusal. `null` when the setting is left out. */
+  markingFloor: string | null;
   /** the GOV.UK typeface's stylesheet, only when `crown`. */
   identityStylesheet: string | null;
 }
@@ -117,6 +120,7 @@ export function frameView(settings: FrameSettings = { phase: "none" }, identityS
     identity,
     crown,
     identityServiceName: identity ? (service ?? organisation) : null,
+    markingFloor: settings.marking ?? null,
     identityStylesheet: crown ? (identityStylesheet ?? null) : null,
   };
 }

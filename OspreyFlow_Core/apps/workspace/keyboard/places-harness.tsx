@@ -30,7 +30,7 @@ import { PlaceSwitcher } from "../src/shell/PlaceSwitcher";
 import { useLastGlassView } from "../src/shell/placeMemory";
 import { openCase } from "../src/investigation/caseNavigation";
 import { initialInvestigationId } from "../src/investigation/investigationId";
-import { placesFor, type PlaceId } from "../src/shell/places";
+import { placesFor, type PlaceId } from "@ospreyflow/glass-shared";
 import { LeftRail } from "../src/shell/LeftRail";
 import { AskPage } from "../src/questions/AskPage";
 import { useAskPage } from "../src/questions/useAskPage";

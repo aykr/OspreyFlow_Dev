@@ -395,6 +395,9 @@ export interface BoardView {
   /** What the reader may do to the board, when the route says they may draw on it (`may_draw`); otherwise `undefined`, and the page
    * draws no control. `share` only while it is not shared: there is no unshare route. */
   own: { here: string; confirm: string; share: boolean } | undefined;
+  /** The classification of every item and link the page draws (the drawn, the loaded and the links), for the marking strip (slice SB2):
+   * never the route's own `markings` list, which can name what this reader was not sent. */
+  markings: string[];
 }
 
 /** One board as the page draws it, or `undefined` when the body is not the route's for this case and board, names an element twice, its
@@ -448,6 +451,7 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
     loaded: nodesRead.filter((node) => !drawnIds.has(node.id)).map((node) => ({ label: itemLabel(node), type: node.type, marking: node.marking })),
     links,
     own: may_draw ? { here: boardHref(caseId, boardId), confirm: confirmHref(caseId, boardId), share: !read.shared } : undefined,
+    markings: [...nodesRead.map((node) => node.marking), ...edgesRead.map((edge) => edge.marking)],
   };
 }
 
