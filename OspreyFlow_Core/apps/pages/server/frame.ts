@@ -14,8 +14,54 @@
  *
  * The settings are the same for every reader and every request: the frame reads nothing, and a page's 404 is the same page for
  * everyone (the frame's own access-control case, FR11).
+ *
+ * The GOV.UK identity (slice GF2; ADR-152 decision 14, invariant I9; ADR-132 decision 9 and Amendment 7) is drawn only when all three
+ * hold: the deployment's switch is on (`settings.govukIdentity`), the tree is GOV.UK's, and the build holds the identity's files (a
+ * switch-on build, `scripts/identity.mjs`). Then the logotype takes the first name's place; and only on a gov.uk address, decided by
+ * the service's own public origin and never by a request's `Host`, the crown, GDS Transport's stylesheet and the full footer with
+ * Crown copyright and the Open Government Licence line.
  */
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { isGovUkHost } from "@ospreyflow/glass-shared";
+
+import { ASSETS_PREFIX } from "./assets.js";
 import type { FrameSettings } from "./config.js";
+
+/** Where the identity's public files are served (its stylesheet and faces, under a folder named by their content). */
+export const IDENTITY_PREFIX = `${ASSETS_PREFIX}/govuk-identity`;
+
+/** What a switch-on build holds, read from its folder. */
+export interface IdentityFiles {
+  templates: string;
+  publicDir: string;
+  /** The stylesheet's address. */
+  stylesheet: string;
+}
+
+/** The identity folder of a build beside the running service (`dist/govuk-identity`), or undefined when the build holds none. */
+export function defaultIdentityDir(): string | undefined {
+  for (const relative of ["../govuk-identity", "../dist/govuk-identity"]) {
+    const dir = fileURLToPath(new URL(relative, import.meta.url));
+    if (existsSync(join(dir, "manifest.json"))) return dir;
+  }
+  return undefined;
+}
+
+/** Reads a switch-on build's identity folder. Throws, in words, when there is none: the switch is on and nothing can be drawn. */
+export function govukIdentityFiles(dir: string | undefined): IdentityFiles {
+  const manifest = dir === undefined ? undefined : join(dir, "manifest.json");
+  if (dir === undefined || manifest === undefined || !existsSync(manifest)) {
+    throw new Error("the GOV.UK identity is switched on and this build holds none of its files: build with OSPREY_GOVUK_IDENTITY=1");
+  }
+  const said = JSON.parse(readFileSync(manifest, "utf8")) as { stylesheet?: unknown };
+  if (typeof said.stylesheet !== "string" || !/^[A-Z0-9]{8}\/govuk-identity\.css$/.test(said.stylesheet)) {
+    throw new Error("the GOV.UK identity's manifest names no stylesheet of the build's own shape");
+  }
+  return { templates: join(dir, "templates"), publicDir: join(dir, "public"), stylesheet: `${IDENTITY_PREFIX}/${said.stylesheet}` };
+}
 
 /** The product's own name, when the deployment names neither the organisation nor the service. */
 export const PRODUCT_NAME = "OspreyFlow";
@@ -39,9 +85,23 @@ export interface FrameView {
   organisation: string | null;
   statementsPath: string;
   cookiesPath: string;
+  /** The GOV.UK logotype in the first name's place (slice GF2): the switch on, the GOV.UK tree, a switch-on build. */
+  identity: boolean;
+  /** The crown, GDS Transport and the full footer: `identity`, and the service's own public origin on gov.uk. */
+  crown: boolean;
+  /** The name after the logotype when `identity`: the service's, else the organisation's (the logotype is in the first name's place). */
+  identityServiceName: string | null;
+  /** GDS Transport's stylesheet, only when `crown`. */
+  identityStylesheet: string | null;
 }
 
-export function frameView(settings: FrameSettings = { phase: "none" }): FrameView {
+/**
+ * `identityStylesheet` is the build's identity stylesheet, given only on the GOV.UK tree and only when the build holds the files
+ * (`app.ts`); without it the switch draws nothing, whatever the settings say.
+ */
+export function frameView(settings: FrameSettings = { phase: "none" }, identityStylesheet?: string): FrameView {
+  const identity = settings.govukIdentity !== undefined && identityStylesheet !== undefined;
+  const crown = identity && isGovUkHost(settings.govukIdentity?.publicHost ?? "");
   const organisation = settings.organisation ?? null;
   const service = settings.serviceName ?? null;
   const phaseTag = settings.phase === "alpha" ? "Alpha" : settings.phase === "beta" ? "Beta" : null;
@@ -54,5 +114,9 @@ export function frameView(settings: FrameSettings = { phase: "none" }): FrameVie
     organisation,
     statementsPath: STATEMENTS_PATH,
     cookiesPath: `${STATEMENTS_PATH}#${COOKIES_ANCHOR}`,
+    identity,
+    crown,
+    identityServiceName: identity ? (service ?? organisation) : null,
+    identityStylesheet: crown ? (identityStylesheet ?? null) : null,
   };
 }

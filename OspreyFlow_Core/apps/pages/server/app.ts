@@ -46,7 +46,7 @@ import type { SessionStore } from "./sessionStore.js";
 import { SIGNED_OUT_WORDS, isV1Path, rawPathOf, refuseJson } from "./v1.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import type { FrameSettings } from "./config.js";
-import { frameView } from "./frame.js";
+import { IDENTITY_PREFIX, frameView, govukIdentityFiles } from "./frame.js";
 
 export interface AppDeps {
   store: SessionStore;
@@ -111,6 +111,11 @@ export interface AppDeps {
    * changed (rule 15). A deployment never sets it; `start.ts` does not pass it.
    */
   treeDir?: string;
+  /**
+   * The build's GOV.UK identity folder (`dist/govuk-identity`, which only a switch-on build holds: `scripts/identity.mjs`, slice GF2).
+   * Read only when the frame's switch is on and the tree is GOV.UK's; a build that holds it with the switch off draws nothing of it.
+   */
+  identityDir?: string;
 }
 
 /**
@@ -216,7 +221,10 @@ export function createApp(deps: AppDeps): Express {
   // The front proxy terminates TLS and says so in `X-Forwarded-Proto`; `express-session` sends a `Secure`
   // cookie only on a request it believes arrived over TLS. Only a hop on a private address is believed.
   app.set("trust proxy", "loopback, linklocal, uniquelocal");
-  nunjucks.configure([deps.treeDir ?? treeFolder(tree), ...(deps.viewDirs ?? [])], { autoescape: true, express: app, noCache: false });
+  // The GOV.UK identity (slice GF2): only on the GOV.UK tree, only with the deployment's own switch on, and only from a build that
+  // holds its files. Read before the templates are configured, so its two templates are found only when it is on.
+  const identity = tree === "govuk" && deps.frame?.govukIdentity !== undefined ? govukIdentityFiles(deps.identityDir) : undefined;
+  nunjucks.configure([deps.treeDir ?? treeFolder(tree), ...(identity ? [identity.templates] : []), ...(deps.viewDirs ?? [])], { autoescape: true, express: app, noCache: false });
   app.set("view engine", "njk");
   // What the Studio pages (slice IS5a) read from the app: the Conduit's address and limits, the store that holds a staged
   // release folder, the clock and the log. Settings, never a request's own.
@@ -233,12 +241,13 @@ export function createApp(deps: AppDeps): Express {
 
   // The built assets, with no session: a sign-in page needs its stylesheet, and an asset is the same for everyone. Mounted
   // before the session middleware so that nothing reads the store, and after the headers so that each carries the policy.
+  if (identity) app.use(IDENTITY_PREFIX, assetsHandler(identity.publicDir));
   if (deps.assets) app.use(ASSETS_PREFIX, assetsHandler(deps.assets.dir));
   // What the layout links to and a page's template names: the stylesheet, and `asset('modules/<name>.ts')` for a script.
   const manifest = deps.assets?.manifest;
   // The frame's settings (slice GF1), worked out once and the same for every request and every reader: the GOV.UK layout draws
   // them, so no page module does; the Default tree's layout reads none of them.
-  const frame = frameView(deps.frame);
+  const frame = frameView(deps.frame, identity?.stylesheet);
   app.use((_req, res, next) => {
     res.locals["frame"] = frame;
     res.locals["stylesheet"] = manifest?.["pages.css"] === undefined ? undefined : assetUrl(manifest, "pages.css");
