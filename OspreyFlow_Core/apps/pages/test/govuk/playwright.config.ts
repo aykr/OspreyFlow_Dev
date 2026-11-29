@@ -13,6 +13,9 @@ import { defineConfig } from "@playwright/test";
 //     walkthrough (`keyboard/playwright.config.ts`).
 // `test:govuk` takes no filter, so it runs the whole folder; the two keyboard scripts name `keyboard/ scripts-off/`.
 export default defineConfig({
+  // The run's folder for keyboard proofs (`apps/provedActions.ts`): the saved view page's keyboard spec is the first GOV.UK spec to prove
+  // `CANVAS_ACTIONS` ids and check their coverage (slice GG2b, GV13). It only names a new empty folder; the other specs never read it.
+  globalSetup: "../../../provedActions.ts",
   testDir: ".",
   testMatch: /.*\.spec\.ts$/,
   timeout: 60_000,

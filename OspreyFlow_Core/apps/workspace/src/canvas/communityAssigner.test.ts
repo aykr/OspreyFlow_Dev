@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { assignCommunities } from "./communities";
+import { assignCommunities } from "@ospreyflow/glass-shared";
 import { latestOnly, workerAssign } from "./communityAssigner";
 
 describe("assignCommunities (ADR-119)", () => {

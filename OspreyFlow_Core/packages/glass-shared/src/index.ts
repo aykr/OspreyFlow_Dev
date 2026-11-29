@@ -69,7 +69,7 @@
 //   canvas/nodeGestures, forceLayout, removeNodes, edgeSelection, settledAnchor, nodeDrag, nodeHitArea,
 //   chunkedTextureRefresh, provenancePatterns, singleFlight, focusAnnouncement, linkLabel, zoomBands, edgeTypeMenu,
 //   expansionGate, expansionPreview, expansionOutcome, layoutModes, cameraMoves, communityLinks, linkHover,
-//   linksAmong, valueIcons; color/nodeVisual; ontology/schema
+//   linksAmong, capSentence, communities, valueIcons; color/nodeVisual; ontology/schema
 //                             the canvas's and the graph's plain logic (the gestures, the force and arranged layouts,
 //                             the zoom bands, the link words, the expansion's gate and preview, the camera's redraws,
 //                             the community links, the value icons), the node's drawing as one generated image, and the
@@ -226,11 +226,16 @@ export {
 export * from "./connections/connectionsApi";
 export * from "./explore/exploreApi";
 export * from "./map/providers";
+// The map's plain geometry steps (slice GG5b2): placeable types, a node's reference, the references of a set of nodes, a polygon's
+// centroid and the coordinates the references resolve to, moved from the workspace's `map/geometries.ts`.
+export * from "./map/geometries";
 export * from "./metrics/api";
 export * from "./ownership/api";
 export * from "./search/addFromListApi";
 export * from "./site/api";
 export * from "./site/bilinear";
+// A site plan's own bearing, and "mirrored" (slice GG5e2).
+export * from "./site/planBearing";
 export * from "./strength/api";
 export * from "./watches/api";
 export * from "./time/utcStamp";
@@ -350,7 +355,12 @@ export * from "./canvas/cameraMoves";
 export * from "./canvas/communityLinks";
 export * from "./canvas/linkHover";
 export * from "./canvas/linksAmong";
+export * from "./canvas/capSentence";
+export * from "./canvas/communities";
 export * from "./canvas/valueIcons";
 export * from "./color/nodeVisual";
 export * from "./ontology/schema";
 export * from "./perf/fixture";
+// The Matrix's rows and the default label (slice GG2d, moved from the workspace: I11).
+export * from "./canvas/defaultLabel";
+export * from "./matrix/matrixRows";

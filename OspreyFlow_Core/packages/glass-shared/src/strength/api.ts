@@ -15,12 +15,18 @@ import type {
 
 export type RarityScope = "dataset" | "case";
 
-async function call<T>(url: string, bearerToken: string, init: RequestInit = {}): Promise<T> {
+/**
+ * `bearerToken` null: the caller is a page of the page service, whose `/v1` forwarder holds the person's token on the server and sends it
+ * itself (ADR-152 decision 5; slice GG2e2), so no `Authorization` is sent from the browser; `headers` then carries the page's own
+ * anti-forgery token (`X-CSRF-Token`), which the forwarder asks of every write.
+ */
+async function call<T>(url: string, bearerToken: string | null, init: RequestInit = {}, headers: Record<string, string> = {}): Promise<T> {
   const response = await fetch(url, {
     ...init,
     headers: {
-      Authorization: `Bearer ${bearerToken}`,
+      ...(bearerToken === null ? {} : { Authorization: `Bearer ${bearerToken}` }),
       ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...headers,
     },
   });
   if (!response.ok) {
@@ -63,27 +69,28 @@ export function saveCaseInfluencers(
 
 export function fetchConnectionStrengths(
   apiBaseUrl: string,
-  bearerToken: string,
+  bearerToken: string | null,
   investigationId: string,
   edgeIds: string[] | null = null,
+  headers: Record<string, string> = {},
 ) {
-  return call<ConnectionStrengths>(caseUrl(apiBaseUrl, investigationId, "connection-strength"), bearerToken, {
-    method: "POST",
-    body: JSON.stringify({ edge_ids: edgeIds }),
-  });
+  return call<ConnectionStrengths>(
+    caseUrl(apiBaseUrl, investigationId, "connection-strength"),
+    bearerToken,
+    { method: "POST", body: JSON.stringify({ edge_ids: edgeIds }) },
+    headers,
+  );
 }
 
 export function fetchRarity(
   apiBaseUrl: string,
-  bearerToken: string,
+  bearerToken: string | null,
   investigationId: string,
   scope: RarityScope,
   pairs: [string, string][] = [],
+  headers: Record<string, string> = {},
 ) {
-  return call<RarityResult>(caseUrl(apiBaseUrl, investigationId, "rarity"), bearerToken, {
-    method: "POST",
-    body: JSON.stringify({ scope, pairs }),
-  });
+  return call<RarityResult>(caseUrl(apiBaseUrl, investigationId, "rarity"), bearerToken, { method: "POST", body: JSON.stringify({ scope, pairs }) }, headers);
 }
 
 export function fetchInfluencerHistory(apiBaseUrl: string, bearerToken: string) {

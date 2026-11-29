@@ -3,18 +3,49 @@
 // graphology instance and nothing else.
 import { describe, expect, it } from "vitest";
 
-import { makeEdge, makeNode } from "../testing/fixtures";
-import { createWorkingSet } from "@ospreyflow/glass-shared";
+import type { Edge, Node } from "../../../schemas/generated";
+import { defaultLabel } from "../canvas/defaultLabel";
+import { createWorkingSet } from "../workingset/store";
 import {
   PAGE_SIZE,
   entityRows,
+  entityRowsOf,
   linkRows,
+  linkRowsOf,
   pageContaining,
   pageOf,
   provenanceText,
   sortRows,
 } from "./matrixRows";
-import { nodeLabel } from "../canvas/nodeAttributes";
+
+// Moved with `matrixRows.ts` from the workspace (slice GG2d). The workspace's own fixtures (`apps/workspace/src/testing/fixtures.ts`)
+// and its canvas's `nodeLabel` are the workspace's, so the two node and link makers are written here as they are there, and the rows
+// are named by the shared default label, the label the workspace's `nodeLabel` falls back to with no choice made.
+const nodeLabel = defaultLabel;
+
+function makeNode(id: string, overrides: Partial<Node> = {}): Node {
+  return {
+    id,
+    type: "Person",
+    provenance: { state: "asserted", sources: [{ document_id: "doc-1", locator: "p.1", excerpt_hash: "a".repeat(64) }], first_seen: "2026-01-01T00:00:00Z" },
+    handling: { classification: "OFFICIAL", handling_code: "P", originator: "unit-1", owning_unit: "unit-1" },
+    audit: { created_at: "2026-01-01T00:00:00Z", created_by: "loader-1" },
+    ...overrides,
+  };
+}
+
+function makeEdge(id: string, source: string, target: string, overrides: Partial<Edge> = {}): Edge {
+  return {
+    id,
+    type: "ASSOCIATE_OF",
+    source,
+    target,
+    provenance: { state: "asserted", sources: [{ document_id: "doc-1", locator: "p.1", excerpt_hash: "a".repeat(64) }], first_seen: "2026-01-01T00:00:00Z" },
+    handling: { classification: "OFFICIAL", handling_code: "P", originator: "unit-1", owning_unit: "unit-1" },
+    audit: { created_at: "2026-01-01T00:00:00Z", created_by: "loader-1" },
+    ...overrides,
+  };
+}
 
 function fixture() {
   const ws = createWorkingSet();
@@ -47,7 +78,7 @@ function fixture() {
 describe("the Matrix view's entity rows", () => {
   it("has one row per node in the working set, named as the canvas names it", () => {
     const ws = fixture();
-    const rows = entityRows(ws.graph);
+    const rows = entityRows(ws.graph, nodeLabel);
     expect(rows.map((r) => r.id).sort()).toEqual(["e1", "p1", "p2", "p3"]);
     for (const row of rows) {
       expect(row.name).toBe(nodeLabel(ws.graph.getNodeAttribute(row.id, "data")));
@@ -56,7 +87,7 @@ describe("the Matrix view's entity rows", () => {
   });
 
   it("gives each its type, its own marking, its provenance and its links in view", () => {
-    const rows = entityRows(fixture().graph);
+    const rows = entityRows(fixture().graph, nodeLabel);
     const okafor = rows.find((r) => r.id === "p1")!;
     expect(okafor).toMatchObject({ type: "Person", marking: "OFFICIAL", provenance: "asserted", links: 3 });
     const brennan = rows.find((r) => r.id === "p3")!;
@@ -70,7 +101,7 @@ describe("the Matrix view's entity rows", () => {
   });
 
   it("marks a node the cross-filter dims, and keeps it (§2 rule 2: filters dim, they do not remove)", () => {
-    const rows = entityRows(fixture().graph, new Set(["p2"]));
+    const rows = entityRows(fixture().graph, nodeLabel, new Set(["p2"]));
     expect(rows).toHaveLength(4);
     expect(rows.find((r) => r.id === "p2")?.dimmed).toBe(true);
     expect(rows.find((r) => r.id === "p1")?.dimmed).toBe(false);
@@ -79,17 +110,17 @@ describe("the Matrix view's entity rows", () => {
   it("never shows a node the working set does not hold: removed, it is gone from the rows", () => {
     const ws = fixture();
     ws.store.getState().applyDelta({ seq: 2, op: "remove", node_ids: ["p3"] });
-    const rows = entityRows(ws.graph);
+    const rows = entityRows(ws.graph, nodeLabel);
     expect(rows.map((r) => r.id)).not.toContain("p3");
     // Its link went with it, and the count of links in view says so.
     expect(rows.find((r) => r.id === "p1")?.links).toBe(2);
-    expect(linkRows(ws.graph, []).map((r) => r.id)).not.toContain("l3");
+    expect(linkRows(ws.graph, [], nodeLabel).map((r) => r.id)).not.toContain("l3");
   });
 
   it("carries no number about what is withheld: a row is only what the reader's view holds", () => {
     const ws = fixture();
     expect(ws.store.getState().withheld).toBe(true);
-    const rows = entityRows(ws.graph);
+    const rows = entityRows(ws.graph, nodeLabel);
     expect(rows).toHaveLength(ws.graph.order);
     for (const row of rows) {
       expect(Object.keys(row).sort()).toEqual(["dimmed", "id", "links", "marking", "name", "provenance", "type"]);
@@ -99,7 +130,7 @@ describe("the Matrix view's entity rows", () => {
 
 describe("the Matrix view's link rows", () => {
   it("has one row per link, read by its type's label and its ends' names", () => {
-    const rows = linkRows(fixture().graph, [{ name: "USES", label: "Uses" }]);
+    const rows = linkRows(fixture().graph, [{ name: "USES", label: "Uses" }], nodeLabel);
     expect(rows).toHaveLength(3);
     const uses = rows.find((r) => r.id === "l2")!;
     expect(uses).toMatchObject({
@@ -116,14 +147,14 @@ describe("the Matrix view's link rows", () => {
   });
 
   it("marks a link the cross-filter dims", () => {
-    const rows = linkRows(fixture().graph, [], new Set(["l1"]));
+    const rows = linkRows(fixture().graph, [], nodeLabel, new Set(["l1"]));
     expect(rows.find((r) => r.id === "l1")?.dimmed).toBe(true);
   });
 });
 
 describe("sorting and paging", () => {
   it("sorts by a column either way, numbers as numbers, names as a person reads them", () => {
-    const rows = entityRows(fixture().graph);
+    const rows = entityRows(fixture().graph, nodeLabel);
     expect(sortRows(rows, "name", "ascending").map((r) => r.id)).toEqual(["e1", "p2", "p3", "p1"]);
     expect(sortRows(rows, "name", "descending").map((r) => r.id)).toEqual(["p1", "p3", "p2", "e1"]);
     expect(sortRows(rows, "links", "descending")[0]?.id).toBe("p1");
@@ -178,12 +209,30 @@ describe("ADR-139's strength and rarity columns", () => {
       nodes: [makeNode("p1"), makeNode("p2"), makeNode("p3")],
       edges: [makeEdge("ab", "p1", "p2"), makeEdge("bc", "p2", "p3")],
     });
-    const found = linkRows(graph, [], new Set(), { strength: { ab: 0.62 }, rarity: { bc: 1.8 } });
+    const found = linkRows(graph, [], nodeLabel, new Set(), { strength: { ab: 0.62 }, rarity: { bc: 1.8 } });
     const byId = Object.fromEntries(found.map((r) => [r.id, [r.strength, r.rarity]]));
     expect(byId).toEqual({ ab: [0.62, null], bc: [null, 1.8] });
   });
 
   it("sorts by rarity, rarest first", () => {
     expect(sortRows(rows, "rarity", "descending").map((r) => r.id)).toEqual(["l1", "l3", "l2"]);
+  });
+});
+
+// Slice GG2d: the saved view page builds its rows from the view's own lists. One row shape for both, so the lists give the graph's rows.
+describe("rows from lists are the graph's rows", () => {
+  it("gives the same entities and links, in the same order, as the working set's graph of the same nodes and links", () => {
+    const ws = fixture();
+    const nodes = ws.graph.mapNodes((_id, attributes) => attributes.data);
+    const edges = ws.graph.mapEdges((_id, attributes) => attributes.data);
+    expect(entityRowsOf(nodes, edges, nodeLabel)).toEqual(entityRows(ws.graph, nodeLabel));
+    expect(linkRowsOf(nodes, edges, [{ name: "USES", label: "Uses" }], nodeLabel)).toEqual(linkRows(ws.graph, [{ name: "USES", label: "Uses" }], nodeLabel));
+    // A self-linked node counts the link once, as the graph does; a link with an end not held is neither counted nor a row.
+    const self = makeEdge("self", "p1", "p1");
+    const stray = makeEdge("stray", "p1", "missing");
+    expect(entityRowsOf(nodes, [...edges, self, stray], nodeLabel).find((r) => r.id === "p1")?.links).toBe(
+      (entityRows(ws.graph, nodeLabel).find((r) => r.id === "p1")?.links ?? 0) + 1,
+    );
+    expect(linkRowsOf(nodes, [stray], [], nodeLabel)).toEqual([]);
   });
 });

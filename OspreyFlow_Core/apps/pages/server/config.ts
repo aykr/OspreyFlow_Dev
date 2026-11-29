@@ -106,6 +106,11 @@ export interface Config {
   forward?: ForwardSettings;
   /** Absent when none of the three sign-in settings is set: sign-in then answers 503, as it did before it was built. */
   oidc?: OidcSettings;
+  /**
+   * The folder the map's label glyphs are read from (`OSPREY_PAGES_GLYPHS_DIR`; slice GG5b1): the tiles folder's `fonts/`, mounted
+   * read-only by the renderer. Absent: no glyph is served, and every glyph path is the asset route's 404.
+   */
+  glyphsDir?: string;
 }
 
 /** Valkey's default is 16 databases, numbered 0 to 15. */
@@ -294,6 +299,19 @@ function treeSetting(env: NodeJS.ProcessEnv): PagesTree {
   throw new Error(`OSPREY_PAGES_TREE must be ${PAGES_TREES.join(" or ")} (or left out, which means default), not ${said}`);
 }
 
+/**
+ * The glyph folder, from `OSPREY_PAGES_GLYPHS_DIR`: an absolute path, or not set. Anything else is refused in words, empty included
+ * (a setting that is there and says nothing is a renderer's mistake). The message names the setting and the rule, not the value.
+ */
+function glyphsSetting(env: NodeJS.ProcessEnv): string | undefined {
+  const raw = env["OSPREY_PAGES_GLYPHS_DIR"];
+  if (raw === undefined) return undefined;
+  if (!raw.startsWith("/") || raw.includes("\0") || raw.split("/").some((segment) => segment === "..")) {
+    throw new Error("OSPREY_PAGES_GLYPHS_DIR must be an absolute path to the folder that holds the map's label glyphs, with no .. in it");
+  }
+  return raw;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const secret = sessionSecret(env);
   const tree = treeSetting(env);
@@ -310,6 +328,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const stream = streamSettings(env, conduit);
   const forward = forwardSettings(env, conduit);
   const oidc = oidcSettings(env);
+  const glyphsDir = glyphsSetting(env);
   return {
     sessionSecret: secret,
     tree,
@@ -324,5 +343,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ...(stream ? { stream } : {}),
     ...(oidc ? { oidc } : {}),
     ...(forward ? { forward } : {}),
+    ...(glyphsDir !== undefined ? { glyphsDir } : {}),
   };
 }

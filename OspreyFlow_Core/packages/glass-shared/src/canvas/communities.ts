@@ -1,3 +1,5 @@
+// Moved here from `apps/workspace/src/canvas/communities.ts` unchanged (slice GG2g3, I11), so the GOV.UK live page finds and folds
+// groups with the same code as the workspace canvas; `graphology-communities-louvain` moved with it.
 // Communities on screen (ADR-066): find groups of closely linked nodes among the nodes now in the
 // view, draw a box round each, and let the analyst fold one into a single Group Node and open it
 // again. Everything here is pure arithmetic on ids and positions. Nothing is stored and nothing is

@@ -26,8 +26,14 @@
  * `X-Forwarded-Proto` and `X-Forwarded-For` as nginx sets them. Nothing else the browser sent: not its `Cookie`,
  * `Authorization`, `Origin`, `X-Forwarded-*`, `X-CSRF-Token`, `Host`. The headers are built, never copied.
  *
+ * A BYTE RANGE (slice GG5b1). A `GET`'s `Range` header is sent upstream exactly as the browser sent it, a malformed one included:
+ * the Conduit decides which answers are ranged and refuses a range it cannot read (the local-source route's `FileResponse`
+ * answers one itself), and a MapLibre basemap is a PMTiles archive read by range. No other method's `Range` is sent, and none is
+ * ever added. Nothing here reads or counts the body for it.
+ *
  * WHAT COMES BACK. The status; the body streamed through, never buffered; `Content-Type`, `Content-Disposition` and
- * `X-Guide-Version` and no other header, and never a `Location`. A Conduit 401, 403, 413, 422 and the like pass through
+ * `X-Guide-Version` and no other header, and never a `Location`; and, with a ranged answer, the Conduit's own `Content-Range`
+ * (a `206` or a `416`) and, with a `206`, its `Accept-Ranges` and `Content-Length`, as it sent them. A Conduit 401, 403, 413, 422 and the like pass through
  * unchanged, body included; a Conduit 401 does not end the session here (renewal is `accessTokenFor`'s, PL9b: a token the provider will not renew ends the session there, and the forwarder answers 401).
  * A Conduit that cannot be reached is 502; one that is silent for `OSPREY_PAGES_UPSTREAM_TIMEOUT_SECONDS` is 504.
  * Silent means no byte either way on the connection, so a slow upload or a long read is never cut for its length.
@@ -87,6 +93,11 @@ const BODYLESS_METHODS = new Set(["GET", "HEAD"]);
 
 /** Headers copied back from the Conduit, and no others. */
 const COPIED_BACK = ["content-type", "content-disposition", "x-guide-version"] as const;
+/** With a ranged answer, the Conduit's own range headers too (GG5b1): a `206` carries all three, a `416` its `Content-Range`. */
+const COPIED_BACK_RANGED: Readonly<Record<number, readonly string[]>> = {
+  206: ["content-range", "accept-ranges", "content-length"],
+  416: ["content-range"],
+};
 
 /**
  * The stream is `stream.ts`'s; a ticket is pointless once this service holds the bearer; and the session-events route is
@@ -353,6 +364,9 @@ export function forwarder(deps: ForwarderDeps): RequestHandler {
       if (typeof accept === "string" && accept !== "") headers["Accept"] = accept;
       const requestId = req.headers["x-request-id"];
       if (typeof requestId === "string" && REQUEST_ID.test(requestId)) headers["X-Request-Id"] = requestId;
+      // A GET's byte range, as sent: the Conduit answers it or refuses it (GG5b1).
+      const range = req.headers["range"];
+      if (method === "GET" && typeof range === "string") headers["Range"] = range;
       return headers;
     };
 
@@ -379,8 +393,9 @@ export function forwarder(deps: ForwarderDeps): RequestHandler {
         return;
       }
       settled = true;
-      res.status(up.statusCode ?? 502);
-      for (const name of COPIED_BACK) {
+      const status = up.statusCode ?? 502;
+      res.status(status);
+      for (const name of [...COPIED_BACK, ...(COPIED_BACK_RANGED[status] ?? [])]) {
         const value = up.headers[name];
         if (value !== undefined) res.setHeader(name, value);
       }
