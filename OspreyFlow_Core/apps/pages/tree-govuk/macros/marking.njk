@@ -1,0 +1,7 @@
+{#- The protective marking strip (slice F2; ADR-097 step 1, ADR-115 decision 2): the React strip's markup
+    (`apps/workspace/src/shell/ClassificationStrip.tsx`), a note labelled "Protective marking" with the marking as its only text, neutral
+    and never colour-coded. It is always drawn when called, the marking empty or not: there is no "none". Which marking it says is the
+    caller's, from `highestMarking`/`screenMarking` in `packages/glass-shared`. Markup only: no control, no script. -#}
+{% macro markingStrip(marking) -%}
+<div role="note" aria-label="Protective marking" class="classification-strip">{{ marking }}</div>
+{% endmacro %}

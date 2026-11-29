@@ -30,6 +30,7 @@
 //                             (PL4 slice D2: each calls `fetch` and takes the bearer token as an argument; `admin/api`
 //                             stays in the workspace for now, because it takes its words about a refusal from
 //                             `help/roles`, which reads a record the workspace holds)
+//   marking/highestMarking   the marking order's `highestMarking` and `screenMarking`, out of the React strip's file (slice F2)
 //   export/withheldSentence, export/api, alerts/api, alerts/names, alerts/closingReasons, patterns/api,
 //   models/modelDeadline, reports/api, caseHttp, dashboards, trendsApi, packsApi, packText
 //                             the Conduit clients of the export, the alert queue and rules, the patterns and the reports,
@@ -115,6 +116,7 @@ export * from "./admin/sections/MapsApi";
 export * from "./admin/sections/ModelsApi";
 export * from "./admin/updateNotice";
 export * from "./export/withheldSentence";
+export * from "./marking/highestMarking";
 export * from "./export/api";
 export * from "./models/modelDeadline";
 export * from "./alerts/names";
