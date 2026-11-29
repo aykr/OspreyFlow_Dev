@@ -178,6 +178,12 @@ merge was clean: no conflicts.
    - **Red first, at the real call site:** `sendCsv`'s refusal was rendered with one more sentence ("You cannot download
      its figures."). That passed every earlier case and failed this one. After restoring, 21/21.
 
+3. **My own fix 1 broke another check, found on GR3d.** The four new plants routed `reports-dashboards` to
+   `/reports/dashboards`. `test_glass_shared_report_clients.py::test_no_tracked_file_names_an_old_path` reads that as a
+   path the glass-shared move retired, so it was red in 4 places. Running the whole `glass_trees` folder on GR3d found it.
+   - **Fixed:** the plants route to `/dashboards`. That check and the four files give 277 passed.
+   - The earlier "340 passed" ran only the six files and AM, not this check.
+
 **Reviewed and found right:**
 - AM12 to AM17 sit after AM11 and before "What each is read from".
 - No new test walks a folder.
