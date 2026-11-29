@@ -238,6 +238,95 @@ function answerEditor(inner: FakeConduit, req: IncomingMessage, body: string, re
   return true;
 }
 
+// ------------------------------------------------------------------------------------------------ the definition (IS4d)
+
+/** The definition as the fake writes it: JSON, which is YAML, so `yaml.safe_load` would read it as the real route's text. */
+export const definitionOf = (graph: unknown): string => `${JSON.stringify(graph, null, 2)}\n`;
+
+const DEFINITION = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/pipeline\/yaml$/;
+const EXPERT_RIGHT_WORDS =
+  "This change adds, edits or removes an expert step (a SQL transform or a fuzzy match), which needs the right to write SQL transforms (write_sql_transforms), granted by an administrator. The pipeline's other steps can be edited without it.";
+
+/** Kahn's algorithm, as `pipeline_rule_violations` runs it: whether the lines leave a cycle. */
+function hasCycle(nodes: { id: string }[], edges: { source: string; target: string }[]): boolean {
+  const into = new Map(nodes.map((n) => [n.id, 0]));
+  for (const e of edges) into.set(e.target, (into.get(e.target) ?? 0) + 1);
+  const ready = [...into].filter(([, n]) => n === 0).map(([id]) => id);
+  let seen = 0;
+  while (ready.length > 0) {
+    const id = ready.pop() as string;
+    seen += 1;
+    for (const e of edges.filter((x) => x.source === id)) {
+      const left = (into.get(e.target) ?? 0) - 1;
+      into.set(e.target, left);
+      if (left === 0) ready.push(e.target);
+    }
+  }
+  return seen < into.size;
+}
+
+/**
+ * `GET` and `PUT …/pipeline/yaml`, in the real routes' order (`services/api/app.py`): the bearer (401), Edit pipelines (403
+ * `right_required`); for the save, a composite case (409 `composite_read_only`, the route's own dependency); the case (404; the save
+ * needs the editor's level, 403 for a viewer); the pipeline (404 alike for none, another unit's and another dataset's); then the
+ * save's own: the text read (422 `pipeline_invalid`), an expert step changed without `write_sql_transforms` (403), the gate (422,
+ * a cycle), and the store's draft-only rule (409 `studio_recipe_not_a_draft`). A save that passes replaces the stored pipeline.
+ */
+function answerDefinition(inner: FakeConduit, req: IncomingMessage, body: string, res: ServerResponse): boolean {
+  const target = new URL(req.url ?? "/", "http://conduit.test");
+  const found = DEFINITION.exec(target.pathname);
+  const method = req.method ?? "GET";
+  if (!found || (method !== "GET" && method !== "PUT")) return false;
+  inner.calls.push({ method, url: req.url ?? "", path: target.pathname, query: target.searchParams, headers: req.headers, rawHeaders: req.rawHeaders, body });
+  const header = req.headers["authorization"];
+  const person = typeof header === "string" && header.startsWith("Bearer ") ? inner.people.get(header.slice(7)) : undefined;
+  if (!person) return void send(res, 401, { detail: "Not authenticated" }), true;
+  const planted = inner.planted.get(target.pathname);
+  if (planted !== undefined && planted !== "dropped" && method === "GET") return void send(res, planted.status, planted.body), true;
+  if (!person.rights.includes("edit_pipelines")) return void send(res, 403, { detail: { error: "right_required", right: "edit_pipelines" } }), true;
+  if (method === "PUT" && person.datasetKind === "composite") {
+    return void send(res, 409, { error: "composite_read_only", detail: "This case reads a composite dataset, which is read-only: nothing is loaded into it." }), true;
+  }
+  const opened = person.cases.find((c) => c.id === decodeURIComponent(found[1] as string));
+  if (!opened || (person.casesDenied ?? []).includes(opened.id)) return void send(res, 404, { error: "investigation_not_found" }), true;
+  if (method === "PUT" && opened.level === "viewer") return void send(res, 403, { detail: "editor access is needed on this case; this account has viewer" }), true;
+  const id = decodeURIComponent(found[2] as string);
+  const reach = new Set(opened.dataset_ids ?? []);
+  const recipe = (person.pipelines ?? []).find(
+    (r) => r["recipe_id"] === id && (r["owning_unit"] === undefined || r["owning_unit"] === "unit-1") && (r["dataset_id"] == null || reach.has(String(r["dataset_id"]))),
+  );
+  if (recipe === undefined || (person.recipesDenied ?? []).includes(id)) return void send(res, 404, { error: "studio_recipe_not_found" }), true;
+  if (method === "GET") return void send(res, 200, { text: definitionOf(recipe["pipeline"]) }), true;
+  let sent: unknown;
+  try {
+    sent = JSON.parse(body);
+  } catch {
+    return void send(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] }), true;
+  }
+  const keys = typeof sent === "object" && sent !== null ? Object.keys(sent) : [];
+  const text = (sent as { text?: unknown } | null)?.text;
+  if (keys.length !== 1 || typeof text !== "string") return void send(res, 422, { detail: [{ type: "extra_forbidden", loc: ["body"], msg: "the body is {text} alone" }] }), true;
+  let graph: { nodes?: unknown; edges?: unknown };
+  try {
+    graph = JSON.parse(text) as typeof graph;
+  } catch {
+    return void send(res, 422, { error: "pipeline_invalid", problems: ["the YAML cannot be read (line 1): expected a pipeline"] }), true;
+  }
+  if (typeof graph !== "object" || graph === null || !Array.isArray(graph.nodes) || !Array.isArray(graph.edges)) {
+    return void send(res, 422, { error: "pipeline_invalid", problems: ["the YAML is not a pipeline: it holds nodes and edges"] }), true;
+  }
+  if (expertParts(recipe["pipeline"]) !== expertParts(graph) && !person.rights.includes("write_sql_transforms")) {
+    return void send(res, 403, { error: "right_required", right: "write_sql_transforms", problems: [EXPERT_RIGHT_WORDS] }), true;
+  }
+  if (hasCycle(graph.nodes as { id: string }[], graph.edges as { source: string; target: string }[])) {
+    return void send(res, 422, { error: "pipeline_invalid", problems: ["the pipeline holds a cycle; data must flow one way"] }), true;
+  }
+  if (recipe["status"] !== "draft") return void send(res, 409, { error: "studio_recipe_not_a_draft" }), true;
+  recipe["pipeline"] = graph;
+  send(res, 200, recipe);
+  return true;
+}
+
 /**
  * The Studio's fake Conduit with the editor's own routes before it: a front server that answers them, logging each call in the
  * same `calls` as the fake, and passes every other request on to `fakeConduit` unchanged.
@@ -250,7 +339,7 @@ export async function editorConduit(people: Person[]): Promise<FakeConduit> {
     req.on("data", (c: Buffer) => chunks.push(c));
     req.on("end", () => {
       const body = Buffer.concat(chunks);
-      if (answerEditor(inner, req, body.toString("utf8"), res)) return;
+      if (answerEditor(inner, req, body.toString("utf8"), res) || answerDefinition(inner, req, body.toString("utf8"), res)) return;
       const onward = httpRequest(
         { host: upstream.hostname, port: upstream.port, method: req.method, path: req.url, headers: req.headers },
         (answer) => {
