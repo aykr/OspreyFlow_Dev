@@ -95,7 +95,7 @@ const rowsOf = (html: string): string[][] =>
   );
 const headsOf = (html: string): string[] => [...(/<thead>([\s\S]*?)<\/thead>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((c) => textOf(c[1] as string));
 const radios = (html: string, name: string): string[] =>
-  [...mainOf(html).matchAll(new RegExp(`<input type="radio" id="${name}-\\d+" name="${name}" value="([^"]+)"( checked)?> <label for="${name}-\\d+">([^<]+)</label>`, "g"))].map((m) => `${m[1] as string}: ${m[3] as string}${m[2] ? " (chosen)" : ""}`);
+  [...(/<main\b/.test(html) ? mainOf(html) : html).matchAll(new RegExp(`<input type="radio" id="${name}-\\d+" name="${name}" value="([^"]+)"( checked)?> <label for="${name}-\\d+">([^<]+)</label>`, "g"))].map((m) => `${m[1] as string}: ${m[3] as string}${m[2] ? " (chosen)" : ""}`);
 const navLabels = (html: string): string[] => [...(/<nav class="admin-nav"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "").matchAll(/<a href="[^"]*"[^>]*>([^<]+)<\/a>/g)].map((m) => m[1] as string);
 
 describe("Admin › Datasets (the govuk tree)", () => {
