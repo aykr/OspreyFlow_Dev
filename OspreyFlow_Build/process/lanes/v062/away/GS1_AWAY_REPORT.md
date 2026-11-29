@@ -134,3 +134,29 @@ beyond parity and is not built, as instructed. The page shows the live model and
    MS ids until IS2d.
 3. **`tree-govuk/studio/model.njk`** against the Default template: the creator-only forms, and the version and revision
    hidden fields on both save and discard.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November). Nothing pushed, nothing
+merged into main.
+
+- **Level with main at `ac0fb1d5e`**, through `away/GS2` (level, with its catch-up): `git merge --no-edit away/GS2`,
+  merge commit `b8bcca128`. **No conflicts.**
+- **Tests and checks**, through `d246_ns.sh` at nice 19 from `~/away-cu-studio`:
+  - GOV.UK and Default Model, GOV.UK dataset map and frame, HP, F1's places: **124 passed**.
+  - GOV.UK walks (Model keyboard and scripts off, dataset map and frame keyboard): **14 passed**; after the fix below the
+    two Model walks again, **7 passed**.
+  - `npm test --workspace apps/pages` (plain `TMPDIR`): **1342 passed, 0 failed**.
+  - lint, typecheck (run again after the fix), `no_react_check`, ruff: clean. The brief's 15 pytest files: **892 passed**.
+  - `citation-check` (3440 files), `ui-words-check` and its test (8 passed), `design-check` and `colour_drift_check`,
+    `route-coverage-check` (435, no drift), `test-file-coverage-check` (1323, no drift): all exit 0.
+- **Finding 1, fixed in `ef82b265c` (rule 13; an acceptance point with no test).** The brief's case 9 is "open, edit, save
+  and discard by keyboard, and the help". The scripts-on walk (GM2) saved and discarded, then only checked that *Open a
+  draft* was visible; the scripts-off walk (GMO2) pressed Enter on it after `focus()`, not by Tab. The shared step
+  `saveThenDiscard` (`studioModelWalk.ts`) now Tabs on from the last place to *Open a draft*, presses Enter, and checks the
+  status words and that the Conduit holds a draft; GMO2's own duplicate step is dropped. Red with the button given
+  `tabindex="-1"` in the real `model.njk`: GM2 and GMO2 failed (focus never reached it); restored, 7 passed.
+- Also looked at, no change needed: MS12 holds the four refusals to one page byte for byte but for the nonce; MS11 shows
+  another person's forged save and discard refused by the Conduit; MS15 holds "Pipeline", never "recipe"; GS2's DM10 now
+  links to the real GOV.UK Model page (the test-only page is gone); no folder walk, no fixed port; MS rows edited in place.
+- **Still open:** nothing new. X6 (make-live, versions, revert) stays out of scope, as the report says.
