@@ -80,6 +80,12 @@ DRAWN: dict[str, tuple[str, ...]] = {
     "SharedContact": ("node", "shared"),
 }
 
+#: GG3d2: each request a write sends, the file it is defined in, the file that builds it, and how a field it sends is written there.
+SENT: dict[str, tuple[Path, Path, str]] = {
+    "LinkChangeRequest": (CORE / "services" / "api" / "link_changes.py", CORE / "packages" / "glass-shared" / "src" / "inspector" / "linkChangeForm.ts", "input.{}"),
+    "LinkNoteBody": (CORE / "services" / "api" / "link_notes.py", PAGES / "server" / "liveGraph.ts", "{{ {}: text }}"),
+}
+
 #: What the scenario must say in its own words.
 PROSE: tuple[tuple[str, str], ...] = (
     ("what the page is", "**What the page is.**"),
@@ -142,6 +148,8 @@ def inputs() -> dict[str, Any]:
         "tests": {name: read(path) for name, path in TESTS.items()},
         "view_model": read(VIEW_MODEL),
         "models": {name: read(path) for name, (path, _) in MODELS.items()},
+        "sent_models": {name: read(path) for name, (path, _, _) in SENT.items()},
+        "builders": {name: read(builder) for name, (_, builder, _) in SENT.items()},
         "sources": {},
     }
 
@@ -238,6 +246,21 @@ def census_problems(data: dict[str, Any]) -> list[str]:
     return problems
 
 
+def sent_problems(data: dict[str, Any]) -> list[str]:
+    """GG3d2: every field of a request a write sends is built by the file that sends it, and nothing else is sent."""
+    problems: list[str] = []
+    for model, (_, _, shape) in SENT.items():
+        fields = model_fields(data["sent_models"][model], model)
+        if fields is None:
+            problems.append(f"{model} is not defined where the census looks")
+            continue
+        for field in fields:
+            # A field is sent as `input.<field> = …`, or as the request's first, `{ <field> }` (`toChangeInput`'s reason).
+            if shape.format(field) not in data["builders"][model] and f"{{ {field} }}" not in data["builders"][model]:
+                problems.append(f"{model}.{field} is never sent by its builder")
+    return problems
+
+
 def problems(data: dict[str, Any]) -> list[str]:
     return [
         *scenario_problems(data),
@@ -245,6 +268,7 @@ def problems(data: dict[str, Any]) -> list[str]:
         *prose_problems(data),
         *function_problems(data),
         *census_problems(data),
+        *sent_problems(data),
     ]
 
 
@@ -346,6 +370,12 @@ PLANTS: dict[str, tuple[Callable[[dict[str, Any]], None], str]] = {
     "a model field added": (_model("LinkNote", "    mine: bool = False", "    mine: bool = False\n    pinned: bool = False"), "LinkNote.pinned is neither drawn nor named"),
     "a left-out name for no field": (_spec("`load_id`, ", "`load_id`, `loader_id`, "), "leaves out 'loader_id'"),
     "a drawn field the reader never reads": (_view('body["truncated"]', 'body["cut"]'), "LinkHistoryResponse.truncated is drawn but linkHistoryOf never reads it"),
+    "a request field the builder never sends": (
+        lambda data: data["sent_models"].__setitem__(
+            "LinkChangeRequest", data["sent_models"]["LinkChangeRequest"].replace("    reason: str\n    type: str | None = None\n", "    reason: str\n    urgency: str | None = None\n    type: str | None = None\n", 1)
+        ),
+        "LinkChangeRequest.urgency is never sent",
+    ),
     "a drawn field also named left out": (_spec("Of `LinkNote`: `id`,", "Of `LinkNote`: `body`, `id`,"), "LinkNote.body is both drawn and left out"),
 }
 

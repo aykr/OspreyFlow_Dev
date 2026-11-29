@@ -6,7 +6,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
-import { DEPOT_WRITE, writeWorld } from "./inspectorWorld.js";
+import { DEPOT_WRITE, SAID, writeWorld } from "./inspectorWorld.js";
 import { READY, openLive, withLive } from "./liveGraphServer.js";
 
 let assets: Assets;
@@ -23,21 +23,30 @@ const part = (page: Page, id: string): Locator => page.locator(`#inspector [data
 const changeButton = (page: Page): Locator => page.locator("#inspector").getByRole("button", { name: "Change this link" });
 const form = (page: Page): Locator => page.locator("#inspector-change");
 
-/** The live page, the canvas focused (the supplier), and L pressed `links` times. */
-async function onLink(page: Page, base: string, links: number): Promise<void> {
+/** L until the live region says `said` (the store's own order of the focused item's links). */
+async function reach(page: Page, said: string): Promise<void> {
+  for (let i = 0; i < 8; i += 1) {
+    await page.keyboard.press("l");
+    if ((await page.locator("#live-graph-announce").textContent()) === said) return;
+  }
+  throw new Error(`L never reached ${said}`);
+}
+
+/** The live page, the canvas focused (the supplier), and L to the link said so. */
+async function onLink(page: Page, base: string, said: string): Promise<void> {
   await openLive(page, base);
   await expect(page.locator(READY)).toHaveCount(1);
   await canvasOf(page).focus();
-  for (let i = 0; i < links; i += 1) await page.keyboard.press("l");
+  await reach(page, said);
   await expect(page.locator("#inspector")).toHaveAttribute("data-inspector-shown", "link");
 }
 
 test.describe("a link changed from the inspector", () => {
-  test("IN22: the form opens at the type; one change with the reason and the type alone, X-CSRF-Token set; the new link selected", async ({ page }) => {
+  test("IN22: the form opens at the type; one change with the reason, the type and its (new) properties, X-CSRF-Token set; the new link selected", async ({ page }) => {
     await withLive(
       assets,
       async ({ base, inspectorWrites, inspectorCalls }) => {
-        await onLink(page, base, 1);
+        await onLink(page, base, SAID.supplies);
         await expect(changeButton(page)).toBeVisible();
         await changeButton(page).click();
         await expect(form(page).getByLabel("Type")).toBeFocused();
@@ -48,7 +57,7 @@ test.describe("a link changed from the inspector", () => {
         const request = await sent;
         expect(request.headers()["x-csrf-token"]).toBeTruthy();
         await expect(page.locator("#inspector-said")).toHaveText("The link was changed. Its notes moved with it.");
-        expect(inspectorWrites.map((w) => [w.method, w.path, w.body])).toEqual([["POST", "/v1/investigations/k-harbour/links/link-s1/change", { reason: "Delivered, not supplied", type: "DELIVERS_TO" }]]);
+        expect(inspectorWrites.map((w) => [w.method, w.path, w.body])).toEqual([["POST", "/v1/investigations/k-harbour/links/link-s1/change", { reason: "Delivered, not supplied", type: "DELIVERS_TO", properties: {} }]]);
         await expect(part(page, "details")).toContainText("Delivers to");
         // The new link is the selection: its own reads are asked by its new id, never the old one's after the change.
         await expect.poll(() => inspectorCalls.some((c) => c.path.endsWith("/links/link-s1-v2/history"))).toBe(true);
@@ -63,7 +72,7 @@ test.describe("a link changed from the inspector", () => {
     await withLive(
       assets,
       async ({ base, inspectorWrites }) => {
-        await onLink(page, base, 1);
+        await onLink(page, base, SAID.supplies);
         await changeButton(page).click();
         await form(page).getByLabel("Records behind it").fill("3");
         await form(page).getByRole("button", { name: "Save the change" }).click();
@@ -79,7 +88,7 @@ test.describe("a link changed from the inspector", () => {
     await withLive(
       assets,
       async ({ base, inspectorWrites }) => {
-        await onLink(page, base, 1);
+        await onLink(page, base, SAID.supplies);
         await changeButton(page).click();
         await form(page).getByLabel("Marking").selectOption("OFFICIAL");
         await form(page).getByLabel("Why you are changing it").fill("Released to the depot");
@@ -98,7 +107,7 @@ test.describe("a link changed from the inspector", () => {
     await withLive(
       assets,
       async ({ base }) => {
-        await onLink(page, base, 1);
+        await onLink(page, base, SAID.supplies);
         await changeButton(page).click();
         const offered = await form(page).getByLabel("Marking").locator("option").allTextContents();
         expect(offered).toEqual(["OFFICIAL-SENSITIVE", "SECRET"]);
@@ -111,13 +120,15 @@ test.describe("a link changed from the inspector", () => {
     await withLive(
       assets,
       async ({ base }) => {
-        await onLink(page, base, 2);
+        await onLink(page, base, SAID.drawn);
         await expect(part(page, "details")).toContainText("Delivers to");
+        await page.waitForTimeout(500);
         await expect(changeButton(page)).toHaveCount(0);
-        await page.keyboard.press("l");
+        await reach(page, SAID.same);
         await expect(part(page, "details")).toContainText("Same as");
+        await page.waitForTimeout(500);
         await expect(changeButton(page)).toHaveCount(0);
-        await page.keyboard.press("l");
+        await reach(page, SAID.direct);
         await expect(changeButton(page)).toBeVisible();
       },
       { snapshots: [DEPOT_WRITE], inspector: writeWorld(), level: "author", rights: WRITER },
@@ -126,7 +137,7 @@ test.describe("a link changed from the inspector", () => {
       await withLive(
         assets,
         async ({ base }) => {
-          await onLink(page, base, 1);
+          await onLink(page, base, SAID.supplies);
           await expect(part(page, "details")).toContainText("Supplies");
           await page.waitForTimeout(500);
           await expect(changeButton(page)).toHaveCount(0);

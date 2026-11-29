@@ -233,7 +233,7 @@ describe("a link's change: the request the module builds and the words of its re
 });
 
 describe("IN32: the fixture refuses each code where, and in the order, the service checks it", () => {
-  it("the link, drawn, composite, the reason, same-as, the ends, nothing changed, lowering without the Author or the confirmation", async () => {
+  it("IN32: the link, drawn, composite, the reason, same-as, the ends, nothing changed, lowering without the Author or the confirmation", async () => {
     const readers = [
       { token: "t-editor", level: "editor" as const, rights: ["investigate", "edit_graph"] },
       { token: "t-author", level: "author" as const, rights: ["investigate", "edit_graph"] },
