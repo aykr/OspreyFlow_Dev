@@ -150,7 +150,19 @@ describe("add many from a list", () => {
     expect((await postAs(w, FORM, [["step", "add"]])).status).toBe(404);
   });
 
-  it("GW58: the add past the cap: the canvas's refusal in its words, Save a smaller view…, nothing added and the copy dropped", async () => {
+  it("GW58: a refusal page's heading is a whole title, never one that ends at its colon (GRAPH1 review)", async () => {
+    const w = await worldOf({ world: { counts: { found: 40 }, addCap: { cap: 50000, wouldBe: 50038 } } });
+    await postAs(w, FORM, [["step", "count"], ["identifiers", FORTY]]);
+    const capped = await postAs(w, FORM, [["step", "add"]]);
+    const tooMany = await postAs(w, FORM, [["step", "count"], ["identifiers", Array.from({ length: 5200 }, () => "b").join(" ")]]);
+    for (const res of [capped, tooMany]) {
+      const heading = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(res.text)?.[1]?.trim();
+      expect(heading).toBe("Add many to the graph");
+      expect(/<title>([\s\S]*?)<\/title>/.exec(res.text)?.[1]).not.toMatch(/:\s*·/);
+    }
+  });
+
+  it("GW58: the add past the cap:the canvas's refusal in its words, Save a smaller view…, nothing added and the copy dropped", async () => {
     const w = await worldOf({ world: { counts: { found: 40 }, addCap: { cap: 50000, wouldBe: 50038 } } });
     await postAs(w, FORM, [["step", "count"], ["identifiers", FORTY]]);
     const res = await postAs(w, FORM, [["step", "add"]]);
