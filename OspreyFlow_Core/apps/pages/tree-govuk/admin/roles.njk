@@ -1,0 +1,59 @@
+{#- Admin › Roles (slice AD3f1; scenario AR): the built-in roles and the preset, each with a link to copy it; the custom roles, each with
+    its version, its rights, how many hold it and links to edit it, copy it and read its versions; the form for a new role, a copy or an
+    edit, its rights as GOV.UK checkboxes in a fieldset for each place they work in, a right the giver cannot give disabled with its
+    sentence, and an error summary with the answers kept; a role the giver cannot change, said in place of its form; or a role's
+    versions, as a table. Who changed a role is not drawn (Audit says it). Links and plain forms only: no script. The words are
+    `server/views/adminRolesWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% block section %}
+{% if view.kind == "catalogue" %}
+{% if view.said %}<div class="notification-banner" role="status"><p>{{ view.said }}</p></div>
+{% endif %}<p>{{ words.intro }}</p>
+<table class="table">
+<caption class="caption">{{ words.builtIn }}</caption>
+<thead><tr>{% for c in words.builtInColumns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for r in view.builtIn %}<tr><th scope="row">{{ r.label }}{% if r.preset %}<br><span class="hint">{{ r.preset }}</span>{% endif %}</th><td>{{ r.rights }}</td><td><a href="{{ r.copy.href }}">{{ r.copy.words }}</a></td></tr>
+{% endfor %}</tbody>
+</table>
+<table class="table">
+<caption class="caption">{{ words.custom }}</caption>
+<thead><tr>{% for c in words.customColumns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for r in view.custom %}<tr><th scope="row">{{ r.name }}</th><td>{{ r.version }}</td><td>{{ r.rights }}</td><td>{{ r.holders }}</td><td><ul class="list">{% for l in r.links %}<li><a href="{{ l.href }}">{{ l.words }}</a></li>{% endfor %}</ul></td></tr>
+{% else %}<tr><td colspan="5">{{ words.noCustom }}</td></tr>
+{% endfor %}</tbody>
+</table>
+<p><a href="{{ view.newHref }}">{{ words.newRole }}</a></p>
+{% elif view.kind == "form" %}
+{% if view.errors | length %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul>{% for e in view.errors %}<li>{% if e.field == "form" %}{{ e.words }}{% else %}<a href="#{{ e.field }}">{{ e.words }}</a>{% endif %}</li>{% endfor %}</ul></div>
+{% endif %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="save">
+{% if view.role %}<input type="hidden" name="role" value="{{ view.role }}">
+{% endif %}<div><label for="name">{{ words.roleName }}</label>
+{% if view.errorOn.name %}<p class="error-message" id="name-error">{{ view.errorOn.name }}</p>
+{% endif %}<input type="text" id="name" name="name" value="{{ view.name }}" maxlength="60" autocomplete="off"{% if view.errorOn.name %} aria-describedby="name-error"{% endif %}></div>
+{% for g in view.groups %}{% set gi = loop.index %}<fieldset>
+<legend>{{ g.label }}</legend>
+{% for b in g.boxes %}<div><input type="checkbox" id="right-{{ b.value }}" name="rights" value="{{ b.value }}"{% if b.checked %} checked{% endif %}{% if b.withheld %} disabled{% endif %} aria-describedby="right-{{ b.value }}-says{% if b.withheld %} right-{{ b.value }}-withheld{% endif %}"> <label for="right-{{ b.value }}">{{ b.label }}</label> <span class="hint" id="right-{{ b.value }}-says">{{ b.says }}</span>{% if b.withheld %} <span class="hint" id="right-{{ b.value }}-withheld">{{ b.withheld }}</span>{% endif %}</div>
+{% endfor %}</fieldset>
+{% endfor %}<button type="submit" class="btn">{{ words.save }}</button>
+</form>
+<p><a href="{{ rolesHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "cannot" %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ rolesHref }}">{{ words.backToRoles }}</a></p>
+{% elif view.kind == "versions" %}
+<table class="table">
+<caption class="caption">{{ words.versionsLink(view.name) }}</caption>
+<thead><tr>{% for c in words.versionColumns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for v in view.rows %}<tr><th scope="row">{{ v.version }}</th><td>{{ v.name }}</td><td>{{ v.rights }}</td><td>{{ v.at }}</td></tr>
+{% endfor %}</tbody>
+</table>
+<p><a href="{{ rolesHref }}">{{ words.backToRoles }}</a></p>
+{% else %}
+<p role="alert">{{ view.words }}</p>
+{% endif %}
+{% endblock %}
