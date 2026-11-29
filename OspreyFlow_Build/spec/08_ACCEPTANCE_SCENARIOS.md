@@ -1052,7 +1052,7 @@ checks no shape) and keeps the grid to 1 to 50 (the route has no bound). No site
 
 | # | Behaviour | Read from (path and words) | Test | Tree |
 | --- | --- | --- | --- | --- |
-| MP49 | Uploading a synthetic 800 by 600 PNG with a name is one multipart post to `.../sites` with `label` and `image`, then a `303` to the plan's page. | `apps/pages/server/sitePlans.ts` "one multipart post" | `site-plans.test.ts` | GOV.UK |
+| MP49 | Uploading a synthetic 800 by 600 PNG with a name and a marking is one multipart post to `.../sites` with `label`, `marking` and `image`, then a `303` to the plan's page. The marking is one of `GET /v1/handling-scheme`'s classifications, chosen by the person (ADR-010 Amendment 2 makes it required); none chosen, or the Conduit's `not_a_marking`, is said in the page's words, and a marking above the reader's clearance or the case's ceiling (`409`) is said in words too. | `apps/pages/server/sitePlans.ts` "one multipart post" | `site-plans.test.ts` | GOV.UK |
 | MP50 | A reader without `edit_graph` who posts a file is refused before any byte of it is read, and nothing is sent. | `apps/pages/server/sitePlans.ts` "before any byte of the file" | `site-plans.test.ts` | GOV.UK |
 | MP51 | A GIF, an SVG, or a file over the cap: "Only a PNG or JPEG picture can be a site plan.", and the cap said in words. | `apps/pages/server/views/sitePlansWords.ts` "Only a PNG or JPEG picture can be a site plan." | `site-plans.test.ts` | GOV.UK |
 | MP52 | With no anti-forgery token as the form's first part, nothing is read and nothing is sent (I17). | `apps/pages/server/upload.ts` "FIRST part" | `site-plans.test.ts` | GOV.UK |

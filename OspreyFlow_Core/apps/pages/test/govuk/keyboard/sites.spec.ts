@@ -30,13 +30,16 @@ async function tabTo(page: Page, selector: string, limit = 60): Promise<void> {
 }
 
 test.describe("the site plans by keyboard", () => {
-  test("MP64: upload-a-site-plan-by-keyboard: the name, the file and Upload, each by Tab", async ({ page }) => {
+  test("MP64: upload-a-site-plan-by-keyboard: the name, the marking, the file and Upload, each by Tab", async ({ page }) => {
     await withSites(
       assets,
       async ({ base, calls }) => {
         await openSites(page, base, LIST_PATH);
         await tabTo(page, 'input[name="label"]');
         await page.keyboard.type("Keyboard yard");
+        await tabTo(page, 'input[name="marking"]');
+        await page.keyboard.press("Space");
+        await expect(page.locator('input[name="marking"]').first()).toBeChecked();
         await tabTo(page, 'input[name="image"]');
         await page.locator('input[name="image"]').setInputFiles({ name: "yard.png", mimeType: "image/png", buffer: solidPng(16, 16, tokenColour("ch-jade")) });
         await tabTo(page, 'button[data-site="upload"]');

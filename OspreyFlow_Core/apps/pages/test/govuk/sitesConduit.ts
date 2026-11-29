@@ -5,7 +5,9 @@
  * It models `services/api/app.py`'s site routes, each in its own order (the right first, then the case's or the site's gate, then the
  * body):
  *  - `POST /v1/investigations/{id}/sites` (`create_site`): `edit_graph` (403); the case's Editor level (404 for a case the reader cannot
- *    see; 403 `editor_required` for a Viewer); multipart with a `label` field and an `image` file, else 422; the picture checked by its
+ *    see; 403 `editor_required` for a Viewer); multipart with a `label` field and an `image` file, else 422; a `marking` (ADR-010
+ *    Amendment 2) of the scheme's classifications, else 422 `not_a_marking`, and within the reader's clearance, else 409
+ *    `above_your_clearance`, both before the picture is judged; the picture checked by its
  *    own bytes as `image_dimensions` does, PNG or JPEG alone, else 422 `unsupported image format`; 201 with the `Site`;
  *  - `GET .../sites` — **the amendment's route** (`GG5E1_SITES_ROUTE.diff`, not applied): modelled only when `listRoute` is set; without
  *    it the path answers GET with 405, as today's Conduit does (the path has a POST and no GET);
@@ -15,7 +17,7 @@
  *    422; **any shape is stored** (the route checks none);
  *  - `POST .../grid`: `edit_graph`, the Editor gate; `rows`, `cols` integers (any value: the route has no bounds); no control points is a
  *    422 "the site needs 4 control points before a grid can be drawn";
- *  - `GET /v1/me/rights` and `GET /v1/map/providers`.
+ *  - `GET /v1/me/rights`, `GET /v1/handling-scheme` (the UK scheme's classifications) and `GET /v1/map/providers`.
  */
 import { createServer } from "node:http";
 import type { IncomingHttpHeaders, Server, ServerResponse } from "node:http";
@@ -31,7 +33,12 @@ export interface SiteReader {
   rights: string[];
   /** Each case's level for this reader. */
   levels: Record<string, "viewer" | "editor">;
+  /** The reader's clearance; `SECRET` when not given. */
+  clearance?: string;
 }
+
+/** The UK scheme's classifications, lowest first (`packages/ontology/handling/uk-le.yaml`). */
+export const CLASSIFICATIONS = ["PUBLIC", "OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"];
 
 export interface SiteRecord {
   id: string;
@@ -134,6 +141,7 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
         const canned = options.answers?.[`${method} ${path}`];
         if (canned) return send(res, canned.status, canned.body);
         if (path === "/v1/me/rights") return send(res, 200, { rights: [...reader.rights].sort() });
+        if (path === "/v1/handling-scheme") return send(res, 200, { classification: CLASSIFICATIONS });
         if (path === "/v1/map/providers") {
           return send(res, 200, {
             default: "synthetic-local",
@@ -196,6 +204,10 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
           }
           const image = files["image"] ? Buffer.concat(files["image"]) : undefined;
           if (typeof fields["label"] !== "string" || image === undefined) return send(res, 422, { detail: [{ type: "missing", loc: ["body"], msg: "Field required" }] });
+          const marking = fields["marking"];
+          if (marking === undefined || !CLASSIFICATIONS.includes(marking)) return send(res, 422, { error: "not_a_marking", detail: "a site plan needs a marking: choose one of this deployment's classifications" });
+          const clearance = reader.clearance ?? "SECRET";
+          if (CLASSIFICATIONS.indexOf(marking) > CLASSIFICATIONS.indexOf(clearance)) return send(res, 409, { error: "above_your_clearance", detail: `${marking} is above your own clearance, ${clearance}` });
           const size = dimensions(image);
           if (size === undefined) return send(res, 422, { detail: UNSUPPORTED });
           made += 1;

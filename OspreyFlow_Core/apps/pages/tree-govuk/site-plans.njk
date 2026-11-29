@@ -12,6 +12,7 @@
 {% if view.sites and view.sites.length %}<ul class="govuk-list">
 {% for s in view.sites %}<li><a href="{{ s.href }}">{{ s.label }}</a></li>
 {% endfor %}</ul>{% endif %}
+{% if view.markingsFailed %}<p>{{ words.markingsFailed }}</p>{% endif %}
 {% if view.mayEdit %}<h2>{{ words.uploadHeading }}</h2>
 {% if view.problem %}<p class="govuk-error-message" role="alert">{{ view.problem }}</p>{% endif %}
 <form method="post" action="/cases/sites" enctype="multipart/form-data">
@@ -19,6 +20,9 @@
 <input type="hidden" name="case" value="{{ view.caseId }}">
 <label class="govuk-label" for="site-label">{{ words.labelField }}</label>
 <input class="govuk-input" id="site-label" name="label" type="text">
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.markingField }}</legend>
+{% for m in view.markings %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="site-marking{% if not loop.first %}-{{ loop.index }}{% endif %}" name="marking" type="radio" value="{{ m }}"><label class="govuk-label govuk-radios__label" for="site-marking{% if not loop.first %}-{{ loop.index }}{% endif %}">{{ m }}</label></div>
+{% endfor %}</fieldset>
 <label class="govuk-label" for="site-image">{{ words.fileField }}</label>
 <input class="govuk-file-upload" id="site-image" name="image" type="file" accept="image/png,image/jpeg">
 <button type="submit" class="btn" data-site="upload">{{ words.uploadButton }}</button>

@@ -12,8 +12,9 @@
  * **The upload is the page's own route** (Q1 (a); the forwarder still refuses a multipart post to `.../sites`). `readUploadForm` checks the
  * anti-forgery token as the form's first part; then, before any byte of the file is read, the person's rights are read
  * (`GET /v1/me/rights`) and a reader without `edit_graph` is refused; the file is held under the page service's own upload cap; then the
- * server half sends one multipart post to `POST /v1/investigations/{case}/sites`, with `label` and `image` alone, and answers a `303` to the
- * new plan's page.
+ * server half sends one multipart post to `POST /v1/investigations/{case}/sites`, with `label`, `marking` and `image`, and answers a `303`
+ * to the new plan's page. The marking (ADR-010 Amendment 2, slice SE9j) is one of the deployment's classifications, read from
+ * `GET /v1/handling-scheme` and chosen by the person; the Conduit judges it against their clearance and the case's ceiling.
  *
  * Every call goes as the person (`conduit.ts`), and the Conduit authorises each (rules 3 and 4): a site behind the case's level and
  * `investigate`; a change behind `edit_graph` and the Editor level. The forms are offered only when the rights hold `edit_graph`; the
@@ -95,6 +96,13 @@ async function mayEdit(conduit: Conduit): Promise<boolean> {
   return Array.isArray(rights) && rights.includes("edit_graph");
 }
 
+/** The deployment's classifications, lowest first, for the upload's marking (ADR-010 Amendment 2); `undefined` if they cannot be read. */
+async function markingsOf(conduit: Conduit): Promise<string[] | undefined> {
+  const reply = await ask(conduit, { path: v1("handling-scheme") });
+  const list = reply.status === 200 ? (reply.json as Record<string, unknown> | undefined)?.["classification"] : undefined;
+  return Array.isArray(list) && list.length > 0 && list.every((m) => typeof m === "string" && m !== "") ? (list as string[]) : undefined;
+}
+
 function failedPage(res: Response, caseId: string, status: number, words: string = SITE_WORDS.changeFailed): void {
   res.status(status).render("site-plans", context(words, { kind: "failed", says: words, toCase: caseHref(caseId) }));
 }
@@ -107,6 +115,7 @@ function endedPage(res: Response): void {
 
 async function drawList(req: Request, res: Response, conduit: Conduit, caseId: string, over: { status?: number; problem?: string } = {}): Promise<void> {
   const edit = await mayEdit(conduit);
+  const markings = edit ? await markingsOf(conduit) : undefined;
   const reply = await ask(conduit, { path: v1("investigations", caseId, "sites") });
   let sites: { label: string; href: string; calibrated: boolean }[] | undefined;
   let says: string | undefined;
@@ -125,7 +134,7 @@ async function drawList(req: Request, res: Response, conduit: Conduit, caseId: s
     if (sites === undefined) says = SITE_WORDS.listFailed;
     else if (sites.length === 0) says = SITE_WORDS.noSites;
   } else says = SITE_WORDS.listFailed;
-  res.status(over.status ?? 200).render("site-plans", context(SITE_WORDS.listTitle, { kind: "list", caseId, sites, says, mayEdit: edit, problem: over.problem, toCase: caseHref(caseId) }));
+  res.status(over.status ?? 200).render("site-plans", context(SITE_WORDS.listTitle, { kind: "list", caseId, sites, says, mayEdit: edit && markings !== undefined, markingsFailed: edit && markings === undefined, markings, problem: over.problem, toCase: caseHref(caseId) }));
 }
 
 // ------------------------------------------------------------------------------------------------ one site
@@ -267,18 +276,23 @@ async function uploadPost(req: Request, res: Response): Promise<void> {
   }
   const at = form.fields["case"];
   const label = (form.fields["label"] ?? "").trim();
+  const marking = form.fields["marking"] ?? "";
   const file = form.files[0];
   if (!plain(at) || conduit === undefined) return failedPage(res, "", 422, SITE_WORDS.uploadFailed);
   try {
     if (label === "") return await drawList(req, res, conduit, at, { status: 422, problem: SITE_WORDS.noLabel });
+    if (marking === "") return await drawList(req, res, conduit, at, { status: 422, problem: SITE_WORDS.noMarking });
     if (file === undefined || file.data.length === 0) return await drawList(req, res, conduit, at, { status: 422, problem: SITE_WORDS.noFile });
-    const reply = await ask(conduit, { method: "POST", path: v1("investigations", at, "sites"), multipart: { fields: { label }, file: { name: "image", filename: "site-plan", data: file.data } } });
+    const reply = await ask(conduit, { method: "POST", path: v1("investigations", at, "sites"), multipart: { fields: { label, marking }, file: { name: "image", filename: "site-plan", data: file.data } } });
     if (reply.status === 201) {
       const made = (reply.json as Record<string, unknown> | undefined)?.["id"];
       if (!plain(made)) return failedPage(res, at, 502, SITE_WORDS.uploadFailed);
       res.redirect(303, siteHref(at, made));
       return;
     }
+    const refused = (reply.json as Record<string, unknown> | undefined)?.["error"];
+    if (reply.status === 422 && refused === "not_a_marking") return await drawList(req, res, conduit, at, { status: 422, problem: SITE_WORDS.noMarking });
+    if (reply.status === 409 && typeof refused === "string" && refused.startsWith("above_")) return failedPage(res, at, 409, SITE_WORDS.markingTooHigh);
     if (reply.status === 422) return failedPage(res, at, 422, SITE_WORDS.onlyPicture);
     if (reply.status === 403) return failedPage(res, at, 403, SITE_WORDS.notEditor);
     if (reply.status === 404) return notFound(res);

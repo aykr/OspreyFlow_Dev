@@ -40,7 +40,7 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, textOf } from "../support/studioWorld.js";
-import { NEEDS_POINTS, UNSUPPORTED, pngOf, sitesConduit } from "./sitesConduit.js";
+import { CLASSIFICATIONS, NEEDS_POINTS, UNSUPPORTED, pngOf, sitesConduit } from "./sitesConduit.js";
 import type { SiteReader, SiteRecord, SitesConduit, SitesConduitOptions } from "./sitesConduit.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -138,10 +138,12 @@ const postAs = (w: World, pairs: [string, string][], who = 0, token = true) =>
     .set("Cookie", w.cookies[who] as string)
     .type("form")
     .send(new URLSearchParams(token ? [["_csrf", w.csrf[who] as string], ...pairs] : pairs).toString());
-function upload(w: World, file: Buffer, filename = "yard.png", who = 0, token = true) {
+function upload(w: World, file: Buffer, filename = "yard.png", who = 0, token = true, marking: string | null = "OFFICIAL") {
   let req = request(w.app).post("/cases/sites").set("Cookie", w.cookies[who] as string);
   if (token) req = req.field("_csrf", w.csrf[who] as string);
-  return req.field("case", CASE).field("label", "North yard").attach("image", file, filename);
+  req = req.field("case", CASE).field("label", "North yard");
+  if (marking !== null) req = req.field("marking", marking);
+  return req.attach("image", file, filename);
 }
 const calls = (c: SitesConduit, prefix = "/v1/investigations"): string[] => c.calls.filter((x) => x.url.startsWith(prefix)).map((x) => `${x.method} ${x.url}`);
 const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
@@ -176,8 +178,34 @@ describe("site plans (scenario MP, GG5e1)", () => {
     const body = posts[0]?.body.toString("latin1") ?? "";
     expect(body).toContain('name="label"');
     expect(body).toContain("North yard");
+    expect(body).toMatch(/name="marking"\r\n\r\nOFFICIAL\r\n/);
     expect(body).toMatch(/name="image"; filename="[^"]+"/);
     expect(body).not.toContain("_csrf");
+  });
+
+  it("MP49: the upload offers the scheme's markings; none chosen, one not in the scheme, or one above the clearance is said in words", async () => {
+    const w = await world({ listRoute: true, readers: [{ clearance: "OFFICIAL" }] });
+    const list = await request(w.app).get(`/cases/sites?case=${CASE}`).set("Cookie", w.cookies[0] as string);
+    for (const m of CLASSIFICATIONS) expect(list.text).toContain(`name="marking" type="radio" value="${m}"`);
+    const none = await upload(w, pngOf(800, 600), "yard.png", 0, true, null);
+    expect(none.status).toBe(422);
+    expect(mainText(none.text)).toContain(SITE_WORDS.noMarking);
+    const odd = await upload(w, pngOf(800, 600), "yard.png", 0, true, "TOP-HAT");
+    expect(odd.status).toBe(422);
+    expect(mainText(odd.text)).toContain(SITE_WORDS.noMarking);
+    expect(odd.text).not.toContain("choose one of this deployment");
+    const high = await upload(w, pngOf(800, 600), "yard.png", 0, true, "SECRET");
+    expect(high.status).toBe(409);
+    expect(mainText(high.text)).toContain(SITE_WORDS.markingTooHigh);
+    expect(high.text).not.toContain("above your own clearance");
+    expect(w.conduit.calls.filter((c) => c.method === "POST").length).toBe(2);
+  });
+
+  it("MP49: a reader whose markings cannot be read is not offered the upload, in words", async () => {
+    const w = await world({ listRoute: true, answers: { "GET /v1/handling-scheme": { status: 503, body: {} } } });
+    const list = await request(w.app).get(`/cases/sites?case=${CASE}`).set("Cookie", w.cookies[0] as string);
+    expect(mainText(list.text)).toContain(SITE_WORDS.markingsFailed);
+    expect(list.text).not.toContain('data-site="upload"');
   });
 
   it("MP50: a reader without edit_graph who posts a file is refused before any byte of it is read; nothing is sent", async () => {
