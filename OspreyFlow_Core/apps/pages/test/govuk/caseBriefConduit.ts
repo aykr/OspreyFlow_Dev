@@ -16,6 +16,16 @@
  * `requirement_not_found` ("That requirement is not in this brief."), an add at twenty 409 `too_many_requirements`, a text over 2,000
  * characters after its spaces are trimmed (or an empty requirement) 422 `invalid_brief_text`, each with its sentence as `detail`.
  * Every write that passes changes the fixture's brief and answers the brief as it now is.
+ *
+ * **The attachments (slice GR1g2)**, from `case_brief.py` and `case_brief_resolvers.py`: `POST …/requirements/{id}/attachments`
+ * (`BriefAttachmentBody`, `extra="forbid"`: `kind` one of `trend`, `pattern`, `assessment`, `view`, `id` 1 to 200 characters) and `DELETE
+ * …/attachments/{kind}/{id}`, behind the same right and gate; an attach whose target does not exist **and** one the Author may not read
+ * are one 404 `attachment_not_found`, "That cannot be attached to this brief."; ten is the most, **counting only what the Author may
+ * read** (409 `too_many_attachments`); an attach already there is no change; a take-off of one not there is no change. The brief's read
+ * sends each attachment with its title **as this reader may read it, and leaves out the rest**, with no count. The four lists, each its
+ * bearer's own: `GET …/trends` (`run_analysis`, any level), `GET …/patterns` (`investigate`; the reader's own patterns, by
+ * `pattern_id`), `GET …/judgements` (`investigate`; those the reader may see), and `GET /v1/investigations` (a "view" is a case the
+ * reader may open). A test can make one list fail (`listAnswer`).
  */
 import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
@@ -29,11 +39,22 @@ export interface BriefReader {
   levels: Record<string, "viewer" | "editor" | "author">;
 }
 
+export type Kind = "trend" | "pattern" | "assessment" | "view";
+
 export interface Requirement {
   id: string;
   text: string;
   status: "open" | "answered";
   answered_at: string | null;
+  attachments?: { kind: Kind; id: string }[];
+}
+
+/** A trend, a pattern or a judgement of the world, and which of its readers (by key) may read it. A "view" is a case (`cases`). */
+export interface Thing {
+  kind: Exclude<Kind, "view">;
+  id: string;
+  title: string;
+  readers: string[];
 }
 
 export interface BriefCase {
@@ -47,6 +68,7 @@ export interface BriefCase {
 export interface BriefWorld {
   readers: Record<string, BriefReader>;
   cases: BriefCase[];
+  things: Thing[];
 }
 
 const AT = "2026-11-03T08:30:00Z";
@@ -54,7 +76,7 @@ const AT = "2026-11-03T08:30:00Z";
 export function briefWorld(): BriefWorld {
   return {
     readers: {
-      author: { id: "acct-author", unit: "u-docks", rights: ["investigate", "share_case"], levels: { "c-pier": "author", "c-quay": "author" } },
+      author: { id: "acct-author", unit: "u-docks", rights: ["investigate", "share_case", "run_analysis"], levels: { "c-pier": "author", "c-quay": "author" } },
       authorNoRight: { id: "acct-author2", unit: "u-docks", rights: ["investigate"], levels: { "c-pier": "author" } },
       editor: { id: "acct-editor", unit: "u-docks", rights: ["investigate", "share_case"], levels: { "c-pier": "editor" } },
       viewer: { id: "acct-viewer", unit: "u-docks", rights: ["investigate", "share_case"], levels: { "c-pier": "viewer" } },
@@ -69,11 +91,19 @@ export function briefWorld(): BriefWorld {
         owning_unit: "u-docks",
         priority: "",
         requirements: [
-          { id: "r-berth", text: "Which vessels berth after midnight?", status: "open", answered_at: null },
+          { id: "r-berth", text: "Which vessels berth after midnight?", status: "open", answered_at: null, attachments: [{ kind: "pattern", id: "p-hidden" }] },
           { id: "r-manifest", text: "Who signs the night manifest?", status: "answered", answered_at: AT },
         ],
       },
       { id: "c-quay", name: "Quay stores", owning_unit: "u-docks", priority: "", requirements: [{ id: "r-quay", text: "Where are the stores kept?", status: "open", answered_at: null }] },
+      { id: "c-sealed", name: "Sealed yard", owning_unit: "u-docks", priority: "", requirements: [] },
+    ],
+    things: [
+      { kind: "trend", id: "t-night", title: "Night arrivals", readers: ["author", "editor", "viewer"] },
+      { kind: "trend", id: "t-day", title: "Day departures", readers: ["author", "editor", "viewer"] },
+      { kind: "pattern", id: "p-crates", title: "Crates moved twice", readers: ["author"] },
+      { kind: "pattern", id: "p-hidden", title: "Another's pattern", readers: ["editor"] },
+      { kind: "assessment", id: "j-berth", title: "Vessels berth at night unannounced", readers: ["author", "editor"] },
     ],
   };
 }
@@ -94,6 +124,8 @@ export interface BriefConduit {
 
 export interface BriefConduitOptions {
   readers: { token: string; key: string }[];
+  /** A list answered so, or not at all, in place of the route's. */
+  listAnswer?: { kind: Kind; answer: { status: number; body: unknown } | "no-answer" };
   world?: BriefWorld;
   /** A write answered so, or not at all, in place of the route's (after the bearer is known). */
   writeAnswer?: { status: number; body: unknown } | "no-answer";
@@ -124,9 +156,28 @@ export async function briefConduit(options: BriefConduitOptions): Promise<BriefC
     });
   });
 
+  /** A target's title as this reader may read it (`case_brief_resolvers.py`); `undefined` for one that does not exist or they may not. */
+  const titleFor = (key: string, kind: Kind, id: string): string | undefined => {
+    const reader = world.readers[key];
+    if (kind === "view") {
+      const found = world.cases.find((c) => c.id === id);
+      return found !== undefined && reader !== undefined && found.owning_unit === reader.unit && reader.levels[found.id] !== undefined ? found.name : undefined;
+    }
+    return world.things.find((t) => t.kind === kind && t.id === id && t.readers.includes(key))?.title;
+  };
+  let asKey = "";
   const wire = (c: BriefCase): Record<string, unknown> => ({
     priority: c.priority,
-    requirements: c.requirements.map((r) => ({ id: r.id, text: r.text, status: r.status, answered_at: r.answered_at, attachments: [] })),
+    requirements: c.requirements.map((r) => ({
+      id: r.id,
+      text: r.text,
+      status: r.status,
+      answered_at: r.answered_at,
+      attachments: (r.attachments ?? []).flatMap((a) => {
+        const title = titleFor(asKey, a.kind, a.id);
+        return title === undefined ? [] : [{ kind: a.kind, id: a.id, title }];
+      }),
+    })),
   });
 
   const answer = (req: IncomingMessage, res: ServerResponse, url: string, body: unknown): void => {
@@ -143,7 +194,12 @@ export async function briefConduit(options: BriefConduitOptions): Promise<BriefC
     const requirements = /^\/v1\/investigations\/([^/]+)\/brief\/requirements$/.exec(path);
     const requirement = /^\/v1\/investigations\/([^/]+)\/brief\/requirements\/([^/]+)$/.exec(path);
     const status = /^\/v1\/investigations\/([^/]+)\/brief\/requirements\/([^/]+)\/status$/.exec(path);
-    type Route = "rights" | "list" | "case" | "brief" | "priority" | "add" | "change" | "remove" | "status";
+    const attach = /^\/v1\/investigations\/([^/]+)\/brief\/requirements\/([^/]+)\/attachments$/.exec(path);
+    const detach = /^\/v1\/investigations\/([^/]+)\/brief\/requirements\/([^/]+)\/attachments\/([^/]+)\/([^/]+)$/.exec(path);
+    const kindList = /^\/v1\/investigations\/([^/]+)\/(trends|patterns|judgements)$/.exec(path);
+    type Route = "rights" | "list" | "case" | "brief" | "priority" | "add" | "change" | "remove" | "status" | "attach" | "detach" | "trends" | "patterns" | "judgements";
+    let detachKind: string | undefined;
+    let detachId: string | undefined;
     let route: Route | undefined;
     let caseId: string | undefined;
     let requirementId: string | undefined;
@@ -173,6 +229,19 @@ export async function briefConduit(options: BriefConduitOptions): Promise<BriefC
       caseId = status[1];
       requirementId = status[2];
       allowed("PUT", "status");
+    } else if (attach) {
+      caseId = attach[1];
+      requirementId = attach[2];
+      allowed("POST", "attach");
+    } else if (detach) {
+      caseId = detach[1];
+      requirementId = detach[2];
+      detachKind = detach[3];
+      detachId = detach[4];
+      allowed("DELETE", "detach");
+    } else if (kindList) {
+      caseId = kindList[1];
+      allowed("GET", kindList[2] as Route);
     } else if (/^\/v1\/investigations(\/.*)?$/.test(path)) return send(500, { detail: "the fixture Conduit does not model this route" });
     else return send(404, { detail: "Not Found" });
     if (route === undefined) return send(405, { detail: "Method Not Allowed" });
@@ -183,19 +252,25 @@ export async function briefConduit(options: BriefConduitOptions): Promise<BriefC
     const key = options.readers.find((r) => r.token === token)?.key;
     const reader = key === undefined ? undefined : world.readers[key];
     if (reader === undefined) return send(401, { detail: "token is missing required claim: subject ('sub')" });
+    asKey = key as string;
 
     if (route === "rights") return send(200, { rights: reader.rights });
     const levelOf = (c: BriefCase): string | undefined => (c.owning_unit === reader.unit ? reader.levels[c.id] : undefined);
+    const listKind: Kind | undefined = route === "list" ? "view" : route === "trends" ? "trend" : route === "patterns" ? "pattern" : route === "judgements" ? "assessment" : undefined;
+    if (listKind !== undefined && options.listAnswer?.kind === listKind) {
+      if (options.listAnswer.answer === "no-answer") return void req.socket.destroy();
+      return send(options.listAnswer.answer.status, options.listAnswer.answer.body);
+    }
     if (route === "list") {
       return send(200, world.cases.filter((c) => levelOf(c) !== undefined).map((c) => ({ id: c.id, name: c.name, level: levelOf(c), created_at: AT, created_by: "acct-author", domains: [], tab_hidden: false, datasets: [], dataset_ids: [] })));
     }
-    const writing = route !== "case" && route !== "brief";
+    const writing = route !== "case" && route !== "brief" && route !== "trends" && route !== "patterns" && route !== "judgements";
     if (options.writeAnswer !== undefined && writing) {
       if (options.writeAnswer === "no-answer") return void req.socket.destroy();
       return send(options.writeAnswer.status, options.writeAnswer.body);
     }
     // The route's right, before the case's gate.
-    const needs = writing ? "share_case" : route === "brief" ? "investigate" : undefined;
+    const needs = writing ? "share_case" : route === "trends" ? "run_analysis" : route === "brief" || route === "patterns" || route === "judgements" ? "investigate" : undefined;
     if (needs !== undefined && !reader.rights.includes(needs)) return send(403, { detail: { error: "right_required", right: needs } });
     const found = world.cases.find((c) => c.id === caseId);
     const level = found === undefined ? undefined : levelOf(found);
@@ -203,8 +278,41 @@ export async function briefConduit(options: BriefConduitOptions): Promise<BriefC
     if (writing && level !== "author") return send(403, { detail: AUTHOR_NEEDED.replace("editor", level) });
     if (route === "case") return send(200, { id: found.id, name: found.name, created_at: AT, created_by: "acct-author", owning_unit: found.owning_unit, domains: [] });
     if (route === "brief") return send(200, wire(found));
-
+    const mine = (kind: Exclude<Kind, "view">): Thing[] => world.things.filter((t) => t.kind === kind && t.readers.includes(key as string));
+    if (route === "trends") return send(200, mine("trend").map((t) => ({ id: t.id, title: t.title, investigation_id: found.id, created_by: "acct-author", created_at: AT, updated_at: AT, outside_case_domains: false })));
+    if (route === "patterns") return send(200, { patterns: mine("pattern").map((t) => ({ id: `${t.id}-v1`, pattern_id: t.id, version: 1, name: t.title, owner_id: reader.id, created_at: AT, definition: {}, dataset_id: null })) });
+    if (route === "judgements") {
+      return send(200, { judgements: mine("assessment").map((t) => ({ id: t.id, investigation_id: found.id, statement: t.title, probability_band: "likely", supporting: [], contradicting: [], resolved_citations: {}, author: "acct-author", author_name: null, created_at: AT, flagged_for_review: false, flag_reason: null })) });
+    }
+    const KINDS = ["trend", "pattern", "assessment", "view"];
+    if (route === "detach") {
+      if (!KINDS.includes(detachKind as string)) return send(422, { detail: [{ type: "literal_error", loc: ["path", "kind"], msg: "Input should be 'trend', 'pattern', 'assessment' or 'view'" }] });
+      const target = found.requirements.find((r) => r.id === requirementId);
+      if (target === undefined) return send(404, { error: "requirement_not_found", detail: "That requirement is not in this brief." });
+      target.attachments = (target.attachments ?? []).filter((a) => !(a.kind === detachKind && a.id === detachId));
+      return send(200, wire(found));
+    }
     // The body, as FastAPI reads it: `extra="forbid"`.
+    if (route === "attach") {
+      const record = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+      const problems: Record<string, unknown>[] = [];
+      for (const extra of Object.keys(record).filter((k) => k !== "kind" && k !== "id")) problems.push({ type: "extra_forbidden", loc: ["body", extra], msg: "Extra inputs are not permitted" });
+      if (!KINDS.includes(record["kind"] as string)) problems.push({ type: "literal_error", loc: ["body", "kind"], msg: "Input should be 'trend', 'pattern', 'assessment' or 'view'" });
+      const id = record["id"];
+      if (typeof id !== "string" || id.length < 1 || id.length > 200) problems.push({ type: "string_type", loc: ["body", "id"], msg: "Input should be a valid string of 1 to 200 characters" });
+      if (problems.length > 0) return send(422, { detail: problems });
+      const target = found.requirements.find((r) => r.id === requirementId);
+      if (target === undefined) return send(404, { error: "requirement_not_found", detail: "That requirement is not in this brief." });
+      const kind = record["kind"] as Kind;
+      if (titleFor(key as string, kind, id as string) === undefined) return send(404, { error: "attachment_not_found", detail: "That cannot be attached to this brief." });
+      const list = (target.attachments ??= []);
+      if (list.some((a) => a.kind === kind && a.id === id)) return send(200, wire(found));
+      if (list.filter((a) => titleFor(key as string, a.kind, a.id) !== undefined).length >= 10) {
+        return send(409, { error: "too_many_attachments", detail: "A requirement can have at most 10 attachments." });
+      }
+      list.push({ kind, id: id as string });
+      return send(200, wire(found));
+    }
     if (route !== "remove") {
       const fields = route === "status" ? ["status"] : ["text"];
       const record = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : undefined;

@@ -7,6 +7,11 @@
  */
 export const MAX_REQUIREMENTS = 20;
 export const MAX_TEXT_CHARS = 2000;
+/** `MAX_ATTACHMENTS`: what one requirement may have attached, counting only what the reader may read (slice GR1g2). */
+export const MAX_ATTACHMENTS = 10;
+/** The route's four kinds (`AttachmentKind`), in the page's order. A `view` is a case the reader may open (`case_brief_resolvers.py`). */
+export const ATTACH_KINDS = ["trend", "pattern", "assessment", "view"] as const;
+export type AttachKind = (typeof ATTACH_KINDS)[number];
 
 export const BRIEF_WORDS = {
   title: "Change the brief",
@@ -40,6 +45,8 @@ export const BRIEF_WORDS = {
     removed: "The requirement is removed.",
     answered: "The requirement is marked as answered.",
     opened: "The requirement is marked as open.",
+    attached: "The attachment is added.",
+    detached: "The attachment is taken off.",
   },
   bannerTitle: "Success",
   errorTitle: "There is a problem",
@@ -54,6 +61,24 @@ export const BRIEF_WORDS = {
   writeFailedTitle: "The brief has not changed",
   writeFailed: "The brief could not be changed just now. Nothing has changed. Try again in a few minutes.",
   unreadable: "This case's brief could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
+  // The attachments (slice GR1g2). A `view` is said as a case, as the route's resolver reads it (the draft's question 1 (a)).
+  kindWords: { trend: "A saved trend", pattern: "A saved pattern", assessment: "An assessment", view: "A case" },
+  kindPlural: { trend: "saved trends", pattern: "saved patterns", assessment: "assessments", view: "cases" },
+  attached: "Attached",
+  attachedItem: (kind: string, title: string): string => `${kind}: ${title}`,
+  takeOff: "Take off",
+  attach: "Attach",
+  attachTitle: "Attach to a requirement",
+  attachLede: "Attach what answers this requirement. Everyone who can read the brief sees it, if they may read it too.",
+  chooseKind: "What to attach",
+  continue: "Continue",
+  chooseThing: (plural: string): string => `Which of your ${plural}`,
+  attachButton: "Attach it",
+  otherKind: "Choose another kind",
+  noThings: (plural: string): string => `There are no ${plural} you may attach.`,
+  listUnread: (plural: string): string => `Your ${plural} could not be read just now, so none is offered. Nothing has changed.`,
+  chooseOne: "Choose one to attach.",
+  fullAttachments: `A requirement can have at most ${MAX_ATTACHMENTS} attachments.`,
   toBrief: "Back to the brief",
   toCase: "Back to the case",
   back: "Back to Home",
@@ -61,7 +86,7 @@ export const BRIEF_WORDS = {
 
 export type Done = keyof typeof BRIEF_WORDS.done;
 
-export const BRIEF_ACTIONS = ["brief-priority", "brief-add", "brief-change", "brief-remove", "brief-status"] as const;
+export const BRIEF_ACTIONS = ["brief-priority", "brief-add", "brief-change", "brief-remove", "brief-status", "brief-attach", "brief-detach"] as const;
 export type BriefAction = (typeof BRIEF_ACTIONS)[number];
 
 /** Each form's fields beside `_csrf`, `action` and `case`: a field of another form, or one sent twice, is none of the page's forms. */
@@ -71,6 +96,8 @@ const FIELDS: Record<BriefAction, readonly string[]> = {
   "brief-change": ["requirement", "text"],
   "brief-remove": ["requirement"],
   "brief-status": ["requirement", "status"],
+  "brief-attach": ["requirement", "kind", "attachment"],
+  "brief-detach": ["requirement", "kind", "attachment"],
 };
 
 export interface BriefPost {
@@ -79,6 +106,9 @@ export interface BriefPost {
   requirement: string | undefined;
   text: string;
   status: "open" | "answered" | undefined;
+  kind: AttachKind | undefined;
+  /** The thing to attach or take off, by the id its list or the brief sent; `undefined` when none was chosen. */
+  attachment: string | undefined;
 }
 
 const plainValue = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
@@ -101,12 +131,20 @@ export function briefPostOf(body: unknown): BriefPost | undefined {
   const status = fields["status"];
   if (which === "brief-status" && status !== "open" && status !== "answered") return undefined;
   if (FIELDS[which].includes("text") && typeof fields["text"] !== "string") return undefined;
+  const kind = fields["kind"];
+  if (FIELDS[which].includes("kind") && !ATTACH_KINDS.some((k) => k === kind)) return undefined;
+  const attachment = fields["attachment"];
+  // An attach with nothing chosen is said on its page; a take-off always names what it takes off.
+  if (which === "brief-detach" && !plainValue(attachment)) return undefined;
+  if (attachment !== undefined && !plainValue(attachment)) return undefined;
   return {
     action: which,
     caseId,
     requirement: requirement as string | undefined,
     text: (fields["text"] as string | undefined) ?? "",
     status: status as "open" | "answered" | undefined,
+    kind: kind as AttachKind | undefined,
+    attachment: attachment as string | undefined,
   };
 }
 
@@ -131,6 +169,10 @@ export function briefCallOf(post: BriefPost): { method: "PUT" | "POST" | "DELETE
       return { method: "PUT", segments: ["brief", "requirements", r], json: { text: post.text }, done: "changed" };
     case "brief-remove":
       return { method: "DELETE", segments: ["brief", "requirements", r], done: "removed" };
+    case "brief-attach":
+      return { method: "POST", segments: ["brief", "requirements", r, "attachments"], json: { kind: post.kind, id: post.attachment }, done: "attached" };
+    case "brief-detach":
+      return { method: "DELETE", segments: ["brief", "requirements", r, "attachments", post.kind as string, post.attachment as string], done: "detached" };
     default:
       return { method: "PUT", segments: ["brief", "requirements", r, "status"], json: { status: post.status }, done: post.status === "answered" ? "answered" : "opened" };
   }
@@ -162,4 +204,56 @@ export function mayShare(body: unknown): boolean | undefined {
   if (typeof body !== "object" || body === null) return undefined;
   const rights = (body as Record<string, unknown>)["rights"];
   return Array.isArray(rights) && rights.every((r) => typeof r === "string") ? (rights as string[]).includes("share_case") : undefined;
+}
+
+// ---------------------------------------------------------------------------------------------------- the attachments (slice GR1g2)
+
+export interface Attached {
+  kind: AttachKind;
+  id: string;
+  title: string;
+}
+
+/** Each requirement's attachments as the brief's read sent them, by the requirement's id: what this reader may read, by its title. The
+ * body has already been read strictly by `briefOf`; a shape that is not the route's gives no entry. */
+export function attachedOf(body: unknown): Map<string, Attached[]> {
+  const out = new Map<string, Attached[]>();
+  const requirements = typeof body === "object" && body !== null ? (body as Record<string, unknown>)["requirements"] : undefined;
+  if (!Array.isArray(requirements)) return out;
+  for (const r of requirements as Record<string, unknown>[]) {
+    const list = Array.isArray(r["attachments"]) ? (r["attachments"] as Record<string, unknown>[]) : [];
+    out.set(String(r["id"]), list.map((a) => ({ kind: a["kind"] as AttachKind, id: String(a["id"]), title: String(a["title"]) })));
+  }
+  return out;
+}
+
+/** Where each kind's own list is read, as the person (a case's own lists, and the reader's cases for a `view`). */
+export const listPath = (kind: AttachKind, caseId: string): string[] =>
+  kind === "trend" ? ["investigations", caseId, "trends"] : kind === "pattern" ? ["investigations", caseId, "patterns"] : kind === "assessment" ? ["investigations", caseId, "judgements"] : ["investigations"];
+
+export interface Choice {
+  value: string;
+  label: string;
+}
+
+const text = (value: unknown): value is string => typeof value === "string";
+const rows = (body: unknown, key?: string): Record<string, unknown>[] | undefined => {
+  const list = key === undefined ? body : typeof body === "object" && body !== null ? (body as Record<string, unknown>)[key] : undefined;
+  return Array.isArray(list) && list.every((row) => typeof row === "object" && row !== null) ? (list as Record<string, unknown>[]) : undefined;
+};
+
+/** A kind's list as the choices it offers, in the order sent: a trend by its title, a pattern by its name (its `pattern_id`, which the
+ * route resolves), a judgement by its statement, a case by its name; `undefined` when the body is not the route's. */
+export function choicesOf(kind: AttachKind, body: unknown): Choice[] | undefined {
+  const [list, id, label] =
+    kind === "trend" ? [rows(body), "id", "title"] : kind === "pattern" ? [rows(body, "patterns"), "pattern_id", "name"] : kind === "assessment" ? [rows(body, "judgements"), "id", "statement"] : [rows(body), "id", "name"];
+  if (list === undefined) return undefined;
+  const out: Choice[] = [];
+  for (const row of list) {
+    const value = row[id];
+    const said = row[label];
+    if (!plainValue(value) || !text(said)) return undefined;
+    out.push({ value, label: said.trim() === "" ? "Untitled" : said });
+  }
+  return out;
 }

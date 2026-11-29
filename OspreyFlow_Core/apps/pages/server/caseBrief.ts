@@ -37,8 +37,23 @@ import { caseLabel } from "@ospreyflow/glass-shared";
 
 import { briefOf, caseBriefHref, caseHref } from "./views/casesWords.js";
 import type { RequirementRow } from "./views/casesWords.js";
-import { BRIEF_WORDS, MAX_REQUIREMENTS, briefCallOf, briefPostOf, caseNameOf, levelOf, mayShare, routeSentence, textProblem } from "./views/caseBriefWords.js";
-import type { BriefPost, Done } from "./views/caseBriefWords.js";
+import {
+  ATTACH_KINDS,
+  BRIEF_WORDS,
+  MAX_ATTACHMENTS,
+  MAX_REQUIREMENTS,
+  attachedOf,
+  briefCallOf,
+  briefPostOf,
+  caseNameOf,
+  choicesOf,
+  levelOf,
+  listPath,
+  mayShare,
+  routeSentence,
+  textProblem,
+} from "./views/caseBriefWords.js";
+import type { AttachKind, BriefPost, Choice, Done } from "./views/caseBriefWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 declare module "express-session" {
@@ -95,7 +110,12 @@ async function conduitAs(req: Request, unable: (status?: number) => void): Promi
   }
 }
 
-type Mode = { kind: "page" } | { kind: "change"; requirement: string } | { kind: "remove"; requirement: string };
+type Mode =
+  | { kind: "page" }
+  | { kind: "change"; requirement: string }
+  | { kind: "remove"; requirement: string }
+  /** A requirement's attach page (slice GR1g2): the kind first, then one thing of it from that kind's own list. */
+  | { kind: "attach"; requirement: string; attachKind: AttachKind | undefined };
 
 /** The brief's page, read afresh: the case and its brief (each refused is the 404 page), the list and the rights. */
 async function drawBrief(req: Request, res: Response, conduit: Conduit, caseId: string, mode: Mode, over?: Over): Promise<void> {
@@ -120,6 +140,7 @@ async function drawBrief(req: Request, res: Response, conduit: Conduit, caseId: 
   const share = rights?.status === 200 ? mayShare(rights.json) : undefined;
   const author = level === "author" && share === true;
   const requirements: RequirementRow[] = brief.kind === "brief" ? brief.requirements : [];
+  const attached = attachedOf(bodies[1]);
   const priority = brief.kind === "brief" ? (brief.priority ?? "") : "";
 
   // A requirement's own page for one this brief does not hold: the route's own sentence, on the brief's page (a 404).
@@ -139,6 +160,29 @@ async function drawBrief(req: Request, res: Response, conduit: Conduit, caseId: 
     said = BRIEF_WORDS.done[done.done];
     delete req.session.briefDone;
   }
+  // The attach page: at ten (counting what this reader may read, as the route counts) nothing is offered; with a kind chosen, that kind's
+  // own list is read, as the person, and no other.
+  let attach: { kind: AttachKind | undefined; kinds: (Choice & { id: string; checked: boolean })[]; choices: (Choice & { id: string })[] | undefined; unread: boolean; full: boolean } | undefined;
+  if (mode.kind === "attach" && target !== undefined) {
+    const chosen = mode.attachKind;
+    const full = (attached.get(target.id) ?? []).length >= MAX_ATTACHMENTS;
+    let choices: (Choice & { id: string })[] | undefined;
+    let unread = false;
+    if (chosen !== undefined && author && !full) {
+      const listed = await ask(conduit, { path: v1(...listPath(chosen, caseId)) });
+      if (listed?.status === 401) return ended(res, caseId);
+      const read = listed?.status === 200 ? choicesOf(chosen, listed.json) : undefined;
+      if (read === undefined) unread = true;
+      else choices = read.map((c, i) => ({ ...c, id: `attach-thing-${i + 1}` }));
+    }
+    attach = {
+      kind: chosen,
+      kinds: ATTACH_KINDS.map((k, i) => ({ value: k, label: BRIEF_WORDS.kindWords[k], id: `attach-kind-${i + 1}`, checked: k === chosen })),
+      choices,
+      unread,
+      full,
+    };
+  }
   // At twenty there is no add box to link to or keep the text in: the summary links to the section that says why.
   if (problem?.field === "brief-add" && requirements.length >= MAX_REQUIREMENTS) problem = { ...problem, field: "add" };
   const typedFor = (field: string, kept: string): string => (problem !== undefined && problem.field === field ? problem.typed : kept);
@@ -153,16 +197,38 @@ async function drawBrief(req: Request, res: Response, conduit: Conduit, caseId: 
         rightsUnread: level === "author" && share === undefined,
         priority,
         priorityTyped: typedFor("brief-priority", priority),
-        requirements: requirements.map((r, i) => ({ ...r, number: i + 1, changeHref: `${caseBriefHref(caseId)}&change=${encodeURIComponent(r.id)}`, removeHref: `${caseBriefHref(caseId)}&remove=${encodeURIComponent(r.id)}` })),
+        requirements: requirements.map((r, i) => {
+          const things = attached.get(r.id) ?? [];
+          return {
+            ...r,
+            number: i + 1,
+            changeHref: `${caseBriefHref(caseId)}&change=${encodeURIComponent(r.id)}`,
+            removeHref: `${caseBriefHref(caseId)}&remove=${encodeURIComponent(r.id)}`,
+            attachHref: `${caseBriefHref(caseId)}&attach=${encodeURIComponent(r.id)}`,
+            things: things.map((t) => ({ ...t, said: BRIEF_WORDS.attachedItem(BRIEF_WORDS.kindWords[t.kind], t.title) })),
+            thingsFull: things.length >= MAX_ATTACHMENTS,
+          };
+        }),
         full: requirements.length >= MAX_REQUIREMENTS,
         addTyped: typedFor("brief-add", ""),
         target: target === undefined ? undefined : { ...target, typed: typedFor("brief-change", target.text) },
+        attach,
+        attachPlural: attach?.kind === undefined ? undefined : BRIEF_WORDS.kindPlural[attach.kind],
       },
       {
         caseId,
         said,
         problem,
-        title: problem !== undefined ? `${BRIEF_WORDS.errorPrefix} ${BRIEF_WORDS.title}` : mode.kind === "remove" ? BRIEF_WORDS.removeTitle : mode.kind === "change" ? BRIEF_WORDS.changeTitle : BRIEF_WORDS.title,
+        title:
+          problem !== undefined
+            ? `${BRIEF_WORDS.errorPrefix} ${BRIEF_WORDS.title}`
+            : mode.kind === "remove"
+              ? BRIEF_WORDS.removeTitle
+              : mode.kind === "change"
+                ? BRIEF_WORDS.changeTitle
+                : mode.kind === "attach"
+                  ? BRIEF_WORDS.attachTitle
+                  : BRIEF_WORDS.title,
       },
     ),
   );
@@ -172,11 +238,22 @@ async function drawBrief(req: Request, res: Response, conduit: Conduit, caseId: 
 export async function briefGet(req: Request, res: Response, caseId: string): Promise<void> {
   const change = req.query["change"];
   const remove = req.query["remove"];
-  const extra = Object.keys(req.query).filter((key) => !["case", "brief", "change", "remove"].includes(key));
-  if (extra.length > 0 || (change !== undefined && !plain(change)) || (remove !== undefined && !plain(remove)) || (change !== undefined && remove !== undefined)) return notFound(res);
+  const attach = req.query["attach"];
+  const kind = req.query["kind"];
+  const extra = Object.keys(req.query).filter((key) => !["case", "brief", "change", "remove", "attach", "kind"].includes(key));
+  const named = [change, remove, attach].filter((value) => value !== undefined);
+  if (extra.length > 0 || named.length > 1 || named.some((value) => !plain(value))) return notFound(res);
+  // A kind, once, one of the route's four, and only on a requirement's attach page.
+  if (kind !== undefined && (attach === undefined || !ATTACH_KINDS.some((k) => k === kind))) return notFound(res);
   const conduit = await conduitAs(req, (status) => unreadable(res, caseId, status));
   if (conduit === undefined) return;
-  const mode: Mode = plain(change) ? { kind: "change", requirement: change } : plain(remove) ? { kind: "remove", requirement: remove } : { kind: "page" };
+  const mode: Mode = plain(change)
+    ? { kind: "change", requirement: change }
+    : plain(remove)
+      ? { kind: "remove", requirement: remove }
+      : plain(attach)
+        ? { kind: "attach", requirement: attach, attachKind: kind as AttachKind | undefined }
+        : { kind: "page" };
   await drawBrief(req, res, conduit, caseId, mode);
 }
 
@@ -184,8 +261,14 @@ export async function briefGet(req: Request, res: Response, caseId: string): Pro
 export const isBriefPost = (body: unknown): boolean =>
   typeof body === "object" && body !== null && typeof (body as Record<string, unknown>)["action"] === "string" && ((body as Record<string, unknown>)["action"] as string).startsWith("brief-");
 
-const fieldOf = (post: BriefPost): string => (post.action === "brief-priority" ? "brief-priority" : post.action === "brief-add" ? "brief-add" : post.action === "brief-change" ? "brief-change" : "brief-requirements");
-const modeOf = (post: BriefPost): Mode => (post.action === "brief-change" ? { kind: "change", requirement: post.requirement as string } : { kind: "page" });
+const fieldOf = (post: BriefPost): string =>
+  post.action === "brief-priority" ? "brief-priority" : post.action === "brief-add" ? "brief-add" : post.action === "brief-change" ? "brief-change" : post.action === "brief-attach" ? "attach" : "brief-requirements";
+const modeOf = (post: BriefPost): Mode =>
+  post.action === "brief-change"
+    ? { kind: "change", requirement: post.requirement as string }
+    : post.action === "brief-attach"
+      ? { kind: "attach", requirement: post.requirement as string, attachKind: post.kind }
+      : { kind: "page" };
 
 /** One of the brief's forms: one call, then a `303` back to the brief's page. */
 export async function briefPost(req: Request, res: Response): Promise<void> {
@@ -197,6 +280,8 @@ export async function briefPost(req: Request, res: Response): Promise<void> {
   // What was typed is wrong: the page again, the route's own sentence, the text kept, and nothing sent (never cut: rule 2).
   const problem = textProblem(post);
   if (problem !== undefined) return drawBrief(req, res, conduit, caseId, modeOf(post), { status: 422, problem, field: fieldOf(post), typed: post.text });
+  // An attach with nothing chosen: its page again, said, and nothing sent.
+  if (post.action === "brief-attach" && post.attachment === undefined) return drawBrief(req, res, conduit, caseId, modeOf(post), { status: 422, problem: BRIEF_WORDS.chooseOne, field: "attach", typed: "" });
 
   const call = briefCallOf(post);
   const reply = await ask(conduit, { method: call.method, path: v1("investigations", caseId, ...call.segments), ...(call.json === undefined ? {} : { json: call.json }) });
@@ -210,7 +295,8 @@ export async function briefPost(req: Request, res: Response): Promise<void> {
   if (reply.status === 403) return notAuthor(res, caseId);
   const sentence = routeSentence(reply.json);
   // No level, another unit, no such case: a page that is not there.
-  if (reply.status === 404 && sentence?.error !== "requirement_not_found") return notFound(res);
+  // A thing that does not exist and one the Author may not read are the route's one sentence, on the attach page.
+  if (reply.status === 404 && sentence?.error !== "requirement_not_found" && sentence?.error !== "attachment_not_found") return notFound(res);
   const over = { status: reply.status, field: fieldOf(post), typed: post.text };
   if (sentence !== undefined) return drawBrief(req, res, conduit, caseId, sentence.error === "requirement_not_found" ? { kind: "page" } : modeOf(post), { ...over, problem: sentence.detail });
   // A refusal with no sentence of the route's (FastAPI's own 422): the page's words.
