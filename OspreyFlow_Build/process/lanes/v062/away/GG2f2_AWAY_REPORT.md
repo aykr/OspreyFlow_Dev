@@ -105,7 +105,22 @@ said as a count; GW58 the cap said as a failure; GW61 reads that never stop.
 
 ## Checks
 
-See `GG2f2_records/checks.txt` (filled in below when the fuller run ends).
+`GG2f2_records/checks.txt`, the fuller run through `d246_ns.sh`:
+
+| Command | Result |
+| --- | --- |
+| `TMPDIR=/tmp/plain npm test --workspace apps/pages` | 1,312 of 1,314 on the run: `foundation.test.ts`'s row count (mine, below) and BD26 (a boards write's "no answer" case, the load stall GG2e2 also saw); after the fix 1,313 of 1,314, BD26 alone, green on its rerun alone (46 of 46 with `foundation.test.ts`) |
+| `npm test --workspace packages/glass-shared`, `apps/workspace` | 496 of 496; 3,991 of 3,991 (and its budget file's 3 of 3 this time) |
+| lint, typecheck, `no_react_check.mjs`, `version_isolation_check.mjs`, `ruff check .` | clean / PASS |
+| `playwright … batch-expansion.spec.ts live-graph-expand.spec.ts live-graph.spec.ts keyboard/live-graph.spec.ts scripts-off/live-graph.spec.ts` | 57 of 57, Chromium |
+| `npm run test:csp -- live-graph.spec.ts` | 1 of 1 |
+| the pytest list | 17 failed on the run, every one the row count (below); after the fix 131 of 131 over the five files that failed or hold the rows |
+
+**Found by the fuller run and fixed: the count of FUNCTIONS.yaml's rows is written in six places.** Two new rows (51 → 53) failed
+`test_functions_yaml.py` (which I had changed), and also `test_govuk_help_scenario.py`, `test_govuk_admin_people_scenario.py` and
+`test_tree_parity.py` (three places) and `apps/pages/test/server/foundation.test.ts`, each with its own `51`. All now say 53. **For the
+line:** every slice that adds a row will edit the same six numbers, and two such slices merged together will conflict or, worse, merge
+to a wrong count; one shared constant would end it (a backlog item, not this slice's).
 
 ## What the Mac's verifier should look at first
 
