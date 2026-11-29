@@ -2,9 +2,11 @@
     link first, a banner landmark holding the organisation's and the service's names and the sign-out form, the phase banner, the page's
     own content in the one main landmark, the slim footer, and the page's data block and scripts. There is no script or style in it. The
     names, the phase and the banner's words are the deployment's settings (`server/frame.ts`, handed to every render as `frame` by one
-    middleware), the same for every reader, so the frame reads nothing. There is no GOV.UK identity here: the crown, the GOV.UK logotype,
-    the GOV.UK typeface, Crown copyright and the licence line are shown only with `appearance.govuk_identity` on and on a gov.uk address
-    (decision 14; slice GF2's). The stylesheet is `packages/design`'s, built, as the Default tree's is. -#}
+    middleware), the same for every reader, so the frame reads nothing. The GOV.UK identity (decision 14, slice GF2) is not in this file:
+    with `frame.identity` (the deployment's switch on, and a build that holds the identity's files) the logotype is
+    `identity-header.njk`; with `frame.crown` as well (the service's own public origin on gov.uk) the crown is in it, the GOV.UK typeface's
+    stylesheet is linked and the footer is `identity-footer.njk`, with Crown copyright and the licence line. Both templates are in a
+    switch-on build alone (`apps/pages/scripts/identity.mjs`). The stylesheet is `packages/design`'s, built, as the Default tree's is. -#}
 <!doctype html>
 <html lang="en-GB" data-tree="govuk">
 <head>
@@ -13,13 +15,15 @@
 {% if csrfToken %}<meta name="csrf-token" content="{{ csrfToken }}">{% endif %}
 <title>{% block title %}{{ title }}{% endblock %} · {{ frame.titleName }}</title>
 {% if stylesheet %}<link rel="stylesheet" href="{{ stylesheet }}">{% endif %}
-</head>
+{% if frame.identityStylesheet %}<link rel="stylesheet" href="{{ frame.identityStylesheet }}">
+{% endif %}</head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
 <header class="app-header">
-<span class="brand-mark__name">{{ frame.name }}</span>
+{% if frame.identity %}{% include "identity-header.njk" %}{% if frame.identityServiceName %}<span class="app-header__service">{{ frame.identityServiceName }}</span>
+{% endif %}{% else %}<span class="brand-mark__name">{{ frame.name }}</span>
 {% if frame.serviceName %}<span class="app-header__service">{{ frame.serviceName }}</span>
-{% endif %}{% if csrfToken %}<div class="app-header__account"><form method="post" action="/session/sign-out">
+{% endif %}{% endif %}{% if csrfToken %}<div class="app-header__account"><form method="post" action="/session/sign-out">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <button type="submit" class="btn">Sign out</button>
 </form><a class="app-header__account-link" href="/account">Your account</a></div>
@@ -31,8 +35,8 @@
 {% block content %}{% endblock %}
 </main>
 <footer class="app-footer">
-<p>{% if frame.organisation %}Run by {{ frame.organisation }} · {% endif %}Built with OspreyFlow, open source. · <a href="{{ frame.statementsPath }}">Accessibility statement</a> · <a href="{{ frame.cookiesPath }}">Cookies</a></p>
-</footer>
+{% if frame.crown %}{% include "identity-footer.njk" %}{% else %}<p>{% if frame.organisation %}Run by {{ frame.organisation }} · {% endif %}Built with OspreyFlow, open source. · <a href="{{ frame.statementsPath }}">Accessibility statement</a> · <a href="{{ frame.cookiesPath }}">Cookies</a></p>
+{% endif %}</footer>
 {#- The data block a page's interactive module reads (ADR-152 decision 1). It is data, not code: nothing here needs a script to run. -#}
 {% block page_data %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{"page":"{{ page }}"}</script>{% endblock %}
 {#- A page's modules go here, each a script element whose src is asset('modules/NAME.ts'), a file the build made. Never inline code. -#}

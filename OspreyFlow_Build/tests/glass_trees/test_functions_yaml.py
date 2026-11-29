@@ -237,11 +237,14 @@ def test_the_owners_rulings_of_20_november_are_in_the_files() -> None:
     excepted = {line["id"] for line in lines}
     assert "panel-frames" not in excepted and "studio-dataset-map" not in excepted
 
-    # Rows 515 and 516 wait for the owner: functions with an empty route and the status "owner to rule",
-    # in neither file as a whole exception.
+    # Rows 515 and 516 wait for the owner: functions with the status "owner to rule", in neither file as a
+    # whole exception. 516's route stays empty; 515's is its page's since GF2, as the owner's P7 (a) of
+    # 28 November 2026 lets a row with no page of its own name a route the service serves.
     for function_id in ("govuk-frame", "status-bar"):
-        assert rows[function_id]["status"] == "owner to rule" and rows[function_id]["route"] == ""
+        assert rows[function_id]["status"] == "owner to rule"
         assert function_id not in full_exceptions(lines)
+    assert rows["status-bar"]["route"] == ""
+    assert rows["govuk-frame"]["route"] == "/accessibility-statement"
 
     # Only the light/dark switch, a part of 515, is an exception, and the rest of 515 stays a function.
     switch = [line for line in lines if line["id"] == "govuk-frame"]

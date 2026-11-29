@@ -99,3 +99,6 @@ export const DISABLED_ACCOUNT_WORDS: string;
 export const ACTIONABLE_REFUSALS: readonly string[];
 export function isDisabledAnswer(status: number, body: unknown): boolean;
 export function actionableAnswerWords(status: number, body: unknown): string | null;
+// The GOV.UK frame (slice GF2): whether the service's own public host is on gov.uk, the one thing the crown is decided by.
+// `test/govuk/frame.test.ts` holds it to the package's own type.
+export function isGovUkHost(hostname: string): boolean;

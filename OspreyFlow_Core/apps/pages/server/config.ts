@@ -111,6 +111,13 @@ export interface FrameSettings {
   phase: Phase;
   /** `appearance.banner_text`: the banner's own words, in place of "This is a new service.". */
   bannerText?: string;
+  /**
+   * Present only with the GOV.UK identity switched on for this deployment (`OSPREY_PAGES_GOVUK_IDENTITY`, which the harness sets only
+   * when `appearance.govuk_identity` is on under the GOV.UK brand: slice GF2, ADR-152 decision 14). `publicHost` is the host of the
+   * service's own public origin (`OSPREY_PAGES_PUBLIC_ORIGIN`), the one thing the crown is decided by (ADR-132 Amendment 7: on a gov.uk
+   * address alone); empty when the deployment sets none, which is off gov.uk. Never a request's `Host` header.
+   */
+  govukIdentity?: { publicHost: string };
 }
 
 export interface Config {
@@ -340,12 +347,28 @@ function frameSettings(env: NodeJS.ProcessEnv): FrameSettings {
   }
   const serviceName = name("OSPREY_PAGES_SERVICE_NAME");
   const organisation = name("OSPREY_PAGES_ORGANISATION");
+  const identity = env["OSPREY_PAGES_GOVUK_IDENTITY"];
+  if (identity !== undefined && !["", "1", "true", "0", "false"].includes(identity.trim().toLowerCase())) {
+    throw new Error("OSPREY_PAGES_GOVUK_IDENTITY must be 1 or true for on, or 0, false or left out for off");
+  }
+  const on = identity !== undefined && ["1", "true"].includes(identity.trim().toLowerCase());
   return {
     ...(organisation === undefined ? {} : { organisation }),
     ...(serviceName === undefined ? {} : { serviceName }),
     phase,
     ...(banner === undefined ? {} : { bannerText: banner }),
+    ...(on ? { govukIdentity: { publicHost: hostOf(env["OSPREY_PAGES_PUBLIC_ORIGIN"]) } } : {}),
   };
+}
+
+/** The host of the service's own public origin, or empty when it is not set or not an address (off gov.uk: no crown). */
+function hostOf(raw: string | undefined): string {
+  if (raw === undefined) return "";
+  try {
+    return new URL(raw).hostname;
+  } catch {
+    return "";
+  }
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

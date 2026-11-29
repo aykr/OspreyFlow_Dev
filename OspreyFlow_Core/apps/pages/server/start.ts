@@ -11,6 +11,7 @@ import { Redis } from "ioredis";
 
 import { createApp, streamTokenFor } from "./app.js";
 import { defaultAssets } from "./assets.js";
+import { defaultIdentityDir } from "./frame.js";
 import type { AssetsSetting } from "./assets.js";
 import { loadConfig } from "./config.js";
 import { unconfiguredProvider } from "./identity.js";
@@ -39,6 +40,8 @@ export interface StartDeps {
   host?: string;
   /** The built browser assets, in place of `dist/assets` (a test's own folder); `null` says there are none, whatever is on disk. */
   assets?: AssetsSetting | null;
+  /** The build's GOV.UK identity folder, in place of `dist/govuk-identity` (a test's own switch-on build, slice GF2). */
+  identityDir?: string;
   /** Milliseconds since the epoch, for the session and the live-updates proxy. A test moves it by hand. */
   clock?: () => number;
   /** How often the live-updates proxy looks at its open sockets, in milliseconds. */
@@ -93,6 +96,18 @@ export async function main(
     return undefined;
   }
 
+  // The GOV.UK identity (slice GF2): with the deployment's switch on, the build must hold its files, or the frame would claim an
+  // identity it cannot draw (and the type fall back in silence). Refused in words, as a missing stylesheet is.
+  const identityDir = deps.identityDir ?? defaultIdentityDir();
+  if (config.tree === "govuk" && config.frame.govukIdentity !== undefined && identityDir === undefined) {
+    io.error(
+      "pages: cannot start: OSPREY_PAGES_GOVUK_IDENTITY is on and this build holds none of the GOV.UK identity's files " +
+        "(no govuk-identity/manifest.json). Build the page service with OSPREY_GOVUK_IDENTITY=1, or leave the switch off.",
+    );
+    io.exit(1);
+    return undefined;
+  }
+
   let client: Redis | undefined;
   let store = deps.store;
   if (store === undefined) {
@@ -112,6 +127,7 @@ export async function main(
     pages: PAGES,
     tree: config.tree,
     frame: config.frame,
+    ...(identityDir ? { identityDir } : {}),
     ...(codeFlow ? { codeFlow } : {}),
     sessionSecret: config.sessionSecret.reveal(),
     ...(deps.clock ? { clock: deps.clock } : {}),

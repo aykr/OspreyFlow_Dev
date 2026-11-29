@@ -1,0 +1,9 @@
+GF2: the scan-map row for test_default_build_holds_no_gds_transport.py now reads the page service's files too (its
+`test_fr20_*` to `test_fr22_*` cases) and walks only the scratch output of the page service's build. For the conductor;
+not applied (convention 8: the conductor confirms the scan map when cutting).
+
+--- a/OspreyFlow_Build/scripts/slice_line/scan_map.tsv
++++ b/OspreyFlow_Build/scripts/slice_line/scan_map.tsv
+@@ row 208 @@
+-tests/glass_trees/test_default_build_holds_no_gds_transport.py	OspreyFlow_Core/apps/workspace/,OspreyFlow_Core/packages/design/,OspreyFlow_Core/harness/	<reason as now>
++tests/glass_trees/test_default_build_holds_no_gds_transport.py	OspreyFlow_Core/apps/workspace/,OspreyFlow_Core/apps/pages/,OspreyFlow_Core/packages/design/,OspreyFlow_Core/harness/,OspreyFlow_Core/package-lock.json	<reason as now>; and (GF2) the page service's Dockerfile, build script and package lock by name, and its real build's scratch output

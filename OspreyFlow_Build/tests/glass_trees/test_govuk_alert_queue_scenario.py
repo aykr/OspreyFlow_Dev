@@ -235,9 +235,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     routed = {r["id"]: r["route"] for r in data["functions"] if r.get("route")}
     # Help's row (GR2a) and the alert monitoring row (GR3a, `/reports`) carry the routes on the line; the Admin People list's, trends shown
     # together's and this queue's do not, because each is one section of a function that is not complete.
-    # Since SI2 the sign-in row carries its page's route too (`/account`).
-    if routed != {"help": "/help", "reports-figures": "/reports", "sign-in-session": "/account"}:
-        found.append(f"the rows that have a route are {routed!r}, not Help's, the alert monitoring page's and the account page's")
+    # Since GF2 the frame's row (the owner's P7 (a)) and since SI2 the sign-in row carry their pages' routes too.
+    if routed != {"help": "/help", "reports-figures": "/reports", "govuk-frame": "/accessibility-statement", "sign-in-session": "/account"}:
+        found.append(f"the rows that have a route are {routed!r}, not Help's, the alert monitoring page's, the frame's and the account page's")
     if len(data["functions"]) != 50:
         found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 50: this slice adds none")
     return found
