@@ -25,7 +25,7 @@ export const CASE = "k-harbour";
 /** Five items on a line (a, b, c, d, e) and one on its own (f): the arrow walk from a goes to b, back from b to a. */
 export const LINE: Item[] = [
   { id: "k-a", type: "Person", properties: { family_name: "Hale", given_names: "Rowan" }, marking: "OFFICIAL" },
-  { id: "k-b", type: "Vessel", properties: { name: "Morning Star" }, marking: "OFFICIAL" },
+  { id: "k-b", type: "Vessel", properties: { name: "Morning Star", imo: "9000001" }, marking: "OFFICIAL" },
   { id: "k-c", type: "Location", properties: { name: "North quay" }, marking: "OFFICIAL" },
   { id: "k-d", type: "Vehicle", properties: { name: "White van" }, marking: "OFFICIAL" },
   { id: "k-e", type: "Organisation", properties: { name: "Night crew" }, marking: "OFFICIAL" },
@@ -39,19 +39,30 @@ const LINE_LINKS: Link[] = [
 ];
 const FORTY: Item[] = Array.from({ length: 40 }, (_, i) => ({ id: `k-n${i}`, type: i % 2 === 0 ? "Person" : "Vessel", properties: { name: `Forty ${i}` }, marking: "OFFICIAL" }));
 const SIXTY: Link[] = Array.from({ length: 60 }, (_, i) => ({ id: `k-l${i}`, type: "KNOWS", source: `k-n${i % 40}`, target: `k-n${(i * 7 + 1) % 40}`, marking: "OFFICIAL" }));
+/** 150 items, so each Matrix table has a second page (slice GG2d: Page Down). */
+const BIG: Item[] = Array.from({ length: 150 }, (_, i) => ({ id: `k-big${i}`, type: "Person", properties: { name: `Caller ${String(i).padStart(3, "0")}` }, marking: "OFFICIAL" }));
 const place = (ids: string[]): Record<string, { x: number; y: number }> => Object.fromEntries(ids.map((id, i) => [id, { x: i * 100, y: (i % 2) * 50 }]));
 const VIEWS: View[] = [
   { id: "k-small", case_id: CASE, name: "The quay line", created_by: ME, created_at: "2026-11-10T09:30:00Z", shared: false, items: LINE.map((i) => i.id), layout: place(LINE.map((i) => i.id)) },
   { id: "k-forty", case_id: CASE, name: "Forty on the quay", created_by: ME, created_at: "2026-11-11T09:30:00Z", shared: false, items: FORTY.map((i) => i.id), layout: place(FORTY.map((i) => i.id)) },
+  { id: "k-big", case_id: CASE, name: "Every caller", created_by: ME, created_at: "2026-11-12T08:30:00Z", shared: false, items: BIG.map((i) => i.id), layout: {} },
   { id: "k-empty", case_id: CASE, name: "Nothing left", created_by: ME, created_at: "2026-11-12T09:30:00Z", shared: false, items: [], layout: {} },
 ];
 
 export const SMALL_PATH = `/cases/views?case=${CASE}&view=k-small`;
 export const FORTY_PATH = `/cases/views?case=${CASE}&view=k-forty`;
-/** With scripts off, or before the graph is drawn, the stops are the skip link, the sign-out, the ways back (one page of each table). */
-export const TABLES_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "summary: The graph as tables", "a: Back to this case", "a: Back to Home"];
-/** With the graph drawn: the zoom buttons, the canvas, then the closed details' summary and the ways back. */
-export const GRAPH_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Zoom in", "button: Zoom out", "button: Fit to view", "div: The saved view as a graph", "summary: The graph as tables", "a: Back to this case", "a: Back to Home"];
+export const BIG_PATH = `/cases/views?case=${CASE}&view=k-big`;
+/** With scripts off: the skip links, the sign-out, each of the Matrix's column headings (its sort links), the ways back. */
+export const TABLES_TAB_ORDER = [
+  "a: Skip to main content",
+  "button: Sign out",
+  "a: Skip to the Matrix",
+  ...["Name", "Type", "Marking", "Provenance", "Links in view", "Link", "From", "To", "Marking", "Provenance"].map((h) => `a: ${h}`),
+  "a: Back to this case",
+  "a: Back to Home",
+];
+/** With the graph drawn: the zoom buttons, the canvas, then each Matrix grid once (its first row's name), and the ways back. */
+export const GRAPH_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Skip to the Matrix", "button: Zoom in", "button: Zoom out", "button: Fit to view", "div: The saved view as a graph", "th: Hale, Rowan", "th: Moored at", "a: Back to this case", "a: Back to Home"];
 
 export interface SavedViewServer {
   base: string;
@@ -67,7 +78,7 @@ export async function withSavedView(assets: Assets, run: (server: SavedViewServe
     readers: [{ token, id: ME, unit: UNIT, cases: [CASE], clearance: "OFFICIAL" }],
     cases: [{ id: CASE, owning_unit: UNIT }],
     views: VIEWS,
-    items: [...LINE, ...FORTY],
+    items: [...LINE, ...FORTY, ...BIG],
     links: [...LINE_LINKS, ...SIXTY],
     ...over,
   });

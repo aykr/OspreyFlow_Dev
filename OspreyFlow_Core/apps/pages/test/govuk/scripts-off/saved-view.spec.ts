@@ -21,13 +21,14 @@ test.describe("the saved view page with scripts switched off", () => {
     await withSavedView(assets, async ({ base, calls }) => {
       await openView(page, base, SMALL_PATH);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("The quay line");
-      await expect(page.getByRole("table", { name: "Items in this view" }).getByRole("rowheader")).toHaveText(["Hale, Rowan", "Morning Star", "North quay", "White van", "Night crew", "Lone caller"]);
-      const links = page.getByRole("table", { name: "Links in this view" });
-      await expect(links.getByRole("rowheader")).toHaveText(["Hale, Rowan", "Morning Star", "White van", "White van"]);
-      await expect(links.getByRole("row").nth(1).getByRole("cell")).toHaveText(["OWNS", "Morning Star"]);
+      // The Matrix (GG2d), sorted by name and by link, A to Z, each link's ends named from the route's own items.
+      await expect(page.locator("#matrix-entities tbody th")).toHaveText(["Hale, Rowan", "Lone caller", "Morning Star", "Night crew", "North quay", "White van"]);
+      const links = page.locator("#matrix-links");
+      await expect(links.locator("tbody th")).toHaveText(["Moored at", "Owns", "Seen at", "Used by"]);
+      await expect(links.locator("tbody tr").nth(1).locator("td")).toHaveText(["Hale, Rowan", "Morning Star", "OFFICIAL", "Asserted"]);
+      await expect(page.locator("#matrix-entities")).not.toHaveAttribute("role", "grid");
       await expect(page.getByRole("application")).toHaveCount(0);
       await expect(page.locator("#saved-view-graph")).toBeHidden();
-      await expect(page.locator("#saved-view-tables")).toHaveAttribute("open", "");
       expect(await tabOrder(page)).toEqual(TABLES_TAB_ORDER);
       // The page's own read alone: no script asked the forwarder for anything.
       expect(calls()).toHaveLength(1);
@@ -37,10 +38,10 @@ test.describe("the saved view page with scripts switched off", () => {
   test("GO2: forty items and sixty links are all in the tables, with the sentence saying so", async ({ page }) => {
     await withSavedView(assets, async ({ base }) => {
       await openView(page, base, FORTY_PATH);
-      await expect(page.getByRole("table", { name: "Items in this view" }).getByRole("rowheader")).toHaveCount(40);
-      await expect(page.getByRole("table", { name: "Links in this view" }).getByRole("rowheader")).toHaveCount(60);
-      await expect(page.getByText("Nodes 1 to 40 of 40")).toBeVisible();
-      await expect(page.getByText("Links 1 to 60 of 60")).toBeVisible();
+      await expect(page.locator("#matrix-entities tbody th")).toHaveCount(40);
+      await expect(page.locator("#matrix-links tbody th")).toHaveCount(60);
+      await expect(page.locator("#matrix-entities caption")).toContainText("Rows 1 to 40 of 40.");
+      await expect(page.locator("#matrix-links caption")).toContainText("Rows 1 to 60 of 60.");
       await expect(page.getByRole("link", { name: "Back to this case" })).toHaveAttribute("href", "/cases?case=k-harbour");
     });
   });

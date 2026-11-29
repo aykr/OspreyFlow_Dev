@@ -3,9 +3,10 @@
 //
 // It reads the case's and the view's ids and its words from the page's data block, reads the view itself through the page service's
 // `/v1` forwarder (the server inlines none of it: an answer of 50,000 items would be megabytes to parse before the first frame), reads it
-// with the same strict reader the server's tables are drawn from, keeps only the latest answer (decision 3's guard), and draws each item
-// at its saved place with `mountGraph`, which marks the canvas ready. The tables stay below, in the details element, closed once the
-// graph is drawn. A failed read keeps the tables and says why in words; it never leaves a blank canvas.
+// with the same strict reader the server's Matrix is drawn from, keeps only the latest answer (decision 3's guard), and draws each item
+// at its saved place with `mountGraph`, which marks the canvas ready. The Matrix stays below (slice GG2d). A failed read keeps the
+// Matrix and says why in words; it never leaves a blank canvas. Once read, it hands the items, in the route's order, to the Matrix module
+// as a `saved-view:read` event, so the Matrix can name them by the reader's own label choice without asking anything more.
 //
 // What it offers is read-only (the brief's item 5; `OFFERED_ACTIONS`): zoom in and out, fit to view, focus that starts at the first item,
 // Tab out of the canvas, Ctrl and an arrow key within the selection, Ctrl, Shift and an arrow key over every item, the arrow walk along a
@@ -167,14 +168,13 @@ async function start(): Promise<void> {
   const region = document.getElementById("saved-view-graph");
   const canvas = document.getElementById("graph");
   const status = document.getElementById("saved-view-status");
-  const tables = document.getElementById("saved-view-tables");
   if (!data || !region || !canvas || !status) return;
   region.hidden = false;
   canvas.hidden = true;
   status.textContent = data.words.drawing;
   const read = await readView(data);
   if ("failed" in read) {
-    // The tables stay; the canvas is never shown blank.
+    // The Matrix stays; the canvas is never shown blank.
     status.textContent = read.failed === "ended" ? data.words.graphEnded : data.words.graphFailed;
     status.setAttribute("role", "alert");
     for (const part of Array.from(region.children)) if (part !== status && part instanceof HTMLElement) part.hidden = true;
@@ -194,8 +194,9 @@ async function start(): Promise<void> {
   canvas.setAttribute("data-drawn-links", String(handle.graph.size));
   status.textContent = "";
   status.hidden = true;
-  if (tables) tables.removeAttribute("open");
   wire(region, canvas, handle, opened, data);
+  // The Matrix module's label choice (GG2d): each item's type and properties, in the route's order (a row's `data-id`), never its id.
+  document.dispatchEvent(new CustomEvent("saved-view:read", { detail: { items: opened.nodes.map((node) => ({ type: node.type, properties: node.properties })) } }));
 }
 
 void start();

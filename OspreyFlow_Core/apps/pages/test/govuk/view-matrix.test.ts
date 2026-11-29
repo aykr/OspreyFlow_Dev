@@ -26,12 +26,14 @@ import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import * as Real from "@ospreyflow/glass-shared";
 import { MATRIX_ACTIONS, defaultLabel, entityRows, linkRows, matrixGraph, namedLabel } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { MATRIX_WORDS, NOT_OFFERED_MATRIX_ACTIONS, OFFERED_MATRIX_ACTIONS } from "../../server/views/matrixWords.js";
+import type * as Stub from "../../server/types/glassShared.js";
 import { buildAssets } from "../../scripts/assets.mjs";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
@@ -48,6 +50,23 @@ const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8"
 const CASE = "c-harbour";
 const UNIT = "harbour-unit";
 const ALEX = "acct-alex";
+
+// The compiled service is checked against `server/types/glassShared.d.ts`, not the package's source (`tsconfig.build.json`); this holds
+// the Matrix's declarations there to the package's own types (`npm run typecheck` fails when either side changes a shape the other has).
+type Conforms<A, B> = A extends B ? true : never;
+export const MATRIX_STUB_CONFORMS_TO_THE_PACKAGE: [
+  Conforms<Real.EntityRow, Stub.EntityRow>,
+  Conforms<Stub.EntityRow, Real.EntityRow>,
+  Conforms<Real.LinkRow, Stub.LinkRow>,
+  Conforms<Stub.LinkRow, Real.LinkRow>,
+  Conforms<Real.SortDirection, Stub.SortDirection>,
+  Conforms<Stub.SortDirection, Real.SortDirection>,
+  Conforms<typeof Real.provenanceText, typeof Stub.provenanceText>,
+  Conforms<typeof Real.pageOf, typeof Stub.pageOf>,
+  Conforms<typeof Real.sortRows, typeof Stub.sortRows>,
+  Conforms<ReturnType<typeof Real.namedLabel>, ReturnType<typeof Stub.namedLabel>>,
+  Conforms<Real.EntityRow["provenance"], Stub.ProvenanceState>,
+] = [true, true, true, true, true, true, true, true, true, true, true];
 
 // ------------------------------------------------------------------------------------------------ the world
 
@@ -256,7 +275,8 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(entities?.rows.map((r) => r[0])).not.toContain("Hidden informant");
     expect(res.text).not.toContain("Hidden informant");
     expect(res.text).not.toContain("MEETS");
-    expect(table(res.text, "matrix-links")?.rows).toEqual([["SEEN_AT", "A Person with no name", "North quay", "OFFICIAL", "Asserted"]]);
+    // The link by its type's label, as the canvas reads it (`linkTypeName`, ADR-091): "Seen at", never the stored key.
+    expect(table(res.text, "matrix-links")?.rows).toEqual([["Seen at", "A Person with no name", "North quay", "OFFICIAL", "Asserted"]]);
     expect(entities?.rows.find((r) => r[0] === "North quay")?.[4]).toBe("1");
   });
 

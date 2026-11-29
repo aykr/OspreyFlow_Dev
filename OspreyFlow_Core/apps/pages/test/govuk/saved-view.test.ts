@@ -43,7 +43,6 @@ import {
   MODULE_WORDS,
   NOT_SENT,
   OFFERED_ACTIONS,
-  PAGE_SIZE,
   REQUIRED,
   SAVED_VIEW_WORDS,
   readOpened,
@@ -214,13 +213,17 @@ const mainText = (html: string): string => unescape(textOf(mainOf(html)));
 const dataBlockOf = (html: string): string => /<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
 const withoutDataBlock = (html: string): string => html.replace(/<script type="application\/json" id="page-data"[^>]*>[\s\S]*?<\/script>/, "");
 
-/** Each table's body rows, as the text of each cell. */
-function tableRows(html: string, caption: string): string[][] {
-  const table = [...strip(html).matchAll(/<table\b[\s\S]*?<\/table>/g)].map((m) => m[0]).find((t) => t.includes(`>${caption}<`));
+/** A Matrix table's body rows (slice GG2d: the Matrix took the place of GG2b's plain tables), as the text of each cell. */
+const ENTITIES = "matrix-entities";
+const LINKS = "matrix-links";
+const PAGE_SIZE = 100;
+function tableRows(html: string, id: string): string[][] {
+  const table = new RegExp(`<table\\b[^>]*id="${id}"[^>]*>([\\s\\S]*?)</table>`).exec(strip(html))?.[1];
   if (table === undefined) return [];
   const body = /<tbody>([\s\S]*?)<\/tbody>/.exec(table)?.[1] ?? "";
-  return [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((row) => [...(row[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((cell) => unescape(textOf(cell[1] as string))));
+  return [...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((row) => [...(row[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((cell) => unescape(textOf(cell[1] as string))));
 }
+const captionOf = (html: string, id: string): string => unescape(textOf(new RegExp(`<table\\b[^>]*id="${id}"[^>]*>\\s*<caption\\b[^>]*>([\\s\\S]*?)</caption>`).exec(strip(html))?.[1] ?? ""));
 const linkHrefs = (html: string): string[] => [...strip(mainOf(html)).matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((m) => unescape(m[1] as string));
 
 async function notFoundPage(w: World): Promise<string> {
@@ -243,13 +246,13 @@ describe("the saved view page (scenario GV)", () => {
     const data = JSON.parse(dataBlockOf(res.text)) as Record<string, unknown>;
     expect(Object.keys(data).sort()).toEqual(["case", "page", "view", "words"]);
     expect(data).toMatchObject({ page: "saved-view", case: CASE, view: "v-small", words: MODULE_WORDS });
-    // The canvas region is hidden until the module draws; the tables are in an open details element, "The graph as tables".
+    // The canvas region is hidden until the module draws; the Matrix (GG2d) holds the same answer below it.
     expect(res.text).toMatch(/<div class="saved-view__graph" id="saved-view-graph" hidden>/);
-    expect(res.text).toMatch(/<details class="govuk-details" id="saved-view-tables" open>\s*<summary class="govuk-details__summary"><span class="govuk-details__summary-text">The graph as tables<\/span><\/summary>/);
-    expect(tableRows(res.text, SAVED_VIEW_WORDS.nodesCaption)).toHaveLength(40);
-    expect(tableRows(res.text, SAVED_VIEW_WORDS.linksCaption)).toHaveLength(60);
-    expect(mainText(res.text)).toContain("Nodes 1 to 40 of 40");
-    expect(mainText(res.text)).toContain("Links 1 to 60 of 60");
+    expect(res.text).toMatch(/<section class="matrix-view" aria-labelledby="matrix-heading">/);
+    expect(tableRows(res.text, ENTITIES)).toHaveLength(40);
+    expect(tableRows(res.text, LINKS)).toHaveLength(60);
+    expect(captionOf(res.text, ENTITIES)).toContain("Rows 1 to 40 of 40.");
+    expect(captionOf(res.text, LINKS)).toContain("Rows 1 to 60 of 60.");
     // The module reads the same view itself, through the forwarder, as the person.
     const forwarded = await getAs(w, `/v1/investigations/${CASE}/views/v-small`).set("Accept", "application/json");
     expect(forwarded.status).toBe(200);
@@ -259,20 +262,21 @@ describe("the saved view page (scenario GV)", () => {
   it("GV2: scripts off, two tables in the route's order; a link's ends named from the route's own items; an end outside them is could not be read", async () => {
     const w = await world();
     const res = await getAs(w, viewPath("v-mixed"));
-    expect(tableRows(res.text, SAVED_VIEW_WORDS.nodesCaption)).toEqual([
-      ["Morning Star", "Vessel"],
+    // Sorted by name, A to Z, as the workspace's Matrix opens (GG2d).
+    expect(tableRows(res.text, ENTITIES).map((r) => r.slice(0, 2))).toEqual([
+      ["A Vehicle with no name", "Vehicle"],
       ["Hale, Rowan", "Person"],
+      ["Morning Star", "Vessel"],
       ["North quay", "Location"],
-      ["Unnamed Vehicle", "Vehicle"],
     ]);
-    expect(tableRows(res.text, SAVED_VIEW_WORDS.linksCaption)).toEqual([
-      ["Hale, Rowan", "OWNS", "Morning Star"],
-      ["Morning Star", "MOORED_AT", "North quay"],
-      ["Unnamed Vehicle", "SEEN_AT", "North quay"],
+    expect(tableRows(res.text, LINKS).map((r) => r.slice(0, 3))).toEqual([
+      ["Moored at", "Morning Star", "North quay"],
+      ["Owns", "Hale, Rowan", "Morning Star"],
+      ["Seen at", "A Vehicle with no name", "North quay"],
     ]);
     // A row header for each item and each link's first cell; columns scoped.
     expect(res.text).toContain('<th scope="row" class="govuk-table__header">Morning Star</th>');
-    expect(res.text).toContain('<th scope="col" class="govuk-table__header">Item</th>');
+    expect(res.text).toContain('<th scope="col" class="govuk-table__header" aria-sort="ascending"><a class="matrix-grid__sort"');
     // The planted fault: a link whose end is not among the items sent. The page never looks it up elsewhere.
     const body = openedOf(VIEWS[3] as View, w.readers[0] as Reader, w.conduit.options);
     (body["edges"] as Record<string, unknown>[])[0]!["target"] = "m-elsewhere";
@@ -284,12 +288,11 @@ describe("the saved view page (scenario GV)", () => {
     expect(bad.text).not.toContain("<table");
   });
 
-  it("GV3: 4,213 items: Nodes 1 to 100 of 4,213, page links reach every row, the last page says 4,201 to 4,213; a page past the last is the 404 page", async () => {
+  it("GV3: 4,213 items: Rows 1 to 100 of 4,213, page links reach every row, the last page says 4,201 to 4,213; a page past the last is the 404 page", async () => {
     const w = await world();
     const first = await getAs(w, viewPath("v-big"));
-    expect(mainText(first.text)).toContain("Nodes 1 to 100 of 4,213");
-    expect(mainText(first.text)).toContain("Page 1 of 43");
-    expect(tableRows(first.text, SAVED_VIEW_WORDS.nodesCaption)).toHaveLength(PAGE_SIZE);
+    expect(captionOf(first.text, ENTITIES)).toContain("Rows 1 to 100 of 4,213.");
+    expect(tableRows(first.text, ENTITIES)).toHaveLength(PAGE_SIZE);
     // Follow every "Next page" link: each row of the route's answer is reached once, in order.
     const seen: string[] = [];
     let path: string | undefined = viewPath("v-big");
@@ -297,18 +300,18 @@ describe("the saved view page (scenario GV)", () => {
     while (path !== undefined) {
       const page = await getAs(w, path);
       expect(page.status).toBe(200);
-      seen.push(...tableRows(page.text, SAVED_VIEW_WORDS.nodesCaption).map((row) => row[0] as string));
+      seen.push(...tableRows(page.text, ENTITIES).map((row) => row[0] as string));
       const next = /<a class="govuk-pagination__link" href="([^"]*)" rel="next">/.exec(page.text)?.[1];
       path = next === undefined ? undefined : unescape(next);
       pages += 1;
-      if (path === undefined) expect(mainText(page.text)).toContain("Nodes 4,201 to 4,213 of 4,213");
+      if (path === undefined) expect(captionOf(page.text, ENTITIES)).toContain("Rows 4,201 to 4,213 of 4,213.");
     }
     expect(pages).toBe(43);
-    expect(seen).toEqual(big.items.map((item) => item.properties["name"]));
-    const second = await getAs(w, viewPath("v-big", CASE, "&nodes=2"));
+    expect(seen).toEqual(big.items.map((item) => item.properties["name"] as string).sort((a, b) => a.localeCompare(b, "en-GB", { numeric: true })));
+    const second = await getAs(w, viewPath("v-big", CASE, "&entities=2"));
     expect(linkHrefs(second.text)).toContain(savedViewHref(CASE, "v-big"));
     const nowhere = await notFoundPage(w);
-    for (const extra of ["&nodes=44", "&nodes=0", "&nodes=-1", "&nodes=x", "&nodes=02", "&nodes=2&nodes=3", "&links=2", "&nodes="]) {
+    for (const extra of ["&entities=44", "&entities=0", "&entities=-1", "&entities=x", "&entities=02", "&entities=2&entities=3", "&links=2", "&entities="]) {
       const res = await getAs(w, viewPath("v-big", CASE, extra));
       expect(res.status, extra).toBe(404);
       expect(withoutNonce(res.text), extra).toBe(nowhere);
@@ -320,14 +323,14 @@ describe("the saved view page (scenario GV)", () => {
     const alex = await getAs(w, viewPath("v-mixed"), 0);
     const casey = await getAs(w, viewPath("v-mixed"), 1);
     const alexAgain = await getAs(w, viewPath("v-mixed"), 0);
-    expect(tableRows(alex.text, SAVED_VIEW_WORDS.nodesCaption).map((r) => r[0])).toEqual(["Morning Star", "Hale, Rowan", "North quay", "Unnamed Vehicle"]);
-    expect(tableRows(casey.text, SAVED_VIEW_WORDS.nodesCaption).map((r) => r[0])).toEqual(["Morning Star", "North quay", "Unnamed Vehicle"]);
-    expect(tableRows(casey.text, SAVED_VIEW_WORDS.linksCaption)).toEqual([["Morning Star", "MOORED_AT", "North quay"]]);
+    expect(tableRows(alex.text, ENTITIES).map((r) => r[0])).toEqual(["A Vehicle with no name", "Hale, Rowan", "Morning Star", "North quay"]);
+    expect(tableRows(casey.text, ENTITIES).map((r) => r[0])).toEqual(["A Vehicle with no name", "Morning Star", "North quay"]);
+    expect(tableRows(casey.text, LINKS).map((r) => r.slice(0, 3))).toEqual([["Moored at", "Morning Star", "North quay"]]);
     expect(withoutNonce(alexAgain.text)).toBe(withoutNonce(alex.text));
     // Nothing of what Casey may not see is anywhere in Casey's page, data block included; no figure but Casey's own rows.
-    for (const hidden of ["Hale", "Rowan", "OWNS", "SEEN_AT", "m-owner", "4 items", "of 4"]) expect(casey.text).not.toContain(hidden);
-    expect(mainText(casey.text)).toContain("Nodes 1 to 3 of 3");
-    expect(mainText(casey.text)).toContain("Links 1 to 1 of 1");
+    for (const hidden of ["Hale", "Rowan", "Owns", "Seen at", "m-owner", "4 items", "of 4", "view, 4"]) expect(casey.text).not.toContain(hidden);
+    expect(captionOf(casey.text, ENTITIES)).toBe("Entities in this view, 3. Sorted by name, A to Z. Rows 1 to 3 of 3.");
+    expect(captionOf(casey.text, LINKS)).toBe("Links in this view, 1. Sorted by link, A to Z. Rows 1 to 1 of 1.");
     expect(dataBlockOf(casey.text)).toBe(dataBlockOf(alex.text));
     // Each read was made with the reader's own token, once per render.
     expect(w.conduit.calls.map((c) => c.headers["authorization"])).toEqual([`Bearer ${w.readers[0]!.token}`, `Bearer ${w.readers[1]!.token}`, `Bearer ${w.readers[0]!.token}`]);
@@ -399,7 +402,7 @@ describe("the saved view page (scenario GV)", () => {
     expect(res.status).toBe(401);
     expect(mainText(res.text)).toContain(refusalWords(401, undefined, ""));
     // The module's own words for its own failed read are the page's, carried in the data block.
-    expect(MODULE_WORDS.graphFailed).toContain("The tables below show the same view.");
+    expect(MODULE_WORDS.graphFailed).toContain("The Matrix below shows the same view.");
     expect(MODULE_WORDS.graphEnded).toContain("Sign in again");
     // Latest answer wins: an earlier request's answer arriving last is dropped.
     const guard = latestAnswerWins();
@@ -476,8 +479,8 @@ describe("the saved view page (scenario GV)", () => {
     const smallPage = await getAs(w, viewPath("v-small"));
     const hugePage = await getAs(w, viewPath("v-huge"));
     expect(hugePage.status).toBe(200);
-    expect(mainText(hugePage.text)).toContain("Nodes 1 to 100 of 5,000");
-    expect(mainText(hugePage.text)).toContain("Links 1 to 100 of 25,000");
+    expect(captionOf(hugePage.text, ENTITIES)).toContain("Rows 1 to 100 of 5,000.");
+    expect(captionOf(hugePage.text, LINKS)).toContain("Rows 1 to 100 of 25,000.");
     expect(dataBlockOf(hugePage.text).replace("v-huge", "v-small")).toBe(dataBlockOf(smallPage.text));
     expect(dataBlockOf(hugePage.text).length).toBeLessThan(2048);
     // The browser figure at 50,000 / 250,000 is the perf spec's, measured on the owner's Mac.

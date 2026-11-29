@@ -39,7 +39,9 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
-import { MODULE_WORDS, SAVED_VIEW_WORDS, limitView, readOpened, tablesView } from "./views/savedViewWords.js";
+import { DEFAULT_QUERY, ENTITY_SORTS, LINK_SORTS, MATRIX_WORDS, ORDERS, matrixView } from "./views/matrixWords.js";
+import type { MatrixQuery } from "./views/matrixWords.js";
+import { MODULE_WORDS, SAVED_VIEW_WORDS, limitView, readOpened } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 interface Settings {
@@ -60,6 +62,24 @@ function pageNumber(value: unknown): number | undefined {
   return Number(value);
 }
 
+/** One of `allowed` named once, or the default when absent; `undefined` for anything else (a name no column has, a value twice). */
+function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T | undefined {
+  if (value === undefined) return fallback;
+  return typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : undefined;
+}
+
+/** The Matrix's state from the address (slice GG2d), or `undefined` when any part of it names nothing. */
+function matrixQuery(query: Request["query"]): MatrixQuery | undefined {
+  const entities = pageNumber(query["entities"]);
+  const links = pageNumber(query["links"]);
+  const sort = oneOf(query["sort"], ENTITY_SORTS, DEFAULT_QUERY.sort);
+  const order = oneOf(query["order"], ORDERS, DEFAULT_QUERY.order);
+  const linksort = oneOf(query["linksort"], LINK_SORTS, DEFAULT_QUERY.linksort);
+  const linkorder = oneOf(query["linkorder"], ORDERS, DEFAULT_QUERY.linkorder);
+  if (entities === undefined || links === undefined || sort === undefined || order === undefined || linksort === undefined || linkorder === undefined) return undefined;
+  return { entities, links, sort, order, linksort, linkorder };
+}
+
 /** The data block's JSON (decision 1): the case's and the view's ids and the module's words, written so no `<` can end the element. */
 function pageData(caseId: string, viewId: string): string {
   return JSON.stringify({ page: "saved-view", case: caseId, view: viewId, words: MODULE_WORDS }).replace(/</g, "\\u003c");
@@ -72,9 +92,8 @@ function context(title: string, view: unknown, extra: Record<string, unknown> = 
 async function savedViewGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   const viewId = req.query["view"];
-  const nodesPage = pageNumber(req.query["nodes"]);
-  const linksPage = pageNumber(req.query["links"]);
-  if (!plain(caseId) || !plain(viewId) || nodesPage === undefined || linksPage === undefined) return notFound(res);
+  const query = matrixQuery(req.query);
+  if (!plain(caseId) || !plain(viewId) || query === undefined) return notFound(res);
   const toCase = caseHref(caseId);
   const unreadable = (status = 502): void => void res.status(status).render("saved-view", context(SAVED_VIEW_WORDS.unreadable, { kind: "unreadable", toCase }));
   const settings = req.app.locals["studio"] as Settings;
@@ -109,9 +128,10 @@ async function savedViewGet(req: Request, res: Response): Promise<void> {
   if (refused(reply)) return notFound(res);
   const opened = reply.status === 200 ? readOpened(caseId, viewId, reply.json) : undefined;
   if (opened === undefined) return unreadable();
-  const view = tablesView(caseId, viewId, opened, nodesPage, linksPage);
-  if (view === undefined) return notFound(res);
-  res.render("saved-view", context(view.name, { ...view, toCase }, { pageData: pageData(caseId, viewId), draws: true }));
+  const matrix = matrixView(caseId, viewId, opened, query);
+  if (matrix === undefined) return notFound(res);
+  const view = { kind: "view", name: opened.name, missing: opened.missing > 0 ? SAVED_VIEW_WORDS.missing(opened.missing) : undefined, matrix, toCase };
+  res.render("saved-view", context(opened.name, view, { pageData: pageData(caseId, viewId), draws: true, matrixWords: MATRIX_WORDS }));
 }
 
 export const savedViewPage: PageModule = {

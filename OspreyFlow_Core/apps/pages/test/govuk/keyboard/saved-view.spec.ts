@@ -57,7 +57,7 @@ async function settled(page: Page): Promise<number> {
 }
 
 test.describe("the saved view page's canvas by keyboard", () => {
-  test("GK1: the stops come in the page's order with the graph drawn: the zoom buttons, the canvas, the tables' summary, the ways back", async ({ page }) => {
+  test("GK1: the stops come in the page's order with the graph drawn: the zoom buttons, the canvas, each Matrix grid once, the ways back", async ({ page }) => {
     await withSavedView(assets, async ({ base }) => {
       await openView(page, base, SMALL_PATH);
       await expect(page.locator(READY)).toHaveCount(1);
@@ -79,7 +79,7 @@ test.describe("the saved view page's canvas by keyboard", () => {
     await withSavedView(assets, async ({ base }) => {
       await onCanvas(page, base);
       await page.keyboard.press("Tab");
-      await expect(page.locator("#saved-view-tables summary")).toBeFocused();
+      await expect(page.locator("#matrix-entities tbody tr").first().locator("th")).toBeFocused();
       registerCovered("CANVAS_ACTIONS", "tab-leaves-the-canvas");
     });
   });

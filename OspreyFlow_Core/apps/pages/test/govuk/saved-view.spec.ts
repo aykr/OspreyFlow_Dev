@@ -22,7 +22,7 @@ test.beforeEach(async ({ context }) => {
 const NEVER = '#graph[data-graph-state="never-matches"]';
 
 test.describe("the saved view page with scripts", () => {
-  test("GV1: the module draws the 40 items and 60 links and marks itself ready; the tables below hold the same 40 and 60", async ({ page }) => {
+  test("GV1: the module draws the 40 items and 60 links and marks itself ready; the Matrix below holds the same 40 and 60", async ({ page }) => {
     await withSavedView(assets, async ({ base, calls }) => {
       await openView(page, base, FORTY_PATH);
       await expect(page.locator(READY)).toHaveCount(1);
@@ -32,24 +32,21 @@ test.describe("the saved view page with scripts", () => {
       await expect(canvas).toBeVisible();
       await expect(canvas).toHaveAttribute("data-drawn-items", "40");
       await expect(canvas).toHaveAttribute("data-drawn-links", "60");
-      await expect(page.locator("#saved-view-tables")).not.toHaveAttribute("open", /.*/);
-      await expect(page.locator("#saved-view-tables tbody").first().locator("tr")).toHaveCount(40);
-      await expect(page.locator("#saved-view-tables tbody").nth(1).locator("tr")).toHaveCount(60);
+      await expect(page.locator("#matrix-entities tbody tr")).toHaveCount(40);
+      await expect(page.locator("#matrix-links tbody tr")).toHaveCount(60);
       // One read for the server's tables, one for the module, through the forwarder, and nothing else.
       expect(calls().map((c) => `${c.method} ${c.url}`)).toEqual(["GET /v1/investigations/k-harbour/views/k-forty", "GET /v1/investigations/k-harbour/views/k-forty"]);
-      // The details element opens again to show the tables.
-      await page.locator("#saved-view-tables summary").click();
-      await expect(page.getByRole("table", { name: "Items in this view" })).toBeVisible();
+      await expect(page.getByRole("grid", { name: /^Entities in this view, 40\./ })).toBeVisible();
     });
   });
 
   for (const [label, how, words] of [
-    ["a 500", "500", "The graph could not be drawn just now. The tables below show the same view."],
-    ["no answer", "abort", "The graph could not be drawn just now. The tables below show the same view."],
-    ["a body the reader cannot read", "garbled", "The graph could not be drawn just now. The tables below show the same view."],
+    ["a 500", "500", "The graph could not be drawn just now. The Matrix below shows the same view."],
+    ["no answer", "abort", "The graph could not be drawn just now. The Matrix below shows the same view."],
+    ["a body the reader cannot read", "garbled", "The graph could not be drawn just now. The Matrix below shows the same view."],
     ["a 401", "401", "Your session has ended, so the graph could not be drawn. Sign in again to see it."],
   ] as const) {
-    test(`GV8: the module's own read failing with ${label} keeps the tables and says so in place of the canvas`, async ({ page }) => {
+    test(`GV8: the module's own read failing with ${label} keeps the Matrix and says so in place of the canvas`, async ({ page }) => {
       await withSavedView(assets, async ({ base }) => {
         await page.route("**/v1/investigations/**", async (route) => {
           if (how === "abort") return route.abort();
@@ -62,8 +59,7 @@ test.describe("the saved view page with scripts", () => {
         await expect(status).toHaveAttribute("role", "alert");
         await expect(page.getByRole("application", { name: "The saved view as a graph" })).toBeHidden();
         await expect(page.locator(READY)).toHaveCount(0);
-        await expect(page.locator("#saved-view-tables")).toHaveAttribute("open", "");
-        await expect(page.getByRole("table", { name: "Items in this view" }).getByRole("rowheader")).toHaveText(["Hale, Rowan", "Morning Star", "North quay", "White van", "Night crew", "Lone caller"]);
+        await expect(page.locator("#matrix-entities tbody th")).toHaveText(["Hale, Rowan", "Lone caller", "Morning Star", "Night crew", "North quay", "White van"]);
       });
     });
   }

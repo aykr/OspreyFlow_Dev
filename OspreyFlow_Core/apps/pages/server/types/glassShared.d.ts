@@ -84,3 +84,66 @@ export function utcStampOf(iso: string): string;
 // alone; a composite says how many it joins). `test/govuk/cases-new.test.ts` holds both to the package's own types.
 export const UNTITLED_CASE = "Untitled case";
 export function datasetChoiceLabel(dataset: { id: string; name: string; owning_unit: string; kind?: "source" | "composite"; members?: string[] }): string;
+
+/*
+ * For the saved view page's Matrix (`server/views/matrixWords.ts` and `server/views/savedViewWords.ts`; slices GG2b and GG2d): the
+ * Matrix's rows (`packages/glass-shared/src/matrix/matrixRows.ts`) and the default label (`packages/glass-shared/src/canvas/defaultLabel.ts`),
+ * moved to the package from the workspace. Only the parts the page reads of a node and a link are written here (the generated `Node` and
+ * `Edge` would put the schemas' sources into this build's program); the graph is opaque to the page. `test/govuk/view-matrix.test.ts`
+ * holds the row types, the sort, the page, the provenance words and the label to the package's own types.
+ */
+export type ProvenanceState = "asserted" | "inferred" | "unresolved";
+export type SortDirection = "ascending" | "descending";
+export interface MatrixNode {
+  id: string;
+  type: string;
+  properties?: { [k: string]: unknown };
+  provenance: { state: ProvenanceState };
+  handling?: { classification: string } | null;
+}
+export interface MatrixEdge {
+  id: string;
+  type: string;
+  source: string;
+  target: string;
+  provenance: { state: ProvenanceState };
+  handling?: { classification: string } | null;
+}
+export type MatrixGraph = object;
+export interface EntityRow {
+  id: string;
+  name: string;
+  type: string;
+  marking: string | null;
+  provenance: ProvenanceState;
+  links: number;
+  dimmed: boolean;
+}
+export interface LinkRow {
+  id: string;
+  type: string;
+  from: string;
+  fromId: string;
+  to: string;
+  toId: string;
+  marking: string | null;
+  provenance: ProvenanceState;
+  dimmed: boolean;
+  strength: number | null;
+  rarity: number | null;
+}
+export interface Page<R> {
+  rows: R[];
+  page: number;
+  pages: number;
+  first: number;
+  last: number;
+  total: number;
+}
+export function matrixGraph(nodes: readonly MatrixNode[], edges: readonly MatrixEdge[]): MatrixGraph;
+export function entityRows(graph: MatrixGraph, label: (node: MatrixNode) => string): EntityRow[];
+export function linkRows(graph: MatrixGraph, edgeTypes: readonly { name: string; label?: string | null }[], label: (node: MatrixNode) => string): LinkRow[];
+export function sortRows<R extends { id: string }>(rows: readonly R[], key: keyof R & string, direction: SortDirection): R[];
+export function pageOf<R>(rows: readonly R[], page: number, size?: number): Page<R>;
+export function provenanceText(state: ProvenanceState): string;
+export function namedLabel(node: { type: string; properties?: { [k: string]: unknown } }): string | null;

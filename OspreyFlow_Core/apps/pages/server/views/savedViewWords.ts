@@ -15,14 +15,15 @@
  * asked for (`checked`), and the fields it leaves out; Scenario GV's "Left out, by field name" sentence names the same, and
  * `tests/glass_trees/test_govuk_saved_view_scenario.py` holds them to the models' own fields.
  *
- * The views keep every item and link the Conduit sent, in the order it sent them: nothing here removes, sorts or counts but the rows of the
- * reader's own answer (decision 5; rule 3 stays with the Conduit and its adapters). The tables are cut into pages of `PAGE_SIZE` rows, and
- * each page says which rows it holds of how many were sent, with a link to the next and the previous (rule 2: never a silent slice).
+ * The reading keeps every item and link the Conduit sent, in the order it sent them: nothing here removes, sorts or counts (decision 5;
+ * rule 3 stays with the Conduit and its adapters). The Matrix (`matrixWords.ts`, slice GG2d) sorts and pages the rows the route sent,
+ * and says which rows each page holds of how many were sent (rule 2: never a silent slice).
  *
- * What it calls an item is the canvas's default label (`apps/workspace/src/canvas/labelChoices.ts`, `defaultLabel`), less its last
- * fall-back to the item's id (rule 7: no internal id in the page): an item with no name is "Unnamed <type>". Slice GG2d moves the
- * workspace's rule to the shared package, and this one goes with it. Plain words, British English.
+ * What it calls an item is the canvas's default label, from the shared package since slice GG2d (`namedLabel`, which is `defaultLabel`
+ * less its last fall-back to the item's id: rule 7, no internal id in the page): an item with no name, title, value or identifier is said
+ * as its type, "A Person with no name". Plain words, British English.
  */
+import { namedLabel } from "@ospreyflow/glass-shared";
 
 export const SAVED_VIEW_WORDS = {
   lede: "A saved view of this case, as the people who may see it saw it when it was saved. Nothing on this page changes it.",
@@ -38,21 +39,13 @@ export const SAVED_VIEW_WORDS = {
   panelType: "Type",
   nothingSelected: "None selected",
   // The module's own read failing: the tables stay, and the page says why there is no graph.
-  graphFailed: "The graph could not be drawn just now. The tables below show the same view.",
-  graphEnded: "Your session has ended, so the graph could not be drawn. Sign in again to see it. The tables below show the view as it was when the page opened.",
-  tablesSummary: "The graph as tables",
-  nodesCaption: "Items in this view",
-  nodeColumns: ["Item", "Type"],
-  linksCaption: "Links in this view",
-  linkColumns: ["From", "Link", "To"],
-  range: (kind: "Nodes" | "Links", first: number, last: number, total: number): string =>
-    `${kind} ${first.toLocaleString("en-GB")} to ${last.toLocaleString("en-GB")} of ${total.toLocaleString("en-GB")}`,
+  graphFailed: "The graph could not be drawn just now. The Matrix below shows the same view.",
+  graphEnded: "Your session has ended, so the graph could not be drawn. Sign in again to see it. The Matrix below shows the view as it was when the page opened.",
   // What is shown, never what is there: an item the reader may not see is in no table and no sentence (rule 3).
   noNodes: "No items in this view are shown.",
   noLinks: "No links in this view are shown.",
   previous: "Previous page",
   next: "Next page",
-  pageOf: (page: number, pages: number): string => `Page ${page.toLocaleString("en-GB")} of ${pages.toLocaleString("en-GB")}`,
   missing: (n: number): string =>
     n === 1 ? "1 item in this view has been deleted since it was saved" : `${n.toLocaleString("en-GB")} items in this view have been deleted since it was saved`,
   tooLargeTitle: "This view is too large to show",
@@ -69,7 +62,7 @@ export const SAVED_VIEW_WORDS = {
   },
   noPageYet: "None of these has a page in this service yet.",
   unreadable: "This view could not be read just now. Nothing is shown. Try again in a few minutes.",
-  unnamed: (type: string): string => `Unnamed ${type}`,
+  unnamed: (type: string): string => `${/^[AEIOU]/i.test(type) ? "An" : "A"} ${type} with no name`,
   toCase: "Back to this case",
   back: "Back to Home",
 } as const;
@@ -88,16 +81,13 @@ export const MODULE_WORDS = {
 /** The read-only canvas actions this page offers (the brief's item 5), each a `CANVAS_ACTIONS` id; nothing on a saved view writes. */
 export const OFFERED_ACTIONS = ["zoom-in-and-out-by-keyboard", "fit-to-view-by-keyboard", "focus-establishes-ring", "tab-leaves-the-canvas", "ctrl-arrow-cycles-ring", "ctrl-shift-arrow-walks-every-node", "arrow-walk-forward", "arrow-walk-backward", "focused-node-is-announced"] as const;
 
-/** Rows a page of each table holds (the brief's item 3). */
-export const PAGE_SIZE = 100;
-
 /** Each model the page reads: the fields it draws, the fields it only checks, and the fields it leaves out (Scenario GV names the same). */
 export const CENSUS = {
   CaseViewOpened: { drawn: ["view", "nodes", "edges", "layout", "missing"], checked: [], left: ["annotations"] },
   CaseView: { drawn: ["name"], checked: ["id", "case_id"], left: ["created_by", "created_at", "shared", "chosen", "first_item", "filter", "window", "threshold", "drawing", "converted_from_case", "merged_load"] },
   NodePosition: { drawn: ["x", "y"], checked: [], left: [] },
-  Node: { drawn: ["type", "properties"], checked: ["id"], left: ["provenance", "handling", "resolution", "audit", "datasets"] },
-  Edge: { drawn: ["type", "source", "target"], checked: ["id"], left: ["properties", "interval", "occurrences", "weight", "weight_components", "basis", "provenance", "handling", "audit", "datasets"] },
+  Node: { drawn: ["type", "properties", "handling", "provenance"], checked: ["id"], left: ["resolution", "audit", "datasets"] },
+  Edge: { drawn: ["type", "source", "target", "handling", "provenance"], checked: ["id"], left: ["properties", "interval", "occurrences", "weight", "weight_components", "basis", "audit", "datasets"] },
   LimitExceeded: { drawn: ["cap_kind", "cap", "would_be", "options"], checked: ["error"], left: [] },
 } as const;
 
@@ -115,6 +105,9 @@ export const REQUIRED = Object.fromEntries(
 export const OPTIONS = ["save_as_view", "filter", "promote_to_batch"] as const;
 export const CAP_KINDS = ["nodes", "edges", "pairs"] as const;
 export const BASES: readonly string[] = ["direct", "probabilistic"];
+/** `ProvenanceState`'s values (`packages/schemas/domain.py`): the Matrix says each in words (rule 5). */
+export const STATES = ["asserted", "inferred", "unresolved"] as const;
+export type State = (typeof STATES)[number];
 
 type Option = (typeof OPTIONS)[number];
 type Json = Record<string, unknown>;
@@ -135,12 +128,9 @@ const isTime = (value: unknown): value is string => isText(value) && MOMENT.test
 // Each field is checked for its type, and `undefined` is no required field's type, so a missing field is refused by the same check as a
 // wrong one. `test/govuk/saved-view.test.ts` GV9 removes each field of `REQUIRED` in turn.
 
-/** The address of a saved view, with the page of each table when it is not the first. */
-export function savedViewHref(caseId: string, viewId: string, nodesPage = 1, linksPage = 1): string {
-  let href = `/cases/views?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}`;
-  if (nodesPage !== 1) href += `&nodes=${nodesPage}`;
-  if (linksPage !== 1) href += `&links=${linksPage}`;
-  return href;
+/** The address of a saved view, its Matrix at its first pages and default sorts (`matrixWords.ts`'s `matrixHref` adds the rest). */
+export function savedViewHref(caseId: string, viewId: string): string {
+  return `/cases/views?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}`;
 }
 
 // ------------------------------------------------------------------------------------------------ the models, read strictly
@@ -149,6 +139,12 @@ export interface ItemRead {
   id: string;
   type: string;
   label: string;
+  /** Its own properties, for the reader's own label choice in the browser (the Matrix module, GG2d); the server draws none of them. */
+  properties: Json;
+  /** Its handling's classification, the Matrix's Marking. */
+  marking: string;
+  /** Its provenance's state, the Matrix's Provenance in words. */
+  provenance: State;
 }
 
 export interface LinkRead {
@@ -156,34 +152,32 @@ export interface LinkRead {
   type: string;
   source: string;
   target: string;
+  marking: string;
+  provenance: State;
 }
 
-const NAME_KEYS = ["name", "title", "value_normalised"] as const;
-
-/** What the page calls an item: the canvas's default label, never its id. */
+/** What the page calls an item: the canvas's default label (the shared package's), never its id: its type when it has no name. */
 export function labelOf(type: string, properties: Json): string {
-  const text = (key: string): string | undefined => {
-    const value = properties[key];
-    return typeof value === "string" && value.trim() !== "" ? value : undefined;
-  };
-  const family = text("family_name");
-  if (family !== undefined) {
-    const given = text("given_names");
-    return given !== undefined ? `${family}, ${given}` : family;
-  }
-  for (const key of NAME_KEYS) {
-    const found = text(key);
-    if (found !== undefined) return found;
-  }
-  return SAVED_VIEW_WORDS.unnamed(type);
+  return namedLabel({ type, properties } as unknown as Parameters<typeof namedLabel>[0]) ?? SAVED_VIEW_WORDS.unnamed(type);
+}
+
+/** An element's handling and provenance as the Matrix draws them: the classification and the state; `undefined` when either is not one. */
+function markedOf(handling: unknown, provenance: unknown): { marking: string; provenance: State } | undefined {
+  if (!isObject(handling) || !isObject(provenance)) return undefined;
+  const classification = handling["classification"];
+  const state = provenance["state"];
+  if (!isFilled(classification) || !STATES.some((known) => known === state)) return undefined;
+  return { marking: classification, provenance: state as State };
 }
 
 function nodeOf(body: unknown): ItemRead | undefined {
   if (!isObject(body)) return undefined;
   const { id, type, properties, provenance, handling, resolution, audit, datasets } = body;
   if (!isFilled(id) || !isFilled(type) || !isObject(properties)) return undefined;
-  if (!isObject(provenance) || !isObject(handling) || !isObject(resolution) || !isObject(audit) || !isTexts(datasets)) return undefined;
-  return { id, type, label: labelOf(type, properties) };
+  if (!isObject(resolution) || !isObject(audit) || !isTexts(datasets)) return undefined;
+  const marked = markedOf(handling, provenance);
+  if (marked === undefined) return undefined;
+  return { id, type, label: labelOf(type, properties), properties, ...marked };
 }
 
 function edgeOf(body: unknown): LinkRead | undefined {
@@ -191,8 +185,10 @@ function edgeOf(body: unknown): LinkRead | undefined {
   const { id, type, source, target, properties, interval, occurrences, weight, basis, provenance, handling, audit, datasets } = body;
   if (!isFilled(id) || !isFilled(type) || !isFilled(source) || !isFilled(target) || !isObject(properties) || !isObjectOrNull(interval)) return undefined;
   if (!isCount(occurrences) || !isNumber(weight) || !(basis === null || BASES.includes(basis as string))) return undefined;
-  if (!isObject(provenance) || !isObject(handling) || !isObject(audit) || !isTexts(datasets)) return undefined;
-  return { id, type, source, target };
+  if (!isObject(audit) || !isTexts(datasets)) return undefined;
+  const marked = markedOf(handling, provenance);
+  if (marked === undefined) return undefined;
+  return { id, type, source, target, ...marked };
 }
 
 /** A view as answered, of the case and view asked for; its name, or `undefined` when it is not one. */
@@ -243,59 +239,6 @@ export function readOpened(caseId: string, viewId: string, body: unknown): Opene
     places.set(id, { x: place["x"], y: place["y"] });
   }
   return { name, nodes: nodesRead, edges: edgesRead, layout: places, missing };
-}
-
-// ------------------------------------------------------------------------------------------------ the tables
-
-export interface Pager {
-  /** "Nodes 1 to 100 of 4,213", or `undefined` for an empty table. */
-  range: string | undefined;
-  pageOf: string | undefined;
-  previous: string | undefined;
-  next: string | undefined;
-}
-
-export interface TablesView {
-  kind: "view";
-  name: string;
-  missing: string | undefined;
-  nodes: { label: string; type: string }[];
-  links: { from: string; type: string; to: string }[];
-  nodesPager: Pager;
-  linksPager: Pager;
-}
-
-const pagesOf = (total: number): number => Math.max(1, Math.ceil(total / PAGE_SIZE));
-
-/**
- * The view as the template draws it, the items' table at page `nodesPage` and the links' at `linksPage`; `undefined` when either page is
- * past its table's last (the page is then the 404 page: a page number names nothing there).
- */
-export function tablesView(caseId: string, viewId: string, opened: OpenedRead, nodesPage: number, linksPage: number): TablesView | undefined {
-  if (nodesPage > pagesOf(opened.nodes.length) || linksPage > pagesOf(opened.edges.length)) return undefined;
-  const labels = new Map(opened.nodes.map((node) => [node.id, node.label]));
-  const pager = (kind: "Nodes" | "Links", total: number, page: number, href: (p: number) => string): Pager => {
-    if (total === 0) return { range: undefined, pageOf: undefined, previous: undefined, next: undefined };
-    const first = (page - 1) * PAGE_SIZE + 1;
-    const last = Math.min(total, page * PAGE_SIZE);
-    const pages = pagesOf(total);
-    return {
-      range: SAVED_VIEW_WORDS.range(kind, first, last, total),
-      pageOf: pages > 1 ? SAVED_VIEW_WORDS.pageOf(page, pages) : undefined,
-      previous: page > 1 ? href(page - 1) : undefined,
-      next: page < pages ? href(page + 1) : undefined,
-    };
-  };
-  const slice = <T>(rows: readonly T[], page: number): T[] => rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  return {
-    kind: "view",
-    name: opened.name,
-    missing: opened.missing > 0 ? SAVED_VIEW_WORDS.missing(opened.missing) : undefined,
-    nodes: slice(opened.nodes, nodesPage).map((node) => ({ label: node.label, type: node.type })),
-    links: slice(opened.edges, linksPage).map((edge) => ({ from: labels.get(edge.source) as string, type: edge.type, to: labels.get(edge.target) as string })),
-    nodesPager: pager("Nodes", opened.nodes.length, nodesPage, (p) => savedViewHref(caseId, viewId, p, linksPage)),
-    linksPager: pager("Links", opened.edges.length, linksPage, (p) => savedViewHref(caseId, viewId, nodesPage, p)),
-  };
 }
 
 export interface LimitView {
