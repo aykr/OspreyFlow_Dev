@@ -43,7 +43,12 @@ export const INSPECTOR_WORDS = {
   leftOutTitle: "Left out for now",
   linkHeading: "The selected link",
   itemHeading: "The selected item",
-  leftOut: "Left out of this panel for now: neighbourhood risk, a link's strength explained, judgements and an item's own picture.",
+  leftOut: "Left out of this panel for now: a link's strength explained, judgements and an item's own picture.",
+  // GG3d3: an item's neighbourhood risk, a page of its own, linked for a holder of `trace_ownership`.
+  risk: "Neighbourhood risk",
+  riskSays: "Its score from the case's alerts near it, on a page of its own.",
+  riskName: (name: string | undefined): string => (name ? "Neighbourhood risk of " + name : "Neighbourhood risk of the item you chose"),
+  riskUnread: "Whether you may see its neighbourhood risk could not be read.",
   type: "Type",
   marking: "Marking",
   from: "From",
@@ -269,7 +274,7 @@ export interface InspectorAction {
 }
 
 export interface InspectorPart {
-  id: "details" | "links" | "contacts" | "history" | "events" | "notes" | "left-out";
+  id: "details" | "links" | "contacts" | "history" | "events" | "notes" | "risk" | "left-out";
   title: string;
   facts: InspectorFact[];
   says: string[];
@@ -548,7 +553,13 @@ export interface NodeInspection {
   types?: readonly NamedType[];
   /** The asks made so far, each by its link type. */
   asks: readonly ContactsAsk[];
+  /** GG3d3: whether the reader holds `trace_ownership` (the link to the risk page), or that it could not be read. Absent: not asked. */
+  risk?: { may: boolean } | { unread: true };
 }
+
+/** GG3d3: the risk page's address, with the name the panel showed (said there as "the item you chose", never trusted beyond it). */
+export const riskHref = (caseId: string, nodeId: string, name?: string): string =>
+  "/cases/risk?case=" + encodeURIComponent(caseId) + "&node=" + encodeURIComponent(nodeId) + (name ? "&name=" + encodeURIComponent(name) : "");
 
 /** The parts of a selected item: details, its links by type, who shares its contacts, and what is left out. */
 export function nodeInspection(input: NodeInspection): InspectorView {
@@ -601,6 +612,14 @@ export function nodeInspection(input: NodeInspection): InspectorView {
       groups,
     }),
   );
+  // GG3d3: the risk page, linked only for a reader the route would answer; a reader whose rights could not be read is told so.
+  if (input.risk && "unread" in input.risk) parts.push(part("risk", INSPECTOR_WORDS.risk, { says: [INSPECTOR_WORDS.riskUnread] }));
+  else if (input.risk?.may)
+    parts.push(
+      part("risk", INSPECTOR_WORDS.risk, {
+        items: [{ text: INSPECTOR_WORDS.riskSays, lines: [], link: { href: riskHref(place.caseId, nodeId, details ? name : undefined), words: INSPECTOR_WORDS.risk, name: INSPECTOR_WORDS.riskName(details ? name : undefined) } }],
+      }),
+    );
   parts.push(part("left-out", INSPECTOR_WORDS.leftOutTitle, { says: [INSPECTOR_WORDS.leftOut] }));
   return { heading: details ? `${name}, ${details.type}` : INSPECTOR_WORDS.itemHeading, parts };
 }

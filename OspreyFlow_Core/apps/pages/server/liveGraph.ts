@@ -173,7 +173,8 @@ async function liveGraphGet(req: Request, res: Response, refusedPost?: Refused, 
           ? [`${v1("investigations", caseId, "nodes", inspect.node, "shared-contacts")}?edge_type=${encodeURIComponent(inspect.contacts.edgeType)}&limit=${inspect.contacts.limit}`]
           : [];
     // GG3d2: whether the notes' forms are offered, read beside the link's own reads (the case list's level, the person's rights).
-    const offer = "link" in inspect ? [v1("investigations"), v1("me", "rights")] : [];
+    // GG3d3: an item's view reads the rights too, for the link to its neighbourhood risk.
+    const offer = "link" in inspect ? [v1("investigations"), v1("me", "rights")] : [v1("me", "rights")];
     const [replies, offered] = await Promise.all([Promise.all(paths.map((path) => ask(conduit, path))), Promise.all(offer.map((path) => ask(conduit, path)))]);
     if (replies.some((reply) => reply === undefined)) return unreadable();
     if (replies.some((reply) => reply?.status === 401)) return ended();
@@ -201,7 +202,14 @@ async function liveGraphGet(req: Request, res: Response, refusedPost?: Refused, 
         notes: answer(replies[2], linkNotesOf),
       });
     } else {
-      inspector = nodeInspection({ place, nodeId: inspect.node, asks: inspect.contacts ? [{ ...inspect.contacts, answer: answer(replies[0], sharedContactsOf) }] : [] });
+      const rights = offered[0];
+      const held = rights?.status === 200 ? (rights.json as { rights?: unknown } | null)?.rights : undefined;
+      inspector = nodeInspection({
+        place,
+        nodeId: inspect.node,
+        asks: inspect.contacts ? [{ ...inspect.contacts, answer: answer(replies[0], sharedContactsOf) }] : [],
+        risk: Array.isArray(held) ? { may: held.includes("trace_ownership") } : { unread: true },
+      });
     }
   }
   const lit = asked === null ? undefined : { from: asked.from, to: asked.to, fromWords: dateWords(asked.from), toWords: dateWords(asked.to) };

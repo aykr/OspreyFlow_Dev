@@ -37,7 +37,7 @@ import type {
 } from "@ospreyflow/glass-shared";
 
 /** The registry ids the inspector offers on the live page (rule 13), each proved in `test/govuk/keyboard/inspector.spec.ts`. */
-export const OFFERED_INSPECTOR_ACTIONS = ["a-part-opens-and-folds-by-keyboard", "opening-change-this-link-opens-the-form", "lower-a-links-handling-with-a-confirmation-by-keyboard"] as const;
+export const OFFERED_INSPECTOR_ACTIONS = ["a-part-opens-and-folds-by-keyboard", "opening-change-this-link-opens-the-form", "lower-a-links-handling-with-a-confirmation-by-keyboard", "score-a-neighbourhoods-risk-by-keyboard"] as const;
 export const OFFERED_LINK_EVENTS_ACTIONS = ["events-list-newest-first-and-show-more-by-keyboard"] as const;
 /** GG3d2: a link's notes, as server forms the module also draws, and a link's change. */
 export const OFFERED_LINK_NOTES_ACTIONS = ["ctrl-enter-adds-a-note", "add-note-button-by-keyboard", "edit-own-note-and-save-by-keyboard", "delete-own-note-by-keyboard-after-confirming", "cancel-a-delete-by-keyboard"] as const;
@@ -51,7 +51,6 @@ export const NOT_OFFERED_INSPECTOR_ACTIONS: Readonly<Record<string, string>> = {
   "ask-who-shares-contacts-and-add-a-pair-by-keyboard": "GG2f1",
   "set-an-entitys-own-picture-by-keyboard": "GG4f1",
   "remove-an-entitys-own-picture-by-keyboard": "GG4f1",
-  "score-a-neighbourhoods-risk-by-keyboard": "GG4h",
   "expand-a-node-from-the-inspector-by-keyboard": "GG2f1",
   "explain-a-links-strength-by-keyboard": "GG4i1",
   "read-a-links-raw-sum-under-rarity-plus-adds-by-keyboard": "GG4i1",
@@ -246,7 +245,7 @@ function noteForm(f: InspectorForm, csrf: string): HTMLFormElement {
 
 /** GG3d2: whether the reader may write here, read once as the person: an Editor or Author of the case (the case list's `level`) holding
  * `edit_graph` (`GET /v1/me/rights`). A read that fails offers nothing; the route decides all the same. */
-export async function readWriting(caseId: string, fetcher: Fetcher = (u, i) => fetch(u, i)): Promise<{ may: boolean; author: boolean }> {
+export async function readWriting(caseId: string, fetcher: Fetcher = (u, i) => fetch(u, i)): Promise<{ may: boolean; author: boolean; risk: { may: boolean } | { unread: true } }> {
   const json = async (url: string): Promise<unknown> => {
     try {
       const answer = await fetcher(url, { credentials: "same-origin", headers: { Accept: "application/json" } });
@@ -260,7 +259,8 @@ export async function readWriting(caseId: string, fetcher: Fetcher = (u, i) => f
   const level = (row as Record<string, unknown> | undefined)?.["level"];
   const held = (rights as { rights?: unknown } | undefined)?.rights;
   const may = (level === "editor" || level === "author") && Array.isArray(held) && held.includes("edit_graph");
-  return { may, author: may && level === "author" };
+  // GG3d3: the same read says whether the risk page may be linked (`trace_ownership`), or that it could not be told.
+  return { may, author: may && level === "author", risk: Array.isArray(held) ? { may: held.includes("trace_ownership") } : { unread: true } };
 }
 
 /** The inspector's state for one page: the selection shown, its answers, and the guard. */
@@ -268,7 +268,7 @@ export function attachInspector(options: InspectorOptions): { select(selected: S
   const { caseId, place, box } = options;
   const csrf = options.csrf ?? "";
   // GG3d2: who may write, read once; the panel is drawn again when it is known.
-  let writing = { may: false, author: false };
+  let writing: Awaited<ReturnType<typeof readWriting>> = { may: false, author: false, risk: { may: false } };
   void readWriting(caseId, options.fetcher).then((known) => {
     writing = known;
     // Until the reader selects something, what the server drew for the address stays.
@@ -319,7 +319,7 @@ export function attachInspector(options: InspectorOptions): { select(selected: S
         notesWrite: { may: writing.may },
         changeOffered: writing.may && current.edge !== undefined && changeable(current.edge),
       });
-    return nodeInspection({ place, nodeId: current.id, details: current.details, contactTypes: contactTypes(current.details.type, edgeTypes), types: edgeTypes, asks });
+    return nodeInspection({ place, nodeId: current.id, details: current.details, contactTypes: contactTypes(current.details.type, edgeTypes), types: edgeTypes, asks, risk: writing.risk });
   };
   let drawn = "";
   const draw = (): void => {

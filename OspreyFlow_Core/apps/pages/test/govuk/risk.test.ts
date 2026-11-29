@@ -234,7 +234,7 @@ describe("the link to it, offered only to a reader the route would answer", () =
 });
 
 describe("IN45: the fixture refuses as the route does", () => {
-  it("right_required naming trace_ownership first, a 404 for a case or a node not held or not visible, the 409 with its sentence", async () => {
+  it("IN45: right_required naming trace_ownership first, a 404 for a case or a node not held or not visible, the 409 with its sentence", async () => {
     const readers = [
       { token: "t-tracer", level: "viewer" as const, rights: ["investigate", "trace_ownership"] },
       { token: "t-plain", level: "viewer" as const, rights: ["investigate"] },

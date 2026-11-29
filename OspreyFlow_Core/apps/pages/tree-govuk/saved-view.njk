@@ -12,10 +12,10 @@
 {% if t %}<table class="table govuk-table matrix-grid" id="matrix-{{ name }}" data-matrix="{{ name }}" aria-describedby="matrix-keys">
 <caption class="caption govuk-table__caption">{{ t.caption }}</caption>
 <thead>
-<tr>{% for h in t.headers %}<th scope="col" class="govuk-table__header"{% if h.sort %} aria-sort="{{ h.sort }}"{% endif %}><a class="matrix-grid__sort" href="{{ h.href }}">{{ h.header }}</a></th>{% endfor %}</tr>
+<tr>{% for h in t.headers %}<th scope="col" class="govuk-table__header"{% if h.sort %} aria-sort="{{ h.sort }}"{% endif %}><a class="matrix-grid__sort" href="{{ h.href }}">{{ h.header }}</a></th>{% endfor %}{% if t.riskHead %}<th scope="col" class="govuk-table__header">{{ t.riskHead }}</th>{% endif %}</tr>
 </thead>
 <tbody>
-{% for r in t.rows %}<tr data-id="{{ r.dataId }}"{% if r.from %} data-from="{{ r.from }}" data-to="{{ r.to }}"{% endif %}><th scope="row" class="govuk-table__header">{{ r.cells[0] }}</th>{% for cell in r.cells.slice(1) %}<td class="govuk-table__cell">{{ cell }}</td>{% endfor %}</tr>
+{% for r in t.rows %}<tr data-id="{{ r.dataId }}"{% if r.from %} data-from="{{ r.from }}" data-to="{{ r.to }}"{% endif %}><th scope="row" class="govuk-table__header">{{ r.cells[0] }}</th>{% for cell in r.cells.slice(1) %}<td class="govuk-table__cell">{{ cell }}</td>{% endfor %}{% if r.risk %}<td class="govuk-table__cell"><a class="govuk-link" href="{{ r.risk.href }}" aria-label="{{ r.risk.name }}">{{ r.risk.words }}</a></td>{% endif %}</tr>
 {% endfor %}</tbody>
 </table>
 {% if t.previous or t.next %}<nav class="govuk-pagination" data-pager="{{ name }}" aria-label="{{ t.caption }}">
