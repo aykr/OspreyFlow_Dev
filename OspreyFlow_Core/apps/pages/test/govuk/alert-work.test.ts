@@ -186,6 +186,10 @@ describe("working an alert on its page (the govuk tree)", () => {
       const res = await p.post({ alert, action: "claim" });
       expect(res.status, `${who} ${alert}`).toBe(404);
       expect(said(res.text)).toContain("There is no alert at this address that you can see.");
+      // Catch-up, 29 November 2026: the refused write is the page's one refusal byte for byte (but for the token and the nonce),
+      // the page the same person is shown for that alert's address, which AL7 holds to a missing alert's.
+      const sameFor = (html: string): string => html.split(p.signed.csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
+      expect(sameFor(res.text), `${who} ${alert}`).toBe(sameFor((await p.get(`/alerts?alert=${encodeURIComponent(alert)}`)).text));
     }
     expect(writes(w.conduit.calls)).toEqual([]);
   });
