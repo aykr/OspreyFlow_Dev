@@ -42038,6 +42038,14 @@ amendment adds to decision 6, whose "tokens.css, primitives.css, fonts; read by 
    `identity.spec.ts`, `test_govuk_identity_is_off_by_default`, the brand case) are not built here; this amendment holds only the font half.
 5. **The weights text.** `spec/design/DESIGN.md` §2 says Atkinson 200 to 800 and Plex 400, 500 and 600; the code ships 400, 600 and 700 and
    400 and 600. The owner applies a diff to the text; the code does not change.
+6. **Map glyphs (added by the owner, 28 November 2026, slice GG5b1).** The basemap's label glyphs are a font, so the list names them: **Noto Sans
+   Regular**, role `map-glyphs`, weight 400, licence OFL-1.1, its source the OpenMapTiles fonts release the licence register's row F4 pins
+   (`spec/LICENCE_REGISTER.yaml`), fetched at deployment by `python -m scripts.fetch_basemap_glyphs` and never kept in the repository. The
+   entry is for map styles alone: a map style's `text-font` may name it and no other fontstack, and its glyphs are served only by the
+   deployment itself (the workspace's `/fonts/`, and the page service's `/assets/pages/glyphs/`), never from another origin. No stylesheet,
+   `@font-face` or `@fontsource` import may load it as a face, so it is not one of `tokens.css`'s families and the check that the list names
+   only `tokens.css`'s faces leaves the `map-glyphs` role out. A map style naming a fontstack the list does not name, a `glyphs` address on
+   another origin, or the face loaded as a CSS face, fails item 4's test as an unlisted font does.
 
 Tests that would fail (rule 12; each shown red against a planted fault in the shape the code writes it, rule 15):
 `tests/glass_trees/test_fonts_list.py` (the list's shape, and GDS Transport's two conditions checked as written in the list, not as
@@ -42046,6 +42054,9 @@ unlisted weight, bare, from the variable scope or in a package.json; a listed we
 workspace, the generated GOV.UK stylesheet or its fonts folder, a pages view or the pages' built output; GDS Transport in a pages stylesheet,
 as a listed `@font-face`, or by its assets path); `apps/workspace/src/design/fonts.test.ts` (the imports against the list, the families against
 `tokens.css`, and the package's own face and weight against the list).
+Item 6's test is in the same file: a map style's `text-font` naming an unlisted fontstack, in the shape `style.ts` writes it (an array of
+one name in a symbol layer's `layout`); a `glyphs` template on another origin; Noto Sans Regular as an `@font-face` in a pages or workspace
+stylesheet; and the `map-glyphs` entry with a weight other than 400.
 
 ### ADR-152, Amendment 3 (21 November 2026) — the page service in a deployment is a deployment setting, off by default, turned on per deployment by the owner; while it is off no deployment's rendered output changes — Accepted by the owner, 21 November 2026
 

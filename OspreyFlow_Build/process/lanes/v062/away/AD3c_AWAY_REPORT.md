@@ -94,3 +94,61 @@ describes (502 on the index, a sentence on a section page).
 ## Questions
 
 None of the owner's kind.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (worktree `~/away-cu-admin`), on the owner's word of 29
+November. Nothing pushed, merged into main or rebased. **No finding of the owner's kind.**
+
+**Level with main at `ac0fb1d5e`.** `away/F1` was already level with main when looked at (its own catch-up had merged
+`origin/main`), so `away/F2` (level, with its catch-up) and then `away/F1` at `51ebbbad1` were merged in. No conflicts.
+
+**Tests and checks**, through `d246_ns.sh` (nice 19); logs in `~/osprey-d246/cu-admin/AD3c-*.log`:
+- acceptance: `admin-index.test.ts` 15 of 15 and `test_govuk_admin_index_scenario.py` 24 of 24 (with the two new cases
+  below). `admin-people.test.ts` 18 of 18 alone; in the full acceptance run AP4's closed-address case failed once (401 for
+  502) and passed three times of three when run again;
+- `npm test --workspace apps/pages`: all passed but four. Two are the known traversal probes (the namespace's dot-named
+  `TMPDIR`). Two were load: DR11 (the same closed-address case, `document.test.ts`, not this part's) and CS61 (a 5 s
+  timeout); each passed three of three when run again. They are the same kind as BD26 and CS38 in the earlier reports;
+- lint, typecheck, `no_react_check`, ruff: clean. pytest, the row's 13 files (with `test_ui_words_check.py`,
+  `test_copy_says_no_client.py` and `tests/harness/test_pages_setting.py`, which the first report did not show): 808 passed;
+- keyboard, `playwright … keyboard/admin-`: 5 passed (AX14 ×2, AK1 to AK3);
+- `make citation-check`, `ui-words-check`, `design-check`, `route-coverage-check`, `test-file-coverage-check`: all exit 0.
+
+**Findings and fixes**
+
+1. **The "corrected" fixture said something false about the real Conduit (AX15; rule 15).** It answered
+   `DELETE /v1/admin/people/rows` with 405, and Scenario AX15 said so. The real router sends it to
+   `DELETE /v1/admin/people/{user_id}` (`remove_person_route`) as a person called "rows": Starlette takes a later full
+   match over an earlier method-only match. This was probed against the real router, through the namespace:
+   `DELETE full: [('/v1/admin/people/{user_id}', 'remove_person_route')] partial: ['/v1/admin/people/rows']`.
+   - Red, `df55e03af`: AX15 expects what the real route does (the right first; Keycloak's 502 "no such person" for a person
+     it cannot find; and a GET on a person's address is 405). A new pure case,
+     `test_ax15_says_where_a_delete_on_the_rows_path_goes`, ties AX15's words to `app.py`'s routes, with two plants (AX15
+     back to its 405; the real DELETE route gone). The run had 1 vitest and 3 pytest failures (`AD3c-ax15-red.log`).
+   - Green, `20d7eb035`: the fixture serves DELETE on a person's address, the rows path included. AX15's row was
+     rewritten.
+   - **For the conductor:** INDEX.md's finding "The real route is `GET` only" and AD3c's brief repeat the error. AD3e2's
+     fixture inherits it, and is fixed in AD3e2's catch-up.
+2. **Most of the brief's planted faults had never been shown red (rule 15).** The only red on record was "Cannot find
+   module". Each fault named in the brief's fourth column was planted in the real module by a harness
+   (`~/osprey-d246/cu-admin/plant.py`, `plants-AD3c.json`). The harness changes one thing, runs the matching case, and
+   restores the file; nothing it plants is committed. **12 of 12 went red, each for its stated reason**
+   (`AD3c-plants.log`): AX1 (the rights filter removed), AX2 (a coming entry as a link), AX3 (the index drawn empty), AX4
+   (the page checking the rights itself), AX6 (the first of two values taken), AX7 (People given a POST), AX9 (People
+   outside the frame), AX10 (the rights asked first), AX11 (a partial body taken), AX12 twice (the sort removed;
+   `aria-current` dropped), and AX13 (a script in the frame). The reviewer had read the AX12 plant as a tautology, but
+   AX12 goes red when the real sort is removed. Not planted: AX5 (the session check is the app's, not the page's), AX8
+   (the old module no longer exists), and AX14 (the keyboard spec, which passed).
+3. **AX5 cited words that do not support it.** It now cites `pages.ts`, "an unsigned request is sent to sign-in"
+   (`4340ec645`).
+
+**Still open (the conductor's, none the owner's)**
+- AX10's order follows INDEX convention 2 (rights after the section's reads), not the brief's table. The brief's §5 and
+  its AX10 row should be amended.
+- F1's `place: { area: "admin" }` is now named by no page, and `places.test.ts` P1 asserts an empty admin map. Whether to
+  keep F1's admin area is the conductor's call. `checkSections` duplicates F1's clash check for sections.
+- AX13 checks the markup with scripts off, but no case follows each link with scripts off (no
+  `scripts-off/admin-index.spec.ts`).
+- The row's proposed checks should name `test_ui_words_check.py`, `test_copy_says_no_client.py` and
+  `test_pages_setting.py`, as run here.

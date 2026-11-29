@@ -1,0 +1,2 @@
+{"figure":"sweep-ms-per-frame","value":10060.6,"at":"2026-11-25T13:21:50.628Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","sigmaSettings":"{\"pickingDownSizingRatio\":8}","frames":2,"elapsedMs":20121,"target":"sigma-mouse","gateMs":3000}
+{"figure":"sweep-ms-per-frame","value":10086.9,"at":"2026-11-25T13:22:45.533Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","sigmaSettings":"{\"pickingDownSizingRatio\":8,\"antialiasEdges\":false,\"antialiasNodes\":false}","frames":2,"elapsedMs":20174,"target":"sigma-mouse","gateMs":3000}
