@@ -90,11 +90,13 @@ from schemas.ingest import (
     RecipeEntity,
     RejectionRecord,
     RowElements,
+    UnmatchedRow,
 )
 from schemas.merge import aggregate_edge_writes, edge_write_key, merge_interval
 
 from .ceiling import DeploymentCeiling, refuse_rows_above_the_ceiling
 from .pipeline import recipe_packs
+from .profiler import _shape_mask
 from .recipe_rules import (
     RecipeRuleError,
     check_recipe_rules,
@@ -373,11 +375,79 @@ def _coerced_properties(
 
 
 def _match_key(entity: RecipeEntity, coerced: Mapping[str, Any]) -> tuple[str, str, str] | None:
-    """The identity an `on_match: reference` entity is looked up by: its type, the field it
-    matches on and that field's coerced value; `None` for an entity that is not matched."""
-    if entity.on_match != "reference" or not entity.match_on:
+    """The identity an `on_match: reference` or `reference_only` entity is looked up by: its type,
+    the field it matches on and that field's coerced value; `None` for an entity that is not
+    matched."""
+    if entity.on_match not in ("reference", "reference_only") or not entity.match_on:
         return None
     return (entity.type, entity.match_on, str(coerced.get(entity.match_on)))
+
+
+#: IS4f (ADR-152 X4): the `rule_id` a row held because its "use it only" item was not found is kept
+#: under in the held-rows store (ADR-133's store, which the rules' holds share), so a release can
+#: tell it from a rule's hold and re-run it (`services/api/rule_holds.py`).
+USE_IT_ONLY_RULE_ID = "use_it_only"
+
+
+def use_it_only_reason(entity: RecipeEntity, coerced: Mapping[str, Any]) -> str:
+    """Why a row is held: the type and the field, and the value shape-masked
+    (`profiler._shape_mask`), so a reader of the held row learns its shape and not its content
+    from the reason. It says the same whether no node holds the value or a node does that the run's
+    principal may not read (rule 3: a hidden node is never told apart from a missing one)."""
+    value = coerced.get(entity.match_on) if entity.match_on else None
+    shown = "(no value)" if value is None or str(value) == "" else _shape_mask(str(value))
+    return f"No {entity.type} with {entity.match_on} {shown} was found; this pipeline uses it only."
+
+
+async def _use_it_only_miss(
+    staged_row: StagedRow,
+    recipe: Recipe,
+    *,
+    graph: GraphPort,
+    principal: Principal,
+    ontology: OntologySchema,
+    local_index: dict[tuple[str, str, str], NodeId],
+    found: Callable[[Any], None] | None = None,
+) -> UnmatchedRow | None:
+    """IS4f: the first "use it only" item of the row that is not found, as an `UnmatchedRow`, or
+    `None` when every one is (or the row has none). Asked before any element of the row is written,
+    so a held row writes nothing at all: not its other items, not a link naming the item. Found as
+    `_write_entity` finds a reference, from the run's own index (an item an earlier row of this load
+    wrote or met) and then `find_node` as the run's principal, whose filter is the store's (rule 3);
+    a node found is put in the index, so the write that follows meets it there. `found` is told of
+    each node `find_node` returned (the dry run keeps it, as its own lookup does)."""
+    for staged_entity in staged_row.entities:
+        resolved = _staged_entity_to_resolved(staged_entity, recipe)
+        entity = resolved.entity
+        if entity.on_match != "reference_only" or resolved.properties is None:
+            continue
+        own_text = (
+            resolved.content["value"] if holds_own_text(entity) and resolved.content else None
+        )
+        properties = _coerced_properties(entity, resolved.properties, ontology, own_text)
+        key = _match_key(entity, properties)
+        if key is not None and entity.match_on in properties:
+            if key in local_index:
+                continue
+            existing = await graph.find_node(entity.type, key[1], key[2], principal)
+            if existing is not None:
+                local_index[key] = existing.id
+                if found is not None:
+                    found(existing)
+                continue
+        return UnmatchedRow(
+            row_index=staged_row.row_index,
+            item=entity.ref,
+            reason=use_it_only_reason(entity, properties),
+        )
+    return None
+
+
+def _held_by_item(unmatched: Sequence[UnmatchedRow]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for row in unmatched:
+        counts[row.item] = counts.get(row.item, 0) + 1
+    return counts
 
 
 def _resolve_properties(
@@ -914,6 +984,8 @@ class _RunState:
     #: ADR-127 Amendment 19: the links held and not yet written, by `edge_write_key`, in the order
     #: each was first held.
     held_links: dict[tuple[Hashable, ...], _HeldLink] = field(default_factory=dict)
+    #: IS4f: the rows held because a "use it only" item was not found; none of each was written.
+    unmatched: list[UnmatchedRow] = field(default_factory=list)
     #: Each node this run wrote or matched, by its type, so a held write is checked as the adapter
     #: checks it (its ends allow the type) without a store read.
     node_types: dict[NodeId, str] = field(default_factory=dict)
@@ -1595,6 +1667,13 @@ async def _write_entity(
             _note_referenced(state, existing.id)
             state.node_types[existing.id] = entity.type
             return existing.id
+    if entity.on_match == "reference_only":
+        # IS4f: never created. `_use_it_only_miss` holds the row before any of it is written, so
+        # reaching here is a fault in the run, refused rather than written as match-or-create.
+        raise RuntimeError(
+            f"{entity.type} {entity.ref!r} is used only if found and was not found: nothing is "
+            "created for it"
+        )
 
     if own_text is not None and own_text_media is not None:
         ref = await own_text_media.put(own_text.encode("utf-8"), "text/plain")
@@ -2127,6 +2206,9 @@ class DryRunResult:
     #: ADR-127 decision 5: the rows of the sample the case already kept a key for, which a run
     #: would skip: counted as the run counts them.
     rows_already_loaded: int = 0
+    #: IS4f: the rows a load would hold because a "use it only" item is not found, by item. Test
+    #: holds nothing; it says what the load would.
+    would_hold: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -2151,6 +2233,8 @@ class _DryRunState:
     created_node_ids: set[NodeId] = field(default_factory=set)
     #: As `_RunState.fuzzy`.
     fuzzy: Any = None
+    #: IS4f: the rows a load would hold because a "use it only" item is not found, by item.
+    would_hold: dict[str, int] = field(default_factory=dict)
 
 
 def _fuzzy_problems(recipe: Recipe) -> None:
@@ -2429,6 +2513,18 @@ async def dry_run_recipe(
         fuzzy=_fuzzy_plan(recipe, sample),
     )
     for staged_row in staged_rows:
+        miss = await _use_it_only_miss(
+            staged_row,
+            recipe,
+            graph=graph,
+            principal=principal,
+            ontology=ontology,
+            local_index=state.local_index,
+            found=lambda node: state.nodes.__setitem__(node.id, node),
+        )
+        if miss is not None:
+            state.would_hold[miss.item] = state.would_hold.get(miss.item, 0) + 1
+            continue
         refs: dict[str, NodeId] = {}
         handlings: dict[str, Handling] = {}
         for staged_entity in staged_row.entities:
@@ -2465,6 +2561,7 @@ async def dry_run_recipe(
         rows_read=rows_read,
         rows_deduplicated=rows_deduplicated,
         rows_already_loaded=resolved.rows_already_loaded,
+        would_hold=state.would_hold,
         entities_by_type=state.entities_by_type,
         edges_by_type=state.edges_by_type,
         rejections=rejections,
@@ -2522,6 +2619,7 @@ async def run_recipe(
     row_refs: Mapping[int, Sequence[SourceRef]] | None = None,
     stage_raw: bool | Callable[[], object] = True,
     ceiling: DeploymentCeiling | None = None,
+    holds_unmatched: bool = False,
 ) -> tuple[LoadReport, list[EventRecord]]:
     """`row_keys` (ADR-127 decision 5): the store of loaded rows. A recipe with `deduplicate` skips
     a row whose key the case (`investigation_scope`) already kept, whatever the recipe's version,
@@ -2532,7 +2630,11 @@ async def run_recipe(
     `row_numbers` as `resolve_rows` takes it. `written`, when given, receives every node this load
     created and every link it wrote (ADR-109 phase F). `ceiling` (ADR-148 decision 10): the
     deployment's highest marking, read from the rendered setting when not given, so no caller can
-    leave it out; a load with a row above it is refused whole before anything is staged."""
+    leave it out; a load with a row above it is refused whole before anything is staged.
+    `holds_unmatched` (IS4f): the caller holds the rows `LoadReport.unmatched` names (a "use it
+    only" item not found) for a person, as `studio_publish.load_with_rules` does; a caller that
+    does not (a seed, the CLI, the site grid) is refused in words if any row needs holding, before
+    the report is made, so no row is dropped silently (rule 2) and the caller rolls back."""
     if recipe.ontology_version != ontology.version:
         raise StaleRecipeError(
             f"pipeline {recipe.id!r} targets ontology version {recipe.ontology_version}, but the "
@@ -2648,6 +2750,19 @@ async def run_recipe(
             yielded = time.monotonic()
         if staged_row.row_index in skip_row_indices:
             continue
+        # IS4f: a row whose "use it only" item is not found is held whole, before any of it is
+        # written.
+        miss = await _use_it_only_miss(
+            staged_row,
+            recipe,
+            graph=graph,
+            principal=principal,
+            ontology=ontology,
+            local_index=state.local_index,
+        )
+        if miss is not None:
+            state.unmatched.append(miss)
+            continue
         now = datetime.now(UTC)
         refs: dict[str, NodeId] = {}
         handlings: dict[str, Handling] = {}
@@ -2704,8 +2819,18 @@ async def run_recipe(
 
     # ADR-127 Amendment 19: the links the rows wrote, combined to one each, are written now, before
     # the hidden merges are counted and the report is built, so both see stored ids only.
+    if state.unmatched and not holds_unmatched:
+        raise RecipeRuleError(
+            [
+                f"{len(state.unmatched)} row(s) name an item this pipeline uses only if it is "
+                "found, and it was not found, so they must be held for a person; this run cannot "
+                "hold rows, so nothing was loaded."
+            ]
+        )
     await _flush_held_links(state)
     await _count_hidden_merges(state)
+    # A held row, by a rule or by a "use it only" miss, wrote nothing, so it keeps no key.
+    not_written = skip_row_indices | {u.row_index for u in state.unmatched}
     report = LoadReport(
         load_id=load_id,
         recipe_id=recipe.id,
@@ -2720,10 +2845,10 @@ async def run_recipe(
             dict.fromkeys(
                 r.row_key
                 for r in loaded_rows
-                if r.row_key is not None and r.row_index not in skip_row_indices
+                if r.row_key is not None and r.row_index not in not_written
             )
         ),
-        kept_row_elements=_kept_row_elements(state, loaded_rows, skip_row_indices),
+        kept_row_elements=_kept_row_elements(state, loaded_rows, not_written),
         nodes_created=state.nodes_created,
         nodes_referenced=state.nodes_referenced,
         edges_created=state.edges_created,
@@ -2735,5 +2860,7 @@ async def run_recipe(
         merged_edge_ids=state.merged_edge_ids,
         merged_node_ids=state.merged_node_ids,
         markings=distinct_markings(resolved.markings, state.markings.values()),
+        held_by_item=_held_by_item(state.unmatched),
+        unmatched=state.unmatched,
     )
     return report, events

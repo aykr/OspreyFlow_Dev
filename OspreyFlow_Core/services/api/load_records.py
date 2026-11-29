@@ -288,6 +288,9 @@ def report_view(
                 recipe_id=report.recipe_id,
                 recipe_version=report.recipe_version,
                 expert_steps=report.expert_steps,
+                # IS4f: which named rows a release left held, said to the releaser, who may read
+                # each (the store's filter let them name it); words, never a count of the load.
+                release_notes=report.release_notes,
                 withheld=True,
             )
         return _load_view(report, reader, scheme)

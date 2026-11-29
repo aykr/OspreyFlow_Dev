@@ -1061,6 +1061,19 @@ class RecipeRunStore:
             external.triggered_by if external else None,
         )
 
+    async def run_as_of_load(self, load_id: str) -> str | None:
+        """IS4f (the owner's O4 (a), 29 November 2026): whom the run that wrote `load_id` ran as,
+        the principal a row it held because a "use it only" item was not found is run again as on
+        release; `None` when no run on record wrote that load."""
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow(
+                # A plain pipeline's branch loads as `<run's load>:<source node>`.
+                "SELECT run_as FROM recipe_runs WHERE load_id = $1 "
+                "OR starts_with($1, load_id || ':') ORDER BY started_at DESC LIMIT 1",
+                load_id,
+            )
+        return None if row is None else str(row["run_as"])
+
     async def get(self, run_id: str) -> RecipeRun | None:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(

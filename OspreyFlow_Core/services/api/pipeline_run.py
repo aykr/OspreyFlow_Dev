@@ -54,6 +54,7 @@ from services.api.run_source import branch_location as _branch_location
 from services.api.run_source import pipeline_of, topological
 from services.api.sources import SourceStore
 from services.api.studio_publish import (
+    HeldRowSink,
     LoadSink,
     after_the_load,
     load_published_recipe,
@@ -535,6 +536,7 @@ async def _run_staged_branch(
     meter: StagingMeter | None,
     list_store: ListStore | None = None,
     source_store: SourceStore | None = None,
+    held_store: HeldRowSink | None = None,
 ) -> BranchRunReport:
     """A staged pipeline's one load (ADR-140 Amendment 12): every source node's whole file read
     by a load of its own (`<load_id>:<node id>`), new for each run, so no two runs share a raw
@@ -598,6 +600,7 @@ async def _run_staged_branch(
             scheme=scheme,
             sink=sink,
             staged=prepared,
+            held_store=held_store,
         )
     except AboveTheDeploymentCeiling as refused:
         # ADR-148 Amendment 3 point 2: a marking a column sets is judged by `run_recipe`, after the
@@ -651,6 +654,7 @@ async def run_published_pipeline(
     staging_meter: StagingMeter | None = None,
     list_store: ListStore | None = None,
     source_store: SourceStore | None = None,
+    held_store: HeldRowSink | None = None,
 ) -> PipelineRunReport:
     """The whole pipeline, in topological order: branches, then extracts, then enriches.
 
@@ -737,6 +741,7 @@ async def run_published_pipeline(
                 meter=staging_meter,
                 list_store=list_store,
                 source_store=source_store,
+                held_store=held_store,
             )
         )
     for node in ordered:
@@ -759,6 +764,7 @@ async def run_published_pipeline(
             sink=sink,
             withdraw_dropped=withdraw_dropped,
             refresh=refresh if refresh is not None and refresh.incremental else None,
+            held_store=held_store,
         )
         report.branches.append(
             BranchRunReport(
@@ -815,6 +821,8 @@ async def run_published_pipeline(
         report.edges_created += branch.report.edges_created
         report.rejections.extend(branch.report.rejections)
         report.rows_held += branch.report.rows_held
+        for item, held in branch.report.held_by_item.items():
+            report.held_by_item[item] = report.held_by_item.get(item, 0) + held
         report.rule_notes.extend(branch.report.rule_notes)
         report.created_node_ids.extend(branch.report.created_node_ids)
         report.referenced_node_ids.extend(branch.report.referenced_node_ids)

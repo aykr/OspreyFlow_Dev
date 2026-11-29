@@ -30,6 +30,7 @@ import threading
 import time
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, contextmanager, suppress
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -42,6 +43,7 @@ from dulwich.objects import ZERO_SHA, Blob, Commit, ObjectID, Tree
 from dulwich.refs import HEADREF, Ref
 from dulwich.repo import Repo
 from services.ingest.engine import (
+    USE_IT_ONLY_RULE_ID,
     RowRejected,
     recipe_handlings,
     row_marking,
@@ -55,6 +57,7 @@ from services.ingest.snapshot_withdrawal import DroppedRow, plan_withdrawal
 from services.ingest.staged_run import PreparedStaging
 from services.ingest.watermark import RefreshRead, WatermarkRead, WatermarkRefused, read_past
 
+from conduit_common.identity import new_id
 from conduit_common.transactions import rollback_keeping_failure
 from ontology.handling import HandlingScheme, merge_handling
 from ports.analytics import AnalyticsPort
@@ -776,6 +779,7 @@ async def run_published_recipe(
     sink: LoadSink | None = None,
     withdraw_dropped: bool = False,
     refresh: RefreshRead | None = None,
+    held_store: HeldRowSink | None = None,
 ) -> LoadReport:
     """`refresh` (ADR-110 Amendment 6 point 1): how a source refresh reads the file. A full
     snapshot with *withdraw* withdraws its dropped rows (as `withdraw_dropped`); an incremental one
@@ -831,6 +835,7 @@ async def run_published_recipe(
         withdraw_dropped=withdraw_dropped,
         row_numbers=row_numbers,
         past=past,
+        held_store=held_store,
     )
     if analytics is not None and sink is not None:
         await withdraw_dropped_rows_events(report, sink, analytics)
@@ -928,6 +933,7 @@ async def load_with_rules(
     withdraw_dropped: bool = False,
     past: WatermarkRead | None = None,
     staged: PreparedStaging | None = None,
+    held_store: HeldRowSink | None = None,
 ) -> tuple[LoadReport, list[EventRecord], frozenset[int]]:
     """One load in one graph transaction, judged by the case's pre-commit rules before it commits
     (`06_DECISIONS.md` ADR-109 ruling 1). A hit loads with its alert: the `Alert` node is written
@@ -946,7 +952,12 @@ async def load_with_rules(
 
     `staged` (ADR-140 Amendment 12): a staged run prepared up to Map (`staged_run.
     prepare_staged_load`); `rows` are its last table's, each element records the source rows its
-    row came from, and the sources' raw rows are written by the engine after its own refusals."""
+    row came from, and the sources' raw rows are written by the engine after its own refusals.
+
+    `held_store` (IS4f, ADR-152 X4): where a row whose "use it only" item was not found is held,
+    with its reason, at its own row's marking; the case's rules' own store when not given. A load
+    that must hold such a row and has neither is refused before it commits, in words, and nothing
+    of it is written (rule 2: a row is never dropped silently)."""
     if withdraw_dropped and (sink is None or recipe.deduplicate is None):
         raise RecipeRuleError(
             [
@@ -958,6 +969,8 @@ async def load_with_rules(
     # keys (in `run_recipe`) to the write of the load's record and keys (`sink.committed`), so two
     # overlapping runs cannot both find a row's key absent and both load it. Only a recipe with
     # `deduplicate` takes the lock; it is released when the record is written, or on any failure.
+    unmatched: list[HeldRow] = []
+    hold_unmatched: HeldRowSink | None = None
     locks = AsyncExitStack()
     try:
         if sink is not None and recipe.deduplicate is not None:
@@ -999,6 +1012,8 @@ async def load_with_rules(
                     row_keys=own_links,
                     row_refs=staged.refs if staged is not None else None,
                     stage_raw=staged.stage_raw if staged is not None else True,
+                    # IS4f: the rows a "use it only" miss holds are held below.
+                    holds_unmatched=True,
                 )
                 verdict = (
                     await rules.pre_commit(
@@ -1085,6 +1100,26 @@ async def load_with_rules(
                 report.rows_below_watermark = past.below
                 report.rows_without_watermark = past.without
                 report.refresh_notes = [*past.notes, *report.refresh_notes]
+            unmatched = _use_it_only_held_rows(
+                report,
+                rows,
+                recipe,
+                row_numbers=row_numbers,
+                scheme=scheme,
+                case=investigation_scope,
+                load_id=load_id,
+                source=source,
+                dataset_id=principal.datasets[0] if principal.datasets else None,
+            )
+            hold_unmatched = _unmatched_store(held_store, rules) if unmatched else None
+            if unmatched and hold_unmatched is None:
+                raise RecipeRuleError(
+                    [
+                        f"{len(unmatched)} row(s) name an item this pipeline uses only if it is "
+                        "found, and it was not found, so they must be held for a person; this "
+                        "run has no store to hold them in, so nothing was loaded."
+                    ]
+                )
         except BaseException:
             # Anything but a refusal (`RowRejected` is handled per row above) leaves the open
             # transaction rolled back, not abandoned: nothing of this load is committed.
@@ -1109,7 +1144,83 @@ async def load_with_rules(
         report.rule_notes = [*held.notes, *verdict.notes]
         rules.last_written = written
         await rules.record_expiries(written)
-    return report, events, skip
+    if hold_unmatched is not None:
+        await hold_unmatched.hold(unmatched)
+        report.rows_held += len(unmatched)
+    return report, events, skip | {h.row_index for h in unmatched}
+
+
+class HeldRowSink(Protocol):
+    """Where held rows go: `HeldRowStore.hold`, or the case's rules' `RuleGate.hold`."""
+
+    async def hold(self, rows: Sequence[HeldRow]) -> None: ...
+
+
+def _unmatched_store(held_store: HeldRowSink | None, rules: RuleGate | None) -> HeldRowSink | None:
+    if held_store is not None:
+        return held_store
+    if rules is not None and rules.held_store is not None:
+        return rules
+    return None
+
+
+def _use_it_only_held_rows(
+    report: LoadReport,
+    rows: Sequence[Mapping[str, str]],
+    recipe: Recipe,
+    *,
+    row_numbers: Sequence[int] | None,
+    scheme: HandlingScheme | None,
+    case: str,
+    load_id: str,
+    source: str,
+    dataset_id: str | None,
+) -> list[HeldRow]:
+    """IS4f (ADR-152 X4; ADR-140 Amendment 22 item 6): each row the engine held because its "use it
+    only" item was not found, as a held row: the row as read, its reason, the recipe and the
+    version it was held under, the load, and its own row's marking (`row_marking`, as a rule's
+    hold is marked), which the store's every read filters on (rule 3). A row no marking can be made
+    for is refused, as for a rule's hold: a rejection in the report, never a held row lost."""
+    if not report.unmatched:
+        return []
+    if scheme is None:
+        raise RecipeRuleError(
+            [
+                "Rows had to be held because an item used only if it is found was not found, and "
+                "this run has no handling scheme to mark them with, so nothing was loaded."
+            ]
+        )
+    numbers = list(row_numbers) if row_numbers is not None else list(range(len(rows)))
+    position = {n: i for i, n in enumerate(numbers)}
+    now = datetime.now(UTC)
+    held: list[HeldRow] = []
+    for miss in report.unmatched:
+        row = rows[position[miss.row_index]]
+        try:
+            marking = row_marking(recipe, row, scheme)
+        except RowRejected as exc:
+            report.rejections.append(
+                RejectionRecord(row_index=miss.row_index, reason=exc.reason, sample="")
+            )
+            continue
+        held.append(
+            HeldRow(
+                id=new_id(),
+                investigation_id=case,
+                recipe_id=recipe.id,
+                recipe_version=recipe.version,
+                load_id=load_id,
+                source=source,
+                row_index=miss.row_index,
+                row={k: "" if v is None else str(v) for k, v in row.items()},
+                rule_id=USE_IT_ONLY_RULE_ID,
+                reason=miss.reason,
+                handling=marking,
+                held_at=now,
+                dataset_id=dataset_id,
+            )
+        )
+    return held
 
 
 async def _rows_past_the_watermark(

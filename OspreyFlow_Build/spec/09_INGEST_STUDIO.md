@@ -797,6 +797,35 @@ most consequential setting in the studio and it is why entity resolution behaves
 matches on `value_normalised` and references; a `Person` from a witness statement matches on
 nothing deterministic and creates, leaving Splink to link it later (`01_DOMAIN_MODEL.md` §4).
 
+**Three choices, worded for the person** (ADR-152 decision 11 row X4; ADR-140 Amendment 22 item 6;
+IS4f). `on_match` takes one of three values, shown as:
+
+- `reference`, *use it, or create*: an item found by `match_on` is used, and a miss makes a new one
+  (match-or-create, as above);
+- `reference_only`, *use it only*: an item found by `match_on` is used, and **a miss creates
+  nothing**. The row is held for a person: nothing of it is written (none of its other items, no
+  link naming the item), and it goes to the held rows (ADR-133's store, the one a rule's hold uses),
+  with its reason ("No Organisation with org_ref AAA-#### was found; this pipeline uses it only":
+  the type, the field and the value shape-masked as §3 masks it), its own row's marking, the
+  pipeline and the version it was held under, and the load. The run report counts it in
+  `rows_held` and by item in `held_by_item`, withheld with every other count from a reader who may
+  not view the load's markings. **A miss only because the run's principal may not read the node is
+  a miss** (rule 3): its reason, its marking and the counts are a true miss's. Test (the dry run)
+  holds nothing and says what a load would hold, by item (`would_hold`). A run with no store to
+  hold in is refused before it commits, in words, and writes nothing (rule 2);
+- `create`: always a new item.
+
+`reference_only` needs a `match_on`, and is held to `match_on`'s rules as `reference` is (an
+identifier or an indexed property the entity writes): refused in words at Map save, publish and
+run. **Release** of such a row (`POST …/held-rows/release`, the same right and role as any
+release) runs it again, against the version it was held under, **as the principal the held run ran
+as** (the owner's O4 (a), 29 November 2026; resolved afresh, never the releasing person), so a
+release never finds an item the run could not see. A row whose item is found now is written and
+its hold closed; one still not found stays held, said in words in the answer (`release_notes`),
+the same whether the item is missing or one only the releaser may see. A release whose run is not
+on record, or whose principal cannot be resolved, is refused and loads nothing. Rule holds and
+use-it-only holds are released separately. Rejection is as for any held row, with a reason.
+
 **A binding may take more than one column.** Some transforms are inherently multi-column — a
 coordinate pair, an easting and northing, a separated date and time, a given name and family name
 in two fields. A `FieldBinding` therefore accepts a list of source fields, and each adapter
