@@ -63,7 +63,7 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AP\d+): """)
 PAGE_TEST_NAME = "admin-people.test.ts"
 PATH = "/admin/people"
 EXPECTED_IDS = [f"AP{n}" for n in range(1, 12)]
-EXPECTED_FUNCTIONS = 54  # GR5a1 added reports-packs, GR6a1 reports-published, RM1c alert-detail (one row is one page)
+EXPECTED_FUNCTIONS = 55  # GR5a1 added reports-packs, GR6a1 reports-published, RM1c alert-detail, RM2a1 alert-rules, RM4a connection-strength (one row is one page)
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
