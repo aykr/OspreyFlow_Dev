@@ -134,6 +134,18 @@
           "right": "manage_strength_influencers"
         }
       },
+      "method": "GET",
+      "path": "/v1/strength-influencers",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "manage_strength_influencers"
+        }
+      },
       "method": "POST",
       "path": "/v1/strength-influencers/3/approve",
       "query": {},

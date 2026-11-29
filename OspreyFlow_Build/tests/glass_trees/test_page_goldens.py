@@ -919,8 +919,8 @@ def test_the_set_check_fails_for_a_store_that_lets_the_proposer_approve(monkeypa
     """Rule 15: the store's own-version check removed, where the route reaches it: the proposer named someone else."""
     real = strength_routes._store
 
-    def forgetful(with_installation: bool) -> Any:
-        store = real(with_installation)
+    def forgetful(with_installation: bool, world: str = "") -> Any:
+        store = real(with_installation, world)
         store.versions = [v.model_copy(update={"proposed_by": "someone-else"}) for v in store.versions]
         return store
 

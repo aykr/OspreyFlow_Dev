@@ -51,6 +51,14 @@ _READERS: dict[str, tuple[str, list[str], dict[str, str]]] = {
     "set-checker-2": ("analyst-set-checker-2", ["analyst"], {CASE: "viewer"}),
     "set-checker-3": ("analyst-set-checker-3", ["analyst"], {CASE: "viewer"}),
     "strength-engineer": ("engineer-strength", ["data_engineer"], {CASE: "author"}),
+    # RM4b2: holders who propose a new version (the second where one is already waiting); one whose ontology lacks a type; the case's
+    # Authors who add one to the case (the second to the case whose override names a link type no longer declared).
+    "set-proposer": ("analyst-set-proposer", ["analyst"], {CASE: "viewer"}),
+    "set-proposer-2": ("analyst-set-proposer-2", ["analyst"], {CASE: "viewer"}),
+    "set-proposer-3": ("analyst-set-proposer-3", ["analyst"], {CASE: "viewer"}),
+    "set-narrow": ("analyst-set-narrow", ["analyst"], {CASE: "viewer"}),
+    "strength-adder": ("analyst-strength-adder", ["analyst"], {CASE: "author"}),
+    "strength-adder-old": ("analyst-strength-adder-old", ["analyst"], {REFUSED_CASE: "author"}),
 }
 _PEOPLE = {AUTHOR: "Avery Author", MANAGER: "Morgan Manager", "analyst-set-approver": "Quinn Approver"}
 
@@ -65,6 +73,10 @@ READ = Ask(path=_path())
 RIGHTS = Ask(path="/v1/me/rights")
 ME = Ask(path="/v1/me")
 HISTORY = Ask(path="/v1/strength-influencers")
+#: RM4b2: the form's reads: the ontology's closed choices (`get_ontology_route`), and the reader's own cases with the datasets each reads
+#: (`list_investigations`), for a dataset trigger's choices.
+ONTOLOGY = Ask(path="/v1/ontology")
+LISTING = Ask(path="/v1/investigations")
 
 
 def page(case: str = CASE, manages: bool = True) -> list[Ask]:
@@ -88,6 +100,27 @@ def save(body: dict[str, Any], case: str = CASE) -> Ask:
     return Ask(path=_path(case), method="PUT", json=body)
 
 
+def propose(influencers: list[dict[str, Any]], words: str = "") -> Ask:
+    return Ask(path="/v1/strength-influencers", method="POST", json={"influencers": influencers, "composition": None, "rarity_measure": None,
+                                                                      "words": words})  # fmt: skip
+
+
+def _as_read(influencer: dict[str, Any]) -> dict[str, Any]:
+    """An influencer as a read sends it back: every field, the defaults included."""
+    return {"trigger": None, "enabled": True, "note": None, **influencer}
+
+
+#: RM4b2: the influencers the page test writes by form, exactly as the page sends them.
+CARD = {"id": "paid-in-cash-or-by-card", "label": "Paid in cash or by card",
+        "trigger": {"kind": "record", "entity_type": "Payment", "property": "method", "values": ["cash", "card"]},
+        "link_types": ["PAID", "KNOWS"], "change": "add", "size": 0.4, "enabled": True}  # fmt: skip
+EXCLUDE = {"id": "calls-in-the-harbour-extract", "label": "Calls in the harbour extract",
+           "trigger": {"kind": "dataset", "datasets": ["harbour-extract"]}, "link_types": ["CALLED"], "change": "exclude", "size": 0,
+           "enabled": True}  # fmt: skip
+CASH = _influencer("inst-cash", "Paid in cash", ["PAID"], "multiply", 1.5)
+ADDER_OFF = {"switched_off": ["shipped-calls"], "composition": "client_parity", "words": "Calls mislead here"}
+
+
 #: The override the page test saves: the installation's cash influencer switched off, the case's own added influencer sent back as read.
 SWITCHED = {"added": [{**CASE_FLOOR, "trigger": None, "enabled": True, "note": None}], "switched_off": ["inst-cash"], "composition": None,
             "words": "Cash payments mislead in this case"}  # fmt: skip
@@ -108,7 +141,17 @@ def goldens() -> list[Golden]:
         Golden("set", "set-checker-2", [*page(), decide(3, "send-back", SENT_BACK_WORDS), *page()]),
         Golden("set", "set-manager", [*page(), decide(3, "approve"), *page()]),
         Golden("set", "set-checker-3", [*page(), decide(2, "approve"), *page()]),
-        Golden("set", "strength-engineer", [*page(manages=False), decide(3, "approve")]),
+        Golden("set", "strength-engineer", [*page(manages=False), HISTORY, decide(3, "approve")]),
+        # RM4b2: an influencer written by form, proposed in a new version, or added to the case by its Author.
+        Golden("propose", "set-proposer", [HISTORY, ONTOLOGY, LISTING, *page(),
+                                           propose([_as_read(CASH), CARD], "Card payments weigh more"), *page()]),
+        Golden("set", "set-proposer-2", [HISTORY, ONTOLOGY, propose([_as_read(CASH), CARD]), *page()]),
+        Golden("propose", "set-proposer-3", [HISTORY, ONTOLOGY, LISTING, *page(), propose([_as_read(CASH), EXCLUDE]), *page()]),
+        Golden("narrow", "set-narrow", [HISTORY, ONTOLOGY]),
+        Golden("adder", "strength-adder", [*page(), ONTOLOGY, LISTING, save({"added": [_as_read(CASE_FLOOR), CARD], **ADDER_OFF}), *page()]),
+        Golden("refused", "strength-adder-old", [*page(REFUSED_CASE), ONTOLOGY,
+                                                 save({"added": [_as_read(OLD), CARD], "switched_off": [], "composition": None, "words": ""},
+                                                      REFUSED_CASE), *page(REFUSED_CASE), ONTOLOGY]),
         Golden("refused", "strength-no-right", [READ]),
         Golden("refused", "strength-outsider", [READ, Ask(path=_path("no-such-case"))]),
     ]  # fmt: skip
@@ -117,10 +160,20 @@ def goldens() -> list[Golden]:
 # ------------------------------------------------------------------------------------------------ the world
 
 
-def _ontology() -> Any:
-    from schemas.domain import EdgeTypeDef, OntologySchema
+def _ontology(world: str = "") -> Any:
+    """A small synthetic ontology: three kinds of record (a Payment's method an enumeration) and three link types. In the world "narrow"
+    it lacks Vehicle, as a deployment whose ontology does not declare it (RM4b2's access case for the ontology read)."""
+    from schemas.domain import EdgeTypeDef, EntityTypeDef, OntologySchema, PropertyDef
 
-    return OntologySchema(version=1, entity_types=[], edge_types=[
+    def kind(name: str, pole: str, *properties: PropertyDef) -> EntityTypeDef:
+        return EntityTypeDef(name=name, pole_class=pole, channel="cat-1", shape="circle", properties=list(properties))
+
+    kinds = [
+        kind("Person", "person", PropertyDef(name="name", type="string")),
+        kind("Payment", "event", PropertyDef(name="method", type="enum", values=["cash", "card", "transfer"]), PropertyDef(name="amount", type="float")),
+        kind("Vehicle", "object", PropertyDef(name="colour", type="string")),
+    ]
+    return OntologySchema(version=1, entity_types=[k for k in kinds if not (world == "narrow" and k.name == "Vehicle")], edge_types=[
         EdgeTypeDef(name=n, **{"from": ["Person"], "to": ["Person"]}, basis="direct") for n in ("PAID", "KNOWS", "CALLED")
     ])  # fmt: skip
 
@@ -133,13 +186,22 @@ def _defaults() -> Any:
     return StrengthDefaults(influencers=(shipped,), rarity_exclude_types=())
 
 
+def _ontology_of(world: str) -> Any:
+    """The world's ontology as a dependency with no parameter (a parameter would be read as the request's query)."""
+
+    def provide() -> Any:
+        return _ontology(world)
+
+    return provide
+
+
 @dataclass
 class _Held:
     installation: Any = None
     cases: dict[str, list[Any]] = field(default_factory=dict)
 
 
-def _store(with_installation: bool) -> Any:
+def _store(with_installation: bool, world: str = "") -> Any:
     from schemas.strength import CaseInfluencersInput, StrengthInfluencer
     from services.api.strength_influencers import CaseOverride, InfluencerStore, InstallationSet
 
@@ -163,9 +225,12 @@ def _store(with_installation: bool) -> Any:
                     InfluencerSetVersion(version=3, influencers=[more], status="pending", proposed_by=MANAGER, proposed_at=at,
                                          words="Cash payments weigh more still"),
                 ]  # fmt: skip
+                if world == "propose":
+                    # RM4b2: no version waiting, so a new one may be proposed.
+                    self.versions = self.versions[:2]
             made = datetime(2026, 11, 20, 9, 0, tzinfo=UTC)
-            self.held.cases[CASE] = [CaseOverride(version=1, override=CaseInfluencersInput(added=[StrengthInfluencer(**CASE_FLOOR)]),
-                                                  set_by=AUTHOR, set_at=made)]  # fmt: skip
+            own = CaseInfluencersInput(added=[StrengthInfluencer(**CASE_FLOOR)], **(ADDER_OFF if world == "adder" else {}))
+            self.held.cases[CASE] = [CaseOverride(version=1, override=own, set_by=AUTHOR, set_at=made)]
             self.held.cases[REFUSED_CASE] = [CaseOverride(version=1, override=CaseInfluencersInput(added=[StrengthInfluencer(**OLD)]),
                                                           set_by=AUTHOR, set_at=made)]  # fmt: skip
 
@@ -190,6 +255,22 @@ def _store(with_installation: bool) -> Any:
                 history.default_composition = file_defaults.composition
                 history.default_rarity_measure = file_defaults.rarity_measure
             return history
+
+        async def propose(self, influencers: Any, words: str, principal: Any, *, composition: Any = None, rarity_measure: Any = None) -> Any:
+            """The real store's `propose`, refusal included: one version waiting at a time."""
+            from schemas.strength import InfluencerSetVersion
+            from services.api.strength_influencers import InfluencerChangeRefused
+
+            waiting = next((v.version for v in self.versions if v.status == "pending"), None)
+            if waiting is not None:
+                raise InfluencerChangeRefused(
+                    f"version {waiting} is already waiting for a second person's approval; approve it or send it back first"
+                )
+            made = InfluencerSetVersion(version=max((v.version for v in self.versions), default=0) + 1, influencers=list(influencers),
+                                        composition=composition, rarity_measure=rarity_measure, status="pending", proposed_by=principal.id,
+                                        proposed_at=datetime(2026, 11, 23, 9, 0, tzinfo=UTC), words=words)  # fmt: skip
+            self.versions = [*self.versions, made]
+            return made
 
         async def approve(self, version: int, principal: Any) -> Any:
             from services.api.strength_influencers import InfluencerChangeRefused, OwnInfluencerChangeRefused
@@ -228,6 +309,17 @@ def _store(with_installation: bool) -> Any:
     return MemoryInfluencers()
 
 
+class Datasets(queue.CaseDatasets):
+    """The dataset store, each case reading its own: the older case a ledger extract, which a reader of the first case does not read."""
+
+    async def of_case(self, investigation_id: str, principal: Any) -> list[Any]:
+        from types import SimpleNamespace
+
+        if investigation_id == REFUSED_CASE:
+            return [SimpleNamespace(id="ledger-extract", name="Ledger extract (synthetic)")]
+        return await super().of_case(investigation_id, principal)
+
+
 class Names(queue.Names):
     async def display_names(self, ids: Any) -> dict[str, str]:
         ids = list(ids)
@@ -239,7 +331,7 @@ class Names(queue.Names):
 
 def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     from schemas.domain import Principal
-    from services.api.app import get_ontology, get_principal_names, get_strength_defaults, get_strength_influencers
+    from services.api.app import get_datasets, get_ontology, get_principal_names, get_strength_defaults, get_strength_influencers
 
     monkeypatch.setitem(queue.CASES, "strength", (CASE, "Strength"))
     monkeypatch.setitem(queue.CASES, "strength-old", (REFUSED_CASE, "Strength, an older override"))
@@ -247,7 +339,7 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         monkeypatch.setitem(queue.READERS, name, queue.Reader(Principal(id=id_, clearance="OFFICIAL", org_unit="unit-1", roles=roles), levels))
     out: dict[str, Any] = {}
     for golden in chosen:
-        extra = {get_strength_influencers: queue._the(_store(golden.world != "fresh")), get_strength_defaults: queue._the(_defaults()),
-                 get_ontology: _ontology, get_principal_names: Names}  # fmt: skip
+        extra = {get_strength_influencers: queue._the(_store(golden.world != "fresh", golden.world)), get_strength_defaults: queue._the(_defaults()),
+                 get_ontology: _ontology_of(golden.world), get_principal_names: Names, get_datasets: Datasets}  # fmt: skip
         out.update(queue.answer([golden], monkeypatch, ROUTE_ID, extra=extra))
     return out
