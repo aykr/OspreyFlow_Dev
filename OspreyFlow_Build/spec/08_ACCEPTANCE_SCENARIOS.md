@@ -901,6 +901,35 @@ reasoning, are recorded as out of scope for v1, not deleted from here.
 
 **What each is read from.** A row's words are in the file it names.
 
+## Scenario AU — Admin › Audit (slice AD3v, GOV.UK tree)
+
+**Status: written first, and there is no React-first proof** (29 November 2026, slice AD3v; the owner's rulings D295 and D297). The React section (`apps/workspace/src/admin/sections/Audit.tsx`) is read with the Conduit's three routes and the decision log, and `apps/pages/test/govuk/admin-audit.test.ts` (vitest, the real service for the GOV.UK tree over a fixture Conduit that refuses what the real routes refuse) is the proof. **Every row runs on the GOV.UK tree.**
+
+**What the page is.** The Audit section of the Admin page, `/admin?section=audit` (ADR-145 decision 10: "filtered by person, case, dataset and kind"): one of three records (the stream of cases, people, datasets and loads; a case's rule audit; the engines' history), **read under the reader's own principal**, filtered by a plain `GET` form whose query is the one React builds (`auditQueryOf`, From from midnight UTC, To the whole day), **paged fifty at a time with the total, newest first, by Newer and Older links: nothing is cut**. Each entry is drawn as React draws it (`entryWords`, the shared package's): when, who by name, what in words, the kind in words, the case by name, and its words, or that they are withheld. Who acted is shown: the audit is the record of who did what.
+
+**Who may see it.** Only holders of the right to read the audit; the rule audit also needs the right to read rule audits and an administrator's role, and the engines' history the right to manage models. The Conduit decides on its one read, as the person, and every refusal is **a 404 with the very same page as a path nothing serves**, never the Conduit's own words. Every read is itself audited by the Conduit.
+
+**Works with scripts off.** The filters are a `GET` form with a submit button, and paging is links: no script but the data block, no handler, no inline style.
+
+`tests/glass_trees/test_govuk_admin_audit_scenario.py` holds this table, the page test, the `admin` row's ids and the section's module in step. The keyboard cases are `apps/pages/test/govuk/keyboard/admin-audit.spec.ts` and `scripts-off/admin-audit.spec.ts`.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| AU1 | The stream is paged fifty at a time, newest first, with "Entries X–Y of N"; Newer and Older carry the filters; nothing is cut. | `apps/workspace/src/admin/sections/Audit.tsx` "newest first" | `admin-audit.test.ts` | GOV.UK |
+| AU2 | A person without the right to read the audit: the stream refused, the 404 page, nothing drawn and nothing more asked. | `services/api/app.py` "Right.READ_AUDIT" | `admin-audit.test.ts` | GOV.UK |
+| AU3 | The rule audit for a reader without the administrator's role, or for a case they may not read, is the 404 page, never the Conduit's words; with no case, React's sentence and nothing asked. | `apps/workspace/src/admin/sections/Audit.tsx` "the rule audit is read for one case at a time" | `admin-audit.test.ts` | GOV.UK |
+| AU4 | The engines' history without the right to manage models is the 404 page; with it, its note. | `services/api/app.py` "Engines are the deployment's, so their history is not a unit's." | `admin-audit.test.ts` | GOV.UK |
+| AU5 | The filters are sent as React's query builds them: From from midnight UTC, To the whole day, the person by name, a record's own filters only; the form draws what was asked and offers the people the page sent. | `packages/glass-shared/src/admin/auditWords.ts` "`until` takes the whole day" | `admin-audit.test.ts` | GOV.UK |
+| AU6 | An unknown kind is the Conduit's 422 said on the kind field, never the 502 page. | `services/api/app.py` "is not a kind of this record" | `admin-audit.test.ts` | GOV.UK |
+| AU7 | An entry whose words are withheld says so, and no count is drawn. | `packages/glass-shared/src/admin/auditWords.ts` "Withheld: your own read of this record would not show them" | `admin-audit.test.ts` | GOV.UK |
+| AU8 | The record's note is said above the table. | `packages/schemas/admin.py` "What this record leaves out and why, said rather than left silent (rule 2)." | `admin-audit.test.ts` | GOV.UK |
+| AU9 | Each entry is drawn as React draws it, and a withheld entry's detail is never drawn. | `packages/glass-shared/src/admin/auditWords.ts` "An entry's words as sent, or why there are none." | `admin-audit.test.ts` | GOV.UK |
+| AU10 | An offset that is no whole number, a record not of the three, a filter given twice or one the page does not take is the 404 page with nothing asked; a date that is not one is said on the form. | `services/api/app.py` "Query(ge=0)" | `admin-audit.test.ts` | GOV.UK |
+| AU11 | One page is one read of the record, then the rights. | `services/api/app.py` "_served_audit" | `admin-audit.test.ts` | GOV.UK |
+| AU12 | By keyboard and with scripts off, the form and both links work: a `GET` form with a submit button, no script, no handler, no inline style. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-audit.test.ts`, `keyboard/admin-audit.spec.ts`, `scripts-off/admin-audit.spec.ts` | GOV.UK |
+
+**What each is read from.** A row's words are in the file it names.
+
 ## Scenario C — Operation Ledger, preventive AML (ADR-109) — PROPOSED, recording what is proven
 
 **Status: proposed, not owner-ruled.** Scenarios A and B are the owner's definition of done. ADR-109
