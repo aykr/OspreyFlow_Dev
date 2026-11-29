@@ -1,0 +1,214 @@
+{#- A case's assessment (slice AE1; scenario AS), drawn on the server and complete without a script. Three tables, each with a caption,
+    column headers (th, scope col) and a row header, in the order the Conduit sent their rows: the judgements, the intelligence gaps and
+    the assumptions. Nothing here counts or chooses: the evidence's figure and the linked entities' are the lengths of what was sent,
+    worked out by `server/views/assessmentWords.ts`. For a holder of `record_assessment` or `export` the view the evidence and the export
+    come from follows, chosen by a plain GET form and its button (never on a change of the select); then, for a holder of
+    `record_assessment`, the three forms, and for a holder of `export` the export's form (slice AE2), its blocked items and, for a holder
+    of `export_override`, the override's form. Each form is a POST with this session's anti-forgery token, its fields in fieldsets with
+    their legends, as GOV.UK radios, checkboxes, text areas and inputs. The error
+    summary and the notification banner are marked up as the GOV.UK Design System marks them up. The words are `assessmentWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% macro errorText(words, said, id) %}{% if said %}<p id="{{ id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ said }}</p>
+{% endif %}{% endmacro %}
+{% macro textarea(words, id, name, label, value, said, hint) %}
+<div class="govuk-form-group{% if said %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="{{ id }}">{{ label }}</label>
+{% if hint %}<p id="{{ id }}-hint" class="govuk-hint">{{ hint }}</p>
+{% endif %}{{ errorText(words, said, id) }}<textarea class="govuk-textarea{% if said %} govuk-textarea--error{% endif %}" id="{{ id }}" name="{{ name }}" rows="3"{% if hint or said %} aria-describedby="{% if hint %}{{ id }}-hint{% endif %}{% if said %}{% if hint %} {% endif %}{{ id }}-error{% endif %}"{% endif %}>{{ value }}</textarea>
+</div>
+{% endmacro %}
+{% macro choices(words, id, name, kind, legend, options, said, empty, hint) %}
+<div class="govuk-form-group{% if said %} govuk-form-group--error{% endif %}">
+<fieldset class="govuk-fieldset" id="{{ id }}"{% if hint or said %} aria-describedby="{% if hint %}{{ id }}-hint{% endif %}{% if said %}{% if hint %} {% endif %}{{ id }}-error{% endif %}"{% endif %}>
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ legend }}</legend>
+{% if hint %}<p id="{{ id }}-hint" class="govuk-hint">{{ hint }}</p>
+{% endif %}{{ errorText(words, said, id) }}{% if options.length %}<div class="govuk-{{ kind }}">
+{% for o in options %}<div class="govuk-{{ kind }}__item"><input class="govuk-{{ kind }}__input" id="{{ o.id }}" name="{{ name }}" type="{{ 'radio' if kind == 'radios' else 'checkbox' }}" value="{{ o.value }}"{% if o.checked %} checked{% endif %}> <label class="govuk-label govuk-{{ kind }}__label" for="{{ o.id }}">{{ o.label }}</label></div>
+{% endfor %}</div>
+{% else %}<p>{{ empty }}</p>
+{% endif %}</fieldset>
+</div>
+{% endmacro %}
+{% block content %}
+{% if said %}
+<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="assessment-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="assessment-banner-title">{{ words.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ said }}</p></div>
+</div>
+{% endif %}
+{% if problems and problems.length %}
+<div class="govuk-error-summary">
+<div role="alert">
+<h2 class="govuk-error-summary__title">{{ words.errorTitle }}</h2>
+<div class="govuk-error-summary__body">
+<ul class="govuk-list govuk-error-summary__list">{% for p in problems %}<li><a href="{{ p.href }}">{{ p.text }}</a></li>{% endfor %}</ul>
+</div>
+</div>
+</div>
+{% endif %}
+<h1>{% if view.kind == "write-failed" %}{{ view.heading }}{% elif view.kind == "editor-only" %}{{ words.editorOnlyTitle }}{% else %}{{ words.title }}{% endif %}</h1>
+{% if view.kind == "page" %}
+{% set lists = view.lists %}
+<p>{{ words.lede }}</p>
+<h2 id="judgements">{{ words.judgements }}</h2>
+{% if lists.judgements.length %}
+<table class="table">
+<caption class="caption">{{ words.judgementsCaption }}</caption>
+<thead>
+<tr>{% for column in words.judgementColumns %}<th scope="col">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody>
+{% for j in lists.judgements %}<tr><th scope="row">{{ j.statement }}</th><td>{{ j.band }}</td><td><p>{{ j.evidence }}</p>{% if j.replaced %}<p>{{ words.replaced }}</p>{% endif %}</td><td>{{ j.review }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p>{{ words.noJudgements }}</p>
+{% endif %}
+<h2 id="gaps">{{ words.gaps }}</h2>
+{% if lists.gaps.length %}
+<table class="table">
+<caption class="caption">{{ words.gapsCaption }}</caption>
+<thead>
+<tr>{% for column in words.gapColumns %}<th scope="col">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody>
+{% for g in lists.gaps %}<tr><th scope="row">{{ g.question }}</th><td>{{ g.status }}</td><td>{{ g.linked }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p>{{ words.noGaps }}</p>
+{% endif %}
+<h2 id="assumptions">{{ words.assumptions }}</h2>
+{% if lists.assumptions.length %}
+<table class="table">
+<caption class="caption">{{ words.assumptionsCaption }}</caption>
+<thead>
+<tr>{% for column in words.assumptionColumns %}<th scope="col">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody>
+{% for a in lists.assumptions %}<tr><th scope="row">{{ a.statement }}</th><td>{{ a.ifFalse }}</td><td>{% if a.linked.length %}<ul>{% for said in a.linked %}<li>{{ said }}</li>{% endfor %}</ul>{% else %}{{ words.noLinkedJudgements }}{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p>{{ words.noAssumptions }}</p>
+{% endif %}
+{% set forms = view.forms %}
+{% if forms.kind == "rights-unread" %}
+<p>{{ words.rightsUnread }}</p>
+{% elif forms.kind == "unread" %}
+<h2 id="record">{{ words.record }}</h2>
+<p role="alert">{{ words.formsUnread }}</p>
+{% elif forms.kind == "offered" %}
+<h2 id="view-choice">{{ words.chooseHeading }}</h2>
+<p>{{ words.chooseLede }}</p>
+{% if forms.chooser.choices.length %}
+<form method="get" action="/cases/assessment">
+<input type="hidden" name="case" value="{{ forms.chooser.caseId }}">
+<div class="govuk-form-group">
+<label class="govuk-label" for="evidence-view">{{ words.chooseLabel }}</label>
+<select class="govuk-select" id="evidence-view" name="view">{% for c in forms.chooser.choices %}<option value="{{ c.id }}"{% if c.selected %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+</div>
+<button type="submit" class="btn">{{ words.chooseButton }}</button>
+</form>
+{% else %}
+<p>{{ words.noViews }}</p>
+{% endif %}
+{% if forms.evidence.kind == "listed" %}
+<p>{{ words.chosen(forms.evidence.name) }}</p>
+{% if not forms.evidence.nodes.length %}<p>{{ words.emptyView }}</p>{% endif %}
+{% elif forms.evidence.kind == "too-large" %}
+<div role="alert">
+<p>{{ forms.evidence.says }}</p>
+<p>{{ words.tooLargeOptions }}</p>
+<ul>{% for option in forms.evidence.options %}<li>{{ option }}</li>{% endfor %}</ul>
+</div>
+{% else %}
+<p>{{ words.notChosen }}</p>
+{% endif %}
+{% if forms.record %}
+{% set record = forms.record %}
+<h2 id="record">{{ words.record }}</h2>
+<p>{{ words.recordLede }}</p>
+<h3 id="record-judgement">{{ words.judgementHeading }}</h3>
+<form method="post" action="{{ forms.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="judgement">
+{{ textarea(words, "judgement-statement", "statement", words.statement, record.judgement.statement, forms.beside["judgement-statement"]) }}
+{{ choices(words, "judgement-band", "band", "radios", words.probability, record.judgement.bands, forms.beside["judgement-band"], "") }}
+{{ choices(words, "judgement-supporting", "supporting", "checkboxes", words.supporting, record.judgement.supporting, forms.beside["judgement-supporting"], words.noEvidence, words.supportingHint) }}
+{{ choices(words, "judgement-contradicting", "contradicting", "checkboxes", words.contradicting, record.judgement.contradicting, forms.beside["judgement-contradicting"], words.noEvidence) }}
+<button type="submit" class="btn btn--primary">{{ words.saveJudgement }}</button>
+</form>
+<h3 id="record-gap">{{ words.gapHeading }}</h3>
+<form method="post" action="{{ forms.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="gap">
+{{ textarea(words, "gap-question", "question", words.question, record.gap.question, forms.beside["gap-question"]) }}
+{{ choices(words, "gap-entities", "entities", "checkboxes", words.linkedEntities, record.gap.entities, forms.beside["gap-entities"], words.noEvidence) }}
+<button type="submit" class="btn btn--primary">{{ words.saveGap }}</button>
+</form>
+<h3 id="record-assumption">{{ words.assumptionHeading }}</h3>
+<form method="post" action="{{ forms.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="assumption">
+{{ textarea(words, "assumption-statement", "statement", words.statement, record.assumption.statement, forms.beside["assumption-statement"]) }}
+{{ textarea(words, "assumption-if-false", "if_false", words.ifFalse, record.assumption.ifFalse, forms.beside["assumption-if-false"], words.ifFalseHint) }}
+{{ choices(words, "assumption-judgements", "judgements", "checkboxes", words.linkedJudgements, record.assumption.judgements, forms.beside["assumption-judgements"], words.noJudgementsToLink) }}
+<button type="submit" class="btn btn--primary">{{ words.saveAssumption }}</button>
+</form>
+{% endif %}
+{% if forms.exporting %}
+{% set exporting = forms.exporting %}
+<h2 id="export">{{ words.exportHeading }}</h2>
+{% if exporting.blocked %}
+<div role="alert">
+<p>{{ exporting.blocked.intro }}</p>
+<ul>{% for item in exporting.blocked.items %}<li>{{ item }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if exporting.override == "not-yours" %}
+<p>{{ words.overrideNotYours }}</p>
+{% elif exporting.override %}
+<p>{{ words.overrideLede }}</p>
+<form method="post" action="{{ forms.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="export">
+<input type="hidden" name="kind" value="{{ exporting.override.kind }}">
+{{ textarea(words, "export-justification", "justification", words.justification, exporting.override.justification, forms.beside["export-justification"]) }}
+<div class="govuk-form-group{% if forms.beside['export-reference'] %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="export-reference">{{ words.originatorReference }}</label>
+{{ errorText(words, forms.beside["export-reference"], "export-reference") }}<input class="input govuk-input{% if forms.beside['export-reference'] %} govuk-input--error{% endif %}" id="export-reference" name="originator_reference" type="text" value="{{ exporting.override.reference }}"{% if forms.beside['export-reference'] %} aria-describedby="export-reference-error"{% endif %}>
+</div>
+<button type="submit" class="btn btn--primary">{{ words.overrideButton }}</button>
+</form>
+{% endif %}
+{% if exporting.note %}
+<p>{{ exporting.note }}</p>
+{% else %}
+<p>{{ exporting.lede }}</p>
+<form method="post" action="{{ forms.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="export">
+{{ choices(words, "export-kind", "kind", "radios", words.whatToExport, exporting.kinds, forms.beside["export-kind"], "") }}
+<button type="submit" class="btn btn--primary">{{ words.exportButton }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% endif %}
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% elif view.kind == "write-failed" %}
+<p role="alert">{{ view.says }}</p>
+<p><a href="{{ pageHref }}">{{ words.toPage }}</a></p>
+{% elif view.kind == "editor-only" %}
+<p role="alert">{{ words.editorOnly }}</p>
+<p><a href="{{ pageHref }}">{{ words.toPage }}</a></p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

@@ -54,7 +54,7 @@ export const LIST_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a
 /** The stops after the contents of a case's page with no saved view: the drawing boards link with the case's facts (slice GG4a), the
  * saved views' link to the boards and the save form (slice GR1d), the way back to the cases, the way back to Home. Each field is named
  * by its id, as two of them share a label ("Day"). */
-const CONTENTS_STOPS = ["a: About this case", "a: Brief", "a: History", "a: Saved views", "a: Drawing boards in this case"];
+const CONTENTS_STOPS = ["a: About this case", "a: Brief", "a: History", "a: Saved views", "a: Drawing boards in this case", "a: The case's assessment"];
 const FORM_STOPS = ["input#view-name: Name", "input#from-day: Day", "input#from-month: Month", "input#from-year: Year", "input#to-day: Day", "input#to-month: Month", "input#to-year: Year", "button: Save the view"];
 const END_STOPS = ["a: See this case's drawing boards", ...FORM_STOPS, "a: Back to your cases", "a: Back to Home"];
 export const CASE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", ...CONTENTS_STOPS, ...END_STOPS];

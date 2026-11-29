@@ -104,3 +104,45 @@ export interface EmailCandidate {
 }
 export function candidateLabel(candidate: EmailCandidate): string;
 export function candidateSource(candidate: EmailCandidate): string;
+
+/*
+ * For the assessment page's export (`server/views/assessmentExport.ts`; slice AE2): the React panel's own builders of the subgraph's and
+ * the report's files and its file name, moved unchanged to `packages/glass-shared/src/export/`, and the route's mark and manifest as the
+ * package types them. `test/govuk/assessment-export.test.ts` holds each declaration to the package's own type.
+ */
+export interface ExportMark {
+  osprey_mark: "OspreyFlow";
+  investigation_id: string;
+  exported_at: string;
+  resolution_threshold: number;
+  handling_level: string;
+}
+export interface ExportManifest {
+  policy: "disclose" | "omit";
+  withheld: boolean | null;
+}
+export interface ElementSnapshot {
+  id: string;
+  data?: Record<string, unknown>;
+}
+export interface SubgraphArtefact {
+  mark: ExportMark;
+  manifest: ExportManifest;
+  nodes: Array<{ id: string; [key: string]: unknown }>;
+  edges: Array<{ id: string; [key: string]: unknown }>;
+}
+export function buildSubgraphArtefact(nodes: readonly ElementSnapshot[], edges: readonly ElementSnapshot[], mark: ExportMark, manifest: ExportManifest): SubgraphArtefact;
+export function serialiseSubgraphArtefact(artefact: SubgraphArtefact): string;
+export type ArtefactKind = "chart" | "subgraph" | "report";
+export function artefactFilename(kind: ArtefactKind, mark: Pick<ExportMark, "exported_at" | "investigation_id">): string;
+export interface ReportArtefactInput {
+  judgements: never[];
+  gaps: never[];
+  assumptions: never[];
+  yardstick: { name: string; bands: { label: string; lower: number; upper: number }[] };
+  mark: ExportMark;
+  manifest: ExportManifest;
+  caseName?: string;
+  citationLabel?: (id: string) => string;
+}
+export function buildReportArtefact(input: ReportArtefactInput): string;
