@@ -3,6 +3,55 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 13:30 UTC: the rebased ADR-140 diff approved; IS4a brought forward (the owner, in chat)
+
+- **"approved: ADR140_AMENDMENT_23_after_152 c3f9896b".** The adviser checked the hash, that its spec/06 lines are identical to the approved `aaf49fb5`, the one reservation row, and that it applies after `AD4_0_ADR152_AMENDMENT` on a scratch copy of main.
+- **The order:** ADR-152's diff (`5f54f751`) is applied first, then ADR-140's (`c3f9896b`). The two approvals are recorded with `approve-diff` when the SE9j, AD1c and CO3l rerun lands; then "ready for apply-approved".
+- **IS4a is brought forward:** the next train is WS4b, CO3c and IS4a. PL8b, GG4e1 and STU1 take main in under rule 5, in the free seats, while that proof runs. The owner is told the moment IS4a is on main and pushed, so that the editor's stream can start on the server.
+
+## 29 November 2026, about 13:00 UTC: the owner's decisions from the three drafts (studio-editor, graph-rest, themes-assess)
+
+The drafts are on `drafts/studio-editor`, `drafts/graph-rest` and `drafts/themes-assess`, in `slices/drafts_2026-11-29/`, each with an `INDEX.md`: 50 briefs. **Every part of 0.7.0 now has a brief.**
+
+1. **The pipeline editor is built in one go** (IS4b to PV2, with IS4f).
+   - **In 0.7.0:** Make live, versions and reference lists.
+   - **The dataset map is drawn with lines in 0.7.0.** This reverses the 20 November ruling that its lines were an enhancement.
+   - **"Use it only" (X4) and versions and lists (X6) are in.** This reverses S-O3 (a) for X4 and X6.
+   - **The whole-dataset load (X3, IS6b) is in 0.7.0,** reversing S-O3 (a) for X3. Its briefs are being written on `drafts/dataset-load`.
+   - **Types per dataset (X7) stay after 0.7.0.**
+2. **Every question in the three INDEX files' "For the owner" sections is answered (a).** These are said outright:
+   - **O5:** Edit as SQL is the SQL step's editor, never a translator.
+   - **O13:** a reader without `add_ingest_files` sees only the sources their own pipelines name.
+   - **T-5:** no React part for Themes, and AD4d is not cut.
+   - **E-2:** the export's manifest stays the working set's in 0.7.0, and goes in the release notes as a known item for the release right after.
+3. **Two decision-record diffs, approved by the owner by hash; his to apply.** Before he applies either, the conductor runs the tests that read `spec/06_DECISIONS.md` and `ADR_RESERVATIONS.md` on a scratch tree with each applied, then gives him the exact apply-approved steps.
+   - `ADR140_AMENDMENT_23.diff` (on `drafts/studio-editor`), sha256 `aaf49fb5c48f70a4cca7f468eb49e2f6e82779fc21894ab12a719d2577c584c8`. It touches spec/06 only, and leaves the reservation to the conductor, who confirms 23 is free.
+   - `AD4_0_ADR152_AMENDMENT.diff` (on `drafts/themes-assess`), sha256 `5f54f75166aef507a0b3a3ef7d9d122602f17c5706cb20deb90d4ba6aff2f297`. It touches spec/06 and `ADR_RESERVATIONS`. It is ADR-152 Amendment 6, its six [for approval] points accepted as written. The number 6 stands because PL7f's proposed 5 is not withdrawn. **Themes' builds wait for it.**
+4. **The server, all on the default account:**
+   - **Build streams (seven):** frame, rules and Studio pages; and, from 12:53, model, graph3, ask and assess.
+   - **One drafting session:** dload.
+   - **Waiting to be taken in as units:** the spine's continuation (6 parts) and the map (6 parts), both built.
+   - **The editor's stream starts when IS4a is on main,** so IS4a is brought forward if a slot allows.
+5. **CO3m lands before AD4a1 is built:** Amendment 6 has the new appearance file use the same `_Exclusive` lock in `model_admin.py` that the proof is hanging on.
+
+**Findings for the conductor in the drafts, two that matter soon:**
+- The part names DM1 and DM2 collide with Scenario DM's rows.
+- Only one of three call sites of the 21 November bounded-reader ruling is bounded. The other two read 10,000 rows for one.
+
+## 29 November 2026, about 12:35 UTC: accounts, the retired sessions, the server's runner (the owner, in chat)
+
+- **Every build runs on the default account** until the owner says otherwise, although sol has reset. He edited `accounts.yaml` so the verifier and tracks 2 to 5 read default. Nothing starts on sol. The parts whose records still name sol (AD1c, CO3l, SE8d, SE9b) are moved to default when the current train lands.
+- **The line-fix and demo-server sessions are retired.** Their hand-over notes and the adviser's addendum are in `Claude outputs/handovers_2026-11-29/`. Paying the owed live tests is the conductor's now; it is a row in RL2's close.
+- **The server's runner:** main's `build_server/runner.py` is fix 70's; the server runs gate-03's (`81d38625`). **The runner is not reinstalled from main.**
+
+## 29 November 2026, about 11:40 UTC: WS4b merges when round 4 is verified (the owner's word in advance)
+
+- **The speed question's hold is lifted on one condition:** WS4b's verifier passes all three rows of `slices/WS4b_ROUND4_TABLE.md`. WS4b then goes into the next free train slot. The hold was the conductor's own, not a line state, so no `resume.tsv` line is needed.
+- **Two cases come back to the owner first:**
+  1. row 3 finds the link between communities really is not drawn on Sigma 4, and the round cannot fix it;
+  2. the `community-links` check was changed so that it proves less than it does on main.
+- **When WS4b has merged,** the conductor says "WS4b merged, ready for its two diffs" with the merge commit. The adviser rechecks `WS4B_ADR152_DECISION9.diff` and `WS4B_WEBGL2.diff` against main, and the owner applies them.
+
 ## 29 November 2026, about 11:30 UTC: the two approved diffs are on main (the owner's hand)
 
 - **`a5b853f6`:** `CI_RELEASE.diff` (`01dabdba…`). `ci` no longer runs `slice-line-check` or `lanes-check`; `ci-release` runs `ci` and both, once, on the release commit (RL2 item 3b).
