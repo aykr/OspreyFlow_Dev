@@ -987,6 +987,44 @@ no dataset id is in the page's text (a dataset's and a gazetteer's id travel onl
 | MP47 | No place id and no dataset id is in the page's text; the dataset's and gazetteer's ids are in a form's hidden fields alone. | `apps/pages/server/views/mapPlacesWords.ts` "no place id" | `map-places.test.ts` | GOV.UK |
 | MP48 | `find-a-place-by-keyboard`, `add-a-gazetteer-by-keyboard` and `remove-a-gazetteer-by-keyboard` (`MAP_VIEW_ACTIONS`) each have a case on the page, checked by `assertAllCovered`. | `packages/glass-shared/src/keyboard/actionRegistry.ts` "find-a-place-by-keyboard" | `keyboard/case-map.spec.ts` | GOV.UK |
 
+**Site plans on the GOV.UK pages (slice GG5e1, 29 November 2026, an away session; the owner's answers of 27 November to Q1 to Q3,
+each (a), and his standing (a) to the rest).** **What the page is.** `/cases/sites?case=<case id>` lists a case's site plans, and
+`/cases/sites?case=<case id>&site=<site id>` is one plan: A1's steps on the GOV.UK tree. A plan is uploaded (a PNG or JPEG picture
+and a name), calibrated by four control points placed corner by corner (top left, top right, bottom right, bottom left: each a pixel
+of the picture and a position on the map), given a grid (rows and columns, 1 to 50 each), and viewed over the map. **The upload is
+the page's own route** (Q1 (a)): the anti-forgery token is the form's first part, the right (`edit_graph`, from `GET /v1/me/rights`)
+is checked before any byte of the file is read, the file is held under the page service's own upload cap, and the server half sends
+one multipart post to `POST /v1/investigations/{case}/sites`; the forwarder's refusal of that path stays. **The list of a case's
+sites needs a route the Conduit does not have**: `GET /v1/investigations/{id}/sites` is an amendment for the owner's approval
+(`process/lanes/v062/away/GG5E1_SITES_ROUTE.diff`, Q2 (a)), not applied; until it is, the page says the list is not available, and
+a plan's page is reached from the address the upload gave it. **Works with scripts off:** the picture is shown as uploaded, with its
+grid drawn over it as lines and a table of its four points; with scripts on, the map module draws the picture at its four points
+over the basemap, with the grid's lines. **Who may see it.** The Conduit authorises every call: a site behind the case's level and
+`investigate`, its changes behind `edit_graph` and the case's Editor level; a site of another unit or another case is the same 404
+page as none. The forms are offered only to a reader whose rights hold `edit_graph`. A site plan carries no marking (Q3 (a); a Conduit
+security part, SE9j, gives it one). The page checks the four points form a simple quadrilateral before sending them (the Conduit
+checks no shape) and keeps the grid to 1 to 50 (the route has no bound). No site id is in the page's text.
+
+| # | Behaviour | Read from (path and words) | Test | Tree |
+| --- | --- | --- | --- | --- |
+| MP49 | Uploading a synthetic 800 by 600 PNG with a name is one multipart post to `.../sites` with `label` and `image`, then a `303` to the plan's page. | `apps/pages/server/sitePlans.ts` "one multipart post" | `site-plans.test.ts` | GOV.UK |
+| MP50 | A reader without `edit_graph` who posts a file is refused before any byte of it is read, and nothing is sent. | `apps/pages/server/sitePlans.ts` "before any byte of the file" | `site-plans.test.ts` | GOV.UK |
+| MP51 | A GIF, an SVG, or a file over the cap: "Only a PNG or JPEG picture can be a site plan.", and the cap said in words. | `apps/pages/server/views/sitePlansWords.ts` "Only a PNG or JPEG picture can be a site plan." | `site-plans.test.ts` | GOV.UK |
+| MP52 | With no anti-forgery token as the form's first part, nothing is read and nothing is sent (I17). | `apps/pages/server/upload.ts` "FIRST part" | `site-plans.test.ts` | GOV.UK |
+| MP53 | The four points, placed by the picture button and a latitude, longitude field, are one `PATCH` with four `ControlPointRecord`s in top-left, top-right, bottom-right, bottom-left order. | `apps/pages/server/views/sitePlansWords.ts` "CORNERS" | `site-plans.test.ts` | GOV.UK |
+| MP54 | Typed pixel fields win over the picture button's 0, 0 (a keyboard press on an image button sends 0, 0). | `apps/pages/server/views/sitePlansWords.ts` "pixelOf" | `site-plans.test.ts` | GOV.UK |
+| MP55 | Four points that cross are refused in words, and no `PATCH` is sent. | `apps/pages/server/views/sitePlansWords.ts` "These four points cross over each other" | `site-plans.test.ts` | GOV.UK |
+| MP56 | A 10 by 10 grid is one `POST .../grid` with `{"rows": 10, "cols": 10}` and the page's sentence; the grid is not offered before the points are set. | `apps/pages/server/views/sitePlansWords.ts` "The grid is drawn: its cells are places in this case." | `site-plans.test.ts` | GOV.UK |
+| MP57 | A grid of 0 or 51 is refused in words, and nothing is sent. | `apps/pages/server/views/sitePlansWords.ts` "from 1 to 50" | `site-plans.test.ts` | GOV.UK |
+| MP58 | Scripts on: the picture is drawn at its four points over the basemap, with the grid's lines; the map reaches `ready`. | `apps/pages/modules/map/site-plan.page.ts` "the picture at its four points" | `site-plans.spec.ts` | GOV.UK |
+| MP59 | Under the page service's policy with an `image` source: no violation, and the picture is read from the page's own origin. | `apps/pages/modules/map/site-plan.page.ts` "never a `blob:`" | `site-plans.spec.ts` | GOV.UK |
+| MP60 | Scripts off: the picture, the grid as lines drawn over it, and the table of the four points. | `apps/pages/tree-govuk/site-plans.njk` "site-plan-grid" | `site-plans.test.ts` | GOV.UK |
+| MP61 | A site of another unit, a site of another case, and none are the same 404 page; two readers each get their own reads. | `apps/pages/server/sitePlans.ts` "the page of a path nothing serves" | `site-plans.test.ts` | GOV.UK |
+| MP62 | A Viewer sees the plan and no form; a reader holding `edit_graph` gets the forms. | `apps/pages/server/sitePlans.ts` "edit_graph" | `site-plans.test.ts` | GOV.UK |
+| MP63 | No site id is in the page's text (only in a form's hidden field or a link's address). | `apps/pages/server/views/sitePlansWords.ts` "no site id" | `site-plans.test.ts` | GOV.UK |
+| MP64 | The upload, each point and the grid are reached and worked by keyboard, one case per action, checked by `assertAllCovered`. | `apps/pages/server/views/sitePlansWords.ts` "SITE_PLAN_ACTIONS" | `keyboard/sites.spec.ts` | GOV.UK |
+| MP65 | The case's list of sites: with the amendment's route, the reader's own unit's sites of the case; without it, the page says the list is not available. | `apps/pages/server/views/sitePlansWords.ts` "This service does not list a case's site plans yet." | `site-plans.test.ts` | GOV.UK |
+
 ## Scenario CS — The reader's cases and one case's page with its brief, its history and its saved views (slices GR1a, GR1e and GR1d), and New case as a form (slice GR1b), GOV.UK tree
 
 **Status: written first, and there is no React-first proof** (25 November 2026, slice GR1a; the owner's rulings of 25 November 2026 on GR1a's draft: every proposal (a), and GR1a started before GG2b by his exception). ADR-152 decision 12 runs a scenario against today's React screen "where one exists": the React case list (`apps/workspace/src/investigation/CaseList.tsx`) is a menu of buttons with each case's views beneath it, and the React brief (`apps/workspace/src/investigation/CaseBrief.tsx`) is an editor, and the `cases-and-views` row's scenarios (A7, B14, B21) are journeys none of which is about the case list or the case page. So each row is read from those screens, from the Conduit's own routes and from the ADR's text, and `apps/pages/test/govuk/cases.test.ts` (vitest, the real service started for the GOV.UK tree, the real page list, a fixture Conduit that refuses what the real routes refuse) is the proof. **Every row runs on the GOV.UK tree**; the Default tree has no cases page yet and answers `/cases` as a path nothing serves (CS14). **Rows CS27 to CS44 are slice GR1b's, New case** (written first, 27 November 2026; the owner's rulings of 26 November 2026 on GR1b's draft: every proposal (a)): their page test is `apps/pages/test/govuk/cases-new.test.ts`, and CS8, CS12 and CS14 are as GR1b's rulings change them (the list reads the reader's rights, and the page answers a POST). **Rows CS45 to CS61 are slice GR1d's, the saved views** (written first, 26 November 2026, as that slice's CS16 to CS32, and numbered after GR1b's when main was taken in, 28 November 2026): their page test is `apps/pages/test/govuk/case-views.test.ts`, and CS8, CS12, CS14 and CS25 are as the saved views change them.

@@ -1,0 +1,258 @@
+/**
+ * A fixture Conduit for the site plans page (slice GG5e1): a real HTTP server on a free port that RECORDS every call and REFUSES what the
+ * real routes refuse (rule 15). Synthetic throughout (rule 9): a depot yard's plan, an 800 by 600 picture made here.
+ *
+ * It models `services/api/app.py`'s site routes, each in its own order (the right first, then the case's or the site's gate, then the
+ * body):
+ *  - `POST /v1/investigations/{id}/sites` (`create_site`): `edit_graph` (403); the case's Editor level (404 for a case the reader cannot
+ *    see; 403 `editor_required` for a Viewer); multipart with a `label` field and an `image` file, else 422; the picture checked by its
+ *    own bytes as `image_dimensions` does, PNG or JPEG alone, else 422 `unsupported image format`; 201 with the `Site`;
+ *  - `GET .../sites` — **the amendment's route** (`GG5E1_SITES_ROUTE.diff`, not applied): modelled only when `listRoute` is set; without
+ *    it the path answers GET with 405, as today's Conduit does (the path has a POST and no GET);
+ *  - `GET .../sites/{site}` and `.../image`: `investigate`, the site's Viewer gate (`SiteViewerDep`: another unit's or another case's site
+ *    is the same 404 as none);
+ *  - `PATCH .../control-points`: `edit_graph`, the site's Editor gate; exactly four records with `px`, `py`, `lon`, `lat` in range, else
+ *    422; **any shape is stored** (the route checks none);
+ *  - `POST .../grid`: `edit_graph`, the Editor gate; `rows`, `cols` integers (any value: the route has no bounds); no control points is a
+ *    422 "the site needs 4 control points before a grid can be drawn";
+ *  - `GET /v1/me/rights` and `GET /v1/map/providers`.
+ */
+import { createServer } from "node:http";
+import type { IncomingHttpHeaders, Server, ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { Readable } from "node:stream";
+
+import { boundaryOf, readMultipart } from "../../server/multipart.js";
+
+export interface SiteReader {
+  token: string;
+  id: string;
+  unit: string;
+  rights: string[];
+  /** Each case's level for this reader. */
+  levels: Record<string, "viewer" | "editor">;
+}
+
+export interface SiteRecord {
+  id: string;
+  investigation_id: string;
+  owning_unit: string;
+  label: string;
+  width: number;
+  height: number;
+  image: Buffer;
+  control_points: { px: number; py: number; lon: number; lat: number }[] | null;
+  grid_rows: number | null;
+  grid_cols: number | null;
+}
+
+export interface SitesConduitOptions {
+  readers: SiteReader[];
+  cases: { id: string; owning_unit: string }[];
+  sites: SiteRecord[];
+  listRoute?: boolean;
+  /** The basemap's archive, or none. */
+  archive?: Buffer;
+  answers?: Record<string, { status: number; body: unknown }>;
+}
+
+export interface Seen {
+  method: string;
+  url: string;
+  headers: IncomingHttpHeaders;
+  body: Buffer;
+}
+
+export interface SitesConduit {
+  url: string;
+  calls: Seen[];
+  options: SitesConduitOptions;
+  stop(): Promise<void>;
+}
+
+export const NEEDS_POINTS = "the site needs 4 control points before a grid can be drawn";
+export const UNSUPPORTED = "unsupported image format";
+
+/** A synthetic PNG's first bytes with its size (the IHDR chunk `image_dimensions` reads), then filler. */
+export function pngOf(width: number, height: number): Buffer {
+  const head = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head, 0);
+  head.writeUInt32BE(13, 8);
+  head.write("IHDR", 12, "ascii");
+  head.writeUInt32BE(width, 16);
+  head.writeUInt32BE(height, 20);
+  return Buffer.concat([head, Buffer.alloc(64)]);
+}
+
+function dimensions(bytes: Buffer): { width: number; height: number } | undefined {
+  if (bytes.length >= 24 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  }
+  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) return { width: 1, height: 1 };
+  return undefined;
+}
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  const text = JSON.stringify(body);
+  res.writeHead(status, { "content-type": "application/json", "content-length": String(Buffer.byteLength(text)) });
+  res.end(text);
+}
+
+const siteJson = (s: SiteRecord): Record<string, unknown> => ({
+  id: s.id,
+  investigation_id: s.investigation_id,
+  owning_unit: s.owning_unit,
+  created_at: "2026-11-01T09:00:00Z",
+  created_by: "analyst-1",
+  label: s.label,
+  image_object_key: `sites/${s.id}/image`,
+  image_width_px: s.width,
+  image_height_px: s.height,
+  control_points: s.control_points,
+  grid_rows: s.grid_rows,
+  grid_cols: s.grid_cols,
+});
+
+export async function sitesConduit(options: SitesConduitOptions): Promise<SitesConduit> {
+  const calls: Seen[] = [];
+  let made = 0;
+  const server: Server = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      void (async () => {
+        const body = Buffer.concat(chunks);
+        const url = req.url ?? "/";
+        calls.push({ method: req.method ?? "", url, headers: req.headers, body });
+        const path = decodeURIComponent(url.split("?")[0] ?? "");
+        const method = req.method ?? "";
+        const header = req.headers["authorization"];
+        const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+        const who = token === undefined ? undefined : options.readers.find((r) => r.token === token);
+        if (path.startsWith("/v1/") && who === undefined) return send(res, 401, { detail: "Not authenticated" });
+        const reader = who as SiteReader;
+        const canned = options.answers?.[`${method} ${path}`];
+        if (canned) return send(res, canned.status, canned.body);
+        if (path === "/v1/me/rights") return send(res, 200, { rights: [...reader.rights].sort() });
+        if (path === "/v1/map/providers") {
+          return send(res, 200, {
+            default: "synthetic-local",
+            providers: [{ id: "synthetic-local", label: "Synthetic", kind: "vector", style: null, attribution: "Synthetic", licence_id: "synthetic", licence_note: null, client_scope: "open", source: "/v1/map/local-source/synthetic-local" }],
+          });
+        }
+        if (path === "/v1/map/local-source/synthetic-local") {
+          if (!options.archive) return send(res, 404, { detail: "basemap not built — /srv/x does not exist yet" });
+          const range = /^bytes=(\d+)-(\d+)$/.exec(String(req.headers["range"] ?? ""));
+          if (!range) {
+            res.writeHead(200, { "content-type": "application/vnd.pmtiles", "content-length": String(options.archive.length) });
+            return res.end(options.archive);
+          }
+          const start = Number(range[1]);
+          const end = Math.min(Number(range[2]) + 1, options.archive.length);
+          const part = options.archive.subarray(start, end);
+          res.writeHead(206, { "content-type": "application/vnd.pmtiles", "content-range": `bytes ${start}-${end - 1}/${options.archive.length}`, "content-length": String(part.length), "accept-ranges": "bytes" });
+          return res.end(part);
+        }
+        const caseGate = (caseId: string): "none" | "viewer" | "editor" => {
+          const found = options.cases.find((c) => c.id === caseId);
+          if (!found || found.owning_unit !== reader.unit) return "none";
+          return reader.levels[caseId] ?? "none";
+        };
+        const list = /^\/v1\/investigations\/([^/]+)\/sites$/.exec(path);
+        if (list) {
+          const caseId = list[1] as string;
+          if (method === "GET") {
+            if (!options.listRoute) return send(res, 405, { detail: "Method Not Allowed" });
+            if (!reader.rights.includes("investigate")) return send(res, 403, { detail: { error: "right_required", right: "investigate" } });
+            if (caseGate(caseId) === "none") return send(res, 404, { error: "investigation_not_found" });
+            return send(
+              res,
+              200,
+              options.sites.filter((s) => s.investigation_id === caseId && s.owning_unit === reader.unit).map((s) => ({ id: s.id, label: s.label, calibrated: s.control_points !== null, grid_drawn: s.grid_rows !== null })),
+            );
+          }
+          if (method !== "POST") return send(res, 405, { detail: "Method Not Allowed" });
+          if (!reader.rights.includes("edit_graph")) return send(res, 403, { detail: { error: "right_required", right: "edit_graph" } });
+          const level = caseGate(caseId);
+          if (level === "none") return send(res, 404, { error: "investigation_not_found" });
+          if (level !== "editor") return send(res, 403, { detail: "editor_required" });
+          const boundary = boundaryOf(req.headers["content-type"]);
+          if (boundary === undefined) return send(res, 422, { detail: [{ type: "missing", loc: ["body", "image"], msg: "Field required" }] });
+          const fields: Record<string, string> = {};
+          const files: Record<string, Buffer[]> = {};
+          let current = "";
+          try {
+            await readMultipart(Readable.from([body]), boundary, {
+              field: (name, value) => void (fields[name] = value),
+              file: (name) => {
+                current = name;
+                files[name] = [];
+                return { write: async (chunk: Buffer) => void files[current]?.push(chunk) };
+              },
+              fileEnd: () => undefined,
+            });
+          } catch {
+            return send(res, 422, { detail: "the form could not be read" });
+          }
+          const image = files["image"] ? Buffer.concat(files["image"]) : undefined;
+          if (typeof fields["label"] !== "string" || image === undefined) return send(res, 422, { detail: [{ type: "missing", loc: ["body"], msg: "Field required" }] });
+          const size = dimensions(image);
+          if (size === undefined) return send(res, 422, { detail: UNSUPPORTED });
+          made += 1;
+          const site: SiteRecord = { id: `site-new-${made}`, investigation_id: caseId, owning_unit: reader.unit, label: fields["label"], width: size.width, height: size.height, image, control_points: null, grid_rows: null, grid_cols: null };
+          options.sites.push(site);
+          return send(res, 201, siteJson(site));
+        }
+        const one = /^\/v1\/investigations\/([^/]+)\/sites\/([^/]+)(\/image|\/control-points|\/grid)?$/.exec(path);
+        if (one) {
+          const [, caseId, siteId, part] = one as unknown as [string, string, string, string | undefined];
+          const reading = method === "GET" && (part === undefined || part === "/image");
+          const writing = (method === "PATCH" && part === "/control-points") || (method === "POST" && part === "/grid");
+          if (!reading && !writing) return send(res, 405, { detail: "Method Not Allowed" });
+          const right = reading ? "investigate" : "edit_graph";
+          if (!reader.rights.includes(right)) return send(res, 403, { detail: { error: "right_required", right } });
+          const site = options.sites.find((s) => s.id === siteId && s.investigation_id === caseId && s.owning_unit === reader.unit);
+          const level = caseGate(caseId);
+          if (site === undefined || level === "none") return send(res, 404, { detail: "site_not_found" });
+          if (writing && level !== "editor") return send(res, 403, { detail: "editor_required" });
+          if (part === "/image") {
+            res.writeHead(200, { "content-type": "image/png", "content-length": String(site.image.length) });
+            return res.end(site.image);
+          }
+          if (part === undefined) return send(res, 200, siteJson(site));
+          let parsed: Record<string, unknown>;
+          try {
+            parsed = JSON.parse(body.toString("utf8")) as Record<string, unknown>;
+          } catch {
+            return send(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+          }
+          if (part === "/control-points") {
+            const points = parsed["control_points"];
+            const ok = Array.isArray(points) && points.length === 4 && points.every((p) => typeof p === "object" && p !== null && ["px", "py", "lon", "lat"].every((k) => typeof (p as Record<string, unknown>)[k] === "number") && Math.abs((p as { lon: number }).lon) <= 180 && Math.abs((p as { lat: number }).lat) <= 90);
+            if (!ok) return send(res, 422, { detail: [{ type: "tuple", loc: ["body", "control_points"], msg: "Tuple should have 4 items" }] });
+            site.control_points = points as SiteRecord["control_points"];
+            return send(res, 200, siteJson(site));
+          }
+          if (!Number.isInteger(parsed["rows"] ?? 10) || !Number.isInteger(parsed["cols"] ?? 10)) return send(res, 422, { detail: [{ type: "int_type", loc: ["body"], msg: "Input should be a valid integer" }] });
+          if (site.control_points === null) return send(res, 422, { detail: NEEDS_POINTS });
+          site.grid_rows = (parsed["rows"] as number | undefined) ?? 10;
+          site.grid_cols = (parsed["cols"] as number | undefined) ?? 10;
+          return send(res, 200, siteJson(site));
+        }
+        if (path.startsWith("/v1/")) return send(res, 500, { detail: "the fixture Conduit does not model this route" });
+        return send(res, 404, { detail: "Not Found" });
+      })();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    calls,
+    options,
+    stop: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}
