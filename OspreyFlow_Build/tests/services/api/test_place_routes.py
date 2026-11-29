@@ -95,6 +95,9 @@ PLACE_RULES: list[tuple[str, frozenset[str], str]] = [
     # map is the pages service's own, so no workspace call reaches it.
     (r"^/v1/investigations/\{investigation_id\}/datasets/\{dataset_id\}/loads$", frozenset({"ingest"}),
      "the Studio's dataset map's load (apps/pages/server/datasetMap.ts)"),
+    # IS6b2: the load's report, read with the map's right (`edit_pipelines`).
+    (r"^/v1/datasets/\{dataset_id\}/loads(/\{load_id\})?$", frozenset({"ingest"}),
+     "the Studio's dataset load report (IS6b3's page)"),
     # ADR-147 Amendment 2: a dataset's gazetteers, a load into it (`run_pipelines`, the Studio's
     # right). The Glass's map changes them too, beside its place search (platform-b's P6,
     # `map/gazetteers.ts`), bound in `App.tsx`, which this scan places nowhere, so it does not see

@@ -253,7 +253,13 @@ from schemas.boards import (
 )
 from schemas.case_views import CaseView, CaseViewInput, CaseViewOpened
 from schemas.compute import OwnershipTooComplex, OwnershipView
-from schemas.dataset_load import DatasetLoadStart, DatasetLoadStarted
+from schemas.dataset_load import (
+    MAX_LOADS_A_PAGE,
+    DatasetLoadList,
+    DatasetLoadReport,
+    DatasetLoadStart,
+    DatasetLoadStarted,
+)
 from schemas.dataset_model import (
     DatasetModelView,
     DatasetOwners,
@@ -669,14 +675,19 @@ from .custom_roles import (
 )
 from .dataset_loads import (
     HEARTBEAT_BOUND,
+    CursorRefused,
     DatasetLoad,
     DatasetLoadRefused,
     DatasetLoadStore,
     InMemoryDatasetLoadStore,
     PostgresDatasetLoadStore,
     counts_of,
+    may_read,
+    page_of,
     plan_a_load,
+    report_for,
     run_the_load,
+    summary_of,
 )
 from .dataset_run_order import (
     InMemoryRunOrderStore,
@@ -9768,7 +9779,7 @@ async def build_basemap_route(
     body = await _map_admin_body(request, BuildBasemapInput)
     if body.region not in GEOFABRIK_REGIONS:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"{body.region!r} is not a known Geofabrik region: {sorted(GEOFABRIK_REGIONS)}",
         )
     # ADR-147 Amendment 2 (the owner's ruling 8): the gazetteer's unit is the build's setting, the
@@ -9781,7 +9792,7 @@ async def build_basemap_route(
         )  # fmt: skip
     except map_places.UnknownUnit as unknown:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(unknown)
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(unknown)
         ) from None
 
     async def _events() -> AsyncIterator[bytes]:
@@ -12616,6 +12627,84 @@ async def start_dataset_load(
     tasks.add(task)
     task.add_done_callback(tasks.discard)
     return DatasetLoadStarted(load_id=load.load_id)
+
+
+# --- Studio › the dataset map: a whole-dataset load's report (IS6b2; ADR-141 Amendment 4 item 8) --
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/loads",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
+)
+async def list_dataset_loads(
+    dataset_id: StudioDatasetDep,
+    principal: PrincipalDep,
+    studio_recipes: StudioRecipesDep,
+    dataset_loads: DatasetLoadsDep,
+    limit: Annotated[int, Query(ge=1, le=MAX_LOADS_A_PAGE)] = MAX_LOADS_A_PAGE,
+    before: str | None = None,
+) -> DatasetLoadList:
+    """The dataset's loads the reader may see, newest first, `limit` (at most 50, refused above
+    it, never cut) a page, with `next_before` when there are more. A load is in the list only for a
+    reader whose own listing holds every pipeline in it; the filter comes before the page is cut,
+    so a load they may not see is neither listed, counted nor moves the cursor (rule 3). Behind the
+    dataset's own gate and `edit_pipelines`, the dataset map's right."""
+    visible = pipelines_of(await studio_recipes.list_all(principal), dataset_id)
+    readable = [
+        load for load in await dataset_loads.of_dataset(dataset_id)
+        if load.dataset_id == dataset_id and may_read(load, visible, principal)
+    ]  # fmt: skip
+    try:
+        page, cursor = page_of(readable, limit=limit, before=before)
+    except CursorRefused as refused:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="before is not a cursor this list gave: read the list again from its start",
+        ) from refused
+    now = datetime.now(UTC)
+    return DatasetLoadList(loads=[summary_of(load, now=now) for load in page], next_before=cursor)
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/loads/{load_id}",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
+)
+async def read_dataset_load(
+    dataset_id: StudioDatasetDep,
+    load_id: str,
+    principal: PrincipalDep,
+    studio_recipes: StudioRecipesDep,
+    dataset_loads: DatasetLoadsDep,
+    recipe_runs: RecipeRunsDep,
+    handling_scheme: HandlingSchemeDep,
+) -> DatasetLoadReport:
+    """One load's report: what ran, what failed and where it stopped, each step's counts as the
+    ledger gives them to this reader (withheld where its run wrote at a marking they may not view;
+    said where its record cannot be read). A load of another dataset, one with a pipeline the reader
+    cannot see, and one that does not exist are one 404, in the dataset gate's own words."""
+    visible = pipelines_of(await studio_recipes.list_all(principal), dataset_id)
+    load = await dataset_loads.get(load_id)
+    if load is None or load.dataset_id != dataset_id or not may_read(load, visible, principal):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
+    runs: dict[str, object] = {}
+    for step in load.steps:
+        if step.run_id is None:
+            continue
+        try:
+            run = await recipe_runs.get(step.run_id)
+        except Exception as error:  # noqa: BLE001 - said on the step, never drawn as 0
+            logger.exception("dataset load %s: run %s could not be read", load_id, step.run_id)
+            runs[step.run_id] = error
+            continue
+        runs[step.run_id] = (
+            None if run is None else _schedule_run_view(run, principal, handling_scheme)
+        )
+    return report_for(
+        load,
+        labels={pid: recipe.label for pid, recipe in visible.items()},
+        runs=runs,
+        now=datetime.now(UTC),
+    )
 
 
 # --- Studio › Releases (ADR-140 Amendment 9 decision 4) -----------------------------------------

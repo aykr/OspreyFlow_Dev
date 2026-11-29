@@ -48,6 +48,7 @@ part way shows where. A refused start leaves no record, only its audit entry.
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import heapq
 import json
@@ -61,6 +62,11 @@ import asyncpg
 
 from conduit_common.identity import new_id
 from ontology.handling import HandlingScheme, principal_may_view
+from schemas.dataset_load import (
+    DatasetLoadReport,
+    DatasetLoadStepView,
+    DatasetLoadSummary,
+)
 from schemas.domain import Principal
 from schemas.ingest import StudioRecipeDraft
 
@@ -707,3 +713,207 @@ def counts_of(load: DatasetLoad) -> dict[str, int]:
         "failed": outcomes.count("failed"),
         "not_run": outcomes.count("not_run"),
     }
+
+
+# --------------------------------------------------------------------------------- the report
+# Slice IS6b2 (ADR-141 Amendment 4 item 8): a load read back, only by a reader who can see every
+# pipeline in it, each run's counts as the ledger gives them to that reader.
+
+COUNTS_WITHHELD = "Its counts are withheld: its run wrote rows at a marking you may not view."
+COUNTS_UNREADABLE = "Its counts could not be read from the record of its run."
+
+_STATUS_WORDS = {"running": "Running", "finished": "Finished", "did_not_finish": "Did not finish"}
+
+
+def may_read(load: DatasetLoad, visible: Collection[str], reader: Principal) -> bool:
+    """Whether `reader` may see the load at all: their own listing holds every pipeline in its
+    plan. A load with no step holds none they cannot see, and is still its starter's unit's, so
+    it is shown only to that unit."""
+    if not load.steps:
+        return load.owning_unit == reader.org_unit
+    return all(step.pipeline_id in visible for step in load.steps)
+
+
+def state_of(
+    load: DatasetLoad, *, now: datetime
+) -> Literal["running", "finished", "did_not_finish"]:
+    """Finished; running while its heartbeat is within the bound; otherwise it did not finish
+    (its Conduit stopped part way). Never running past the bound."""
+    if load.status == "finished":
+        return "finished"
+    return "running" if load.is_running(fresh_after=now - HEARTBEAT_BOUND) else "did_not_finish"
+
+
+def _step_outcome(step: LoadStep, stopped: bool) -> tuple[str, str]:
+    if stopped and step.outcome == "running":
+        return "stopped_part_way", "stopped part way"
+    if stopped and step.outcome == "waiting":
+        return "not_run", "not run: the load did not finish"
+    if step.outcome == "waiting":
+        return "waiting", "waiting to run"
+    if step.outcome in ("ran", "running"):
+        return step.outcome, step.outcome
+    if step.outcome == "failed":
+        return "failed", "failed"
+    words = step.words or ""
+    if not words:
+        return "not_run", "not run"
+    return "not_run", words if words.startswith("not run") else f"not run: {words}"
+
+
+def _where_it_stopped(steps: Sequence[LoadStep], labels: Mapping[str, str]) -> list[str]:
+    """For each pipeline that failed or was not run at its own start, the pipelines it stopped,
+    directly or through another, in the order they were planned."""
+    by_id = {s.pipeline_id: s for s in steps}
+
+    def root_of(step: LoadStep) -> str:
+        seen: set[str] = set()
+        while (
+            step.reason == "waits_for" and step.waited_for in by_id and step.pipeline_id not in seen
+        ):
+            seen.add(step.pipeline_id)
+            step = by_id[step.waited_for]
+        return step.pipeline_id
+
+    lines: list[str] = []
+    for step in steps:
+        if not (
+            step.outcome == "failed" or (step.outcome == "not_run" and step.reason != "waits_for")
+        ):
+            continue
+        stopped = [
+            labels[s.pipeline_id]
+            for s in steps
+            if s.reason == "waits_for" and s.pipeline_id != step.pipeline_id
+            and root_of(s) == step.pipeline_id
+        ]  # fmt: skip
+        name = labels[step.pipeline_id]
+        if step.outcome == "failed":
+            head, after = f"{name} failed", "so these were not run"
+        else:
+            head, after = f"{name} was not run", "so these were not run either"
+        lines.append(
+            f"{head}, {after}: {', '.join(stopped)}." if stopped
+            else f"{head}. It stopped no other pipeline."
+        )  # fmt: skip
+    return lines
+
+
+def _summary(outcomes: Sequence[str]) -> tuple[int, int, int, str]:
+    ran, failed = outcomes.count("ran"), outcomes.count("failed")
+    not_run = outcomes.count("not_run")
+    return ran, failed, not_run, f"{ran} ran, {failed} failed, {not_run} not run"
+
+
+#: What a step's run reads as for the reader: the ledger's view (`app._schedule_run_view`), or
+#: an exception when its record could not be read, or `None` when the ledger holds no such run.
+RunRead = Any
+
+
+def report_for(
+    load: DatasetLoad,
+    *,
+    labels: Mapping[str, str],
+    runs: Mapping[str, RunRead],
+    now: datetime,
+) -> DatasetLoadReport:
+    """The report of a load the reader may read (`may_read` first): each step by its name in the
+    reader's listing (`labels`), in the order it ran or was planned, its outcome in words, and its
+    counts as the ledger gives them to this reader."""
+    status = state_of(load, now=now)
+    stopped = status == "did_not_finish"
+    views: list[DatasetLoadStepView] = []
+    for step in load.steps:
+        outcome, words = _step_outcome(step, stopped)
+        counts, counts_words = None, None
+        if step.run_id is not None:
+            read = runs.get(step.run_id)
+            if read is None or isinstance(read, BaseException):
+                counts_words = COUNTS_UNREADABLE
+            else:
+                counts = read
+                if read.withheld:
+                    counts_words = COUNTS_WITHHELD
+                elif outcome == "failed" and read.failure:
+                    words = f"failed: {read.failure}"
+        views.append(
+            DatasetLoadStepView(
+                pipeline_id=step.pipeline_id,
+                label=labels[step.pipeline_id],
+                version=step.version,
+                outcome=outcome,
+                outcome_words=words,  # type: ignore[arg-type]
+                waited_for=step.waited_for,
+                counts=counts,
+                counts_words=counts_words,
+            )  # fmt: skip
+        )
+    ran, failed, not_run, summary = _summary([v.outcome for v in views])
+    return DatasetLoadReport(
+        load_id=load.load_id,
+        dataset_id=load.dataset_id,
+        started_by=load.started_by,
+        started_at=load.started_at,
+        finished_at=load.finished_at,
+        order_version=load.order_version,
+        order_stored=load.order_stored,
+        order_words=(
+            f"The pipelines ran in version {load.order_version} of the run order."
+            if load.order_stored
+            else "No run order was stored, so the pipelines ran one at a time by name."
+        ),
+        status=status,
+        status_words=_STATUS_WORDS[status],
+        ran=ran,
+        failed=failed,
+        not_run=not_run,
+        summary_words=summary,
+        where_it_stopped=_where_it_stopped(load.steps, labels),
+        steps=views,
+    )
+
+
+def summary_of(load: DatasetLoad, *, now: datetime) -> DatasetLoadSummary:
+    """A load's line in the list: its starter, times, state and summary."""
+    status = state_of(load, now=now)
+    outcomes = [_step_outcome(s, status == "did_not_finish")[0] for s in load.steps]
+    ran, failed, not_run, _ = _summary(outcomes)
+    return DatasetLoadSummary(
+        load_id=load.load_id, started_by=load.started_by, started_at=load.started_at,
+        finished_at=load.finished_at, status=status, status_words=_STATUS_WORDS[status],
+        ran=ran, failed=failed, not_run=not_run,
+    )  # fmt: skip
+
+
+class CursorRefused(ValueError):
+    """A `before` that is not a cursor this route gave."""
+
+
+def cursor_of(load: DatasetLoad) -> str:
+    raw = f"{load.started_at.astimezone(UTC).isoformat()}|{load.load_id}".encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def _key_of_cursor(cursor: str) -> tuple[datetime, str]:
+    try:
+        raw = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)).decode()
+        when, load_id = raw.split("|", 1)
+        at = datetime.fromisoformat(when)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise CursorRefused(cursor) from exc
+    if at.tzinfo is None or not load_id:
+        raise CursorRefused(cursor)
+    return at, load_id
+
+
+def page_of(
+    loads: Sequence[DatasetLoad], *, limit: int, before: str | None
+) -> tuple[list[DatasetLoad], str | None]:
+    """A page of `loads` (already only those the reader may see: filtered before it is cut),
+    newest first, after the cursor `before`, and the cursor of the next page or `None`."""
+    ordered = sorted(loads, key=lambda h: (h.started_at, h.load_id), reverse=True)
+    if before is not None:
+        key = _key_of_cursor(before)
+        ordered = [h for h in ordered if (h.started_at, h.load_id) < key]
+    page = ordered[:limit]
+    return page, cursor_of(page[-1]) if len(ordered) > limit else None
