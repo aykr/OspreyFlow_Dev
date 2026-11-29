@@ -244,6 +244,14 @@ describe("Make live on the GOV.UK Model page (Scenario ML)", () => {
     expect(w.conduit.models.get(DATASET)?.draft?.version).toBe(4);
   });
 
+  // Open (catch-up, 29 November 2026): the page learns a dataset is a composite only from the Conduit's refusal of the POST, so
+  // the view draws the form first; the brief's ML6 says "no form". Expected to fail until the page reads the dataset's kind.
+  it.fails("ML6, the view: a composite's Make live view offers no form before any POST (catch-up, 29 November 2026)", async () => {
+    const w = await make({}, { datasetKind: "composite" });
+    const res = await w.get(VIEW);
+    expect(formOf(res.text)).toBe("");
+  });
+
   it("ML7: a composite the reader may not read is neither named nor counted", async () => {
     const w = await make({ impact: { ...IMPACT, composites: ["Regional suppliers", "Northern suppliers"] } });
     const res = await w.get(VIEW);
