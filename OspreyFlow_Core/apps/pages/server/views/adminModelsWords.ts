@@ -128,6 +128,43 @@ export const ADMIN_MODELS_WORDS = {
   checkGone: "This check is no longer held: a check is removed with its key after 15 minutes. Check the key again, then add the engine.",
   checkNotKnown: "The Conduit could not be reached, so it is not known whether the check ran. A check that passed is listed under Being checked, and is removed with its key after 15 minutes.",
   addNotKnown: "The Conduit could not be reached, so it is not known whether the engine was added. Read Models again.",
+  // Each job's default, an engine's limits, removing it and testing it (slice AD3q): React's words (`Models.tsx`, `ModelsUsage.tsx`).
+  defaultsLink: "Change each job's default engine",
+  saveDefaults: "Save the defaults",
+  defaultsSaved: "Each job's default engine is saved.",
+  defaultsWrong: "Choose, for each job, this deployment's own model or an engine that takes that job. Nothing was sent.",
+  limitsLink: "Set limits",
+  limitsLinkLabel: (label: string): string => `Set limits for ${label}`,
+  limitsTitle: (label: string): string => `Limits for ${label}`,
+  limitsLede: (label: string): string =>
+    `The model gateway applies these to every call sent to ${label}. A call past a limit is refused, and the person who asked is told which limit stopped it and when to try again. The call that crosses a limit is still answered; the next one is refused. Leave a field blank for no limit.`,
+  rpmLabel: "Requests a minute",
+  tpmLabel: "Tokens a minute",
+  budgetLabel: "Token budget (prompt and answer together)",
+  periodLabel: "Budget period",
+  periods: [
+    { value: "", label: "No budget" },
+    { value: "day", label: "A day (from midnight UTC)" },
+    { value: "month", label: "A month (from the first, UTC)" },
+  ],
+  saveLimits: "Save the limits",
+  limitsSaved: (label: string): string => `${label}: its limits are saved; the model gateway applies them from the next call.`,
+  limitsWhole: "Each limit is a whole number of at least 1 (at most 1,000,000 requests or 1,000,000,000 tokens a minute, and 1,000,000,000,000 tokens a budget), or blank for no limit; the period is a day or a month. Nothing was sent.",
+  limitsTogether: "A budget needs both its tokens and its period (a day or a month). Nothing was sent.",
+  removeEngine: "Remove the engine",
+  removeEngineLabel: (label: string): string => `Remove ${label}`,
+  removeEngineTitle: (label: string): string => `Remove ${label}?`,
+  removeEngineLede: (label: string): string =>
+    `${label} is no longer offered to analysts, and the model gateway deletes its key. A job whose default it is needs another default first. It can be added again later, with a new check of its key.`,
+  removeEngineConfirm: "Yes, remove the engine",
+  keepEngine: "No, keep the engine",
+  engineRemoved: (label: string): string => `${label} is removed.`,
+  testConnection: "Test the connection",
+  testLabel: (label: string): string => `Test the connection to ${label}`,
+  connected: "Connected",
+  notConnected: "Not connected",
+  settingsRefused: "The Conduit refused the change, and nothing was changed.",
+  settingsNotKnown: "The Conduit could not be reached, so it is not known whether the change was made. Read Models again before trying.",
 } as const;
 
 /** A provider of the deployment's list, as the add form draws it (`CatalogueEntry`'s named fields; slice AD3p2). */
@@ -299,6 +336,8 @@ export interface EngineView {
   kind: string;
   /** What the Conduit holds, for the edit form (slice AD3p2): its named fields alone, never anything typed. */
   form: { label: string; roles: Record<string, string>; api_base: string; privacy_contract: boolean; contract_reference: string };
+  /** The engine's limits as the Conduit holds them, for the limits form (slice AD3q): each a whole number as text, or "" for none. */
+  limits: { requests_per_minute: string; tokens_per_minute: string; budget_tokens: string; budget_period: string };
 }
 
 /**
@@ -316,8 +355,16 @@ export function engineView(body: unknown, name: string): EngineView | null | und
   const given = p["label"];
   const kind = p["kind"] === "gateway" || p["kind"] === "bedrock" ? p["kind"] : "provider";
   const held = p["roles"] as Record<string, string>;
+  const limits = isObject(raw["limits"]) ? raw["limits"] : {};
+  const figure = (k: string): string => (isNumber(limits[k]) ? String(limits[k]) : "");
   return {
     kind,
+    limits: {
+      requests_per_minute: figure("requests_per_minute"),
+      tokens_per_minute: figure("tokens_per_minute"),
+      budget_tokens: figure("budget_tokens"),
+      budget_period: limits["budget_period"] === "day" || limits["budget_period"] === "month" ? limits["budget_period"] : "",
+    },
     form: {
       label: isString(given) ? given : "",
       roles: Object.fromEntries(JOBS.filter((j) => isString(held[j])).map((j) => [j, held[j] as string])),
@@ -383,3 +430,28 @@ export function historyView(body: unknown): string[][] | undefined {
 
 /** The jobs an engine's form offers, in React's order, each with its words. */
 export const FORM_JOBS = JOBS.map((role) => ({ role, label: jobName(role) }));
+
+/**
+ * Each job's default as the form offers it (slice AD3q): this deployment's own model, then each engine that takes the job, the one
+ * chosen now marked; embeddings are never a default. `undefined` for a body that is not a view.
+ */
+export function defaultChoices(body: unknown): { role: string; label: string; choices: { value: string; label: string; chosen: boolean }[] }[] | undefined {
+  if (modelsView(body) === undefined) return undefined;
+  const view = body as Record<string, unknown>;
+  const chosen = view["defaults"] as Record<string, unknown>;
+  const engines = view["engines"] as Record<string, unknown>[];
+  return FORM_JOBS.map((job) => {
+    const now = isString(chosen[job.role]) ? chosen[job.role] : "local";
+    const takers = engines
+      .map((e) => e["provider"] as Record<string, unknown>)
+      .filter((p) => job.role in (p["roles"] as Record<string, unknown>))
+      .map((p) => ({ value: p["name"] as string, label: isString(p["label"]) && p["label"] !== "" ? p["label"] : (p["name"] as string), chosen: now === p["name"] }));
+    return { ...job, choices: [{ value: "local", label: ADMIN_MODELS_WORDS.ownModel, chosen: !takers.some((t) => t.chosen) }, ...takers] };
+  });
+}
+
+/** A connection test's answer (`ConnectionTestResult`): whether it connected, and the Conduit's fixed words for the outcome. */
+export function testResultView(body: unknown): { ok: boolean; words: string } | undefined {
+  if (!isObject(body) || typeof body["ok"] !== "boolean" || !isString(body["words"])) return undefined;
+  return { ok: body["ok"], words: body["words"] };
+}

@@ -63,7 +63,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await page.goto(`${base}/admin?section=models`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Models");
       await expect(page.getByRole("table", { name: "Engines", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "a: Provider Alpha (pr-alpha)", "a: Provider Beta (pr-beta)", "a: Provider Gamma (pr-gamma)", "a: Bedrock London (pr-bedrock)", "a: Add an engine", "a: Back to Home"]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "a: Provider Alpha (pr-alpha)", "a: Provider Beta (pr-beta)", "a: Provider Gamma (pr-gamma)", "a: Bedrock London (pr-bedrock)", "a: Add an engine", "a: Change each job's default engine", "a: Back to Home"]);
       await page.getByRole("link", { name: "Models", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models$`));
@@ -77,7 +77,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await page.getByRole("link", { name: "Provider Beta (pr-beta)", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models&engine=pr-beta$`));
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "input: ", "button: Set the key", "a: Edit Provider Beta", "a: Back to Models", "a: Back to Home"]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "input: ", "button: Set the key", "button: Test the connection to Provider Beta", "a: Edit Provider Beta", "a: Set limits for Provider Beta", "a: Remove Provider Beta", "a: Back to Models", "a: Back to Home"]);
       await page.locator("#key").focus();
       await page.keyboard.type("sk-test-0000-synthetic");
       // The button itself, by Tab and Enter: Enter in the field alone would submit a one-field form with no button at all.
@@ -125,6 +125,37 @@ test.describe("Admin › Models with scripts switched off", () => {
       await page.getByRole("button", { name: "Save the engine", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("status")).toContainText("Provider Beta Two is saved.");
+    });
+  });
+
+  test("MO42: by keyboard alone the defaults are saved, limits set, an engine tested and an engine removed", async ({ page }) => {
+    await withModels(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=models`);
+      await page.getByRole("link", { name: "Change each job's default engine", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("radio", { name: "Provider Beta" }).first().focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Save the defaults", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Each job's default engine is saved.");
+      await page.goto(`${base}/admin?section=models&engine=pr-alpha`);
+      await page.getByRole("link", { name: "Set limits for Provider Alpha", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.locator("#requests_per_minute").focus();
+      await page.keyboard.press("Control+A");
+      await page.keyboard.type("90");
+      await page.getByRole("button", { name: "Save the limits", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Provider Alpha: its limits are saved");
+      await page.getByRole("button", { name: "Test the connection to Provider Alpha", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Connected: the engine answered.");
+      await page.getByRole("link", { name: "Remove Provider Alpha", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Yes, remove the engine", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Provider Alpha is removed.");
     });
   });
 });
