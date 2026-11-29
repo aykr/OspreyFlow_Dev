@@ -68,6 +68,7 @@
 <button type="submit" class="btn" data-site="point">{% if view.step < 4 %}{{ words.next }}{% else %}{{ words.save }}{% endif %}</button>
 </form>
 {% endif %}
+{% if view.gridProblem and not view.offerGrid %}<p class="govuk-error-message" role="alert">{{ view.gridProblem }}</p>{% endif %}
 {% if view.mayEdit and not view.points %}<p>{{ words.needsPoints }}</p>{% endif %}
 {% if view.offerGrid %}<h2>{{ words.gridHeading }}</h2>
 {% if view.gridProblem %}<p class="govuk-error-message" role="alert">{{ view.gridProblem }}</p>{% endif %}
