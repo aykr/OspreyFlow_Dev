@@ -187,5 +187,12 @@ describe("The Studio's screening lists on the GOV.UK tree (Scenario SL)", () => 
     expect(res.text).toContain('role="alert"');
     expect(summaryOf(res.text)).toBe("The screening lists could not be read. Try again in a few minutes.");
     expect(textOf(res.text)).not.toContain("No screening list is imported");
+    // A change whose write failed: said, nothing changed, and no banner.
+    const changing = await make();
+    changing.conduit.failing.add("/screening-subscriptions/list-watch-b");
+    const failed = await post(changing, "subscribe", "list-watch-b");
+    expect(failed.status).toBe(502);
+    expect(summaryOf(failed.text)).toBe("Changing what this dataset reads could not be carried out just now. Nothing was changed. Try again in a few minutes.");
+    expect(bannerOf(failed.text)).toBe("");
   });
 });
