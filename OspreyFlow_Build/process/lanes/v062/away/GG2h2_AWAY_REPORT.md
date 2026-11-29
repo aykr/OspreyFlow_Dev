@@ -111,6 +111,14 @@ change, `live-labels.spec.ts` gave 10 passed.
 **GG2d's copy, re-pointed:** after `modules/matrix.ts` was moved onto the shared parse, `view-matrix.test.ts` gave 12 passed (GV26
 reads the key's text, now named in the module's comment). `saved-view.spec.ts` and `keyboard/view-matrix.spec.ts` gave 27 passed.
 
+**A fault of mine, found in GG2f3 and fixed here:** this report first said the scenario test was green, but
+`test_govuk_live_graph_scenario.py` had not been run again after `live-labels.spec.ts` was written. Run then, it failed:
+- two cited phrases (GW100's from `spec/02`, GW101's from `labelChoice.ts`) break across a line in their sources;
+- the section did not name the new spec's path.
+
+The citations are changed to phrases on one line, and the section now names `live-labels.spec.ts` and LL1 and LL2. After that,
+`test_govuk_live_graph_scenario.py` and `test_functions_yaml.py` gave 53 passed.
+
 ## Files touched
 
 - New: `packages/glass-shared/src/canvas/labelChoice.ts` and its test; `apps/pages/modules/graph/liveLabels.ts`;
