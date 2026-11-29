@@ -196,12 +196,13 @@ export const RIGHT_REFUSAL = { detail: { error: "right_required", right: "invest
 /** The text this reader is sent. */
 export const textOf = (d: Doc, reader: Pick<Reader, "clearance">): string => (d.textBelow !== undefined && reader.clearance < d.textBelow.clearance ? d.textBelow.text : d.text);
 
-export const readerViewOf = (d: Doc, reader: Pick<Reader, "clearance">): Record<string, unknown> => ({
+export const readerViewOf = (d: Doc, reader: Pick<Reader, "clearance">, added: readonly Span[] = []): Record<string, unknown> => ({
   document_id: d.id,
   title: d.title,
   text: textOf(d, reader),
   truncated: d.truncated,
-  spans: d.spans
+  spans: [...d.spans, ...added]
+    .sort((a, b) => a.start - b.start)
     .filter((s) => (s.marking ?? 0) <= reader.clearance)
     .map((s) => ({ start: s.start, end: s.end, node_id: s.node_id, entity_type: s.entity_type, provenance_state: s.provenance_state })),
   sent_at: d.sent_at,
@@ -220,6 +221,8 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
   const calls: Call[] = [];
   const uploads: Upload[] = [];
   const designations: Marked[] = [];
+  /** The spans this conduit's markings drew, by document: kept here, so a document shared between fixtures is never changed. */
+  const drawn = new Map<string, Span[]>();
   let marked = 0;
   const scheme = options.scheme ?? SCHEME;
   const ceiling = options.ceiling ?? CEILING;
@@ -381,7 +384,7 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
     }
     if (options.reader_no_answer === true) return void req.socket.destroy();
     if (options.reader_answer) return send(options.reader_answer.status, options.reader_answer.body);
-    send(200, readerViewOf(doc, reader));
+    send(200, readerViewOf(doc, reader, drawn.get(doc.id)));
   };
   /** `POST …/documents/{document}/designations`, in the route's order (the module's comment). */
   const designate = (req: IncomingMessage, res: ServerResponse, method: string, caseId: string, documentId: string, text: string): void => {
@@ -419,8 +422,7 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
     marked += 1;
     designations.push({ document: documentId, body });
     // Drawn as a span at the same places, in code points, as the dossier answers (DR2).
-    doc.spans.push({ start: start as number, end: end as number, node_id: `n-marked-${marked}`, entity_type: entity_type as string, provenance_state: "asserted" });
-    doc.spans.sort((a, b) => a.start - b.start);
+    drawn.set(doc.id, [...(drawn.get(doc.id) ?? []), { start: start as number, end: end as number, node_id: `n-marked-${marked}`, entity_type: entity_type as string, provenance_state: "asserted" }]);
     json(res, 200, { node_id: `n-marked-${marked}`, delta: { op: "add", nodes: [{ id: `n-marked-${marked}`, type: entity_type }], edges: [] } });
   };
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
