@@ -26,7 +26,9 @@
 // The built output is checked before it is accepted: a stylesheet or module that carries the GOV.UK face, or a path under
 // the folder it is self-hosted in, fails the build in words.
 import { build } from "esbuild";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -41,7 +43,15 @@ export const ALLOWED_DRAWING = [];
  * first segment of the import path. `graph` is the budget page's Sigma 4 module (slice GG2a: the owner's ruling 4(a), "only
  * what the module imports"), served only by `apps/pages/test/perf/`.
  */
-export const DRAWING_MODULES = { graph: ["sigma"] };
+export const DRAWING_MODULES = { graph: ["sigma"], map: ["maplibre-gl"] };
+/**
+ * A drawing module's worker: a file of the library's own, written beside the module unchanged, under a content-hashed `.js` name
+ * (the asset handler serves no `.mjs`), so that the page names it on its own origin (`worker-src 'self'`). `map` is MapLibre's
+ * (slice GG5b1, the owner's (a) to question 5): the module names it by `setWorkerUrl`, as the workspace does. Its manifest key is
+ * `modules/<name>/worker.js`. Whether anything it asks for leaves the page's origin is the browser run's to say
+ * (`test/csp/map-module.spec.ts`, I3), not a reading of its text.
+ */
+export const DRAWING_WORKERS = { map: { package: "maplibre-gl", file: "dist/maplibre-gl-worker.mjs", stem: "maplibre-gl-worker" } };
 const REACT = /^(react|react-dom|scheduler)(\/|$)/;
 const DRAWING = /^(sigma|@sigma\/.+|maplibre-gl)(\/|$)/;
 const FONT_LIST = JSON.parse(readFileSync(join(DESIGN, "fonts.json"), "utf8"));
@@ -340,6 +350,17 @@ export async function buildDrawingModule({ name, outDir, modulesDir = join(PAGES
     if (/\.js$/.test(path)) refuseIdentity(readFileSync(path, "utf8"), relative(out, path));
   }
   const manifest = { [`modules/${name}/index.ts`]: relative(out, resolve(CORE, written)).split("\\").join("/") };
+  const worker = DRAWING_WORKERS[name];
+  if (worker) {
+    // Resolved as the module's own import of the package resolves it, so the worker is the same copy (and version) the module draws with.
+    const from = createRequire(entry);
+    const source = join(dirname(from.resolve(`${worker.package}/package.json`)), worker.file);
+    const bytes = readFileSync(source);
+    refuseIdentity(bytes.toString("utf8"), worker.file);
+    const file = `${worker.stem}-${createHash("sha256").update(bytes).digest("hex").slice(0, 8).toUpperCase()}.js`;
+    writeFileSync(join(out, file), bytes);
+    manifest[`modules/${name}/worker.js`] = file;
+  }
   writeFileSync(join(out, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   return { manifest, outDir: out };
 }
