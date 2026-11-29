@@ -234,6 +234,8 @@ export * from "./ownership/api";
 export * from "./search/addFromListApi";
 export * from "./site/api";
 export * from "./site/bilinear";
+// A site plan's own bearing, and "mirrored" (slice GG5e2).
+export * from "./site/planBearing";
 export * from "./strength/api";
 export * from "./watches/api";
 export * from "./time/utcStamp";

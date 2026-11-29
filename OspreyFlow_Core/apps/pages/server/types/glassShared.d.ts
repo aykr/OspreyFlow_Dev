@@ -181,3 +181,6 @@ export const PLACE_ZOOM: number;
 /** The site plan's shape check (`packages/glass-shared/src/site/bilinear.ts`, the workspace's own), for the site plans page's words
  * (`server/views/sitePlansWords.ts`, slice GG5e1). */
 export function formsASimpleQuadrilateral(points: readonly { lon: number; lat: number }[]): boolean;
+
+/** A site plan's own bearing (`packages/glass-shared/src/site/planBearing.ts`, slice GG5e2), for the site plans page's words. */
+export function planBearing(points: readonly { lon: number; lat: number }[]): { bearing: number } | "mirrored" | undefined;

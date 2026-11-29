@@ -61,7 +61,7 @@ test.describe("the site plan over the map", () => {
     });
   });
 
-  test("MP67 and MP68: North up is 0; turn left and right from north write 345 and 15 and read back -15 and 15", async ({ page }) => {
+  test("MP68: turn left and right from north write 345 and 15 and read back -15 and 15", async ({ page }) => {
     await withSites(assets, async ({ base }) => {
       await openSites(page, base, TURNED_PATH);
       await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
@@ -90,7 +90,7 @@ test.describe("the site plan over the map", () => {
     });
   });
 
-  test("MP70 and MP76: under a turn and a tilt the picture's corners stay at its points, and the policy refuses nothing", async ({ page }) => {
+  test("MP70: under a turn and a tilt the picture's corners stay at its points, and the policy refuses nothing", async ({ page }) => {
     const refused: string[] = [];
     page.on("console", (message) => {
       if (/Content Security Policy|Refused/.test(message.text())) refused.push(message.text());
@@ -102,6 +102,32 @@ test.describe("the site plan over the map", () => {
       await page.getByRole("button", { name: "Tilt 60°" }).click();
       await expect.poll(() => pitchOf(page)).toBeCloseTo(60, 0);
       await expect(page.locator("#site-map")).toHaveAttribute("data-plan-corners", POINTS.map((p) => `${p.lon},${p.lat}`).join(";"));
+      expect(refused).toEqual([]);
+    });
+  });
+
+  test("MP67: North up sets the bearing to 0 from the plan's own", async ({ page }) => {
+    await withSites(assets, async ({ base }) => {
+      await openSites(page, base, TURNED_PATH);
+      await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
+      await page.getByRole("button", { name: "Turn to the plan" }).click();
+      await expect.poll(() => bearingOf(page)).toBeCloseTo(135, 0);
+      await page.getByRole("button", { name: "North up" }).click();
+      await expect.poll(() => bearingOf(page)).toBeCloseTo(0, 0);
+      await expect(page).toHaveURL(/bearing=0(&|$)/);
+    });
+  });
+
+  test("MP76: no policy violation with the map turned to the plan and tilted, from an address that asks for both", async ({ page }) => {
+    const refused: string[] = [];
+    page.on("console", (message) => {
+      if (/Content Security Policy|Refused/.test(message.text())) refused.push(message.text());
+    });
+    await withSites(assets, async ({ base }) => {
+      await openSites(page, base, `${TURNED_PATH}&bearing=135&pitch=60`);
+      await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
+      await expect.poll(() => bearingOf(page)).toBeCloseTo(135, 0);
+      await expect.poll(() => pitchOf(page)).toBeCloseTo(60, 0);
       expect(refused).toEqual([]);
     });
   });

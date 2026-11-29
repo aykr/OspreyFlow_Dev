@@ -12,11 +12,20 @@
  * The page shows a site by its label, never its id: no site id is in the page's text (an id travels only in a form's hidden field or a
  * link's address). Plain words, British English.
  */
-import { formsASimpleQuadrilateral } from "@ospreyflow/glass-shared";
+import { formsASimpleQuadrilateral, planBearing } from "@ospreyflow/glass-shared";
 
 /** The page's own keyboard actions (rule 13), each proved by `test/govuk/keyboard/sites.spec.ts`. A list of the page service's own, not a
  * `glass-shared` registry: every registry there must be proved by a workspace keyboard spec, and the workspace has no route for these. */
-export const SITE_PLAN_ACTIONS = ["upload-a-site-plan-by-keyboard", "place-a-control-point-by-keyboard", "draw-the-grid-by-keyboard"] as const;
+export const SITE_PLAN_ACTIONS = [
+  "upload-a-site-plan-by-keyboard",
+  "place-a-control-point-by-keyboard",
+  "draw-the-grid-by-keyboard",
+  // GG5e2: the map's turn and tilt.
+  "turn-to-the-plan-by-keyboard",
+  "north-up-by-keyboard",
+  "turn-left-and-right-by-keyboard",
+  "tilt-by-keyboard",
+] as const;
 
 export const CORNERS = ["top-left", "top-right", "bottom-right", "bottom-left"] as const;
 export type Corner = (typeof CORNERS)[number];
@@ -74,6 +83,17 @@ export const SITE_WORDS = {
   gridDrawn: "The grid is drawn: its cells are places in this case.",
   needsPoints: "Place the four points before drawing a grid.",
   changeFailed: "The site plan could not be changed just now. Nothing was changed. Try again in a few minutes.",
+  // GG5e2: the map's turn and tilt (spec/02 §3.5, rotation and pitch).
+  turnGroup: "Turn and tilt the map",
+  turnToPlan: "Turn to the plan",
+  northUp: "North up",
+  turnLeft: "Turn left 15°",
+  turnRight: "Turn right 15°",
+  tilt30: "Tilt 30°",
+  tilt60: "Tilt 60°",
+  flat: "Flat",
+  mirrored: "This plan's points were placed in mirror order, so its top cannot be found: place them again.",
+  badTurn: "That turn or tilt is not one the map can show, so the map is shown north up and flat.",
   toList: "Back to this case's site plans",
   toCase: "Back to this case",
   back: "Back to Home",
@@ -168,4 +188,29 @@ export function gridLines(width: number, height: number, rows: number, cols: num
   for (let r = 0; r <= rows; r += 1) lines.push({ x1: 0, y1: (height * r) / rows, x2: width, y2: (height * r) / rows });
   for (let c = 0; c <= cols; c += 1) lines.push({ x1: (width * c) / cols, y1: 0, x2: (width * c) / cols, y2: height });
   return lines;
+}
+
+/** The sentence of a plan's bearing, said with scripts off (GG5e2): "The top of this plan points 135° east of north." */
+export function bearingSentence(bearing: number): string {
+  if (bearing === 0) return "The top of this plan points north.";
+  if (bearing === 180) return "The top of this plan points south.";
+  return bearing < 180 ? `The top of this plan points ${bearing}° east of north.` : `The top of this plan points ${360 - bearing}° west of north.`;
+}
+
+/** The plan's bearing from its four points: `{ bearing }`, or "mirrored" for a plan placed in mirror order. */
+export function bearingOf(points: readonly PointRecord[]): { bearing: number } | "mirrored" {
+  return planBearing(points.map(({ lon, lat }) => ({ lon, lat }))) ?? "mirrored";
+}
+
+/** The address's `bearing` (0 to 359) and `pitch` (0 to 60), each a whole number; `undefined` when either is given and is not one. */
+export function turnOf(bearing: unknown, pitch: unknown): { bearing: number; pitch: number } | undefined {
+  const read = (value: unknown, most: number): number | undefined => {
+    if (value === undefined) return 0;
+    if (typeof value !== "string" || !/^\d{1,3}$/.test(value)) return undefined;
+    const n = Number(value);
+    return n <= most ? n : undefined;
+  };
+  const b = read(bearing, 359);
+  const p = read(pitch, 60);
+  return b === undefined || p === undefined ? undefined : { bearing: b, pitch: p };
 }

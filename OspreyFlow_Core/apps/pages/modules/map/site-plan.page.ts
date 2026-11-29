@@ -9,6 +9,12 @@
 // Colours are the tokens', read from the page's own stylesheet. GG5b1's `mountMap` marks `data-map-state`; once idle, the container says
 // the corners it was given (`data-plan-corners`), the cells drawn (`data-grid-cells`) and whether the picture loaded (`data-plan-loaded`).
 //
+// TURN AND TILT (slice GG5e2; `spec/02` §3.5, rotation and pitch): Turn to the plan, North up, Turn left and right 15°, Tilt 30°, Tilt 60°
+// and Flat, each a button the template draws. Each sets MapLibre's bearing or pitch; the page's address keeps the page's own values
+// (`withTurn`: a bearing 0 to 359), and the container says the map's own, read back from it (`data-bearing`, −180 to 180, and
+// `data-pitch`). A turn moves the camera alone: the picture's corners are its source's, never recomputed from the screen. MapLibre's own
+// keys (Shift and the arrows) turn and tilt the focused map as well.
+//
 // No inline style attribute and no markup written as a string (decision 3): the one CSSOM write is `setMapHeight`, the named helper.
 import type { StyleSpecification } from "maplibre-gl";
 import { computeGridCells } from "@ospreyflow/glass-shared";
@@ -16,6 +22,8 @@ import type { ControlQuad } from "@ospreyflow/glass-shared";
 
 import { BASEMAP_SOURCE, basemapLayers } from "./caseMapLogic.js";
 import { ERROR_VALUE, READY_ATTRIBUTE, mountMap } from "./index.js";
+import { TURN_STEP, withTurn, wrap360 } from "./siteTurn.js";
+import type { Map as MapLibreMap } from "maplibre-gl";
 
 interface PageData {
   page: string;
@@ -25,6 +33,10 @@ interface PageData {
   points: { px: number; py: number; lon: number; lat: number }[];
   rows: number | null;
   cols: number | null;
+  /** The plan's own bearing, 0 to 359, or null for a mirrored plan (GG5e2). */
+  plan: number | null;
+  /** The turn the page's address asked for (GG5e2). */
+  turn: { bearing: number; pitch: number };
   words: { mapLabel: string; mapFailed: string };
 }
 
@@ -87,6 +99,35 @@ function styleOf(data: PageData, origin: string, hasBasemap: boolean): StyleSpec
   } as StyleSpecification;
 }
 
+/** The turn and tilt buttons: each sets the map's bearing or pitch, and the address keeps the page's own values. */
+function wireTurns(region: HTMLElement, container: HTMLElement, map: MapLibreMap, data: PageData): void {
+  let bearing = data.turn.bearing;
+  let pitch = data.turn.pitch;
+  const record = (): void => {
+    container.setAttribute("data-bearing", map.getBearing().toFixed(1));
+    container.setAttribute("data-pitch", map.getPitch().toFixed(1));
+  };
+  const apply = (): void => {
+    map.jumpTo({ bearing, pitch });
+    window.history.replaceState(null, "", withTurn(window.location.search, bearing, pitch));
+    record();
+  };
+  map.on("moveend", record);
+  map.on("idle", record);
+  for (const button of region.querySelectorAll<HTMLButtonElement>("button[data-turn], button[data-tilt]")) {
+    button.addEventListener("click", () => {
+      const turn = button.dataset["turn"];
+      const tilt = button.dataset["tilt"];
+      if (turn === "plan" && data.plan !== null) bearing = data.plan;
+      else if (turn === "north") bearing = 0;
+      else if (turn === "left") bearing = wrap360(bearing - TURN_STEP);
+      else if (turn === "right") bearing = wrap360(bearing + TURN_STEP);
+      else if (tilt !== undefined) pitch = Number(tilt);
+      apply();
+    });
+  }
+}
+
 async function start(): Promise<void> {
   const data = pageData();
   const region = document.getElementById("site-plan-map");
@@ -100,10 +141,13 @@ async function start(): Promise<void> {
     const handle = mountMap(container, styleOf(data, window.location.origin, header !== undefined), { workerUrl: data.worker });
     const map = handle.map;
     map.getCanvas().setAttribute("aria-label", data.words.mapLabel);
+    wireTurns(region, container, map, data);
     map.once("load", () => {
       const lons = data.points.map((p) => p.lon);
       const lats = data.points.map((p) => p.lat);
       map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 32, duration: 0 });
+      // The turn the address asked for (0 to 359, and a pitch), set once the box is fitted.
+      if (data.turn.bearing !== 0 || data.turn.pitch !== 0) map.jumpTo({ bearing: data.turn.bearing, pitch: data.turn.pitch });
       map.once("idle", () => {
         // The corners the image source holds, read back from the map: what it draws, not what the page meant to give it.
         const source = map.getSource("plan") as unknown as { coordinates?: number[][] } | undefined;

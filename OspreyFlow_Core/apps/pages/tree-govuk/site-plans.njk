@@ -30,8 +30,20 @@
 {% if view.said %}<div class="govuk-inset-text"><p>{{ view.said }}</p></div>{% endif %}
 {% if view.points %}<div class="site-plan__map" id="site-plan-map" hidden>
 <p class="site-plan__status" id="site-plan-status">{{ words.drawing }}</p>
+<div class="site-plan__turn" role="group" aria-label="{{ words.turnGroup }}">
+{% if not view.mirrored %}<button type="button" class="btn" data-turn="plan">{{ words.turnToPlan }}</button>
+{% endif %}<button type="button" class="btn" data-turn="north">{{ words.northUp }}</button>
+<button type="button" class="btn" data-turn="left">{{ words.turnLeft }}</button>
+<button type="button" class="btn" data-turn="right">{{ words.turnRight }}</button>
+<button type="button" class="btn" data-tilt="30">{{ words.tilt30 }}</button>
+<button type="button" class="btn" data-tilt="60">{{ words.tilt60 }}</button>
+<button type="button" class="btn" data-tilt="0">{{ words.flat }}</button>
+</div>
 <div id="site-map" role="region" aria-label="{{ words.mapLabel }}"></div>
 </div>{% endif %}
+{% if view.bearingSays %}<p>{{ view.bearingSays }}</p>{% endif %}
+{% if view.mirrored %}<p class="govuk-inset-text">{{ words.mirrored }}</p>{% endif %}
+{% if view.badTurn %}<p class="govuk-inset-text">{{ words.badTurn }}</p>{% endif %}
 <figure class="site-plan__picture">
 {#- The picture as uploaded; then, once a grid is drawn, the same picture with the grid's lines over it, in one SVG (its own pixels, no
     stylesheet needed to lay one over the other; the lines take the text's colour, `currentColor`, so no colour is written here). -#}

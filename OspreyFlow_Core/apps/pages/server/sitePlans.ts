@@ -35,7 +35,7 @@ import type { UploadedForm } from "./upload.js";
 import { basemapOf } from "./views/caseMapWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
-import { CORNERS, SITE_WORDS, carriedOf, gridLines, gridSizeOf, pixelOf, readSite, simplePlan, whereOf } from "./views/sitePlansWords.js";
+import { CORNERS, SITE_WORDS, bearingOf, bearingSentence, carriedOf, gridLines, gridSizeOf, pixelOf, readSite, simplePlan, turnOf, whereOf } from "./views/sitePlansWords.js";
 import type { PointRecord, SiteRead } from "./views/sitePlansWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
@@ -178,8 +178,30 @@ async function drawSite(req: Request, res: Response, conduit: Conduit, caseId: s
     toList: listHref(caseId),
     toCase: caseHref(caseId),
   };
+  // GG5e2: the plan's own bearing (or mirrored), and the turn the address asks for (0 to 359, 0 to 60; anything else said and ignored).
+  const plan = site.points ? bearingOf(site.points) : undefined;
+  const asked = req.method === "GET" ? turnOf(req.query["bearing"], req.query["pitch"]) : { bearing: 0, pitch: 0 };
+  const turn = asked ?? { bearing: 0, pitch: 0 };
+  Object.assign(view, {
+    bearingSays: plan === undefined || plan === "mirrored" ? undefined : bearingSentence(plan.bearing),
+    mirrored: plan === "mirrored",
+    badTurn: asked === undefined,
+  });
   const worker = (res.locals["assetIfBuilt"] as (name: string) => string)("modules/map/worker.js");
-  const data = site.points ? JSON.stringify({ page: "site-plan", basemap, worker, image: view.image, points: site.points, rows: site.rows, cols: site.cols, words: { mapLabel: SITE_WORDS.mapLabel, mapFailed: SITE_WORDS.mapFailed } }).replace(/</g, "\\u003c") : undefined;
+  const data = site.points
+    ? JSON.stringify({
+        page: "site-plan",
+        basemap,
+        worker,
+        image: view.image,
+        points: site.points,
+        rows: site.rows,
+        cols: site.cols,
+        plan: plan === undefined || plan === "mirrored" ? null : plan.bearing,
+        turn,
+        words: { mapLabel: SITE_WORDS.mapLabel, mapFailed: SITE_WORDS.mapFailed },
+      }).replace(/</g, "\\u003c")
+    : undefined;
   res.status(over.status ?? 200).render("site-plans", context(SITE_WORDS.title(site.label), view, data ? { pageData: data, draws: true } : {}));
 }
 
@@ -189,6 +211,7 @@ async function sitesGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   const siteId = req.query["site"];
   if (!plain(caseId) || (siteId !== undefined && !plain(siteId))) return notFound(res);
+  for (const field of ["bearing", "pitch"]) if (req.query[field] !== undefined && typeof req.query[field] !== "string") return notFound(res);
   const conduit = await conduitOf(req);
   if (conduit === undefined) return failedPage(res, caseId, 503, SITE_WORDS.listFailed);
   try {
