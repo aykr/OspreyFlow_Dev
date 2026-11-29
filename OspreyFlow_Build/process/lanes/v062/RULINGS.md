@@ -3,6 +3,157 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 05:50 UTC: the morning batch (the owner, in chat)
+
+1. **AD1c's secret: option (1).**
+   - `cp-policy-check` allows `OSPREY_LITELLM_TOKENS_READ_PASSWORD` for litellm, as `keycloak-db`'s is, because ADR-135 Amendment 15 d.4 already has the init step hold it to compute the SCRAM verifier.
+   - **AD1c's round also proves, red first, that only the `litellm-db` init step receives that password and the running gateway container does not.** The check judges by pod and cannot tell them apart.
+   - The per-container allow-list goes on line-fix's after-release list.
+   - AD1c merges after that round. The owner's line, `AD1c send-back 2026-11-29`, is in resume.tsv.
+2. **SE4c's finding** (`GET /v1/admin/datasets/{id}/authors` checks no unit) is fixed before SE4c merges, in one round, red first.
+   - It is the same fault as the dataset-unit part approved on 28 November, **which is SE4c itself**, so it is folded into SE4c and not done twice.
+   - The owner's line, `SE4c send-back 2026-11-29`, is in resume.tsv.
+3. **WS4b:** the owner starts the three server perf runs this morning. It stays held until he says. Its two diffs go in after it merges, never before.
+4. **Parity lines:** the owner re-applies GG2e1's (`a89bb71e`) in the next gap, once CO3k is on main. The conductor first runs `test_functions_yaml.py` and `test_tree_parity.py` on a scratch tree with it applied, and gives the result with "gap for 67". IS5d5's waits until its part is near merging.
+5. **Hand-back 67:** the same gap. The conductor says "gap for 67" when CO3k is on main, the scratch-tree check is green, and nothing holds the merge lock. No merge starts until the owner pastes "gap over".
+6. **Owed live tests:**
+   - The three unread failures are read today and each reported. A failed live test is a real red until shown otherwise.
+   - Group C: the one-file trial as COMMANDS_70 plans. The owner decides after it.
+7. **GG4d, GA1a and SE9j** (verified, stopped overnight on conflicts with main) take main in for one round under rule 5, on the conductor's word. Done at about 06:00.
+8. **Server streams built overnight**, for their rows when cut:
+   - admin (`away/F2`, AD3c, AD3l, AD3m, AD3n, AD3o, AD3d, AD3e1, AD3e2);
+   - studio2 (`away/IS5b1`, IS5b2, CK1, IS5e1);
+   - reports2 (`away/GR4b`, GR5a1, GR5a2, GR5a3, GR5b, GR6a1);
+   - cases (`away/GR1f1`, GR1f2, GR1f3);
+   - the spine (`away/GG2b`, GG2d, GG2e1, GG2e2, GG2f1).
+   - **On the owner's word:** AD3c merged `away/F1`, studio2 built on `away/IS2d`, and reports2 on `away/GR3c`.
+
+## 28 November 2026, about 22:10 UTC: the parity line reverted; CO3j; a lesson (the owner, in chat)
+
+1. **The owner reverted the GG2e1 parity line on main** (`df53237`, a revert of `e60d5f9`). Main is back to the state that passed: `test_functions_yaml.py` is green, 18 of 18 (checked by the conductor at 22:12).
+2. **Merges go on without waiting for the fix:** GR1d's merge reruns first and alone, as a rerun and not a round; then GG2a alone; then the trains, as before.
+3. **CO3i carries on as an ordinary test-only part, merging in its turn, its row adjusted.** Its frozen acceptance is now green on main, and changing it would be a refreeze. So the conductor replaces it with **CO3j**, cut now on the owner's standing (a), and CO3i is retired, "replaced by CO3j".
+   - CO3j adds `scripts-off-live-working-set` to `SCRIPTS_OFF_CLASS`, with a case proving the class is accepted.
+   - Because the test compared classes for equality, CO3j makes the check a subset check, with the earlier three still required. The test is then green with or without the parity line.
+4. **After CO3j is on main, the owner re-applies the same parity-line diff** (`a89bb71e…b357`; his approval stands) in a morning gap. It goes in the morning table.
+5. **The lesson: an approved diff to the owner's own files gets the tests that read that file run before it is applied.** Tonight the adviser's check and the conductor's both proved only that the diff applied; `test_functions_yaml.py` reads `PARITY_EXCEPTIONS.yaml` and went red on main. From now on, with each approved diff to an owner's file, the conductor names the tests that read the file and gives their result on a scratch tree with the diff applied.
+
+## 28 November 2026, about 22:00 UTC: the night, unattended (the owner, in chat; he is away until the morning)
+
+1. **Order:** GR1d's rerun alone, then GG2a alone, then trains of three, SE9k first. **AD1c stays held** for the owner's ruling.
+2. **Reds that are plainly load, not the part's** (as SE9k's stall and GR1d's heartbeat test were), get **one rerun, alone, as a rerun and not a round.** A second red on the same test stops that part only. The conductor carries on with the next verified part and brings it to the owner in the morning as a line problem.
+3. **Builders stay at four.**
+4. **The server:**
+   - The Cases stream starts by itself when GR1d is on origin/main, and the Sigma spine when GG2a is (waiting loops on the build account). The conductor need not say "server ready".
+   - **Two more build streams started at about 21:45 UTC:**
+     - **admin** (`away/F2`, AD3c, AD3l, AD3m, AD3n, AD3o, AD3d, AD3e1, AD3e2);
+     - **studio2** (`away/IS5b1`, IS5b2, CK1, IS5e1).
+   - **On the owner's word:** AD3c merges `away/F1`, and studio2 builds on `away/IS2d`. The conductor says so when it cuts their rows.
+5. **The owed live tests:** 70 is on main (`b9ccda3`). The conductor runs `owed.py pay` and `owed.py live` as `COMMANDS_70.md` says, when doing so does not delay a merge.
+6. **`gate_on_build` stays off.** The conductor does not turn it on. The first by-hand proof on the server did not match the Mac's; the demo-server session is working on the causes.
+7. **Hand-back 67 is not applied, and the conductor does not apply it.** It goes in the next gap, by the owner.
+8. **Pushes:** `push-pending` when CI allows.
+9. **Questions:** the conductor answers the non-owner kinds as recommended and carries on. **The owner's kinds stop only that part and wait for the morning batch:** security, keys or credentials, decision records, widening a permission, client-facing scope, and anything removing what the client page or an ADR requires.
+10. **One table for the morning:**
+    - what merged;
+    - what was refused, and why;
+    - what is waiting for the owner;
+    - what the conductor found about the `merge_slice.py` that 67 saw at 21:51.
+
+## 28 November 2026, about 20:25 UTC: tonight's gap, four applies (the owner, in chat; replaces the gap rules of about 17:30)
+
+1. **The gap covers four applies, in this order, all by the owner in the Mac terminal:**
+   1. hand-back 70;
+   2. `apply-approved GG5b1_ADR152_AMENDMENT2_NOTO`;
+   3. the GG2e1 parity-line commit;
+   4. hand-back 67 (about 20 minutes on its own).
+2. **Merging does not resume 20 minutes after 70's "done" line**, as arranged at about 17:30. **No merge starts until the owner pastes "gap over".** Builders carry on throughout.
+3. **The conductor says "gap for 70"** when GR1d has landed, its records commit is made, and nothing holds the merge lock. **It says "server ready: Cases"** when GR1d is on origin/main.
+
+## 28 November 2026, about 20:00 UTC: four builders beside the Mac's gate; GG4e1; the Alerts stream on GR3b1 (the owner, in chat)
+
+1. **No new builder starts until GR1d lands.** **The dial's balanced builders are back to 4 from now**, until the server takes over the merge proofs: six beside the Mac's gate stalled SE9k's `make test` (1,200 s of no output, ended, not the part's fault). Running builders finish; no new one starts above 4.
+2. **A new line, `GG4e1 clear-stop 2026-11-28`, is in resume.tsv.** It is cleared after GR1d lands.
+3. **The Alerts stream on the server was blocked by GR3b1** (its goldens), which the Reports stream had already built. **On the owner's word, once, the Alerts session merges `away/GR3b1` into `away/RM1b` and builds on it.** The conductor says so when it cuts RM1b's row.
+4. "server ready: Cases" and "gap for 70" at about 20:55, as planned.
+
+## 28 November 2026, about 18:45 UTC: the 28 questions of the three drafting indexes (the owner, in chat)
+
+26 questions are answered. S-O2 and T (AD4) follow separately.
+
+**Security and access**
+- **R-O4 (a).** A security part is cut now: **SE4b** (the owner's "SE-EO"). Every export route asks `export_override` for an override, each red first with a planted fault at the real call site. GR6a2 merges after it and offers the override's fields only to a holder of the right.
+- **A-O-A4 (a) for the pages, and more.** A Conduit security part is cut now, to merge before the release: **SE4c**. The dataset routes (`PUT …/egress`, `…/promotion-policy`, `…/owners`, `GET …/cases`) check the administrator's unit, red first. AD3h, AD3i and AD3j build and merge as React behaves meanwhile.
+- **A-O-A7 (a).**
+  - One password field, never pre-filled.
+  - The anti-forgery check runs first.
+  - The key is sent once and kept nowhere.
+  - **The owner's five rules for keys in Admin forms are each tested by name:** write-only; replace and remove, never reveal; audited without the key; only a holder of the right; the server command stays as a second route.
+  - Never accepted narrower.
+- **A-O-A1 and A-O-A9 (a).** Shown once on the POST's own page, never in the session or the address.
+- **A-O-A8 (b), late.** A part to keep map keys as model keys are kept, after the pages and before the release if time allows. A backlog row now (row 55).
+
+**Scope and closing rows**
+- R-O1 (a). R-O2 (a). R-O3 (a). R-O5 (a).
+- R-O6: the adviser checks GR3b1's Makefile diff when GR3b1 merges, and the owner applies it.
+- S-O1 (a): no job file in 0.7.0; the parity line as a diff for the owner.
+- S-O3 (a): X3, X4, X6 and X7 come after 0.7.0.
+- A-O-A2 (a). A-O-A3 (a). A-O-A5 (a), with its backlog row (row 56). A-O-A6 (a).
+- O-F2 (a). O-F3 (a). P7 (a). O-S1 (a). O-S2 (a).
+
+**Two that differ from the drafts**
+- **O-H1 (b):** Welcome becomes a section of Help; it is not dropped. ("I ruled every screen.")
+- **O-F1 (a) for 0.7.0, behind sign-in.** The owner is asking the client whether the accessibility and cookies statements must be public. A backlog row until he hears (row 57).
+
+**Still open**
+- S-O2 (IS5f1's upload) waits for the owner's answer to GG3e's question 3.
+- T (AD4): the owner answers the AD4 draft's questions 0 to 9 separately. **No AD4 part is cut until then.**
+
+**Each parity line and each decision-record change goes to the owner as a diff, with its sha256, for the adviser to check before he applies it.** No other row is cut from the drafting branches until the owner says.
+
+## 28 November 2026, about 18:30 UTC: three more server streams; the three drafting branches (the owner, in chat)
+
+1. **Three more server build streams have started from the new briefs.** **No Mac builder starts for any of these parts.**
+   - **Reports:** GR3b1, GR3b2, GR3c, GR3d, GR6b.
+   - **Alerts:** RM1b, RM1c, RM1d1, RM1d2, RM1e.
+   - **Studio:** F1, GS0, GS3, GS2, GS1, IS2d.
+2. **Each away branch carries its brief and its proposed row as its first commit.** The conductor cuts the row from that commit when the branch comes in, and round 1 merges `away/<ID>`.
+3. **The three drafting branches** (`drafts/reports-alerts`, `drafts/studio`, `drafts/admin-frame`) hold 99 briefs and their indexes.
+   - The owner's questions in them go to him first.
+   - No other row is cut from them until he says.
+
+## 28 November 2026, about 17:30 UTC: tonight's gap, shorter (the owner, in chat; for tonight only)
+
+1. **In the gap the owner applies 70 and the two diffs.** 67 waits and goes in with a later hand-back.
+   - The two diffs were checked by the adviser: hashes `a89bb71e…b357` (GG2e1's parity line) and `05cf0c7f…8c59` (GG5b1's ADR-152 Amendment 2), no placeholder left, both applying on main.
+   - **approved: GG5b1_ADR152_AMENDMENT2_NOTO 05cf0c7f** (the owner's word in chat). It goes through the line's procedure: `approve-diff`, then `apply-approved`.
+   - GG2e1's diff touches `apps/pages/PARITY_EXCEPTIONS.yaml`, which `apply-approved` never takes. It is the owner's own commit, with the trailer `Owner-Approved-Diff: GG2e1_PARITY_LINE a89bb71e`.
+2. **The gap ends** when `/tmp/apply70.out` on the Mac shows "done: … committed on main" and the owner has said the diffs are in, **or 20 minutes after that "done" line if he says nothing.** Then the conductor makes its records commit, pushes, and resumes merges.
+3. **If apply_70 stops ("stopped at …"),** it has taken itself back. The conductor resumes without it and tells the owner in the morning.
+
+## 28 November 2026, about 17:15 UTC: "server ready:", a standing rule to keep the server busy (the owner, in chat)
+
+The conductor tells the owner **at once, not in the batch**, in one line beginning **"server ready:"**, whenever:
+1. **a part the server could build becomes unblocked**, because its prerequisite has merged (today: GR1d opens the Cases stream, GG2a opens the Sigma spine);
+2. **a server branch** (`away/<ID>` or `drafts/…`) **has finished** and is ready to come into the line, or to be cut into rows;
+3. **the conductor has cut rows for a group of new briefs**, so a build stream for them could start.
+
+**No Mac builder starts for a part the owner has given to a server stream.**
+
+## 28 November 2026, about 17:10 UTC: the 17:00 batch answered (the owner, in chat)
+
+1. **Lines in resume.tsv, dated today:**
+   - `PL8b send-back` (round 3: the identity-switch test's copied tree);
+   - `GG4e1 clear-stop`. The conductor's (a) for GG4e1's surface stands: a fixed 960 × 480.
+2. **O1 (a):** GG2b narrows GG2a's "never served" test to the budget page and the perf harness, red first.
+3. **O2 (a):** the strength and rarity sort is left off a saved view, said in words, and offered on GG2e2's live Matrix.
+4. **O3 (a):** the parity line as written. The owner applies `slices/drafts_2026-11-28/GG2e1_PARITY_LINE.diff` after the adviser has checked it.
+5. **O4 approved.** The owner applies `slices/drafts_2026-11-28/GG5b1_ADR152_AMENDMENT2_NOTO.diff` the same way.
+6. **GG4d's Q4 and Q6 are approved as built:** no source document offered on the form, and no marking below the item's own. Offering a source document later is a backlog row (row 53). GG4d may merge.
+7. **Items 5 and 6 of the batch** (the standing accept's word check on "key"; the dial counting a verifying part as busy) **go on line-fix's after-release list.**
+8. **Builders: the dial's balanced setting is 6 from now.**
+9. **When the SE9k, GR1d and AD1c train lands, the conductor says "gap for 70" and starts no merge.** The owner applies 70 and 67 then.
+
 ## 28 November 2026, about 13:40 UTC: parallel merge proofs, the evening gap for 70, the server's drafts (the owner, in chat)
 
 1. **Parallel merge proofs are approved** (line-fix's `PLAN_PARALLEL_PROOFS.md`). Step 1 puts the full gate on the build account, in shadow first. Nothing changes for the conductor until the owner switches something on.

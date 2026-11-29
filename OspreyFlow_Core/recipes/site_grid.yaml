@@ -24,6 +24,9 @@ ontology_version: 17
 
 defaults:
   provenance: {state: asserted}
+  # SE9k: the grid route replaces `originator` and `owning_unit` with the site's own owning unit at
+  # each draw (`services/api/app.py`, `set_site_grid`). The values here mark nothing the product
+  # draws; they remain because a recipe's defaults must name a unit.
   handling: {classification: OFFICIAL, handling_code: P, originator: unit-1, owning_unit: unit-1}
 
 row_template:

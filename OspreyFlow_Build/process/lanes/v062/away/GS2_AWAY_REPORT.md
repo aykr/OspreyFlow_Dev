@@ -129,3 +129,27 @@ The brief has none, and INDEX.md names none for GS2. Two choices of my own:
 2. **`test_functions_yaml.py`'s two loosened lines**, and the "built" comment in `FUNCTIONS.yaml`.
 3. **The DM section's new paragraph.** It sits before the table, inside DM, so IS4a's "after DM" section does not meet it.
    Check with `git merge-tree` if IS4a is in flight.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November). Nothing pushed, nothing
+merged into main.
+
+- **Level with main at `ac0fb1d5e`**, through `away/GS3` (level, with its catch-up): `git merge --no-edit away/GS3`,
+  merge commit `07e71a9d2`. **No conflicts.** `routes.yaml` keeps main's lines, then `/studio`, `/studio/releases`,
+  `/studio/dataset-map`.
+- **Tests and checks**, through `d246_ns.sh` at nice 19 from `~/away-cu-studio`:
+  - GOV.UK and Default dataset map, GOV.UK frame and Releases, HP, F1's places: **133 passed**.
+  - GOV.UK walks `keyboard/` and `scripts-off/` for the dataset map, the frame and Releases: **21 passed**.
+  - `npm test --workspace apps/pages` (plain `TMPDIR`): **1320 passed, 0 failed**.
+  - lint, typecheck, `no_react_check`, ruff: clean. The brief's 15 pytest files: **885 passed**.
+  - `citation-check` (3435 files), `ui-words-check` and its test (8 passed), `design-check` and `colour_drift_check`,
+    `route-coverage-check` (435, no drift), `test-file-coverage-check` (1323, no drift): all exit 0.
+- **Review against the brief.** Cases 1 to 12 each have a test (DM1 to DM24 and the two GOV.UK-only cases). DM8 holds the four
+  refusals (no right, a case no longer opened, another person's dataset, one that does not exist) to one page byte for byte
+  but for the nonce; DM21 holds the save to the same; DM24 holds a hidden pipeline unnamed and uncounted. DM10's link reads
+  F1's places, with a test-only Model page standing in until GS1 (GS1's catch-up checks the real one). No "recipe" on
+  screen (`recipe_id` is read in code only); no folder walk; no fixed port; DM rows edited in place.
+- **Findings:** none needing a change.
+- **Still open (the conductor's, not the owner's):** the report's question 1, whether a closed row is "built" or "planned"
+  with a route. The line's other closed rows differ; one convention is the conductor's to pick.

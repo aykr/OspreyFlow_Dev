@@ -607,6 +607,21 @@ describe("Releases on the GOV.UK tree: what that tree adds", () => {
     expect(summary((await checked(stranger, token)).text)).toContain(REFUSED_BODY("The import"));
   });
 
+  it("SR3 (SF11): on Releases a dataset that is another person's and one that does not exist give the same page, byte for byte but for the nonce, naming neither", async () => {
+    // Catch-up, 29 November 2026: the brief's case 8 compares these two; the cases above compare another person's dataset with a
+    // right not held. The dataset is asked for by address (`?dataset=`), as a Needs-you jump or an edited address would.
+    const stranger = person({ id: "analyst-2", cases: [caseRow({ id: "case-x", name: "Not yours", datasets: ["Their dataset"], dataset_ids: ["their-ds"] })] });
+    const w = await make(person(), [stranger]);
+    const page = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="-"').split("their-ds").join("ID").split("no-such-ds").join("ID");
+    const theirs = await w.get(`${PAGE}&dataset=their-ds`);
+    const nowhere = await w.get(`${PAGE}&dataset=no-such-ds`);
+    expect(theirs.status).toBe(200);
+    expect(nowhere.status).toBe(theirs.status);
+    expect(page(theirs.text)).toBe(page(nowhere.text));
+    expect(theirs.text).not.toContain("Their dataset");
+    expect(theirs.text).not.toContain("Not yours");
+  });
+
   it("SR12: the GOV.UK app leaves the upload's own reader to check its token: a token not first is refused before any file is held", async () => {
     const w = await make();
     const late = await upload(w, FOLDER, { tokenFirst: false });
