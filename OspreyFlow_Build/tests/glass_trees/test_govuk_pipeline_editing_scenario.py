@@ -56,6 +56,7 @@ ROW = "studio-pipelines-place"
 GOVUK = "GOV.UK"
 TESTS = {
     "pipeline-editing.test.ts": PAGES / "test" / "govuk" / "pipeline-editing.test.ts",
+    "pipeline-joining.test.ts": PAGES / "test" / "govuk" / "pipeline-joining.test.ts",
     "pipelineEdit.test.ts": PORTED_TESTS,
     "govuk/keyboard/pipeline-editing.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "pipeline-editing.spec.ts",
     "govuk/scripts-off/pipeline-editing.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "pipeline-editing.spec.ts",
@@ -68,6 +69,10 @@ BRIEF: dict[str, str] = {
     "PE14": "pipelineEdit.test.ts",
     "PE15": "govuk/keyboard/pipeline-editing.spec.ts",
     "PE16": "govuk/scripts-off/pipeline-editing.spec.ts",
+    # Slice IS4c2: Join, Union and the line form.
+    **{f"PE{n}": "pipeline-joining.test.ts" for n in range(19, 29)},
+    "PE29": "govuk/keyboard/pipeline-editing.spec.ts",
+    "PE30": "govuk/scripts-off/pipeline-editing.spec.ts",
 }
 SPEC_09_SAYS = (
     "Editing by form",
@@ -77,6 +82,8 @@ SPEC_09_SAYS = (
     "with no expression (rule 8)",
     "for a copy with no transformation the gate is not asked",
     "Scenario PE",
+    "Join two boxes",
+    "none chosen for the person",
 )
 #: What the editor's template may hold: text inputs (a name, a column, a value) and selects from catalogues; never a field whose
 #: content would be run (a textarea, a code editor), and never a script or an inline handler.
@@ -245,7 +252,7 @@ def keyboard_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{name} presses no key")
         if name.startswith("govuk/scripts-off/") and "javaScriptEnabled: false" not in code:
             found.append(f"{name} never switches scripts off")
-    for needed in ("Add to the pipeline", "Apply step settings", "Save the pipeline", "toBeFocused"):
+    for needed in ("Add to the pipeline", "Apply step settings", "Save the pipeline", "toBeFocused", "Add the line", "Remove this line", "Keep every left row"):
         if needed not in data["walk"]:
             found.append(f"the editing walk never reaches {needed!r}")
     return found

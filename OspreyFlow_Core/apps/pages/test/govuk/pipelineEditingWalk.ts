@@ -25,6 +25,9 @@ export async function editingWalk(page: Page, base: string): Promise<void> {
   await expect(reads).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(reads).toHaveValue("orders");
+  // The second box (for a Join or a Union, slice IS4c2) is left as none for a one-input step.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("combobox", { name: "Right (for a Join or a Union)" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Add", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -49,4 +52,58 @@ export async function editingWalk(page: Page, base: string): Promise<void> {
   await expect(page).toHaveURL(new RegExp(`pipeline=${PIPELINE_ID}&saved=1$`));
   await expect(page.getByText("The pipeline is saved.")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Step \d+ Filter Filter$/ })).toBeVisible();
+}
+
+/** PE29 and PE30: a Join added and both sides set; a line added with Join two boxes; a line removed; each result read. */
+export async function joiningWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+  await expect(page.locator(":target")).toBeFocused();
+
+  // Add a Join (after the two sources and the four one-input steps) of Orders and Suppliers.
+  const what = page.getByRole("combobox", { name: "What to add" });
+  await what.focus();
+  for (let i = 0; i < 6; i += 1) await page.keyboard.press("ArrowDown");
+  await expect(what).toHaveValue("step:join");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("combobox", { name: "Reads", exact: true })).toHaveValue("orders");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("combobox", { name: "Right (for a Join or a Union)" })).toHaveValue("suppliers");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Not saved yet: 1 change")).toBeVisible();
+
+  // Its drawer: both keys typed (the columns are not known until the pipeline is profiled), every left row kept, applied.
+  const drawer = page.getByRole("complementary", { name: "Settings of Join" });
+  await drawer.getByRole("textbox", { name: "Left key column" }).focus();
+  await page.keyboard.type("supplier_code");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("code");
+  await drawer.getByRole("radio", { name: "Keep every left row" }).focus();
+  await page.keyboard.press("Space");
+  await expect(drawer.getByRole("radio", { name: "Keep every left row" })).toBeChecked();
+  await drawer.getByRole("button", { name: "Apply step settings" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Not saved yet: 2 changes")).toBeVisible();
+
+  // Join two boxes: Suppliers into the Filter, which says what it read before.
+  await page.getByRole("combobox", { name: "From", exact: true }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("combobox", { name: "From", exact: true })).toHaveValue("suppliers");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("combobox", { name: "To", exact: true })).toHaveValue("filter_open");
+  await page.getByRole("button", { name: "Add the line" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Open orders read Orders with suppliers; it now reads Suppliers.")).toBeVisible();
+
+  // Remove that line from the Filter's drawer, which the line opened.
+  const filter = page.getByRole("complementary", { name: "Settings of Open orders" });
+  await filter.getByRole("button", { name: "Remove this line Suppliers" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("complementary", { name: "Settings of Open orders" }).getByText("Nothing feeds this step yet.")).toBeVisible();
+  await expect(page.getByText("Not saved yet: 4 changes")).toBeVisible();
 }

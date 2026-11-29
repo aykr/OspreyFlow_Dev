@@ -405,8 +405,8 @@ owed for 0.7.5.
    drawing works with scripts off (point 9). The drawing, read-only: *to be built by IS4g1*; boxes dragged on, or added by
    keyboard: *to be built by IS4g2a*.
 3. **Boxes joined by their dots, by pointer, and by keyboard: press one dot, then the other** (point 1). *To be built by IS4g2b*;
-   the line form that does the same job with scripts off: *to be built by IS4c2*.
-4. **The join-two-sources step** (the Join of `schemas/staging.py`, two tables on a declared key). *To be built by IS4c2.*
+   the line form that does the same job with scripts off: *as built (IS4c2)*, below.
+4. **The join-two-sources step** (the Join of `schemas/staging.py`, two tables on a declared key). *As built (IS4c2)*, below.
 5. **The staging container is not in the graph** (Amendment 22 item 5): each step is a box, and nothing groups them. *As built
    (IS4a)*: the page draws each node the pipeline holds as its own step, and no node stands for the staging steps together.
 6. **Target items**, each with one of three choices, worded "use it, or create" (`reference`), "use it only" (`reference_only`)
@@ -515,6 +515,19 @@ gestures will submit the same forms:
   words, the copy kept, if it is no longer `base` (the owner's O7 (a); the PUT carries no expected version, so this is not atomic).
   Every refusal of the save is the Conduit's, in its words, the copy kept: the gate's, a viewer's, a composite case's, an expert
   step changed without `write_sql_transforms`. The page never refuses a save on its own guess of a right.
+- **Join and Union** (*as built, IS4c2*). Add to the pipeline offers a Join and a Union, each reading the box chosen in Reads and a
+  second, different box. A Join's drawer sets its two tables, its two key columns (each chosen from its side's columns, read as the
+  person may read them: a step's from its staging preview, the pipeline's own source's from its sample; a box whose columns are
+  withheld from the person lists none and says so; one whose columns are not known until it is profiled is typed), a key's
+  normalising from the text adapters, which rows it keeps ("Keep only rows that match" or "Keep every left row", none chosen for the
+  person) and the right side's columns to bring across. A Join with no key, or no choice of rows, is refused in words. A Union's
+  tables are tick boxes, two or more. The gate's own words say the rest (the marking guard of ADR-140 Amendment 19, tables of
+  different columns).
+- **The line form, the twin of the dots** (*as built, IS4c2*): **Join two boxes** takes a From box (a source or a step) and a To step,
+  with a side for a Join, and **Add the line** sets what the To step reads: a one-input step's input is replaced, and the page says
+  what it read before; a Join's chosen side is filled; a Union gains the table. A line into anything but a step, one that would make
+  a cycle, and one into a Join with no side are refused in words naming both boxes. Each step's drawer lists its lines in, each with
+  **Remove this line**. Nothing groups steps (no container: ADR-140 Amendment 22 item 5).
 
 ## 2. Stage 1 — Connect
 
