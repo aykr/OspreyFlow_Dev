@@ -26,6 +26,8 @@ import { help } from "./help.js";
 import { studioModel } from "./model.js";
 import { packTrends } from "./packTrends.js";
 import { studioFrame, studioReleases } from "./studio.js";
+import { packsPage } from "./packs.js";
+import { publishedPage } from "./published.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -40,4 +42,6 @@ export const PAGES: readonly PageModule[] = [
   boardsPage,
   alertQueue,
   documentPage,
+  packsPage,
+  publishedPage,
 ];

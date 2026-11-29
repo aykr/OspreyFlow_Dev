@@ -1,0 +1,214 @@
+{
+  "answers": [
+    {
+      "body": {
+        "items": [
+          {
+            "added_at": "2026-11-02T10:01:00Z",
+            "added_by": "someone-synthetic",
+            "alert": null,
+            "assessment": null,
+            "entity": null,
+            "id": "item-kinds-note",
+            "kind": "note",
+            "marking": "OFFICIAL",
+            "note": "Seen from the quay on the Tuesday.",
+            "replaced_at": null,
+            "replaced_by": null,
+            "trend": null,
+            "trend_id": null
+          },
+          {
+            "added_at": "2026-11-02T10:02:00Z",
+            "added_by": "someone-synthetic",
+            "alert": {
+              "alert_id": "alert-kinds-1",
+              "entities": [
+                {
+                  "entity_type": "Person",
+                  "list_entry_on": null,
+                  "name": "Robin Quay",
+                  "node_id": "n-harbour-master"
+                }
+              ],
+              "explanation": "Robin Quay received five payments just under the reporting threshold in one week.",
+              "hotlist_entry": null,
+              "kind": "typology",
+              "links": [
+                {
+                  "edge_id": "e-paid-1",
+                  "source_name": "Estuary Ferries Ltd",
+                  "target_name": "Robin Quay",
+                  "type": "PAID"
+                }
+              ],
+              "match": "inferred",
+              "node_ids": [
+                "n-harbour-master"
+              ],
+              "outcome": null,
+              "raised_at": "2026-10-12T09:00:00Z",
+              "reason": null,
+              "severity": "high",
+              "status": "open",
+              "transactions": [
+                {
+                  "amount": 9800.0,
+                  "occurred_at": "2026-10-06T14:00:00Z",
+                  "source_name": "Estuary Ferries Ltd",
+                  "target_name": "Robin Quay"
+                }
+              ],
+              "typology": "structuring",
+              "window": {
+                "valid_from": "2026-10-05T00:00:00Z",
+                "valid_to": "2026-10-12T00:00:00Z"
+              }
+            },
+            "assessment": null,
+            "entity": null,
+            "id": "item-kinds-alert",
+            "kind": "alert",
+            "marking": "OFFICIAL",
+            "note": null,
+            "replaced_at": null,
+            "replaced_by": null,
+            "trend": null,
+            "trend_id": null
+          },
+          {
+            "added_at": "2026-11-02T10:04:00Z",
+            "added_by": "someone-synthetic",
+            "alert": null,
+            "assessment": null,
+            "entity": null,
+            "id": "item-kinds-harbour",
+            "kind": "trend",
+            "marking": "OFFICIAL",
+            "note": null,
+            "replaced_at": null,
+            "replaced_by": null,
+            "trend": {
+              "as_of": "2026-10-30T08:00:00Z",
+              "definition": {
+                "event_types": [
+                  "MET"
+                ],
+                "filters": [],
+                "group_by": null,
+                "interval": "week",
+                "measure": "count",
+                "measure_field": null,
+                "source": "events",
+                "title": "Harbour meetings",
+                "weeks": 8
+              },
+              "marking": "OFFICIAL",
+              "result": {
+                "classifications": [
+                  "OFFICIAL"
+                ],
+                "events": 2,
+                "handlings": [
+                  {
+                    "classification": "OFFICIAL",
+                    "handling_code": "P",
+                    "originator": "unit-1",
+                    "owning_unit": "unit-1"
+                  }
+                ],
+                "interval": "week",
+                "measure": "count",
+                "points": [
+                  {
+                    "period_start": "2026-10-05T00:00:00Z",
+                    "series": null,
+                    "value": 3.0
+                  },
+                  {
+                    "period_start": "2026-10-19T00:00:00Z",
+                    "series": null,
+                    "value": 5.0
+                  }
+                ],
+                "series": [],
+                "total": 8.0,
+                "unvalued": 0
+              },
+              "window_start": "2026-09-04T00:00:00Z"
+            },
+            "trend_id": "trend-item-kinds-harbour"
+          },
+          {
+            "added_at": "2026-11-02T10:05:00Z",
+            "added_by": "someone-synthetic",
+            "alert": null,
+            "assessment": null,
+            "entity": {
+              "caption": "The ferry company the payments came from.",
+              "entity_type": "Organisation",
+              "name": "Estuary Ferries Ltd",
+              "node_id": "n-ferry-company"
+            },
+            "id": "item-kinds-entity",
+            "kind": "entity",
+            "marking": "OFFICIAL",
+            "note": null,
+            "replaced_at": null,
+            "replaced_by": null,
+            "trend": null,
+            "trend_id": null
+          },
+          {
+            "added_at": "2026-11-02T10:06:00Z",
+            "added_by": "someone-synthetic",
+            "alert": null,
+            "assessment": {
+              "author": "someone-synthetic",
+              "contradicting": [
+                "n-ferry-company"
+              ],
+              "created_at": "2026-11-02T10:00:00Z",
+              "judgement_id": "judgement-harbour",
+              "probability_band": "likely",
+              "statement": "The harbour master meets the ferry company weekly.",
+              "supporting": [
+                "n-harbour-master"
+              ]
+            },
+            "entity": null,
+            "id": "item-kinds-assessment",
+            "kind": "assessment",
+            "marking": "OFFICIAL",
+            "note": null,
+            "replaced_at": null,
+            "replaced_by": null,
+            "trend": null,
+            "trend_id": null
+          }
+        ],
+        "marking": "OFFICIAL",
+        "pack": {
+          "created_at": "2026-11-01T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "id": "pack-kinds",
+          "investigation_id": "case-estuary",
+          "title": "Quayside review",
+          "updated_at": "2026-11-01T09:00:00Z",
+          "versions": []
+        },
+        "withheld": true
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-estuary/packs/pack-kinds",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "level": "editor",
+  "reader": "official-editor",
+  "route": "pack-routes",
+  "world": "kinds",
+  "written_by": "python -m scripts.page_goldens --write pack-routes"
+}

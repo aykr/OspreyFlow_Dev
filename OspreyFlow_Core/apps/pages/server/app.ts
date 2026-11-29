@@ -212,6 +212,8 @@ export function createApp(deps: AppDeps): Express {
   // What the Studio pages (slice IS5a) read from the app: the Conduit's address and limits, the store that holds a staged
   // release folder, the clock and the log. Settings, never a request's own.
   const stagedStore = deps.stagedStore ?? new MemorySessionStore({ clock, sweepEveryMs: STAGED_SWEEP_MS });
+  // The paths of the pages this tree serves: the Reports places (`views/reportsNav.ts`, slice GR3c) draw a place only where its page is.
+  app.locals["pagePaths"] = new Set((deps.pages ?? []).filter((page) => servedBy(page, tree)).map((page) => page.path));
   app.locals["studio"] = {
     forward: deps.forward,
     store: stagedStore,

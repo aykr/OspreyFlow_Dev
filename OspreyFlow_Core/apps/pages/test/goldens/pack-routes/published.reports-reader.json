@@ -1,0 +1,162 @@
+{
+  "answers": [
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "record_assessment"
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-estuary/packs/pack-published",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "investigation_id": "case-estuary",
+        "items": [
+          {
+            "added_at": "2026-11-02T10:02:00Z",
+            "added_by": "someone-synthetic",
+            "alert": null,
+            "assessment": null,
+            "entity": null,
+            "id": "item-published-ferry",
+            "kind": "trend",
+            "marking": "OFFICIAL",
+            "note": null,
+            "replaced_at": null,
+            "replaced_by": null,
+            "trend": {
+              "as_of": "2026-10-30T08:00:00Z",
+              "definition": {
+                "event_types": [
+                  "MET"
+                ],
+                "filters": [],
+                "group_by": null,
+                "interval": "week",
+                "measure": "count",
+                "measure_field": null,
+                "source": "events",
+                "title": "Ferry crossings",
+                "weeks": 8
+              },
+              "marking": "OFFICIAL",
+              "result": {
+                "classifications": [
+                  "OFFICIAL"
+                ],
+                "events": 1,
+                "handlings": [
+                  {
+                    "classification": "OFFICIAL",
+                    "handling_code": "P",
+                    "originator": "unit-1",
+                    "owning_unit": "unit-1"
+                  }
+                ],
+                "interval": "week",
+                "measure": "count",
+                "points": [
+                  {
+                    "period_start": "2026-09-14T00:00:00Z",
+                    "series": null,
+                    "value": 2.0
+                  }
+                ],
+                "series": [],
+                "total": 2.0,
+                "unvalued": 0
+              },
+              "window_start": "2026-09-04T00:00:00Z"
+            },
+            "trend_id": "trend-item-published-ferry"
+          },
+          {
+            "added_at": "2026-11-02T10:01:00Z",
+            "added_by": "someone-synthetic",
+            "alert": null,
+            "assessment": null,
+            "entity": null,
+            "id": "item-published-harbour",
+            "kind": "trend",
+            "marking": "OFFICIAL",
+            "note": null,
+            "replaced_at": null,
+            "replaced_by": null,
+            "trend": {
+              "as_of": "2026-10-30T08:00:00Z",
+              "definition": {
+                "event_types": [
+                  "MET"
+                ],
+                "filters": [],
+                "group_by": null,
+                "interval": "week",
+                "measure": "count",
+                "measure_field": null,
+                "source": "events",
+                "title": "Harbour meetings",
+                "weeks": 8
+              },
+              "marking": "OFFICIAL",
+              "result": {
+                "classifications": [
+                  "OFFICIAL"
+                ],
+                "events": 2,
+                "handlings": [
+                  {
+                    "classification": "OFFICIAL",
+                    "handling_code": "P",
+                    "originator": "unit-1",
+                    "owning_unit": "unit-1"
+                  }
+                ],
+                "interval": "week",
+                "measure": "count",
+                "points": [
+                  {
+                    "period_start": "2026-10-05T00:00:00Z",
+                    "series": null,
+                    "value": 3.0
+                  },
+                  {
+                    "period_start": "2026-10-19T00:00:00Z",
+                    "series": null,
+                    "value": 5.0
+                  }
+                ],
+                "series": [],
+                "total": 8.0,
+                "unvalued": 0
+              },
+              "window_start": "2026-09-04T00:00:00Z"
+            },
+            "trend_id": "trend-item-published-harbour"
+          }
+        ],
+        "marking": "OFFICIAL",
+        "pack_id": "pack-published",
+        "published_at": "2026-11-03T15:00:00Z",
+        "published_by": "someone-synthetic",
+        "published_by_name": "Sam Synthetic",
+        "title": "Estuary movements (published)",
+        "version": 1,
+        "withheld": false
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-estuary/packs/pack-published/published",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "level": "viewer",
+  "reader": "reports-reader",
+  "route": "pack-routes",
+  "world": "published",
+  "written_by": "python -m scripts.page_goldens --write pack-routes"
+}

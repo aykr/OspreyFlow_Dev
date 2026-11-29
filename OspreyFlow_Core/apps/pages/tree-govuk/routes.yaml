@@ -16,3 +16,5 @@ routes:
   - /cases/boards
   - /alert-queue
   - /cases/document
+  - /packs
+  - /reports/published

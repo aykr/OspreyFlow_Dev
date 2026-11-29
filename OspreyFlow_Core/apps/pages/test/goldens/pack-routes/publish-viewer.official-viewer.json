@@ -1,0 +1,93 @@
+{
+  "answers": [
+    {
+      "body": {
+        "items": [
+          {
+            "added_at": "2026-11-02T10:01:00Z",
+            "added_by": "someone-synthetic",
+            "alert": null,
+            "assessment": null,
+            "entity": null,
+            "id": "item-publish-viewer-note-a",
+            "kind": "note",
+            "marking": "OFFICIAL",
+            "note": "Seen from the quay on the Tuesday.",
+            "replaced_at": null,
+            "replaced_by": null,
+            "trend": null,
+            "trend_id": null
+          },
+          {
+            "added_at": "2026-11-02T10:02:00Z",
+            "added_by": "someone-synthetic",
+            "alert": null,
+            "assessment": null,
+            "entity": null,
+            "id": "item-publish-viewer-note-b",
+            "kind": "note",
+            "marking": "OFFICIAL",
+            "note": "Checked twice.",
+            "replaced_at": null,
+            "replaced_by": null,
+            "trend": null,
+            "trend_id": null
+          }
+        ],
+        "marking": "OFFICIAL",
+        "pack": {
+          "created_at": "2026-11-01T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "id": "pack-publish-viewer",
+          "investigation_id": "case-estuary",
+          "title": "Quayside review",
+          "updated_at": "2026-11-01T09:00:00Z",
+          "versions": [
+            {
+              "published_at": "2026-11-03T15:00:00Z",
+              "published_by": "someone-synthetic",
+              "published_by_name": "Sam Synthetic",
+              "version": 1,
+              "withdrawal_reason": null,
+              "withdrawn_at": null,
+              "withdrawn_by": null,
+              "withdrawn_by_name": null
+            }
+          ]
+        },
+        "withheld": false
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-estuary/packs/pack-publish-viewer",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": "case-estuary"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-estuary/packs/pack-publish-viewer/publish",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "detail": "case-estuary"
+      },
+      "json": {
+        "reason": "Superseded by the quarterly pack."
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-estuary/packs/pack-publish-viewer/versions/1/withdraw",
+      "query": {},
+      "status": 403
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "level": "viewer",
+  "reader": "official-viewer",
+  "route": "pack-routes",
+  "world": "publish-viewer",
+  "written_by": "python -m scripts.page_goldens --write pack-routes"
+}
