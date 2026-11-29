@@ -213,9 +213,11 @@ def test_the_public_appearance_read_names_no_person_and_no_time(world: World) ->
         for leak in ("admin-1", "admin", str(world.folder), APPEARANCE_FILE, "appearance-settings",
                      "2026", "changed", "_at", "_by", "exists", "osprey.yaml"):  # fmt: skip
             assert leak not in said, (leak, said)
+        # The app's CORS layer adds `Vary: Origin` to every answer; it says nothing of the file.
         assert {h.lower() for h in answer.headers} <= {
-            "content-type", "content-length", "cache-control",
+            "content-type", "content-length", "cache-control", "vary",
         }, answer.headers  # fmt: skip
+        assert answer.headers.get("vary", "Origin") == "Origin"
     # The headers are the same shape before and after the file exists: nothing tells them apart.
     assert set(before.headers) == set(after.headers)
 

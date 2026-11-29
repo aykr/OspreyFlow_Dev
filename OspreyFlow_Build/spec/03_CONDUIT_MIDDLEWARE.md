@@ -79,7 +79,9 @@ GET    /v1/openapi.json                        the API's OpenAPI document, its i
 is served under `/v1/`, so the workspace's proxy carries it to the deployment's address with every
 other route (`05_DEPLOYMENT.md` §2.6.1), and it takes a signed-in principal as every other `/v1`
 route does; any signed-in person may read it. FastAPI's own unauthenticated copies (`/openapi.json`,
-`/docs`, `/redoc`) are switched off: no page of this API answers without sign-in except `/healthz`.
+`/docs`, `/redoc`) are switched off: no page of this API answers without sign-in except `/healthz` and
+`GET /v1/appearance` (ADR-152 X8 and Amendment 6 point 7: how every page is drawn, the sign-in page's
+included, told to everyone; the presentational keys only). `test_principal_free_routes.py` pins the two.
 
 **Its `info.version` is the release, from one source.** The deployment's version is the code's own
 (ADR-114 Amendment 47): its `VERSION` file when that names a release; else, where `.git`'s tree is the
@@ -1448,6 +1450,8 @@ GET    /v1/admin/models/usage                              calls and tokens per 
 POST   /v1/admin/models/checks                             the check before Add (ADR-135 Amendment 14): an engine not yet added and its key where it has one (`{"provider": ModelProviderConfig, "key": "…"}`), the body read by the route so no refusal echoes it; the key handed straight to the gateway as the engine's credential, each typed model asked one call of at most one token; `EngineCheckResult` in fixed words, its `check` id on a pass, nothing kept on a refusal; a key-shaped label or reference refused; audited; manage_models
 POST   /v1/admin/models/checks/{check_id}/add               Add: the engine made from a passed check, never taking the key again; 404 for no such check, 410 after its 15 minutes; the only way an engine is added (the owner's ruling 18); manage_models
 DELETE /v1/admin/models/checks/{check_id}                   cancel a passed check: its credential removed; audited; manage_models
+GET    /v1/appearance                                      Admin › Themes (ADR-152 Amendment 6): how every page is drawn, **no sign-in** (point 7): exactly brand, govuk_identity (osprey.yaml's, facts no change moves), service_name, organisation, phase and banner_text when set; never the file's path, whether it exists, who changed it or when; Cache-Control: no-cache
+PUT    /v1/appearance                                      the whole Themes set (`ThemesSettings`), replacing appearance.yaml (600, the Conduit's appearance-settings volume) whole, a key left out taking its default; brand or govuk_identity, any other key, or a value outside its limits refused in words (422 appearance_refused, the field named), nothing written; one change at a time (409 in words after 30 s); administer_system
 GET    /v1/admin/maps                                      Admin › Maps (ADR-147): each map provider with its tier, attribution, licence, state and its key's state (set, env, none) and record, never the key; the local basemap, glyphs and builder; the prefetch areas, schedule and next run; manage_geospatial
 GET    /v1/admin/maps/history                              the maps' history: who, when, what, which provider, each changed field's old and new value, the outcome; never a key; manage_geospatial
 POST   /v1/admin/maps/providers                            add a provider (`{"provider": MapProvider}`): no `env:` reference, an address outside the deployment, a key only on one the Conduit fetches; the maps file replaces osprey.yaml's map: from then on; manage_geospatial

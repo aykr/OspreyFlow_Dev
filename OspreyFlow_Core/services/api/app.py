@@ -377,6 +377,7 @@ from schemas.list_connector import (
     OfferedList,
     SubscribableList,
 )
+from schemas.appearance import AppearanceTold
 from schemas.map_admin import (
     BuildBasemapInput,
     MapAdminHistory,
@@ -556,6 +557,7 @@ from . import dossier as dossier_module
 from . import drawn_merge as drawn_merge_module
 from . import guides as guide_files
 from . import kyc as kyc_module
+from . import appearance_admin as appearance_admin_module
 from . import map_admin as map_admin_module
 from . import model_admin as model_admin_module
 from . import model_usage as model_usage_module
@@ -1645,6 +1647,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     prefetch_schedule = map_admin_module.PrefetchScheduler(app.state.map_admin)
     prefetch_schedule.start()
+    # ADR-152 Amendment 6: *Admin › Themes*; its appearance file replaces `osprey.yaml`'s Themes
+    # keys whole once changed there, `brand` and `govuk_identity` always `osprey.yaml`'s.
+    app.state.appearance_admin = appearance_admin_module.AppearanceAdmin(
+        installed=appearance_admin_module.load_installed(config.osprey_config_path),
+        settings_file=appearance_admin_module.AppearanceFile.from_env(),
+    )
 
     # ADR-109 phase F, ruling 7: the daily sweep for verifying documents that lapse — the clock
     # passing is never a write the change stream could carry. One replica a day (a Valkey claim).
@@ -1791,6 +1799,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await model_admin_audit.close()
         await prefetch_schedule.close()
         app.state.map_admin = None
+        app.state.appearance_admin = None
         await map_admin_audit.close()
         await app.state.case_gazetteers.close()
         app.state.case_gazetteers = None
@@ -9911,6 +9920,66 @@ async def verify_map_route(
             for i in report.issues
         ],
     )
+
+
+# --- Admin › Themes (ADR-152 Amendment 6) ---------------------------------------------------
+# The read needs no sign-in (point 7): it is drawn on every page, the sign-in page's included, and
+# answers the presentational keys alone. The change needs `administer_system` (point 2, rule 4).
+
+
+def get_appearance_admin(request: Request) -> appearance_admin_module.AppearanceAdmin:
+    admin = getattr(request.app.state, "appearance_admin", None)
+    if admin is None:
+        raise HTTPException(status_code=503, detail="the appearance settings are not running")
+    return admin  # type: ignore[no-any-return]
+
+
+AppearanceAdminDep = Annotated[appearance_admin_module.AppearanceAdmin, Depends(get_appearance_admin)]
+
+
+def _appearance_told(admin: appearance_admin_module.AppearanceAdmin) -> JSONResponse:
+    """The fixed list, the same bytes to everyone, and nothing in the headers of who, when or
+    where: no `Last-Modified`, no `ETag`. `no-cache`: the page service keeps its own copy, for 30
+    seconds at most (AD4c)."""
+    return JSONResponse(
+        content=admin.told().model_dump(mode="json"), headers={"Cache-Control": "no-cache"}
+    )
+
+
+@app.get("/v1/appearance", response_model=AppearanceTold)
+async def get_appearance_route(admin: AppearanceAdminDep) -> JSONResponse:
+    """ADR-152 Amendment 6 point 7: how every page is drawn, to everyone, **before sign-in as well
+    as after**, so with no principal, deliberately (the second route of this app with none, beside
+    `/healthz`; `test_principal_free_routes.py` pins the two). It answers exactly
+    `AppearanceTold`'s keys, a fixed list in its test, and never the file's path, whether the file
+    exists, who changed it or when."""
+    return _appearance_told(admin)
+
+
+@app.put(
+    "/v1/appearance",
+    response_model=AppearanceTold,
+    dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))],
+)
+async def put_appearance_route(
+    request: Request, principal: PrincipalDep, admin: AppearanceAdminDep
+) -> JSONResponse:
+    """ADR-152 Amendment 6 points 2 to 4: the whole Themes set, replacing the appearance file
+    whole (a key left out takes its default). A body naming `brand` or `govuk_identity` is refused
+    in words (422 `appearance_refused`), and so is any other key, or a value outside its limits;
+    nothing is written. The body is read here, not by FastAPI, so no refusal echoes what was sent.
+
+    **Not audited yet:** the general audit row (`appearance_changed`, point 9) is slice AD4a2's."""
+    try:
+        settings = appearance_admin_module.themes_body(await request.body())
+        await admin.change(principal.id, settings)
+    except appearance_admin_module.AppearanceRefused as refused:
+        detail: dict[str, str] = {"error": "appearance_refused"}
+        if refused.field is not None:
+            detail["field"] = refused.field
+        detail["detail"] = refused.words
+        raise HTTPException(status_code=refused.status, detail=detail) from None
+    return _appearance_told(admin)
 
 
 # --- Admin › Maps (ADR-147) ------------------------------------------------------------------
