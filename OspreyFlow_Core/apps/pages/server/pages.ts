@@ -188,14 +188,14 @@ function checkTree(pages: readonly PageModule[], known: ReadonlySet<string>): vo
   }
 }
 
+/** What `createApp` keeps as `app.locals["places"]`: each area's places in the tree it serves, by id, with the page's path. */
+export type Places = Readonly<Record<PlaceArea, ReadonlyMap<string, string>>>;
+
 /**
  * Each place of `area` that a page `tree` serves names, and that page's path (slice F1). A place no page of the tree names is
  * not in the map: the frame then sends its tab to the workspace. Read from the page list alone, never from a request or the
  * Conduit, so it is the same for every person and asks nothing of anyone.
  */
-/** What `createApp` keeps as `app.locals["places"]`: each area's places in the tree it serves, by id, with the page's path. */
-export type Places = Readonly<Record<PlaceArea, ReadonlyMap<string, string>>>;
-
 export function placesOf(pages: readonly PageModule[], tree: PagesTree, area: PlaceArea): ReadonlyMap<string, string> {
   const found = new Map<string, string>();
   for (const page of pages) {

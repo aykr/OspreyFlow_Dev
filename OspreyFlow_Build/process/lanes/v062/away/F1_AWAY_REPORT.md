@@ -112,3 +112,28 @@ None of F1's questions is the owner's kind, and INDEX.md names none for F1. Both
 3. **The moved Model pin** in `test_model_step_scenario.py`. It is the only test edited outside the brief's two files.
 4. **`test_page_lists_merge.py`'s `_branch`** now commits with `git add -A`, so a branch can add its own module file. The
    older cases are unchanged in what they edit.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November). Nothing pushed, nothing
+merged into main.
+
+- **Level with main at `ac0fb1d5e`** (`git merge --no-edit origin/main`, merge commit `421bb1d99`). **No conflicts.** Main
+  had not touched `studioWords.ts`' `PLACES`, so no new place needed moving onto a module (the brief's IS4a note does not
+  arise yet).
+- **Tests and checks**, all through `d246_ns.sh` at nice 19, from this worktree (`~/away-cu-studio`):
+  - `places.test.ts`: **8 passed**.
+  - `npm test --workspace apps/pages` (plain `TMPDIR`): **1244 passed, 2 failed** on the full run: AP4
+    (`admin-people.test.ts`) and BD31 (`boards-write.test.ts`), both under load. Run alone straight after, the two files
+    pass **35 of 35**. Neither file is F1's; AP4's page is the one F1 gave a `place`, and the place is not what AP4 checks.
+  - lint, typecheck, `no_react_check`, ruff: clean.
+  - the brief's 15 pytest files: **869 passed**.
+  - `citation-check` (3420 files, every cited path exists), `ui-words-check` and its test (8 passed), `design-check` (and
+    `colour_drift_check`, keycloak theme 31 passed, 2 skipped), `route-coverage-check` (435 routes, no drift),
+    `test-file-coverage-check` (1323 files, no drift): all exit 0.
+- **Review against the brief.** Every acceptance row 1 to 9 has a test (P1 to P7; the four merge cases), each with its plant
+  recorded above. P7 is the access-control case and checks the exact set of Conduit reads. No new test walks a folder (no
+  `scan_map.tsv` row needed), no fixed port, no scenario section (the brief says none), no on-screen "Pipeline" added.
+- **Finding 1 (nit), fixed in `2d35ba3d4`:** `placesOf`'s doc comment sat above the `Places` type, so it documented the type.
+  Moved onto the function. No behaviour, so no red test.
+- **Still open:** nothing.
