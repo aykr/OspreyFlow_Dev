@@ -49,3 +49,47 @@ playwright keyboard/ scripts-off/ (whole GOV.UK set)   67 passed
 ## Not done
 
 - No scan-map row (the conductor's). `graphify update .` not run.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**Owner's questions:** none for this part. GR5a1's and GR5a2's catch-ups each hold one, carried on this branch.
+
+**Level with main at `ac0fb1d5e`.** I merged `away/GR5a3`, which holds main, the R-b chain to GR5a3, and their
+catch-ups. The merge was clean: no conflicts.
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| vitest `packs-publish`, `packs-items`, `packs-add`, `packs` and `pack-trends` | 82/82, then 16/16 for `packs-publish` after the fixes |
+| `pytest tests/glass_trees/` (whole folder), `test_pages_setting.py`, the citation test and the two word tests | 2,406 passed, 24 skipped |
+| Playwright `keyboard/` and `scripts-off/` | 71/71 |
+| `npm run lint`, `npm run typecheck` | both exit 0 |
+| `scripts.page_goldens --check` | every route as it answers now |
+| citation-check | every cited path exists |
+| ui-words-check | exit 0 |
+| design-check | exit 0 |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | no new drift |
+
+**Findings and fixes.** Both are in one commit, red first at the real call sites.
+
+1. **PK55 left out one of the brief's refusals and checked only words.** Brief case 9 names three refusals: a pack of
+   another case, no level, and no `record_assessment`. PK55 tested the last two, by their words.
+   - **Fixed:** all three now give the unknown path's page, byte for byte except for the token and the nonce.
+   - **Red first:** `packs.ts`'s `notFound` rendered under another title made it fail.
+2. **Nothing showed that an earlier snapshot carries no control.** This was GR5a3's brief case 12, which its catch-up
+   carried here.
+   - **Fixed:** PK54 now holds that no `pack-snapshot` section holds a form, a remove link or an action.
+   - **Red first:** a remove link planted in `packs.njk`'s snapshot made it fail.
+
+**Reviewed and found right:**
+- PK47 to PK62 sit inside PK.
+- PK58 says "someone", never the id.
+- PK59 shows the row closes with `/packs`.
+- No scan row is needed.
+
+**Still open.** When this chain meets RM1c and GR6b, the FUNCTIONS count pins take the sum (see GR5a1's catch-up),
+and the routed rows add `/packs`.
