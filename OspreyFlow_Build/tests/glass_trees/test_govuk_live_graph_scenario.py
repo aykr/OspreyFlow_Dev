@@ -1,0 +1,349 @@
+"""Scenario GW: the case's live working set on a GOV.UK page, the graph module fed by the delta stream through the page service's proxy
+(slice GG2e1; ADR-152 decisions 1, 5, 6, 9 and 12; the owner's rulings of 26 November 2026, every proposal (a), GG2e question 2 (a), and
+of 28 November, O3 (a)).
+
+This file holds the document, the page test, the `working-set` row, the route list and the page module in step:
+
+* a scenario with no page test, or a page test with no scenario     -> `test_every_scenario_has_a_page_test_and_back`
+* a row whose cited words are not in the file it cites               -> `test_every_row_cites_words_that_are_in_the_source`
+* a scenario that does not say what the page is, who may see it,
+  scripts off, or how the stream's ends are said                     -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
+* the row without its scenario ids or its slice, given a route       -> `test_the_working_set_row_carries_the_scenario_and_no_route`
+* the page's path not in the route list, or listed twice             -> `test_the_route_list_holds_the_page_s_path_once`
+* the page module not the row's, at the path, for the GOV.UK tree
+  alone, answering GET alone, or not in the one table of pages       -> `test_the_page_module_is_the_working_set_rows_at_its_path`
+* the owner's file written by the builder                            -> `test_the_parity_exceptions_are_left_to_the_owner`
+
+It checks its own path once, never the whole route list or a count of pages (`test_route_pins.py`). The page reads two models only in part
+(the case's `id` and `name`; a saved view's `id`, `case_id` and `name`, the rest read strictly by the cases page's own census), so its
+field census is the cases page's (`test_govuk_cases_scenario.py`), not repeated here.
+
+THE FOLDERS THIS TEST WALKS: none. It reads named files only, by path, and plants every fault in an in-memory copy of what it read.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+BUILD = Path(__file__).resolve().parents[2]
+ROOT = BUILD.parent
+CORE = ROOT / "OspreyFlow_Core"
+PAGES = CORE / "apps" / "pages"
+
+SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
+FUNCTIONS = PAGES / "FUNCTIONS.yaml"
+ROUTES = PAGES / "tree-govuk" / "routes.yaml"
+EXCEPTIONS = PAGES / "PARITY_EXCEPTIONS.yaml"
+PAGE_TEST = PAGES / "test" / "govuk" / "live-graph.test.ts"
+BROWSER_TESTS = [
+    PAGES / "test" / "govuk" / "live-graph.spec.ts",
+    PAGES / "test" / "govuk" / "scripts-off" / "live-graph.spec.ts",
+    PAGES / "test" / "csp" / "live-graph.spec.ts",
+    PAGES / "test" / "perf" / "live-graph.spec.ts",
+]
+PAGE_MODULE = PAGES / "server" / "liveGraph.ts"
+PAGE_LIST = PAGES / "server" / "pageList.ts"
+
+SECTION = "## Scenario GW"
+ID = re.compile(r"^GW\d+$")
+TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|'|`)(GW\d+): """)
+PAGE_TEST_NAME = "live-graph.test.ts"
+PATH = "/cases/graph"
+EXPECTED_IDS = [f"GW{n}" for n in range(1, 15)]
+ROW = "working-set"
+ROW_NAME = 'Working set, delta stream, cap refusal, batch expansion ("large sets")'
+
+BRIEF: dict[str, tuple[str, ...]] = {
+    "a snapshot drawn, the ready mark": ("GW1",),
+    "a change through the stream drawn without a reload": ("GW2",),
+    "a gap asks for a resync": ("GW3",),
+    "two readers, each their own projection": ("GW4",),
+    "another origin refused by the proxy": ("GW5",),
+    "the socket's end said truly, one retry": ("GW6",),
+    "the cap frame: three options, nothing cleared": ("GW7",),
+    "scripts off: the sentence and the saved views": ("GW8",),
+    "every refusal: one 404, no stream": ("GW9",),
+    "no internal id": ("GW10",),
+    "the policy": ("GW11",),
+    "the budget": ("GW12",),
+    "the parity class": ("GW13",),
+    "the page's own path": ("GW14",),
+}
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _find_file(name: str) -> Path | None:
+    for base in (BUILD, CORE, ROOT):
+        candidate = base / name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def section_of(spec_08: str) -> str:
+    start = spec_08.find(SECTION)
+    if start == -1:
+        return ""
+    end = spec_08.find("\n## ", start + 1)
+    return spec_08[start : end if end != -1 else len(spec_08)]
+
+
+def rows_of(section: str) -> dict[str, list[str]]:
+    rows: dict[str, list[str]] = {}
+    for line in section.splitlines():
+        if not line.startswith("| GW"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split(" | ")]
+        if len(cells) == 5:
+            rows[cells[0]] = cells[1:]
+    return rows
+
+
+def cited(cell: str) -> list[tuple[str, list[str]]]:
+    out: list[tuple[str, list[str]]] = []
+    for part in cell.split(";"):
+        paths = re.findall(r"`([^`]+)`", part)
+        words = re.findall(r'"([^"]+)"', part)
+        if paths and words:
+            out.append((paths[0], words))
+    return out
+
+
+def inputs() -> dict[str, Any]:
+    return {
+        "spec_08": read(SPEC_08),
+        "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
+        "routes": yaml.safe_load(read(ROUTES))["routes"],
+        "exceptions": yaml.safe_load(read(EXCEPTIONS))["exceptions"],
+        "page_test": read(PAGE_TEST),
+        "page_module": read(PAGE_MODULE),
+        "page_list": read(PAGE_LIST),
+    }
+
+
+def scenario_problems(data: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+    section = section_of(data["spec_08"])
+    if not section:
+        return [f"spec/08 has no section headed {SECTION!r}"]
+    rows = rows_of(section)
+    for row_id, (behaviour, read_from, page_test, tree) in rows.items():
+        if not ID.match(row_id):
+            found.append(f"{row_id} is not an id of the form GW<number>")
+        if not behaviour or not read_from:
+            found.append(f"{row_id} says no behaviour, or nothing of what it was read from")
+        if tree != "GOV.UK":
+            found.append(f"{row_id} runs on {tree!r}: the live graph page is the GOV.UK tree's")
+        if PAGE_TEST_NAME not in page_test:
+            found.append(f"{row_id} names no page test")
+    if list(rows) != EXPECTED_IDS:
+        found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")
+    for behaviour, ids in BRIEF.items():
+        for row_id in ids:
+            if row_id not in rows:
+                found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
+    named = set(TITLE.findall(data["page_test"]))
+    for row_id in sorted(set(rows) - named):
+        found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
+    for row_id in sorted(named - set(rows)):
+        found.append(f"{PAGE_TEST_NAME} has a case titled {row_id}, which is no scenario")
+    return found
+
+
+def prose_problems(data: dict[str, Any]) -> list[str]:
+    section = section_of(data["spec_08"])
+    found: list[str] = []
+    for label, text in (
+        ("what the page is", "**What the page is.**"),
+        ("who may see it", "**Who may see it.**"),
+        ("scripts off", "**Works with scripts off.**"),
+        ("the stream's ends", "**The stream's ends, said truly.**"),
+        ("the refusal", "**the same 404 page, words and status, as a path nothing serves**"),
+        ("the address", "`/cases/graph?case=<case id>`"),
+        ("the two reads", "(`GET /v1/investigations/{case}/views`) once each per render"),
+        ("the proxy", "through the page service's own proxy"),
+        ("no saved views", '"This case has no saved views."'),
+        ("one retry", "one retry and never a loop"),
+        ("decision 9", "It merges only after WS4b"),
+        ("the owner's line", "which is his file"),
+    ):
+        if text not in section:
+            found.append(f"the scenario does not say {label}: {text!r}")
+    return found
+
+
+def citation_problems(data: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+    for row_id, cells in rows_of(section_of(data["spec_08"])).items():
+        for path, words in cited(cells[1]):
+            source = _find_file(path)
+            if source is None:
+                found.append(f"{row_id} cites {path}, which is not a file")
+                continue
+            text = read(source)
+            found += [f"{row_id}: {path} does not hold {word!r}" for word in words if word not in text]
+    return found
+
+
+def function_problems(data: dict[str, Any]) -> list[str]:
+    row = next((r for r in data["functions"] if r.get("id") == ROW), None)
+    if row is None:
+        return [f"the {ROW} row is missing"]
+    found: list[str] = []
+    ids = [item.strip() for item in str(row.get("scenario", "")).split(",") if item.strip()]
+    if ids != EXPECTED_IDS or ids != list(rows_of(section_of(data["spec_08"]))):
+        found.append(f"the {ROW} row's scenario is {row.get('scenario')!r}, not the section's ids")
+    if str(row.get("slice")) != "GG2e1":
+        found.append(f"the {ROW} row's slice is {row.get('slice')!r}, not GG2e1")
+    if row.get("route") != "":
+        found.append(f"the {ROW} row has the route {row.get('route')!r}: its route stays empty until I8")
+    if row.get("name") != ROW_NAME:
+        found.append(f"the {ROW} row's name has moved: only its slice and scenario are this slice's to fill")
+    return found
+
+
+def route_problems(data: dict[str, Any]) -> list[str]:
+    count = data["routes"].count(PATH)
+    return [] if count == 1 else [f"the route list holds {PATH} {count} times, not once"]
+
+
+def module_problems(data: dict[str, Any]) -> list[str]:
+    found: list[str] = []
+    for label, needle in (
+        ("its id", f'id: "{ROW}"'),
+        ("its path", f'path: "{PATH}"'),
+        ("the GOV.UK tree alone", 'trees: ["govuk"]'),
+        ("GET alone", 'methods: ["GET"]'),
+    ):
+        if needle not in data["page_module"]:
+            found.append(f"the page module does not name {label}: {needle!r}")
+    if not re.search(r"\bliveGraphPage\b", data["page_list"]):
+        found.append("the one table of pages (pageList.ts) does not hold the live graph page")
+    return found
+
+
+def exception_problems(data: dict[str, Any]) -> list[str]:
+    """The parity line is the owner's to apply (O3 (a)): this slice writes none. Once he has, it is his words, `scripts off only`."""
+    found: list[str] = []
+    for line in data["exceptions"]:
+        if line.get("id") == "scripts-off-live-working-set":
+            if line.get("scope") != "scripts off only" or "the owner" not in str(line.get("agreed", "")):
+                found.append("the live working set's parity line is not the owner's scripts-off line")
+    return found
+
+
+CHECKS = (scenario_problems, prose_problems, citation_problems, function_problems, route_problems, module_problems, exception_problems)
+
+
+def test_the_real_inputs_have_no_problem() -> None:
+    data = inputs()
+    for check in CHECKS:
+        assert check(data) == [], check.__name__
+
+
+def test_every_scenario_has_a_page_test_and_back() -> None:
+    assert scenario_problems(inputs()) == []
+    section = section_of(read(SPEC_08))
+    for path in BROWSER_TESTS:
+        assert path.is_file(), f"Scenario GW names {path.relative_to(PAGES)}, which is not a file"
+        assert path.relative_to(PAGES).as_posix() in section, path.name
+    assert "test_govuk_live_graph_scenario.py" in section
+
+
+def test_every_row_cites_words_that_are_in_the_source() -> None:
+    assert citation_problems(inputs()) == []
+
+
+def test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off() -> None:
+    assert prose_problems(inputs()) == []
+
+
+def test_the_working_set_row_carries_the_scenario_and_no_route() -> None:
+    assert function_problems(inputs()) == []
+
+
+def test_the_route_list_holds_the_page_s_path_once() -> None:
+    assert route_problems(inputs()) == []
+
+
+def test_the_page_module_is_the_working_set_rows_at_its_path() -> None:
+    assert module_problems(inputs()) == []
+
+
+def test_the_parity_exceptions_are_left_to_the_owner() -> None:
+    assert exception_problems(inputs()) == []
+
+
+def _replace(key: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        assert old in data[key], f"the plant's anchor {old!r} is not in {key}"
+        data[key] = data[key].replace(old, new, 1)
+
+    return plant
+
+
+def _in_section(old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        section = section_of(data["spec_08"])
+        assert old in section, f"the plant's anchor {old!r} is not in Scenario GW"
+        data["spec_08"] = data["spec_08"].replace(section, section.replace(old, new, 1), 1)
+
+    return plant
+
+
+def _row(**changes: Any) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        next(r for r in data["functions"] if r.get("id") == ROW).update(changes)
+
+    return plant
+
+
+def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        data["spec_08"] = "\n".join(line for line in data["spec_08"].splitlines() if not line.startswith(f"| {row_id} |"))
+
+    return plant
+
+
+PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], list[str]], str]] = [
+    ("a scenario row removed", _without_row("GW9"), scenario_problems, "no scenario GW9"),
+    ("a page test case with no scenario row", _without_row("GW14"), scenario_problems, "titled GW14"),
+    ("a case retitled", _replace("page_test", 'it("GW3: ', 'it("GW33: '), scenario_problems, "titled GW3"),
+    ("the refusal left out", _in_section("**the same 404 page, words and status, as a path nothing serves**", "a refusal"), prose_problems, "the refusal"),
+    ("the stream's ends left out", _in_section("**The stream's ends, said truly.**", "**The stream.**"), prose_problems, "the stream's ends"),
+    ("words a source does not hold", _in_section('"drop the out-of-order delta"', '"apply the out-of-order delta"'), citation_problems, "does not hold"),
+    ("the row without its scenario", _row(scenario=""), function_problems, "scenario"),
+    ("the row of another slice", _row(slice="GG2"), function_problems, "not GG2e1"),
+    ("the row routed before I8", _row(route=PATH), function_problems, "stays empty"),
+    ("the page's path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
+    ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/graph"'), module_problems, "its path"),
+    ("the page for both trees", _replace("page_module", 'trees: ["govuk"]', 'trees: ["default", "govuk"]'), module_problems, "GOV.UK tree alone"),
+    ("the page left out of the table", lambda d: d.update(page_list=d["page_list"].replace("liveGraphPage", "other")), module_problems, "does not hold"),
+    (
+        "a parity line written that is not the owner's",
+        lambda d: d["exceptions"].append({"id": "scripts-off-live-working-set", "reason": "r", "scope": "whole function", "agreed": "the builder"}),
+        exception_problems,
+        "not the owner's",
+    ),
+]
+
+
+@pytest.mark.parametrize(("label", "plant", "check", "expected"), PLANTS, ids=[p[0] for p in PLANTS])
+def test_the_check_fails_for_each_planted_fault(
+    label: str, plant: Callable[[dict[str, Any]], None], check: Callable[[dict[str, Any]], list[str]], expected: str
+) -> None:
+    data = inputs()
+    assert check(data) == []
+    plant(data)
+    found = check(data)
+    assert found, f"{label}: the check found nothing"
+    assert any(expected in message for message in found), (label, found)
