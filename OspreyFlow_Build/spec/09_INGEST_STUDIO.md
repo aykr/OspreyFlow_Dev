@@ -411,13 +411,12 @@ owed for 0.7.5.
    (IS4a)*: the page draws each node the pipeline holds as its own step, and no node stands for the staging steps together.
 6. **Target items**, each with one of three choices, worded "use it, or create" (`reference`), "use it only" (`reference_only`)
    and "create" (`create`), with none chosen for the person (point 5). "Use it only" in the engine: *as built (IS4f)*. Chosen by
-   form: *to be built by IS4c3*; dropped on the canvas: *to be built by IS4g2c*.
+   form: *as built (IS4c3)*; dropped on the canvas: *to be built by IS4g2c*.
 7. **Target links**, each joined from two items (point 2): the recipe's one row template, an item a template entity and a link a
-   template edge, drawn as the pipeline's last columns. By form: *to be built by IS4c3*; drawn on the canvas: *to be built by
+   template edge, drawn as the pipeline's last columns. By form: *as built (IS4c3)*; drawn on the canvas: *to be built by
    IS4g2c*.
 8. **The rule that a pipeline must finish in at least one target item or link, said in words** (point 4): while it writes
-   nothing, the page says so and offers neither Test nor Deploy, and the draft may still be saved. The page's words: *to be built
-   by IS4c3*; the Conduit's own refusal at Test and Deploy (`pipeline_writes_nothing`, row X10): *to be built by IS4e*.
+   nothing, the page says so and offers neither Test nor Deploy, and the draft may still be saved. The page's words: *as built (IS4c3)*; the Conduit's own refusal at Test and Deploy (`pipeline_writes_nothing`, row X10): *to be built by IS4e*.
 9. **A preview of up to ten rows at every step**, as a table. *As built (PV1)*: the drawer's Preview, described below; the graph
    preview drawn with Sigma: *to be built by PV2*.
 10. **The definition**, read, and edited by form, by whoever the Conduit lets save the pipeline (`edit_pipelines`), expert steps
@@ -528,6 +527,19 @@ gestures will submit the same forms:
   what it read before; a Join's chosen side is filled; a Union gains the table. A line into anything but a step, one that would make
   a cycle, and one into a Join with no side are refused in words naming both boxes. Each step's drawer lists its lines in, each with
   **Remove this line**. Nothing groups steps (no container: ADR-140 Amendment 22 item 5).
+- **Target items and links** (*as built, IS4c3*; Amendment 23 points 2 to 5). The working copy carries the pipeline's one row
+  template beside its graph, re-read and never trusted as the graph is. Add to the pipeline's **Domain model** groups offer an item
+  of each type the domain model holds, grouped by its POLE class (`GET /v1/ontology`, read as the person), and a link between two
+  items: once its From and To items are chosen, the link types the model allows between their two types are offered (a system or
+  probabilistic type, `SAME_AS` and `NOT_SAME_AS` never), or React's sentence when none does. An item's drawer sets its name (a name
+  another item holds is refused; a rename carries its links' ends), **When a record matches** as three radios, "Use it, or create",
+  "Use it only" and "Create", each with what a miss does and none chosen for the person, and **Match on**, the type's identifiers and
+  indexed properties alone, needed by the first two. Every item and link reads one table, named above them ("Every item and link
+  reads the table of …"), and a line into them from any other box is refused in words naming it. While the template holds no item
+  and no link, a warning above the pipeline says "This pipeline writes nothing yet. A pipeline must finish in at least one item or
+  link of the domain model.", and the draft may still be saved. **Save the pipeline** sends the graph, then the template when it
+  changed; the stale check of O7 (a) holds the template to the one the editing began from too. If the second is refused, the page says
+  "The pipeline's steps were saved; its items and links were not.", with the Conduit's words, and never that both saved.
 
 ## 2. Stage 1 — Connect
 

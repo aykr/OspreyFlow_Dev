@@ -116,7 +116,7 @@ describe("target items and links on the GOV.UK editor (Scenario PE, IS4c3)", () 
     const delivery = (templateOf(page).entities.at(-1) as { ref: string }).ref;
     page = (await act(w, page, { action: "add", add: "link", link_from: delivery, link_to: "supplier" })).text;
     expect(radiosOf(page, "link_type").map((r) => r.value)).toEqual(["SUPPLIED_BY"]);
-    expect(editorOf(page)).not.toMatch(/SAME_AS|LIKELY_SAME_SUPPLIER/);
+    expect(editorOf(page)).not.toMatch(/SAME_AS|LIKELY_SAME_SUPPLIER|RESOLVED_INTO/);
     const linked = (await act(w, page, { action: "addlink", link_from: delivery, link_to: "supplier", link_type: "SUPPLIED_BY" })).text;
     expect(templateOf(linked).edges.at(-1)).toEqual({ type: "SUPPLIED_BY", from: delivery, to: "supplier", properties: {} });
     // A forged type the model does not allow between them is refused, nothing changed.

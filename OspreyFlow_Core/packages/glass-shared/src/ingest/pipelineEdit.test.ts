@@ -131,6 +131,7 @@ describe("targets: items and links of the row template", () => {
     { name: "SUPPLIES", from: ["Organisation"], to: ["Depot"] },
     { name: "MENTIONED_IN", from: ["*"], to: ["Document"] },
     { name: "SAME_AS", from: ["*"], to: ["*"], system: true },
+    { name: "HELD_BY", from: ["Organisation"], to: ["Depot"], system: true },
     { name: "LIKELY_SAME", from: ["Organisation"], to: ["Depot"], basis: "probabilistic" as const },
   ];
   it("offers only the link types the ontology allows between two types, never a system or probabilistic one", () => {

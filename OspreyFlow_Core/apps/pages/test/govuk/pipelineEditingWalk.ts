@@ -110,3 +110,52 @@ export async function joiningWalk(page: Page, base: string): Promise<void> {
   await expect(page.getByRole("complementary", { name: "Settings of Open orders" }).getByText("Nothing feeds this step yet.")).toBeVisible();
   await expect(page.getByText("Not saved yet: 4 changes")).toBeVisible();
 }
+
+/** PE44 and PE45: an item added and its choice set; a link added between two items; each result read. */
+export async function targetsWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+  await expect(page.locator(":target")).toBeFocused();
+
+  // An Organisation item: past the two sources, the six transformations, and the Object, Location and Event types.
+  const what = page.getByRole("combobox", { name: "What to add" });
+  await what.focus();
+  for (let i = 0; i < 11; i += 1) await page.keyboard.press("ArrowDown");
+  await expect(what).toHaveValue("item:Organisation");
+  await page.getByRole("button", { name: "Add", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Not saved yet: 1 change")).toBeVisible();
+
+  // Its drawer: use it, or create, matched on its company number, applied.
+  const drawer = page.getByRole("complementary", { name: "Settings of organisation" });
+  await drawer.getByRole("radio", { name: "Use it, or create" }).focus();
+  await page.keyboard.press("Space");
+  await expect(drawer.getByRole("radio", { name: "Use it, or create" })).toBeChecked();
+  await drawer.getByRole("combobox", { name: "Match on" }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(drawer.getByRole("combobox", { name: "Match on" })).toHaveValue("company_number");
+  await drawer.getByRole("button", { name: "Apply step settings" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Not saved yet: 2 changes")).toBeVisible();
+
+  // A link from the new item to the depot: the link type chosen from the one the domain model allows.
+  await what.focus();
+  for (let i = 0; i < 12; i += 1) await page.keyboard.press("ArrowDown");
+  await expect(what).toHaveValue("link");
+  await page.getByRole("combobox", { name: "From item" }).focus();
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("combobox", { name: "From item" })).toHaveValue("organisation");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("combobox", { name: "To item" })).toHaveValue("depot");
+  await page.getByRole("button", { name: "Add", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const chooser = page.getByRole("complementary", { name: "A link between two items" });
+  await chooser.getByRole("radio", { name: "SUPPLIES" }).focus();
+  await page.keyboard.press("Space");
+  await chooser.getByRole("button", { name: "Add the link" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Not saved yet: 3 changes")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Link 2 Link SUPPLIES: organisation to depot" })).toBeVisible();
+}

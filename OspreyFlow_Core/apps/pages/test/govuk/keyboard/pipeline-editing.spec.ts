@@ -5,7 +5,7 @@ import { test } from "@playwright/test";
 import { startEditorService } from "../../support/pipelineEditorConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { editingWalk, joiningWalk } from "../pipelineEditingWalk.js";
+import { editingWalk, joiningWalk, targetsWalk } from "../pipelineEditingWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -29,6 +29,15 @@ test.describe("editing a pipeline by form, with scripts", () => {
     const s = await startEditorService(assets);
     try {
       await joiningWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("PE44: an item and a link added, and the item's choice set, each result read", async ({ page }) => {
+    const s = await startEditorService(assets);
+    try {
+      await targetsWalk(page, s.base);
     } finally {
       await s.stop();
     }

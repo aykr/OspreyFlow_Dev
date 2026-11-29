@@ -452,6 +452,8 @@ export const ONTOLOGY = {
     { name: "SUPPLIED_BY", from: ["Delivery"], to: ["Organisation"], directed: true },
     { name: "LIKELY_SAME_SUPPLIER", from: ["Delivery"], to: ["Organisation"], directed: false, basis: "probabilistic" },
     { name: "SAME_AS", from: ["*"], to: ["*"], directed: false, system: true },
+    // A system type with a name of its own, so that a test of "no system type" is not passed by the SAME_AS name alone.
+    { name: "RESOLVED_INTO", from: ["Delivery"], to: ["Organisation"], directed: true, system: true },
     { name: "NOT_SAME_AS", from: ["*"], to: ["*"], directed: false, system: true },
   ],
 };
