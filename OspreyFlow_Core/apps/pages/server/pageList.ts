@@ -23,10 +23,18 @@ import { documentPage } from "./document.js";
 import { studioDatasetMap } from "./datasetMap.js";
 import { alertQueue } from "./alertQueue.js";
 import { help } from "./help.js";
+import { loadRules } from "./loadRules.js";
 import { studioModel } from "./model.js";
+import { modelProposals } from "./modelProposals.js";
+import { publishPage } from "./publish.js";
 import { packTrends } from "./packTrends.js";
 import { studioFrame, studioReleases } from "./studio.js";
 import { askPage } from "./ask.js";
+import { studioRuns } from "./runs.js";
+import { studioPromotions } from "./promotions.js";
+import { studioDrawnMerge } from "./drawnMerge.js";
+import { studioExternal } from "./external.js";
+import { studioVerify } from "./verify.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -42,4 +50,12 @@ export const PAGES: readonly PageModule[] = [
   alertQueue,
   askPage,
   documentPage,
+  modelProposals,
+  loadRules,
+  publishPage,
+  studioRuns,
+  studioPromotions,
+  studioDrawnMerge,
+  studioExternal,
+  studioVerify,
 ];

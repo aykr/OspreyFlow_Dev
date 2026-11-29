@@ -1,0 +1,163 @@
+/**
+ * Verify (a pipeline's Test), as a page of the GOV.UK tree, as tables (slice IS5g1; `spec/09_INGEST_STUDIO.md` §5, "Stage 4 — Verify";
+ * ADR-133 decision 6 stage (d); ADR-152 decisions 6, 7 and 12; FUNCTIONS row `studio-verify`; scenario VF). The route, and what it draws:
+ *
+ *   GET  /studio/verify?case=<case>[&pipeline=<id>]   the dataset's pipelines as links; for one, its Test's heading and Run the test
+ *   POST /studio/verify                               the Test run: `case`, `pipeline`, `action` test; the report drawn in the response
+ *
+ * In the Studio's frame with Pipelines as the open place; it names no place of its own. **The Test is a POST, never a GET**: the route
+ * marks the pipeline verified (`mark_verified`), which Deploy gates on, so nothing but the button's own post runs it. The report is drawn
+ * in that post's response, not held and redrawn after a redirect, because nothing about it is kept (the brief's question 2, (a)). It is
+ * the scripts-off half: the counts, entities, edges, rejections and would-be alerts as tables and lists, and **never the dry run's graph**
+ * (`nodes`, `edges`), which is IS5g2's. Every read and write is made as the person and the Conduit authorises each (rules 3 and 4).
+ */
+import type { Request, Response } from "express";
+
+import { ConduitUnreachable, v1 } from "./conduit.js";
+import type { Reply } from "./conduit.js";
+import type { PageModule } from "./pages.js";
+import { context, loadFrame, one } from "./studio.js";
+import type { Frame } from "./studio.js";
+import { mapRows } from "./views/datasetMapWords.js";
+import { VERIFY_WORDS, readReport, refusalOfTest } from "./views/verifyWords.js";
+import type { Report } from "./views/verifyWords.js";
+import { refusalWords, whyNot } from "./views/studioWords.js";
+
+const PATH = "/studio/verify";
+const MAX_ID_CHARS = 200;
+
+interface View {
+  kind: "none" | "refused" | "list" | "pipeline";
+  problem: string | null;
+  links: { text: string; href: string }[];
+  pipelineId: string | null;
+  label: string;
+  why: string | null;
+  report: Report | null;
+  back: string;
+  action: string;
+}
+
+const pageHref = (caseId: string, pipeline?: string): string =>
+  `${PATH}?${new URLSearchParams(pipeline === undefined ? { case: caseId } : { case: caseId, pipeline }).toString()}`;
+const plainId = (value: string | undefined): string | null =>
+  value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) ? value : null;
+
+function bare(frame: Frame, kind: View["kind"], problem: string | null = null): View {
+  return { kind, problem, links: [], pipelineId: null, label: "", why: null, report: null, back: pageHref(frame.caseId ?? ""), action: PATH };
+}
+
+function render(req: Request, res: Response, frame: Frame, view: View, status = 200): void {
+  res.status(status).render("studio/verify", context(req, frame, { title: VERIFY_WORDS.title, vv: view, vw: VERIFY_WORDS }));
+}
+
+/** The dataset's pipelines (DM7's filter), from the registry the frame read; null when it could not be read. */
+function pipelinesOf(frame: Frame): { id: string; name: string }[] | null {
+  if (frame.datasetId === null || frame.registry === null || frame.registry.list === undefined) return null;
+  return mapRows(frame.registry.list, frame.datasetId).map((row) => ({ id: row.id, name: row.name }));
+}
+
+async function show(req: Request, res: Response, frame: Frame, asked: string | null, over: { problem?: string; status?: number; report?: Report } = {}): Promise<void> {
+  if (frame.caseId === null) {
+    render(req, res, frame, bare(frame, "none"));
+    return;
+  }
+  if (frame.datasetId === null) {
+    render(req, res, frame, bare(frame, "none", VERIFY_WORDS.noDataset));
+    return;
+  }
+  const pipelines = pipelinesOf(frame);
+  if (pipelines === null) {
+    const status = frame.registry?.status ?? 502;
+    const refused = status >= 400 && status < 500;
+    render(req, res, frame, bare(frame, "refused", refusalWords(refused ? status : 502, undefined, VERIFY_WORDS.readWhat)), refused ? status : 502);
+    return;
+  }
+  const caseId = frame.caseId;
+  if (asked === null) {
+    render(req, res, frame, {
+      ...bare(frame, pipelines.length === 0 ? "none" : "list", pipelines.length === 0 ? VERIFY_WORDS.noPipelines : null),
+      links: pipelines.map((p) => ({ text: p.name, href: pageHref(caseId, p.id) })),
+    });
+    return;
+  }
+  const pipeline = pipelines.find((p) => p.id === asked);
+  if (pipeline === undefined) {
+    // Another unit's pipeline, another dataset's or none: one sentence, alike, and nothing run.
+    render(req, res, frame, bare(frame, "refused", refusalWords(404, undefined, VERIFY_WORDS.readWhat)), 404);
+    return;
+  }
+  render(
+    req,
+    res,
+    frame,
+    {
+      ...bare(frame, "pipeline", over.problem ?? null),
+      pipelineId: pipeline.id,
+      label: pipeline.name,
+      why: whyNot(frame.rights, ["verify_pipelines"]),
+      report: over.report ?? null,
+    },
+    over.status ?? 200,
+  );
+}
+
+async function verifyGet(req: Request, res: Response): Promise<void> {
+  const frame = await loadFrame(req, res, {
+    path: PATH,
+    place: "pipelines",
+    caseId: one(req.query["case"]),
+    ...(one(req.query["dataset"]) === undefined ? {} : { wantsDataset: one(req.query["dataset"]) as string }),
+  });
+  if (frame === "sent") return;
+  const asked = req.query["pipeline"];
+  // A GET never runs the Test, whatever it asks for: only the button's POST does.
+  await show(req, res, frame, asked === undefined ? null : (plainId(one(asked)) ?? "\u0000"));
+}
+
+async function verifyPost(req: Request, res: Response): Promise<void> {
+  const fields: Record<string, string> = {};
+  for (const [key, value] of Object.entries((req.body ?? {}) as Record<string, unknown>)) if (typeof value === "string") fields[key] = value;
+  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", caseId: fields["case"] });
+  if (frame === "sent") return;
+  const pipeline = plainId(fields["pipeline"]);
+  if (frame.caseId === null || frame.conduit === undefined || pipeline === null || fields["action"] !== "test") {
+    await show(req, res, frame, pipeline ?? "\u0000");
+    return;
+  }
+  // Posted whatever the page guesses of the person's rights: the Conduit decides.
+  let reply: Reply | undefined;
+  try {
+    reply = await frame.conduit({ method: "POST", path: `${v1("investigations", frame.caseId, "ingest", "recipes", pipeline)}/verify` });
+  } catch (error) {
+    if (!(error instanceof ConduitUnreachable)) throw error;
+  }
+  const report = reply?.status === 200 ? readReport(reply.json) : undefined;
+  if (report !== undefined) {
+    await show(req, res, frame, pipeline, { report });
+    return;
+  }
+  const coded = reply !== undefined && reply.status >= 400 && reply.status < 500 ? refusalOfTest(reply.json) : null;
+  if (reply !== undefined && (reply.status === 401 || reply.status === 403 || reply.status === 404) && coded === null) {
+    render(req, res, frame, bare(frame, "refused", refusalWords(reply.status, undefined, VERIFY_WORDS.testWhat)), reply.status);
+    return;
+  }
+  if (coded !== null) {
+    await show(req, res, frame, pipeline, { problem: coded, status: (reply as Reply).status });
+    return;
+  }
+  await show(req, res, frame, pipeline, { problem: refusalWords(502, undefined, VERIFY_WORDS.failed), status: 502 });
+}
+
+export const studioVerify: PageModule = {
+  id: "studio-verify",
+  path: "/studio/verify",
+  methods: ["GET", "POST"],
+  // The GOV.UK tree's alone (slice IS5g1; the Default twin is owed for 0.7.5). Opened with Pipelines as the open place, it names no place
+  // of its own: the Pipelines place is IS4a's page.
+  trees: ["govuk"],
+  handler: async (req, res) => {
+    if (req.method === "POST") await verifyPost(req, res);
+    else await verifyGet(req, res);
+  },
+};
