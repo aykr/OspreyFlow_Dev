@@ -26,9 +26,13 @@ This file holds the document, the page test, the `cases-and-views` row, the rout
 * a row whose cited words are not in the file it cites               -> `test_every_row_cites_words_that_are_in_the_source`
 * a scenario that does not say what the page shows, who may see it,
   that it works with scripts off, or what it leaves out             -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
-* the row without its scenario ids or its journeys, given a route
-  while the function is incomplete                                   -> `test_the_cases_row_carries_the_scenario_and_no_route`
-* the page's path not in the route list, or listed twice             -> `test_the_route_list_holds_the_page_once`
+* the row without its scenario ids or its journeys, or without its
+  route `/cases` once GR1e2 completes it; the `case-history` row not
+  GR1e2's, its ids not CS111 to CS122, or routed before I8           -> `test_the_cases_row_carries_the_scenario_and_its_route`
+* either page's path not in the route list, or listed twice          -> `test_the_route_list_holds_the_page_once`
+* the history page's module (slice GR1e2, rows CS111 to CS122) not the
+  `case-history` row's, at `/cases/history`, the GOV.UK tree's alone,
+  GET and POST, or not in the one table of pages                     -> `test_the_page_module_is_the_cases_rows_at_its_path`
 * the page module not the row's, at the path, for the GOV.UK tree
   alone, answering GET and POST, or not in the one table of pages   -> `test_the_page_module_is_the_cases_rows_at_its_path`
 * a field of the route's models neither drawn by the page nor named
@@ -66,7 +70,9 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/workspace/src/investigation/CaseBrief.tsx`, `apps/workspace/src/history/HistoryPanel.tsx`,
 `packages/schemas/case_views.py`, `apps/pages/server/views/caseViewsWords.ts`, `apps/pages/test/govuk/case-views.test.ts` (slice GR1d),
 `apps/pages/server/views/caseSettingsWords.ts`, `apps/pages/test/govuk/case-settings.test.ts`,
-`apps/workspace/src/investigation/CaseDomains.tsx` (slice GR1f1), `apps/pages/test/govuk/case-datasets-change.test.ts` (slice GR1f3).
+`apps/workspace/src/investigation/CaseDomains.tsx` (slice GR1f1), `apps/pages/test/govuk/case-datasets-change.test.ts` (slice GR1f3),
+`apps/pages/server/caseHistory.ts`, `apps/pages/test/govuk/case-history.test.ts`, `apps/pages/test/govuk/keyboard/case-history.spec.ts`,
+`apps/pages/test/govuk/scripts-off/case-history.spec.ts` (slice GR1e2).
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,
 which finds nothing in them.
@@ -118,6 +124,10 @@ BRIEF_TEST = PAGES / "test" / "govuk" / "case-brief.test.ts"
 ATTACH_TEST = PAGES / "test" / "govuk" / "case-brief-attach.test.ts"
 BRIEF_KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "case-brief.spec.ts"
 BRIEF_SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "case-brief.spec.ts"
+HISTORY_TEST = PAGES / "test" / "govuk" / "case-history.test.ts"
+HISTORY_KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "case-history.spec.ts"
+HISTORY_SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "case-history.spec.ts"
+HISTORY_MODULE = PAGES / "server" / "caseHistory.ts"
 SETTINGS_WORDS = PAGES / "server" / "views" / "caseSettingsWords.ts"
 CASE_DOMAINS = CORE / "apps" / "workspace" / "src" / "investigation" / "CaseDomains.tsx"
 
@@ -147,11 +157,16 @@ CHANGE_IDS = [f"CS{n}" for n in range(74, 86)]
 BRIEF_IDS = [f"CS{n}" for n in range(86, 101)]
 #: A requirement's attachments (slice GR1g2), proved by their own page test.
 ATTACH_IDS = [f"CS{n}" for n in range(101, 111)]
-EXPECTED_IDS = READ_IDS + NEW_IDS + VIEWS_IDS + SETTINGS_IDS + CHANGE_IDS + BRIEF_IDS + ATTACH_IDS
+# Slice GR1e2: restoring a step, on the history's own page (`/cases/history`, the `case-history` row).
+HISTORY_IDS = [f"CS{n}" for n in range(111, 123)]
+EXPECTED_IDS = READ_IDS + NEW_IDS + VIEWS_IDS + SETTINGS_IDS + CHANGE_IDS + BRIEF_IDS + ATTACH_IDS + HISTORY_IDS
 SETTINGS_TEST_NAME = "case-settings.test.ts"
 CHANGE_TEST_NAME = "case-datasets-change.test.ts"
 BRIEF_TEST_NAME = "case-brief.test.ts"
 ATTACH_TEST_NAME = "case-brief-attach.test.ts"
+HISTORY_TEST_NAME = "case-history.test.ts"
+HISTORY_ROW = "case-history"
+HISTORY_PATH = "/cases/history"
 VIEWS_TEST_NAME = "case-views.test.ts"
 LEFT_OUT = "**Left out, by field name.**"
 NEW_LEFT_OUT = "**Left out of the new case form, by field name.**"
@@ -374,6 +389,10 @@ def inputs() -> dict[str, Any]:
         "attach_test": read(ATTACH_TEST),
         "brief_keyboard": read(BRIEF_KEYBOARD_TEST),
         "brief_scripts_off": read(BRIEF_SCRIPTS_OFF_TEST),
+        "history_test": read(HISTORY_TEST),
+        "history_keyboard": read(HISTORY_KEYBOARD_TEST),
+        "history_scripts_off": read(HISTORY_SCRIPTS_OFF_TEST),
+        "history_module": read(HISTORY_MODULE),
         "settings_words": read(SETTINGS_WORDS) if SETTINGS_WORDS.is_file() else "",
         "case_domains": read(CASE_DOMAINS),
         "views_words": read(VIEWS_WORDS) if VIEWS_WORDS.is_file() else "",
@@ -423,6 +442,8 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             if row_id in BRIEF_IDS
             else ATTACH_TEST_NAME
             if row_id in ATTACH_IDS
+            else HISTORY_TEST_NAME
+            if row_id in HISTORY_IDS
             else PAGE_TEST_NAME
         )
         if wanted not in page_test:
@@ -441,6 +462,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         ("change_test", CHANGE_TEST_NAME, CHANGE_IDS),
         ("brief_test", BRIEF_TEST_NAME, BRIEF_IDS),
         ("attach_test", ATTACH_TEST_NAME, ATTACH_IDS),
+        ("history_test", HISTORY_TEST_NAME, HISTORY_IDS),
     ):
         named_in_test = set(TITLE.findall(data[key]))
         for row_id in sorted((set(rows) & set(ids)) - named_in_test):
@@ -463,6 +485,9 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         # A requirement's attachments, by keyboard with scripts on and off (slice GR1g2, rule 13).
         ("brief_keyboard", "CS110", "keyboard/case-brief.spec.ts"),
         ("brief_scripts_off", "CS110", "scripts-off/case-brief.spec.ts"),
+        # Restoring a step, by keyboard with scripts on and off (slice GR1e2, rule 13).
+        ("history_keyboard", "CS121", "keyboard/case-history.spec.ts"),
+        ("history_scripts_off", "CS121", "scripts-off/case-history.spec.ts"),
     ):
         if not re.search(rf'\btest\("[^"\n]*\b{row_id}\b', data[key]):
             found.append(f"{file} has no case naming {row_id}")
@@ -515,6 +540,12 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the settings census", "**The settings census, by field name.**"),
         ("that a 403 of the access read is no failure", "the refusal is never said as a failure"),
         ("that the access history is left out", "The access history is left out"),
+        ("restoring a step", "**Restoring a step of the history (slice GR1e2).**"),
+        ("the history's own page", "**The history's own page is `/cases/history?case=<id>`**"),
+        ("who is offered Restore", "**For a reader at the Editor level or above, each step the route sends as `restorable` has a *Restore* link**"),
+        ("the restore's one call", "**one `POST /v1/investigations/{id}/history/{step}` with no body**"),
+        ("who may restore", "**Who may restore.**"),
+        ("the history page's census", "**The history page's census, by field name.**"),
     ):
         if text not in section:
             found.append(f"the scenario does not say {label}: {text!r}")
@@ -543,16 +574,26 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     ids = [item.strip() for item in row["scenario"].split(",") if item.strip()]
     if ids != JOURNEYS + EXPECTED_IDS or ids[len(JOURNEYS) :] != list(rows_of(section_of(data["spec_08"]))):
         found.append(f"the {ROW} row's scenario is {row['scenario']!r}, not its journeys and the section's ids")
-    if row["route"] != "":
-        found.append(f"the {ROW} row has the route {row['route']!r}: the function is not complete, so its route stays empty")
+    # Slice GR1e2, the row's last part, writes its route (its draft: "it writes `/cases` as that row's route").
+    if row["route"] != PATH:
+        found.append(f"the {ROW} row has the route {row['route']!r}, not {PATH}: slice GR1e2 completes the function")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
     if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
         found.append(f"the {ROW} row's name or where has moved: only its scenario is this slice's to fill")
     routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
-    # The alert monitoring figures' row (`reports-figures`, slice GR3a) carries its route; the cases row, incomplete, does not.
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # The alert monitoring figures' row (`reports-figures`, slice GR3a) carries its route, and the cases row since GR1e2.
+    if routed != ["/cases", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /cases, /help and /reports")
+    # The history's own page is a row of its own (one id is one page in a tree), whose route stays empty until I8.
+    history = rows.get(HISTORY_ROW)
+    if history is None:
+        return [*found, f"the {HISTORY_ROW} row is missing"]
+    history_ids = [item.strip() for item in history["scenario"].split(",") if item.strip()]
+    if history_ids != HISTORY_IDS:
+        found.append(f"the {HISTORY_ROW} row's scenario is {history['scenario']!r}, not {', '.join(HISTORY_IDS)}")
+    if history["route"] != "" or history["status"] != "planned" or history["slice"] != "GR1e2":
+        found.append(f"the {HISTORY_ROW} row is not GR1e2's, planned, with its route empty until I8")
     return found
 
 
@@ -561,8 +602,9 @@ def route_problems(data: dict[str, Any]) -> list[str]:
     # checked in one place, `apps/pages/test/govuk/help.test.ts` (HP9), from the files themselves, so a page added to the tree
     # edits no other page's test (`test_route_pins.py`).
     found: list[str] = []
-    if data["routes"].count(PATH) != 1:
-        found.append(f"the route list {data['routes']!r} holds {PATH} {data['routes'].count(PATH)} times, not once")
+    for path in (PATH, HISTORY_PATH):
+        if data["routes"].count(path) != 1:
+            found.append(f"the route list {data['routes']!r} holds {path} {data['routes'].count(path)} times, not once")
     if len(set(data["routes"])) != len(data["routes"]):
         found.append("the route list names a path twice")
     return found
@@ -581,6 +623,17 @@ def module_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"the page module does not name {label}: {needle!r}")
     if not re.search(r"\bcasesPage\b", data["page_list"]):
         found.append("the one table of pages (pageList.ts) does not hold the cases page")
+    # The history's own page (slice GR1e2): its row's id, its path, the GOV.UK tree alone, GET and POST alone, in the table.
+    for label, needle in (
+        ("its id", f'id: "{HISTORY_ROW}"'),
+        ("its path", f'path: "{HISTORY_PATH}"'),
+        ("the GOV.UK tree alone", 'trees: ["govuk"]'),
+        ("GET and POST alone", 'methods: ["GET", "POST"]'),
+    ):
+        if needle not in data["history_module"]:
+            found.append(f"the history page's module does not name {label}: {needle!r}")
+    if not re.search(r"\bcaseHistoryPage\b", data["page_list"]):
+        found.append("the one table of pages (pageList.ts) does not hold the history page")
     return found
 
 
@@ -984,7 +1037,7 @@ def test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off() -> None:
     assert prose_problems(inputs()) == []
 
 
-def test_the_cases_row_carries_the_scenario_and_no_route() -> None:
+def test_the_cases_row_carries_the_scenario_and_its_route() -> None:
     assert function_problems(inputs()) == []
 
 
@@ -1185,7 +1238,21 @@ async def create_investigation(''',
     ),
     ("the row without its scenario", _row(ROW, scenario="A7, B14, B21"), function_problems, "scenario"),
     ("the row without its journeys", _row(ROW, scenario=", ".join(EXPECTED_IDS)), function_problems, "scenario"),
-    ("the row routed while incomplete", _row(ROW, route=PATH), function_problems, "stays empty"),
+    ("the cases row's route left empty", _row(ROW, route=""), function_problems, "completes the function"),
+    ("the history row given a route before I8", _row(HISTORY_ROW, route=HISTORY_PATH), function_problems, "route empty until I8"),
+    ("the history row missing a row's id", _row(HISTORY_ROW, scenario=", ".join(HISTORY_IDS[:-1])), function_problems, "case-history row's scenario"),
+    ("a history row removed", _without_row("CS117"), scenario_problems, "no scenario"),
+    ("a history page test case with no row", _without_row("CS122"), scenario_problems, "titled CS122"),
+    (
+        "the history's keyboard walk naming no scenario",
+        lambda d: d.update(history_keyboard=d["history_keyboard"].replace("CS121", "CS12")),
+        scenario_problems,
+        "keyboard/case-history.spec.ts has no case naming CS121",
+    ),
+    ("the history path left out of the list", lambda d: d["routes"].remove(HISTORY_PATH), route_problems, "/cases/history"),
+    ("the history page under another row", _replace("history_module", f'id: "{HISTORY_ROW}"', f'id: "{ROW}"'), module_problems, "history page's module does not name its id"),
+    ("the history page not in the table", _replace("page_list", "  caseHistoryPage,\n", ""), module_problems, "does not hold the history page"),
+    ("the restore's one call left out", _in_section("**one `POST /v1/investigations/{id}/history/{step}` with no body**", "a `POST`"), prose_problems, "the restore's one call"),
     ("the row's where moved", _row(ROW, where="apps/workspace/src/investigation/"), function_problems, "has moved"),
     ("the page's path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the cases path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
