@@ -73,6 +73,12 @@ SITE_TESTS = {
     "keyboard/sites.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "sites.spec.ts",
 }
 BROWSER_ONLY = {"MP31"}
+#: GG5f's rows: the graph drawn over the case map (Sigma 4 through `@sigma/layer-maplibre`), with their own test files.
+GRAPH_IDS = [f"MP{n}" for n in range(77, 92)]
+GRAPH_TESTS = {
+    "case-map-graph.test.ts": PAGES / "test" / "govuk" / "case-map-graph.test.ts",
+    "case-map-graph.spec.ts": PAGES / "test" / "govuk" / "case-map-graph.spec.ts",
+}
 
 #: What each behaviour of the brief is, by id: a behaviour with no row is one nobody will build or test.
 BRIEF: dict[str, str] = {
@@ -91,6 +97,22 @@ BRIEF: dict[str, str] = {
     "13 no internal id": "MP32",
     "14 the moved steps": "MP33",
     "15 the page's own path": "MP34",
+    # GG5f's table.
+    "graph 1 12 nodes and 9 links at the map's projection": "MP77",
+    "graph 2 the marker's size at two zooms": "MP78",
+    "graph 3 the settings read back": "MP79",
+    "graph 4 a link with an unlocated end": "MP80",
+    "graph 5 readiness, both": "MP81",
+    "graph 6 no WebGL 2": "MP82",
+    "graph 7 the scoped allow-list": "MP83",
+    "graph 8 I20 and the pin": "MP84",
+    "graph 9 the policy and other origins": "MP85",
+    "graph 10 the look": "MP86",
+    "graph 11 no turning": "MP87",
+    "graph 12 scripts off": "MP88",
+    "graph 13 two readers": "MP89",
+    "graph 14 over the cap": "MP90",
+    "graph 15 keyboard": "MP91",
 }
 
 
@@ -181,6 +203,7 @@ def inputs() -> dict[str, Any]:
         "places_test": read(PLACES_TEST),
         "places_keyboard": read(PLACES_KEYBOARD),
         "site_tests": {name: read(path) for name, path in SITE_TESTS.items()},
+        "graph_tests": {name: read(path) if path.is_file() else "" for name, path in GRAPH_TESTS.items()},
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "words": read(WORDS),
@@ -199,7 +222,23 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     ids = [row_id for row_id in rows if 20 <= int(row_id[2:]) < 35]
     later = [row_id for row_id in rows if 35 <= int(row_id[2:]) < 49]
-    sites = [row_id for row_id in rows if int(row_id[2:]) >= 49]
+    sites = [row_id for row_id in rows if 49 <= int(row_id[2:]) < 77]
+    graph = [row_id for row_id in rows if int(row_id[2:]) >= 77]
+    if graph != GRAPH_IDS:
+        found.append(f"GG5f's rows are {graph}, not {GRAPH_IDS}")
+    for row_id in graph:
+        _, read_from, tests, tree = rows[row_id]
+        if tree != "GOV.UK" or not read_from:
+            found.append(f"{row_id} is not the GOV.UK tree's, or says nothing of what it was read from")
+        named = [name for name in GRAPH_TESTS if f"`{name}`" in tests]
+        if not named:
+            found.append(f"{row_id} names none of GG5f's tests")
+        for name in named:
+            if row_id not in set(TITLE.findall(data["graph_tests"][name])):
+                found.append(f"{row_id} names {name}, but no case of it is titled {row_id}")
+    titled_graph = set().union(*(set(TITLE.findall(text)) for text in data["graph_tests"].values()))
+    for row_id in sorted(titled_graph - set(graph)):
+        found.append(f"a case of GG5f's tests is titled {row_id}, which is no row of GG5f's")
     if ids != CASE_MAP_IDS:
         found.append(f"the case-map rows are {ids}, not {CASE_MAP_IDS}")
     if later != PLACES_IDS:
@@ -219,7 +258,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
     titled_sites = set().union(*(set(TITLE.findall(text)) for text in data["site_tests"].values()))
     for row_id in sorted(titled_sites - set(sites)):
         found.append(f"a case of GG5e1's tests is titled {row_id}, which is no row of GG5e1's")
-    if list(rows)[: len(rows) - len(ids) - len(later) - len(sites)] != [f"MP{n}" for n in range(1, 20)]:
+    if list(rows)[: len(rows) - len(ids) - len(later) - len(sites) - len(graph)] != [f"MP{n}" for n in range(1, 20)]:
         found.append("GG5b1's rows MP1 to MP19 no longer come first")
     for behaviour, row_id in BRIEF.items():
         if row_id not in rows:
@@ -307,8 +346,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if SLICE not in slices:
         found.append(f"the {ROW} row's slice is {row.get('slice')!r}, which does not name {SLICE}")
     ids = [s.strip() for s in str(row.get("scenario", "")).split(",") if s.strip()]
-    if [i for i in ids if i.startswith("MP")] != CASE_MAP_IDS + PLACES_IDS:
-        found.append(f"the {ROW} row's scenario does not carry the case-map ids {CASE_MAP_IDS + PLACES_IDS} in order")
+    if [i for i in ids if i.startswith("MP")] != CASE_MAP_IDS + PLACES_IDS + GRAPH_IDS:
+        found.append(f"the {ROW} row's scenario does not carry the case-map ids {CASE_MAP_IDS + PLACES_IDS + GRAPH_IDS} in order")
     if "GG5d1" not in slices:
         found.append(f"the {ROW} row's slice does not name GG5d1")
     if row.get("route") != "":
