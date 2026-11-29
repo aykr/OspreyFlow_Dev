@@ -118,3 +118,56 @@ No security rule was added or loosened.
    - no radio `checked`;
    - the hint's `aria-describedby`;
    - the labels tied to the textareas.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**For the owner (a decision a user would see; not decided here).** After a close, this page goes to the *next* alert
+and shows React's banner there: "Closed as True match; what it found is now confirmed." The banner does not say which
+alert was closed. Beside another alert, a reader may take "what it found is now confirmed" to be about the alert they
+are now looking at. Rule 5 makes that confirmation the one a human gives knowingly.
+
+The away build noted this as a follow-up (its second finding). Choosing the words changes what a user sees, so it is
+the owner's. **Recommendation:** name the closed alert in the banner by its words (for example "Closed *{the closed
+alert's words}* as True match; what it found is now confirmed."). Nothing is changed here.
+
+**Level with main at `ac0fb1d5e`.** I merged `away/RM1d1`, which holds main, GR3b1, RM1b, RM1c and RM1d1 with their
+catch-ups. The merge was clean: no conflicts. O5, which held this merge, is ruled R-O5 (a).
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| vitest `alert-close`, `alert-work`, `alert`, `alert-queue` and `alert-monitoring` | 176/176 |
+| Playwright `keyboard/alert.spec.ts` and `alert-queue` | 11/11 |
+| `pytest` on `test_page_goldens.py`, the alert and alert-queue scenario files, `test_functions_yaml.py`, the two word tests and `test_doc_citations_check.py` | 143 passed |
+| `scripts.page_goldens --check` | all seven routes as they answer now |
+| citation-check | every cited path exists |
+| ui-words-check | exit 0 |
+| design-check | exit 0 |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | no new drift |
+
+**Findings and fixes.**
+
+1. **AL33 proved a stand-in, not the route.** "After a close with no open alert left, the `303` is to the queue" (the
+   brief's case 15) used the golden Conduit's `fault` switch to answer the queue read with `[]`. RM1b's question 1 (a)
+   keeps `fault` for a Conduit that is *not* the route, and an empty queue is an answer the route gives.
+   - **Fixed in one commit.** A new reader, `harbour-closer` (an Editor of the harbour case), closes the case's one
+     alert. The close goes through the real disposition route, which answers `closed`, and the queue read after it is
+     the route's own `[]`. Both are written by `scripts.page_goldens` as `close.harbour-closer.json` and
+     `me.harbour-closer.json`, and no other golden changed.
+   - AL33 now also holds the one write that was sent and that the last read was the queue.
+   - **Red first:** the rewritten case failed while there was no such reader or golden.
+
+**Reviewed and found right:**
+- The brief's cases 9 to 11 are in AL32: a hidden alert with no form, a close posted by hand writing nothing, and no
+  token meaning no write.
+- No radio is checked in advance (AL26).
+- The true-match words sit beside the radio before the press.
+
+**Still open:**
+- The banner question above (the owner's).
+- The away build's first finding: a true match on an alert with an `Alert` node has no golden world, because the graph
+  stand-in has no transaction. It is proposed as a follow-up and unchanged.
