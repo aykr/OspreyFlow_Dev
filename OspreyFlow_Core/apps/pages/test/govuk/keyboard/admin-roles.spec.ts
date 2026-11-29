@@ -1,6 +1,6 @@
 // Admin › Roles by keyboard alone, with scripts on (slice AD3f1; `CLAUDE.md` rule 13; scenario AR12): each action reached and carried out
-// by Tab, Space and Enter alone: a built-in role copied into a new one and saved, a new role made, a custom role edited, and a role's
-// versions read. No `page.mouse`, no `.click()`. The service is started in the case for the `govuk` tree, against a fixture Conduit that
+// by Tab, Space and Enter alone: a built-in role copied into a new one and saved, a new role made, a custom role edited, a role's
+// versions read, and a team made, its lead handed over and its cover saved (slice AD3f2). No `page.mouse`, no `.click()`. The service is started in the case for the `govuk` tree, against a fixture Conduit that
 // refuses what the real routes refuse (`../adminRolesConduit.ts`).
 import { expect, test } from "@playwright/test";
 
@@ -25,7 +25,15 @@ async function withRoles(run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
   const conduit = await rolesConduit({
     readers: [{ token, rights: [MANAGE_PEOPLE, "administer_system", "read_audit"] }],
-    custom: [{ id: "role-north", name: "Northern desk", rights: ["create_case", "read_reports"], holders: 2, history: [{ name: "North desk", rights: ["create_case"], at: "2026-11-01T09:00:00Z" }] }],
+    custom: [
+      { id: "role-north", name: "Northern desk", rights: ["create_case", "read_reports"], holders: 2, history: [{ name: "North desk", rights: ["create_case"], at: "2026-11-01T09:00:00Z" }] },
+      // A team (slice AD3f2): its lead and its members.
+      { id: "role-desk", name: "Desk", rights: ["read_reports"], holders: 2, team: { display_name: "Desk team", mailbox: "desk@example.org", lead: "p-ash" } },
+    ],
+    people: [
+      { id: "p-ash", name: "Ash Example", username: "ash.example", roles: ["role:role-desk"] },
+      { id: "p-bo", name: "Bo Sample", username: "bo.sample", roles: ["role:role-desk"] },
+    ],
   });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
@@ -123,6 +131,58 @@ test.describe("Admin › Roles with scripts", () => {
       await page.getByRole("link", { name: "Back to Roles" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Roles");
+    });
+  });
+
+  // A team (slice AD3f2, AR22; rule 13): one case for each of its three forms.
+  test("AR22: Make a team by keyboard: the role's page by Enter, the mailbox typed, Make a team by Enter, said once", async ({ page }) => {
+    await withRoles(async (base) => {
+      await openRoles(page, base);
+      await page.getByRole("link", { name: "Team for Northern desk" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Northern desk");
+      await page.getByRole("textbox", { name: "Team mailbox" }).focus();
+      await page.keyboard.type("north@example.org");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Make a team" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Made a team." })).toHaveCount(1);
+    });
+  });
+
+  test("AR22: Hand over the lead by keyboard: a member chosen by the arrow keys, Hand over by Enter, said once", async ({ page }) => {
+    await withRoles(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=roles&role=role-desk`);
+      const lead = page.getByRole("group", { name: "Lead" });
+      const ash = lead.getByRole("radio", { name: "Ash Example" });
+      await ash.focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(lead.getByRole("radio", { name: "Bo Sample" })).toBeChecked();
+      await page.getByRole("button", { name: "Hand over" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Lead saved." })).toHaveCount(1);
+    });
+  });
+
+  test("AR22: Save a cover by keyboard: a member by Space, the last day typed, Save cover by Enter, said once", async ({ page }) => {
+    await withRoles(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=roles&role=role-desk`);
+      const bo = page.getByRole("group", { name: "Cover" }).getByRole("radio", { name: "Bo Sample" });
+      await bo.focus();
+      await page.keyboard.press("Space");
+      await expect(bo).toBeChecked();
+      await page.getByRole("textbox", { name: "Day" }).focus();
+      await page.keyboard.type("5");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("1");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("2027");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Save cover" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Cover saved." })).toHaveCount(1);
     });
   });
 });
