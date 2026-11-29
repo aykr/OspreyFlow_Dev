@@ -13,7 +13,7 @@
 <svg class="dataset-map-drawing__svg" role="group" aria-labelledby="dataset-map-drawing-caption" width="{{ dw.width }}" height="{{ dw.height }}" viewBox="0 0 {{ dw.width }} {{ dw.height }}">
 {% for h in dw.headings %}<text class="dataset-map-drawing__heading" x="{{ h.x }}" y="20" aria-hidden="true">{{ h.text }}</text>
 {% endfor %}{% for l in dw.lines %}<path class="dataset-map-drawing__line" data-from="{{ l.from }}" data-to="{{ l.to }}" d="{{ l.d }}" fill="none" stroke="currentColor"></path><path class="dataset-map-drawing__head" d="{{ l.head }}" fill="currentColor"></path>
-{% endfor %}{% for b in dw.boxes %}<a class="{{ b.classes }}" data-key="{{ b.key }}" href="{{ b.href }}">
+{% endfor %}{% for b in dw.boxes %}<a class="{{ b.classes }}" id="box-{{ b.slug }}" data-key="{{ b.key }}" href="{{ b.href }}">
 <title>{{ b.title }}</title>
 <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="4"></rect>
 <text class="dataset-map-drawing__kind" x="{{ b.x + 10 }}" y="{{ b.y + 20 }}" aria-hidden="true">{{ b.lines[0] }}</text>
@@ -24,6 +24,28 @@
 <h3 class="govuk-visually-hidden">{{ drawWords.linesHeading }}</h3>
 <ul class="govuk-list dataset-map-drawing__said">{% for s in dw.said %}<li>{{ s }}</li>{% endfor %}</ul>
 </figure>
+{% endif %}{% if dm.panelNotice %}<div class="govuk-inset-text" role="status">{{ dm.panelNotice }}</div>
+{% endif %}{% if dm.loneOutcome %}{% set oc = dm.loneOutcome %}<section class="pipeline-outcome" aria-labelledby="lone-outcome-heading"><h3 class="govuk-heading-s" id="lone-outcome-heading">{{ aw.outcome }}</h3>{% include "studio/action-outcome.njk" %}</section>
+{% endif %}{% set pn = dm.panel %}{% if pn %}<aside class="dataset-map-panel" id="detail" tabindex="-1" aria-label="{{ pn.heading }}">
+<div class="govuk-summary-card">
+<div class="govuk-summary-card__title-wrapper"><h3 class="govuk-summary-card__title">{{ pn.heading }}</h3></div>
+<div class="govuk-summary-card__content">
+<dl class="govuk-summary-list">
+{% for fact in pn.facts %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ fact.key }}</dt>
+<dd class="govuk-summary-list__value">{{ fact.value }}</dd></div>
+{% endfor %}</dl>
+{% if pn.kind == "pipeline" %}{% if placeOnPage("pipelines") %}<p class="govuk-body"><a class="govuk-link" href="{{ pn.editorHref }}">{{ panelWords.openEditor }}</a></p>
+{% endif %}<p class="govuk-body">{{ panelWords.saved }}</p>
+{% if pn.actions.blocked %}<p class="govuk-body">{{ pn.actions.blocked }}</p>
+{% else %}{% for w in pn.actions.words %}<p class="govuk-body">{{ w }}</p>
+{% endfor %}{% if pn.actions.offered.length > 0 %}<div class="govuk-button-group">{% for a in pn.actions.offered %}<form method="post" action="/studio/dataset-map" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="case" value="{{ f.caseId }}"><input type="hidden" name="dataset" value="{{ f.datasetId }}"><input type="hidden" name="chosen" value="{{ pn.key }}"><button type="submit" class="govuk-button{% if not loop.first %} govuk-button--secondary{% endif %}" data-module="govuk-button" name="action" value="{{ a.action }}">{{ a.label }}</button></form>{% endfor %}</div>
+{% endif %}{% endif %}{% if pn.outcome %}{% set oc = pn.outcome %}<section class="pipeline-outcome" aria-labelledby="panel-outcome-heading"><h4 class="govuk-heading-s" id="panel-outcome-heading">{{ aw.outcome }}</h4>{% include "studio/action-outcome.njk" %}</section>
+{% endif %}{% elif pn.kind == "source" %}{% if pn.mayOpenSource and placeOnPage("sources") %}{% for t in f.tabs %}{% if t.id == "sources" %}<p class="govuk-body"><a class="govuk-link" href="{{ t.href }}">{{ panelWords.openSource }}</a></p>
+{% endif %}{% endfor %}{% endif %}{% else %}{% if placeOnPage("model") %}{% for t in f.tabs %}{% if t.id == "model" %}<p class="govuk-body"><a class="govuk-link" href="{{ t.href }}">{{ panelWords.openModel }}</a></p>
+{% endif %}{% endfor %}{% endif %}{% endif %}<p class="govuk-body"><a class="govuk-link" href="{{ pn.closeHref }}">{{ panelWords.close }}</a></p>
+</div>
+</div>
+</aside>
 {% endif %}{% if dm.drawnTable %}<table class="govuk-table dataset-map-drawing__table">
 <caption class="govuk-table__caption govuk-table__caption--s">{{ drawWords.tableCaption }}</caption>
 <thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in drawWords.tableColumns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}</tr></thead>

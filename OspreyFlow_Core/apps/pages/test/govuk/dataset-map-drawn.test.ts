@@ -47,7 +47,7 @@ const EMPTY = "No pipeline loads this dataset yet.";
 
 const figureOf = (html: string): string => /<figure class="dataset-map-drawing"[\s\S]*?<\/figure>/.exec(html)?.[0] ?? "";
 const boxes = (html: string): { key: string; title: string; href: string; x: number }[] =>
-  [...figureOf(html).matchAll(/<a class="[^"]*" data-key="([^"]+)" href="([^"]*)">\s*<title>([^<]*)<\/title>\s*<rect x="(\d+)"/g)].map((m) => ({ key: m[1] as string, href: (m[2] as string).replace(/&amp;/g, "&"), title: (m[3] as string).replace(/&#39;/g, "'"), x: Number(m[4]) }));
+  [...figureOf(html).matchAll(/<a class="[^"]*" id="box-[^"]*" data-key="([^"]+)" href="([^"]*)">\s*<title>([^<]*)<\/title>\s*<rect x="(\d+)"/g)].map((m) => ({ key: m[1] as string, href: (m[2] as string).replace(/&amp;/g, "&"), title: (m[3] as string).replace(/&#39;/g, "'"), x: Number(m[4]) }));
 const lines = (html: string): string[] => [...figureOf(html).matchAll(/<path class="dataset-map-drawing__line" data-from="([^"]+)" data-to="([^"]+)"/g)].map((m) => `${m[1]} -> ${m[2]}`).sort();
 const tableOf = (html: string): string => /<table class="govuk-table dataset-map-drawing__table">[\s\S]*?<\/table>/.exec(html)?.[0] ?? "";
 const sourcesReads = (w: World) => w.conduit.calls.filter((c) => c.path === `/v1/datasets/${DATASET}/sources`);

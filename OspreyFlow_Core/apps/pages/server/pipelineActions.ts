@@ -24,6 +24,7 @@ export const ACTION_WORDS = {
   deploy: (version: number) => `Deploy as v${version}`,
   deployRun: "Deploy and run now",
   saveFirst: "Save the pipeline first: Test and Deploy use what is saved.",
+  notYours: "This pipeline is not one you may deploy, so nothing was deployed.",
   testNeeds: "Test needs the right to test pipelines, which you do not hold.",
   deployNeeds: "Deploy needs the right to deploy pipelines, which you do not hold.",
   runNeeds: "Deploy and run now needs the rights to deploy and to run pipelines, which you do not hold.",
@@ -70,6 +71,9 @@ export async function runAction(conduit: Conduit, caseId: string, pipelineId: st
   }
   const outcome = await deployPipeline(conduit, caseId, pipelineId, action === "deploy-run");
   if (outcome.kind === "done") return { kind: "lines", lines: outcome.lines, problem: null, status: 200 };
+  // A read refused (a pipeline not the person's, another dataset's, none) is a refusal, said as one; only a failing read says to try
+  // again (slice DM2 found the first said as the second).
+  if (outcome.kind === "unread" && (outcome.read?.status === 403 || outcome.read?.status === 404)) return { kind: "lines", lines: [], problem: ACTION_WORDS.notYours, status: outcome.read.status };
   if (outcome.kind === "unread") return { kind: "lines", lines: [], problem: "This pipeline could not be read just now, so nothing was deployed. Try again in a few minutes.", status: 502 };
   return { kind: "lines", lines: outcome.kind === "refused" ? (outcome.banner ?? []) : [], problem: outcome.words, status: outcome.status };
 }

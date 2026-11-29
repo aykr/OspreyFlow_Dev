@@ -288,6 +288,19 @@ screen.
   counted. Past 60 boxes the drawing is not drawn, the page says so, and the table shows every pipeline (rule 2). The drawing is drawn
   only with the table: every refusal is the one sentence above, and a read that failed the alert. Colours are the tokens' by class;
   no script, style attribute or handler. The Default tree's twin is owed for 0.7.5.
+- **The detail panel** (*as built, DM2*; Amendment 23 point 8; Amendment 22 item 7; Scenario DM, rows DM39 to DM49). A box chosen on the
+  drawing (`&chosen=<kind>:<id>`) opens an `<aside>` beside it, a summary card titled with its name, from what the map read and
+  nothing more: for a pipeline, its status, version and stages, what it reads and writes, what it runs after (drawn as the
+  table's column is, from a stored order), and its last run (the frame's own runs read), with *Open in the editor*; for a source, the pipelines that read it, and
+  *Open the source* for a holder of `add_ingest_files` where that page is; for a type, its class and the pipelines that write it,
+  with *Open the domain model*. *Close* goes back to the box. A box the map does not draw, or one it holds hidden from the person, is
+  the same one notice and no panel. **A pipeline's actions on the map** are the editor's (IS4e): Test, Deploy as v{n}, and **Deploy
+  and run now**, which is Load now (Amendment 22 item 7: there is no load of an undeployed pipeline; a whole dataset's load is X3,
+  not this). Each is a POST form of the map with the anti-forgery token, offered by its right alone and never for a pipeline that
+  writes nothing, and the page calls IS4e's own action, the Test and Deploy pages' functions, never a copy; the outcome is drawn in
+  the panel. **Uses the saved pipeline**: unsaved changes in the editor are the editor's. A post the Conduit refuses (no right, a
+  viewer, a composite case, a pipeline not the person's) is sent and its refusal said; a refused deploy in *Deploy and run now*
+  sends no run.
 - **It is edited here.** The order is edited on this page, by a plain form of tick boxes (a group for each pipeline: what it runs after)
   that needs no script. It posts the order as ticked with **the number of the order it read** (0 when none is stored), the case, the
   dataset and the anti-forgery token. A save is a new version of the order (a number per save, with who saved it and when), and **the

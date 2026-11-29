@@ -137,7 +137,10 @@ describe("the dataset map's detail panel (Scenario DM, rows DM39 to DM49)", () =
     // A post forged for another unit's pipeline is sent, as the person, and the Conduit's refusal said.
     const w = await make(actor());
     const forged = await act(w, "r-hidden-returns", "deploy");
-    expect(callsTo(w, "POST", "/r-hidden-returns/publish")).toHaveLength(1);
+    // IS4e's Deploy reads the draft first (for its schedule): the forged post reaches the Conduit as that read, which refuses it,
+    // and nothing is published.
+    expect(w.conduit.calls.filter((c) => c.path === `${RECIPES}/r-hidden-returns`)).toHaveLength(1);
+    expect(callsTo(w, "POST", "/r-hidden-returns/publish")).toHaveLength(0);
     expect(forged.status).toBe(404);
     expect(forged.text).not.toContain("Hidden returns");
     void DEPOT_VISITS;

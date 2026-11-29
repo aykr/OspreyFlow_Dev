@@ -52,6 +52,8 @@ export interface DrawnPipeline {
 
 export interface MapBox {
   key: string;
+  /** The key as the tail of the box's HTML id (`box-<slug>`), which the detail panel's Close goes back to (slice DM2). */
+  slug: string;
   href: string;
   title: string;
   lines: [string, string];
@@ -156,7 +158,7 @@ export function mapDrawingOf(pipelines: readonly DrawnPipeline[], at: { here: st
   const boxes: MapBox[] = [];
   const add = (column: number, row: number, key: string, kind: string, id: string, title: string, lines: [string, string], cls: string): void => {
     const at0 = place(column, row);
-    boxes.push({ key, href: href(kind, id), title, lines: [clip(lines[0], 28), clip(lines[1], 28)], ...at0, w: BOX_W, h: BOX_H, classes: `dataset-map-drawing__box dataset-map-drawing__box--${cls}` });
+    boxes.push({ key, slug: key.replace(/[^A-Za-z0-9_-]/g, "-"), href: href(kind, id), title, lines: [clip(lines[0], 28), clip(lines[1], 28)], ...at0, w: BOX_W, h: BOX_H, classes: `dataset-map-drawing__box dataset-map-drawing__box--${cls}` });
   };
   files.forEach((f, i) => {
     const name = f.file === null ? undefined : at.registered?.get(f.file);

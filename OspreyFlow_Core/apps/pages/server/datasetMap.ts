@@ -35,6 +35,12 @@ import type { Fieldset, MapRow, StoredOrder } from "./views/datasetMapWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { DRAWING_WORDS, mapDrawingOf, mapTableOf } from "./views/datasetMapDrawing.js";
 import type { DrawnPipeline, MapDrawing, MapTableRow } from "./views/datasetMapDrawing.js";
+import { PANEL_WORDS, panelOf } from "./views/datasetMapPanel.js";
+import type { PanelView } from "./views/datasetMapPanel.js";
+import { ACTION_WORDS, isAction, runAction } from "./pipelineActions.js";
+import type { ActionOutcome } from "./pipelineActions.js";
+import { VERIFY_WORDS } from "./views/verifyWords.js";
+import { identifier } from "./plainName.js";
 
 /** The form that sets the order: drawn when there is more than one pipeline to put in order and the stored order was read. */
 export interface OrderForm {
@@ -64,6 +70,10 @@ export type MapView =
       /** The map drawn (slice DM1, the GOV.UK tree): the drawing, or `"tooLarge"` past its cap, with its table; absent elsewhere. */
       drawing?: MapDrawing | "tooLarge" | null;
       drawnTable?: MapTableRow[];
+      /** The detail panel of the box chosen (slice DM2), or the notice for a box the map does not draw, and an outcome with no panel. */
+      panel?: PanelView | null;
+      panelNotice?: string | null;
+      loneOutcome?: ActionOutcome | null;
     };
 
 /** What the Conduit answered for the dataset's stored order: its status (0 when unreachable) and the order when it was read. */
@@ -137,6 +147,9 @@ interface Finish {
   problem?: string;
   notice?: string;
   typed?: ReadonlySet<string>;
+  /** The box chosen (`chosen`, slice DM2), and what an action posted from its panel came to. */
+  chosen?: string | null;
+  outcome?: ActionOutcome;
 }
 
 /**
@@ -162,10 +175,19 @@ async function draw(req: Request, res: Response, frame: Frame, over: Finish = {}
     const here = `/studio/dataset-map?${new URLSearchParams({ case: frame.caseId ?? "", dataset: datasetId }).toString()}`;
     view.drawing = mapDrawingOf(pipelines, { here, registered: registeredSources(frame) });
     view.drawnTable = mapTableOf(pipelines);
+    // The detail panel (slice DM2): from what the map read, nothing more.
+    const chosen = over.chosen !== undefined ? over.chosen : one(req.query["chosen"]) ?? null;
+    const panel = panelOf(chosen, { pipelines, drawing: view.drawing, rows: view.rows, drawsOrder: view.drawsOrder, runs: frame.runsByPipeline, rights: frame.rights, caseId: frame.caseId ?? "", here });
+    view.panel = panel === "notOnMap" ? null : panel;
+    view.panelNotice = panel === "notOnMap" ? PANEL_WORDS.notOnMap : null;
+    if (over.outcome !== undefined) {
+      if (view.panel !== null && view.panel !== undefined) view.panel.outcome = over.outcome;
+      else view.loneOutcome = over.outcome;
+    }
   }
   res.status(view.kind === "table" && over.status !== undefined ? over.status : status).render(
     "studio/dataset-map",
-    context(req, frame, { title: DATASET_MAP_WORDS.title, dm: view, mapWords: DATASET_MAP_WORDS, drawWords: DRAWING_WORDS, problem: over.problem ?? null, notice: over.notice ?? null }),
+    context(req, frame, { title: DATASET_MAP_WORDS.title, dm: view, mapWords: DATASET_MAP_WORDS, drawWords: DRAWING_WORDS, panelWords: PANEL_WORDS, aw: ACTION_WORDS, vw: VERIFY_WORDS, problem: over.problem ?? null, notice: over.notice ?? null }),
   );
 }
 
@@ -231,6 +253,20 @@ async function datasetMapPost(req: Request, res: Response): Promise<void> {
   // The form was for the dataset the person read; a page open on another is refused before anything is sent.
   if (fields["dataset"] !== datasetId) {
     await draw(req, res, frame, { status: 409, problem: DATASET_MAP_WORDS.otherDataset });
+    return;
+  }
+  // A pipeline's action from the detail panel (slice DM2): IS4e's own, the Test and Deploy pages' functions, as the person. A post
+  // for a pipeline the map does not draw is sent all the same, and the Conduit's refusal said: the page adds no rule of its own.
+  if (fields["action"] !== undefined) {
+    const chosen = fields["chosen"] ?? "";
+    const pipelineId = chosen.startsWith("pipeline:") ? identifier(chosen.slice(9)) : undefined;
+    const action = fields["action"];
+    if (pipelineId === undefined || !isAction(action) || req.app.locals["tree"] !== "govuk") {
+      await draw(req, res, frame, { status: 400, problem: DATASET_MAP_WORDS.notUnderstood });
+      return;
+    }
+    const outcome = await runAction(conduit, frame.caseId, pipelineId, action);
+    await draw(req, res, frame, { status: outcome.kind === "report" ? 200 : outcome.status, chosen, outcome });
     return;
   }
   const expected = /^\d{1,9}$/.test(fields["expected_version"] ?? "") ? Number(fields["expected_version"]) : undefined;
