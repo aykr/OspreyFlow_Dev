@@ -71,6 +71,11 @@ const act = (w: World, action: string, fields: Record<string, string | string[]>
   return w.postPairs("/studio/runs/promotions", pairs, csrf);
 };
 const opened = (w: World) => layerCalls(w, "POST", /\/removed-cases\/[^/]+\/merge-sheet$/);
+/** The button's POST, then the sheet the 303 leads to (catch-up, 29 November 2026: the sheet is a GET, so a reload opens nothing). */
+const openSheet = async (w: World, removed: string) => {
+  const press = await act(w, "layer-open", { removed });
+  return press.status === 303 ? w.get(String(press.headers["location"])) : press;
+};
 
 describe("A removed case's layer on the GOV.UK tree (Scenario RP)", () => {
   it("RP13: the removed cases are a table of names and counts only, with nothing of their contents", async () => {
@@ -93,14 +98,23 @@ describe("A removed case's layer on the GOV.UK tree (Scenario RP)", () => {
     expect(s).toMatch(/<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="layer-open">Merge into the dataset<span class="govuk-visually-hidden"> from Old wing review<\/span><\/button>/);
     expect(s).not.toMatch(/<a [^>]*merge-sheet/);
     const press = await act(w, "layer-open", { removed: "case-old" });
-    expect(press.status).toBe(200);
+    // Catch-up, 29 November 2026 (kind 2): the press answers 303 to the sheet as a GET, so a reload or Back reads it through the
+    // grant again and opens no second one.
+    expect(press.status).toBe(303);
+    const at = String(press.headers["location"]);
+    expect(at).not.toContain("case-old");
+    const shown = await w.get(at);
+    await w.get(at);
     expect(opened(w)).toHaveLength(1);
-    expect(textOf(placeOf(press.text))).toContain("Opening this sheet let you read this one layer, for this merge alone; it is recorded in the audit and ends when the merge closes.");
+    expect(textOf(placeOf(shown.text))).toContain("Merge Old wing review");
+    // The sheet holds no link that leaves the grant open: Cancel, a POST, is the one way out.
+    expect(placeOf(shown.text)).not.toMatch(/<a class="govuk-link" href="[^"]*promotions[^"]*">/);
+    expect(textOf(placeOf(shown.text))).toContain("Opening this sheet let you read this one layer, for this merge alone; it is recorded in the audit and ends when the merge closes.");
   });
 
   it("RP15: Merge into the dataset, then Cancel: one grant opened, then closed by its DELETE; nothing merged", async () => {
     const w = await make();
-    const sheet = placeOf((await act(w, "layer-open", { removed: "case-old" })).text);
+    const sheet = placeOf((await openSheet(w, "case-old")).text);
     expect(sheet).toContain("Merge Old wing review&#39;s layer into Harbour prison extract (synthetic)");
     expect(sheet).toMatch(/<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="layer-cancel">Cancel<\/button>/);
     const cancelled = await act(w, "layer-cancel", { grant: "grant-1" });
@@ -112,7 +126,7 @@ describe("A removed case's layer on the GOV.UK tree (Scenario RP)", () => {
 
   it("RP16: Merge posts the ticked items that may go, through the grant, then React's banner", async () => {
     const w = await make();
-    const sheet = placeOf((await act(w, "layer-open", { removed: "case-old" })).text);
+    const sheet = placeOf((await openSheet(w, "case-old")).text);
     expect(sheet).toMatch(/value="o1" checked>/);
     expect(sheet).toMatch(/value="o2" disabled aria-describedby="layer-merge-item-o2-why">/);
     const done = await act(w, "layer-merge", { grant: "grant-1", item: ["o1", "o2"] });
@@ -121,7 +135,7 @@ describe("A removed case's layer on the GOV.UK tree (Scenario RP)", () => {
     expect(bannerOf((await w.get(LIST)).text)).toBe("Merged from Old wing review: Committed.");
     // Nothing ticked: said, and nothing sent.
     const again = await make();
-    await act(again, "layer-open", { removed: "case-old" });
+    await openSheet(again, "case-old");
     const none = await act(again, "layer-merge", { grant: "grant-1" });
     expect(none.status).toBe(400);
     expect(summaryOf(none.text)).toBe("Tick at least one item to go.");

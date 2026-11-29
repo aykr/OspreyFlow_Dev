@@ -119,6 +119,7 @@ interface View {
 }
 
 const listHref = (caseId: string): string => `${PATH}?${new URLSearchParams({ case: caseId }).toString()}`;
+const sheetHref = (caseId: string, grant: string): string => `${PATH}?${new URLSearchParams({ case: caseId, sheet: grant }).toString()}`;
 const oneHref = (caseId: string, id: string, extra: Record<string, string> = {}): string =>
   `${PATH}?${new URLSearchParams({ case: caseId, promotion: id, ...extra }).toString()}`;
 const plainId = (value: string | undefined): string | null =>
@@ -316,6 +317,32 @@ async function showDetails(
   );
 }
 
+/** A layer's merge sheet, read through its open grant (`GET …/layer-merges/{grant}`), which opens nothing; refused as a write's read is. */
+async function showLayerSheet(req: Request, res: Response, frame: Frame, grant: string | null): Promise<void> {
+  if (frame.caseId === null || frame.conduit === undefined || frame.datasetId === null || grant === null) {
+    await showList(req, res, frame);
+    return;
+  }
+  const reply = await ask(frame.conduit, { path: v1("datasets", frame.datasetId, "layer-merges", grant) });
+  const sheet = reply?.status === 200 ? readLayerSheet(reply.json) : undefined;
+  if (sheet !== undefined) {
+    const allowed = new Set(sheet.items.filter((i) => i.problems.length === 0).map((i) => i.item_id));
+    render(req, res, frame, { ...bare(frame, "layer", null), layerSheet: layerSheetView(sheet, allowed) }, 200);
+    return;
+  }
+  const code = (reply?.json as { error?: unknown } | undefined)?.error;
+  const detail = (reply?.json as { detail?: unknown } | undefined)?.detail;
+  if (reply !== undefined && reply.status >= 400 && reply.status < 500 && typeof code === "string" && typeof detail === "string") {
+    await showList(req, res, frame, { problem: detail, status: reply.status });
+    return;
+  }
+  if (reply !== undefined && (reply.status === 401 || reply.status === 403 || reply.status === 404)) {
+    render(req, res, frame, bare(frame, "refused", refusalWords(reply.status, undefined, PROMOTIONS_WORDS.layerWhat)), reply.status);
+    return;
+  }
+  await showList(req, res, frame, { problem: refusalWords(502, undefined, PROMOTIONS_WORDS.layerFailed), status: 502 });
+}
+
 async function promotionsGet(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, {
     path: PATH,
@@ -324,6 +351,11 @@ async function promotionsGet(req: Request, res: Response): Promise<void> {
     ...(one(req.query["dataset"]) === undefined ? {} : { wantsDataset: one(req.query["dataset"]) as string }),
   });
   if (frame === "sent") return;
+  const sheetAsked = req.query["sheet"];
+  if (sheetAsked !== undefined && req.query["promotion"] === undefined) {
+    await showLayerSheet(req, res, frame, plainId(one(sheetAsked)));
+    return;
+  }
   const asked = req.query["promotion"];
   if (asked === undefined) {
     await showList(req, res, frame);
@@ -460,7 +492,9 @@ async function layerPost(req: Request, res: Response, frame: Frame, action: stri
     const reply = await ask(conduit, { method: "POST", path: v1("datasets", datasetId, "removed-cases", removed, "merge-sheet") });
     const sheet = reply?.status === 200 ? readLayerSheet(reply.json) : undefined;
     if (sheet !== undefined) {
-      drawSheet(sheet, new Set(sheet.items.filter((i) => i.problems.length === 0).map((i) => i.item_id)), null, 200);
+      // Post, then a 303 to the sheet as a GET read through the grant: a reload or Back reads it again and opens no second grant
+      // (the brief: "a render, a prefetch or a back button must never open one"; catch-up, 29 November 2026).
+      res.redirect(303, sheetHref(caseId, sheet.grant_id));
       return;
     }
     await refuse(reply);
