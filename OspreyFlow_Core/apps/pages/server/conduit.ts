@@ -25,7 +25,8 @@ export interface Reply {
 
 export interface Call {
   /** `PUT` and `DELETE` are the draft's (slice IS2a): a save and a discard, each carrying the version the person's copy was read at. */
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  /** `PATCH` is the site plan's control points (slice GG5e1). */
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** A path made by `v1`. */
   path: string;
   query?: Record<string, string | number | boolean>;
