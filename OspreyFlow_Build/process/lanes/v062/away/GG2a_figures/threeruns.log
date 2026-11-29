@@ -1,0 +1,41 @@
+== pages run 1 start 13:39:16 load 20.94 15.76 9.89
+perf pages first-frame-ms: {"figure":"first-frame-ms","value":28961,"at":"2026-11-25T13:40:19.775Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","readyMarkMs":28940,"gateMs":30000}
+perf pages sweep-ms-per-frame: {"figure":"sweep-ms-per-frame","value":1228.1,"at":"2026-11-25T13:41:00.639Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","frames":8,"elapsedMs":9825,"target":"sigma-mouse","gateMs":3000}
+perf pages expansion-500-ms: {"figure":"expansion-500-ms","value":12494.9,"at":"2026-11-25T13:41:48.400Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","added":500}
+  5 passed (2.5m)
+== pages run 1 end 13:41:48 load 26.76 20.73 12.70
+== pages run 2 start 13:41:48 load 26.76 20.73 12.70
+perf pages first-frame-ms: {"figure":"first-frame-ms","value":33989,"at":"2026-11-25T13:42:55.467Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","readyMarkMs":33946,"gateMs":30000}
+  ✘  2 test/perf/graph.spec.ts:195:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (34.1s)
+perf pages sweep-ms-per-frame: {"figure":"sweep-ms-per-frame","value":1184.5,"at":"2026-11-25T13:43:39.084Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","frames":9,"elapsedMs":10661,"target":"sigma-mouse","gateMs":3000}
+perf pages expansion-500-ms: {"figure":"expansion-500-ms","value":16289.8,"at":"2026-11-25T13:44:44.120Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","added":500}
+  1 failed
+  4 passed (2.9m)
+npm error Lifecycle script `test:perf` failed with error:
+npm error command failed
+== pages run 2 end 13:44:44 load 26.27 23.27 15.08
+== pages run 3 start 13:44:44 load 26.27 23.27 15.08
+perf pages first-frame-ms: {"figure":"first-frame-ms","value":36488,"at":"2026-11-25T13:45:59.923Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","readyMarkMs":36404,"gateMs":30000}
+  ✘  2 test/perf/graph.spec.ts:195:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (36.6s)
+perf pages sweep-ms-per-frame: {"figure":"sweep-ms-per-frame","value":1538.4,"at":"2026-11-25T13:46:54.484Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","frames":9,"elapsedMs":13845,"target":"sigma-mouse","gateMs":3000}
+perf pages expansion-500-ms: {"figure":"expansion-500-ms","value":10749.3,"at":"2026-11-25T13:47:46.536Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","added":500}
+  1 failed
+  4 passed (3.0m)
+npm error Lifecycle script `test:perf` failed with error:
+npm error command failed
+== pages run 3 end 13:47:46 load 25.09 24.86 17.16
+== workspace run 1 start 13:47:46 load 25.09 24.86 17.16
+perf first frame: 10744 ms in all; {"responseEnd":28,"domContentLoaded":1549,"readyAt":4215,"modules":170,"slowestModule":241}
+perf sweep: 1319.7 ms per frame over 8 frames in 10558 ms
+  3 passed (56.6s)
+== workspace run 1 end 13:48:44 load 23.29 24.17 17.39
+== workspace run 2 start 13:48:44 load 23.29 24.17 17.39
+perf first frame: 13184 ms in all; {"responseEnd":26,"domContentLoaded":2271,"readyAt":6519,"modules":170,"slowestModule":383}
+perf sweep: 1414.3 ms per frame over 8 frames in 11314 ms
+  3 passed (57.3s)
+== workspace run 2 end 13:49:42 load 19.53 22.96 17.37
+== workspace run 3 start 13:49:42 load 19.53 22.96 17.37
+perf first frame: 13299 ms in all; {"responseEnd":25,"domContentLoaded":2215,"readyAt":6527,"modules":170,"slowestModule":350}
+perf sweep: 1459.8 ms per frame over 8 frames in 11678 ms
+  3 passed (1.0m)
+== workspace run 3 end 13:50:45 load 21.51 22.67 17.63

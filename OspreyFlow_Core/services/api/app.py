@@ -2777,6 +2777,38 @@ def require_right(right: Right) -> Any:
     return _dependency
 
 
+def refuse_override_without_the_right(
+    principal: Principal, body: ExportRequest | PackExportRequest
+) -> None:
+    """SE4b (the owner's ruling of 28 November 2026, R-O4 (a)): every export route that takes an
+    override asks for `export_override` for it, beside `export` for the export itself. A request
+    that sends a justification or an originator reference is an override attempt, whether or not
+    the item needs one; the person without the right is refused in words and nothing is exported.
+    Called first in the route's own body, so it runs before the gate, the ledger and the audit, and
+    after the case's own level (a person who may not open the case still gets the case's answer).
+
+    The attempt is exactly what the gate reads as given (`bool(...)`, not a stripped value): a
+    field the gate counts as an override is a field this asks the right for. A request with neither
+    is no attempt, and is unchanged for a holder of `export` alone. The refusal keeps
+    `require_right`'s shape (`right_required` naming the right) so the Glass reads it as it reads
+    every other missing right, and adds `message`, which says what happened and what to do."""
+    if not (body.justification or body.originator_reference):
+        return
+    if Right.EXPORT_OVERRIDE in rights_for(principal.roles):
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={
+            "error": "right_required",
+            "right": Right.EXPORT_OVERRIDE.value,
+            "message": "Exporting an item that asks its originator first, with a reason, needs "
+            "the Export override right, which this account does not hold. Nothing was exported. "
+            "Ask an administrator for the right, or export without a justification and an "
+            "originator reference.",
+        },
+    )
+
+
 async def require_rules_place(principal: PrincipalDep) -> Principal:
     """ADR-146 decision 2: Rules and Monitoring's gate, asked by every route of the place beside the
     right its own action takes (`rules_place.py`), checked after that right (whose refusal names
@@ -2959,6 +2991,27 @@ async def _audit_denied(
         resolved_query=detail,
         result_cardinality=0,
     )
+
+
+def require_right_recording_refusal(right: Right) -> Any:
+    """`require_right` for a case read whose refusal is recorded too (SE9h): the same check and the
+    same 403, with `_audit_denied`'s row, saying what was needed, written first. It runs before the
+    case is looked for, so the row holds the path's id and says nothing of whether there is such a
+    case."""
+    check = require_right(right)
+
+    async def _dependency(
+        investigation_id: str, principal: PrincipalDep, audit: AuditDep
+    ) -> Principal:
+        try:
+            await check(principal)
+        except HTTPException:
+            await _audit_denied(audit, principal, investigation_id, {"needed": right.value})
+            raise
+        return principal
+
+    _dependency.required_right = right  # type: ignore[attr-defined]
+    return _dependency
 
 
 InvestigationViewerDep = Annotated[Investigation, Depends(_authorized_at(AccessLevel.VIEWER))]
@@ -4333,10 +4386,22 @@ async def create_composite_route(
 
 @app.get("/v1/investigations/{investigation_id}/datasets")
 async def case_datasets_route(
-    investigation: InvestigationViewerDep, principal: PrincipalDep, datasets: DatasetsDep
+    investigation: InvestigationViewerDep,
+    principal: PrincipalDep,
+    datasets: DatasetsDep,
+    audit: AuditDep,
 ) -> list[Dataset]:
-    """The datasets this case reads (ADR-099); none to a caller holding no right (Amendment 11)."""
-    return await datasets.of_case(investigation.id, principal)
+    """The datasets this case reads (ADR-099); none to a caller holding no right (Amendment 11).
+    Audited as `get_investigation` is, naming no dataset and counting none (SE9h)."""
+    reads = await datasets.of_case(investigation.id, principal)
+    await audit.record(
+        principal=principal,
+        action="get_investigation_datasets",
+        investigation_id=investigation.id,
+        resolved_query={},
+        result_cardinality=1,
+    )
+    return reads
 
 
 @app.put(
@@ -4582,24 +4647,35 @@ class AccessView(BaseModel):
 
 @app.get(
     "/v1/investigations/{investigation_id}/access",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right_recording_refusal(Right.SHARE_CASE))],
 )
 async def get_investigation_access(
     investigation: InvestigationViewerDep,
     principal: PrincipalDep,
     investigations: InvestigationsDep,
     principal_names: PrincipalNamesDep,
+    audit: AuditDep,
 ) -> AccessView:
+    """The caller's level, and to an Author who else holds one. Audited as `get_investigation` is,
+    naming no grantee and no level (SE9h); the right's refusal is recorded by its dependency."""
     level = await investigations.effective_level(investigation.id, principal)
-    if level is not AccessLevel.AUTHOR:
-        return AccessView(your_level=level, unit_level=None, grants=None)
-    grants = await investigations.list_grants(investigation.id)
-    return AccessView(
-        your_level=level,
-        unit_level=await investigations.unit_level(investigation.id),
-        grants=grants,
-        names=await principal_names.display_names(grants),
+    view = AccessView(your_level=level, unit_level=None, grants=None)
+    if level is AccessLevel.AUTHOR:
+        grants = await investigations.list_grants(investigation.id)
+        view = AccessView(
+            your_level=level,
+            unit_level=await investigations.unit_level(investigation.id),
+            grants=grants,
+            names=await principal_names.display_names(grants),
+        )
+    await audit.record(
+        principal=principal,
+        action="get_investigation_access",
+        investigation_id=investigation.id,
+        resolved_query={},
+        result_cardinality=1,
     )
+    return view
 
 
 class UnitLevelInput(BaseModel):
@@ -8966,7 +9042,10 @@ async def submit_export_route(
     propagate to their own handlers above; a raised exception here means nothing was written to
     the ledger and no `ExportResult` — with its required `mark` — was ever constructed
     (`services/api/export.py::submit_export`'s own docstring). `body` carries no `withheld`
-    field at all — `submit_export` obtains it from `working_set` itself, never from the client."""
+    field at all — `submit_export` obtains it from `working_set` itself, never from the client.
+    SE4b: a justification or an originator reference is an override,
+    which asks `export_override`."""
+    refuse_override_without_the_right(principal, body)
     result = await submit_export(
         investigation_id=investigation.id,
         request=body,
@@ -10342,6 +10421,7 @@ async def set_site_grid(
       phase keeps finding, and it would fail silently: the `Location` would carry one ref and the
       geometry partition another, with nothing to notice.
     - **Handling is read off the recipe's own `defaults`**, not restated, for the same reason.
+      The owning unit and originator in them are the site's, set for this draw (SE9k).
     - **Version 1, deliberately.** The partition is versioned as a whole for gazetteer refreshes
       (`GeometryRecord`'s docstring), and nothing in this product has ever written to it — this
       route is its first writer, so there is no other version to be consistent with. What a
@@ -10382,6 +10462,15 @@ async def set_site_grid(
         )
     )
     recipe = load_recipe(_SITE_GRID_RECIPE_PATH)
+    # SE9k: this draw's own defaults name the site's unit, as owning unit and originator, in place
+    # of the file's. The engine marks the cells from them and `cell_handling` below the polygons,
+    # so neither is written under another unit. A cell or polygon already stored is not rewritten
+    # (`03_CONDUIT_MIDDLEWARE.md`, the sites routes).
+    unit_of_site = {"originator": updated.owning_unit, "owning_unit": updated.owning_unit}
+    defaults = recipe.defaults.model_copy(
+        update={"handling": {**recipe.defaults.handling, **unit_of_site}}
+    )
+    recipe = recipe.model_copy(update={"defaults": defaults})
     tx = await graph.begin_transaction()
     try:
         report, _events = await run_recipe(
@@ -20424,7 +20513,9 @@ async def export_pack_route(
 ) -> PackExport:
     """The newest live publication through the export gate (ADR-113 decision 6, ADR-045/047): the
     approved manifest, from which the Glass renders the PDF. Editor and `export`, as every
-    export."""
+    export. SE4b: an override (a justification or an originator reference) asks `export_override`
+    as well."""
+    refuse_override_without_the_right(principal, body)
     pack = await _pack_or_404(packs, investigation.id, pack_id)
     found = await packs.readable_version(pack.id, principal, scheme)
     if found is None:
