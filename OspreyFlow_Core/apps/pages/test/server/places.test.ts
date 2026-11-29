@@ -40,8 +40,8 @@ const answers: RequestHandler = (_req, res) => {
   res.status(200).type("text/plain").send("a throw-away place");
 };
 
-/** The real pages less the GOV.UK tree's Runs page (slice IS5d1), for a fixture that takes the Runs place and its row's id. */
-const PAGES_BUT_RUNS = PAGES.filter((p) => p.id !== "studio-runs");
+/** The real pages less the GOV.UK tree's Runs page (slice IS5d1) and its promotions page (IS5d3a), for fixtures that take their ids. */
+const PAGES_BUT_RUNS = PAGES.filter((p) => p.id !== "studio-runs" && p.id !== "studio-runs-promotions");
 
 /** A throw-away page that names a place: a real FUNCTIONS.yaml row's id, a path no real page takes. */
 function placePage(over: Partial<PageModule> & Pick<PageModule, "place">): PageModule {
