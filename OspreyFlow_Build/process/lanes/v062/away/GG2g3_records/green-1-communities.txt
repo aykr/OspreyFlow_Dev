@@ -1,0 +1,5 @@
+ Test Files  1 passed (1)
+      Tests  29 passed (29)
+ Test Files  3 passed (3)
+      Tests  17 passed (17)
+time="2026-11-29T10:10:47Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"

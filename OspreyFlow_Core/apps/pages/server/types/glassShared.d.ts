@@ -104,3 +104,106 @@ export interface EmailCandidate {
 }
 export function candidateLabel(candidate: EmailCandidate): string;
 export function candidateSource(candidate: EmailCandidate): string;
+
+/*
+ * For the saved view page's Matrix (`server/views/matrixWords.ts` and `server/views/savedViewWords.ts`; slices GG2b and GG2d): the
+ * Matrix's rows (`packages/glass-shared/src/matrix/matrixRows.ts`) and the default label (`packages/glass-shared/src/canvas/defaultLabel.ts`),
+ * moved to the package from the workspace. Only the parts the page reads of a node and a link are written here (the generated `Node` and
+ * `Edge` would put the schemas' sources into this build's program); the page builds its rows from the view's lists, never a graph. `test/govuk/view-matrix.test.ts`
+ * holds the row types, the sort, the page, the provenance words and the label to the package's own types.
+ */
+export type ProvenanceState = "asserted" | "inferred" | "unresolved";
+export type SortDirection = "ascending" | "descending";
+export interface MatrixNode {
+  id: string;
+  type: string;
+  properties?: { [k: string]: unknown };
+  provenance: { state: ProvenanceState };
+  handling?: { classification: string } | null;
+}
+export interface MatrixEdge {
+  id: string;
+  type: string;
+  source: string;
+  target: string;
+  provenance: { state: ProvenanceState };
+  handling?: { classification: string } | null;
+}
+export interface EntityRow {
+  id: string;
+  name: string;
+  type: string;
+  marking: string | null;
+  provenance: ProvenanceState;
+  links: number;
+  dimmed: boolean;
+}
+export interface LinkRow {
+  id: string;
+  type: string;
+  from: string;
+  fromId: string;
+  to: string;
+  toId: string;
+  marking: string | null;
+  provenance: ProvenanceState;
+  dimmed: boolean;
+  strength: number | null;
+  rarity: number | null;
+}
+export interface Page<R> {
+  rows: R[];
+  page: number;
+  pages: number;
+  first: number;
+  last: number;
+  total: number;
+}
+export function entityRowsOf(nodes: readonly MatrixNode[], edges: readonly MatrixEdge[], label: (node: MatrixNode) => string): EntityRow[];
+export function linkRowsOf(nodes: readonly MatrixNode[], edges: readonly MatrixEdge[], edgeTypes: readonly { name: string; label?: string | null }[], label: (node: MatrixNode) => string): LinkRow[];
+export function sortRows<R extends { id: string }>(rows: readonly R[], key: keyof R & string, direction: SortDirection): R[];
+export function pageOf<R>(rows: readonly R[], page: number, size?: number): Page<R>;
+export function provenanceText(state: ProvenanceState): string;
+export function namedLabel(node: { type: string; properties?: { [k: string]: unknown } }): string | null;
+
+/** The cap's one sentence and the add-by-list counts (`packages/glass-shared/src/canvas/capSentence.ts`, slice GG2f1a;
+ * `search/addFromListApi.ts`), for the batch and add-by-list pages' words (`server/views/batchWords.ts`, slice GG2f2), bundled with the
+ * package as `helpWords.ts` is. `test/govuk/batch-expansion.test.ts` holds these to the package's own types. */
+export interface CapFigure {
+  cap_kind?: string;
+  cap: number;
+  would_be: number;
+}
+export function capSentence(refused: CapFigure): string;
+export interface IdentifierCounts {
+  read: number;
+  found: number;
+  matched_nothing: number;
+  repeated: number;
+  undecided?: number;
+  records?: number;
+}
+export function countSentence(counts: IdentifierCounts): string;
+
+/*
+ * For *Save a smaller view* (`server/viewOverCap.ts`; slice GG2f3): the body `POST …/views` takes, in the route's own names, from
+ * `packages/glass-shared/src/views/viewsApi.ts`, so the page sends the filter as the workspace does. `test/govuk/view-over-cap.test.ts`
+ * holds the body sent to the fixture's refusals.
+ */
+export interface ViewToSave {
+  name: string;
+  nodeIds?: string[];
+  filter?: { entityTypes?: string[]; validFrom?: string; validTo?: string };
+  layout?: Record<string, { x: number; y: number }>;
+  window?: { validFrom: string; validTo: string | null } | null;
+  threshold?: number | null;
+}
+export function viewBody(view: ViewToSave): Record<string, unknown>;
+
+/*
+ * For the timeline page (`server/timeline.ts` and `server/views/timelineWords.ts`; slice GG3c): where a case's events are when it holds
+ * none, as the fixed words and each case named (`packages/glass-shared/src/analytics/eventsElsewhere.ts`). The route's `CaseEvents` is
+ * written out here, not imported, as `TrendFigures` above is. `test/govuk/timeline.test.ts` holds both to the package's own types.
+ */
+export type EventsElsewhereParts = { lead: string; cases: { investigation_id: string; name: string; after: string }[] };
+export function eventsElsewhereParts(found: { has_events: boolean; held_by?: { investigation_id: string; name?: string | null }[] } | null): EventsElsewhereParts | null;

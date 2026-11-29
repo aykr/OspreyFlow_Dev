@@ -872,6 +872,8 @@ The `pages` service (`apps/pages`) serves two trees of server-rendered pages fro
 
 **A chart on the GOV.UK tree is plain SVG with classes: no library, no inline style, and each chart is followed by a table of the same figures** (the owner, 24 November 2026). The drawing is an `svg` element, a `rect` for each bar, a `text` for each label and each count, and nothing else that draws: no charting or drawing library (`pages` allows none until a page that needs one names it, ADR-152 decision 9), no script, no `foreignObject` and no outside address. The look is classes (`figure-chart`, `figure-chart__bar`, `figure-chart__label`, `figure-chart__value`), drawn in the design tokens' own colours by the design package's stylesheet; **no `style` attribute is ever sent** (decision 8: no inline style, and a policy with no `unsafe-inline`). A bar's length is the one thing a class cannot say, so it is given by the geometry attributes of its `rect` (`x`, `y`, `width`, `height`), which the policy does not refuse; the largest figure is the widest bar and the others are in proportion. **The chart has a text alternative**: it is `role="img"` and named by its own `title` and `desc`, and **it is never the only carrier of a figure**: the table of the same figures, with a caption, column headers and a row header for each row, follows the chart, and a bar that is not its table's figure is a fault (`apps/pages/test/govuk/alert-monitoring.test.ts` checks every bar against its row, and a planted mismatch is red). The first chart is the alert monitoring page's (`/reports`, scenario AM in `08_ACCEPTANCE_SCENARIOS.md`); the React workspace's own bars, divs with inline styles (`reports/figureParts.tsx`), are not copied.
 
+**A case's timeline on the GOV.UK tree is drawn under the same rule** (slice GG3c; scenario TL in `08_ACCEPTANCE_SCENARIOS.md`; `/cases/timeline`). The count over time is a chart of upright bars on a time axis, one `rect` a period that holds events, its place and width from the period's own start and end and its height in proportion to the largest count, so a period with no events is a gap and no bar is drawn that the route did not send; the weekday and hour grid is 7 × 24 `rect` cells, each with a class from a fixed five-step scale of the largest cell (`timeline-grid__cell--0` for none to `--5`) and its count in its own `title`. Both are followed by their table, and both use only the design tokens' data ramp. A read-only chart drawn on the server is not a drawing module (ADR-152 decision 6): the brush, playback and the cross-case overlay are the timeline module's, later.
+
 ### 2.1 Investigation selection on load — proposed, not settled spec
 
 **Built (ADR-052 Amendments 5 and 12):** the Glass shows a picker of the cases the account holds a
@@ -2345,9 +2347,14 @@ Not negotiable and cheaper to build in than to retrofit.
   the screen-reader-navigable rendering of the same data. **What it is (built 1 November 2026, GDS
   remediation plan A1):** *Matrix* in the view switch — under *More*, beside *Graph* and *Map*,
 since ADR-145 Amendment 2 — open to anyone who
-  may investigate. Two HTML tables over the working set's own graph — no request of its own, so
-  nothing the reader may not see can reach it (rule 3) and it carries no count but the rows it shows
-  (rule 7): *Entities* (Name as the row header, as the canvas names the node; Type; its own Marking,
+  may investigate. Two HTML tables over the working set's own graph, so nothing the reader may not
+  see can reach a row (rule 3) and it carries no count but the rows it shows (rule 7). Its rows ask
+  nothing; the Links table makes two requests of its own, for ADR-139 decision 6's two sorts:
+  `POST …/connection-strength` and `POST …/rarity` (`fetchConnectionStrengths`, `fetchRarity`), which
+  answer only for the links the reader may see in the case's working set and leave any other out
+  (corrected by slice GG2d, 29 November 2026, rule 11: this said "no request of its own"). The
+  saved view page's Matrix (Scenario GV, slice GG2d) asks nothing beyond the page's one read of the
+  view, and leaves both sorts out (the owner's O2 (a)): *Entities* (Name as the row header, as the canvas names the node; Type; its own Marking,
   as the Inspector's badge; Provenance in words, so an inferred node reads "Inferred" (rule 5); Links
   in view; *Expand*; *Show* on the graph) and *Links* (the type's label as the row header; From; To;
   Marking; Provenance). Each has a caption naming it, how it is sorted and which rows are shown;
