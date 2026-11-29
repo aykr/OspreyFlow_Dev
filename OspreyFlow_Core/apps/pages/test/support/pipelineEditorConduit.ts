@@ -372,7 +372,11 @@ export function gateProblems(graph: Graph): string[] {
       derive: ["input", "column", "columns"],
       dedupe: ["input", "on"],
       join: ["left", "right", "left_key", "right_key"],
+      sql: ["inputs", "select", "summary"],
+      fuzzy_match: ["left", "right", "compare", "threshold"],
     };
+    // A fuzzy match is the last step: Map reads it (`staging_catalogue`).
+    if (step.kind === "fuzzy_match" && read.has(step.id)) problems.push(`the fuzzy match '${step.label}' must be the pipeline's last step: Map reads it`);
     if (step.kind === "union" && (!Array.isArray(c["inputs"]) || (c["inputs"] as unknown[]).length < 2)) problems.push(`step '${step.label}': a union stacks two or more tables`);
     for (const key of need[step.kind] ?? []) if (missing(key)) problems.push(`step '${step.label}': ${key} is not set`);
   }
@@ -538,6 +542,48 @@ function answerTargets(inner: FakeConduit, req: IncomingMessage, body: string, r
   return true;
 }
 
+// ------------------------------------------------------------------------------------------------ the expert steps (IS4h)
+
+/** The sandbox gate's words for one SQL step that the fake models (`studio_staging.sql_check`): one SELECT, no file, its `_ref`. */
+export function sqlProblems(step: { label?: string; config?: Record<string, unknown> }): string[] {
+  const select = typeof step.config?.["select"] === "string" ? (step.config["select"] as string) : "";
+  const label = step.label ?? "SQL";
+  const problems: string[] = [];
+  if (!/^\s*select\b/i.test(select) || select.includes(";")) problems.push(`the SQL step '${label}' is not one SELECT`);
+  if (/\bread_(csv|parquet|json)\b/i.test(select)) problems.push(`the SQL step '${label}' reads a file: it reads only the tables it names`);
+  if (!/\b_ref\b/.test(select)) problems.push(`the SQL step '${label}' does not carry _ref: each row it gives must name the input rows it came from`);
+  return problems;
+}
+
+/**
+ * `POST …/sql-check`, in the real route's order: the bearer, `write_sql_transforms` (403 `right_required`, the route's own
+ * dependency, before the case), the case (404; the editor's level, 403 for a viewer), the pipeline (404 alike), then the gate's
+ * words for that one step of the pipeline sent. Nothing is saved and nothing runs over a row.
+ */
+function answerExpert(inner: FakeConduit, req: IncomingMessage, body: string, res: ServerResponse): boolean {
+  const target = new URL(req.url ?? "/", "http://conduit.test");
+  const found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/sql-check$/.exec(target.pathname);
+  if (!found || req.method !== "POST") return false;
+  inner.calls.push({ method: "POST", url: req.url ?? "", path: target.pathname, query: target.searchParams, headers: req.headers, rawHeaders: req.rawHeaders, body });
+  const header = req.headers["authorization"];
+  const person = typeof header === "string" && header.startsWith("Bearer ") ? inner.people.get(header.slice(7)) : undefined;
+  if (!person) return void send(res, 401, { detail: "Not authenticated" }), true;
+  if (!person.rights.includes("write_sql_transforms")) return void send(res, 403, { detail: { error: "right_required", right: "write_sql_transforms" } }), true;
+  const opened = person.cases.find((c) => c.id === decodeURIComponent(found[1] as string));
+  if (!opened) return void send(res, 404, { error: "investigation_not_found" }), true;
+  if (opened.level === "viewer") return void send(res, 403, { detail: "editor access is needed on this case; this account has viewer" }), true;
+  const recipe = (person.pipelines ?? []).find((r) => r["recipe_id"] === decodeURIComponent(found[2] as string));
+  if (recipe === undefined) return void send(res, 404, { error: "studio_recipe_not_found" }), true;
+  let sent: { pipeline?: Graph; step?: string };
+  try {
+    sent = JSON.parse(body) as typeof sent;
+  } catch {
+    return void send(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] }), true;
+  }
+  const step = sent.pipeline?.nodes?.find((n) => n.id === sent.step && n.kind === "sql");
+  return void send(res, 200, { step: sent.step, problems: step === undefined ? [`the pipeline has no SQL step '${String(sent.step)}'`] : sqlProblems(step) }), true;
+}
+
 /**
  * The Studio's fake Conduit with the editor's own routes before it: a front server that answers them, logging each call in the
  * same `calls` as the fake, and passes every other request on to `fakeConduit` unchanged.
@@ -550,7 +596,7 @@ export async function editorConduit(people: Person[]): Promise<FakeConduit> {
     req.on("data", (c: Buffer) => chunks.push(c));
     req.on("end", () => {
       const body = Buffer.concat(chunks);
-      if (answerEditor(inner, req, body.toString("utf8"), res) || answerDefinition(inner, req, body.toString("utf8"), res) || answerEditing(inner, req, body.toString("utf8"), res) || answerTargets(inner, req, body.toString("utf8"), res)) return;
+      if (answerEditor(inner, req, body.toString("utf8"), res) || answerDefinition(inner, req, body.toString("utf8"), res) || answerEditing(inner, req, body.toString("utf8"), res) || answerTargets(inner, req, body.toString("utf8"), res) || answerExpert(inner, req, body.toString("utf8"), res)) return;
       const onward = httpRequest(
         { host: upstream.hostname, port: upstream.port, method: req.method, path: req.url, headers: req.headers },
         (answer) => {
