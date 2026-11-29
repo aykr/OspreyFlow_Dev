@@ -50,8 +50,8 @@ family, so the list's own rule passes it and only the GDS Transport rule can cat
 for `apps/pages`, its own `test/` folder (a test of the pages may name GDS Transport in order to forbid it). The GDS
 Transport rule leaves out `.yaml` records (`FUNCTIONS.yaml` names `/assets/govuk/*` in prose); a test file is held to the
 `@fontsource` rule but not to the `@font-face` rule (it may hold a fixture). It also reads
-`OspreyFlow_Core/node_modules/govuk-frontend/dist/govuk/govuk-frontend.min.css` when it is installed, and
-`packages/design/fonts.json`.
+`OspreyFlow_Core/node_modules/govuk-frontend/dist/govuk/govuk-frontend.min.css` when it is installed,
+`packages/design/fonts.json`, and (GG5b1) the one named file `scripts/fetch_basemap_glyphs.py`, for the fonts it installs.
 """
 
 # The planted lines are the real call-site shapes, kept on one line as the tree writes them (rule 15), and the prose
