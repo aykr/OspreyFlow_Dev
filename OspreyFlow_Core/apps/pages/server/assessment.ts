@@ -304,7 +304,15 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
     said = ASSESSMENT_WORDS.done[done.done];
     delete req.session.assessmentDone;
   }
-  const problems = over === undefined ? [] : [...over.problems.map((p) => ({ text: p.text, href: p.href })), ...(over.pageProblem ? [{ text: over.pageProblem, href: over.typed.action === "export" ? "#export" : "#record" }] : [])];
+  const problems =
+    over === undefined
+      ? []
+      : [
+          ...over.problems.map((p) => ({ text: p.text, href: p.href })),
+          ...(over.pageProblem ? [{ text: over.pageProblem, href: over.typed.action === "export" ? "#export" : "#record" }] : []),
+          // A blocked export is said in the error summary too, linked to the export's section, where its items are named.
+          ...(over.blocked ? [{ text: over.blocked.intro, href: "#export" }] : []),
+        ];
   res.status(over?.status ?? 200).render(
     "assessment",
     context(caseId, { kind: "page", lists, forms }, { said, problems, title: problems.length > 0 || over?.blocked ? `${ASSESSMENT_WORDS.errorPrefix} ${ASSESSMENT_WORDS.title}` : ASSESSMENT_WORDS.title }),

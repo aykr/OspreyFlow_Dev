@@ -525,7 +525,9 @@ export async function assessmentConduit(options: AssessmentConduitOptions): Prom
     for (const id of ids as string[]) {
       const judgement = world.judgements.find((j) => j.id === id);
       if (judgement === undefined) return send(404, { error: "judgement_not_found" });
-      if (!judgementVisible(reader, judgement)) blocked.push({ id, kind: "judgement", label: judgement.statement.slice(0, 80), reason: "citation_unverifiable" });
+      // `judgement_visible_to`, as the exporter now: a supporting item they may no longer see (`gateHides`) hides it.
+      const now = judgementVisible(reader, judgement) && !judgement.supporting.some((ref) => (options.gateHides ?? []).includes(ref));
+      if (!now) blocked.push({ id, kind: "judgement", label: judgement.statement.slice(0, 80), reason: "citation_unverifiable" });
     }
     const hard = blocked.filter((b) => b.reason !== "consult_originator");
     const soft = blocked.filter((b) => b.reason === "consult_originator");
