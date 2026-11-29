@@ -133,8 +133,12 @@ PAGE_TEST_NAME = "ask.test.ts"
 POST_TEST_NAME = "ask-post.test.ts"
 POST_TEST = PAGES / "test" / "govuk" / POST_TEST_NAME
 FIRST_ASKING_ROW = 19
+#: GA1c's page test: the review rows (AC34 on) name it.
+REVIEW_TEST_NAME = "ask-review.test.ts"
+REVIEW_TEST = PAGES / "test" / "govuk" / REVIEW_TEST_NAME
+FIRST_REVIEW_ROW = 34
 PATH = "/cases/ask"
-EXPECTED_IDS = [f"AC{n}" for n in range(1, 34)]
+EXPECTED_IDS = [f"AC{n}" for n in range(1, 46)]
 ROW = "ask-chat"
 ROW_NAME = "Ask & Chat"
 ROW_WHERE = "apps/workspace/src/questions/ (also uses apps/workspace/src/models/engines.tsx, counted under Admin)"
@@ -192,6 +196,19 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the fixture refuses as the routes do": ("AC31",),
     "every other call on the upstream setting": ("AC32",),
     "the asker not shown": ("AC33",),
+    # GA1c: reviewing a proposal.
+    "accept as inferred, never confirmed": ("AC34",),
+    "reject, nothing added": ("AC35",),
+    "no buttons on a proposal reviewed": ("AC36",),
+    "reviewed meanwhile, the state re-read": ("AC37",),
+    "another unit's candidate, no oracle": ("AC38",),
+    "a Viewer or an Editor without extract_files": ("AC39",),
+    "a review's anti-forgery": ("AC40",),
+    "no answer or a 401 to a review": ("AC41",),
+    "one post per review, a 303": ("AC42",),
+    "the candidate's id only in a hidden field": ("AC43",),
+    "keyboard and scripts off with the review forms": ("AC44",),
+    "the fixture refuses a review as the routes do": ("AC45",),
 }
 
 
@@ -483,6 +500,7 @@ def inputs() -> dict[str, Any]:
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read_if_there(PAGE_TEST),
         "post_test": read_if_there(POST_TEST),
+        "review_test": read_if_there(REVIEW_TEST),
         "page_module": read_if_there(PAGE_MODULE),
         "page_list": read_if_there(PAGE_LIST),
         "words": read_if_there(WORDS),
@@ -535,7 +553,8 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the Ask & Chat page is the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        named = POST_TEST_NAME if int(row_id[2:] or 0) >= FIRST_ASKING_ROW else PAGE_TEST_NAME
+        number = int(row_id[2:] or 0)
+        named = REVIEW_TEST_NAME if number >= FIRST_REVIEW_ROW else POST_TEST_NAME if number >= FIRST_ASKING_ROW else PAGE_TEST_NAME
         if not re.search(rf"`{re.escape(named)}`", page_test):
             found.append(f"{row_id} names no page test (it should name {named})")
     if list(rows) != EXPECTED_IDS:
@@ -544,7 +563,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    named_in_tests = set(TITLE.findall(data["page_test"])) | set(TITLE.findall(data["post_test"]))
+    named_in_tests = set(TITLE.findall(data["page_test"])) | set(TITLE.findall(data["post_test"])) | set(TITLE.findall(data["review_test"]))
     for row_id in sorted(set(rows) - named_in_tests):
         found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
     for row_id in sorted(named_in_tests - set(rows)):
@@ -581,6 +600,12 @@ PROSE = (
     ("what a post sends", "**Sent and read, by field name.**"),
     ("the proxies' timeouts recorded", "none cuts a request under 16 minutes"),
     ("press Ask once", "Keep this page open, and press Ask once."),
+    # GA1c: reviewing a proposal.
+    ("what reviewing is", "**What reviewing is.**"),
+    ("who may review", "**Who may review.**"),
+    ("accept says inferred", "Accept as inferred: it is added to the case marked as the model's, until a person confirms it"),
+    ("reject says nothing is added", "Reject: nothing is added"),
+    ("reviewed meanwhile", "Someone has already reviewed this proposal"),
 )
 
 
@@ -1121,7 +1146,7 @@ def real_ask_refusals(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 #: The rights of the world's roles that the page and the routes ask about: the fixture's `ROLE_RIGHTS`, held to `rights_for`.
-ASKED_RIGHTS = {"ask_model", "investigate"}
+ASKED_RIGHTS = {"ask_model", "extract_files", "investigate"}
 
 
 def ask_fixture_problems(data: dict[str, Any], fixture: str) -> list[str]:
@@ -1186,6 +1211,151 @@ def ask_fixture_problems(data: dict[str, Any], fixture: str) -> list[str]:
 
 
 ASK_FIXTURE = PAGES / "test" / "govuk" / "askConduit.ts"
+
+
+# ---------------------------------------------------------------------------------------------------- reviewing (slice GA1c)
+
+#: Each refusal of a review the fixture models, in the routes' order (the right, the case's gate and level, the candidate, then
+#: not pending): the reader, the case (None: the world's) and the candidate.
+REVIEW_REFUSED: dict[str, tuple[str, str | None, str]] = {
+    "no_right": ("no-right", None, "cand-pending"),
+    "no_right_no_case": ("no-right", "c-no-such-case", "cand-pending"),
+    "engineer": ("engineer", None, "cand-pending"),
+    "unshared": ("unshared", None, "cand-pending"),
+    "elsewhere": ("elsewhere", None, "cand-pending"),
+    "no_case": ("senior", "c-no-such-case", "cand-pending"),
+    "viewer": ("junior", None, "cand-pending"),
+    # The level before the candidate: a Viewer's post of another unit's candidate is the level's refusal.
+    "viewer_foreign": ("junior", None, "cand-foreign"),
+    "foreign": ("senior", None, "cand-foreign"),
+    "missing": ("senior", None, "cand-missing"),
+    "not_pending": ("senior", None, "cand-accepted"),
+    "rejected_not_pending": ("senior", None, "cand-rejected"),
+}
+REVIEW_VERBS = ("accept", "reject")
+
+
+class _Valkey:
+    """The case's stream, as accept publishes to it: kept, never sent."""
+
+    def __init__(self) -> None:
+        self.published: list[tuple[str, str]] = []
+
+    async def publish(self, channel: str, message: str) -> int:
+        self.published.append((channel, message))
+        return 0
+
+
+def review_answer(
+    data: dict[str, Any], key: str, verb: str, candidate: str, case: str | None = None
+) -> tuple[int, Any]:
+    """What the real app answers the reader `key` accepting or rejecting `candidate` in the case's own conversation: the
+    route's right, its case gate and level, the real `QuestionsService` over the world (the candidate, its document, its
+    state), in the real order."""
+    who = data["readers"][key]
+    principal = Principal(
+        id=who["id"], clearance=who["clearance"], org_unit=who["unit"], roles=who["roles"]
+    )
+    service = asyncio.run(_service(data))
+    overrides: dict[Callable[..., Any], Callable[[], Any]] = {
+        conduit.get_principal: lambda: principal,
+        conduit.get_investigations: lambda: _Investigations(data, who["level"], data["unit"]),
+        conduit.get_audit: lambda: _Audit(),
+        conduit.get_questions: lambda: service,
+        conduit.get_case_views: lambda: _NoModel(),
+        conduit.get_valkey: lambda: _Valkey(),
+    }
+    before = dict(conduit.app.dependency_overrides)
+    conduit.app.dependency_overrides.update(overrides)
+    try:
+        response = TestClient(conduit.app, raise_server_exceptions=False).post(
+            f"/v1/investigations/{case or data['case_id']}/questions/candidates/{candidate}/{verb}"
+        )
+    finally:
+        conduit.app.dependency_overrides.clear()
+        conduit.app.dependency_overrides.update(before)
+    try:
+        return response.status_code, response.json()
+    except ValueError:
+        return response.status_code, response.text
+
+
+def real_review_refusals(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """`{verb: {refusal: {status, body}}}`: what the real routes answer each refused review."""
+    return {
+        verb: {
+            name: dict(zip(("status", "body"), review_answer(data, key, verb, candidate, case), strict=True))
+            for name, (key, case, candidate) in REVIEW_REFUSED.items()
+        }
+        for verb in REVIEW_VERBS
+    }
+
+
+def review_fixture_problems(data: dict[str, Any]) -> list[str]:
+    """Where what the fixture answers a review (the world's `reviewing`) differs from the real routes."""
+    found: list[str] = []
+    reviewing = data.get("reviewing", {})
+    for verb, refusals in real_review_refusals(data).items():
+        for name, said in refusals.items():
+            if reviewing.get("refusals", {}).get(verb, {}).get(name) != said:
+                found.append(f"the fixture's refusal {name} of {verb} is not the route's: {said}")
+    # What passes. A reject is the real route's answer to the senior's pending proposal. An accept passes every gate of the real
+    # route and then writes a node, which the questions tests' graph fake cannot (it has no `upsert_nodes`): its answer is held
+    # to the route's own model, `QuestionAccepted`, instead.
+    from services.api.questions import QuestionAccepted
+
+    status, body = review_answer(copy.deepcopy(data), "senior", "reject", "cand-pending")
+    if reviewing.get("done", {}).get("reject") != {"status": status, "body": body}:
+        found.append(f"the fixture's reject of a pending proposal is not the route's: {status} {body}")
+    accepted = reviewing.get("done", {}).get("accept", {})
+    try:
+        QuestionAccepted.model_validate(accepted.get("body"))
+    except ValueError as error:
+        found.append(f"the fixture's accept answers what is not a QuestionAccepted: {error}")
+    if accepted.get("status") != 200 or set(accepted.get("body") or {}) != set(QuestionAccepted.model_fields):
+        found.append("the fixture's accept does not answer 200 with every field of QuestionAccepted")
+    return found
+
+
+def test_the_fixtures_reviews_are_the_real_routes() -> None:
+    """GA1c: the fixture refuses a review as the two routes do, in their order, and answers one done as they answer it."""
+    assert review_fixture_problems(world()) == []
+
+
+def test_the_review_routes_refuse_in_the_fixtures_order() -> None:
+    """The order itself, read from the real routes: the right before the case, the level before the candidate, another unit's
+    candidate the same as a missing one (no oracle that it exists), and a second review a 409."""
+    for verb, said in real_review_refusals(world()).items():
+        assert said["no_right"] == said["no_right_no_case"] == said["engineer"], verb
+        assert said["no_right"]["status"] == 403, verb
+        assert said["unshared"] == said["elsewhere"] == said["no_case"], verb
+        assert said["viewer"]["status"] == 403 and said["viewer_foreign"] == said["viewer"], verb
+        assert said["foreign"] == said["missing"] and said["foreign"]["status"] == 404, verb
+        assert said["not_pending"] == said["rejected_not_pending"] == {"status": 409, "body": {"error": "candidate_not_pending"}}, verb
+
+
+def test_the_review_fixture_check_fails_for_each_planted_fault() -> None:
+    """Rule 15: the world's `reviewing` changed one way at a time."""
+    real = world()
+    assert review_fixture_problems(real) == []
+
+    def second_review_let_through(data: dict[str, Any]) -> None:
+        data["reviewing"]["refusals"]["accept"]["not_pending"] = data["reviewing"]["done"]["accept"]
+
+    def foreign_said_apart(data: dict[str, Any]) -> None:
+        data["reviewing"]["refusals"]["accept"]["foreign"] = {"status": 403, "body": {"detail": "You cannot review this"}}
+
+    def candidate_before_level(data: dict[str, Any]) -> None:
+        data["reviewing"]["refusals"]["reject"]["viewer_foreign"] = data["reviewing"]["refusals"]["reject"]["foreign"]
+
+    for plant, expected in (
+        (second_review_let_through, "refusal not_pending of accept"),
+        (foreign_said_apart, "refusal foreign of accept"),
+        (candidate_before_level, "refusal viewer_foreign of reject"),
+    ):
+        data = copy.deepcopy(real)
+        plant(data)
+        assert any(expected in m for m in review_fixture_problems(data)), plant.__name__
 
 
 def test_the_fixtures_posts_are_the_real_routes() -> None:

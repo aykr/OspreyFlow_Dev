@@ -76,15 +76,19 @@ export interface World {
     will_read: Record<string, unknown>;
     bound: Canned;
   };
+  /** Slice GA1c: each refusal of a review, by the names the scenario test runs the real routes under, and each review done. */
+  reviewing: { refusals: Record<"accept" | "reject", Record<ReviewRefusal, Canned>>; done: Record<"accept" | "reject", Canned> };
 }
+
+export type ReviewRefusal = "no_right" | "no_right_no_case" | "engineer" | "unshared" | "elsewhere" | "no_case" | "viewer" | "viewer_foreign" | "foreign" | "missing" | "not_pending" | "rejected_not_pending";
 
 /** A fresh copy of the world each time, so a test that changes a body changes no other test's. */
 export const askWorld = (): World => JSON.parse(readFileSync(new URL("./askWorld.json", import.meta.url), "utf8")) as World;
 
-/** The rights each role of the world holds, of the two the page and the routes ask about (`rights_for` in `packages/schemas/rights.py`,
+/** The rights each role of the world holds, of those the page and the routes ask about (`rights_for` in `packages/schemas/rights.py`,
  * which `test_govuk_ask_scenario.py` holds this to): `GET /v1/me/rights` answers these, sorted, for the page reads no other. */
 export const ROLE_RIGHTS: Record<string, string[]> = {
-  analyst: ["ask_model", "investigate"],
+  analyst: ["ask_model", "extract_files", "investigate"],
   data_engineer: ["investigate"],
 };
 
@@ -117,6 +121,9 @@ export interface AskConduitOptions {
   ask_silent?: boolean;
   will_answer?: Canned;
   will_no_answer?: boolean;
+  /** A review that passes every gate is answered this in place of `reviewing.done` (slice GA1c). */
+  review_answer?: Canned;
+  review_no_answer?: boolean;
 }
 
 export interface AskConduit {
@@ -174,6 +181,8 @@ export async function askConduit(options: AskConduitOptions): Promise<AskConduit
     const rightsPath = path === "/v1/me/rights";
     const listPath = path === "/v1/investigations";
     const match = /^\/v1\/investigations\/([^/]+)\/questions(\/will-read)?$/.exec(path);
+    const review = /^\/v1\/investigations\/([^/]+)\/questions\/candidates\/([^/]+)\/(accept|reject)$/.exec(path);
+    if (review) return answerReview(req, res, method, review[1] as string, review[2] as string, review[3] as "accept" | "reject", send);
     if (!match && !rightsPath && !listPath) {
       if (/^\/v1\/investigations(\/.*)?$/.test(path)) return send(500, { detail: "the fixture Conduit does not model this route" });
       return send(404, { detail: "Not Found" });
@@ -252,6 +261,35 @@ export async function askConduit(options: AskConduitOptions): Promise<AskConduit
       if (key === "senior" || key === "junior") world.sent[key].push(asked);
       send(200, asked);
     });
+  };
+  /** A review (slice GA1c), in the routes' order: the right (`extract_files`), the case's gate and level, the candidate (another unit's
+   * is the same 404 as a missing one), then not pending (409). A review made changes the proposal's state in what every reader is sent. */
+  const answerReview = (req: IncomingMessage, res: ServerResponse, method: string, caseId: string, candidateId: string, verb: "accept" | "reject", send: (status: number, body: unknown) => void): void => {
+    if (method !== "POST") return send(405, { detail: "Method Not Allowed" });
+    const header = req.headers["authorization"];
+    const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+    if (token === undefined) return send(401, { detail: "Not authenticated" });
+    const key = options.readers.find((r) => r.token === token)?.key;
+    const reader = key === undefined ? undefined : world.readers[key];
+    if (key === undefined || !reader) return send(401, { detail: UNKNOWN_BEARER });
+    const said = world.reviewing.refusals[verb];
+    const refuse = (name: ReviewRefusal): void => send(said[name].status, said[name].body);
+    if (!rightsOf(reader).includes("extract_files")) return refuse("no_right");
+    if (caseId !== world.case_id || reader.unit !== world.unit || reader.level === null) return refuse("no_case");
+    if (reader.level === "viewer") return refuse("viewer");
+    const record = (world.candidates as Record<string, unknown>[]).find((c) => c["id"] === candidateId);
+    if (record === undefined || record["owning_unit"] !== reader.unit) return refuse("missing");
+    if (record["status"] !== "pending") return refuse("not_pending");
+    if (options.review_no_answer === true) return void req.socket.destroy();
+    if (options.review_answer) return send(options.review_answer.status, options.review_answer.body);
+    // Reviewed exactly once: the state changes wherever the proposal is sent.
+    const now = verb === "accept" ? "accepted" : "rejected";
+    record["status"] = now;
+    for (const answers of [world.sent.senior, world.sent.junior]) {
+      for (const answer of answers) for (const candidate of answer.candidates) if (candidate["id"] === candidateId) candidate["status"] = now;
+    }
+    void res;
+    send(world.reviewing.done[verb].status, world.reviewing.done[verb].body);
   };
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as AddressInfo).port;

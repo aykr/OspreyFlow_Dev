@@ -1385,5 +1385,196 @@
     "detail": "This deployment's own model did not answer within the time this deployment allows (900 seconds), so the request was stopped. Try again, or with less text. Nothing was recorded."
    }
   }
+ },
+ "reviewing": {
+  "about": "Reviewing a proposal (slice GA1c). `refusals` are what the real routes (POST .../questions/candidates/{id}/accept and /reject) answer each refused review, in their order: the right, the case's gate and level, the candidate (another unit's is the same 404 as a missing one), then not pending (409). `done` is what each answers a review made: reject's is the real route's; accept's is a QuestionAccepted (the questions tests' graph fake cannot write the node the real route would). tests/glass_trees/test_govuk_ask_scenario.py holds each to the real routes and models.",
+  "refusals": {
+   "accept": {
+    "no_right": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "extract_files"
+      }
+     }
+    },
+    "no_right_no_case": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "extract_files"
+      }
+     }
+    },
+    "engineer": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "extract_files"
+      }
+     }
+    },
+    "unshared": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "elsewhere": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "no_case": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "viewer": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "viewer_foreign": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "foreign": {
+     "status": 404,
+     "body": {
+      "error": "extraction_candidate_not_found"
+     }
+    },
+    "missing": {
+     "status": 404,
+     "body": {
+      "error": "extraction_candidate_not_found"
+     }
+    },
+    "not_pending": {
+     "status": 409,
+     "body": {
+      "error": "candidate_not_pending"
+     }
+    },
+    "rejected_not_pending": {
+     "status": 409,
+     "body": {
+      "error": "candidate_not_pending"
+     }
+    }
+   },
+   "reject": {
+    "no_right": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "extract_files"
+      }
+     }
+    },
+    "no_right_no_case": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "extract_files"
+      }
+     }
+    },
+    "engineer": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "extract_files"
+      }
+     }
+    },
+    "unshared": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "elsewhere": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "no_case": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "viewer": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "viewer_foreign": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "foreign": {
+     "status": 404,
+     "body": {
+      "error": "extraction_candidate_not_found"
+     }
+    },
+    "missing": {
+     "status": 404,
+     "body": {
+      "error": "extraction_candidate_not_found"
+     }
+    },
+    "not_pending": {
+     "status": 409,
+     "body": {
+      "error": "candidate_not_pending"
+     }
+    },
+    "rejected_not_pending": {
+     "status": 409,
+     "body": {
+      "error": "candidate_not_pending"
+     }
+    }
+   }
+  },
+  "done": {
+   "accept": {
+    "status": 200,
+    "body": {
+     "node_id": "n-accepted",
+     "delta": {
+      "seq": 1,
+      "op": "add",
+      "nodes": [],
+      "edges": []
+     }
+    }
+   },
+   "reject": {
+    "status": 200,
+    "body": {
+     "status": "rejected"
+    }
+   }
+  }
  }
 }
