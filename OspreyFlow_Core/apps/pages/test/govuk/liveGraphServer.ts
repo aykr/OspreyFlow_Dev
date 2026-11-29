@@ -25,6 +25,8 @@ import type { BatchWorld, Recorded as BatchRecorded } from "./batchConduit.js";
 import { expandFixture } from "./expandConduit.js";
 import type { ExpandWorld, Level, Recorded } from "./expandConduit.js";
 import type { Case, View } from "./casesConduit.js";
+import { exploreConduit } from "./exploreConduit.js";
+import type { Canned, ExploreCase, ExploreConduit } from "./exploreConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
@@ -98,12 +100,14 @@ export interface LiveServer {
   /** The batch routes' fixture (`batchConduit.ts`, slice GG2f2): its calls, and its jobs, which a case moves on as the worker would. */
   batchCalls: BatchRecorded[];
   batchWorld: BatchWorld;
+  /** The pathfinder's fixture (`exploreConduit.ts`, slice GG4g2), when a case gives the graph it walks: its calls. */
+  paths: ExploreConduit | null;
 }
 
 export async function withLive(
   assets: Assets,
   run: (server: LiveServer) => Promise<void>,
-  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; world?: ExpandWorld; batch?: BatchWorld } = {},
+  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; world?: ExpandWorld; batch?: BatchWorld; paths?: ExploreCase; pathsAnswer?: Canned } = {},
 ): Promise<void> {
   const readers = options.readers ?? 1;
   const tokens = Array.from({ length: readers }, () => bearer());
@@ -138,6 +142,14 @@ export async function withLive(
     readers: tokens.map((token) => ({ token, level: options.routeLevel ?? options.level ?? "viewer", rights: options.rights ?? ["investigate"] })),
     world: batchWorld,
   });
+  // GG4g2: the pathfinder's route, the fixture's own (as the reader: its gates, its body, no route through what they may not see).
+  const paths = options.paths
+    ? await exploreConduit({
+        readers: tokens.map((token) => ({ token, unit: UNIT, rights: options.rights ?? ["investigate"], levels: { [CASE]: options.level ?? ("viewer" as const) }, clearance: 2 })),
+        cases: [options.paths],
+        ...(options.pathsAnswer ? { answers: { paths: options.pathsAnswer } } : {}),
+      })
+    : null;
   const state: LiveServer = {
     base: "",
     streams: [],
@@ -154,6 +166,7 @@ export async function withLive(
     batchCalls: batch.calls,
     caseCalls: http.calls,
     batchWorld,
+    paths,
   };
   const front = createServer((req, res) => {
     // The batch and add-by-identifiers routes are the batch fixture's (GG2f2).
@@ -161,6 +174,16 @@ export async function withLive(
       const chunks: Buffer[] = [];
       req.on("data", (chunk: Buffer) => chunks.push(chunk));
       req.on("end", () => void batch.handle(req, res, Buffer.concat(chunks).toString("utf8")));
+      return;
+    }
+    // The pathfinder's route is its own fixture's (GG4g2).
+    if (paths && /^\/v1\/investigations\/[^/]+\/paths$/.test(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
+      const target = new URL(paths.url);
+      const onward = forward({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
+        res.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(res);
+      });
+      req.pipe(onward);
       return;
     }
     // The working-set routes are the expansion fixture's (GG2f1a); every other path is the cases fixture's.
@@ -244,6 +267,7 @@ export async function withLive(
       front.closeAllConnections();
     });
     await http.stop();
+    await paths?.stop();
   }
 }
 
