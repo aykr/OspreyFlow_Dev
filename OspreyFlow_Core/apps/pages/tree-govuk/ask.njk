@@ -1,0 +1,40 @@
+{#- A case's Ask & Chat (slice GA1a; scenario AC), read-only, drawn on the server and complete without a script. The conversation is an
+    ordered list, oldest first, each question a heading; its answer's words, what they cite, who answered and what was read, then the
+    model's proposals under their own heading, each with its state in words, so that none is drawn as a fact (rule 5). Nothing here is a
+    form, a button or a control, and nothing chooses or counts: the page draws what it is given, in the order given. The words are
+    `server/views/askWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if view.kind == "conversation" %}
+<p>{{ words.lede }}</p>
+<ol>
+{% for entry in view.entries %}<li>
+<h2>{{ entry.question }}</h2>
+<p>{{ entry.asked }}</p>
+<p>{% for line in entry.answer %}{{ line }}{% if not loop.last %}<br>
+{% endif %}{% endfor %}</p>
+{% if entry.facts.length %}<h3>{{ words.graphFacts }}</h3>
+<ul>{% for fact in entry.facts %}<li>{{ fact.label }}{% if fact.about %} {{ fact.about }}{% endif %}</li>{% endfor %}</ul>
+{% endif %}{% if entry.sources.length %}<h3>{{ words.sources }}</h3>
+<ul>{% for source in entry.sources %}<li>{{ source.label }} {{ source.name }}<br>{{ source.type }} · {{ source.why }}</li>{% endfor %}</ul>
+{% endif %}<p>{{ entry.engine }}</p>
+{% for line in entry.read %}<p>{{ line }}</p>
+{% endfor %}{% if entry.citations.length %}<h3>{{ words.drawsOn }}</h3>
+<ul>{% for citation in entry.citations %}<li>{{ citation }}</li>{% endfor %}</ul>
+{% endif %}{% if entry.proposals.length %}<h3>{{ words.proposed }}</h3>
+<p>{{ words.proposalNote }}</p>
+<ul>{% for proposal in entry.proposals %}<li><p>{{ proposal.named }}</p><p>{{ proposal.state }}</p></li>{% endfor %}</ul>
+{% endif %}{% if entry.unplaced %}<p>{{ entry.unplaced }}</p>
+{% endif %}</li>
+{% endfor %}</ol>
+{% elif view.kind == "none" %}
+<p>{{ words.noQuestions }}</p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

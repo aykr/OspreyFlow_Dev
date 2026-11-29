@@ -14,6 +14,9 @@
  *   POST /cases/boards?case=<id>&board=<id>  action=share     `POST .../boards/{board_id}/share`
  *   POST /cases/boards?case=<id>&board=<id>  action=delete    `DELETE .../boards/{board_id}`
  *
+ * Drawing on a board, its pages and its four writes (adding an item, drawing a link, changing and withdrawing an item), is `boardsDraw.ts`'s
+ * (slice GG4d): the same page and the same address, with one value more (`&add=`, `&change=`, `&withdraw=`) or an `action` of its own.
+ *
  * One page with the case and the board in its query, under the cases page and in the query form it uses, not
  * `/cases/{case_id}/boards/{board_id}`: a page's path is a plain path and one page is one row in a tree (`pages.ts`, decision 6).
  *
@@ -51,11 +54,14 @@
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
+import { DRAW_ACTIONS, drawGet, drawPost, drawingAsked } from "./boardsDraw.js";
+import type { DrawContext } from "./boardsDraw.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { BOARDS_WORDS, boardHref, boardView, boardsHref, limitView, listView, madeBoardId, mayMakeBoards, nameFits, refusesTheName } from "./views/boardsWords.js";
+import type { BoardView } from "./views/boardsWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { refusalWords } from "./views/studioWords.js";
@@ -121,6 +127,41 @@ async function conduitAs(req: Request, unreadable: (status?: number) => void): P
   }
 }
 
+/** One board read and drawn as a view, or `undefined` once the page has answered that it cannot be (a 404, the cap's 409, a 502, a 401). */
+async function readBoard(conduit: Conduit, res: Response, caseId: string, boardId: string, unreadable: (status?: number) => void, ended: () => void): Promise<BoardView | undefined> {
+  const back = { toCase: caseHref(caseId), toBoards: boardsHref(caseId) };
+  const opened = await ask(conduit, { path: v1("investigations", caseId, "boards", boardId) });
+  if (opened === undefined) return void unreadable();
+  if (opened.status === 401) return void ended();
+  // The cap's typed refusal is a 409 with its own body: said with its three options, never a 404 and never a part of the board.
+  if (opened.status === 409 && typeof opened.json === "object" && opened.json !== null && (opened.json as Record<string, unknown>)["error"] === "limit_exceeded") {
+    const limit = limitView(opened.json);
+    if (limit === undefined) return void unreadable();
+    res.status(409).render("boards", context(BOARDS_WORDS.tooLargeTitle, { ...limit, ...back }));
+    return undefined;
+  }
+  if (refused(opened)) return void notFound(res);
+  const view = opened.status === 200 ? boardView(caseId, boardId, opened.json) : undefined;
+  if (view === undefined) return void unreadable();
+  return view;
+}
+
+/** What the drawing pages and writes are given (`boardsDraw.ts`, slice GG4d). */
+function drawContext(req: Request, res: Response, conduit: Conduit, caseId: string, boardId: string, unreadable: (status?: number) => void, ended: () => void): DrawContext {
+  return {
+    req,
+    res,
+    caseId,
+    boardId,
+    ask: (call) => ask(conduit, call),
+    read: () => readBoard(conduit, res, caseId, boardId, unreadable, ended),
+    render: (title, view, status = 200) => void res.status(status).render("boards", context(title, view, { toBoard: boardHref(caseId, boardId) })),
+    notFound: () => notFound(res),
+    unreadable,
+    ended,
+  };
+}
+
 async function boardsGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   const boardId = req.query["board"];
@@ -128,6 +169,9 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   const oneBoard = boardId !== undefined;
   if (!plain(caseId) || (oneBoard && !plain(boardId))) return notFound(res);
   if (asked !== undefined && (!oneBoard || asked !== "confirm")) return notFound(res);
+  // A drawing page (slice GG4d) is a board's, and one at a time.
+  const drawing = oneBoard ? drawingAsked(req.query) : ["add", "type", "change", "withdraw"].some((key) => req.query[key] !== undefined) ? undefined : null;
+  if (drawing === undefined) return notFound(res);
   const { back, unreadable, ended } = answers(res, oneBoard ? BOARDS_WORDS.about : BOARDS_WORDS.listTitle, caseId, oneBoard);
   const conduit = await conduitAs(req, unreadable);
   if (conduit === undefined) return;
@@ -151,26 +195,20 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const opened = await ask(conduit, { path: v1("investigations", caseId, "boards", boardId as string) });
-  if (opened === undefined) return unreadable();
-  if (opened.status === 401) return ended();
-  // The cap's typed refusal is a 409 with its own body: said with its three options, never a 404 and never a part of the board.
-  if (opened.status === 409 && typeof opened.json === "object" && opened.json !== null && (opened.json as Record<string, unknown>)["error"] === "limit_exceeded") {
-    const limit = limitView(opened.json);
-    if (limit === undefined) return unreadable();
-    res.status(409).render("boards", context(BOARDS_WORDS.tooLargeTitle, { ...limit, ...back }));
-    return;
-  }
-  if (refused(opened)) return notFound(res);
-  const view = opened.status === 200 ? boardView(caseId, boardId as string, opened.json) : undefined;
-  if (view === undefined) return unreadable();
+  const view = await readBoard(conduit, res, caseId, boardId as string, unreadable, ended);
+  if (view === undefined) return;
+  if (drawing !== null) return drawGet(drawContext(req, res, conduit, caseId, boardId as string, unreadable, ended), view, drawing);
   if (asked === "confirm") {
     // A delete is offered to whoever may draw on the board, and its page to no one else.
     if (view.own === undefined) return notFound(res);
     res.render("boards", context(BOARDS_WORDS.confirmTitle, { kind: "confirm-delete", name: view.name, here: view.own.here }));
     return;
   }
-  res.render("boards", context(view.name, { ...view, ...back }));
+  // What a drawing write did (slice GG4d): said once, by the board it was done on, and only when the board itself is drawn.
+  const said = req.session.boardSaid;
+  const saying = said !== undefined && said.board === `${caseId}\n${boardId as string}` ? said.words : undefined;
+  if (saying !== undefined) delete req.session.boardSaid;
+  res.render("boards", context(view.name, { ...view, ...back }, { said: saying }));
 }
 
 /** A field of the posted form, when it was sent once. */
@@ -185,6 +223,14 @@ async function boardsPost(req: Request, res: Response): Promise<void> {
   const boardId = req.query["board"];
   const action = field(req.body, "action");
   if (!plain(caseId)) return notFound(res);
+  // Drawing (slice GG4d): posted to the board's own address and no other.
+  if (action !== undefined && DRAW_ACTIONS.includes(action)) {
+    if (!plain(boardId) || Object.keys(req.query).some((key) => key !== "case" && key !== "board")) return notFound(res);
+    const { unreadable, ended } = answers(res, BOARDS_WORDS.about, caseId, true);
+    const conduit = await conduitAs(req, unreadable);
+    if (conduit === undefined) return;
+    return drawPost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended), action);
+  }
   // A new board is posted to the list's address; a share or a delete to the board's own. Anything else is no write of this page.
   const making = action === "make" && boardId === undefined;
   const onBoard = (action === "share" || action === "delete") && plain(boardId);

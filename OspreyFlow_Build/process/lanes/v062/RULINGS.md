@@ -3,6 +3,259 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 17:15 UTC: WS4b and CO3c, a load red, rerun (the night rule; for both builders, this binds their round)
+
+The train of WS4b, CO3c and CO3g was refused because `MatrixView.budget.test.tsx` (budget 2,500 ms) took 4,967 ms and 10,854 ms in WS4b's and CO3c's checks, at a load of 72 on 12 cores. Neither part changes a Matrix file. CO3g merged alone (`28979a5d`).
+- **Both are sent back as a load red:** rerun the frozen checks on the branch merged with main, and change nothing.
+- **If the Matrix budget test is red on a quiet Mac (load under 4),** stop and report its figures. That is a finding, not load.
+- **WS4b's table** is `slices/WS4b_ROUND5_TABLE.md`.
+- **Then the verifier, then one train together, with the pre-flight in front.**
+
+**Also from 17:05:** the analytics end leak (SE9m) is for 0.7.1, built now on the server. GG5c and GG5d2 move to 0.7.1. GG3h and GG3i are released to 0.7.0 under the known issue: they draw and print only their own visible items' ids. GR3d and the rules stream's alert pages are released: an alert's transaction ends are its referents, and a hidden referent refuses the whole alert.
+
+## 29 November 2026, about 17:00 UTC: the analytics end leak (the owner, in chat; a security finding)
+
+**The finding:** GG5c's conformance case is red on DuckDB. A read-only trace found the leak live on main: the workspace map's `HotspotHistogram` (`POST /v1/analytics/cross-filter`, with a `target_id` dimension) shows a hidden end's id and count. Also exposed:
+- `POST /v1/analytics/histogram` takes any caller-chosen field.
+- `POST /v1/analytics/first-seen` returns hidden end ids.
+- `node_ids` and `value_filters` are an existence oracle on every analytics route.
+
+**The cause:** `EventRecord` carries no handling for its ends, and `AccessFilter.predicate` reads only the event's own handling. The details are in `slices/SE9m.md`.
+
+1. **No deployment anywhere holds real data;** synthetic only. So this is a 0.7.0 fix: no patch to an earlier version, no notice to an operator, and the running demo is not changed. 0.7.0's release notes name it as a security fix, in plain words.
+2. **The brief as proposed is agreed** (SE9m):
+   - **The fix is in the Vault:** `EventRecord` carries each end's handling, and both adapters filter on it in their own `WHERE`.
+   - **Access cases, red first on both adapters,** for histogram, cross-filter, first-seen, geobins and sightings, and for the `node_ids` and `value_filters` oracle.
+   - **Five more cases, each with its own red-first case, none accepted narrower:**
+     - **(a)** events already stored by 0.6.x: how they get their ends' handling, proved on an upgraded store (it joins RL2's upgrade test);
+     - **(b)** a node raised to SECRET after its events were written stops being counted and named at once;
+     - **(c)** fail closed: an end whose handling is unknown or missing is neither counted nor named;
+     - **(d)** the same answer whatever is hidden: total, bucket count, status, error and timing; the empty and refused cases included;
+     - **(e)** whether `source_id` and `target_id` stay allowed as histogram keys once the Vault filters, or are refused. The page adds no rule, and the Conduit is not the page.
+3. **An alert explanation's transactions' ends are traced now,** by a read-only scout, yes or no. Until then, GR3d and the rules stream's alert pages are held, with GG3h and GG3i (`first-seen`).
+4. **If `EventRecord`'s change needs a decision record,** the diff is prepared for the owner as today's others, with its hash and its tests run. **The conductor's check:** it does. `01_DOMAIN_MODEL.md` §9 says handling is "carried per row, so a filtered query never joins back to the graph store", and (a) and (b) change that. SE9m's step 0 writes the amendment as a diff for the owner, `SE9m_ADR.diff`, and stops on it (a decision-record question).
+5. **When SE9m's row and brief are on main and pushed,** the owner is told, and the adviser gives him the server's start block. **Order unchanged:** after CO3m, ahead of everything else.
+
+## 29 November 2026, about 15:40 UTC: IS4a's round 4 (the owner's send-back line; for IS4a's builder, this binds its round)
+
+The train of SE9j, CO3l and IS4a was red at the full gate (`~/.ospreyflow/slice-line/trains/train-5446c1d2.log`, about line 3970):
+- **The failing case:** `tests/glass_trees/test_govuk_help_scenario.py::test_the_check_fails_for_each_planted_fault[a row run on the other tree]`, "a row run on the other tree: the check found nothing".
+- **The cause, a test-only fault:** the plant is `_replace("spec_08", "| GOV.UK |", "| Default |")` (about :401), and `_replace` replaces the first match anywhere in `spec/08` (about :366-371). IS4a adds two `| GOV.UK |` rows to `spec/08` above the help scenario's rows, so the plant changes IS4a's row and the help check sees nothing.
+
+**This round is one row and nothing else:**
+
+| Do | Done when |
+| --- | --- |
+| Anchor the plant to the help scenario's own section, for example by planting inside the text `section_of(data["spec_08"])` returns, or by matching a help row's id. Keep it the real input with one thing changed (rule 15). It must still turn the check red for the reason it names. Change no page or server code, and no scenario row. | `test_govuk_help_scenario.py` is green on your branch merged with main, and the plant case is red when its check is broken. Your frozen checks are green. |
+
+Then the verifier, then a train with the pre-flight in front.
+
+## 29 November 2026, about 15:35 UTC: IS4a's base branch; the scans in a train (the owner, in chat)
+
+- **F. `base-IS4a` is on origin at `9abd3e4b`**, put there by the owner's hand. The pipeline editor's stream started on the server on it at 15:27. IS4a itself merges later, after its round, in a train.
+- **B. Inside the lock, the scans are skipped for a part in a train,** since the train's gate runs `make test` on the final candidate.
+  - **Not now: after CO3m has merged.**
+  - It is written red-first with its own tests. It is first checked that `scan_map.tsv` names no file `make test` ignores. It is proved on one real train before it stays on.
+  - **A part merged alone keeps its scans.** The checks (the 3 minutes) stay as they are. The pre-flight runs the scan-map tests before the lock, so attribution is kept.
+- **C. `NO_DUPLICATE_PYTEST.diff` (`39f7040f`)** is applied by the owner with the adviser's command, which stages `OspreyFlow_Build/Makefile` alone. **A command for the owner never uses `git commit -a` or `git add -A`:** the tree always holds his modified files. The conductor records the commit when it lands, and it reaches origin with the merge script's push-pending.
+- **A, D and E** are agreed as set out at 15:25.
+- **G.** The adviser puts the listed items to the owner as options. Two are answered: **IS4f's O4 is (a),** a release never runs as the releaser; **GA1b to GA1d stand at their briefs' (a),** unless the adviser brings one back.
+
+## 29 November 2026, about 15:25 UTC: pre-flight, the per-part step, pruning, IS4a's base branch (the owner, in chat; no change to the line's code)
+
+- **A. Pre-flight, from the next train on.** Before a train or unit takes the merge lock, it is stacked in a scratch worktree, and the tests its parts own are run there by hand: each part's acceptance command and the test files it adds or changes, its planted-fault checks included. A part red there leaves the train before the proof and goes to a round; the rest go on.
+  - **The conductor adds** the scan-map tests of the files each part touches, because IS4a's red was in a test it did not change (`test_govuk_help_scenario.py`, which reads the `spec/08` IS4a changed).
+- **B. The per-part step** is reported to the owner before anything is changed.
+- **C. Pruning, decided:**
+  - The nine image scans stay in the proof.
+  - The deployment checks stay as they are; no path rule.
+  - **The duplicated pytest halves of `cp-policy-check` and `chart-check` come out** (`NO_DUPLICATE_PYTEST.diff`, sha256 `39f7040f…`). The owner applies it by hand between two trains.
+- **D.** SE9j and CO3l were not at fault. From now on, parts not at fault go together, not one an hour.
+- **E. What can go now, after CO3m and AD1c:** GG5b1, SE9l (the pathfinder's audit fix, a security part) and GA1b to GA1d as one unit, each with the pre-flight. Then the units, in the conductor's order, each with the pre-flight in front.
+- **F. IS4a stops blocking the pipeline editor's stream.** The owner pushes IS4a's verified tip (`9abd3e4b`) by hand to `origin` as `base-IS4a`, with no pull request, so the server builds the editor on it today. IS4a itself merges later in a train, after its round, proved as usual.
+- **G.** The owner's items inside the built streams are put to him as options by the adviser.
+- **Order unchanged:** CO3m first and alone when verified, then AD1c.
+
+## 29 November 2026, about 14:20 UTC: CO3m's cause and the owner's answers (for CO3m's builder: these bind its round)
+
+**The cause, from CO3m's builder: a fault in the product.** When a wait for the models-file lock is cancelled, closing the file descriptor (`services/api/model_admin.py:833`) while another thread is blocked in `flock` on it can freeze the event loop on macOS. If the lock's holder runs on that same loop, the freeze is permanent.
+- **Reproduced red** through the real `start()` and `close()`: the first hang came after 510, 3, 1,594, 1,457 and 230 runs, in five attempts.
+- **Not yet shown:** that this trigger stalled the train.
+
+**The owner's answers:**
+1. **CO3m's clear-stop line is in `resume.tsv`.** The round goes on: the acceptance test red first, the fix, 20 clean runs in a row of the four files, and the report.
+2. **A Models request waits 30 seconds for the models-file lock, then is refused in words** (the owner's (b)). Two things follow, and the builder handles both:
+   - **The refusal is not a fault.** A holder can keep the lock legitimately for up to about 30 seconds during a gateway call (`model_admin.py:469`, `timeout=30.0`), so a refusal after 30 seconds can happen with nothing wrong. The sentence says so plainly (the settings are being changed by someone else; try again shortly), does not read as a fault, and changes nothing.
+   - **The background sweep is not a person's request.** The report says what the sweep does when it cannot take the lock in time: it skips this pass and tries at the next one; it never hangs and never piles up. A test proves it.
+3. **The report gives the Linux answer plainly:** can a cancelled wait freeze the loop on Linux, yes or no, with the evidence. A deployment runs Linux.
+4. **When CO3m is verified, it merges first and alone,** ahead of any waiting train. AD1c follows it.
+
+## 29 November 2026, about 14:15 UTC: the whole-dataset load; stalls and proofs (the owner, in chat)
+
+**The whole-dataset load** (briefs on `drafts/dataset-load`, in `slices/drafts_2026-11-29/dataset_load/`: IS6b1 the Conduit's load, IS6b2 the report, IS6b3 the map's action and report page). Its build stream started on the server (session `load`, on the default account).
+
+1. **Every question L1 to L8 in that INDEX is answered (a).** These are said outright:
+   - **L3:** a failure stops only the pipelines set to run after it; the rest carry on.
+   - **L7:** a dataset with no stored order loads by name, and the report says so.
+   - **L4:** an order through a pipeline the starter cannot see is refused before anything runs, in one sentence that names and counts nothing.
+   - **L8:** one load at a time per unit, and another unit's load is never told.
+   - **After 0.7.0:** the scheduler's start, the job file and the cover. S-O1 (a) stands.
+   - This reverses S-O3 (a) for X3 alone.
+2. **The owner's word is given for the new Conduit table `dataset_loads`** (D225 item 6).
+3. **"approved: ADR141_AMENDMENT_4 11d1310b"** (spec/06 only).
+   - **The conductor's check:** Amendment 4 follows Amendment 3, IS6a's, proposed on 24 November. **Amendment 3 was never applied:** IS6a merged on 24 November and its record stayed a proposed diff (`IS6a_diffs/IS6a_ADR141_AM3.diff`). That diff no longer applies, because spec/06's end has moved. Neither number is reserved.
+   - **Amendment 4 also cites four test files that IS6b1 to IS6b3 will write.** On main today, `citation-check` refuses it.
+   - **The re-cut diffs** (the same added lines as the originals, each with its reservation row):
+     - `ADR141_AMENDMENT_3_recut.diff`, sha256 `d4e268f6…`;
+     - `ADR141_AMENDMENT_4_after_3.diff`, sha256 `98159bd1…`.
+     Both are for the owner's approval.
+4. **Shared files:** IS6b3 edits the dataset map's files that DM1 and DM2 also edit, and IS6b1 moves code in Run now's route that IS4e round 2 touches. The INDEX's shared-files table gives the order it recommends.
+
+**Stalls and proofs:**
+- **No change to the line:** no finish-stalled verb, no Makefile change. CO3m is the cure.
+- **If the SE9j, CO3l and IS4a proof stalls at the same stack, proofs keep running rather than trains being held,** unless they can be seen slowing CO3m's builder or verifier; then they are held, and the owner is told.
+- **When CO3m is verified, it merges first and alone,** ahead of any waiting train, so the next proof is the first with the fix in it. AD1c follows it.
+- **The owner wants one count at 18:00:** proofs started and proofs stalled today, with times.
+## 29 November 2026, about 13:30 UTC: the rebased ADR-140 diff approved; IS4a brought forward (the owner, in chat)
+
+- **"approved: ADR140_AMENDMENT_23_after_152 c3f9896b".** The adviser checked the hash, that its spec/06 lines are identical to the approved `aaf49fb5`, the one reservation row, and that it applies after `AD4_0_ADR152_AMENDMENT` on a scratch copy of main.
+- **The order:** ADR-152's diff (`5f54f751`) is applied first, then ADR-140's (`c3f9896b`). The two approvals are recorded with `approve-diff` when the SE9j, AD1c and CO3l rerun lands; then "ready for apply-approved".
+- **IS4a is brought forward:** the next train is WS4b, CO3c and IS4a. PL8b, GG4e1 and STU1 take main in under rule 5, in the free seats, while that proof runs. The owner is told the moment IS4a is on main and pushed, so that the editor's stream can start on the server.
+
+## 29 November 2026, about 13:00 UTC: the owner's decisions from the three drafts (studio-editor, graph-rest, themes-assess)
+
+The drafts are on `drafts/studio-editor`, `drafts/graph-rest` and `drafts/themes-assess`, in `slices/drafts_2026-11-29/`, each with an `INDEX.md`: 50 briefs. **Every part of 0.7.0 now has a brief.**
+
+1. **The pipeline editor is built in one go** (IS4b to PV2, with IS4f).
+   - **In 0.7.0:** Make live, versions and reference lists.
+   - **The dataset map is drawn with lines in 0.7.0.** This reverses the 20 November ruling that its lines were an enhancement.
+   - **"Use it only" (X4) and versions and lists (X6) are in.** This reverses S-O3 (a) for X4 and X6.
+   - **The whole-dataset load (X3, IS6b) is in 0.7.0,** reversing S-O3 (a) for X3. Its briefs are being written on `drafts/dataset-load`.
+   - **Types per dataset (X7) stay after 0.7.0.**
+2. **Every question in the three INDEX files' "For the owner" sections is answered (a).** These are said outright:
+   - **O5:** Edit as SQL is the SQL step's editor, never a translator.
+   - **O13:** a reader without `add_ingest_files` sees only the sources their own pipelines name.
+   - **T-5:** no React part for Themes, and AD4d is not cut.
+   - **E-2:** the export's manifest stays the working set's in 0.7.0, and goes in the release notes as a known item for the release right after.
+3. **Two decision-record diffs, approved by the owner by hash; his to apply.** Before he applies either, the conductor runs the tests that read `spec/06_DECISIONS.md` and `ADR_RESERVATIONS.md` on a scratch tree with each applied, then gives him the exact apply-approved steps.
+   - `ADR140_AMENDMENT_23.diff` (on `drafts/studio-editor`), sha256 `aaf49fb5c48f70a4cca7f468eb49e2f6e82779fc21894ab12a719d2577c584c8`. It touches spec/06 only, and leaves the reservation to the conductor, who confirms 23 is free.
+   - `AD4_0_ADR152_AMENDMENT.diff` (on `drafts/themes-assess`), sha256 `5f54f75166aef507a0b3a3ef7d9d122602f17c5706cb20deb90d4ba6aff2f297`. It touches spec/06 and `ADR_RESERVATIONS`. It is ADR-152 Amendment 6, its six [for approval] points accepted as written. The number 6 stands because PL7f's proposed 5 is not withdrawn. **Themes' builds wait for it.**
+4. **The server, all on the default account:**
+   - **Build streams (seven):** frame, rules and Studio pages; and, from 12:53, model, graph3, ask and assess.
+   - **One drafting session:** dload.
+   - **Waiting to be taken in as units:** the spine's continuation (6 parts) and the map (6 parts), both built.
+   - **The editor's stream starts when IS4a is on main,** so IS4a is brought forward if a slot allows.
+5. **CO3m lands before AD4a1 is built:** Amendment 6 has the new appearance file use the same `_Exclusive` lock in `model_admin.py` that the proof is hanging on.
+
+**Findings for the conductor in the drafts, two that matter soon:**
+- The part names DM1 and DM2 collide with Scenario DM's rows.
+- Only one of three call sites of the 21 November bounded-reader ruling is bounded. The other two read 10,000 rows for one.
+
+## 29 November 2026, about 12:35 UTC: accounts, the retired sessions, the server's runner (the owner, in chat)
+
+- **Every build runs on the default account** until the owner says otherwise, although sol has reset. He edited `accounts.yaml` so the verifier and tracks 2 to 5 read default. Nothing starts on sol. The parts whose records still name sol (AD1c, CO3l, SE8d, SE9b) are moved to default when the current train lands.
+- **The line-fix and demo-server sessions are retired.** Their hand-over notes and the adviser's addendum are in `Claude outputs/handovers_2026-11-29/`. Paying the owed live tests is the conductor's now; it is a row in RL2's close.
+- **The server's runner:** main's `build_server/runner.py` is fix 70's; the server runs gate-03's (`81d38625`). **The runner is not reinstalled from main.**
+
+## 29 November 2026, about 11:40 UTC: WS4b merges when round 4 is verified (the owner's word in advance)
+
+- **The speed question's hold is lifted on one condition:** WS4b's verifier passes all three rows of `slices/WS4b_ROUND4_TABLE.md`. WS4b then goes into the next free train slot. The hold was the conductor's own, not a line state, so no `resume.tsv` line is needed.
+- **Two cases come back to the owner first:**
+  1. row 3 finds the link between communities really is not drawn on Sigma 4, and the round cannot fix it;
+  2. the `community-links` check was changed so that it proves less than it does on main.
+- **When WS4b has merged,** the conductor says "WS4b merged, ready for its two diffs" with the merge commit. The adviser rechecks `WS4B_ADR152_DECISION9.diff` and `WS4B_WEBGL2.diff` against main, and the owner applies them.
+
+## 29 November 2026, about 11:30 UTC: the two approved diffs are on main (the owner's hand)
+
+- **`a5b853f6`:** `CI_RELEASE.diff` (`01dabdba…`). `ci` no longer runs `slice-line-check` or `lanes-check`; `ci-release` runs `ci` and both, once, on the release commit (RL2 item 3b).
+- **`4c2c9804`:** `NAME_THE_STUCK_TEST.diff` (`7ad6f85a…`). `faulthandler_timeout = 300` in `OspreyFlow_Build/pytest.ini`.
+- **Pushing:** the conductor pushes both, with the records commits, when GitHub's run on `cb78fbe` ends.
+- **The first proof without the line's tests** is the next train: SE9j, AD1c and CO3l. Its time is reported against the earlier 60 to 90 minutes. A stall names the test that faulthandler wrote out.
+- **WS4b:** sent back on the owner's line for round 4 (`slices/WS4b_ROUND4_TABLE.md`), its builder on default.
+
+## 29 November 2026, about 11:20 UTC: WS4b's GitHub check, and one more round (the owner, in chat)
+
+- **The check** (draft PR 6 at `aa02a46e58`, closed and its branch deleted, never merged):
+  - 40 jobs passed, 1 skipped, 3 red; all 3 are green on main.
+  - **The sweep: 2,182 ms a frame against its 3 s limit** (main on Sigma 3: 1,823 ms). The speed question is answered; no server or Mac speed run.
+- **One more round before WS4b merges** (`slices/WS4b_ROUND4_TABLE.md`):
+  1. the `sigma` entry out of `apps/pages/VERSION_WINDOW.yaml`;
+  2. the licence pin in `tests/licence_check/drawing_libraries.test.mjs` updated to the one shared Sigma 4;
+  3. why `community-links.spec.ts` never sees `linkDrawn("e1")` on Sigma 4. A link between communities not drawn is a behaviour fault, and is fixed. A check that does not fit Sigma 4 is changed only with the reason shown, and never so that it proves less than on main.
+- **WS4b's two held diffs** (`WS4B_ADR152_DECISION9.diff`, `WS4B_WEBGL2.diff`) touch only `spec/06`, `spec/02` and `ADR_RESERVATIONS.md`. The owner applies them after WS4b merges, not before.
+- **The sol account** ran out at about 10:33 UTC and resets at about 12:00 UTC. The server's streams have moved to the default account.
+
+## 29 November 2026, about 10:50 UTC: the stream units' owner items (the owner, in chat)
+
+1. **REP1, GR5a2's trends: (a).** A trend carries a marking set when it is saved, the case's highest by default, and the adapter filters on it (rule 3), with an access test (rule 4). The decision record comes to the owner as a diff, checked by the adviser. This is done in REP1's round, and the Conduit change covers the existing route, not only the page.
+2. **CAS1, GR1f2 Q6, the last Author: (a), the React panel's rule.**
+   - No Remove and no lower level is offered for the last Author grant, with the sentence "The last Author stays: removing them would leave nobody to manage the case."
+   - An Author lowering or removing their own grant while another Author is left gets the confirmation line "You will no longer be able to change who can open this case."
+   - **GR1f2 is built now.** A backlog row for the next release: a Conduit guard that refuses the last Author's removal (ADR-052 §4).
+3. **ADM1, groups A, B and C: (a) each.**
+   - A: one `glass-shared` helper strips a URL's user-info and query before it is drawn (AD3n's update-check text, AD3o's `api_base`), with a planted test.
+   - B: the schedule owner's name is withheld in AD3l's refusal reasons.
+   - C: rights are asked first, so a person without the right gets the 404 page (AD3m, AD3n).
+4. **ADM1, group D, handling codes: (a).** The Conduit keeps every code the giver cannot give and changes only the givable ones, in the adapter, with an access test. If today's React screen has the same fault, this fixes it too, and the release notes say so.
+5. **Group E** (AD3l OP3; AD3d AP15 and the sign-in read; AD3e1 O-A2 (a)): fixed in ADM1's round, not sent to the backlog.
+6. **The two approved diffs** (`CI_RELEASE.diff` `01dabdba…`, `NAME_THE_STUCK_TEST.diff` `7ad6f85a…`): `apply-approved` cannot take them (Makefile, `pytest.ini`, `lists.tsv`). The owner applies them by the adviser's single command, which checks the merge lock and both hashes and makes two commits. **The conductor pushes them** when CI allows, and says "ready for the two diffs" when the GA1a, GG4d and SE4c train has landed or been refused.
+
+## 29 November 2026, about 10:30 UTC: GitHub stays a second opinion; naming the stuck test (the owner, in chat)
+
+1. **GitHub stays a second opinion, not the proof,** and pull-request pre-checks are not routine. **Making GitHub the proof is for after the release:** a line fix, a "GitHub green on this exact candidate" record in place of the merge's step 5, plus a Mac step for the checks only the Mac runs.
+2. **The 99% stall has cost five proofs.** The conductor finds the smallest way, with no change to `merge_slice.py` or any line script, for the gate's `make test` to name the test running when it goes silent. It is tried in a scratch tree with a planted sleeping test, and handed over with the `ci-release` diff. **The owner applies both between two trains; the conductor applies neither.**
+
+## 29 November 2026, about 10:05 UTC: WS4b's GitHub check opened; PL7e, AD1e and row 55 after 0.7.0 (the owner, in chat)
+
+1. **Before the push to the public development repository:** the client-name check runs on `aa02a46e58` in a scratch worktree, as the gate's target runs it, with the hash list copied in. Its result is reported as "clean" or "found", and never prints the name.
+   - **Result: clean** (0 hits in 0 files).
+   - The owner opened draft PR 6, "WS4b CI check (never merge)", from `ws4b-ci-check` at `aa02a46e58`. It is watched read-only with `gh`, then closed with its branch deleted, whatever the result. It is never merged from there.
+2. **PL7e (the page service's sign-in on the cloud-platform shape, Entra) is not in 0.7.0,** which uses its own set of components; it moves to the release straight after. The render's plain-words refusal of the pages on that shape stays.
+3. **AD1e (no role's password sent to PostgreSQL in plain text) and backlog row 55 (map keys kept as model keys are) are not in 0.7.0;** both go into the release straight after. This replaces the owner's 28 November ruling on the map keys. **AD1e is not started.**
+   - 0.7.0's release notes name all three as known items for the next release, without naming the client (`BACKLOG.md` row 61).
+   - **The conductor's check:** no decision record names 0.7.0 for PL7e or AD1e, so nothing needs a line in a record. AD1c does not depend on AD1e; AD1e depends on AD1c.
+
+## 29 November 2026, about 09:50 UTC: test gaps go to the backlog; WS4b's speed on GitHub's runner (the owner, in chat)
+
+1. **A "gap in a test" finding goes straight to the backlog on first sight,** as a numbered row, with no round, and the part or unit carries on to merge. **Two exceptions, fixed before merge as now:** a gap that leaves a security or access rule unproven, and any fault in behaviour. This holds for single parts and stream units until 0.7.0 is cut.
+2. **WS4b's speed is measured by GitHub's own runner,** not on the server or the Mac. This is the owner's one-time exception to ADR-142 decision 6 and to ruling (d) of 27 November, for this one check only.
+   - WS4b's verified tip (`aa02a46e58`) goes to the private development repository as branch `ws4b-ci-check`, with a pull request against main, so `ci.yml`'s `pull_request` trigger runs every job, `glass-perf-a11y-keyboard` included.
+   - **The pull request is never merged;** WS4b merges through the line, after the owner says so.
+   - **Reported:** each job's result, and the perf suite's figures (the sweep against its 3 s limit above all, and `community-links.spec.ts`). Then the pull request is closed and the branch deleted, whatever the result.
+   - **No server run and no Mac run,** unless the sweep lands within 10% of its limit either way; then the owner decides.
+   - **If the guard refuses the push,** it is not gone round: the conductor gives the owner the exact commands.
+   - `away/WS4B_CI_SHAPE_PROMPT.md` is kept, not used.
+
+## 29 November 2026, about 09:45 UTC: the line's own tests leave the per-merge proof (the owner, in chat)
+
+- **Decision:** `slice-line-check` and `lanes-check` test the build line's scripts, not the product, and the line is frozen; they cost about 21 minutes of every proof. They come out of `ci` (the per-merge proof) and run once, on the release commit, as a new target `ci-release: ci slice-line-check lanes-check`.
+- **The job:** the conductor drafts the Makefile diff in a scratch tree, runs every reader of that Makefile and of `ci`'s list there (the line's own suite included, this once), and reports the diff with its sha256, what passed, and what pins the list. **The conductor does not apply it:** the adviser checks it and the owner applies it between two trains.
+- **`ci-release` is in the release's close:** `slices/RL2.md` item 3b.
+
+## 29 November 2026, about 08:55 UTC: the server's new streams; GG2f1 split; GG3e's questions (the owner, in chat)
+
+1. **AD1c's clear-stop line is in resume.tsv;** its round goes on (take main in, rerun the checks).
+2. **Started on the server:**
+   - **spine2:** `away/GG2f1a`, GG2f2, GG2g1 to GG2g4.
+   - **inspect:** `away/GG3c`, GG3e; then GG3d1 and GG3d2, only if PL8b is on main.
+   - **Stored, starting by itself when GG4d is on main: studio3.** `away/IS5e2`, IS5e3, IS5d1, IS5d2, IS5d3a, IS5d4, IS5d3b, IS5d5, IS5g1, then IS5b3, IS5b4, IS5c1, IS5c2, IS5f1, IS5f2, IS5f3.
+3. **Two rulings these builds rest on:**
+   - **GG2f1 is split:** GG2f1a (the expansion half) now, and GG2f1b (Add to the case's graph on a search hit) when GG3a has merged. The session proposes both rows in GG2f1a's report.
+   - **GG3e question 3 is answered (a):** the file is streamed through one function factored out of `forward.ts`, with `forward.test.ts` and the anti-forgery tests unchanged and green, and a planted fault each. **Question 5b: (a).** (This answers S-O2, IS5f1's upload, too.)
+4. **The server's proof (gate-03) is installed** and passed a full `make test` this morning. It stays a fallback; `gate_on_build` stays off.
+5. **Early warning:** routine stacks stop until after the release (the owner, about 08:50).
+
+## 29 November 2026, about 08:45 UTC: the split of the two machines (the owner, in chat)
+
+1. **The Mac proves; the server builds and reviews.**
+   - The merge proof stays on the Mac.
+   - **`gate_on_build` stays off and is not coming on:** the server cannot prove and run build sessions together (one Docker for both, 8 cores, a 31 GB cap). The server's proof stays installed only as a fallback.
+2. **The dial's balanced builders are 2 from now** (the owner changed line 23), so the Mac's proof has the machine. Running builders finish; no new one starts above 2.
+   - The two seats are for what only the Mac can do: rounds on parts already in the line (AD1c, SE4c, SE9j, WS4b's findings), and the short round that takes a server-built stream in.
+3. **All new building happens on the server, in streams,** and comes to the conductor as stream units already level with main and reviewed. **No Mac builder starts on a part that a server stream could build.**
+4. **Early warning** costs the server up to 12 processors and 40 GB, which the build sessions now need. No more trains are sent to the server for a pre-check, unless it can be shown to have saved a proof in the last two days. The conductor's account is in the owner's report.
+5. **Trains of up to six, and merging by stream,** as ruled at 07:35 (the line takes at most three a train; three-unit trains back to back are the workaround).
+
 ## 29 November 2026, about 07:35 UTC: a change of approach (the owner, in chat; standing until 0.7.0 is cut)
 
 **The rule:** every line or server failure is judged first by whether it shows a defect in what the client will run, or weakens security or the release's integrity. If it does not, the smallest workaround that keeps merging moving is used, noted for after the release, and the line carries on. **Unchanged:** the owner's standing rules; security findings are never accepted narrower; the release checks.

@@ -634,3 +634,18 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 
 - **59.** `apps/pages/server/boardsDraw.ts`, about :418-423: no test covers the withdraw route answering 200 with a body that is not a `Withdrawn`. `withdrawnOf` reads the answer strictly; when it cannot read it, the page still redirects 303 and shows the banner. A case with an unreadable 200 is owed, saying what the page then says.
 - **60.** `apps/pages/test/govuk/boards-draw.test.ts`, BD47: one of its planted faults can never fail, so it proves nothing (rule 15). It must be planted at the real call site, or removed and its claim restated.
+
+### New row 61 (29 November 2026, about 10:05 UTC, the owner's ruling): three items move to the release straight after 0.7.0
+
+- **61.** Not in 0.7.0; delivered in the next release. 0.7.0's release notes name all three as known items for the next release, without naming the client.
+  - **PL7e:** the page service's sign-in on the cloud-platform shape (Entra). 0.7.0 uses its own set of components. The render's plain-words refusal of the pages on that shape stays.
+  - **AD1e:** no database role's password is sent to PostgreSQL in plain text. **Not to be started.**
+  - **Row 55:** map keys kept as model keys are. This replaces the owner's ruling of 28 November on the map keys.
+
+### New row 62 (29 November 2026, about 10:50 UTC, the owner's ruling on GR1f2 Q6): for the release straight after 0.7.0
+
+- **62.** A Conduit guard that refuses removing or lowering a case's last Author grant (ADR-052 §4, an amendment). Until it exists, the GOV.UK page and the React panel offer no Remove and no lower level for the last Author (GR1f2, (a)), but a hand-made post is still accepted by the route; ADR-052 §4's safety net (an administrator of the case's unit) rescues such a case.
+
+### New row 63 (29 November 2026, STU1's catch-up: a gap in a test, on the owner's ruling of 09:50)
+
+- **63.** IS2d's MP15 covers 5 of React's 7 keyboard cases on the model step. The other 2 have no equivalent on the page. Recorded as the catch-up gives it; no round.

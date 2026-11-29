@@ -9,7 +9,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { BOARD_TAB_ORDER, CONFIRM_TAB_ORDER, DRAWS, DRAW_BOARD_TAB_ORDER, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, openBoards, withBoards } from "../boardsServer.js";
+import { BOARD_TAB_ORDER, CONFIRM_TAB_ORDER, DRAWS, DRAW_BOARD_TAB_ORDER, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, QUAY_PATH, openBoards, withBoards } from "../boardsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -133,6 +133,102 @@ test.describe("the boards page with scripts", () => {
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour$`));
       await expect(page.getByRole("alert")).toContainText("The board was deleted. What was drawn on it stays in the case.");
       await expect(page.getByRole("link", { name: "Empty start" })).toHaveCount(0);
+    }, DRAWS);
+  });
+
+  // Slice GG4d (scenario BD45; `CLAUDE.md` rule 13): each drawing action, by keyboard alone, from the board's own tab order to the board
+  // that says it was done. A select is chosen by typing its option's first letter, a radio by Space: no mouse and no script's focus.
+  test("BK7: an item is added by keyboard: Add an item, its type, its fields typed, Enter, and the board says it was added", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, QUAY_PATH);
+      await tabTo(page, page.getByRole("link", { name: "Add an item" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add an item to this board");
+      await tabTo(page, page.getByRole("link", { name: "Person" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("New Person");
+      await tabTo(page, page.getByRole("textbox", { name: "What you call it" }));
+      await page.keyboard.type("J. Ashdown");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("textbox", { name: "Family name" })).toBeFocused();
+      await page.keyboard.type("Ashdown");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("radio", { name: "OFFICIAL" })).toBeFocused();
+      await page.keyboard.press("Space");
+      for (const [part, grade] of [["Source", "B"], ["Intelligence", "2"], ["Handling", "1"]] as const) {
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("combobox", { name: part })).toBeFocused();
+        await page.keyboard.type(grade);
+      }
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("textbox", { name: "Source note" })).toBeFocused();
+      await page.keyboard.type("Gate log, 4 November");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Add to board" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=k-quay$`));
+      await expect(page.getByRole("alert")).toContainText("J. Ashdown added to the board, with a watch for it.");
+      await expect(page.getByRole("table", { name: "Drawn items on this board" }).getByRole("rowheader")).toHaveText([/^Tall man/, /^J\. Ashdown/]);
+    }, DRAWS);
+  });
+
+  test("BK8: a link is drawn by keyboard: Draw a link, its type and its two ends chosen by typing, Enter, and the links table holds it", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, QUAY_PATH);
+      await tabTo(page, page.getByRole("link", { name: "Draw a link" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Draw a link");
+      await tabTo(page, page.getByRole("combobox", { name: "Type of link" }));
+      await page.keyboard.type("O");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("T");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("E");
+      await expect(page.getByRole("combobox", { name: "From" })).toHaveValue("k-tall");
+      await expect(page.getByRole("combobox", { name: "To" })).toHaveValue("k-vessel");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("Owns it");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Space");
+      for (const grade of ["C", "3", "1"]) {
+        await page.keyboard.press("Tab");
+        await page.keyboard.type(grade);
+      }
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("Harbour log");
+      await tabTo(page, page.getByRole("button", { name: "Draw the link" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Owns it drawn.");
+      await expect(page.getByRole("table", { name: "Links on this board" }).getByRole("rowheader")).toHaveText(["Boards at night", "Owns it"]);
+    }, DRAWS);
+  });
+
+  test("BK9: an item is changed by keyboard: its Change link, the label typed over, Enter, and the board says it changed", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, QUAY_PATH);
+      await tabTo(page, page.getByRole("link", { name: "Change Tall man" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Change Tall man");
+      await tabTo(page, page.getByRole("textbox", { name: "What you call it" }));
+      await page.keyboard.press("ControlOrMeta+A");
+      await page.keyboard.type("Tall man, limping");
+      await tabTo(page, page.getByRole("button", { name: "Save the change" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Tall man, limping changed.");
+      await expect(page.getByRole("table", { name: "Drawn items on this board" }).getByRole("rowheader")).toHaveText([/^Tall man, limping/]);
+    }, DRAWS);
+  });
+
+  test("BK10: an item is withdrawn by keyboard: its Withdraw link asks first, Enter on Withdraw it, and the board names what went", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, QUAY_PATH);
+      await tabTo(page, page.getByRole("link", { name: "Withdraw Tall man" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Withdraw Tall man?");
+      await tabTo(page, page.getByRole("button", { name: "Withdraw it" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Tall man withdrawn, with 1 link drawn to it (Boards at night). It is kept in the audit.");
+      await expect(page.getByRole("table", { name: "Drawn items on this board" })).toHaveCount(0);
     }, DRAWS);
   });
 });

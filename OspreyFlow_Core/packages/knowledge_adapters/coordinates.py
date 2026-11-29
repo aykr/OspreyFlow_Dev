@@ -129,16 +129,23 @@ def geometry_ref(raw: tuple[str, ...], *, source_crs: str | None = None) -> str:
     return geometry_reference(source_crs, x, y)
 
 
-def polygon_reference(source_crs: str, ring: Sequence[tuple[float, float]]) -> str:
+def polygon_reference(
+    source_crs: str, ring: Sequence[tuple[float, float]], *, site_id: str | None = None
+) -> str:
     """A deterministic id for one source polygon — owner ruling R9 (b), round 13cf: a site-grid
     cell's `geometry_ref` names its polygon, not its centroid. The same `(source_crs, ring)` always
     yields the same ref, so a redraw of the same grid never mints a second record for a cell.
 
     `polygon|` prefixes the hashed text so a polygon can never share a ref with a point, whose
     hash input is `crs|x|y` (`geometry_reference`). The ring is hashed as given, unclosed: corner
-    order is part of the polygon's identity, and the caller's winding (TL, TR, BR, BL) is fixed."""
+    order is part of the polygon's identity, and the caller's winding (TL, TR, BR, BL) is fixed.
+
+    With `site_id` the ref is that site's alone (ADR-010 Amendment 2 decision 5): a site marked
+    above the grid recipe's own must not share a row of the partition with another site on the same
+    corners. A CRS never begins `site|`, so such a ref matches no unscoped one."""
     coordinates = "|".join(f"{x}|{y}" for x, y in ring)
-    digest = hashlib.sha256(f"polygon|{source_crs}|{coordinates}".encode()).hexdigest()
+    scope = "" if site_id is None else f"site|{site_id}|"
+    digest = hashlib.sha256(f"polygon|{scope}{source_crs}|{coordinates}".encode()).hexdigest()
     return f"geo:{digest[:16]}"
 
 
@@ -146,6 +153,20 @@ def polygon_ref(raw: tuple[str, ...], *, source_crs: str | None = None) -> str:
     """`polygon_ref` over eight fields: four corners as `x, y` pairs in the source CRS. Each
     corner goes through the same reprojection check `geometry_ref` applies to a point, so a
     polygon with a corner outside WGS84 bounds is refused by name rather than hashed."""
+    ring = _corner_ring(raw, source_crs=source_crs)
+    assert source_crs is not None  # _reproject already rejected the None case
+    return polygon_reference(source_crs, ring)
+
+
+def site_polygon_ref(raw: tuple[str, ...], *, source_crs: str | None, site_id: str) -> str:
+    """`polygon_ref`, for one site alone (`polygon_reference`'s `site_id`). Not a registry
+    transform: no recipe names it, and the site-grid route is its caller."""
+    ring = _corner_ring(raw, source_crs=source_crs)
+    assert source_crs is not None  # _reproject already rejected the None case
+    return polygon_reference(source_crs, ring, site_id=site_id)
+
+
+def _corner_ring(raw: tuple[str, ...], *, source_crs: str | None) -> list[tuple[float, float]]:
     if len(raw) != 8:
         raise NormalisationError(
             "coordinates", ",".join(raw), "a polygon ref needs four corners as eight fields"
@@ -154,5 +175,4 @@ def polygon_ref(raw: tuple[str, ...], *, source_crs: str | None = None) -> str:
     for i in range(0, 8, 2):
         _lon, _lat, x, y = _reproject((raw[i], raw[i + 1]), source_crs=source_crs)
         ring.append((x, y))
-    assert source_crs is not None  # _reproject already rejected the None case
-    return polygon_reference(source_crs, ring)
+    return ring

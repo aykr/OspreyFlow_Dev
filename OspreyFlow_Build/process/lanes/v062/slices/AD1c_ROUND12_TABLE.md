@@ -10,3 +10,10 @@ The owner's ruling of 29 November, about 05:50 UTC (RULINGS.md, item 1, option (
 **Not in scope:** any other secret, any other pod, ADR-135, the verifier's computation.
 
 Then the verifier checks the round again, as usual. If it finds anything beyond these two rows, the slice goes to the owner. It is a security rule, so it is never accepted narrower.
+
+## After the stop (the conductor, 29 November about 08:10)
+
+Rows 1 and 2 are done (`32cf0d78`, `cd820609`). The red stop is the scans leg alone: `tests/glass_trees/test_route_pins.py` is on main (`22d967f`, `8fbbeb4`) and not on your branch, which is older than it.
+- **After the owner's clear-stop line: take main in (`git merge main`), and only that.** Resolve any conflict in the two files you touched, keeping both sides.
+- Then rerun your frozen checks and the scans.
+- Change nothing else. Rows 1 and 2 stand as committed.

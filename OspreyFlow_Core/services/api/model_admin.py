@@ -107,6 +107,28 @@ class GatewayUnanswered(ModelAdminRefused):
     land (ADR-135 Amendment 14 point 9)."""
 
 
+#: How long a change, the sweep and start wait for the models file's lock (the owner, 29 November
+#: 2026). A holder may keep it for as long as a gateway call takes (`GatewayAdmin._call`, 30 s)
+#: with nothing wrong.
+LOCK_WAIT_SECONDS = 30.0
+#: The pauses between two tries for a file lock another holds: the first, doubled to the longest.
+_FIRST_PAUSE = 0.005
+_LONGEST_PAUSE = 0.1
+
+BUSY_WORDS = (
+    "The model settings are being changed by someone else, so nothing was changed. "
+    "Try again shortly."
+)
+
+
+class ModelsFileBusy(ModelAdminRefused):
+    """The wait for the models file's lock ran out: another holds it, which is no fault. Nothing
+    was asked of the gateway and nothing was saved."""
+
+    def __init__(self) -> None:
+        super().__init__(BUSY_WORDS, status=409)
+
+
 @dataclass(frozen=True)
 class Undone:
     """What an undo did: `restored` is true only when the gateway was made equal to the saved
@@ -874,35 +896,68 @@ def redacted(words: str, values: set[str]) -> str:
 class _Exclusive:
     """One change at a time: within the process (an `asyncio.Lock`) and across processes and
     replicas sharing the models file (an advisory lock on a file beside it, `fcntl.flock`), so two
-    administrators, two replicas or the command line never write over each other's change."""
+    administrators, two replicas or the command line never write over each other's change.
 
-    def __init__(self, folder: Path, name: str = ".models.lock") -> None:
+    **No wait ever sits in `flock`** (slice CO3m): the file's lock is asked for without blocking,
+    and asked again after a pause, so a cancel, or the end of the wait, lands between two tries
+    with nothing in flight on the descriptor. A blocking `flock` in a worker thread cannot be
+    cancelled, and closing its descriptor under it stops the event loop on macOS until the lock is
+    released: for good, where the holder runs on that loop.
+
+    With `wait_seconds` the whole wait, in the process and on the file together, ends in
+    `ModelsFileBusy`; with none, it waits its turn for as long as that takes."""
+
+    def __init__(
+        self, folder: Path, name: str = ".models.lock", *, wait_seconds: float | None = None
+    ) -> None:
         self._lock = asyncio.Lock()
         self._path = folder / name
         self._fd: int | None = None
+        self.wait_seconds = wait_seconds
 
     async def __aenter__(self) -> None:
-        await self._lock.acquire()
+        loop = asyncio.get_running_loop()
+        deadline = None if self.wait_seconds is None else loop.time() + self.wait_seconds
+        try:
+            async with asyncio.timeout_at(deadline):
+                await self._lock.acquire()
+        except TimeoutError:
+            raise ModelsFileBusy from None
         fd: int | None = None
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             fd = os.open(self._path, os.O_RDWR | os.O_CREAT, 0o600)
-            await asyncio.to_thread(fcntl.flock, fd, fcntl.LOCK_EX)
+            await self._take(fd, deadline)
             self._fd = fd
         except BaseException:
-            # Cancelled while waiting: the thread may still take the lock later, on this fd, so
-            # the fd is closed, which releases whatever it holds.
             if fd is not None:
                 os.close(fd)
             self._lock.release()
             raise
 
+    @staticmethod
+    async def _take(fd: int, deadline: float | None) -> None:
+        loop = asyncio.get_running_loop()
+        pause = _FIRST_PAUSE
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except BlockingIOError:
+                left = None if deadline is None else deadline - loop.time()
+                if left is not None and left <= 0:
+                    raise ModelsFileBusy from None
+            await asyncio.sleep(pause if left is None else min(pause, left))
+            pause = min(pause * 2, _LONGEST_PAUSE)
+
     async def __aexit__(self, *_exc: object) -> None:
+        fd, self._fd = self._fd, None
         try:
-            if self._fd is not None:
-                fcntl.flock(self._fd, fcntl.LOCK_UN)
-                os.close(self._fd)
-                self._fd = None
+            if fd is not None:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+                finally:
+                    os.close(fd)  # which releases the lock too, had the unlock failed
         finally:
             self._lock.release()
 
@@ -990,7 +1045,9 @@ class ModelAdmin:
     """*Models*' service. **The gateway is changed first, the models file only once it has
     answered**; a refusal, or a file that cannot be written, puts the gateway back as the file
     says, so the file, the gateway and routing never disagree for long, and the refusal is said in
-    words. Every change holds `_Exclusive` and reads the file afresh under it."""
+    words. Every change holds `_Exclusive` and reads the file afresh under it, and waits for it
+    `LOCK_WAIT_SECONDS` at most: a change is then refused in words, the sweep skips its pass and
+    start tries again in the background."""
 
     def __init__(
         self,
@@ -1021,7 +1078,7 @@ class ModelAdmin:
         self._now = now
         self._settings = settings_file.load()
         self._stamp = settings_file.stamp()
-        self._exclusive = _Exclusive(settings_file.path.parent)
+        self._exclusive = _Exclusive(settings_file.path.parent, wait_seconds=LOCK_WAIT_SECONDS)
         #: Engines whose gateway entries are known, or may be, not to agree with the record: a
         #: change that failed and could not be put back, or an entry at start that could not be
         #: withdrawn. Such an engine is offered to no analyst and its test says so, until a later
@@ -1204,6 +1261,11 @@ class ModelAdmin:
         while True:
             try:
                 await self.sweep_checks()
+            except ModelsFileBusy:
+                log.info(
+                    "the sweep of lapsed model checks skipped a pass: the models file is being "
+                    "changed; it tries again at the next"
+                )
             except Exception as failed:  # noqa: BLE001 - logged in words, then tried again
                 log.warning("lapsed model checks not removed: %s", type(failed).__name__)
             await asyncio.sleep(self._sweep_seconds)
@@ -1751,6 +1813,23 @@ class ModelAdmin:
         await self._audited(by, action, shown, outcome=f"refused: {refused.words}")
         return refused
 
+    @contextlib.asynccontextmanager
+    async def _held_for(
+        self, by: str, action: ModelAdminAction | Callable[[], ModelAdminAction], engine: str | None
+    ) -> AsyncIterator[None]:
+        """`_Exclusive` held for a person's change. A wait that ran out is a refused change like
+        any other: said in words and audited (ADR-135 Amendment 2 decision 7), with nothing asked
+        of the gateway and nothing saved."""
+        try:
+            await self._exclusive.__aenter__()
+        except ModelsFileBusy as busy:
+            named = action() if callable(action) else action
+            raise await self._refusing(by, named, engine, busy) from None
+        try:
+            yield
+        finally:
+            await self._exclusive.__aexit__()
+
     async def _change(
         self,
         by: str,
@@ -1785,7 +1864,7 @@ class ModelAdmin:
         token, with the engines' names: whichever way the change stops, the undo removes the token
         of each the saved record does not hold (a token put on the gateway for an engine whose
         record could not be saved would otherwise outlive it: AD1c)."""
-        async with self._exclusive:
+        async with self._held_for(by, action, engine):
             self._fresh()
             current = self.settings
             began = self._gateway.writes

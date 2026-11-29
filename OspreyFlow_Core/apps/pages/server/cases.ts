@@ -114,7 +114,8 @@ function context(title: string, view: unknown, extra: Record<string, unknown> = 
   return { title, page: "cases", words: CASES_WORDS, viewsWords: VIEWS_WORDS, view, newCaseHref: NEW_CASE_HREF, ...extra };
 }
 
-async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
+/** A call of the Conduit; `undefined` when it gave no answer. */
+export async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
   try {
     return await conduit(call);
   } catch (error) {
@@ -123,10 +124,12 @@ async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
   }
 }
 
-const refused = (reply: Reply): boolean => reply.status >= 400 && reply.status < 500 && reply.status !== 401;
-const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
+/** A refusal of a read of a case (any 4xx but a 401), and the one page every refusal is: the page of a path nothing serves. The Ask &
+ * Chat page (`ask.ts`, slice GA1a) refuses by these two, and reads a case's id by `plain`, as this page does. */
+export const refused = (reply: Reply): boolean => reply.status >= 400 && reply.status < 500 && reply.status !== 401;
+export const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
 /** A case's id, or a view's, as a plain value, named once: not empty, no dot segment, no slash. */
-const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
+export const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
 
 const ended = (res: Response, title: string): void => void res.status(401).render("cases", context(title, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
 const cannot = (res: Response): void => void res.status(403).render("cases", context(CASES_WORDS.cannot, { kind: "cannot" }));
