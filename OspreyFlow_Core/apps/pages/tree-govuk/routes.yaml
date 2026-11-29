@@ -18,3 +18,4 @@ routes:
   - /cases/ask
   - /cases/document
   - /cases/assessment
+  - /cases/timeline

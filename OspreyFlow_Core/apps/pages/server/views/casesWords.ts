@@ -74,6 +74,8 @@ export const CASES_WORDS = {
   unreadableCase: "This case could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   // The case's drawing boards (slice GG4a; scenario BD): a link to the boards page, which reads the boards' own route.
   boards: "Drawing boards in this case",
+  // The case's timeline (slice GG3c; scenario TL): a link to the timeline page, which reads the case's own counts.
+  timeline: "The case's timeline",
   // The case's settings and access (slice GR1f1): a link with the case's facts, after its boards.
   settings: "Settings and access",
   // Changing the brief (slice GR1g1): a link under the brief, for the case's Author, to the brief's own page in the case's query.
@@ -206,6 +208,8 @@ export interface CaseView {
   history: HistoryView;
   /** The address of the case's drawing boards. */
   boards: string;
+  /** The address of the case's timeline (slice GG3c). */
+  timeline: string;
   /** The address of the case's settings and access (slice GR1f1). */
   settings: string;
   /** The address of the case's assessment (slice AE1). */
@@ -231,6 +235,8 @@ const isTime = (value: unknown): value is string => isText(value) && !Number.isN
 export const caseHref = (id: string): string => `/cases?case=${encodeURIComponent(id)}`;
 /** The address of a case's drawing boards (slice GG4a): the boards page, under the cases page, in the same query form. */
 export const caseBoardsHref = (id: string): string => `/cases/boards?case=${encodeURIComponent(id)}`;
+/** The address of a case's timeline (slice GG3c): the timeline page, under the cases page, in the same query form. */
+export const caseTimelineHref = (id: string): string => `/cases/timeline?case=${encodeURIComponent(id)}`;
 /** The address of a case's settings and access (slice GR1f1): a page of the case's own row, in the query, as New case's `?new=1`. */
 export const caseSettingsHref = (id: string): string => `${caseHref(id)}&settings=1`;
 /** The address of a case's brief page (slice GR1g1): the case's own row, in the query, as its settings' `&settings=1`. */
@@ -378,6 +384,7 @@ export function caseView(caseId: string, investigation: unknown, brief: unknown,
     brief: briefView,
     history: historyView,
     boards: caseBoardsHref(caseId),
+    timeline: caseTimelineHref(caseId),
     settings: caseSettingsHref(caseId),
     assessment: caseAssessmentHref(caseId),
     // An offer, not the control: the brief's routes ask for the right to share the case and the Author level whoever posts.
