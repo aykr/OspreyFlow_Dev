@@ -68,6 +68,14 @@ cutting.** **Size M.** The gap paper's AD4e (§4). GOV.UK page only, with the Co
 4. **An outside link.** (a) **Allowed when `https://`, with `rel="noopener noreferrer"`, never a new window**; (b)
    same-origin only: not what the owner's answer says.
 
+5. **The Welcome page's two links, found on the way.** `welcome.accessibility` and `welcome.privacy` already exist as
+   deployment settings (`packages/schemas/deployment.py:1631-1636`, an `http://` or `https://` address, :1640-1645), for
+   the React workspace's page before sign-in. So a deployment may already name its accessibility statement and privacy
+   notice once. (a) **Where Themes' link is unset, the GOV.UK footer uses the Welcome setting if it is an `https://`
+   address, then GF1's own page**, and `ospreyflow status` says which is in force; the two settings are not merged in
+   storage. (b) Ignore the Welcome settings on the GOV.UK tree: an operator who set them sees them nowhere there. The
+   conductor may want the owner's word on (a), since it reads a second setting for one link.
+
 ## Round 1's steps
 
 1. TH's rows (TH54 on) in place after AD4c's.
