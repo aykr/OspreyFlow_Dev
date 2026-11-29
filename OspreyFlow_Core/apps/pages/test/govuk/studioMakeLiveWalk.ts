@@ -87,3 +87,26 @@ export async function firstMakeLiveWithOwners(page: Page, base: string, conduit:
   await expect(page.getByText("Version 1 is live; no pipeline needs attention.")).toBeVisible();
   expect(makes(conduit).map((c) => JSON.parse(c.body))).toEqual([{ version: 1, owners: { people: [ME] } }]);
 }
+
+/** Live v3 over previous v2 and v1, no draft open (slice IS2c1). */
+export function seedVersions(conduit: FakeConduit): void {
+  conduit.models.set(DATASET, { live: version({ version: 3, state: "live", made_live_by: "bob-2", made_live_at: "2026-11-21T10:00:00Z" }), draft: null });
+  conduit.makeLive.previous.set(DATASET, [
+    version({ version: 2, state: "previous", packs: { fibo: 1 }, made_live_by: "carol-3", made_live_at: "2026-11-10T10:00:00Z" }),
+    version({ version: 1, state: "previous", extensions: [], made_live_by: "sys-1", made_live_at: "2026-11-01T10:00:00Z" }),
+  ]);
+}
+
+/** From the Model page: "See the version history", its table read, and "Open a draft from version 2" pressed (slice IS2c1). */
+export async function openADraftFromAVersion(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  seedVersions(conduit);
+  await openStudio(page, base, MODEL);
+  await enterOn(page, "See the version history");
+  const table = page.getByRole("table", { name: "Versions of the domain model, newest first" });
+  await expect(table.getByRole("rowheader")).toHaveText(["Version 3", "Version 2", "Version 1"]);
+  await enterOn(page, "Open a draft from version 2", "button");
+  await page.waitForURL(`${base}${MODEL}`);
+  await expect(page.getByText("A draft was opened from version 2. It goes live as version 4 when made live.")).toBeVisible();
+  const reverts = conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/model/revert"));
+  expect(reverts.map((c) => JSON.parse(c.body))).toEqual([{ version: 2 }]);
+}

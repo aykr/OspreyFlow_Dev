@@ -43,9 +43,11 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 MODULE = PAGES / "server" / "model.ts"
 WORDS = PAGES / "server" / "views" / "modelLiveWords.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "model-make-live.njk"
+VERSIONS_TEMPLATE = PAGES / "tree-govuk" / "studio" / "model-versions.njk"
 WALK = PAGES / "test" / "govuk" / "studioMakeLiveWalk.ts"
 PAGE_TESTS = {
     "govuk/model-make-live.test.ts": PAGES / "test" / "govuk" / "model-make-live.test.ts",
+    "govuk/model-versions.test.ts": PAGES / "test" / "govuk" / "model-versions.test.ts",
     "govuk/keyboard/model-make-live.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "model-make-live.spec.ts",
     "govuk/scripts-off/model-make-live.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "model-make-live.spec.ts",
 }
@@ -58,7 +60,7 @@ ID = re.compile(r"^ML\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(ML\d+)\b""")
 NONE_PREFIX = "none:"
 #: The rows that are a duty of the page with no source to read (there is no React screen); no other row may cite none.
-PAGE_ONLY = {"ML9", "ML10", "ML12", "ML13"}
+PAGE_ONLY = {"ML9", "ML10", "ML12", "ML13", "ML19", "ML20", "ML21"}
 #: What the brief asks of the page, each line with its rows: a line with no row is a behaviour nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
     "the impact read first, in words": ("ML1",),
@@ -74,10 +76,19 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the words": ("ML11",),
     "keyboard (rule 13)": ("ML12",),
     "scripts off": ("ML13",),
+    # IS2c1: the versions and Open a draft from this version.
+    "the version history as a table": ("ML14",),
+    "open a draft from a previous version, and the banner": ("ML15",),
+    "no form while a draft is open, and the sentence": ("ML16",),
+    "the Conduit's refusals of a revert in its words": ("ML17",),
+    "the access control of the versions read and the revert": ("ML18",),
+    "a versions read that failed": ("ML19",),
+    "the versions by keyboard (rule 13)": ("ML20",),
+    "the versions with scripts off": ("ML21",),
 }
 FORBIDDEN = re.compile(r"\brecipe|target\s+model", re.IGNORECASE)
 #: Each walk's steps, pressed by keyboard with scripts and without (rule 13).
-STEPS = ("makeLiveFromTheModelPage", "firstMakeLiveWithOwners")
+STEPS = ("makeLiveFromTheModelPage", "firstMakeLiveWithOwners", "openADraftFromAVersion")
 
 
 def norm(text: str) -> str:
@@ -132,7 +143,7 @@ def inputs() -> dict[str, Any]:
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "module": read(MODULE) if MODULE.is_file() else "",
-        "words": {name: read(path) for name, path in (("modelLiveWords.ts", WORDS), ("model-make-live.njk", TEMPLATE)) if path.is_file()},
+        "words": {name: read(path) for name, path in (("modelLiveWords.ts", WORDS), ("model-make-live.njk", TEMPLATE), ("model-versions.njk", VERSIONS_TEMPLATE)) if path.is_file()},
     }
 
 
@@ -192,10 +203,10 @@ def problems(data: dict[str, Any]) -> list[str]:
         found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, not {PATH!r}")
     found += route_problems(data)
     module = data["module"]
-    for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'trees: ["default", "govuk"]', '"make-live"', "onGovuk(req)"):
+    for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'trees: ["default", "govuk"]', '"make-live"', '"versions"', '"revert"', "onGovuk(req)"):
         if needle not in module:
             found.append(f"the page's module does not say {needle}")
-    for name in ("modelLiveWords.ts", "model-make-live.njk"):
+    for name in ("modelLiveWords.ts", "model-make-live.njk", "model-versions.njk"):
         if name not in data["words"]:
             found.append(f"the page's {name} is missing")
     for name, body in data["words"].items():
@@ -242,7 +253,7 @@ def test_the_walks_press_every_step() -> None:
             assert f"walk(page, {step})" in text, step
     assert "javaScriptEnabled: false" in off and "javaScriptEnabled: false" not in keyboard
     walk = read(WALK)
-    for needle in ('keyboard.press("Enter")', '"Make this draft live"', '"Make live"', "is live", *[f"export async function {s}(" for s in STEPS]):
+    for needle in ('keyboard.press("Enter")', '"Make this draft live"', '"Make live"', "is live", '"See the version history"', "Open a draft from version", *[f"export async function {s}(" for s in STEPS]):
         assert needle in walk, needle
     assert ".click(" not in walk
 

@@ -48,10 +48,14 @@ export interface FakeMakeLive {
   teams: string[];
   /** Each *Make live* carried out: the dataset and the body as sent. */
   made: { dataset: string; body: unknown }[];
+  /** Each dataset's previous versions (slice IS2c1), as the store keeps them: a Make live adds the version it replaced. */
+  previous: Map<string, FakeModel[]>;
+  /** Each revert carried out (slice IS2c1): the dataset and the body as sent. */
+  reverted: { dataset: string; body: unknown }[];
 }
 
 export function freshMakeLive(): FakeMakeLive {
-  return { impacts: new Map(), owned: new Set(), teams: [], made: [] };
+  return { impacts: new Map(), owned: new Set(), teams: [], made: [], previous: new Map(), reverted: [] };
 }
 
 /** The Conduit's own words (`services/api/app.py`, `services/api/target_models.py`), copied so a change there is a change here. */
@@ -64,6 +68,10 @@ export const LIVE_WORDS = {
   stale: (draft: number, asked: number) =>
     `the draft is version ${draft}, not ${asked}: it changed since it was opened, so read it again before making it live`,
   /** `model_impact.flag_reason`. */
+  /** `target_models._refuse_a_second_draft`. */
+  second: (version: number) => `this dataset already has a draft, version ${version}: save or discard it first`,
+  /** `TargetModelStore.revert`. */
+  noEarlier: (version: number) => `there is no earlier version ${version} to revert to`,
   flagReason: (version: number, writes: string[]) =>
     `the dataset's domain model version ${version} changes ${writes.join(", ")}, which this pipeline writes: check its mapping and deploy it again`,
 };
@@ -113,12 +121,14 @@ function impactOf(dataset: string, state: FakeModelState, seed: FakeImpactSeed):
   };
 }
 
-/** Answers the two routes, or says it did not (`false`), so the caller goes on to its other routes. */
+/** Answers the routes, or says it did not (`false`), so the caller goes on to its other routes. */
 export function answerMakeLive(res: ServerResponse, asked: Ask): boolean {
-  const found = /^\/v1\/datasets\/([^/]+)\/model\/(impact|make-live)$/.exec(asked.path);
+  const found = /^\/v1\/datasets\/([^/]+)\/model\/(impact|make-live|versions|revert)$/.exec(asked.path);
   if (!found) return false;
-  const which = found[2] as "impact" | "make-live";
-  if ((which === "impact" && asked.method !== "GET") || (which === "make-live" && asked.method !== "POST")) return false;
+  const which = found[2] as "impact" | "make-live" | "versions" | "revert";
+  const reads = which === "impact" || which === "versions";
+  if ((reads && asked.method !== "GET") || (!reads && asked.method !== "POST")) return false;
+  if (which === "versions" || which === "revert") return answerVersions(res, asked, which, decodeURIComponent(found[1] as string));
   const { json } = asked;
   if (!asked.has("edit_target_model")) {
     json(res, 403, { detail: { error: "right_required", right: "edit_target_model" } });
@@ -174,6 +184,7 @@ export function answerMakeLive(res: ServerResponse, asked: Ask): boolean {
   }
   if (first) asked.live.owned.add(dataset);
   const previous = state.live === null ? null : { ...state.live, state: "previous" };
+  if (previous !== null) asked.live.previous.set(dataset, [...(asked.live.previous.get(dataset) ?? []), previous]);
   const live: FakeModel = { ...state.draft, state: "live", made_live_at: new Date().toISOString(), made_live_by: asked.personId ?? "analyst-1" };
   state.live = live;
   state.draft = null;
@@ -228,4 +239,85 @@ function bodyProblems(text: string): { problems: unknown[] } | { body: Record<st
   const body: Record<string, unknown> = { version };
   if (owners !== undefined && owners !== null) body["owners"] = owners;
   return { body };
+}
+
+/**
+ * `GET …/model/versions` (IS2c1; `read_dataset_model_versions`) and `POST …/model/revert` (`revert_dataset_model`), refused in the
+ * real routes' order: the right, the dataset's gate, (revert) the composite, the body, no live model, a second draft, a version
+ * that is not a previous one.
+ */
+function answerVersions(res: ServerResponse, asked: Ask, which: "versions" | "revert", dataset: string): boolean {
+  const { json } = asked;
+  if (!asked.has("edit_target_model")) {
+    json(res, 403, { detail: { error: "right_required", right: "edit_target_model" } });
+    return true;
+  }
+  if (!asked.visibleDataset(dataset)) {
+    json(res, 404, { detail: "not_found" });
+    return true;
+  }
+  const state = asked.models.get(dataset) ?? { live: null, draft: null };
+  const previous = asked.live.previous.get(dataset) ?? [];
+  if (which === "versions") {
+    const made = [...(state.live === null ? [] : [state.live]), ...previous].sort((a, b) => b.version - a.version);
+    json(res, 200, {
+      versions: made.map((m) => ({
+        version: m.version,
+        state: m.state,
+        packs: m.packs,
+        extensions: m.extensions.map((e) => String((e as { name?: unknown }).name)),
+        made_live_by: m.made_live_by,
+        made_live_at: m.made_live_at,
+        reverted_from: m.reverted_from,
+      })),
+    });
+    return true;
+  }
+  if (asked.composite) {
+    json(res, 409, { error: "composite_read_only", detail: asked.compositeWords });
+    return true;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(asked.body);
+  } catch {
+    json(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+    return true;
+  }
+  const given = (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : {}) as Record<string, unknown>;
+  const extra = Object.keys(given).filter((k) => k !== "version");
+  const asked_version = given["version"];
+  if (extra.length > 0 || typeof asked_version !== "number" || !Number.isInteger(asked_version) || asked_version < 1) {
+    json(res, 422, { detail: [{ type: "invalid", loc: ["body"], msg: "Input should be a revert's version alone" }] });
+    return true;
+  }
+  if (state.live === null) {
+    json(res, 409, { error: "no_model_yet", detail: LIVE_WORDS.noModelYet });
+    return true;
+  }
+  if (state.draft !== null) {
+    json(res, 409, { error: "model_refused", detail: LIVE_WORDS.second(state.draft.version) });
+    return true;
+  }
+  const to = previous.find((m) => m.version === asked_version);
+  if (to === undefined) {
+    json(res, 409, { error: "model_refused", detail: LIVE_WORDS.noEarlier(asked_version) });
+    return true;
+  }
+  const draft: FakeModel = {
+    ...to,
+    version: state.live.version + 1,
+    state: "draft",
+    created_at: new Date().toISOString(),
+    created_by: asked.personId ?? "analyst-1",
+    made_live_at: null,
+    made_live_by: null,
+    reverted_from: asked_version,
+    revision: `rev-revert-${String(asked_version)}`,
+  };
+  state.draft = draft;
+  asked.models.set(dataset, state);
+  asked.live.reverted.push({ dataset, body: given });
+  json(res, 201, draft);
+  return true;
 }

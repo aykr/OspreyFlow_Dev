@@ -7,7 +7,7 @@ import type { Page } from "@playwright/test";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { withStudio } from "../studioServer.js";
-import { MAKE_LIVE_PERSON, firstMakeLiveWithOwners, makeLiveFromTheModelPage } from "../studioMakeLiveWalk.js";
+import { MAKE_LIVE_PERSON, firstMakeLiveWithOwners, makeLiveFromTheModelPage, openADraftFromAVersion } from "../studioMakeLiveWalk.js";
 import type { FakeConduit } from "../../support/fakeConduit.js";
 
 let assets: Assets;
@@ -25,4 +25,5 @@ const walk = (page: Page, step: (page: Page, base: string, conduit: FakeConduit)
 test.describe("Make live on the GOV.UK Model page with scripts switched off", () => {
   test("ML13: from the Model page, the impact read and the draft made live by posting the form", async ({ page }) => walk(page, makeLiveFromTheModelPage));
   test("ML13: a first Make live names its owner by posting the form", async ({ page }) => walk(page, firstMakeLiveWithOwners));
+  test("ML21: the version history read, and a draft opened from a previous version by posting the form", async ({ page }) => walk(page, openADraftFromAVersion));
 });
