@@ -65,7 +65,8 @@ async function press(w: World, html: string, value: string, choices: Record<stri
   if (!button?.form) throw new Error(`no button ${value}`);
   const fields: Record<string, string> = {};
   for (const el of Array.from(button.form.elements) as HTMLInputElement[]) if (el.name && el.tagName !== "BUTTON" && !(el.type === "radio" && !el.checked)) fields[el.name] = choices[el.name] ?? el.value;
-  const { _csrf: _ignored, ...rest } = { ...fields, action: value };
+  const all: Record<string, string> = { ...fields, action: value };
+  const { _csrf: _ignored, ...rest } = all;
   return (await w.post("/studio/pipelines", rest)).text;
 }
 
@@ -122,7 +123,8 @@ describe("the Map step's row template drawn (Scenario MF, rows MF19 to MF27)", (
     expect(form).not.toBeNull();
     const fields: Record<string, string> = {};
     for (const el of Array.from(form?.elements ?? []) as HTMLInputElement[]) if (el.name && el.tagName !== "BUTTON") fields[el.name] = el.value;
-    const { _csrf: _ignored, ...rest } = { ...fields, action: "map:item:org" };
+    const all: Record<string, string> = { ...fields, action: "map:item:org" };
+    const { _csrf: _ignored, ...rest } = all;
     const org = (await w.post("/studio/pipelines", rest)).text;
     expect(org).toContain("Map: org (Organisation)");
   });

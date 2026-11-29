@@ -142,7 +142,8 @@ describe("the budget page's bundle alone may carry Sigma", () => {
     const { manifest, outDir } = await assets.buildAssets({ outDir: join(root, "out-production") });
     const graphEntries = Object.keys(manifest).filter((key) => /graph/.test(key));
     // Each graph page's own entry (the saved view's, GG2b; the live graph's, GG2e1), never the module's `index.ts`.
-    expect(graphEntries).toEqual(["modules/graph/live-graph.page.ts", "modules/graph/saved-view.page.ts"]);
+    // The Map step's drawn row template (slice IS4m2a) is the third page entry.
+    expect(graphEntries).toEqual(["modules/graph/live-graph.page.ts", "modules/graph/map-template.page.ts", "modules/graph/saved-view.page.ts"]);
     const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
     expect(written.length).toBeGreaterThan(1);
     const withSigma = written.filter((name) => readFileSync(join(outDir, name), "utf8").includes("sigma-mouse"));
