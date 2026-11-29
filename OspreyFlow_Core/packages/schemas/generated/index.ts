@@ -619,6 +619,8 @@ export type { ReleaseExport } from "./ReleaseExport";
 export type { RunOrderEntry } from "./RunOrderEntry";
 export type { RunOrderSave } from "./RunOrderSave";
 export type { RunOrderView } from "./RunOrderView";
+export type { DatasetLoadStart } from "./DatasetLoadStart";
+export type { DatasetLoadStarted } from "./DatasetLoadStarted";
 export type { ReadSummary } from "./ReadSummary";
 export type { UnusableEngine } from "./UnusableEngine";
 export type { WillRead } from "./WillRead";

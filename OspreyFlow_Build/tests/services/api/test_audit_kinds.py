@@ -213,6 +213,9 @@ WORDS_SHOWN_ACTIONS = frozenset({
     "make_drawn_dataset", "set_case_datasets",
     # Platform's P5: a gazetteer added to a dataset and removed (only `dataset_id` shown).
     "add_dataset_gazetteer", "remove_dataset_gazetteer",
+    # IS6b1 (ADR-141 Amendment 4 item 9): a whole-dataset load's start, refusal (its reason's code) and finish; the
+    # refusal's reason is administer_system's alone.
+    "start_dataset_load", "refuse_dataset_load", "finish_dataset_load",
 })  # fmt: skip
 
 

@@ -307,6 +307,8 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("PATCH", P + "/sites/{site_id}/control-points"): E,
     ("POST", P + "/sites/{site_id}/grid"): E,
     ("POST", P + "/ingest/recipes/{recipe_id}/run"): E,
+    # IS6b1: a whole-dataset load, as Run now (a load needs the case at editor level).
+    ("POST", P + "/datasets/{dataset_id}/loads"): E,
     # Stage 2: naming, and reading and changing who holds what. Reading needs only Viewer because
     # everyone may see their own level; the handler shows the full list to an Author only.
     ("PATCH", P): A,
