@@ -4,9 +4,9 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { ASKED, EMPTY_TAB_ORDER, openBuilder, withPatterns } from "../patternsServer.js";
+import { ASKED, EMPTY_TAB_ORDER, openBuilder, patternTabOrder, withPatterns } from "../patternsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -34,7 +34,7 @@ test.describe("the query builder with scripts switched off", () => {
   test("PO1: the empty builder's stops come in the page's order with no script", async ({ page }) => {
     await withPatterns(assets, async (base) => {
       await openBuilder(page, base);
-      expect(await tabOrder(page)).toEqual(EMPTY_TAB_ORDER);
+      expect(await patternTabOrder(page)).toEqual(EMPTY_TAB_ORDER);
     });
   });
 

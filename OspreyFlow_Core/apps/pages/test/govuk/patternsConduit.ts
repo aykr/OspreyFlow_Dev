@@ -290,10 +290,11 @@ export async function patternsConduit(options: PatternsConduitOptions): Promise<
     if (options.no_answer?.includes(route)) return void req.socket.destroy();
     if (options.silent?.includes(route)) return;
     const held = options.slow?.[route];
-    if (held !== undefined) return void setTimeout(() => decide(route as Route), held);
-    decide(route);
+    if (held !== undefined) return void setTimeout(() => decide(route as Route, key, reader), held);
+    decide(route, key, reader);
 
-    function decide(route: Route): void {
+    // What the route answers, now or after `slow`'s wait: the reader as resolved above.
+    function decide(route: Route, key: string, reader: WorldReader): void {
     const over = options.answers_over?.[route];
     if (over !== undefined) return sendCanned(over);
     const rights = [...new Set(reader.roles.flatMap((role) => ROLE_RIGHTS[role] ?? []))].sort();

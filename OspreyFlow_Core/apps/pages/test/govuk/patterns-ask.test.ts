@@ -392,6 +392,15 @@ describe("asking in words", () => {
     const counted = await postAs(e, [["step", "count"], ["pattern", json(state)]]);
     expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW]);
     expect(textOf(/<p id="pattern-count"[^>]*>([\s\S]*?)<\/p>/.exec(mainOf(counted.text))?.[1] ?? "")).toBe("About 1,200 items: too many to show here. Add a condition or pin a part.");
+    // The lines proposal, counted by the person: the preview's own count, the same as the route counted it for the proposal, and only
+    // now is Run offered.
+    const lines = await postAs(e, asking(LINES));
+    expect(formNamed(lines.text, "Run the pattern")).toBeUndefined();
+    e.conduit.calls.splice(0);
+    const linesCounted = await postAs(e, [["step", "count"], ["pattern", json(stateOf(lines.text) as PatternBuilderState)]]);
+    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW]);
+    expect(textOf(/<p id="pattern-count"[^>]*>([\s\S]*?)<\/p>/.exec(mainOf(linesCounted.text))?.[1] ?? "")).toBe("About 5 items");
+    expect(formNamed(linesCounted.text, "Run the pattern")).toBeDefined();
   });
 });
 

@@ -470,6 +470,45 @@
    ],
    "edges": [],
    "limit": 1000
+  },
+  "ask-lines": {
+   "nodes": [
+    {
+     "var": "a",
+     "entity_type": "Endpoint",
+     "node_id": null,
+     "where": {
+      "name": "Northgate depot desk"
+     }
+    },
+    {
+     "var": "b",
+     "entity_type": "Endpoint",
+     "node_id": null,
+     "where": {
+      "name": "Harbour supplies desk"
+     }
+    },
+    {
+     "var": "c",
+     "entity_type": "Endpoint",
+     "node_id": null,
+     "where": {}
+    }
+   ],
+   "edges": [
+    {
+     "edge_type": "COMMUNICATED_WITH",
+     "from_var": "a",
+     "to_var": "c"
+    },
+    {
+     "edge_type": "COMMUNICATED_WITH",
+     "from_var": "b",
+     "to_var": "c"
+    }
+   ],
+   "limit": 1000
   }
  },
  "saved": [
@@ -517,6 +556,10 @@
    [
     "analyst",
     "person-orders"
+   ],
+   [
+    "analyst",
+    "ask-lines"
    ]
   ],
   "run": [
@@ -920,6 +963,10 @@
    },
    "analyst|person-orders": {
     "estimated_count": 2,
+    "is_floor": false
+   },
+   "analyst|ask-lines": {
+    "estimated_count": 5,
     "is_floor": false
    }
   },

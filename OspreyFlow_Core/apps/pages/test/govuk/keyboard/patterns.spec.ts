@@ -9,9 +9,9 @@ import type { Locator, Page } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
 import { OFFERED_PATTERN_ACTIONS } from "../../../server/views/patternsWords.js";
-import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { ASKED, EMPTY_TAB_ORDER, openBuilder, withPatterns } from "../patternsServer.js";
+import { ASKED, EMPTY_TAB_ORDER, openBuilder, patternTabOrder, withPatterns } from "../patternsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -80,7 +80,7 @@ test.describe("the query builder with scripts", () => {
     await withPatterns(assets, async (base) => {
       await openBuilder(page, base);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Query builder: Northgate deliveries");
-      expect(await tabOrder(page)).toEqual(EMPTY_TAB_ORDER);
+      expect(await patternTabOrder(page)).toEqual(EMPTY_TAB_ORDER);
       await page.goto(page.url());
       await addPart(page, "P");
       await expect(parts(page)).toHaveText(["a"]);
@@ -186,6 +186,8 @@ test.describe("the query builder with scripts", () => {
       await expect(page.locator("#pattern-proposed")).toContainText("Proposed by this deployment's own model, local-model, from your question. Check it before you run it.");
       await expect(parts(page)).toHaveText(["a", "b", "c"]);
       await expect(page).toHaveURL(/#pattern-heading$/);
+      // The page loaded whole first: the browser moves its starting point to the fragment as it loads.
+      await page.waitForLoadState("load");
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Remove the condition on name of part a" })).toBeFocused();
       await expect(page.getByRole("button", { name: "Run the pattern" })).toHaveCount(0);
@@ -201,6 +203,7 @@ test.describe("the query builder with scripts", () => {
       await page.keyboard.type(ASKED);
       await page.keyboard.press("Enter");
       await expect(parts(page)).toHaveText(["a", "b", "c"]);
+      await page.waitForLoadState("load");
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Restore the previous pattern" })).toBeFocused();
       await page.keyboard.press("Enter");

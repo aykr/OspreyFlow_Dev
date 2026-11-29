@@ -38,6 +38,26 @@ export const EMPTY_TAB_ORDER = [
   "a: Back to Home",
 ];
 
+/** Tab through the builder once and say each stop as `helpServer.ts`'s `tabOrder` says it, stopping when focus leaves the page or comes back
+ * to a stop already seen. Told apart by the element, not by its words (slice GA1f): the ask's empty question and the find's empty words are
+ * both "input: ", which the shared walk, stopping at a name seen before, would take for the walk coming round again. */
+export async function patternTabOrder(page: Page): Promise<string[]> {
+  const seen: string[] = [];
+  for (let i = 0; i < 60; i += 1) {
+    await page.keyboard.press("Tab");
+    const stop = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body || el.hasAttribute("data-tab-walked")) return null;
+      el.setAttribute("data-tab-walked", "");
+      const label = el.getAttribute("aria-label") ?? el.textContent ?? "";
+      return `${el.tagName.toLowerCase()}: ${label.replace(/\s+/g, " ").trim()}`;
+    });
+    if (stop === null) break;
+    seen.push(stop);
+  }
+  return seen;
+}
+
 export async function withPatterns(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
   const fixture = await patternsConduit({ world: patternsWorld(), tokens: { [token]: "analyst" } });
