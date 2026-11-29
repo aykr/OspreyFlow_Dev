@@ -61,6 +61,7 @@ from ontology.handling import (
     principal_may_view,
     readable_cited_documents,
     withhold_sources,
+    without_legal_basis,
 )
 from ports.graph import GraphPort
 from schemas.case_views import ViewFilter
@@ -868,7 +869,8 @@ class WorkingSetService:
                 ],
                 first_seen=now,
             ),
-            handling=nodes_by_id[node_a].handling,
+            # A Document's legal basis is its own alone (ADR-094 Amendment 2).
+            handling=without_legal_basis(nodes_by_id[node_a].handling),
             audit=AuditStub(created_at=now, created_by=principal.id),
         )
         # ADR-143 Amendment 1: the analyst's own decision is written in the case's analyst layer.
@@ -1410,6 +1412,34 @@ class WorkingSetService:
             edges = [e if e.datasets else e.model_copy(update={"datasets": into}) for e in edges]
         outcome = await self._add(investigation_id, nodes, edges, principal)
         return outcome.delta
+
+    async def add_stored_document(
+        self,
+        investigation_id: str,
+        written: Node,
+        edges: Sequence[Edge],
+        principal: Principal,
+    ) -> DeltaAdd:
+        """`add_written` for an uploaded Document (ADR-094 Amendment 2). A Document is
+        content-addressed, so what the store holds after the write can be more than what was
+        written: the same file uploaded before keeps the legal basis it was first uploaded under,
+        and may belong to datasets this case does not read. The delta, the stream and the working
+        set therefore carry the stored Document as `principal` reads it, with whatever the adapter
+        withholds from them withheld. Where they cannot read it, they carry what was written with
+        no legal basis: never one the store does not hold.
+
+        A copy the working set already holds is replaced only where it says another basis than the
+        stored one now does (a Document stored without one, given one by this write)."""
+        stored = await self._graph.get_node(written.id, principal)
+        if stored is None:
+            unread = written.model_copy(update={"handling": without_legal_basis(written.handling)})
+            return await self.add_written(investigation_id, [unread], edges, principal)
+        held = await self._store.get_node(investigation_id, written.id)
+        delta = await self.add_written(investigation_id, [stored], edges, principal)
+        if held is not None and held.handling.legal_basis != stored.handling.legal_basis:
+            (replacement,) = (n for n in delta.nodes if n.id == stored.id)
+            await self._store.add_nodes(investigation_id, [replacement])
+        return delta
 
     async def ensure_room(
         self,

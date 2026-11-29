@@ -7967,10 +7967,9 @@ async def upload_document_route(
     holder: str | None = Query(default=None),
 ) -> DocumentUploadResult:
     """A file added straight to the case (ADR-094 step 3, spec 09 §7): an image, a video or a text
-    file, kept in the media store as a Document, held by `holder` if one is named. Like every
-    source, it needs a handling marking and a legal basis (spec 09 §2); the marking must be one the
-    uploader could read. Audited with the name, size, marking and legal basis, never the
-    contents."""
+    file, kept as a Document in the media store, held by `holder` if one is named. It needs a
+    marking the uploader could read and a legal basis (spec 09 §2), which the Document keeps
+    (ADR-094 Amendment 2). Audited with the name, size, marking and legal basis, not contents."""
     limit = max_upload_bytes()
     declared = request.headers.get("content-length")
     if declared is not None and declared.isdigit() and int(declared) > limit:
@@ -7995,6 +7994,7 @@ async def upload_document_route(
         handling_code=handling_code,
         originator=principal.org_unit,
         owning_unit=principal.org_unit,
+        legal_basis=legal_basis,
     )
     result = await document_content.upload(
         investigation.id,

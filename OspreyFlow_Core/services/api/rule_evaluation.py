@@ -47,7 +47,7 @@ from valkey.asyncio import Valkey
 
 from conduit_common.identity import new_edge_id, new_id, new_node_id
 from conduit_common.valkey_compat import reply
-from ontology.handling import HandlingScheme, merge_handling
+from ontology.handling import HandlingScheme, merge_handling, without_legal_basis
 from ports.analytics import AnalyticsPort
 from ports.compute import ComputePort
 from ports.graph import GraphPort
@@ -235,9 +235,7 @@ def alert_handling(scheme: HandlingScheme, handlings: Sequence[Handling]) -> Han
     row stays, its evidence re-checked per reader, ADR-039)."""
     if not handlings:
         return None
-    restricted = {
-        c for c, d in scheme.handling_codes.items() if d.dissemination == "restricted"
-    }
+    restricted = {c for c, d in scheme.handling_codes.items() if d.dissemination == "restricted"}
     if any(h.handling_code in restricted for h in handlings):
         units = {(h.owning_unit, h.originator) for h in handlings}
         if len(units) > 1:
@@ -245,7 +243,8 @@ def alert_handling(scheme: HandlingScheme, handlings: Sequence[Handling]) -> Han
     marking = handlings[0]
     for other in handlings[1:]:
         marking = merge_handling(marking, other, scheme)
-    return marking
+    # No referent's legal basis, even where there is only one (ADR-094 Amendment 2).
+    return without_legal_basis(marking)
 
 
 # --- reading context, judging, raising --------------------------------------
@@ -468,10 +467,7 @@ async def judge(
         run_typology(params, flows_from_events(by_id.values())),
         {canonical[transaction_key(e)].event_id for e in judged},
     )
-    return [
-        Finding.from_hit(rule, deployer, h, tuple(by_id[r] for r in h.refs))
-        for h in hits
-    ]
+    return [Finding.from_hit(rule, deployer, h, tuple(by_id[r] for r in h.refs)) for h in hits]
 
 
 #: Why an alert was raised without its `Alert` node, one per path that withholds it (ADR-146
@@ -643,8 +639,12 @@ async def write_alert_node(
         record.node_ids.extend(stored_nodes)
         renamed = {w.id: i for w, i in zip(pending_nodes, stored_nodes, strict=True) if w.id != i}
         pending_edges = [
-            w.model_copy(update={"source": renamed.get(w.source, w.source),
-                                 "target": renamed.get(w.target, w.target)})  # fmt: skip
+            w.model_copy(
+                update={
+                    "source": renamed.get(w.source, w.source),
+                    "target": renamed.get(w.target, w.target),
+                }
+            )  # fmt: skip
             for w in pending
             if isinstance(w, EdgeWrite)
         ]
@@ -664,8 +664,12 @@ async def write_alert_node(
                 # owner's match on one list merged, on another new, lost the new one's).
                 pending=tuple(w for w in finding.pending if w.id not in renamed),
                 citations=tuple(
-                    c.model_copy(update={"node_ids": [renamed.get(i, i) for i in c.node_ids],
-                                         "edge_ids": [renamed.get(i, i) for i in c.edge_ids]})
+                    c.model_copy(
+                        update={
+                            "node_ids": [renamed.get(i, i) for i in c.node_ids],
+                            "edge_ids": [renamed.get(i, i) for i in c.edge_ids],
+                        }
+                    )
                     for c in finding.citations
                 ),  # fmt: skip
             )
@@ -941,8 +945,10 @@ class RuleGate:
         from .sentence_rules import is_deployment_wide
 
         deployer = await self.principal_for_owner(rule.owner_id)
-        if deployer is not None and not is_deployment_wide(rule) and not holds_a_writing_right(
-            deployer
+        if (
+            deployer is not None
+            and not is_deployment_wide(rule)
+            and not holds_a_writing_right(deployer)
         ):
             # ADR-146 Amendment 6 decision 13: a rule runs as its author only while they hold a
             # right to have written it, at a load as on a schedule (a whole-deployment rule is the
@@ -980,8 +986,11 @@ class RuleGate:
         await self.held_store.hold(rows)
         await self._audit(
             "rows_held",
-            {"load_id": rows[0].load_id, "rule_ids": sorted({r.rule_id for r in rows}),
-             "rows": [r.row_index for r in rows]},
+            {
+                "load_id": rows[0].load_id,
+                "rule_ids": sorted({r.rule_id for r in rows}),
+                "rows": [r.row_index for r in rows],
+            },
             len(rows),
         )
 
@@ -1112,8 +1121,13 @@ class RuleGate:
             if reason is not None:
                 await self._audit(
                     "rule_failed",
-                    {"rule_id": rule.id, "trigger": "pre_commit", "load_id": load_id,
-                     "reason": reason, "rows": flow_rows},
+                    {
+                        "rule_id": rule.id,
+                        "trigger": "pre_commit",
+                        "load_id": load_id,
+                        "reason": reason,
+                        "rows": flow_rows,
+                    },
                     len(flow_rows),
                 )
                 if self.fail_closed:
@@ -1133,8 +1147,12 @@ class RuleGate:
             fresh = [f for f in findings if not await self._seen(f)]
             await self._audit(
                 "rule_evaluated",
-                {"rule_id": rule.id, "trigger": "pre_commit", "load_id": load_id,
-                 "findings": len(fresh)},
+                {
+                    "rule_id": rule.id,
+                    "trigger": "pre_commit",
+                    "load_id": load_id,
+                    "findings": len(fresh),
+                },
                 len(fresh),
             )
             from .sentence_rules import rows_of_finding
@@ -1265,8 +1283,12 @@ class RuleGate:
         if node_id is None and not writes_no_alert_node(finding.rule):
             await self._audit(
                 "alert_node_withheld",
-                {"rule_id": finding.rule.id, "alert_id": alert.id, "node_ids": finding.node_ids,
-                 "reason": WITHHELD_WORDS[withheld] if withheld else "no reason was recorded"},
+                {
+                    "rule_id": finding.rule.id,
+                    "alert_id": alert.id,
+                    "node_ids": finding.node_ids,
+                    "reason": WITHHELD_WORDS[withheld] if withheld else "no reason was recorded",
+                },
             )
         return alert
 
@@ -1313,9 +1335,7 @@ class RuleGate:
             await self.graph.rollback_transaction(tx)
             raise
         await self.graph.commit_transaction(tx)
-        return await self._raise_row(
-            stored, node_id, withheld="units" if node_id is None else None
-        )
+        return await self._raise_row(stored, node_id, withheld="units" if node_id is None else None)
 
     async def seen(self, finding: Finding) -> bool:
         return await self._seen(finding)
@@ -1340,8 +1360,12 @@ class RuleGate:
                 fresh = [f for f in findings if not await self._seen(f)]
                 await self._audit(
                     "rule_evaluated",
-                    {"rule_id": rule.id, "trigger": "post_commit", "load_id": load_id,
-                     "findings": len(fresh)},
+                    {
+                        "rule_id": rule.id,
+                        "trigger": "post_commit",
+                        "load_id": load_id,
+                        "findings": len(fresh),
+                    },
                     len(fresh),
                 )
                 for finding in fresh:
@@ -1352,8 +1376,12 @@ class RuleGate:
             except Exception as exc:  # noqa: BLE001 - best-effort, audited and said
                 await self._audit(
                     "rule_failed",
-                    {"rule_id": rule.id, "trigger": "post_commit", "load_id": load_id,
-                     "reason": str(exc)},
+                    {
+                        "rule_id": rule.id,
+                        "trigger": "post_commit",
+                        "load_id": load_id,
+                        "reason": str(exc),
+                    },
                 )
                 notes.append(f"Rule “{rule.name}” could not run after the load: {exc}.")
         return notes

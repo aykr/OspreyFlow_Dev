@@ -44,11 +44,12 @@ import hashlib
 from collections.abc import Sequence
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from services.ingest.transforms import apply_transform
 
 from conduit_common.identity import new_id
 from knowledge_adapters.errors import NormalisationError
+from ontology.handling import without_legal_basis
 from schemas.domain import DocumentId, Handling, OntologySchema
 from schemas.model import ExtractionResult
 
@@ -71,6 +72,14 @@ class ExtractionCandidate(BaseModel):
     #: a structured recipe already uses (`09_INGEST_STUDIO.md` §6) — `writer.write_candidate`
     #: carries this straight onto the accepted node, unchanged.
     handling: Handling
+
+    @field_validator("handling")
+    @classmethod
+    def _takes_no_legal_basis(cls, handling: Handling) -> Handling:
+        """ADR-094 Amendment 2: a finding takes its Document's marking and never its legal basis.
+        Held here so that it binds every way a finding is made or read back, and with it the entity
+        accepted from one and its `MENTIONED_IN` link."""
+        return without_legal_basis(handling)
 
 
 def _normalise_confidence(raw: float) -> float:

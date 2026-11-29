@@ -556,6 +556,24 @@ none), the earlier review date, a legal basis once given; its owning unit and or
 first write's. Lowering it is an analyst's explicit change to that element, never a merge
 (`tests/ontology/test_merge_handling.py`; the conformance suite's ADR-102 section).
 
+**A Document keeps the legal basis it was uploaded under (ADR-094 Amendment 2).** A file added to a
+case, and an entity's own picture, write the upload's legal basis to the Document's
+`handling.legal_basis`, exactly as sent.
+
+- **Never changed after upload.** No route sets, edits or removes it, and a later revision of the
+  Document carries it. The same file uploaded again is the same Document: it keeps the basis it
+  holds (ADR-102's merge), and the later upload's own basis is on its audit entry alone.
+- **Who may read it.** It is sent only as part of the Document, so only to a reader the adapter
+  returns the Document to (rule 3). As with sources (ADR-130 Amendment 2), it is said only where
+  every dataset of the element is one the reader's case reads. Otherwise `handling.legal_basis` is
+  null and `provenance.sources_withheld` is set.
+- **The Document alone.** Nothing else takes it from the Document: no link, no finding, nothing
+  accepted or marked from the Document, and no marking combined from several elements.
+- **A Document without one** reads as null: it holds none. That does not say that none was given
+  (an upload made before this has it on its audit entry). Nothing is backfilled. Such a Document
+  takes one only from a later write of the same Document that carries one, such as its file
+  uploaded again.
+
 ### 2.2a Datasets (ADR-099)
 
 Every node and link carries `datasets`, the bodies of data that wrote it (the Enron corpus, Fixture
