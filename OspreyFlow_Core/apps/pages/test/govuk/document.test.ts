@@ -38,6 +38,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -892,12 +893,12 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
       expect(scriptsOffProblems(res.text), d.id).toEqual([]);
       expect(res.text).toMatch(/<script type="application\/json" id="page-data"[^>]*>\{"page":"document"\}<\/script>/);
     }
-    expect(stops((await getAs(w, pageOf(CASE, LEDGER.id))).text)).toEqual(["#main", "button: Sign out", back, "/"]);
-    expect(stops((await getAs(w, pageOf(CASE, PHOTO.id))).text)).toEqual(["#main", "button: Sign out", back, "/"]);
-    expect(stops((await getAs(w, pageOf(CASE, FILM.id))).text)).toEqual(["#main", "button: Sign out", `video: ${DOCUMENT_WORDS.film}`, back, "/"]);
-    expect(stops((await getAs(w, pageOf(CASE, KEPT.id))).text)).toEqual(["#main", "button: Sign out", fileOf(CASE, KEPT.id), back, "/"]);
+    expect(stops((await getAs(w, pageOf(CASE, LEDGER.id))).text)).toEqual(["#main", "button: Sign out", back, "/", ...FOOTER_HREFS]);
+    expect(stops((await getAs(w, pageOf(CASE, PHOTO.id))).text)).toEqual(["#main", "button: Sign out", back, "/", ...FOOTER_HREFS]);
+    expect(stops((await getAs(w, pageOf(CASE, FILM.id))).text)).toEqual(["#main", "button: Sign out", `video: ${DOCUMENT_WORDS.film}`, back, "/", ...FOOTER_HREFS]);
+    expect(stops((await getAs(w, pageOf(CASE, KEPT.id))).text)).toEqual(["#main", "button: Sign out", fileOf(CASE, KEPT.id), back, "/", ...FOOTER_HREFS]);
     const ledger = (await getAs(w, pageOf(CASE, LEDGER.id))).text;
-    expect(focusable(ledger).map((s) => s.text).slice(2)).toEqual([DOCUMENT_WORDS.toCase, DOCUMENT_WORDS.back]);
+    expect(focusable(ledger).map((s) => s.text).slice(2)).toEqual([DOCUMENT_WORDS.toCase, DOCUMENT_WORDS.back, ...FOOTER_TEXTS]);
     expect(headings(mainOf(ledger)).map((h) => h.level)).toEqual([1, 2, 2]);
   });
 

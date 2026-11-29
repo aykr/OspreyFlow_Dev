@@ -30,6 +30,7 @@
  */
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS } from "../support/footerStops.js";
 import { utcStampOf } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
@@ -442,6 +443,7 @@ const STOPS = [
   "Save the view",
   PATH,
   "/",
+  ...FOOTER_HREFS,
 ];
 const stopsProblems = (html: string): string[] => {
   const stops = focusable(html).map((s) => s.href ?? s.name ?? s.text);
@@ -945,6 +947,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "Save the view",
       PATH,
       "/",
+      ...FOOTER_HREFS,
     ]);
     expect(headings(mainOf(page.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, 3, 3, 2, 2, 3]);
     const asking = await getAs(w, askingOf("c-harbour", "v-night"));

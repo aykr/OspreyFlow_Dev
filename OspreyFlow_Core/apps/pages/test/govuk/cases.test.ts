@@ -42,6 +42,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import { DOMAIN_PACKS, LEVEL_WORDS, POLE_LABEL, utcStampOf } from "@ospreyflow/glass-shared";
 
@@ -786,9 +787,9 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     expect(one.text).toContain('<h2 id="saved-views">Saved views</h2>');
     expect(structureProblems(withoutViews(one.text))).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
-    expect(hrefs(list.text)).toEqual(["#main", "Sign out", ...MINE.map(pageOf), "/"]);
-    expect(hrefs(withoutViews(one.text))).toEqual(["#main", "Sign out", ...CONTENTS, "/cases/boards?case=c-harbour", PATH, "/"]);
-    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(2)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.toCases, CASES_WORDS.back]);
+    expect(hrefs(list.text)).toEqual(["#main", "Sign out", ...MINE.map(pageOf), "/", ...FOOTER_HREFS]);
+    expect(hrefs(withoutViews(one.text))).toEqual(["#main", "Sign out", ...CONTENTS, "/cases/boards?case=c-harbour", PATH, "/", ...FOOTER_HREFS]);
+    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(2)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.toCases, CASES_WORDS.back, ...FOOTER_TEXTS]);
     expect(headings(mainOf(withoutViews(one.text))).map((h) => h.level)).toEqual([1, 2, 2, 2, 3, 3, 2]);
     // The cut takes the views' part alone: the page without it is still the page, and the cut is not empty.
     expect(withoutViews(one.text)).not.toBe(one.text);

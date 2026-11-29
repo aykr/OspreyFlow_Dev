@@ -364,6 +364,33 @@ stay proven at the in-process tier only, and this section's table stays as it re
 
 ---
 
+## Scenario FR — The GOV.UK frame (slices GF1, GF2 and HM2, GOV.UK tree)
+
+**Status: written first (29 November 2026, slice GF1), with no React-first proof of its own.** The React GOV.UK frame (`apps/workspace/src/brand/govuk/`) is the model: its header names, its phase banner and its slim footer off gov.uk. The proof is `apps/pages/test/govuk/frame.test.ts` (vitest, the real service for the GOV.UK tree, the real page list) and, for the harness, `OspreyFlow_Build/tests/harness/test_pages_setting.py` (its `test_fr7_*` and `test_fr8_*` cases). **Every row runs on the GOV.UK tree;** the Default tree is unchanged (FR14). GF2 (the identity, on a gov.uk address alone) and HM2 (the places) add their rows here.
+
+**What the frame is.** Every page of the GOV.UK tree stands in one frame drawn from the deployment's `appearance` settings, which the harness passes into the page service (ADR-152 decision 14). The header carries the organisation's name and then the service's, by the React frame's rule; the phase banner shows the tag at alpha or beta; the slim footer says who runs the service, credits the product in words and links to the accessibility statement and the cookies statement, which are one page, `/accessibility-statement`, behind sign-in as every page is (the owner's O-F1 (a), 28 November 2026). With the identity switch off there is no crown, no GOV.UK logotype, no GDS Transport, no Crown copyright and no licence line. The settings are the same for every reader: the frame reads nothing, so a 404 page is the same page for everyone. Every page's tab order ends with the footer's two links.
+
+`tests/glass_trees/test_govuk_frame_scenario.py` holds this table, the page test, the harness cases and the `govuk-frame` row of `apps/pages/FUNCTIONS.yaml` in step.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| FR1 | With `organisation` and `service_name` set, the header shows the organisation's name and then the service's, one name drawn once when the two are the same or one is unset, and the page title ends with the service's name. | `apps/workspace/src/brand/govuk/GovukHeader.tsx` "the organisation's name in the logo's place, as plain text, and the service's name after it" | `frame.test.ts` | GOV.UK |
+| FR2 | With no names set, the header says OspreyFlow alone and the title ends with it. | `apps/workspace/src/brand/govuk/GovukHeader.tsx` "a header with neither says OspreyFlow" | `frame.test.ts` | GOV.UK |
+| FR3 | At `alpha` or `beta` the banner shows the phase's tag and the banner's own words, or "This is a new service." when there are none, in a region labelled "Service phase". | `apps/workspace/src/brand/govuk/PhaseBanner.tsx` "At `alpha` or `beta` it shows the phase's tag and its words" | `frame.test.ts` | GOV.UK |
+| FR4 | At `live` or `none` with no words of its own there is no banner and no empty region; with words, they stand alone. | `apps/workspace/src/brand/govuk/PhaseBanner.tsx` "at `live` or `none` they are shown alone" | `frame.test.ts` | GOV.UK |
+| FR5 | The footer says "Run by" the organisation when it is set, "Built with OspreyFlow, open source.", and links to the accessibility statement and the cookies statement; it draws no crown, no Crown copyright and no Open Government Licence line. | `apps/workspace/src/brand/govuk/GovukFooter.tsx` "off gov.uk (`onGovUk` false) there is no crown, no Crown copyright and no Open Government Licence line" | `frame.test.ts` | GOV.UK |
+| FR6 | The page service refuses to start, in words that name the setting and never the value, on a phase outside the four, a banner over 200 characters or holding a line break, or a name set to nothing. | `packages/schemas/deployment.py` "appearance.banner_text must be one line of at most 200 characters" | `frame.test.ts` | GOV.UK |
+| FR7 | With the page service on, the harness passes `OSPREY_PAGES_SERVICE_NAME`, `OSPREY_PAGES_ORGANISATION`, `OSPREY_PAGES_PHASE` and `OSPREY_PAGES_BANNER_TEXT` in the service's own block, from `osprey.yaml`, each left out when unset and never as the empty string; a banner's `$` is its own words, never a variable the compose file or the chart fills in. | `spec/06_DECISIONS.md` "The harness renders them into `/deployment.json`" | `test_pages_setting.py` | GOV.UK |
+| FR8 | With the page service off, every rendered file is what it was, byte for byte, whatever the frame's settings. | `spec/06_DECISIONS.md` "Off means unchanged, byte for byte." | `test_pages_setting.py` | GOV.UK |
+| FR9 | `/accessibility-statement` holds the accessibility statement and then the cookies statement, the second at `#cookies`, in the words of the workspace's two files; it is listed in the tree's route list, answers GET alone, and is the `govuk-frame` row's page. | `apps/workspace/public/cookies.html` "<h1>Cookies</h1>" | `frame.test.ts` | GOV.UK |
+| FR10 | **Access control:** a request with no session for `/accessibility-statement` is sent to sign-in and learns nothing of the page. | `apps/pages/server/pages.ts` "an unsigned request is sent to sign-in" | `frame.test.ts` | GOV.UK |
+| FR11 | **Access control:** the frame reads nothing: a render of `/help` or of the statements page asks the Conduit nothing. | `apps/pages/server/help.ts` "makes no call to the Conduit" | `frame.test.ts` | GOV.UK |
+| FR12 | Every page's stops end with the footer's two links, after the page's own, the 404 page's too. | `apps/workspace/src/brand/govuk/GovukFooter.tsx` "Accessibility statement" | `frame.test.ts` | GOV.UK |
+| FR13 | The frame holds no script, no handler and no inline style, and prints every setting escaped. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `frame.test.ts` | GOV.UK |
+| FR14 | The Default tree is unchanged: no banner, no footer, no names from the settings, and no statements page. | `apps/pages/server/pages.ts` "A GOV.UK page may exist before its" | `frame.test.ts` | Default |
+
+---
+
 ## Scenario A — Fixed-site geospatial and temporal analysis
 
 Derived from the HMP Hollywood intelligence development summary. Exercises site geospatial,

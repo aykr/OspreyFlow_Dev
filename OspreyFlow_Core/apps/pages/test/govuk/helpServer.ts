@@ -3,6 +3,7 @@
  * front proxy's word that the request came over TLS (the session cookie is `Secure`), and the tab order read off the page. No Conduit
  * is needed: the Help page asks it nothing, so the service is started with no address for one.
  */
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -96,4 +97,5 @@ export const HELP_TAB_ORDER: string[] = [
   "a: Teams, leads and Authors",
   "a: What each right lets you do",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];

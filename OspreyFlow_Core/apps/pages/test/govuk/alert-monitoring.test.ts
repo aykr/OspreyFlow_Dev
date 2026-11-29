@@ -29,6 +29,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -824,6 +825,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       `/reports?case=${CASE}&weeks=26 Last 26 weeks`,
       `/reports?case=${CASE}&weeks=52 Last 52 weeks`,
       "/ Back to Home",
+      ...FOOTER_TEXTS.map((text, i) => `${FOOTER_HREFS[i]} ${text}`),
     ]);
     expect(mainOf(res.text)).toContain('aria-current="page"');
     // The page adds no action beyond links: no form but sign-out, no input, no select.

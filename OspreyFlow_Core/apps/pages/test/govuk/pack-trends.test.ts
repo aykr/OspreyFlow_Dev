@@ -34,6 +34,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
 import { WITHHELD_ITEMS_SENTENCE, formatDay } from "@ospreyflow/glass-shared";
 import type * as Real from "@ospreyflow/glass-shared";
 
@@ -963,8 +964,8 @@ describe("trends shown together (the govuk tree)", () => {
       const res = await trendsPage(await world(options));
       expect(structureProblems(res.text), JSON.stringify(options)).toEqual([]);
       const stops = focusable(res.text);
-      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Back to Home"]);
-      expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/"]);
+      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Back to Home", ...FOOTER_TEXTS]);
+      expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/", ...FOOTER_HREFS]);
     }
     const res = await trendsPage(await world());
     expect(headings(mainOf(res.text))).toEqual([

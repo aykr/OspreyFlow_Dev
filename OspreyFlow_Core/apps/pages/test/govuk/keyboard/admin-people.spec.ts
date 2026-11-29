@@ -3,6 +3,7 @@
 // whole page (every stop a native one, in the page's own order, the skip link first, the table with no stop of its own) and that each
 // link does what it says when activated by Enter. No `page.mouse`, no `.click()`. The service is started in the case for the `govuk`
 // tree, against a fixture Conduit that refuses what the real routes refuse (`../adminPeopleConduit.ts`) and knows the signed-in person.
+import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -15,7 +16,7 @@ import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
 
 /** The stops of the People page, in the page's own order: the skip link, the layout's sign-out, the link to Help, the way back. */
-const PEOPLE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: What each role and right lets a person do", "a: Back to Home"];
+const PEOPLE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: What each role and right lets a person do", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 let assets: Assets;
 test.beforeAll(async () => {

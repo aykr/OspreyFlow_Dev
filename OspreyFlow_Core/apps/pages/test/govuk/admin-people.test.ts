@@ -29,6 +29,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
 import { rightName } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
@@ -587,8 +588,8 @@ describe("the People list (the govuk tree)", () => {
     expect(scriptsOffProblems(res.text)).toEqual([]);
     expect(res.headers["content-security-policy"]).not.toMatch(/unsafe-inline|unsafe-eval/);
     const stops = focusable(res.text);
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "What each role and right lets a person do", "Back to Home"]);
-    expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/help", "/"]);
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
+    expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/help", "/", ...FOOTER_HREFS]);
     // The same for an empty list and for a failure: no control, in the main landmark, in either.
     for (const options of [{ people: [] }, { people_answer: { status: 503, body: {} } }] as WorldOptions[]) {
       const other = await people(await world(options));

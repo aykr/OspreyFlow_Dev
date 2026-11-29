@@ -369,9 +369,9 @@ functions:
   # The owner rules on this row line by line. The light/dark switch is a parity exception (a part of the row); the rest of the row stays a function.
   - id: govuk-frame
     name: "GOV.UK frame (header, footer, phase banner, skip link) and light/dark switch"
-    where: "apps/workspace/src/brand/, apps/workspace/src/theme/"
-    slice: "R1 (header)"
-    scenario: ""
+    where: "apps/workspace/src/brand/, apps/workspace/src/theme/; GOV.UK frame apps/pages/tree-govuk/layout.njk, apps/pages/server/frame.ts, apps/pages/server/statements.ts"
+    slice: "R1 (header); GF1"
+    scenario: "FR1, FR2, FR3, FR4, FR5, FR6, FR7, FR8, FR9, FR10, FR11, FR12, FR13, FR14"
     route: ""
     status: "owner to rule"
   # The owner rules on this row.

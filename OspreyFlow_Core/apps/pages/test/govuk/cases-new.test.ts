@@ -37,6 +37,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_TEXTS } from "../support/footerStops.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import { DOMAIN_PACKS, POLE_LABEL } from "@ospreyflow/glass-shared";
 
@@ -424,6 +425,7 @@ const FORM_STOPS = [
   SAID.create,
   "Back to your cases",
   "Back to Home",
+  ...FOOTER_TEXTS,
 ];
 
 function stopProblems(html: string): string[] {
