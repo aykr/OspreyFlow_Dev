@@ -6,6 +6,9 @@
  *   GET  /studio/sources?case=<case>&source=<id>             one source: governance, default marking, profile, lineage (IS5b2)
  *   POST /studio/sources                                     the refresh, by form: `case`, `source`, `action` (read, pause or
  *                                                            resume) and, to pause, `reason`
+ *   GET  /studio/sources?case=<case>&source=<id>&edit=…      its governance or its default marking as a form (IS5b3,
+ *                                                            `sourceGovernance.ts`), posted with `action` governance or
+ *                                                            default-marking
  *
  * In the Studio's frame, with Sources as the open place. Every read and write is made as the person (`conduit.ts`) and the Conduit
  * authorises each (rules 3 and 4): the right (to add ingest files, or to schedule pipelines for the pause), the dataset's gate, the
@@ -38,6 +41,9 @@ import {
 import type { LineageRow, ProfileView, SourceDetail } from "./views/sourcePageWords.js";
 import { SOURCES_WORDS, basisOf, fileOf, markingOf, readSources } from "./views/studioSourcesWords.js";
 import { refusalWords, whyNot } from "./views/studioWords.js";
+import { editPost, showEdit } from "./sourceGovernance.js";
+import type { EditWhat } from "./sourceGovernance.js";
+import { GOVERNANCE_WORDS } from "./views/sourceGovernanceWords.js";
 
 declare module "express-session" {
   interface SessionData {
@@ -78,6 +84,9 @@ interface SourceView {
   reason: string;
   whyRead: string | null;
   whySchedule: string | null;
+  /** The governance's and the default marking's edits (slice IS5b3). */
+  editGovernance: string;
+  editDefault: string;
 }
 
 const listHref = (caseId: string): string => `${PATH}?case=${encodeURIComponent(caseId)}`;
@@ -134,7 +143,7 @@ async function showList(req: Request, res: Response, frame: Frame): Promise<void
 function renderSource(req: Request, res: Response, frame: Frame, view: SourceView, status = 200): void {
   res
     .status(status)
-    .render("studio/source", context(req, frame, { title: SOURCE_PAGE_WORDS.title, pv: view, pw: SOURCE_PAGE_WORDS, sw: SOURCES_WORDS }));
+    .render("studio/source", context(req, frame, { title: SOURCE_PAGE_WORDS.title, pv: view, pw: SOURCE_PAGE_WORDS, sw: SOURCES_WORDS, gw: GOVERNANCE_WORDS }));
 }
 
 function bareSource(frame: Frame, kind: SourceView["kind"], problem: string | null): SourceView {
@@ -154,6 +163,8 @@ function bareSource(frame: Frame, kind: SourceView["kind"], problem: string | nu
     reason: "",
     whyRead: null,
     whySchedule: null,
+    editGovernance: "",
+    editDefault: "",
   };
 }
 
@@ -244,6 +255,8 @@ async function showSource(
       reason: over.reason ?? "",
       whyRead: whyNot(frame.rights, READ_NEEDS),
       whySchedule: whyNot(frame.rights, SCHEDULE_NEEDS),
+      editGovernance: `${sourceHref(frame.caseId, s.id)}&edit=governance`,
+      editDefault: `${sourceHref(frame.caseId, s.id)}&edit=default-marking`,
     },
     over.status ?? 200,
   );
@@ -264,7 +277,13 @@ async function sourcesGet(req: Request, res: Response): Promise<void> {
     await showList(req, res, frame);
     return;
   }
-  await showSource(req, res, frame, plainId(one(asked)));
+  const editing = one(req.query["edit"]);
+  const sourceId = plainId(one(asked));
+  if ((editing === "governance" || editing === "default-marking") && sourceId !== null && frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
+    await showEdit(req, res, frame, sourceId, editing as EditWhat);
+    return;
+  }
+  await showSource(req, res, frame, sourceId);
 }
 
 function fieldsOf(req: Request): Record<string, string> {
@@ -292,6 +311,11 @@ async function sourcesPost(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, { path: PATH, place: "sources", caseId: fields["case"] });
   if (frame === "sent") return;
   const sourceId = plainId(fields["source"]);
+  // A source's governance or default marking (slice IS5b3): posted whatever the page guesses, and said.
+  if ((fields["action"] === "governance" || fields["action"] === "default-marking") && sourceId !== null && frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
+    await editPost(req, res, frame, sourceId, fields["action"], fields);
+    return;
+  }
   const action = asAction(fields["action"]);
   if (sourceId === null || action === null) {
     await showSource(req, res, frame, sourceId, { problem: SOURCE_PAGE_WORDS.notUnderstood, status: 400 });

@@ -165,9 +165,12 @@ describe("A source's governance and default marking by form (Scenario SN)", () =
     expect(writes(noPublish)).toHaveLength(1);
     expect(forged.status).toBe(403);
     expect(textOf(placeOf(forged.text))).toBe("Changing this source is not available to you: it needs rights you do not hold, or the dataset is not one of yours.");
-    // The default marking needs Edit pipelines too (the Source author role), which React's control does not ask.
+    // The default marking needs Edit pipelines too (the Source author role), which React's control does not ask: without it the source
+    // is not read at all (its read needs the role), so neither form is drawn.
     const noEdit = await make({ rights: RIGHTS.filter((r) => r !== "edit_pipelines") });
-    expect(placeOf((await noEdit.get(edit("default-marking"))).text)).toMatch(/data-why-not>You need Edit pipelines\./);
+    const unread = await noEdit.get(edit("default-marking"));
+    expect(unread.status).toBe(403);
+    expect(textOf(placeOf(unread.text))).toBe("Reading the sources is not available to you: it needs rights you do not hold, or the dataset is not one of yours.");
     // Governance needs Add ingest files too, which React's button does not ask.
     const noAdd = await make({ rights: RIGHTS.filter((r) => r !== "add_ingest_files") });
     const g = await noAdd.get(edit("governance"));

@@ -150,7 +150,7 @@ export async function editsTheGovernance(page: Page, base: string, conduit: Fake
   await openStudio(page, base, `${PATH}&source=src-calls`);
   await tabTo(page, "a: Edit governance");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: /Edit governance/ })).toBeVisible();
+  await expect(page.locator("h2.govuk-heading-l")).toContainText("Edit governance");
   await tabTo(page, "textarea: Legal basis");
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("A new synthetic basis");
@@ -167,6 +167,7 @@ export async function declaresTheDefaultMarking(page: Page, base: string, condui
   await openStudio(page, base, `${PATH}&source=src-calls`);
   await tabTo(page, "a: Change the default marking");
   await page.keyboard.press("Enter");
+  await expect(page.locator("#default-marking-none")).toBeVisible();
   await tabTo(page, "input: No default marking");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
