@@ -136,6 +136,13 @@ def goldens_for(path: str, readers: Sequence[str]) -> list[Golden]:
 LAST_ASKED: dict[str, dict[str, list[str]]] = {}
 
 
+def _giving(value: Any) -> Any:
+    def given() -> Any:
+        return value
+
+    return given
+
+
 def _body(response: Any) -> Any:
     return response.json() if response.headers.get("content-type", "").startswith("application/json") else response.text
 
@@ -152,9 +159,11 @@ def run_route(route_id: str, chosen: Sequence[Golden], monkeypatch: pytest.Monke
         reader = READERS[golden.reader]
         asked: list[str] = []
         directory: Any = entra_directory(asked) if reader.world == "entra" else Directory(asked)
-        app.dependency_overrides[get_principal] = lambda who=reader.principal: who
-        app.dependency_overrides[get_identity_admin] = lambda d=directory: d
-        app.dependency_overrides[get_custom_roles] = lambda a=asked: CustomRoles(a)
+        # Each stand-in is handed over by a closure, never as a parameter's default: FastAPI reads a default as a query parameter
+        # and copies it, and a copy's calls would not be counted.
+        app.dependency_overrides[get_principal] = _giving(reader.principal)
+        app.dependency_overrides[get_identity_admin] = _giving(directory)
+        app.dependency_overrides[get_custom_roles] = _giving(CustomRoles(asked))
         app.dependency_overrides[get_audit] = Audit
         answers = []
         for ask in golden.asks:

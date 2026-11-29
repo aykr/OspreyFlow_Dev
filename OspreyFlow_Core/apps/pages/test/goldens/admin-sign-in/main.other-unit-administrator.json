@@ -1,0 +1,20 @@
+{
+  "answers": [
+    {
+      "body": {
+        "administrator_sets": [],
+        "kind": "keycloak"
+      },
+      "method": "GET",
+      "path": "/v1/admin/sign-in",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "SECRET",
+  "levels": {},
+  "reader": "other-unit-administrator",
+  "route": "admin-sign-in",
+  "world": "main",
+  "written_by": "python -m scripts.page_goldens --write admin-sign-in"
+}

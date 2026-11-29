@@ -1,0 +1,200 @@
+{
+  "answers": [
+    {
+      "body": {
+        "built_in": [
+          {
+            "gives": [],
+            "id": "analyst",
+            "label": "Analyst",
+            "rights": [
+              "add_ingest_files",
+              "ask_model",
+              "confirm_inferred",
+              "create_case",
+              "decide_held_rows",
+              "deploy_rules",
+              "draw_on_boards",
+              "edit_graph",
+              "export",
+              "export_override",
+              "extract_files",
+              "investigate",
+              "keep_watches",
+              "manage_strength_influencers",
+              "promote_to_dataset",
+              "propose_link_type",
+              "propose_types",
+              "read_alert_queue",
+              "read_data_feeds",
+              "read_held_rows",
+              "read_reports",
+              "read_rule_audit",
+              "record_assessment",
+              "remove_case",
+              "resolve_entities",
+              "run_analysis",
+              "share_case",
+              "trace_ownership",
+              "triage_alerts"
+            ]
+          },
+          {
+            "gives": [],
+            "id": "data_engineer",
+            "label": "Data Engineer",
+            "rights": [
+              "accept_types",
+              "add_ingest_files",
+              "create_case",
+              "decide_held_rows",
+              "deploy_rules",
+              "edit_pipelines",
+              "edit_target_model",
+              "investigate",
+              "load_screening_lists",
+              "merge_datasets",
+              "operate_schedules",
+              "propose_link_type",
+              "publish_pipelines",
+              "read_alert_queue",
+              "read_data_feeds",
+              "read_held_rows",
+              "read_reports",
+              "read_rule_audit",
+              "revert_loads",
+              "review_promotions",
+              "run_analysis",
+              "run_pipelines",
+              "schedule_pipelines",
+              "share_case",
+              "verify_pipelines"
+            ]
+          },
+          {
+            "gives": [],
+            "id": "osprey-admin",
+            "label": "Admin",
+            "rights": [
+              "administer_system",
+              "load_screening_lists",
+              "manage_dashboards",
+              "manage_geospatial",
+              "manage_models",
+              "manage_ontology",
+              "manage_people",
+              "manage_strength_influencers",
+              "operate_schedules",
+              "read_audit",
+              "read_export_ledger",
+              "read_rule_audit",
+              "remove_case",
+              "revert_loads",
+              "schedule_pipelines",
+              "share_case"
+            ]
+          },
+          {
+            "gives": [],
+            "id": "reports_viewer",
+            "label": "Reports Viewer",
+            "rights": [
+              "read_alert_queue",
+              "read_data_feeds",
+              "read_report_feed",
+              "read_reports"
+            ]
+          },
+          {
+            "gives": [],
+            "id": "rule_author",
+            "label": "Rule author",
+            "rights": [
+              "author_rules",
+              "read_alert_queue",
+              "triage_alerts"
+            ]
+          },
+          {
+            "gives": [
+              "analyst",
+              "data_engineer",
+              "rule_author"
+            ],
+            "id": "super_user",
+            "label": "Super user",
+            "rights": [
+              "accept_types",
+              "add_ingest_files",
+              "ask_model",
+              "author_rules",
+              "confirm_inferred",
+              "create_case",
+              "decide_held_rows",
+              "deploy_rules",
+              "draw_on_boards",
+              "edit_graph",
+              "edit_pipelines",
+              "edit_target_model",
+              "export",
+              "export_override",
+              "extract_files",
+              "investigate",
+              "keep_watches",
+              "load_screening_lists",
+              "manage_strength_influencers",
+              "merge_datasets",
+              "operate_schedules",
+              "promote_to_dataset",
+              "propose_link_type",
+              "propose_types",
+              "publish_pipelines",
+              "read_alert_queue",
+              "read_data_feeds",
+              "read_held_rows",
+              "read_reports",
+              "read_rule_audit",
+              "record_assessment",
+              "remove_case",
+              "resolve_entities",
+              "revert_loads",
+              "review_promotions",
+              "run_analysis",
+              "run_pipelines",
+              "schedule_pipelines",
+              "share_case",
+              "trace_ownership",
+              "triage_alerts",
+              "verify_pipelines"
+            ]
+          }
+        ],
+        "custom": [
+          {
+            "changed_at": "2026-11-02T09:30:00Z",
+            "changed_by": "admin-unit-1",
+            "holders": 1,
+            "id": "night-desk",
+            "name": "Night desk",
+            "rights": [
+              "investigate",
+              "read_reports"
+            ],
+            "team": null,
+            "version": 1
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/admin/roles",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "SECRET",
+  "levels": {},
+  "reader": "administrator",
+  "route": "admin-roles",
+  "world": "main",
+  "written_by": "python -m scripts.page_goldens --write admin-roles"
+}
