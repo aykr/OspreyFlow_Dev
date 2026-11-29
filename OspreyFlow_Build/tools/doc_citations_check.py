@@ -99,6 +99,8 @@ MOVED: dict[str, str] = {
 
 #: Renamed and rewritten when the Enron pack became a download (ADR-114 Amendment 23).
 MOVED["tests/test_internal_demos.py"] = "tests/test_enron_seed_admission.py"
+#: GG2g3 (I11) moved the communities' detection to the shared package; its records and the scenario cite the old path.
+MOVED["apps/workspace/src/canvas/communities.ts"] = "packages/glass-shared/src/canvas/communities.ts"
 
 #: The tools that moved from `scripts/` to `tools/` (ADR-054 amendment): a record that cites the old
 #: name is history and stays as written.

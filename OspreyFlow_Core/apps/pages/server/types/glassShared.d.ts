@@ -211,6 +211,8 @@ export declare namespace pipelineCanvas {
   }
   function canvasLayout(graph: LayoutGraph, template: { entities: { ref: string }[]; edges: { from: string; to: string }[] } | null): CanvasLayout;
 }
+
+/*
  * For the saved view page's Matrix (`server/views/matrixWords.ts` and `server/views/savedViewWords.ts`; slices GG2b and GG2d): the
  * Matrix's rows (`packages/glass-shared/src/matrix/matrixRows.ts`) and the default label (`packages/glass-shared/src/canvas/defaultLabel.ts`),
  * moved to the package from the workspace. Only the parts the page reads of a node and a link are written here (the generated `Node` and
