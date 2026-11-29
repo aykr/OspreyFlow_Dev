@@ -45,14 +45,16 @@ TESTS = {
     # GF2: the page service's build and the render (FR20 to FR22), and this file's own row case (FR24).
     "test_default_build_holds_no_gds_transport.py": BUILD / "tests" / "glass_trees" / "test_default_build_holds_no_gds_transport.py",
     "test_govuk_frame_scenario.py": Path(__file__).resolve(),
+    # HM2: the places in the header and the context banner (FR25 to FR34).
+    "frame-places.test.ts": PAGES / "test" / "govuk" / "frame-places.test.ts",
 }
 
 SECTION = "## Scenario FR"
 OPENING = "## Which test proves these, and at which tier"
 ROW = "govuk-frame"
 PATH = "/accessibility-statement"
-#: GF1's rows, then GF2's (FR15 to FR24). HM2 adds its own, and extends this.
-GF1_IDS = [f"FR{n}" for n in range(1, 25)]
+#: GF1's rows, then GF2's (FR15 to FR24), then HM2's (FR25 to FR34).
+GF1_IDS = [f"FR{n}" for n in range(1, 35)]
 #: How each test file names a case: vitest's `it("FR1: …")`, pytest's `test_fr7_…`.
 TITLE_TS = re.compile(r"""\bit\(\s*(?:"|')(FR\d+)\b""")
 TITLE_PY = re.compile(r"^def test_(fr\d+)_", re.M)
@@ -259,9 +261,9 @@ def test_the_citation_check_is_red_for_words_not_in_the_source() -> None:
 
 def test_the_row_check_is_red() -> None:
     functions, known = read(FUNCTIONS), read(KNOWN)
-    dropped = re.sub(r'scenario: "FR1, FR2, [^"]*FR24"', 'scenario: "FR1"', functions, count=1)
+    dropped = re.sub(r'scenario: "FR1, FR2, [^"]*FR34"', 'scenario: "FR1"', functions, count=1)
     assert dropped != functions
-    assert "the govuk-frame row does not name FR24" in row_problems(dropped, known)
+    assert "the govuk-frame row does not name FR34" in row_problems(dropped, known)
     still = known.replace('    "top-bar-home",\n', '    "top-bar-home",\n    "govuk-frame",\n', 1)
     assert "govuk-frame is still listed in KNOWN_WITHOUT_SCENARIO" in row_problems(functions, still)
     rerouted = re.sub(r'(- id: govuk-frame\n(?:    .*\n)*?    route: )"/accessibility-statement"', r'\1""', functions, count=1)
