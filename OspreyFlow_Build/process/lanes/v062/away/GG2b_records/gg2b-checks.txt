@@ -1,0 +1,19 @@
+PASS (320 resolved packages, 301 source files, 112 modules reached, 0 bundle files)
+packages/glass-shared (no drawing library)
+PASS
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_help_scenario.py::test_the_check_fails_for_each_planted_fault[the help row on the wrong slice]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_help_scenario.py::test_the_check_fails_for_each_planted_fault[the old combined top bar row back]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_help_scenario.py::test_the_check_fails_for_each_planted_fault[reports not split]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_help_scenario.py::test_the_check_fails_for_each_planted_fault[the dashboards row given a slice]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_admin_people_scenario.py::test_the_real_inputs_have_no_problem
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_admin_people_scenario.py::test_the_admin_row_carries_the_scenario_and_no_route
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_admin_people_scenario.py::test_the_check_fails_for_each_planted_fault[the admin row without its scenario]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_admin_people_scenario.py::test_the_check_fails_for_each_planted_fault[the admin row routed while incomplete]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_admin_people_scenario.py::test_the_check_fails_for_each_planted_fault[the admin row's where moved]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_admin_people_scenario.py::test_the_check_fails_for_each_planted_fault[the needs-you row given a scenario]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_admin_people_scenario.py::test_the_check_fails_for_each_planted_fault[the help row unrouted]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_functions_yaml.py::test_a_whole_function_row_removed_leaves_its_exception_naming_nothing
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_tree_parity.py::test_the_real_tree_is_partial
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_tree_parity.py::test_the_defaults_point_at_the_real_files
+18 failed, 922 passed, 2 warnings in 149.56s (0:02:29)
+All checks passed!

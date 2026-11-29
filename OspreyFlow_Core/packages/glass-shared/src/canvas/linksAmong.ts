@@ -2,6 +2,7 @@
 // links it walked along, so the links between the nodes on screen are asked for separately.
 // `POST .../links-among` adds all of them or, past the working set's cap, none (rule 2).
 import type { WorkingSetDelta } from "../workingset/models";
+import { capSentence } from "./capSentence";
 
 const COUNT = new Intl.NumberFormat("en-GB");
 
@@ -66,9 +67,10 @@ export async function showLinksAmong(
     body.cap !== undefined &&
     body.would_be !== undefined
   ) {
+    // The cap's one sentence (`capSentence.ts`): the route's "edges" is said "links".
     throw new Error(
-      `Too many for the canvas: ${COUNT.format(body.would_be)} ${body.cap_kind ?? "edges"} ` +
-        `against a limit of ${COUNT.format(body.cap)}. Select fewer nodes and try again.`,
+      `${capSentence({ cap_kind: body.cap_kind ?? "edges", cap: body.cap, would_be: body.would_be })} ` +
+        "Select fewer nodes and try again.",
     );
   }
   if (response.status === 403)

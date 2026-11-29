@@ -1,0 +1,12 @@
+       | ^
+     42|   CENSUS,
+     43|   MODULE_WORDS,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  02:00:39
+   Duration  536ms (worker 96%, environment 4%)
+

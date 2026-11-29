@@ -1,0 +1,17 @@
+  1 passed (3.5s)
+PAGES
+       × GV11: Sigma only in the graph module's page bundle, none in a page module or the shared package, no React; only the view page loads it 12ms
+     × builds only the drawing module's page entries into the pages' own build, with Sigma in those bundles alone 189ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  2 failed | 59 passed (61)
+      Tests  2 failed | 1277 passed (1279)
+SHARED
+      Tests  492 passed (492)
+GATES
+0
+0
+PASS (320 resolved packages, 318 source files, 114 modules reached, 0 bundle files)
+PASS
+970 passed, 2 warnings in 150.89s (0:02:30)
+All checks passed!
+5 failed, 13 passed in 5.99s

@@ -1,0 +1,20 @@
+PAGES
+     × BD26: a write with no answer, or a failing one, says nothing was changed (502) and shows no banner; a 401 says to sign in again 420ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed | 61 passed (62)
+      Tests  1 failed | 1290 passed (1291)
+SHARED
+      Tests  492 passed (492)
+WORKSPACE
+      Tests  3991 passed (3991)
+GATES
+0
+0
+PASS (320 resolved packages, 324 source files, 114 modules reached, 0 bundle files)
+PASS
+  53 passed (49.8s)
+  2 passed (3.5s)
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_no_sigma_page_merges_in_the_window.py::test_the_real_trees_hold_the_window
+1 failed, 1024 passed, 2 warnings in 162.09s (0:02:42)
+All checks passed!
+      Tests  43 passed (43)
