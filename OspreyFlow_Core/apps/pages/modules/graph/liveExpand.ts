@@ -171,10 +171,10 @@ export function expansionCalls(caseId: string, csrf: string, fetcher: Fetcher = 
         return { kind: "failed", status: 0 };
       }
     },
-    /** One `/links-among` over every item in the view (Editor). */
-    async linksAmong(): Promise<Written> {
+    /** One `/links-among` over these items, or every item in the view when `null` (Editor). */
+    async linksAmong(nodeIds: string[] | null = null): Promise<Written> {
       try {
-        return await written(await post("links-among", { node_ids: null }), (body) => (isCount(body["added"]) ? { kind: "done", nodeIds: [], edgeIds: [], linksAmong: undefined, added: body["added"] } : undefined));
+        return await written(await post("links-among", { node_ids: nodeIds }), (body) => (isCount(body["added"]) ? { kind: "done", nodeIds: [], edgeIds: [], linksAmong: undefined, added: body["added"] } : undefined));
       } catch {
         return { kind: "failed", status: 0 };
       }

@@ -89,7 +89,8 @@ test.describe("the live graph's canvas by keyboard", () => {
   test("LK2: Tab leaves the canvas for the next stop on the page", run(async (page, base) => {
     await onCanvas(page, base);
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Sort links by connection strength" })).toBeFocused();
+    // The next stop: the selection bar's first action (GG2g1), since focusing the canvas selects its first item.
+    await expect(page.locator("#live-graph-selection").getByRole("button").first()).toBeFocused();
     registerCovered("CANVAS_ACTIONS", "tab-leaves-the-canvas");
   }));
 
@@ -394,6 +395,108 @@ test.describe("expanding the live graph by keyboard", () => {
     await page.keyboard.press("Escape");
     await expect(prompt(page)).toBeHidden();
     await expect(canvasOf(page)).toBeFocused();
+  }));
+});
+
+// The selection's keyboard cases (slice GG2g1; scenario GW73): each id this part offers, proved end to end by keys alone, as an Editor.
+test.describe("the live graph's selection by keyboard", () => {
+  const selected = (page: Page): Locator => page.locator("#live-graph-selection-count");
+  test("LS1: Space adds the focused item to the selection and takes it out", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Space");
+    await expect(selected(page)).toHaveText("2 selected");
+    await page.keyboard.press("Space");
+    await expect(selected(page)).toHaveText("1 selected");
+    registerCovered("CANVAS_ACTIONS", "space-toggle-ring-membership");
+  }));
+
+  for (const [id, key] of [["menu-opens-on-the-context-menu-key", "ContextMenu"], ["menu-opens-on-shift-f10", "Shift+F10"]] as const) {
+    test(`LS2: ${key} opens the focused item's menu on its first entry`, asEditor({ around: {} }, async (page) => {
+      await tabTo(page, canvasOf(page));
+      await page.keyboard.press(key);
+      await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(canvasOf(page)).toBeFocused();
+      registerCovered("CANVAS_ACTIONS", id);
+    }));
+  }
+
+  test("LS3: in the menu the arrows, Home and End move through it", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("\\");
+    const items = page.getByRole("menu").getByRole("menuitem");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(items.last()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(items.last()).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(items.first()).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "menu-arrows-home-and-end-move-through-it");
+  }));
+
+  test("LS4: with two selected the menu offers the selection's actions in the bar's words, and Enter on one does it", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Space");
+    const barSays = await page.locator("#live-graph-selection").getByRole("button").allInnerTexts();
+    await page.keyboard.press("\\");
+    await expect(page.locator("#live-graph-menu-heading")).toHaveText("2 selected");
+    expect(await page.getByRole("menu").getByRole("menuitem").allInnerTexts()).toEqual(barSays);
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#live-graph-selection")).toBeHidden();
+    registerCovered("CANVAS_ACTIONS", "menu-offers-the-selections-actions-in-the-bars-words");
+  }));
+
+  test("LS5: the types with no links are one line, opened in place by Enter", asEditor({ around: { a: { OWNS: 1 } } }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("\\");
+    const folded = page.getByRole("menuitem", { name: /types with no links$/ });
+    await expect(folded).toBeVisible();
+    await page.keyboard.press("End");
+    await expect(folded).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(folded).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: /\(0\)$/ }).first()).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "menu-folds-types-with-no-links-and-opens-them-in-place");
+  }));
+
+  test("LS6: Delete hides the link L reached, and Show hidden links brings it back", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("l");
+    await page.keyboard.press("Delete");
+    await expect(canvasOf(page)).toHaveAttribute("data-hidden-links", "1");
+    registerCovered("CANVAS_ACTIONS", "delete-hides-selected-link");
+    await tabTo(page, page.getByRole("button", { name: "Show hidden links" }));
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-hidden-links", "0");
+    registerCovered("CANVAS_ACTIONS", "show-hidden-links-by-keyboard");
+  }));
+
+  test("LS7: Save as a view from the selection bar, by Tab and Enter", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Save as a view" }));
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Name of the view")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Selection of 1 node");
+    registerCovered("CANVAS_ACTIONS", "save-selected-as-a-view-from-the-selection-bar");
+  }));
+
+  test("LS8: Save as a view from a selected item's menu", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("\\");
+    const save = page.getByRole("menuitem", { name: "Save as a view" });
+    for (let i = 0; i < 8 && !(await save.evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Name of the view")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Selection of 1 node");
+    registerCovered("CANVAS_ACTIONS", "save-selected-as-a-view-from-a-selected-nodes-menu");
   }));
 });
 

@@ -85,6 +85,8 @@ export interface LiveServer {
   writes: Recorded[];
   /** Sends a frame on every open stream with the next `seq` (the test's own, or a write's). */
   push(frame: Record<string, unknown>): void;
+  /** Each call the cases fixture answered (the views route among them), with its body as text (GG2g1). */
+  caseCalls: import("./casesConduit.js").Call[];
   /** The expansion fixture's world, which a case may change while the page is open. */
   world: ExpandWorld;
   /** The batch routes' fixture (`batchConduit.ts`, slice GG2f2): its calls, and its jobs, which a case moves on as the worker would. */
@@ -144,6 +146,7 @@ export async function withLive(
     push,
     world,
     batchCalls: batch.calls,
+    caseCalls: http.calls,
     batchWorld,
   };
   const front = createServer((req, res) => {

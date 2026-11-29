@@ -37,6 +37,13 @@ export const LIVE_WORDS = {
   sortRarity: "Sort links by rarity",
   // GG2f1a: the expansion's one control drawn by the server (the menu and the prompts are the module's, `modules/graph/liveExpand.ts`).
   showLinksAmong: "Show links among the view",
+  // GG2g1: the selection bar, hidden links, and saving the selection as a view (the module's words are `modules/graph/liveSelection.ts`).
+  selection: "Selection",
+  showHidden: "Show hidden links",
+  saveTitle: "Save as a view",
+  saveName: "Name of the view",
+  save: "Save the view",
+  cancel: "Cancel",
   unreadable: "This case could not be read just now. Nothing is shown. Try again in a few minutes.",
   toCase: "Back to this case",
   back: "Back to Home",

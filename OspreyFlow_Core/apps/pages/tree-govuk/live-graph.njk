@@ -25,6 +25,19 @@
 <div class="live-graph__canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help"></div>
 <p class="live-graph__announce" id="live-graph-announce" role="status" aria-live="polite"></p>
 <p class="live-graph__notice" id="live-graph-notice" role="status" aria-live="polite"></p>
+<div class="live-graph__selection" id="live-graph-selection" role="region" aria-label="{{ words.selection }}" hidden>
+<p id="live-graph-selection-count" role="status" aria-live="polite"></p>
+<p id="live-graph-selection-actions"></p>
+</div>
+<p><button type="button" class="btn" data-action="show-hidden-links" hidden>{{ words.showHidden }}</button></p>
+<div class="live-graph__save" id="live-graph-save" hidden>
+<h2 id="live-graph-save-heading">{{ words.saveTitle }}</h2>
+<label class="label" for="live-graph-save-name">{{ words.saveName }}</label>
+<input class="input" id="live-graph-save-name" type="text">
+<button type="button" class="btn" data-action="save-view">{{ words.save }}</button>
+<button type="button" class="btn" data-action="save-cancel">{{ words.cancel }}</button>
+</div>
+<p id="live-graph-save-status" role="status" aria-live="polite"></p>
 <div class="live-graph__menu" id="live-graph-menu" hidden>
 <p id="live-graph-menu-heading"></p>
 <ul id="live-graph-menu-items" role="menu" aria-labelledby="live-graph-menu-heading"></ul>

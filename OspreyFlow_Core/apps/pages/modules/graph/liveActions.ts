@@ -48,8 +48,22 @@ export const EXPANSION_LIVE_ACTIONS = [
   "overlay-dismiss-action-error",
 ] as const;
 
+/** GG2g1's selection ids, each with its case in `keyboard/live-graph.spec.ts` (LS1 to LS8). */
+export const SELECTION_LIVE_ACTIONS = [
+  "space-toggle-ring-membership",
+  "menu-opens-on-the-context-menu-key",
+  "menu-opens-on-shift-f10",
+  "menu-arrows-home-and-end-move-through-it",
+  "menu-offers-the-selections-actions-in-the-bars-words",
+  "menu-folds-types-with-no-links-and-opens-them-in-place",
+  "delete-hides-selected-link",
+  "show-hidden-links-by-keyboard",
+  "save-selected-as-a-view-from-the-selection-bar",
+  "save-selected-as-a-view-from-a-selected-nodes-menu",
+] as const;
+
 /** Every `CANVAS_ACTIONS` id the live page offers. */
-export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS] as const;
+export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS] as const;
 
 /** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
 export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"] as const;
@@ -59,7 +73,6 @@ export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "show-previous-positions-by-keyboard": "later",
   "grid-toggles-by-keyboard": "later",
   "move-the-selection-with-shift-and-arrows": "GG2g1",
-  "space-toggle-ring-membership": "GG2g1",
   "menu-item-manual-link": "GG2g2",
   "menu-item-manual-split": "GG2g2",
   "menu-item-explain-cluster": "GG2g2",
@@ -73,21 +86,12 @@ export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "overlay-dismiss-pathfinder-error": "GG2f1",
   "delete-removes-selected-nodes": "GG2g3",
   "clear-view-by-keyboard": "GG2g3",
-  "save-selected-as-a-view-from-the-selection-bar": "GG2g4",
-  "save-selected-as-a-view-from-a-selected-nodes-menu": "GG2g4",
-  "menu-opens-on-the-context-menu-key": "GG2f1",
-  "menu-opens-on-shift-f10": "GG2f1",
-  "menu-arrows-home-and-end-move-through-it": "GG2f1",
-  "menu-offers-the-selections-actions-in-the-bars-words": "GG2g1",
-  "menu-folds-types-with-no-links-and-opens-them-in-place": "GG2f1",
   "undo-select-what-is-lit-from-the-selections-menu": "GG2g4",
   "select-what-is-lit-then-save-as-a-view-by-keyboard": "GG2g4",
   "undo-select-what-is-lit-by-keyboard": "GG2g4",
   "layout-menu-chooses-layout": "later",
   "layout-menu-chooses-force-directed-tree": "later",
   "layout-menu-chooses-clustered-bubbles-and-what-they-group-by": "later",
-  "delete-hides-selected-link": "GG2g3",
-  "show-hidden-links-by-keyboard": "GG2g3",
   "icons-menu-by-keyboard": "GG3d1",
   "icon-picture-from-file": "GG3d1",
   "legend-says-which-value-icon-means-what-by-keyboard": "GG3d1",

@@ -19,6 +19,8 @@ import { mountGraph } from "./index.js";
 import type { GraphHandle } from "./index.js";
 import { LIVE_ACTION_WORDS, legendOf, linkSaid, linkStep, nodeSaid } from "./liveActions.js";
 import { attachExpansion } from "./liveExpandUi.js";
+import { SELECTION_WORDS, SELECT_WORDS, saveRequestOf, saveView, selectionActionsOf } from "./liveSelection.js";
+import type { SelectionAction } from "./liveSelection.js";
 import type { Legend } from "./liveActions.js";
 import { startLive } from "./liveLogic.js";
 import type { LiveWords, SocketLike } from "./liveLogic.js";
@@ -114,13 +116,100 @@ function start(): void {
     graph: () => graph(),
     focused: () => focused,
     nameOf: (id) => labelOfId(id) ?? "",
+    selected: () => ring,
+    selectionActions: () => selectionActionsOf(ring.length, expansion.canChange()).map((action) => ({ says: SELECTION_WORDS[action], act: () => doAction(action) })),
   });
+  // GG2g1: links hidden for this reader alone (Delete on a link L reached), shown again by Show hidden links; nothing is sent.
+  const hiddenLinks = new Set<string>();
+  const showHidden = region.querySelector<HTMLButtonElement>('button[data-action="show-hidden-links"]');
   const typeOfEdge = (id: string): string | undefined => (graph()?.hasEdge(id) ? graph()?.getEdgeAttribute(id, "data").type : undefined);
   const applyLegend = (): void => {
     if (!handle) return;
     const hidden = legend.hidden();
-    handle.graph.forEachEdge((id) => handle?.graph.setEdgeAttribute(id, "hidden", hidden.includes(typeOfEdge(id) ?? "")));
+    handle.graph.forEachEdge((id) => handle?.graph.setEdgeAttribute(id, "hidden", hidden.includes(typeOfEdge(id) ?? "") || hiddenLinks.has(id)));
     canvas.setAttribute("data-hidden-links", String(handle.graph.filterEdges((id) => handle?.graph.getEdgeAttribute(id, "hidden") === true).length));
+    for (const id of [...hiddenLinks]) if (!handle.graph.hasEdge(id)) hiddenLinks.delete(id);
+    if (showHidden) showHidden.hidden = hiddenLinks.size === 0;
+  };
+  showHidden?.addEventListener("click", () => {
+    hiddenLinks.clear();
+    applyLegend();
+    handle?.renderer.refresh();
+    canvas.focus();
+  });
+
+  // ------------------------------------------------------------------------------------------ the selection bar and saving a view (GG2g1)
+  const barBox = byId("live-graph-selection");
+  const barCount = byId("live-graph-selection-count");
+  const barActions = byId("live-graph-selection-actions");
+  const saveBox = byId("live-graph-save");
+  const saveName = byId<HTMLInputElement>("live-graph-save-name");
+  const saveStatus = byId("live-graph-save-status");
+  const drawBar = (): void => {
+    if (!barBox || !barCount || !barActions) return;
+    barBox.hidden = ring.length === 0;
+    barCount.textContent = ring.length === 0 ? "" : SELECT_WORDS.selected(ring.length);
+    barActions.replaceChildren(
+      ...selectionActionsOf(ring.length, expansion.canChange()).map((action) => {
+        const button = el("button", SELECTION_WORDS[action]);
+        button.type = "button";
+        button.className = "btn";
+        button.addEventListener("click", () => doAction(action));
+        return button;
+      }),
+    );
+  };
+  let saving: string[] = [];
+  const openSave = (): void => {
+    if (!saveBox || !saveName) return;
+    saving = [...ring];
+    saveName.value = SELECT_WORDS.defaultName(saving.length);
+    if (saveStatus) saveStatus.replaceChildren();
+    saveBox.hidden = false;
+    saveName.focus();
+    saveName.select();
+  };
+  const closeSave = (): void => {
+    if (saveBox) saveBox.hidden = true;
+    canvas.focus();
+  };
+  const sendSave = (): void => {
+    const drawn = handle?.graph;
+    const asked = saveRequestOf(saveName?.value ?? "", saving, (id) => (drawn?.hasNode(id) ? { x: Number(drawn.getNodeAttribute(id, "x")), y: Number(drawn.getNodeAttribute(id, "y")) } : undefined));
+    if ("refused" in asked) {
+      if (saveStatus) saveStatus.textContent = asked.refused;
+      return;
+    }
+    void saveView(data.case, csrf, asked.body).then((answer) => {
+      if (!saveStatus) return;
+      if ("refused" in answer) {
+        saveStatus.textContent = answer.refused;
+        return;
+      }
+      const link = el("a", SELECT_WORDS.open);
+      link.href = answer.href;
+      saveStatus.replaceChildren(el("span", answer.saved), document.createTextNode(" "), link);
+      if (saveBox) saveBox.hidden = true;
+      link.focus();
+    });
+  };
+  saveBox?.querySelector('button[data-action="save-view"]')?.addEventListener("click", sendSave);
+  saveBox?.querySelector('button[data-action="save-cancel"]')?.addEventListener("click", closeSave);
+  saveName?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") sendSave();
+    else if (event.key === "Escape") closeSave();
+    else return;
+    event.preventDefault();
+  });
+  const doAction = (action: SelectionAction): void => {
+    if (action === "expand" && ring[0] !== undefined) expansion.expand(ring[0]);
+    else if (action === "linksAmong") expansion.linksAmong([...ring]);
+    else if (action === "saveView") openSave();
+    else if (action === "clear") {
+      ring = [];
+      show();
+      canvas.focus();
+    }
   };
 
   // ------------------------------------------------------------------------------------------ the selection, the panel, the region
@@ -138,10 +227,13 @@ function start(): void {
     if (panelType) panelType.textContent = node ? node.type : "";
     if (announce) announce.textContent = node ? nodeSaid(node, g?.edges(focused as string).length ?? 0, LIVE_ACTION_WORDS) : "";
     canvas.setAttribute("data-selected", String(ring.length));
+    drawBar();
     // The canvas's selection carried to the Matrix (`canvas-selection-carried-to-the-matrix`).
     selection.fromCanvas(ring);
     markSelected();
   };
+  // The bar's Expand and Show links wait for the reader's level (GG2g1).
+  expansion.onLevel(() => show());
 
   // ------------------------------------------------------------------------------------------ the live Matrix
   const entitiesBox = byId("live-matrix-entities");
@@ -358,7 +450,18 @@ function start(): void {
       const across = event.key === "ArrowRight" || event.key === "ArrowLeft";
       const back = event.key === "ArrowLeft" || event.key === "ArrowUp";
       const neighbours = (id: string): string[] => [...new Set(g.edges(id).map((e) => (g.source(e) === id ? g.target(e) : g.source(e))).filter((other) => other !== id))];
-      if (expansion.key(event)) {
+      if (event.key === " " && !ctrl && focused !== null) {
+        // Space adds the focused item to the selection, or takes it out (GG2g1, `space-toggle-ring-membership`).
+        const at = focused;
+        ring = ring.includes(at) ? ring.filter((id) => id !== at) : [...ring, at];
+        show();
+      } else if (event.key === "Delete" && link !== null) {
+        // A link L reached is hidden for this reader alone (GG2g1, `delete-hides-selected-link`): nothing is sent.
+        hiddenLinks.add(link);
+        link = null;
+        applyLegend();
+        handle?.renderer.refresh();
+      } else if (expansion.key(event)) {
         // Enter or the backslash: the expansion's (GG2f1a).
       } else if ((event.key === "+" || event.key === "=") && !ctrl) zoomIn();
       else if (event.key === "-" && !ctrl) zoomOut();

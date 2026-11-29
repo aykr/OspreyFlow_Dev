@@ -8,6 +8,7 @@ import type { LimitExceeded, PreviewCount, WorkingSetGraph } from "@ospreyflow/g
 
 import { EXPAND_WORDS, canChange, capSaid, expansionCalls, labelOf, menuOf, offeredOn } from "./liveExpand.js";
 import type { Level, LinkType, Written } from "./liveExpand.js";
+import { SELECT_WORDS } from "./liveSelection.js";
 
 export interface ExpansionContext {
   caseId: string;
@@ -18,6 +19,9 @@ export interface ExpansionContext {
   focused(): string | null;
   /** What an item is called on the page (its label, never its id). */
   nameOf(id: string): string;
+  /** The selection (GG2g1), and its actions in the bar's words and order, each with what it does. */
+  selected(): string[];
+  selectionActions(): { says: string; act: () => void }[];
 }
 
 export interface ExpansionHandle {
@@ -25,6 +29,14 @@ export interface ExpansionHandle {
   key(event: KeyboardEvent): boolean;
   /** The store changed: a refusal or a menu over an item that is gone is put away. */
   changed(): void;
+  /** Expands one item by every type, previewed and gated (the selection bar's Expand, GG2g1). */
+  expand(nodeId: string): void;
+  /** The links among these items (the selection bar's Show links, GG2g1). */
+  linksAmong(nodeIds: string[]): void;
+  /** Whether the reader may change the case's graph (Editor and above). */
+  canChange(): boolean;
+  /** Called once the level is read. */
+  onLevel(then: () => void): void;
 }
 
 const byId = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
@@ -237,16 +249,22 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
     const previews = await Promise.all(offered.map((t) => calls.preview(nodeId, t.name, g?.order ?? 0)));
     if (!ctx.graph()?.hasNode(nodeId)) return;
     const { shown, folded } = menuOf(offered, Object.fromEntries(offered.map((t, i) => [t.name, previews[i]?.linkCount ?? "unavailable"])));
+    // The menu is the selection's (§3.1d): with two or more selected, its actions alone, headed with how many; with one, its actions first.
+    const many = ctx.selected().length > 1;
+    const actions = ctx.selectionActions().map((a) => menuItem(a.says, () => {
+      back();
+      a.act();
+    }, true));
     const editor = canChange(level);
     const entry = (e: { type: string; says: string }): HTMLLIElement => menuItem(e.says, () => {
       back();
       void expandFrom(nodeId, e.type);
     }, editor);
     if (promptBox) promptBox.hidden = true;
-    menuHeading.textContent = EXPAND_WORDS.menuHeading(node.type, ctx.nameOf(nodeId));
-    menuList.replaceChildren(...shown.map(entry));
-    if (types === undefined) menuList.append(menuItem(EXPAND_WORDS.noTypes, () => undefined, false));
-    if (folded.length > 0) {
+    menuHeading.textContent = many ? SELECT_WORDS.selected(ctx.selected().length) : EXPAND_WORDS.menuHeading(node.type, ctx.nameOf(nodeId));
+    menuList.replaceChildren(...actions, ...(many ? [] : shown.map(entry)));
+    if (types === undefined && !many) menuList.append(menuItem(EXPAND_WORDS.noTypes, () => undefined, false));
+    if (folded.length > 0 && !many) {
       // Folded into one line that opens in place (§3.1d), the focus on the first type it held.
       const line = menuItem(EXPAND_WORDS.folded(folded.length), () => {
         const opened = folded.map(entry);
@@ -261,11 +279,13 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
   };
 
   // ------------------------------------------------------------------------------------------ the links among the view
-  linksButton?.addEventListener("click", () => {
+  const linksAmongOf = (nodeIds: string[] | null): void => {
     const g = ctx.graph();
     const before = { nodes: new Set(g?.nodes() ?? []), edges: new Set(g?.edges() ?? []) };
-    void calls.linksAmong().then((written) => answered(null, null, written, before));
-  });
+    void calls.linksAmong(nodeIds).then((written) => answered(null, null, written, before));
+  };
+  linksButton?.addEventListener("click", () => linksAmongOf(null));
+  const levelRead: (() => void)[] = [];
 
   // The reader's level (from the case list) and the link types, read once; the writes are offered to an Editor and above alone.
   void Promise.all([calls.level(), calls.linkTypes()]).then(([read, linkTypes]) => {
@@ -273,17 +293,23 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
     types = linkTypes;
     if (linksButton) linksButton.hidden = !canChange(level);
     ctx.canvas.setAttribute("data-level", level ?? "unknown");
+    for (const then of levelRead) then();
   });
 
   return {
     key(event) {
       const nodeId = ctx.focused();
       if (nodeId === null || event.ctrlKey || event.metaKey || event.altKey) return false;
-      if (event.key === "Enter") void expandFrom(nodeId, null);
-      else if (event.key === "\\") void openMenu(nodeId);
+      if (event.key === "Enter" && !event.shiftKey) void expandFrom(nodeId, null);
+      // The menu: the backslash (GG2f1a), the ContextMenu key and Shift+F10 (GG2g1), alike.
+      else if ((event.key === "\\" && !event.shiftKey) || event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) void openMenu(nodeId);
       else return false;
       return true;
     },
+    expand: (nodeId) => void expandFrom(nodeId, null),
+    linksAmong: (nodeIds) => linksAmongOf(nodeIds),
+    canChange: () => canChange(level),
+    onLevel: (then) => void levelRead.push(then),
     changed() {
       if (typeof openOver === "string" && !ctx.graph()?.hasNode(openOver)) back();
     },
