@@ -428,8 +428,8 @@ functions:
   - id: site-plans
     name: "Site plans (uploaded, calibrated by four control points, given a grid, viewed over the map)"
     where: "apps/workspace/src/site/ (the calibration wizard); GOV.UK page apps/pages/server/sitePlans.ts"
-    slice: "GG5e1"
-    scenario: "MP49, MP50, MP51, MP52, MP53, MP54, MP55, MP56, MP57, MP58, MP59, MP60, MP61, MP62, MP63, MP64, MP65"
+    slice: "GG5e1, GG5e2"
+    scenario: "MP49, MP50, MP51, MP52, MP53, MP54, MP55, MP56, MP57, MP58, MP59, MP60, MP61, MP62, MP63, MP64, MP65, MP66, MP67, MP68, MP69, MP70, MP71, MP72, MP73, MP74, MP75, MP76"
     route: ""
     status: "planned"
   - id: sign-in-session

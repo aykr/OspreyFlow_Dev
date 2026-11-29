@@ -32,7 +32,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
-import { CORNERS, SITE_WORDS } from "../../server/views/sitePlansWords.js";
+import { planBearing } from "@ospreyflow/glass-shared";
+
+import { CORNERS, SITE_WORDS, bearingSentence } from "../../server/views/sitePlansWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
@@ -336,4 +338,58 @@ describe("site plans (scenario MP, GG5e1)", () => {
     expect(listed.text).not.toContain("site-elsewhere");
     expect(listed.text).not.toContain("site-other-case");
   });
+
+  // ---------------------------------------------------------------------------------------------- GG5e2: rotation and pitch
+
+  it("MP71: planBearing answers 0, 90 and 135 for plans turned so, and east is never west", () => {
+    for (const bearing of [0, 90, 135, 200, 315]) expect(planBearing(planAt(bearing)), String(bearing)).toEqual({ bearing });
+    // East and west apart: a plan whose top points 90 east is not one that points 270.
+    expect(planBearing(planAt(90))).not.toEqual(planBearing(planAt(270)));
+  });
+
+  it("MP72: a plan whose points were placed in mirror order is answered mirrored; the page says so and offers no Turn to the plan", async () => {
+    const [tl, tr, br, bl] = planAt(135);
+    const mirrored = [tr, tl, bl, br] as typeof POINTS;
+    expect(planBearing(mirrored)).toBe("mirrored");
+    const w = await world({ sites: [site({ control_points: mirrored })] });
+    const res = await getAs(w, SITE_PATH);
+    expect(mainText(res.text)).toContain(SITE_WORDS.mirrored);
+    expect(res.text).not.toContain('data-turn="plan"');
+    const fine = await world({ sites: [site({ control_points: planAt(135) })] });
+    expect((await getAs(fine, SITE_PATH)).text).toContain('data-turn="plan"');
+  });
+
+  it("MP73: with scripts off, the sentence of the plan's bearing, east or west of north", async () => {
+    expect(bearingSentence(0)).toBe("The top of this plan points north.");
+    expect(bearingSentence(135)).toBe("The top of this plan points 135° east of north.");
+    expect(bearingSentence(200)).toBe("The top of this plan points 160° west of north.");
+    const w = await world({ sites: [site({ control_points: planAt(135) })] });
+    expect(mainText((await getAs(w, SITE_PATH)).text)).toContain("The top of this plan points 135° east of north.");
+  });
+
+  it("MP74: a bearing or a pitch in the address that the map cannot show is said in words and ignored", async () => {
+    const w = await world({ sites: [site({ control_points: planAt(135) })] });
+    for (const extra of ["&bearing=400", "&bearing=-5", "&bearing=x", "&pitch=75", "&pitch=-1"]) {
+      const res = await getAs(w, SITE_PATH + extra);
+      expect(res.status, extra).toBe(200);
+      expect(mainText(res.text), extra).toContain(SITE_WORDS.badTurn);
+      const data = JSON.parse(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(res.text)?.[1] ?? "{}") as { turn?: unknown };
+      expect(data.turn, extra).toEqual({ bearing: 0, pitch: 0 });
+    }
+    const kept = await getAs(w, SITE_PATH + "&bearing=345&pitch=30");
+    const data = JSON.parse(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(kept.text)?.[1] ?? "{}") as { turn?: unknown };
+    expect(data.turn).toEqual({ bearing: 345, pitch: 30 });
+    expect(mainText(kept.text)).not.toContain(SITE_WORDS.badTurn);
+  });
 });
+
+/** A synthetic plan 400 m by 300 m whose top points `bearing` degrees east of north: TL, TR, BR, BL. */
+function planAt(bearing: number): typeof POINTS {
+  const c = { lat: 51.515, lon: -0.11 };
+  const toRad = Math.PI / 180;
+  const metre = { lat: 1 / 111_320, lon: 1 / (111_320 * Math.cos(c.lat * toRad)) };
+  const up = { e: Math.sin(bearing * toRad), n: Math.cos(bearing * toRad) };
+  const across = { e: Math.sin((bearing + 90) * toRad), n: Math.cos((bearing + 90) * toRad) };
+  const at = (a: number, u: number, px: number, py: number) => ({ px, py, lon: c.lon + (across.e * a + up.e * u) * metre.lon, lat: c.lat + (across.n * a + up.n * u) * metre.lat });
+  return [at(-200, 150, 0, 0), at(200, 150, 800, 0), at(200, -150, 800, 600), at(-200, -150, 0, 600)];
+}

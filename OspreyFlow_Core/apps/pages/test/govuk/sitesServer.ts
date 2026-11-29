@@ -33,7 +33,19 @@ function plan(over: Partial<SiteRecord> = {}): SiteRecord {
   return { id: "k-site", investigation_id: CASE, owning_unit: UNIT, label: "Depot yard", width: 400, height: 300, image: solidPng(400, 300, PLAN_COLOUR), control_points: POINTS, grid_rows: 3, grid_cols: 4, ...over };
 }
 
+/** A plan whose top points 135 degrees east of north (GG5e2), inside the archive's box: TL, TR, BR, BL. */
+export const TURNED = ((bearing: number) => {
+  const c = { lat: 51.435, lon: -1.15 };
+  const toRad = Math.PI / 180;
+  const metre = { lat: 1 / 111_320, lon: 1 / (111_320 * Math.cos(c.lat * toRad)) };
+  const up = { e: Math.sin(bearing * toRad), n: Math.cos(bearing * toRad) };
+  const across = { e: Math.sin((bearing + 90) * toRad), n: Math.cos((bearing + 90) * toRad) };
+  const at = (a: number, u: number, px: number, py: number) => ({ px, py, lon: c.lon + (across.e * a + up.e * u) * metre.lon, lat: c.lat + (across.n * a + up.n * u) * metre.lat });
+  return [at(-200, 150, 0, 0), at(200, 150, 400, 0), at(200, -150, 400, 300), at(-200, -150, 0, 300)];
+})(135);
+
 export const SITE_PATH = `/cases/sites?case=${CASE}&site=k-site`;
+export const TURNED_PATH = `/cases/sites?case=${CASE}&site=k-turned`;
 export const FRESH_PATH = `/cases/sites?case=${CASE}&site=k-fresh`;
 export const LIST_PATH = `/cases/sites?case=${CASE}`;
 export const READY = '#site-map[data-map-state="ready"]';
@@ -49,7 +61,7 @@ export async function withSites(assets: Assets, run: (server: SitesServer) => Pr
   const conduit = await sitesConduit({
     readers: [{ token, id: "acct-k", unit: UNIT, rights: ["investigate", "edit_graph"], levels: { [CASE]: "editor" } }],
     cases: [{ id: CASE, owning_unit: UNIT }],
-    sites: [plan(), plan({ id: "k-fresh", label: "New yard", control_points: null, grid_rows: null, grid_cols: null })],
+    sites: [plan(), plan({ id: "k-fresh", label: "New yard", control_points: null, grid_rows: null, grid_cols: null }), plan({ id: "k-turned", label: "Turned yard", control_points: TURNED })],
     archive: readFileSync(ARCHIVE_FILE),
     ...over,
   });

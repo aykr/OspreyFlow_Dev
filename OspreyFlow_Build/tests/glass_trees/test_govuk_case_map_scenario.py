@@ -65,7 +65,8 @@ PLACES_IDS = [f"MP{n}" for n in range(35, 49)]
 PLACES_TEST = PAGES / "test" / "govuk" / "map-places.test.ts"
 PLACES_KEYBOARD = PAGES / "test" / "govuk" / "keyboard" / "case-map.spec.ts"
 #: GG5e1's site plan rows follow GG5d1's, with their own page and tests (the `site-plans` row of FUNCTIONS.yaml).
-SITE_IDS = [f"MP{n}" for n in range(49, 66)]
+#: GG5e2 (rotation and pitch) adds MP66 to MP76 to the same page and tests.
+SITE_IDS = [f"MP{n}" for n in range(49, 77)]
 SITE_TESTS = {
     "site-plans.test.ts": PAGES / "test" / "govuk" / "site-plans.test.ts",
     "site-plans.spec.ts": PAGES / "test" / "govuk" / "site-plans.spec.ts",

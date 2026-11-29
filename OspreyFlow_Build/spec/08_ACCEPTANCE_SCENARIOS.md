@@ -1025,6 +1025,30 @@ checks no shape) and keeps the grid to 1 to 50 (the route has no bound). No site
 | MP64 | The upload, each point and the grid are reached and worked by keyboard, one case per action, checked by `assertAllCovered`. | `apps/pages/server/views/sitePlansWords.ts` "SITE_PLAN_ACTIONS" | `keyboard/sites.spec.ts` | GOV.UK |
 | MP65 | The case's list of sites: with the amendment's route, the reader's own unit's sites of the case; without it, the page says the list is not available. | `apps/pages/server/views/sitePlansWords.ts` "This service does not list a case's site plans yet." | `site-plans.test.ts` | GOV.UK |
 
+**Rotation and pitch on a site plan's page (slice GG5e2, 29 November 2026, an away session; the owner's answer of 27 November to
+GG5e2's Q1 (a), written into `spec/02` §3.5 first, and his standing (a) to the rest).** **What the page is.** A calibrated site
+plan's map, with scripts on, turns to the plan's own axis and tilts: **Turn to the plan**, **North up**, **Turn left 15°**, **Turn
+right 15°**, **Tilt 30°**, **Tilt 60°** and **Flat**, each a button and each a keyboard action of the page's own. The plan's bearing
+is `planBearing` (`glass-shared`): from its top-left to its top-right point, a quarter turn back, 0 to 359 degrees east of north; a
+plan placed in mirror order is said so, with no Turn to the plan. The page keeps `&bearing=` (0 to 359) and `&pitch=` in its address;
+an out-of-range value is said in words and ignored. **Works with scripts off:** nothing turns; the plan's picture is shown as
+uploaded with the sentence of its bearing. **Who may see it** is the site plan's own rule (GG5e1): nothing here reads or writes
+anything more.
+
+| # | Behaviour | Read from (path and words) | Test | Tree |
+| --- | --- | --- | --- | --- |
+| MP66 | A plan whose top points 135° from north: Turn to the plan sets the live map's bearing to 135, read back from the map. | `packages/glass-shared/src/site/planBearing.ts` "a quarter turn back" | `site-plans.spec.ts` | GOV.UK |
+| MP67 | North up sets the bearing to 0. | `apps/pages/modules/map/site-plan.page.ts` "North up" | `site-plans.spec.ts` | GOV.UK |
+| MP68 | Turn left and turn right from north: the page writes 345 and 15 (0 to 359) into its address, and the live map reads back −15 and 15 (−180 to 180). | `apps/pages/modules/map/siteTurn.ts` "wrapped to 0 to 359" | `site-plans.spec.ts` | GOV.UK |
+| MP69 | Tilt 30°, Tilt 60° and Flat: pitch 30, 60 and 0, read back from the map. | `apps/pages/modules/map/siteTurn.ts` "TILTS" | `site-plans.spec.ts` | GOV.UK |
+| MP70 | Under a turn and a tilt the picture's four corners stay at its four points. | `apps/pages/modules/map/site-plan.page.ts` "never recomputed from the screen" | `site-plans.spec.ts` | GOV.UK |
+| MP71 | `planBearing` answers 0°, 90° and 135° for synthetic plans turned so, and east is never west. | `packages/glass-shared/src/site/planBearing.ts` "planBearing" | `site-plans.test.ts` | GOV.UK |
+| MP72 | A plan whose four points were placed in mirror order: `planBearing` answers mirrored; the page says so and offers no Turn to the plan. | `apps/pages/server/views/sitePlansWords.ts` "placed in mirror order" | `site-plans.test.ts` | GOV.UK |
+| MP73 | With scripts off, the sentence of the plan's bearing. | `apps/pages/server/views/sitePlansWords.ts` "The top of this plan points" | `site-plans.test.ts` | GOV.UK |
+| MP74 | `&bearing=400` (or a pitch past 60, or not a number) is said in words and ignored. | `apps/pages/server/views/sitePlansWords.ts` "is not one the map can show" | `site-plans.test.ts` | GOV.UK |
+| MP75 | Each turn and tilt button is reached by Tab and works by Enter (rule 13), checked by `assertAllCovered`. | `apps/pages/server/views/sitePlansWords.ts` "turn-to-the-plan-by-keyboard" | `keyboard/sites.spec.ts` | GOV.UK |
+| MP76 | No policy violation with the map turned and tilted (I2). | `apps/pages/server/headers.ts` "worker-src" | `site-plans.spec.ts` | GOV.UK |
+
 ## Scenario CS — The reader's cases and one case's page with its brief, its history and its saved views (slices GR1a, GR1e and GR1d), and New case as a form (slice GR1b), GOV.UK tree
 
 **Status: written first, and there is no React-first proof** (25 November 2026, slice GR1a; the owner's rulings of 25 November 2026 on GR1a's draft: every proposal (a), and GR1a started before GG2b by his exception). ADR-152 decision 12 runs a scenario against today's React screen "where one exists": the React case list (`apps/workspace/src/investigation/CaseList.tsx`) is a menu of buttons with each case's views beneath it, and the React brief (`apps/workspace/src/investigation/CaseBrief.tsx`) is an editor, and the `cases-and-views` row's scenarios (A7, B14, B21) are journeys none of which is about the case list or the case page. So each row is read from those screens, from the Conduit's own routes and from the ADR's text, and `apps/pages/test/govuk/cases.test.ts` (vitest, the real service started for the GOV.UK tree, the real page list, a fixture Conduit that refuses what the real routes refuse) is the proof. **Every row runs on the GOV.UK tree**; the Default tree has no cases page yet and answers `/cases` as a path nothing serves (CS14). **Rows CS27 to CS44 are slice GR1b's, New case** (written first, 27 November 2026; the owner's rulings of 26 November 2026 on GR1b's draft: every proposal (a)): their page test is `apps/pages/test/govuk/cases-new.test.ts`, and CS8, CS12 and CS14 are as GR1b's rulings change them (the list reads the reader's rights, and the page answers a POST). **Rows CS45 to CS61 are slice GR1d's, the saved views** (written first, 26 November 2026, as that slice's CS16 to CS32, and numbered after GR1b's when main was taken in, 28 November 2026): their page test is `apps/pages/test/govuk/case-views.test.ts`, and CS8, CS12, CS14 and CS25 are as the saved views change them.

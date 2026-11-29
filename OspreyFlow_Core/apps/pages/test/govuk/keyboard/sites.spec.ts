@@ -8,7 +8,7 @@ import { assertAllCovered, registerCovered } from "../../../../provedActions.js"
 import { SITE_PLAN_ACTIONS } from "../../../server/views/sitePlansWords.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { FRESH_PATH, LIST_PATH, openSites, withSites } from "../sitesServer.js";
+import { FRESH_PATH, LIST_PATH, READY, TURNED_PATH, openSites, withSites } from "../sitesServer.js";
 import { solidPng, tokenColour } from "../../csp/mapServer.js";
 
 const REGISTRY = "SITE_PLAN_ACTIONS";
@@ -84,7 +84,45 @@ test.describe("the site plans by keyboard", () => {
     });
   });
 
-  test("MP64: every site plan action the page offers was proved by a case above", () => {
+});
+
+test.describe("the site plan's turn and tilt by keyboard (GG5e2)", () => {
+  test.use({ javaScriptEnabled: true });
+  const bearingOf = async (page: Page): Promise<number> => Number(await page.locator("#site-map").getAttribute("data-bearing"));
+  const pitchOf = async (page: Page): Promise<number> => Number(await page.locator("#site-map").getAttribute("data-pitch"));
+
+  test("MP75: each turn and tilt button is reached by Tab and works by Enter", async ({ page }) => {
+    await withSites(assets, async ({ base }) => {
+      await openSites(page, base, TURNED_PATH);
+      await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
+      await tabTo(page, 'button[data-turn="plan"]');
+      await page.keyboard.press("Enter");
+      await expect.poll(() => bearingOf(page)).toBeCloseTo(135, 0);
+      registerCovered(REGISTRY, "turn-to-the-plan-by-keyboard");
+      await tabTo(page, 'button[data-turn="north"]');
+      await page.keyboard.press("Enter");
+      await expect.poll(() => bearingOf(page)).toBeCloseTo(0, 0);
+      registerCovered(REGISTRY, "north-up-by-keyboard");
+      await tabTo(page, 'button[data-turn="left"]');
+      await page.keyboard.press("Enter");
+      await expect.poll(() => bearingOf(page)).toBeCloseTo(-15, 0);
+      await tabTo(page, 'button[data-turn="right"]');
+      await page.keyboard.press("Enter");
+      await expect.poll(() => bearingOf(page)).toBeCloseTo(0, 0);
+      registerCovered(REGISTRY, "turn-left-and-right-by-keyboard");
+      await tabTo(page, 'button[data-tilt="60"]');
+      await page.keyboard.press("Enter");
+      await expect.poll(() => pitchOf(page)).toBeCloseTo(60, 0);
+      await tabTo(page, 'button[data-tilt="0"]');
+      await page.keyboard.press("Enter");
+      await expect.poll(() => pitchOf(page)).toBeCloseTo(0, 0);
+      registerCovered(REGISTRY, "tilt-by-keyboard");
+    });
+  });
+});
+
+test.describe("the site plans' keyboard proof", () => {
+  test("MP64 and MP75: every site plan action the page offers was proved by a case above", () => {
     assertAllCovered(REGISTRY, SITE_PLAN_ACTIONS);
   });
 });

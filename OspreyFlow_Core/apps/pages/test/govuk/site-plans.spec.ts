@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
-import { POINTS, READY, openSites, withSites } from "./sitesServer.js";
+import { POINTS, READY, TURNED_PATH, openSites, withSites } from "./sitesServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -43,6 +43,66 @@ test.describe("the site plan over the map", () => {
       expect(refused).toEqual([]);
       expect(elsewhere).toEqual([]);
       expect(calls().filter((c) => c.url.endsWith("/sites/k-site/image")).length).toBeGreaterThan(0);
+    });
+  });
+
+  // ---------------------------------------------------------------------------------------------- GG5e2: rotation and pitch
+
+  const bearingOf = async (page: import("@playwright/test").Page): Promise<number> => Number(await page.locator("#site-map").getAttribute("data-bearing"));
+  const pitchOf = async (page: import("@playwright/test").Page): Promise<number> => Number(await page.locator("#site-map").getAttribute("data-pitch"));
+
+  test("MP66: Turn to the plan sets the live map's bearing to the plan's 135, read back from the map", async ({ page }) => {
+    await withSites(assets, async ({ base }) => {
+      await openSites(page, base, TURNED_PATH);
+      await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
+      await page.getByRole("button", { name: "Turn to the plan" }).click();
+      // MapLibre reads 135 back as 135 (it is within -180 to 180).
+      await expect.poll(() => bearingOf(page)).toBeCloseTo(135, 0);
+    });
+  });
+
+  test("MP67 and MP68: North up is 0; turn left and right from north write 345 and 15 and read back -15 and 15", async ({ page }) => {
+    await withSites(assets, async ({ base }) => {
+      await openSites(page, base, TURNED_PATH);
+      await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
+      await page.getByRole("button", { name: "Turn to the plan" }).click();
+      await page.getByRole("button", { name: "North up" }).click();
+      await expect.poll(() => bearingOf(page)).toBeCloseTo(0, 0);
+      await page.getByRole("button", { name: "Turn left 15°" }).click();
+      await expect.poll(() => bearingOf(page)).toBeCloseTo(-15, 0);
+      await expect(page).toHaveURL(/bearing=345(&|$)/);
+      await page.getByRole("button", { name: "Turn right 15°" }).click();
+      await page.getByRole("button", { name: "Turn right 15°" }).click();
+      await expect.poll(() => bearingOf(page)).toBeCloseTo(15, 0);
+      await expect(page).toHaveURL(/bearing=15(&|$)/);
+    });
+  });
+
+  test("MP69: Tilt 30, Tilt 60 and Flat: pitch 30, 60 and 0, read back from the map", async ({ page }) => {
+    await withSites(assets, async ({ base }) => {
+      await openSites(page, base);
+      await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
+      for (const [name, pitch] of [["Tilt 30°", 30], ["Tilt 60°", 60], ["Flat", 0]] as const) {
+        await page.getByRole("button", { name }).click();
+        await expect.poll(() => pitchOf(page), name).toBeCloseTo(pitch, 0);
+      }
+      await expect(page).toHaveURL(/pitch=0(&|$)/);
+    });
+  });
+
+  test("MP70 and MP76: under a turn and a tilt the picture's corners stay at its points, and the policy refuses nothing", async ({ page }) => {
+    const refused: string[] = [];
+    page.on("console", (message) => {
+      if (/Content Security Policy|Refused/.test(message.text())) refused.push(message.text());
+    });
+    await withSites(assets, async ({ base }) => {
+      await openSites(page, base);
+      await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
+      await page.getByRole("button", { name: "Turn right 15°" }).click();
+      await page.getByRole("button", { name: "Tilt 60°" }).click();
+      await expect.poll(() => pitchOf(page)).toBeCloseTo(60, 0);
+      await expect(page.locator("#site-map")).toHaveAttribute("data-plan-corners", POINTS.map((p) => `${p.lon},${p.lat}`).join(";"));
+      expect(refused).toEqual([]);
     });
   });
 });
