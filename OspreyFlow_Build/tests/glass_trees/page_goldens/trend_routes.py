@@ -55,6 +55,13 @@ READERS: dict[str, packs_world.Reader] = {
     "trend-adder": packs_world._reader("trend-reader-adder", "OFFICIAL", "editor"),
     "trend-nopack": packs_world._reader("trend-reader-nopack", "OFFICIAL", "editor"),
     "trend-deleter": packs_world._reader("trend-reader-deleter", "OFFICIAL", "editor"),
+    # GR4d2: one builder for each write, so each file holds one: a preview, a refused preview, a preview past the bound, a save, and a
+    # Viewer's save.
+    "trend-builder": packs_world._reader("trend-reader-builder", "OFFICIAL", "editor"),
+    "trend-refuser": packs_world._reader("trend-reader-refuser", "OFFICIAL", "editor"),
+    "trend-limiter": packs_world._reader("trend-reader-limiter", "OFFICIAL", "editor"),
+    "trend-saver": packs_world._reader("trend-reader-saver", "OFFICIAL", "editor"),
+    "trend-viewer-2": packs_world._reader("trend-reader-viewer-2", "OFFICIAL", "viewer"),
     "trend-viewer": packs_world._reader("trend-reader-viewer", "OFFICIAL", "viewer"),
     "trend-reports-reader": packs_world._reader("trend-reports-reader", "OFFICIAL", "viewer", roles=("reports_viewer",)),
     "trend-outsider": packs_world._reader("trend-outsider", "OFFICIAL", None),
@@ -89,18 +96,49 @@ def _add(trend: str) -> Ask:
     return Ask(path=f"/v1/investigations/{CASE}/packs/{PACK}/items", method="POST", json={"kind": "trend", "trend_id": trend})
 
 
+OPTIONS = Ask(path=f"/v1/investigations/{CASE}/trends/options")
+
+
+def _definition(title: str, types: list[str], group_by: str | None = None) -> dict[str, Any]:
+    """A `TrendDefinitionInput` exactly as the page sends one: every field, in the schema's own names."""
+    return {"title": title, "source": "events", "event_types": types, "measure": "count", "measure_field": None, "interval": "week",
+            "weeks": 8, "group_by": group_by, "filters": []}  # fmt: skip
+
+
+#: GR4d2's definitions: meetings and calls split by event type; a link type outside the case's domain models, posted by hand (the
+#: route's 422); calls split by their thirteen callers (the port's 409); and meetings by week, saved.
+PREVIEW = _definition("Meetings and calls", ["MET", "CALLED"], "event_type")
+REFUSED = _definition("Tolls", ["PAID_TOLL"])
+LIMITED = _definition("Calls by caller", ["CALLED"], "caller")
+SAVED = _definition("Meetings by week", ["MET"])
+MADE = "trend-made-1"
+
+
+def _preview(body: dict[str, Any]) -> Ask:
+    return Ask(path=f"/v1/investigations/{CASE}/trends/preview", method="POST", json=body)
+
+
+def _save(body: dict[str, Any]) -> Ask:
+    return Ask(path=f"/v1/investigations/{CASE}/trends", method="POST", json=body)
+
+
 def goldens() -> list[Golden]:
     one = [_figures(t) for t in TRENDS]
     return [
         *(Golden("me", reader, [RIGHTS]) for reader in READERS),
         Golden("trends", "trend-official", [_trends(), *one, PACKS, _figures(MISSING), _trends(OTHER_CASE), _figures("trend-ferry", OTHER_CASE)]),
-        Golden("trends", "trend-secret", [_trends(), _figures("trend-ferry"), PACKS]),
+        Golden("trends", "trend-secret", [_trends(), _figures("trend-ferry"), PACKS, OPTIONS, _preview(PREVIEW)]),
         Golden("trends-add", "trend-adder", [_trends(), _figures("trend-ferry"), PACKS, _add("trend-ferry")]),
         Golden("trends-nopack", "trend-nopack", [_trends(), _figures("trend-ferry"), PACKS]),
         Golden("trends-delete", "trend-deleter", [_trends(), _figures("trend-ferry"), PACKS, _delete("trend-ferry"), _trends()]),
         Golden("trends-viewer", "trend-viewer", [_trends(), _figures("trend-ferry"), PACKS, _delete("trend-ferry"), _add("trend-ferry")]),
-        Golden("trends", "trend-reports-reader", [_trends(), _figures("trend-ferry")]),
-        Golden("trends", "trend-outsider", [_trends(), _figures("trend-ferry")]),
+        Golden("trends", "trend-reports-reader", [_trends(), _figures("trend-ferry"), OPTIONS]),
+        Golden("trends", "trend-outsider", [_trends(), _figures("trend-ferry"), OPTIONS]),
+        Golden("build", "trend-builder", [_trends(), OPTIONS, _preview(PREVIEW)]),
+        Golden("build", "trend-refuser", [OPTIONS, _preview(REFUSED)]),
+        Golden("build", "trend-limiter", [OPTIONS, _preview(LIMITED)]),
+        Golden("build", "trend-saver", [OPTIONS, _save(SAVED), _trends(), _figures(MADE), PACKS]),
+        Golden("build", "trend-viewer-2", [OPTIONS, _save(SAVED)]),
         Golden("quiet", "trend-official", [_trends(QUIET_CASE)]),
     ]  # fmt: skip
 
@@ -119,7 +157,11 @@ def _ontology() -> Any:
     return OntologySchema(
         version=1,
         entity_types=[],
-        edge_types=[event("MET", "Met"), event("PAID_TOLL", "Paid a toll"), event("CALLED", "Called", PropertyDef(name="caller", type="string"))],
+        edge_types=[
+            event("MET", "Met", PropertyDef(name="place", type="string"), PropertyDef(name="duration", type="float")),
+            event("PAID_TOLL", "Paid a toll"),
+            event("CALLED", "Called", PropertyDef(name="caller", type="string"), PropertyDef(name="duration", type="float")),
+        ],
         type_packs={"PAID_TOLL": "fibo"},
     )
 
@@ -143,6 +185,14 @@ class MemoryTrends:
     async def get(self, case_id: str, trend_id: str) -> Any:
         found = self.saved.get(trend_id)
         return found if found is not None and found.investigation_id == case_id else None
+
+    async def create(self, case_id: str, defn: Any, by: Any) -> Any:
+        """The real store's insert: a new id (fixed for the goldens) and the reader as its maker."""
+        from schemas.trends import TrendDefinition
+
+        made = TrendDefinition(**defn.model_dump(), id=MADE, investigation_id=case_id, created_by=by.id, created_at=_SAVED, updated_at=_SAVED)
+        self.saved[MADE] = made
+        return made
 
     async def delete(self, case_id: str, trend_id: str) -> bool:
         if await self.get(case_id, trend_id) is None:
@@ -203,6 +253,14 @@ class Events:
         )  # fmt: skip
 
 
+class NoRules:
+    """The case's typology rules as the reader may read them: none in these worlds (an alert trend's rule values are then the hotlists'
+    and monitors' groups alone, as `alert_fields` gives them)."""
+
+    async def list_for_case(self, case_id: str, principal: Any) -> list[Any]:
+        return []
+
+
 # ------------------------------------------------------------------------------------------------ the run
 
 
@@ -248,7 +306,7 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
             get_trend_store: give(MemoryTrends(golden.world)),
             get_ontology: give(_ontology()),
             get_working_set: give(None),
-            get_typology_rules: give(None),
+            get_typology_rules: give(NoRules()),
             get_alerts_store: packs_world.WorldAlerts,
             get_judgements_store: packs_world.WorldJudgements,
         })  # fmt: skip

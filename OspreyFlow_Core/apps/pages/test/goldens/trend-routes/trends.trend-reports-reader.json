@@ -23,6 +23,18 @@
       "path": "/v1/investigations/case-estuary/trends/trend-ferry/figures",
       "query": {},
       "status": 403
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "run_analysis"
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-estuary/trends/options",
+      "query": {},
+      "status": 403
     }
   ],
   "clearance": "OFFICIAL",
