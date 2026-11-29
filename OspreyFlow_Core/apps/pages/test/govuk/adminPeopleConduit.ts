@@ -134,6 +134,8 @@ export interface AdminConduitOptions {
   plans?: Record<string, { items: Record<string, unknown>[]; not_yet_listed?: string[] }>;
   /** Recipients the transfer refuses (409 `recipient_refused`). */
   refused_recipients?: string[];
+  /** The disable answers 409 `not_in_plan`, as the real check does when a transfer names something the person does not own. */
+  not_in_plan?: boolean;
   /** The identity provider does not disable the account after the transfers (502 `disable_incomplete`). */
   disable_incomplete?: boolean;
   /** The cases of the reader's unit with no Author, and the cases that have one (`has_an_author`). */
@@ -393,8 +395,18 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       const given = new Map(transfers.map((t) => [`${String(t["kind"])}:${String(t["id"])}`, String(t["to"] ?? "")]));
       const missing = plan.items.filter((i) => !given.get(`${String(i["kind"])}:${String(i["id"])}`));
       if (missing.length > 0) return send(409, { detail: { error: "untransferred", message: "every item needs someone to take it before the account is disabled", items: missing } });
+      // The real sentences (`services/api/admin_people.py`): `not_in_plan` names the items by kind and id, and `recipient_refused` begins
+      // with the item's label and the recipient's account id (catch-up, 29 November 2026: the fixture's own words named no id).
+      if (options.not_in_plan === true) {
+        const named = transfers.map((t) => `${String(t["kind"])} ${String(t["id"])}`).join(", ");
+        return send(409, { detail: { error: "not_in_plan", message: `a transfer names something this person does not own: ${named}`, items: [] } });
+      }
       const refusedTo = transfers.find((t) => (options.refused_recipients ?? []).includes(String(t["to"])));
-      if (refusedTo) return send(409, { detail: { error: "recipient_refused", message: "the person chosen cannot take that item: they do not clear its marking", items: [] } });
+      if (refusedTo) {
+        const item = plan.items.find((i) => i["kind"] === refusedTo["kind"] && i["id"] === refusedTo["id"]);
+        const message = `${String(item?.["label"] ?? "")}: ${String(refusedTo["to"])} is not cleared to the marking it needs; choose someone who is`;
+        return send(409, { detail: { error: "recipient_refused", message, items: item ? [item] : [] } });
+      }
       if (options.disable_incomplete === true) {
         return send(502, { detail: { error: "disable_incomplete", message: `every item was transferred (${transfers.length}), and those stand, but the identity provider did not disable the account: provider at idp.internal:8443 refused. Disable them again; there is nothing left to transfer.` } });
       }

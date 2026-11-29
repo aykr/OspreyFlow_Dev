@@ -153,6 +153,41 @@ describe("disable, enable, remove and name an Author (the govuk tree)", () => {
     expect(writes(v.conduit)).toEqual(['POST /v1/admin/people/p-blake/disable {"transfers":[]}']);
   });
 
+  // Catch-up, 29 November 2026: the selects were named by place (`to_1`…), matched against the plan read again at the post, so a plan
+  // that changed between the page and the post gave a choice to another item. Each select now names its item.
+  it("AP40: each choice goes to the item it was made for, even when the plan changed between the page and the post", async () => {
+    const plans = { "p-blake": { ...PLAN_ITEMS, items: [...PLAN_ITEMS.items] } };
+    const w = await world({ plans });
+    const page = await getAs(w, PLAN);
+    const fields = [...mainOf(page.text).matchAll(/<label for="([^"]+)">([^<]*)<\/label>[\s\S]*?<select id="\1" name="([^"]+)"/g)].map((m) => ({ label: m[2] as string, name: m[3] as string }));
+    expect(fields.length).toBe(3);
+    const chosen: Record<string, string> = { action: "disable" };
+    for (const f of fields) chosen[f.name] = f.label.includes("Ferry") ? "p-casey" : "p-morgan";
+    plans["p-blake"].items.reverse();
+    const sent = await post(w, chosen);
+    expect(sent.status).toBe(303);
+    const sentBody = writes(w.conduit)[0]?.replace(/^POST \S+ /, "") ?? "{}";
+    const transfers = (JSON.parse(sentBody) as { transfers: { kind: string; id: string; to: string }[] }).transfers;
+    expect([...transfers].sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { kind: "board", id: "board-ferry", to: "p-casey" },
+      { kind: "investigation", id: "case-estuary", to: "p-morgan" },
+      { kind: "view", id: "view-harbour", to: "p-morgan" },
+    ]);
+  });
+
+  it("AP42: a refusal's words name no account or item id: the recipient by their name, and a plan that changed in the page's words", async () => {
+    const refused = await world({ refused_recipients: ["p-casey"] });
+    const r = await post(refused, TRANSFERS);
+    expect(r.status).toBe(409);
+    expect(mainOf(r.text)).not.toContain("p-casey");
+    expect(textOf(mainOf(r.text))).toContain("Casey Test");
+    const moved = await world({ not_in_plan: true });
+    const m = await post(moved, TRANSFERS);
+    expect(m.status).toBe(409);
+    expect(mainOf(m.text)).not.toContain("board-ferry");
+    expect(textOf(mainOf(m.text))).toContain(ADMIN_LIFECYCLE_WORDS.notInPlan);
+  });
+
   it("AP41: a choice left empty is refused on the page, naming the item, and nothing is sent", async () => {
     const w = await world();
     const sent = await post(w, { ...TRANSFERS, to_2: "" });
@@ -217,6 +252,13 @@ describe("disable, enable, remove and name an Author (the govuk tree)", () => {
     expect(m.status).toBe(409);
     expect(textOf(mainOf(m.text))).toContain(ADMIN_LIFECYCLE_WORDS.locksOut);
     expect(mainOf(m.text)).not.toMatch(/locks_out_administrators|manage_people/);
+    // A team's lead (catch-up, 29 November 2026: the row and the title named it and no case set a lead).
+    const lead = await world({ team_leads: { "team-harbour": ["p-casey"] } });
+    const l = await request(lead.app).post(PEOPLE_PAGE).set("Cookie", lead.cookie).type("form").send({ _csrf: lead.csrf, action: "remove", person: "p-casey" });
+    expect(l.status).toBe(409);
+    expect(textOf(mainOf(l.text))).toContain(ADMIN_LIFECYCLE_WORDS.leadLeavesTeam);
+    expect(mainOf(l.text)).not.toMatch(/lead_leaves_team|team-harbour/);
+    expect(writes(lead.conduit).filter((c) => c.startsWith("DELETE"))).toEqual(["DELETE /v1/admin/people/p-casey"]);
   });
 
   it("AP46: the cases with no Author above the table, in React's sentence, each with its choice and button; no case id in the text", async () => {
