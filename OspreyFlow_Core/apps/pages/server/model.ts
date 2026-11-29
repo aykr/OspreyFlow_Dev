@@ -293,7 +293,8 @@ async function makeLiveView(frame: Frame, over: MakeLiveOver): Promise<{ view: M
       // Names only, never a count (rule 7): the Conduit has left out every composite the person may not read.
       composites: impact.composites,
       version,
-      askOwners: read.live === null || over.askOwners === true,
+      // A first Make live (no live version yet) asks who answers for the dataset, unless the Conduit has said otherwise.
+      askOwners: over.askOwners ?? read.live === null,
       meId: frame.meId,
       owners: over.owners ?? { me: frame.meId !== null, team: "" },
       readOnly: over.readOnly === true,
@@ -362,7 +363,12 @@ async function makeLivePost(req: Request, res: Response, frame: Frame, fields: R
   if (reply?.status === 409 && detail !== null) {
     const error = said?.error;
     if (error === "composite_read_only") await showMakeLive(req, res, frame, { status: 409, problem: detail, readOnly: true });
-    else if (error === "owner_needed") await showMakeLive(req, res, frame, { status: 409, problem: detail, owners, askOwners: true });
+    else if (error === "owner_needed") {
+      // The Conduit's word on whether owners are asked is the last one: a dataset that already has its owners (set before its
+      // first live version, in Admin) is not asked again, so the next Make live sends none; any other refusal asks again.
+      const owned = askOwners && detail.startsWith(LIVE_WORDS.alreadyOwned);
+      await showMakeLive(req, res, frame, { status: 409, problem: detail, owners, askOwners: !owned });
+    }
     else if (error === "model_refused" || error === "no_model_yet") await showMakeLive(req, res, frame, { status: 409, problem: detail, owners, askOwners });
     else await showMakeLive(req, res, frame, { status: 409, problem: LIVE_WORDS.refusedWith(409), owners, askOwners });
     return;

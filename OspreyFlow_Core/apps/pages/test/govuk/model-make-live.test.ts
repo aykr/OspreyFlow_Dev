@@ -223,6 +223,16 @@ describe("Make live on the GOV.UK Model page (Scenario ML)", () => {
     expect(res2.status).toBe(409);
     expect(summaryOf(res2.text)).toContain(LIVE_WORDS.ownersAsked);
     expect(formOf(res2.text)).toContain("Who answers for this dataset");
+    // And the other way: owners asked by the page (no live version yet) for a dataset that already has them. The Conduit's
+    // words are said, the fieldset taken away, and the next Make live sends none and is carried out.
+    const owned = await make({ live: null, draft: version({ version: 1 }), owned: true });
+    const first = await makeLive(owned, { version: "1", owners_asked: "1", owner_me: ME });
+    expect(first.status).toBe(409);
+    expect(summaryOf(first.text)).toContain(LIVE_WORDS.alreadyOwned);
+    expect(formOf(first.text)).not.toContain("Who answers for this dataset");
+    expect(formOf(first.text)).not.toContain("owners_asked");
+    expect((await makeLive(owned, { version: "1" })).status).toBe(303);
+    expect(makes(owned).map((c) => JSON.parse(c.body))).toEqual([{ version: 1, owners: { people: [ME] } }, { version: 1 }]);
   });
 
   it("ML6: a composite's model is read-only: Make live is refused in its words and no form is offered after it", async () => {

@@ -51,6 +51,8 @@ export const LIVE_WORDS = {
   banner: (version: number, flagged: number) =>
     `Version ${version} is live; ${flagged === 0 ? "no pipeline needs" : flagged === 1 ? "1 pipeline needs" : `${flagged} pipelines need`} attention.`,
   noDraft: "There is no draft to make live.",
+  /** How the Conduit's refusal begins when the dataset already has its owners (`ALREADY_OWNED`, `services/api/app.py`). */
+  alreadyOwned: "this dataset already has its owners",
   unreadable: "What making this draft live would change could not be read just now. Nothing was changed. Try again in a few minutes.",
   failed: "The draft could not be made live just now. Nothing was changed. Try again in a few minutes.",
   refusedWith: (status: number) => `Making the draft live was refused (${status}). Nothing was changed.`,
