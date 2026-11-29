@@ -44,6 +44,9 @@ test.describe("the query builder with scripts switched off", () => {
       for (const name of ["Northgate depot desk", "Harbour supplies desk"]) {
         await tabTo(page, page.getByRole("textbox", { name: "Words to find" }));
         await page.keyboard.type("desk");
+        // The button itself, not Enter in the field: a form of one field is sent by Enter even with no working button.
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Find", exact: true })).toBeFocused();
         await page.keyboard.press("Enter");
         await press(page, page.getByRole("button", { name: `Pin in the pattern ${name}` }));
       }
