@@ -41,7 +41,7 @@ line. A saved view's *First seen* table is the table that takes the place of the
    - GV38 to GV41 on the `saved-view` row;
    - GW119 to GW125 and "**Playback (slice GG3i).**" on the `working-set` row;
    - both scenario tests extended.
-   - GG2b's and GG2d's call pins (GV4's bearers, GV24's one read, GV8's call list) now see the table's one read. Each is narrowed
+   - GG2b's and GG2d's call pins (GV4's bearers, GV24's one read, GV1's call list) now see the table's one read. Each is narrowed
      to the view's own reads, and GV4 now also checks that each first-seen read is made as the same reader as its view's read.
 
 ## Red, then green
