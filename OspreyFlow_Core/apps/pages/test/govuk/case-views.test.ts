@@ -1108,7 +1108,8 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
         expect(await viewsCensusProblems(moved(field, "used", "left"))).toContain(`CaseView.${field} is left out but changes the page`);
       }
       expect(await viewsCensusProblems(moved("name", "drawn", "used"))).toContain("CaseView.name is used but its value is on the page");
-    });
+      // Each census renders the page several times, each render with the frame's own two reads (HM2, SB2): past the default 5 s here.
+    }, 30_000);
 
     it("CS61: the fixture Conduit refuses what the real views routes refuse, in their order", async () => {
       const w = await world({ rights: [] });
