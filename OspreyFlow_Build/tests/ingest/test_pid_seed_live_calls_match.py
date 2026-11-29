@@ -13,7 +13,7 @@ checks each against `inspect.signature` of the real function: every required key
 is given, and no keyword is unknown to it.
 
 **Files read:** exactly one, `tests/ingest/test_pid_seed_live.py`, by its sibling path. No folder is
-walked. (The real signatures come from importing `scripts.seed_pid`, which opens nothing.)
+walked. (The real signatures come from importing the seed module, which opens nothing.)
 
 **Shown red** (CLAUDE.md rule 15): on main the real-file case named `:416` and `source_location`.
 The plants below take the real call's shape: the first call's own `source_location=` line removed
