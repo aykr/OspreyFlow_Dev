@@ -3,7 +3,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ClassificationStrip, highestMarking, screenMarking } from "./ClassificationStrip";
+import { highestMarking, screenMarking } from "@ospreyflow/glass-shared";
+import { ClassificationStrip } from "./ClassificationStrip";
 import { LeftRail } from "./LeftRail";
 import { TopBar } from "./TopBar";
 

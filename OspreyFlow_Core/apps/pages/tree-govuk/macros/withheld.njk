@@ -1,0 +1,8 @@
+{#- The withheld sentence (slice F2; ADR-124 decision 5, invariant I21): one paragraph holding `sentence` when `shown` is exactly
+    `true`, and nothing at all otherwise. It takes no number and no count: there is no argument one could arrive in. `sentence` is the
+    shared words' (`WITHHELD_SENTENCE` or `WITHHELD_ITEMS_SENTENCE`, from `packages/glass-shared`), never retyped here; `classes` is the
+    calling page's own, so a page keeps its markup until the part that owns its look changes it. Markup only: no control, no script. -#}
+{% macro withheld(shown, sentence, classes) -%}
+{%- if shown === true %}<p{% if classes %} class="{{ classes }}"{% endif %}>{{ sentence }}</p>
+{% endif -%}
+{%- endmacro %}

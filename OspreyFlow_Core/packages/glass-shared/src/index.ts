@@ -25,11 +25,15 @@
 //                             `useInviter` stay in the workspace)
 //   ingest/api, ingest/sources/api, ingest/releases/releasesApi
 //                             the Conduit clients of the Ingest Studio, the registered sources and the releases
+//   admin/operationsWords    the run ledger's words: outcomes, triggers, a run and its cost in words (slice AD3l)
+//   admin/systemWords        Admin › System's words: dataset owners, an engine's contract, cases converted to views (slice AD3n)
+//   admin/modelsWords        Admin › Models' words: a key's state, each job's name, an engine's limits (slice AD3o)
 //   admin/sections/MapsApi, ModelsApi, admin/updateNotice
 //                             the Conduit clients of Admin's maps and models, and the update notice's words
 //                             (PL4 slice D2: each calls `fetch` and takes the bearer token as an argument; `admin/api`
 //                             stays in the workspace for now, because it takes its words about a refusal from
 //                             `help/roles`, which reads a record the workspace holds)
+//   marking/highestMarking   the marking order's `highestMarking` and `screenMarking`, out of the React strip's file (slice F2)
 //   export/withheldSentence, export/api, alerts/api, alerts/names, alerts/closingReasons, patterns/api,
 //   models/modelDeadline, reports/api, caseHttp, dashboards, trendsApi, packsApi, packText
 //                             the Conduit clients of the export, the alert queue and rules, the patterns and the reports,
@@ -114,7 +118,11 @@ export * from "./ingest/releases/releasesApi";
 export * from "./admin/sections/MapsApi";
 export * from "./admin/sections/ModelsApi";
 export * from "./admin/updateNotice";
+export * from "./admin/operationsWords";
+export * from "./admin/systemWords";
+export * from "./admin/modelsWords";
 export * from "./export/withheldSentence";
+export * from "./marking/highestMarking";
 export * from "./export/api";
 export * from "./models/modelDeadline";
 export * from "./alerts/names";

@@ -1,0 +1,55 @@
+{#- Admin › Models, read-only (slice AD3o; scenario MO): what the installer declared, the engines (a key's state in words alone, never a
+    key), the engines being checked, each job's default engine, usage and the history. Who set a key, made a change or checked an engine
+    is left out for 0.7.0. No form and no control. The words are `server/views/adminModelsWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% block section %}
+{% if view.kind == "models" %}
+<p>{{ words.lede }}</p>
+<h2>{{ words.declared }}</h2>
+{% for line in view.declared %}<p>{{ line }}</p>
+{% endfor %}<h2>{{ words.engines }}</h2>
+<table class="table">
+<caption class="caption">{{ words.engines }}</caption>
+<thead><tr>{% for column in words.engineColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for e in view.engines %}<tr><th scope="row">{{ e.cells[0] }}{% if e.address %}<br><span class="caption">{{ e.address }}</span>{% endif %}</th><td>{{ e.cells[1] }}</td><td>{{ e.cells[2] }}</td><td>{{ e.cells[3] }}{% if e.keyNote %} <span class="caption">{{ e.keyNote }}</span>{% endif %}{% if e.notMade %}<br><span role="note">{{ e.notMade }}</span>{% endif %}</td><td>{{ e.cells[4] }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% if view.checks | length %}<table class="table">
+<caption class="caption">{{ words.checked }}</caption>
+<thead><tr>{% for column in words.checkedColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for c in view.checks %}<tr><th scope="row">{{ c.name }} <span class="caption">{{ words.checkedNote }}</span></th><td>{{ c.before }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}<h2>{{ words.defaults }}</h2>
+<p>{{ words.defaultsLede }}</p>
+<ul>{% for d in view.defaults %}<li>{{ d }}</li>{% endfor %}</ul>
+<h2>{{ words.usage }}</h2>
+<p>{{ words.usageLede }}</p>
+{% if view.usage %}{% if view.usage.rows | length == 0 %}<p>{{ words.noCalls }}</p>
+{% else %}<table class="table">
+<caption class="caption">{{ view.usage.caption }}</caption>
+<thead><tr>{% for column in words.usageColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in view.usage.rows %}<tr><th scope="row">{{ row[0] }}</th>{% for cell in row.slice(1) %}<td>{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+<tfoot><tr><th scope="row" colspan="2">{{ words.usageTotal }}</th>{% for cell in view.usage.total %}<td>{{ cell }}</td>{% endfor %}</tr></tfoot>
+</table>
+{% endif %}{% else %}<p role="status">{{ words.usageUnavailable }}</p>
+{% endif %}<h2>{{ words.history }}</h2>
+{% if view.history | length == 0 %}<p>{{ words.noHistory }}</p>
+{% else %}<table class="table">
+<caption class="caption">{{ words.historyCaption }}</caption>
+<thead><tr>{% for column in words.historyColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in view.history %}<tr><th scope="row">{{ row[0] }}</th><td>{{ row[1] }}</td><td>{{ row[2] }}</td><td>{{ row[3] }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ adminWords.back }}</a></p>
+{% endblock %}

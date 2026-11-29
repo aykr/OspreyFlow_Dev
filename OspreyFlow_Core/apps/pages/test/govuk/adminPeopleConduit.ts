@@ -10,8 +10,14 @@
  *    (the Conduit's words name the right, so the page must never show them);
  *  - a method a route does not serve is 405 `{"detail": "Method Not Allowed"}`, and a route it has not is 404 `{"detail": "Not Found"}`, both
  *    before the bearer is looked at (the router answers first). The methods are the real routes': `/v1/admin/people` and `/v1/admin/roles`
- *    serve GET and POST (the invite, `InviteInput`, which also requires `clearance` and `org_unit` from `AccessInput`; a custom role, `CustomRoleInput`), and `/v1/admin/people/rows` serves GET and, as
- *    the person `rows`, DELETE (`/v1/admin/people/{user_id}`); nothing else is served on them;
+ *    serve GET and POST (the invite, `InviteInput`, which also requires `clearance` and `org_unit` from `AccessInput`; a custom role, `CustomRoleInput`), and `/v1/admin/people/rows` serves GET
+ *    (`services/api/app.py`'s `@app.get("/v1/admin/people/rows")`); a person's own address `/v1/admin/people/{user_id}` serves DELETE
+ *    alone (`remove_person_route`). Starlette prefers a later full match to an earlier method-only one, so a DELETE on the rows path
+ *    reaches the removal as a person called "rows", never 405 (probed against the real router, 29 November 2026). The removal asks for the
+ *    right first; a person it cannot find is 502 `identity_provider_refused`, "no such person", as Keycloak's store refuses (the
+ *    removal of a person who exists is a write, not modelled: see below); nothing else is served;
+ *  - `GET /v1/me/rights` (slice AD3c, the Admin side navigation's read) takes the principal alone and no right (`my_rights_route`): any
+ *    signed-in person gets `RightsResponse` (`rights`, sorted), and no bearer or an unknown one is 401 as everywhere;
  *  - a POST the route serves is checked for who the reader is and the right first, as a GET is, and then for its body, as FastAPI does: a
  *    body missing a required field is 422 `{"detail": [{"type": "missing", "loc": ["body", <field>], "msg": "Field required", ...}]}`.
  *    A write that would succeed is NOT modelled (the page of this slice never writes): the fixture says so with a 500 and the call is
@@ -74,6 +80,10 @@ export interface AdminConduitOptions {
   roles_answer?: Canned;
   /** The roles route gives no answer: the connection is cut after the person is known and the right is held (the people route answers). */
   roles_no_answer?: boolean;
+  /** A failing or odd answer for `GET /v1/me/rights`, given to a known reader (slice AD3c). */
+  rights_answer?: Canned;
+  /** `GET /v1/me/rights` gives no answer: the connection is cut after the person is known. */
+  rights_no_answer?: boolean;
 }
 
 export interface AdminConduit {
@@ -136,7 +146,9 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       res.end(JSON.stringify(body));
     };
     const path = url.split("?")[0] ?? "";
-    const get: Record<string, () => void> = {
+    const get: Record<string, (reader: Reader) => void> = {
+      "/v1/me/rights": (reader) =>
+        options.rights_no_answer === true ? req.socket.destroy() : send(options.rights_answer?.status ?? 200, options.rights_answer?.body ?? { rights: [...reader.rights].sort() }),
       "/v1/admin/people": () => send(options.people_answer?.status ?? 200, options.people_answer?.body ?? options.people),
       "/v1/admin/people/rows": () => send(200, { rows: [], without_author: [] }),
       "/v1/admin/roles": () =>
@@ -148,11 +160,14 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
         }),
     };
     // The methods each path serves, and for a POST the fields its body model requires (`InviteInput`, `CustomRoleInput`).
-    const methods: Record<string, string[]> = { "/v1/admin/people": ["GET", "POST"], "/v1/admin/people/rows": ["GET", "DELETE"], "/v1/admin/roles": ["GET", "POST"] };
+    const methods: Record<string, string[]> = { "/v1/admin/people": ["GET", "POST"], "/v1/admin/people/rows": ["GET"], "/v1/admin/roles": ["GET", "POST"], "/v1/me/rights": ["GET"] };
     // In pydantic's order: the parent model's fields first (`AccessInput`: clearance, org_unit), then `InviteInput`'s own (username).
     const required: Record<string, string[]> = { "/v1/admin/people": ["clearance", "org_unit", "username"], "/v1/admin/roles": ["name", "rights"] };
     // The router answers first, as FastAPI's does: a route it has not is 404 and a method the route does not serve is 405, for anyone.
-    const served = methods[path];
+    // A person's own address (one path segment after `/v1/admin/people/`) serves DELETE, and a DELETE on the rows path is that route too.
+    const person = /^\/v1\/admin\/people\/([^/]+)$/.exec(path);
+    const removal = person !== null && (path !== "/v1/admin/people/rows" || req.method === "DELETE");
+    const served = removal ? ["DELETE"] : methods[path];
     if (!served) return send(404, { detail: "Not Found" });
     if (!served.includes(req.method ?? "")) return send(405, { detail: "Method Not Allowed" });
     // Then the route's dependencies, in order: who the bearer is, and the right, before the route does anything else.
@@ -160,8 +175,14 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
     const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
     const reader = options.readers.find((r) => r.token === token);
     if (!reader) return send(401, { detail: "Not authenticated" });
-    if (!reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
-    if (req.method === "GET") return (get[path] as () => void)();
+    // The rights read takes the principal alone; every admin route asks for the right to manage people first.
+    if (path !== "/v1/me/rights" && !reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
+    if (removal) {
+      const id = decodeURIComponent((person as RegExpExecArray)[1] as string);
+      if (!options.people.some((p) => p.id === id)) return send(502, { error: "identity_provider_refused", detail: "no such person" });
+      return send(500, { detail: "the fixture Conduit does not model a successful write" });
+    }
+    if (req.method === "GET") return (get[path] as (reader: Reader) => void)(reader);
     if (req.method === "POST") {
       let parsed: unknown;
       try {

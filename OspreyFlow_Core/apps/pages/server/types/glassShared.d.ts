@@ -63,6 +63,14 @@ export type TrendFigures = {
   [k: string]: unknown;
 };
 export const WITHHELD_ITEMS_SENTENCE: string;
+
+/*
+ * The marking order (slice F2): `packages/glass-shared/src/marking/highestMarking.ts`, moved out of the React strip's file, for the
+ * GOV.UK tree's marking strip (`tree-govuk/macros/marking.njk`; SB2 places it). `test/govuk/macros.test.ts` holds each to the package's
+ * own type.
+ */
+export function highestMarking(classifications: readonly string[], order: readonly string[]): string;
+export function screenMarking(classifications: readonly string[], order: readonly string[], floor: string | null): string;
 export function formatDay(iso: string): string;
 export function formatNumber(n: number): string;
 export function periodKey(start: string): string;
@@ -104,3 +112,107 @@ export interface EmailCandidate {
 }
 export function candidateLabel(candidate: EmailCandidate): string;
 export function candidateSource(candidate: EmailCandidate): string;
+
+/*
+ * Admin › Operations' words (slice AD3l): `packages/glass-shared/src/admin/operationsWords.ts`, the run ledger's words moved out of the
+ * React `admin/Schedules.tsx` and `admin/OperationsFigures.tsx`. `ScheduleRunView` is the fields of the generated type the words read.
+ * `test/govuk/admin-operations.test.ts` holds each to the package's own type.
+ */
+export interface ScheduleRunView {
+  run_id: string;
+  trigger: "manual" | "schedule" | "watch" | "release" | "source_refresh" | "external";
+  slot?: string | null;
+  started_at: string;
+  finished_at?: string | null;
+  outcome: "running" | "succeeded" | "failed" | "refused" | "blocked" | "skipped" | "missed";
+  run_as: string;
+  withheld?: boolean;
+  rows_read?: number | null;
+  nodes_created?: number | null;
+  nodes_referenced?: number | null;
+  edges_created?: number | null;
+  rows_rejected?: number | null;
+  rows_held?: number | null;
+  load_id?: string | null;
+  failure?: string | null;
+  file?: string | null;
+  metering?: {
+    wall_ms: number;
+    rows_read: number;
+    rows_staged?: number | null;
+    parquet_bytes?: number | null;
+    object_store_bytes?: number | null;
+    graph_writes: number;
+    [k: string]: unknown;
+  } | null;
+  [k: string]: unknown;
+}
+export const OPERATIONS_WORDS: {
+  readonly withheld: string;
+  readonly withheldNote: string;
+  readonly noRuns: string;
+  readonly noExternal: string;
+  readonly noQuota: string;
+  readonly quotaRight: string;
+};
+export const TRIGGER_WORDS: Record<string, string>;
+export const COUNTS_WITHHELD_REASON: string;
+export function runInWords(run: ScheduleRunView): string;
+export function triggerInWords(run: ScheduleRunView): string;
+
+/*
+ * Admin › System's words (slice AD3n): `packages/glass-shared/src/admin/systemWords.ts`, moved out of the React
+ * `admin/sections/System.tsx`, and the update notice's words (`admin/updateNotice.ts`). The three shapes are the generated types' fields.
+ * `test/govuk/admin-system.test.ts` holds each to the package's own type.
+ */
+export interface EngineStatus {
+  name: string;
+  label: string;
+  models: { [k: string]: string };
+  default_for: string[];
+  key_present: boolean;
+  privacy_contract?: boolean;
+  contract_reference?: string | null;
+  [k: string]: unknown;
+}
+export interface ConvertedViews {
+  views?: number;
+  cases?: number;
+  problem?: string | null;
+  [k: string]: unknown;
+}
+export interface UpdateNotice {
+  current: string;
+  checked_at: string;
+  latest: string | null;
+  update_available: boolean;
+  notes: string | null;
+  url: string | null;
+  problem: string | null;
+  [k: string]: unknown;
+}
+export type OwnersMayBeValue = "people_and_teams" | "people_only" | "teams_only";
+export const OWNERS_MAY_BE: { value: OwnersMayBeValue; label: string }[];
+export function contractWords(engine: EngineStatus): string;
+export function convertedWords(c: ConvertedViews): string[];
+export function updateWords(
+  version: string | null | undefined,
+  update: UpdateNotice | null | undefined,
+): { tone: "available" | "plain" | "problem"; headline: string; detail: string };
+
+/*
+ * Admin › Models' words (slice AD3o): `packages/glass-shared/src/admin/modelsWords.ts`, moved out of the React
+ * `admin/sections/Models.tsx` and `models/ModelsUsage.tsx`. `test/govuk/admin-models.test.ts` holds each to the package's own type.
+ */
+export const KEY_WORDS: Record<"set" | "none" | "lost" | "iam_role", string>;
+export const JOB_WORDS: Record<string, string>;
+export function limitsInWords(
+  limits:
+    | {
+        requests_per_minute?: number | null;
+        tokens_per_minute?: number | null;
+        budget_tokens?: number | null;
+        budget_period?: "day" | "month" | null;
+      }
+    | undefined,
+): string;

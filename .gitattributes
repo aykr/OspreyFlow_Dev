@@ -34,6 +34,10 @@ OspreyFlow_Build/spec/ADR_RESERVATIONS.md merge=union
 # imported or listed twice, one listed and not imported. test/govuk/help.test.ts (HP9) holds the two lists in step, and
 # the type check holds pageList.ts to TypeScript.
 #
+# - apps/pages/server/admin/sections.ts: the Admin page's sections (slice AD3c), its import and its module one to a line in
+#   `SECTIONS`, by the same rule and the same checks as pageList.ts. The menu's order is each section's own group and place,
+#   never the file's line order, so union cannot reorder it.
+#
 # Not listed, though each page touches them:
 # - spec/08_ACCEPTANCE_SCENARIOS.md: a page's scenario is a new section, but two parts of the same page edit the same
 #   paragraphs in place (GR1b and GR1e both edit Scenario CS), and union would keep both versions of a paragraph, silently.
@@ -44,3 +48,4 @@ OspreyFlow_Build/spec/ADR_RESERVATIONS.md merge=union
 #   any more (tests/glass_trees/test_route_pins.py), so a page edits none but its own.
 OspreyFlow_Core/apps/pages/tree-govuk/routes.yaml merge=union
 OspreyFlow_Core/apps/pages/server/pageList.ts merge=union
+OspreyFlow_Core/apps/pages/server/admin/sections.ts merge=union

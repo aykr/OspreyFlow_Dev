@@ -6,13 +6,11 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import type { AdminEngine, EngineLimits, ModelUsageView, UsageFigures } from "../../../../packages/schemas/generated";
 import { Button, Input, Select } from "../design/primitives";
+import { JOB_WORDS, limitsInWords } from "@ospreyflow/glass-shared";
 
-const JOB_WORDS: Record<string, string> = {
-  extraction: "Extraction and Ask",
-  vision: "Image description",
-  transcription: "Transcription",
-  embedding: "Embeddings",
-};
+// The words are kept once in the shared package (slice AD3o: the GOV.UK Models section says them too); re-exported for their importers.
+export { limitsInWords };
+
 const PERIODS = [
   { value: "7", label: "The last 7 days" },
   { value: "30", label: "The last 30 days" },
@@ -22,17 +20,6 @@ const PERIODS = [
 
 const number = (n: number | null | undefined) => (n ?? 0).toLocaleString("en-GB");
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
-
-/** An engine's limits, in words, for its row in the engines' table. */
-export function limitsInWords(limits: EngineLimits | undefined): string {
-  const parts: string[] = [];
-  if (limits?.requests_per_minute) parts.push(`${number(limits.requests_per_minute)} requests a minute`);
-  if (limits?.tokens_per_minute) parts.push(`${number(limits.tokens_per_minute)} tokens a minute`);
-  if (limits?.budget_tokens && limits.budget_period) {
-    parts.push(`${number(limits.budget_tokens)} tokens a ${limits.budget_period}`);
-  }
-  return parts.length ? parts.join("; ") : "No limits";
-}
 
 /** The limits form: each blank is no limit. A budget needs its tokens and its period together. */
 export function LimitsForm({
