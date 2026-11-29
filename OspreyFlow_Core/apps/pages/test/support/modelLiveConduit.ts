@@ -183,7 +183,7 @@ export function answerMakeLive(res: ServerResponse, asked: Ask): boolean {
     return true;
   }
   if (first) asked.live.owned.add(dataset);
-  const previous = state.live === null ? null : { ...state.live, state: "previous" };
+  const previous = state.live === null ? null : { ...state.live, state: "previous" as const };
   if (previous !== null) asked.live.previous.set(dataset, [...(asked.live.previous.get(dataset) ?? []), previous]);
   const live: FakeModel = { ...state.draft, state: "live", made_live_at: new Date().toISOString(), made_live_by: asked.personId ?? "analyst-1" };
   state.live = live;
