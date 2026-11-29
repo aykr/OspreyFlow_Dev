@@ -127,8 +127,8 @@ functions:
     name: "Studio: Verify"
     where: "apps/workspace/src/ingest/verify/"
     slice: "IS5g"
-    scenario: "B13, VF1, VF2, VF3, VF4, VF5, VF6, VF7, VF8, VF9, VF10, VF11"
-    route: ""
+    scenario: "B13, VF1, VF2, VF3, VF4, VF5, VF6, VF7, VF8, VF9, VF10, VF11, VF12, VF13, VF14, VF15, VF16, VF17, VF18, VF19"
+    route: "/studio/verify"
     status: "planned"
   # The plan has not yet named a build for this row. C1 and C3 (spec/08) are proposed, not owner-ruled.
   - id: studio-checks
