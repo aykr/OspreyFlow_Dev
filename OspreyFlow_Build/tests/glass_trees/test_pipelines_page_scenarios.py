@@ -490,6 +490,25 @@ def test_each_planted_fault_is_caught(change: Any, expected: str) -> None:
     assert any(expected in p for p in found), (expected, found)
 
 
+@pytest.mark.parametrize("template", sorted(TEMPLATES))
+@pytest.mark.parametrize(
+    ("drawn", "planted_as"),
+    [
+        # A step's name is a person's own words: `|safe` would draw them unescaped.
+        pytest.param("{{ step.name }}", "{{ step.name | safe }}", id="safe"),
+        # The line above the list is where a count of the pipelines would be stated.
+        pytest.param("{{ pv.caption }}", "{{ pv.caption }} ({{ pv.rows | length }})", id="length"),
+    ],
+)
+def test_a_template_that_unescapes_words_or_states_a_count_is_caught(template: str, drawn: str, planted_as: str) -> None:
+    """The real template with one filter added where it draws. The check's own line is the only problem found, so no other
+    check can be what turns the plant red."""
+    assert read(TEMPLATES[template]).count(drawn) == 1, f"{template} no longer draws {drawn} once"
+    assert planted(_replace("templates", template, drawn, planted_as)) == [
+        f"{template} uses |safe or |length: words are escaped and the page states no count"
+    ]
+
+
 def test_a_row_that_claims_no_source_where_it_may_not_is_caught() -> None:
     data = inputs()
     changed = re.sub(
