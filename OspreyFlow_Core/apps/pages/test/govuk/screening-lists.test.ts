@@ -19,7 +19,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { TEMPLATES, lastImport } from "../../server/views/screeningListsWords.js";
 import { ALL_RIGHTS, CASE_ID, DATASET, caseRow, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
-import { LISTS, NO_SUCH_LIST, seedLists } from "./screeningConduit.js";
+import { LISTS, NO_SUCH_LIST, listsWorldOf, seedLists } from "./screeningConduit.js";
 
 /** React's own section, loaded when the test runs and named by a variable. */
 interface ReactLists {
@@ -126,6 +126,24 @@ describe("The Studio's screening lists on the GOV.UK tree (Scenario SL)", () => 
     expect(pages[3]).toEqual(pages[2]);
   });
 
+  it("SL4: a forged subscribe or stop reading, without the right, without the role or on a dataset not theirs, is sent, refused and said in one sentence; nothing changes", async () => {
+    // Catch-up, 29 November 2026 (rule 4): the writes had no access case of their own.
+    const sentence = "Changing what this dataset reads is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
+    const noRight = await make({ rights: ["edit_pipelines", "load_screening_lists"] });
+    const noRole = await make({ rights: ["add_ingest_files", "load_screening_lists"] });
+    const denied = await make({ datasetsDenied: [DATASET] });
+    for (const w of [noRight, noRole, denied]) {
+      for (const [action, list] of [["subscribe", "list-watch-b"], ["unsubscribe", "list-sanctions-a"]] as const) {
+        const res = await post(w, action, list);
+        expect([403, 404]).toContain(res.status);
+        expect(bannerOf(res.text)).toBe("");
+        expect(textOf(placeOf(res.text))).toBe(sentence);
+      }
+      expect(writes(w)).toHaveLength(2);
+      expect(listsWorldOf(w.me).subscribed[DATASET]).toEqual(["list-sanctions-a"]);
+    }
+  });
+
   it("SL5: Subscribe is one PUT with no body, a 303 and React's sentence in a banner", async () => {
     const w = await make();
     const res = await post(w, "subscribe", "list-watch-b");
@@ -159,6 +177,12 @@ describe("The Studio's screening lists on the GOV.UK tree (Scenario SL)", () => 
     const odd = await post(w, "subscribe", "../list");
     expect([odd.status, summaryOf(odd.text)]).toEqual([404, NO_SUCH_LIST]);
     expect(writes(w)).toHaveLength(1);
+    // Stop reading an unknown list: the route answers 200 whatever the id (it checks no list), so the page judges it by the lists
+    // the answer names, and says the words for a list that does not exist, never "no longer reads list-made-up" (catch-up).
+    const stopped = await post(w, "unsubscribe", "list-made-up");
+    expect([stopped.status, summaryOf(stopped.text), bannerOf(stopped.text)]).toEqual([404, NO_SUCH_LIST, ""]);
+    expect(stopped.text).not.toContain("list-made-up");
+    expect(bannerOf((await w.get(PAGE)).text)).toBe("");
   });
 
   it("SL8: a composite dataset's refusal is said in its words, with no button after it", async () => {

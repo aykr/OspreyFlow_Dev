@@ -189,6 +189,11 @@ async function screeningPost(req: Request, res: Response): Promise<void> {
   }
   const reply = await ask(frame.conduit, { method: action === "subscribe" ? "PUT" : "DELETE", path: v1("datasets", frame.datasetId, "screening-subscriptions", listId) });
   const now = reply?.status === 200 ? readSubscriptions(reply.json) : undefined;
+  if (now !== undefined && !now.lists.some((l) => l.id === listId)) {
+    // The DELETE checks no list and answers 200 whatever the id; the answer names every list, so one it does not name is not there.
+    await show(req, res, frame, { problem: SCREENING_WORDS.noSuchList, status: 404 });
+    return;
+  }
   if (now !== undefined) {
     const name = now.lists.find((l) => l.id === listId)?.name ?? listId;
     req.session.screeningChanged = { datasetId: frame.datasetId, words: action === "subscribe" ? SCREENING_WORDS.nowReads(name) : SCREENING_WORDS.noLongerReads(name) };
