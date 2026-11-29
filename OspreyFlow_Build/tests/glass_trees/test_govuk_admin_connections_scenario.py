@@ -44,21 +44,21 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 GOVUK_TESTS = PAGES / "test" / "govuk"
 #: The page tests that prove CX's rows, each named in its rows' page-test cell.
-PAGE_TESTS = ["admin-connections.test.ts"]
+PAGE_TESTS = ["admin-connections.test.ts", "admin-connections-new.test.ts"]
 KEYBOARD_TEST = GOVUK_TESTS / "keyboard" / "admin-connections.spec.ts"
 SCRIPTS_OFF_TEST = GOVUK_TESTS / "scripts-off" / "admin-connections.spec.ts"
 SECTIONS = PAGES / "server" / "admin" / "sections.ts"
 
 SECTION = "## Scenario CX —"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(CX\d+): """)
-#: CX1 to CX9 (slice AD3k1).
-EXPECTED_IDS = [f"CX{n}" for n in range(1, 10)]
+#: CX1 to CX9 (slice AD3k1), then CX10 to CX21 (slice AD3k2, naming a connection).
+EXPECTED_IDS = [f"CX{n}" for n in range(1, 22)]
 #: The `admin` row's ids before CX's: AP1 to AP64, AX1 to AX15, AR1 to AR22, then DS1 to DS32.
 BEFORE = [f"AP{n}" for n in range(1, 65)] + [f"AX{n}" for n in range(1, 16)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 33)]
 #: The keyboard and scripts-off cases each form needs (rule 13): words in a CX9 case's title.
-WALKED = ("Connected said", "Not connected said")
-#: A keyboard case's title: CX9 for the list's tests.
-WALK_TITLE = re.compile(r"""\btest\(\s*"(CX9: [^"]+)\"""")
+WALKED = ("Connected said", "Not connected said", "Name a connection by keyboard")
+#: A keyboard case's title: CX9 for the list's tests, CX21 for naming a connection.
+WALK_TITLE = re.compile(r"""\btest\(\s*"(CX(?:9|21): [^"]+)\"""")
 
 
 def read(path: Path) -> str:
@@ -146,6 +146,7 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
             ("the refusal", "a 404 with the very same page as a path nothing serves"),
             ("a secret only by its name", "**A secret is only ever its name**"),
             ("who named it is left out", "Who named a connection is read and never drawn"),
+            ("no field takes a secret's value", "**No field takes a secret's value**"),
         )
         if text not in section
     ]
@@ -282,6 +283,9 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the scenario moved before DS", _moved_before_ds, place_problems, "not directly after"),
     ("Connections not listed", _replace("sections", "  connections,\n", ""), section_problems, "not listed"),
     ("the keyboard spec without its Not connected case", _replace("keyboard", "CX9: Test connection by keyboard: the next test button", "Test connection by keyboard: the next test button"), section_problems, "keyboard spec has no keyboard case for Not connected said"),
+    ("no field said to take a secret's value removed", _replace("spec_08", "**No field takes a secret's value**", "A field takes the secret"), prose_problems, "no field takes a secret's value"),
+    ("a naming case retitled", _replace("page_test", 'it("CX14: ', 'it("CX41: '), scenario_problems, "no page test case titled CX14"),
+    ("the scripts-off spec without its naming case", _replace("scripts_off", "CX21: Name a connection by keyboard", "Name a connection by keyboard"), section_problems, "scripts-off spec has no keyboard case for Name a connection by keyboard"),
     ("the scripts-off spec without its Connected case", _replace("scripts_off", "CX9: Test connection by keyboard: the first test button", "Test connection by keyboard: the first test button"), section_problems, "scripts-off spec has no keyboard case for Connected said"),
 ]
 
