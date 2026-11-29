@@ -57,7 +57,8 @@ export interface SavedViewServer {
   base: string;
   /** The fixture's options, live: a case may change what the next read answers. */
   options: SavedViewConduitOptions;
-  calls: { method: string; url: string }[];
+  /** The calls to the case routes so far, read when asked. */
+  calls(): { method: string; url: string }[];
 }
 
 export async function withSavedView(assets: Assets, run: (server: SavedViewServer) => Promise<void>, over: Partial<SavedViewConduitOptions> = {}): Promise<void> {
@@ -93,7 +94,14 @@ export async function withSavedView(assets: Assets, run: (server: SavedViewServe
   );
   if (!running) throw new Error("the pages server did not start");
   try {
-    await run({ base: `http://127.0.0.1:${running.port}`, options: conduit.options, calls: conduit.calls });
+    // The calls to the Conduit's case routes: a sign-in's own report (`/v1/session-events`, SE8c) is not the page's.
+    await run({
+      base: `http://127.0.0.1:${running.port}`,
+      options: conduit.options,
+      calls() {
+        return conduit.calls.filter((c) => c.url.startsWith("/v1/investigations/"));
+      },
+    });
   } finally {
     await running.stop();
     await conduit.stop();

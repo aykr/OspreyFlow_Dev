@@ -36,7 +36,7 @@ test.describe("the saved view page with scripts", () => {
       await expect(page.locator("#saved-view-tables tbody").first().locator("tr")).toHaveCount(40);
       await expect(page.locator("#saved-view-tables tbody").nth(1).locator("tr")).toHaveCount(60);
       // One read for the server's tables, one for the module, through the forwarder, and nothing else.
-      expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(["GET /v1/investigations/k-harbour/views/k-forty", "GET /v1/investigations/k-harbour/views/k-forty"]);
+      expect(calls().map((c) => `${c.method} ${c.url}`)).toEqual(["GET /v1/investigations/k-harbour/views/k-forty", "GET /v1/investigations/k-harbour/views/k-forty"]);
       // The details element opens again to show the tables.
       await page.locator("#saved-view-tables summary").click();
       await expect(page.getByRole("table", { name: "Items in this view" })).toBeVisible();

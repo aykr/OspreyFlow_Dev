@@ -30,7 +30,7 @@ test.describe("the saved view page with scripts switched off", () => {
       await expect(page.locator("#saved-view-tables")).toHaveAttribute("open", "");
       expect(await tabOrder(page)).toEqual(TABLES_TAB_ORDER);
       // The page's own read alone: no script asked the forwarder for anything.
-      expect(calls).toHaveLength(1);
+      expect(calls()).toHaveLength(1);
     });
   });
 
