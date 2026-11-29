@@ -77,6 +77,20 @@
 <div id="connect-columns-hint" class="govuk-hint">{{ cw.columnHint }}</div>
 {% for c in cv.columns %}{{ field(c.id, "column_" + c.part, c.label, c.value) }}{% endfor %}
 </fieldset></div>
+<div class="govuk-form-group"><fieldset class="govuk-fieldset" aria-describedby="connect-key-hint"{% if cv.whySave %} disabled{% endif %}><legend class="govuk-fieldset__legend govuk-fieldset__legend--m">{{ dw.legend }}</legend>
+<div id="connect-key-hint" class="govuk-hint">{{ dw.intro }}</div>
+{% if cv.transformsNote %}<p class="govuk-body" role="note">{{ cv.transformsNote }}</p>{% endif %}
+{% if cv.whySave %}<p class="govuk-hint" data-why-not>{{ cv.whySave }}</p>{% endif %}
+{% for k in cv.keyRows %}{% if k.kind == "kept" %}<p class="govuk-body">{{ k.keptWords }}</p><input type="hidden" name="key_{{ k.n }}_kept" value="{{ k.kept }}">
+{% else %}<div class="govuk-form-group"><label class="govuk-label" for="connect-key-{{ k.n }}">{{ dw.column(loop.index) }}</label>
+<input class="govuk-input govuk-input--width-20" id="connect-key-{{ k.n }}" name="key_{{ k.n }}_field" type="text" spellcheck="false" value="{{ k.field }}"></div>
+<div class="govuk-form-group"><label class="govuk-label" for="connect-key-{{ k.n }}-transform">{{ dw.transform(loop.index) }}</label>
+<select class="govuk-select" id="connect-key-{{ k.n }}-transform" name="key_{{ k.n }}_transform"><option value="">{{ dw.noTransform }}</option>{% for o in k.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+{% endif %}{% endfor %}
+<div class="govuk-button-group"><button type="submit" class="govuk-button govuk-button--secondary" name="op" value="add-key">{{ dw.add }}</button>
+<button type="submit" class="govuk-button govuk-button--secondary" name="op" value="clear-key">{{ dw.clear }}</button></div>
+{% if cv.newVersion %}<p class="govuk-body-s">{{ dw.newVersion }}</p>{% endif %}
+</fieldset></div>
 {{ field("connect-legal-basis", "legal_basis", cw.legalBasis, cv.form.legalBasis, cw.legalHint) }}
 <div class="govuk-button-group">{{ gated(cw.save if cv.pipelineId else cw.create, cv.whySave, "connect-save", "op", "save") }}</div>
 {% if cv.notReady %}<p class="govuk-body">{{ cw.notReady }}</p>{% endif %}

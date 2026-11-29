@@ -115,3 +115,19 @@ export async function readsTheProfileByKeyboard(page: Page, base: string, condui
   await press(page, "a: Back to Connect");
   await expect(page).toHaveURL(`${base}${PATH}&pipeline=rcp-calls`);
 }
+
+/** The deduplication key by keyboard (slice IS5f3): a column typed and given a transform, the draft saved, then the key cleared and saved. */
+export async function setsAndClearsTheKeyByKeyboard(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  seed(conduit);
+  await openStudio(page, base, `${PATH}&pipeline=rcp-calls`);
+  await typeAt(page, "input: Key column 1", "msisdn");
+  await tabTo(page, "select: Transform for key column 1");
+  await page.locator(":focus").selectOption("uk_phone");
+  await press(page, "button: Save", "Space");
+  await expect(banner(page)).toHaveText("Saved: Carrier A calls, version 2.");
+  await press(page, "button: Clear the key");
+  await expect(page.locator("#connect-key-0")).toHaveValue("");
+  await press(page, "button: Save");
+  const sent = conduit.calls.filter((c) => c.method === "PATCH").map((c) => (JSON.parse(c.body) as { deduplicate?: unknown }).deduplicate);
+  expect(sent).toEqual([{ key: [{ field: "msisdn", transform: "uk_phone" }] }, { key: [] }]);
+}

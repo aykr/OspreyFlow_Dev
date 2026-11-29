@@ -5,7 +5,8 @@
  *   GET  /studio/connect?case=<case>                       a new pipeline draft's Connect form
  *   GET  /studio/connect?case=<case>&pipeline=<id>         that draft's own settings, as stored
  *   GET  …&pipeline=<id>&step=profile                       its source profiled (slice IS5f2, `connectProfile.ts`)
- *   POST /studio/connect                                   `op` save (`POST` a draft, or `PATCH` it), or add-unit (redrawn, nothing sent)
+ *   POST /studio/connect                                   `op` save (`POST` a draft, or `PATCH` it), or add-unit, add-key or clear-key
+ *                                                          (each redrawn, nothing sent)
  *   POST /studio/connect?case=…[&pipeline=…]  multipart    a file from the person's computer (round 2, `connectUpload.ts`)
  *
  * In the Studio's frame, with Pipelines as the open place. React's `ConnectScreen` as one GOV.UK form, in React's order and words: the
@@ -19,7 +20,11 @@
  * files on the server and, when editing, the draft. The draft, or a case not theirs, refused is one sentence; the file listing refused
  * is said where the files would be. Saving is a post sent whatever the page guesses, of exactly `ConnectDraftInput` as React's
  * `formToInput` builds it, never `deduplicate` (IS5f3's). Its outcome is a banner held in the session for the draft's page, never in the
- * address. *Continue to Profile* is a link offered when the draft is `ready_for_profile` (IS5f2); a draft not ready says React's sentence.
+ * address. The deduplication key (slice IS5f3, ADR-127 decision 5) is a fieldset of the same form, in React's words: a column per row with
+ * an optional transform (`GET /v1/ingest/transforms`, one column's only), *Add key column* and *Clear the key* (each redrawn, nothing
+ * sent), and a binding the control does not author kept and sent back as it was. The save sends `deduplicate` only when the key
+ * differs from the draft's own (`{"key": […]}`, or `{"key": []}` cleared), so a key left untouched is kept.
+ * *Continue to Profile* is a link offered when the draft is `ready_for_profile` (IS5f2); a draft not ready says React's sentence.
  */
 import type { Request, Response } from "express";
 
@@ -47,6 +52,8 @@ import { formKind } from "./csrf.js";
 import { uploadPost } from "./connectUpload.js";
 import { showProfile } from "./connectProfile.js";
 import { PROFILE_WORDS } from "./views/profileWords.js";
+import { DEDUP_WORDS, deduplicateOf, describeBinding, keyOf, oneColumnTransforms, repeatedOf, rowsFrom, rowsOf } from "./views/dedupWords.js";
+import type { Binding, KeyRow } from "./views/dedupWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 
 declare module "express-session" {
@@ -86,6 +93,10 @@ interface View {
   /** Profile, offered only when the draft is ready for it (slice IS5f2). */
   profileHref: string | null;
   continueWord: string;
+  /** The deduplication key's rows, and the transforms a column may take (slice IS5f3). */
+  keyRows: { n: number; kind: string; field: string; kept: string; keptWords: string; options: { value: string; label: string; selected: boolean }[] }[];
+  transformsNote: string | null;
+  newVersion: boolean;
 }
 
 const plainId = (value: string | undefined): string | null =>
@@ -109,7 +120,7 @@ const refused = (reply: Reply | undefined): number | null => {
 };
 
 function render(req: Request, res: Response, frame: Frame, view: View, status = 200): void {
-  res.status(status).render("studio/connect", context(req, frame, { title: CONNECT_WORDS.title, cv: view, cw: CONNECT_WORDS }));
+  res.status(status).render("studio/connect", context(req, frame, { title: CONNECT_WORDS.title, cv: view, cw: CONNECT_WORDS, dw: DEDUP_WORDS }));
 }
 
 function bare(kind: View["kind"], problem: string[] | null): View {
@@ -135,6 +146,9 @@ function bare(kind: View["kind"], problem: string[] | null): View {
     uploadAction: "",
     profileHref: null,
     continueWord: PROFILE_WORDS.continue,
+    keyRows: [],
+    transformsNote: null,
+    newVersion: false,
   };
 }
 
@@ -165,16 +179,17 @@ async function show(
   res: Response,
   frame: Frame,
   recipeId: string | null,
-  over: { problem?: string[]; status?: number; form?: ConnectForm; sourceKind?: "file" | "typed"; units?: string[] } = {},
+  over: { problem?: string[]; status?: number; form?: ConnectForm; sourceKind?: "file" | "typed"; units?: string[]; keyRows?: KeyRow[] } = {},
 ): Promise<void> {
   const conduit = frame.conduit as Conduit;
   const caseId = frame.caseId as string;
-  const [catalogueReply, schemeReply, meReply, filesReply, draftReply] = await Promise.all([
+  const [catalogueReply, schemeReply, meReply, filesReply, draftReply, transformsReply] = await Promise.all([
     ask(conduit, { path: "/v1/ingest/connectors" }),
     ask(conduit, { path: "/v1/handling-scheme" }),
     ask(conduit, { path: "/v1/me" }),
     ask(conduit, { path: v1("investigations", caseId, "ingest", "source-files") }),
     recipeId === null ? Promise.resolve(undefined) : ask(conduit, { path: v1("investigations", caseId, "ingest", "recipes", recipeId) }),
+    ask(conduit, { path: "/v1/ingest/transforms" }),
   ]);
   // The draft (another unit's, or none, alike), a case not theirs, or a session ended: one sentence, and nothing of the form.
   const stop = refused(catalogueReply) ?? (recipeId === null ? null : refused(draftReply)) ?? (filesReply?.status === 404 || filesReply?.status === 401 ? filesReply.status : null);
@@ -231,6 +246,12 @@ async function show(
   const held = req.session.connectSaved;
   if (held !== undefined) delete req.session.connectSaved;
   const units = over.units ?? (form.units.length > 0 ? form.units : [""]);
+  // The key: as posted, else the draft's own; one empty column row when there is none. The transforms unreadable: none offered, and said.
+  const storedKeyOfDraft = draft === null ? [] : storedKey(draft);
+  const rows: KeyRow[] = over.keyRows ?? rowsOf(storedKeyOfDraft);
+  const drawn: KeyRow[] = rows.length > 0 ? rows : [{ kind: "column", field: "", transform: "" }];
+  const listedTransforms = transformsReply?.status === 200 && Array.isArray(transformsReply.json) ? (transformsReply.json as { name: string; arity: number; parts?: string[] }[]) : null;
+  const options = oneColumnTransforms(listedTransforms ?? []);
   render(
     req,
     res,
@@ -255,6 +276,13 @@ async function show(
       profileHref: draft !== null && draft["ready_for_profile"] === true && recipeId !== null ? `${pageHref(caseId, recipeId)}&step=profile` : null,
       whySave: whyNot(frame.rights, SAVE_NEEDS),
       whyFile: whyNot(frame.rights, FILE_NEEDS),
+      keyRows: drawn.map((r, i) =>
+        r.kind === "kept"
+          ? { n: i, kind: "kept", field: "", kept: JSON.stringify(r.binding), keptWords: DEDUP_WORDS.kept(describeBinding(r.binding)), options: [] }
+          : { n: i, kind: "column", field: r.field, kept: "", keptWords: "", options: options.map((o) => ({ ...o, selected: o.value === r.transform })) },
+      ),
+      transformsNote: listedTransforms === null ? DEDUP_WORDS.transformsUnreadable : null,
+      newVersion: draft !== null && typeof draft["version"] === "number" && draft["version"] > 1,
     },
     over.status ?? 200,
   );
@@ -333,20 +361,28 @@ async function connectPost(req: Request, res: Response): Promise<void> {
   }
   const form = formFrom(fields, units);
   const sourceKind = fields["source_kind"] === "typed" ? "typed" : "file";
+  const keyRows = rowsFrom(fields);
+  if (fields["op"] === "add-key" || fields["op"] === "clear-key") {
+    // Add key column and Clear the key, without a script: drawn again with one more row, or none, and nothing sent.
+    const next: KeyRow[] = fields["op"] === "add-key" ? [...keyRows, { kind: "column", field: "", transform: "" }] : [];
+    await show(req, res, frame, recipeId, { form, sourceKind, units, keyRows: next });
+    return;
+  }
   if (fields["op"] === "add-unit") {
     // The GOV.UK "add another" without a script: the form drawn again with one more unit field, and nothing sent.
-    await show(req, res, frame, recipeId, { form, sourceKind, units: [...units, ""] });
+    await show(req, res, frame, recipeId, { form, sourceKind, units: [...units, ""], keyRows });
     return;
   }
   if (fields["op"] !== "save") {
-    await show(req, res, frame, recipeId, { form, sourceKind, units, problem: [refusalWords(400, { detail: "That was not understood: nothing was saved." }, CONNECT_WORDS.saveWhat)], status: 400 });
+    await show(req, res, frame, recipeId, { form, sourceKind, units, keyRows, problem: [refusalWords(400, { detail: "That was not understood: nothing was saved." }, CONNECT_WORDS.saveWhat)], status: 400 });
     return;
   }
   // React's own checks before a save: a label and a connector, and a unit column with a unit to name.
   const gaps = [!form.label && "a label", !form.connectorProfile && "a connector"].filter(Boolean) as string[];
   const declaration = sourceDeclarationProblem(form);
-  if (gaps.length > 0 || declaration !== null) {
-    await show(req, res, frame, recipeId, { form, sourceKind, units, problem: [...(gaps.length > 0 ? [CONNECT_WORDS.stillToGive(gaps)] : []), ...(declaration === null ? [] : [declaration])], status: 400 });
+  const repeated = repeatedOf(keyRows);
+  if (gaps.length > 0 || declaration !== null || repeated !== null) {
+    await show(req, res, frame, recipeId, { form, sourceKind, units, keyRows, problem: [...(gaps.length > 0 ? [CONNECT_WORDS.stillToGive(gaps)] : []), ...(declaration === null ? [] : [declaration]), ...(repeated === null ? [] : [repeated])], status: 400 });
     return;
   }
   const conduit = frame.conduit;
@@ -356,7 +392,9 @@ async function connectPost(req: Request, res: Response): Promise<void> {
     const stored = await ask(conduit, { path: v1("investigations", caseId, "ingest", "recipes", recipeId) });
     previous = stored?.status === 200 ? ((stored.json as Record<string, unknown> | undefined) ?? null) : null;
   }
-  const body = formToInput(form, previous);
+  // The key only when it differs from the draft's own: set, or cleared to `{"key": []}`; left as stored, it is not sent.
+  const deduplicate = deduplicateOf(keyOf(keyRows), previous === null ? [] : storedKey(previous));
+  const body = { ...formToInput(form, previous), ...(deduplicate === undefined ? {} : { deduplicate }) };
   const reply = await ask(
     conduit,
     recipeId === null
@@ -393,10 +431,18 @@ async function connectPost(req: Request, res: Response): Promise<void> {
         : Array.isArray(d)
           ? d.map((e) => (e as { msg?: unknown })?.msg).filter((m): m is string => typeof m === "string")
           : [refusalWords(reply.status, reply.json, CONNECT_WORDS.saveWhat)];
-    await show(req, res, frame, recipeId, { form, sourceKind, units, problem: words.length > 0 ? words : [refusalWords(reply.status, reply.json, CONNECT_WORDS.saveWhat)], status: reply.status });
+    const listed = (reply.json as { problems?: unknown } | undefined)?.problems;
+    const problems = Array.isArray(listed) ? listed.filter((p): p is string => typeof p === "string") : [];
+    await show(req, res, frame, recipeId, { form, sourceKind, units, keyRows, problem: problems.length > 0 ? problems : words.length > 0 ? words : [refusalWords(reply.status, reply.json, CONNECT_WORDS.saveWhat)], status: reply.status });
     return;
   }
-  await show(req, res, frame, recipeId, { form, sourceKind, units, problem: [refusalWords(502, undefined, CONNECT_WORDS.saveWhat)], status: 502 });
+  await show(req, res, frame, recipeId, { form, sourceKind, units, keyRows, problem: [refusalWords(502, undefined, CONNECT_WORDS.saveWhat)], status: 502 });
+}
+
+/** A draft's own deduplication key, as stored: its bindings, or none. */
+function storedKey(draft: Record<string, unknown>): Binding[] {
+  const key = (draft["deduplicate"] as { key?: unknown } | null | undefined)?.key;
+  return Array.isArray(key) ? (key.filter((b) => typeof b === "object" && b !== null) as Binding[]) : [];
 }
 
 export const studioConnect: PageModule = {
