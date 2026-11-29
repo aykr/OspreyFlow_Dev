@@ -7,6 +7,9 @@ import { defineConfig } from "@playwright/test";
 // itself, with a fake Conduit, the real assets built to a scratch folder, and the in-memory store. No port is fixed: each
 // case starts its own server on a free one, and no deployment, stack or Valkey is touched.
 export default defineConfig({
+  // The run's folder for keyboard proofs (`apps/provedActions.ts`), as the GOV.UK runner's and the workspace's configs name it: PL8b's
+  // `panel-frames.spec.ts` is this runner's first spec to prove a registry's ids, and with no folder `registerCovered` refuses in words.
+  globalSetup: "../../provedActions.ts",
   testDir: ".",
   testMatch: /.*\.spec\.ts$/,
   timeout: 60_000,
