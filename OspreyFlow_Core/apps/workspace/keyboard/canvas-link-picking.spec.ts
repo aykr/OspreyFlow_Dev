@@ -17,7 +17,10 @@ const pathEdge = (id: string, source: string, target: string) => ({ id, type: "A
 /** Two people chosen and Find paths run from the radial list, by the keyboard alone: the canvas focused (the first node
  * chosen), a neighbour walked to and added, the list opened on it. */
 async function findPathsByKeyboard(page: Page): Promise<void> {
-  await page.getByRole("application", { name: "Network canvas" }).focus();
+  // The canvas is waited for before the first key (CO3c, `firstKeyWaits.test.ts`): `page.keyboard` waits for nothing.
+  const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
+  await canvas.focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Space");
   await expect.poll(() => page.evaluate(() => window.__KEYBOARD__?.selection.length)).toBe(2);
