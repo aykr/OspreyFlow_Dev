@@ -36,6 +36,7 @@ import { SessionEnded } from "./accessToken.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
+import { MAX_FORM_BYTES } from "./pages.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import { context, loadFrame, one, pagePathOf } from "./studio.js";
@@ -336,10 +337,12 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
       status: recipe["status"],
     };
     if (posted) {
-      const text = typeof (req.body as Record<string, unknown>)["text"] === "string" ? ((req.body as Record<string, unknown>)["text"] as string) : "";
-      const problems = await saveDefinition(conduit, { caseId, pipelineId }, text);
+      const form = req.body as Record<string, unknown>;
+      const text = typeof form["text"] === "string" ? form["text"] : "";
+      const base = typeof form["base"] === "string" ? form["base"] : undefined;
+      const problems = await saveDefinition(conduit, { caseId, pipelineId }, text, base);
       if (problems === null) return void res.redirect(303, `${pipelineHref(caseId, pipelineId)}&view=definition&saved=1#definition`);
-      view.definition = await definitionOf(conduit, at, { saved: false, typed: text, problems });
+      view.definition = await definitionOf(conduit, at, { saved: false, typed: text, problems, ...(base === undefined ? {} : { base }) });
       return draw(res, 422, view, caseId);
     }
     view.definition = await definitionOf(conduit, at, { saved: q["saved"] === "1" });
@@ -381,4 +384,4 @@ function govukPipeline(
 }
 
 // The GOV.UK tree's page takes the definition's save by POST too (slice IS4d); the Default tree's stays GET alone.
-export const studioPipelinesGovuk: PageModule = { ...PAGE, methods: ["GET", "POST"], trees: ["govuk"], place: { area: "studio", id: "pipelines" }, handler: govukPipelinesGet };
+export const studioPipelinesGovuk: PageModule = { ...PAGE, methods: ["GET", "POST"], formBytes: MAX_FORM_BYTES, trees: ["govuk"], place: { area: "studio", id: "pipelines" }, handler: govukPipelinesGet };

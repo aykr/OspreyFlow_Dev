@@ -110,6 +110,7 @@ BRIEF: dict[str, tuple[str, str]] = {
     "PD35": ("definition, never YAML or recipe", "pipeline-definition.test.ts"),
     "PD36": ("the definition's keyboard walk", "govuk/keyboard/pipeline-drawer.spec.ts"),
     "PD37": ("the same with scripts off", "govuk/scripts-off/pipeline-drawer.spec.ts"),
+    "PD38": ("a save refused when the stored definition moved (O7 (a))", "pipeline-definition.test.ts"),
 }
 #: The rows of the drawer's Preview belong to the preview's own FUNCTIONS row; the rest to the Pipelines place's.
 PREVIEW_ROW = "studio-preview"

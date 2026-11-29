@@ -19,7 +19,7 @@ import type { ForwardSettings, PagesTree } from "./config.js";
 import { csrfProtection } from "./csrf.js";
 import { forwarder, v1Gate } from "./forward.js";
 import { PagesSessionStore } from "./expressStore.js";
-import { placesOf, registerPages, servedBy, uploadPathsOf } from "./pages.js";
+import { formLimitsOf, placesOf, registerPages, servedBy, uploadPathsOf } from "./pages.js";
 import type { PageModule, Places } from "./pages.js";
 import { securityHeaders } from "./headers.js";
 import { IdentityProviderRefused, IdentityProviderUnavailable, LogoutTokenRefused, isRefusalReason } from "./identity.js";
@@ -406,9 +406,13 @@ export function createApp(deps: AppDeps): Express {
   }
   // A /v1 body is the forwarder's to read, whole or streamed: this parser would take it, and refuse past 16 kB.
   const forms = express.urlencoded({ extended: false, limit: "16kb" });
+  // A page that sends a pipeline's definition or working copy as a field asks for more, up to 1 MiB (slice IS4d, `formBytes`).
+  const larger = new Map(
+    [...formLimitsOf((deps.pages ?? []).filter((page) => servedBy(page, tree)))].map(([path, bytes]) => [path, express.urlencoded({ extended: false, limit: bytes })]),
+  );
   app.use((req, res, next) => {
     if (isV1Path(rawPathOf(req))) next();
-    else forms(req, res, next);
+    else (larger.get(req.path) ?? forms)(req, res, next);
   });
   // The anti-forgery token, for a page's own script (a meta tag in the layout) and for its forms. No endpoint returns it.
   app.use((req, res, next) => {

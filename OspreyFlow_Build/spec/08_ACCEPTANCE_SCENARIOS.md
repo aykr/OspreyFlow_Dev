@@ -991,6 +991,7 @@ pipeline is "Supplier orders": a source of orders joined with a source of suppli
 | PD35 | The words say "definition", never "YAML" or "recipe", and the page adds nothing that runs: the text is a declaration (rule 8). | `spec/ingest_studio_redesign/INGEST_STUDIO_REDESIGN_BRIEF_v2.md` "the YAML file is" | `pipeline-definition.test.ts` | GOV.UK |
 | PD36 | By keyboard alone: Tab to Definition, Enter; Tab into the field, type, Tab to Save the definition, Enter; the banner read. | `spec/02_GLASS_FRONTEND.md` "Every canvas action reachable by keyboard." | `govuk/keyboard/pipeline-drawer.spec.ts` | GOV.UK |
 | PD37 | The same with scripts switched off. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `govuk/scripts-off/pipeline-drawer.spec.ts` | GOV.UK |
+| PD38 | A save of a definition that someone changed since the person opened it is refused in words before anything is sent, the typed text kept (the owner's O7 (a): the page reads the stored definition again just before saving). | `spec/09_INGEST_STUDIO.md` "the page reads the stored definition again just before the save" | `pipeline-definition.test.ts` | GOV.UK |
 
 ## Scenario MS — The Studio's Model step as a server-rendered page, with the expected version on the draft's save and discard (slice IS2a, Default tree)
 

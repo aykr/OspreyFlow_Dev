@@ -22,6 +22,10 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
+import { PAGES } from "../../server/pageList.js";
+import { MAX_FORM_BYTES, formLimitsOf } from "../../server/pages.js";
+import type { PageModule } from "../../server/pages.js";
+
 import { CASE_ID, ORDERS_GRAPH, PIPELINE_ID, definitionOf, editor, editorCase, editorConduit, node, supplierOrders } from "../support/pipelineEditorConduit.js";
 import { ALL_RIGHTS, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
@@ -40,11 +44,12 @@ afterEach(async () => {
 const PIPELINE = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`;
 const DEFINITION = `${PIPELINE}&view=definition`;
 const YAML_PATH = `/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}/pipeline/yaml`;
-const SAVE = { case: CASE_ID, pipeline: PIPELINE_ID };
+const SAVE = { case: CASE_ID, pipeline: PIPELINE_ID, base: definitionOf(ORDERS_GRAPH) };
 
 const VIEWER = "To change this definition you need the editor's level on this case.";
 const DEPLOYED = "This pipeline is deployed, so its definition is not changed here: open a new version of it to change it.";
 const SAVED = "The definition is saved.";
+const STALE = "Someone changed this pipeline since you opened its definition, so nothing was saved. Your text is kept below: open the definition again to see the change.";
 const UNREADABLE = "The definition could not be read just now. Try again in a few minutes.";
 
 const decode = (s: string): string => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -207,6 +212,41 @@ describe("a pipeline's definition on the GOV.UK tree (Scenario PD, IS4d)", () =>
       expect(wordProblems(textOf(html)), url).toEqual([]);
       expect(sectionOf(html)).not.toMatch(/<script\b|\son[a-z]+=/);
     }
+  });
+
+  it("PD38: a save of a definition someone changed since it was opened is refused in words, before anything is sent, the text kept", async () => {
+    const w = await make();
+    const page = await w.get(DEFINITION);
+    const base = decode(/<input type="hidden" name="base" value="([^"]*)">/.exec(page.text)?.[1] ?? "");
+    expect(base).toBe(definitionOf(ORDERS_GRAPH));
+    // Someone else saves meanwhile.
+    const record = (w.me.pipelines ?? [])[0] as Record<string, unknown>;
+    record["pipeline"] = { ...ORDERS_GRAPH, nodes: ORDERS_GRAPH.nodes.map((n) => (n.id === "load" ? { ...n, label: "Load it" } : n)) };
+    const res = await w.post("/studio/pipelines", { ...SAVE, base, text: EDITED });
+    expect(puts(w)).toHaveLength(0);
+    expect(refusedProblems(res.text, STALE, EDITED)).toEqual([]);
+    // A browser sends the base's line breaks as CR LF (the HTML form encoding): that is the same text, and saves.
+    const fresh = await make();
+    const crlf = await fresh.post("/studio/pipelines", { ...SAVE, base: definitionOf(ORDERS_GRAPH).replace(/\n/g, "\r\n"), text: EDITED.replace(/\n/g, "\r\n") });
+    expect(crlf.status).toBe(303);
+    // A save with no base is refused the same way: the page never saves a copy it cannot place.
+    const none = await w.post("/studio/pipelines", { ...SAVE, text: EDITED });
+    expect(puts(w)).toHaveLength(0);
+    expect(refusedProblems(none.text, STALE, EDITED)).toEqual([]);
+  });
+
+  it("PD28: the definition's larger form is this page's alone: another page still refuses past 16 kB, and a page may ask for no more than 1 MiB", async () => {
+    const w = await make();
+    const big = `${definitionOf(ORDERS_GRAPH)}${" ".repeat(20_000)}`;
+    // The pipeline page takes it (the gate reads the text; a trailing space changes nothing it declares).
+    expect((await w.post("/studio/pipelines", { ...SAVE, text: big })).status).toBe(303);
+    // Every other page keeps the 16 kB it had.
+    expect((await w.post("/studio/model", { case: CASE_ID, note: " ".repeat(20_000) })).status).toBe(413);
+    // Past the cap, or without POST, a page list does not start.
+    const pipelinePage = PAGES.find((p) => p.id === "studio-pipelines-place" && p.trees?.includes("govuk")) as PageModule;
+    expect(() => formLimitsOf([{ ...pipelinePage, formBytes: MAX_FORM_BYTES + 1 }])).toThrow(/at most 1048576/);
+    expect(() => formLimitsOf([{ ...pipelinePage, methods: ["GET"] }])).toThrow(/only with POST/);
+    expect(formLimitsOf(PAGES)).toEqual(new Map([["/studio/pipelines", MAX_FORM_BYTES]]));
   });
 
   it("planted: each definition check is red against the real page with one thing changed (rule 15)", async () => {

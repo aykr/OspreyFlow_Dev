@@ -486,7 +486,7 @@ POST of the page that sends exactly `{"text": …}` with `PUT …/pipeline/yaml`
 viewer, and a deployed pipeline, read the text in a block of its own with the words for why. The page never refuses a save from its
 own guess of a right: the gate's refusals (a cycle, a text that is not a pipeline), an expert step changed without
 `write_sql_transforms`, and a composite case are the Conduit's, said in its words in an error summary, with what was typed kept and
-nothing saved. A composite case is known only from that refusal: no read tells the page a case is composite before a save. The text
+nothing saved. A save carries the text the person began from, and the page reads the stored definition again just before the save: if it is no longer that text, someone changed the pipeline meanwhile, and the save is refused in words before anything is sent, the typed text kept (the owner's O7 (a); the PUT carries no expected version, so this check is not atomic). A composite case is known only from that refusal: no read tells the page a case is composite before a save. The text
 is a declaration, read by the Conduit and never run (rule 8); nothing on the view runs.
 
 ## 2. Stage 1 — Connect

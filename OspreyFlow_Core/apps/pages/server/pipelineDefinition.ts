@@ -27,6 +27,7 @@ export const DEFINITION_WORDS = {
   hint: "Each step's settings, and the lines between steps. A step that runs SQL needs the right to write SQL transforms.",
   save: "Save the definition",
   saved: "The definition is saved.",
+  stale: "Someone changed this pipeline since you opened its definition, so nothing was saved. Your text is kept below: open the definition again to see the change.",
   viewer: "To change this definition you need the editor's level on this case.",
   deployed: "This pipeline is deployed, so its definition is not changed here: open a new version of it to change it.",
   problemTitle: "There is a problem",
@@ -42,6 +43,8 @@ export interface DefinitionView {
   heading: string;
   /** The text: as the Conduit wrote it, or as the person typed it when a save was refused. `null` when it could not be read. */
   text: string | null;
+  /** The text as the Conduit wrote it when the person opened it: sent back with the save, and checked again just before it (O7). */
+  base: string;
   editable: boolean;
   /** Why the text is read-only, in words; `null` when it may be edited. */
   why: string | null;
@@ -76,22 +79,37 @@ const SAVES = new Set(["editor", "author", "owner"]);
 export async function definitionOf(
   conduit: Conduit,
   at: { caseId: string; pipelineId: string; name: string; version: string; level: string | undefined; status: unknown },
-  after: { saved: boolean; typed?: string; problems?: string[] },
+  after: { saved: boolean; typed?: string; problems?: string[]; base?: string },
 ): Promise<DefinitionView> {
   const editable = SAVES.has(at.level ?? "") && at.status === "draft";
   const why = editable ? null : !SAVES.has(at.level ?? "") ? DEFINITION_WORDS.viewer : DEFINITION_WORDS.deployed;
   const base = { heading: DEFINITION_WORDS.heading(at.name, at.version), editable, why, saved: after.saved && after.problems === undefined, problems: after.problems ?? [] };
-  if (after.typed !== undefined) return { ...base, editable: true, why: null, text: after.typed, alert: null };
+  if (after.typed !== undefined) return { ...base, editable: true, why: null, text: after.typed, base: after.base ?? "", alert: null };
   const read = await ask(conduit, { path: path(at.caseId, at.pipelineId) });
-  if (read.status === 401) return { ...base, text: null, alert: DEFINITION_WORDS.ended };
-  if (read.status !== 200 || !isObject(read.json) || typeof read.json["text"] !== "string" || Object.keys(read.json).length !== 1) {
-    return { ...base, text: null, alert: DEFINITION_WORDS.unreadable };
-  }
-  return { ...base, text: read.json["text"], alert: null };
+  if (read.status === 401) return { ...base, text: null, base: "", alert: DEFINITION_WORDS.ended };
+  const text = textOf(read);
+  if (text === undefined) return { ...base, text: null, base: "", alert: DEFINITION_WORDS.unreadable };
+  return { ...base, text, base: text, alert: null };
 }
 
-/** The save: one PUT of exactly the text. `null` when it is saved; otherwise the words of why not, each one line. */
-export async function saveDefinition(conduit: Conduit, at: { caseId: string; pipelineId: string }, text: string): Promise<string[] | null> {
+/** A read's text, or `undefined` for an answer that is not exactly `{text}`. */
+const textOf = (read: { status: number; json: unknown }): string | undefined =>
+  read.status === 200 && isObject(read.json) && typeof read.json["text"] === "string" && Object.keys(read.json).length === 1 ? read.json["text"] : undefined;
+
+/**
+ * The save: the stored definition read again and held to `base`, the text the person began from (the owner's O7 (a): the PUT
+ * carries no expected version, so a change made meanwhile is caught here, not atomically); then one PUT of exactly the text.
+ * `null` when it is saved; otherwise the words of why not, each one line.
+ */
+export async function saveDefinition(conduit: Conduit, at: { caseId: string; pipelineId: string }, text: string, base: string | undefined): Promise<string[] | null> {
+  const now = await ask(conduit, { path: path(at.caseId, at.pipelineId) });
+  const stored = textOf(now);
+  if (now.status === 401) return [DEFINITION_WORDS.ended];
+  if (now.status === 403 || now.status === 404) return [DEFINITION_WORDS.refused];
+  if (stored === undefined) return [DEFINITION_WORDS.notSent];
+  // A browser sends a form's line breaks as CR LF (the HTML form encoding), so the two are compared with line breaks alike.
+  const lines = (t: string): string => t.replace(/\r\n?/g, "\n");
+  if (base === undefined || lines(stored) !== lines(base)) return [DEFINITION_WORDS.stale];
   const answer = await ask(conduit, { method: "PUT", path: path(at.caseId, at.pipelineId), json: { text } });
   if (answer.status === 200) return null;
   const said = isObject(answer.json) ? answer.json : {};
