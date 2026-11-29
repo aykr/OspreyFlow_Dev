@@ -52,7 +52,8 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
   test("GF4 (SF6, SF5): Enter on a place follows it; on the GOV.UK tree it goes to the workspace's Studio on the same case", async ({ page }) => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
-      await page.getByRole("link", { name: "4 Runs" }).focus();
+      // Pipelines is still a place of the workspace (Runs is a page of this tree since slice IS5d1).
+      await page.getByRole("link", { name: "3 Pipelines" }).focus();
       await page.keyboard.press("Enter");
       await page.waitForURL(`${base}/?investigation=${CASE_ID}&from=case&view=ingest`);
       await openStudio(page, base);
