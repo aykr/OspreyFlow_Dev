@@ -323,12 +323,13 @@ function stopsProblems(html: string, expected: string[]): string[] {
 /** The case's page links to its settings page, as a stop straight after its drawing boards' link. */
 function linkProblems(casePage: string, id: string): string[] {
   const stops = focusable(casePage);
-  const boards = stops.findIndex((s) => s.href === `/cases/boards?case=${id}`);
+  // The timeline's link (slice GG3c) follows the drawing boards' and comes before the settings'.
+  const boards = stops.findIndex((s) => s.href === `/cases/timeline?case=${id}`);
   const settings = stops.findIndex((s) => s.href === settingsOf(id));
   if (settings === -1) return ["the case's page has no stop that links to its settings page"];
   const found: string[] = [];
   if (stops[settings]?.text !== SETTINGS_WORDS.link) found.push(`the settings link says ${JSON.stringify(stops[settings]?.text)}`);
-  if (settings !== boards + 1) found.push("the settings link is not the stop after the drawing boards' link");
+  if (settings !== boards + 1) found.push("the settings link is not the stop after the timeline's link");
   return found;
 }
 
@@ -483,7 +484,8 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
     const casePage = await getAs(w, s, pageOf("c-harbour"));
     expect(casePage.status).toBe(200);
     expect(calls(w.conduit).filter((c) => /\/(datasets|access)$/.test(c))).toEqual([]);
-    expect(calls(w.conduit)).toHaveLength(6);
+    // The case page's six reads, and the rights GG3e's *Add a file* offer reads (merged with the cases stream on away/GG3f1).
+    expect(calls(w.conduit)).toHaveLength(7);
     expect(linkProblems(casePage.text, "c-harbour")).toEqual([]);
     expect(settingsHref("c-harbour")).toBe(settingsOf("c-harbour"));
     // Each read after the case's: a failure, no answer or a refusal (but the access read's 403) is could not be read, a 404 the 404 page,
