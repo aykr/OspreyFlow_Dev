@@ -73,8 +73,19 @@ DRAWN_TEST = PAGES / "test" / "govuk" / "dataset-map-drawn.test.ts"
 DRAWN_NAME = "govuk/dataset-map-drawn.test.ts"
 DRAWN_KEYBOARD = PAGES / "test" / "govuk" / "keyboard" / "studio-dataset-map.spec.ts"
 DRAWN_KEYBOARD_NAME = "govuk/keyboard/studio-dataset-map.spec.ts"
+#: The detail panel (slice DM2, rows DM39 to DM49): its own test, and the GOV.UK walks' DM48 and DM49.
+PANEL_TEST = PAGES / "test" / "govuk" / "dataset-map-panel.test.ts"
+PANEL_NAME = "govuk/dataset-map-panel.test.ts"
+DRAWN_SCRIPTS_OFF = PAGES / "test" / "govuk" / "scripts-off" / "studio-dataset-map.spec.ts"
+DRAWN_SCRIPTS_OFF_NAME = "govuk/scripts-off/studio-dataset-map.spec.ts"
 #: Each drawn row's one test: the GOV.UK tree's, since the Default tree's twin is owed for 0.7.5.
-DRAWN_ROWS: dict[str, str] = {**{f"DM{n}": DRAWN_NAME for n in range(25, 39) if n != 37}, "DM37": DRAWN_KEYBOARD_NAME}
+DRAWN_ROWS: dict[str, str] = {
+    **{f"DM{n}": DRAWN_NAME for n in range(25, 39) if n != 37},
+    "DM37": DRAWN_KEYBOARD_NAME,
+    **{f"DM{n}": PANEL_NAME for n in range(39, 48)},
+    "DM48": DRAWN_KEYBOARD_NAME,
+    "DM49": DRAWN_SCRIPTS_OFF_NAME,
+}
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 #: The page's own path, the row's route since slice GS2.
 PATH = "/studio/dataset-map"
@@ -129,6 +140,18 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "tokens alone, no script, no style, no handler": ("DM36",),
     "by keyboard: each box, column by column, Enter follows": ("DM37",),
     "the Studio's words, never recipe": ("DM38",),
+    # The detail panel (slice DM2).
+    "a pipeline chosen: its facts and Open in the editor, no read of its own": ("DM39",),
+    "a type chosen: its class and the pipelines that write it, none hidden": ("DM40",),
+    "a source chosen: its pipelines; Open the source only with the right (O13 (a))": ("DM41",),
+    "Test on the map is IS4e's own action, its report in the panel": ("DM42",),
+    "a deploy refused in Deploy and run now sends no run": ("DM43",),
+    "a pipeline that writes nothing is offered no action": ("DM44",),
+    "a box not on the map, and a hidden one: the same notice, no panel": ("DM45",),
+    "every action by right; forged posts sent and refused; nothing done": ("DM46",),
+    "no anti-forgery token: refused, nothing sent": ("DM47",),
+    "by keyboard: the panel, its actions and Close": ("DM48",),
+    "with scripts off: the same": ("DM49",),
 }
 
 #: A row that is a duty of the page with no counterpart in a source says so, with a reason; no other row may.
@@ -148,6 +171,8 @@ GOVUK_MARK = "\n/* ---- govuk/dataset-map.test.ts ---- */\n"
 #: And after them, the drawn map's test and the GOV.UK keyboard walk (slice DM1).
 DRAWN_MARK = "\n/* ---- govuk/dataset-map-drawn.test.ts ---- */\n"
 KEYBOARD_MARK = "\n/* ---- govuk/keyboard/studio-dataset-map.spec.ts ---- */\n"
+PANEL_MARK = "\n/* ---- govuk/dataset-map-panel.test.ts ---- */\n"
+SCRIPTS_OFF_MARK = "\n/* ---- govuk/scripts-off/studio-dataset-map.spec.ts ---- */\n"
 
 
 def norm(text: str) -> str:
@@ -216,10 +241,17 @@ def problems(
     # with a marker between them; each row names both and runs on both trees.
     both, _, drawn_part = page_test.partition(DRAWN_MARK)
     default_test, _, govuk_test = both.partition(GOVUK_MARK)
-    drawn_test, _, keyboard_walk = drawn_part.partition(KEYBOARD_MARK)
+    drawn_test, _, rest = drawn_part.partition(KEYBOARD_MARK)
+    keyboard_walk, _, rest = rest.partition(PANEL_MARK)
+    panel_test, _, scripts_off_walk = rest.partition(SCRIPTS_OFF_MARK)
     titled = titles_in(default_test)
     govuk_titled = titles_in(govuk_test)
-    drawn_titled = {DRAWN_NAME: titles_in(drawn_test), DRAWN_KEYBOARD_NAME: titles_in(keyboard_walk)}
+    drawn_titled = {
+        DRAWN_NAME: titles_in(drawn_test),
+        DRAWN_KEYBOARD_NAME: titles_in(keyboard_walk),
+        PANEL_NAME: titles_in(panel_test),
+        DRAWN_SCRIPTS_OFF_NAME: titles_in(scripts_off_walk),
+    }
     for sid, cells in rows.items():
         _, behaviour, source, page, tree = cells
         if sid in DRAWN_ROWS:
@@ -332,6 +364,10 @@ def problems(
             ("20 November", "the ruling of 20 November it reverses"),
             ("No line joins two pipelines", "that no line joins two pipelines (O12 (a))"),
             ("add_ingest_files", "who sees the registered sources' names (O13 (a))"),
+            # The detail panel (slice DM2).
+            ("The detail panel", "that a chosen box opens its detail"),
+            ("Uses the saved pipeline", "that the map's actions use what is saved"),
+            ("Deploy and run now", "that Load now is a pipeline's Deploy and run now"),
         ):
             if need not in text:
                 found.append(f"spec/09 section 1.2 does not say {why} (looked for {need!r})")
@@ -405,6 +441,10 @@ def real() -> tuple[str, str, str, dict[str, str], list[dict[str, str]], dict[st
         + (read(DRAWN_TEST) if DRAWN_TEST.is_file() else "")
         + KEYBOARD_MARK
         + (read(DRAWN_KEYBOARD) if DRAWN_KEYBOARD.is_file() else "")
+        + PANEL_MARK
+        + (read(PANEL_TEST) if PANEL_TEST.is_file() else "")
+        + SCRIPTS_OFF_MARK
+        + (read(DRAWN_SCRIPTS_OFF) if DRAWN_SCRIPTS_OFF.is_file() else "")
     )
     return spec_08, read(SPEC_09), page_test, sources, functions, words
 

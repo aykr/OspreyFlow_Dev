@@ -24,7 +24,8 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ALL_RIGHTS, CASE_ID, DATASET, caseRow, person, textOf, world } from "../support/studioWorld.js";
+import { DEPOT_VISITS, HIDDEN_RETURNS, SUPPLIER_ORDERS, item, node, reader, recipe } from "../support/datasetMapFixture.js";
+import { ALL_RIGHTS, CASE_ID, DATASET, caseRow, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 
@@ -41,43 +42,6 @@ afterEach(async () => {
 const PATH = `/studio/dataset-map?case=${CASE_ID}`;
 const REFUSED = "The dataset map is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 const EMPTY = "No pipeline loads this dataset yet.";
-
-// ------------------------------------------------------------------------------------------------ "Supplier deliveries", synthetic
-
-type Node = { id: string; kind: string; label: string; config: Record<string, unknown> };
-const node = (id: string, kind: string, label: string, config: Record<string, unknown> = {}): Node => ({ id, kind, label, config });
-function chain(sources: { id: string; label: string; file: string }[]) {
-  return {
-    nodes: [node("domain", "domain_model", "Domain model"), ...sources.map((s) => node(s.id, "source", s.label, { source_location: s.file })), node("profile", "profile", "Profile"), node("map", "map", "Map"), node("load", "load", "Load")],
-    edges: [...sources.map((s) => ({ source: "domain", target: s.id })), ...sources.map((s) => ({ source: s.id, target: "profile" })), { source: "profile", target: "map" }, { source: "map", target: "load" }],
-  };
-}
-const item = (ref: string, type: string, pole: string) => ({ ref, type, pole_class: pole, match_on: null, on_match: "create", properties: {} });
-function recipe(id: string, label: string, status: string, sources: { id: string; label: string; file: string }[], template: unknown, over: Record<string, unknown> = {}): Record<string, unknown> {
-  return { recipe_id: id, version: 2, status, label, dataset_id: DATASET, owning_unit: "unit-1", created_by: "analyst-1", created_at: "2026-11-20T10:00:00Z", source_location: sources[0]?.file, pipeline: chain(sources), row_template: template, ...over };
-}
-const SUPPLIER_ORDERS = recipe(
-  "r-supplier-orders",
-  "Supplier orders",
-  "published",
-  [
-    { id: "orders", label: "Orders", file: "orders.csv" },
-    { id: "suppliers", label: "Suppliers", file: "suppliers.csv" },
-  ],
-  { entities: [item("org", "Organisation", "Organisation"), item("delivery", "Delivery", "Event")], edges: [{ type: "SUPPLIED_BY", from: "delivery", to: "org", properties: {} }] },
-);
-const DEPOT_VISITS = recipe("r-depot-visits", "Depot visits", "draft", [{ id: "visits", label: "Visits", file: "visits.csv" }], {
-  entities: [item("depot", "Location", "Location"), item("visit", "Delivery", "Event")],
-  edges: [{ type: "AT", from: "visit", to: "depot", properties: {} }],
-});
-/** Another unit's pipeline: the Conduit does not give it to this reader (the registry is read in the reader's own unit). */
-const HIDDEN_RETURNS = recipe("r-hidden-returns", "Hidden returns", "published", [{ id: "returns", label: "Returns", file: "returns.csv" }], {
-  entities: [item("parcel", "Parcel", "Object")],
-  edges: [{ type: "RETURNED_BY", from: "parcel", to: "parcel", properties: {} }],
-}, { owning_unit: "unit-2" });
-
-const reader = (over: Partial<Person> = {}): Person =>
-  person({ rights: ALL_RIGHTS.filter((r) => r !== "add_ingest_files"), cases: [caseRow({ datasets: ["Supplier deliveries (synthetic)"] })], pipelines: [SUPPLIER_ORDERS, DEPOT_VISITS, HIDDEN_RETURNS], ...over });
 
 // ------------------------------------------------------------------------------------------------ reading the drawing
 

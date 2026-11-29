@@ -155,3 +155,50 @@ export async function drawnBoxesWalk(page: Page, base: string): Promise<void> {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/[?&]chosen=pipeline%3A|[?&]chosen=pipeline:/);
 }
+
+/** A person for the panel's walk (slice DM2): "Supplier orders", a draft whose template writes an Organisation, and Test's right. */
+export const PANEL_PERSON: Partial<Person> = {
+  cases: [caseRow({ domains: [] })],
+  proposals: [],
+  rights: ["edit_pipelines", "verify_pipelines", "publish_pipelines", "run_pipelines", "edit_target_model", "accept_types"],
+  pipelines: [
+    {
+      recipe_id: "r-supplier-orders",
+      version: 2,
+      status: "draft",
+      label: "Supplier orders",
+      dataset_id: DATASET,
+      source_location: "orders.csv",
+      pipeline: graph(["source", "map", "load"]),
+      row_template: { entities: [{ ref: "org", type: "Organisation", pole_class: "Organisation", on_match: "create", properties: {} }], edges: [] },
+    },
+  ],
+};
+
+/**
+ * The detail panel by keyboard (slice DM2; scenarios DM48 and DM49): Enter on a pipeline's box opens its panel, which takes the
+ * focus; Tab reaches Test; Enter on it draws the outcome in the panel; Close takes the person back to the box.
+ */
+export async function panelWalk(page: Page, base: string): Promise<void> {
+  await openMap(page, base);
+  const box = page.locator("figure.dataset-map-drawing [data-key='pipeline:r-supplier-orders']");
+  for (let i = 0; i < 60 && !(await box.evaluate((b) => b === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+  await expect(box).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/chosen=pipeline:r-supplier-orders#detail$/);
+  const panel = page.getByRole("complementary", { name: "Supplier orders" });
+  await expect(panel).toBeVisible();
+  await expect(page.locator(":target")).toBeFocused();
+  const test = panel.getByRole("button", { name: "Test", exact: true });
+  for (let i = 0; i < 20 && !(await test.evaluate((b) => b === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+  await expect(test).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("complementary", { name: "Supplier orders" })).toContainText("What happened");
+  const close = page.getByRole("complementary", { name: "Supplier orders" }).getByRole("link", { name: "Close", exact: true });
+  for (let i = 0; i < 40 && !(await close.evaluate((b) => b === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("complementary", { name: "Supplier orders" })).toHaveCount(0);
+  await expect(page.locator(":target")).toBeFocused();
+  expect(await page.locator(":target").getAttribute("data-key")).toBe("pipeline:r-supplier-orders");
+}
