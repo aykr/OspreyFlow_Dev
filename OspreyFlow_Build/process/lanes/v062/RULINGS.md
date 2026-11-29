@@ -3,6 +3,86 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 15:40 UTC: IS4a's round 4 (the owner's send-back line; for IS4a's builder, this binds its round)
+
+The train of SE9j, CO3l and IS4a was red at the full gate (`~/.ospreyflow/slice-line/trains/train-5446c1d2.log`, about line 3970):
+- **The failing case:** `tests/glass_trees/test_govuk_help_scenario.py::test_the_check_fails_for_each_planted_fault[a row run on the other tree]`, "a row run on the other tree: the check found nothing".
+- **The cause, a test-only fault:** the plant is `_replace("spec_08", "| GOV.UK |", "| Default |")` (about :401), and `_replace` replaces the first match anywhere in `spec/08` (about :366-371). IS4a adds two `| GOV.UK |` rows to `spec/08` above the help scenario's rows, so the plant changes IS4a's row and the help check sees nothing.
+
+**This round is one row and nothing else:**
+
+| Do | Done when |
+| --- | --- |
+| Anchor the plant to the help scenario's own section, for example by planting inside the text `section_of(data["spec_08"])` returns, or by matching a help row's id. Keep it the real input with one thing changed (rule 15). It must still turn the check red for the reason it names. Change no page or server code, and no scenario row. | `test_govuk_help_scenario.py` is green on your branch merged with main, and the plant case is red when its check is broken. Your frozen checks are green. |
+
+Then the verifier, then a train with the pre-flight in front.
+
+## 29 November 2026, about 15:35 UTC: IS4a's base branch; the scans in a train (the owner, in chat)
+
+- **F. `base-IS4a` is on origin at `9abd3e4b`**, put there by the owner's hand. The pipeline editor's stream started on the server on it at 15:27. IS4a itself merges later, after its round, in a train.
+- **B. Inside the lock, the scans are skipped for a part in a train,** since the train's gate runs `make test` on the final candidate.
+  - **Not now: after CO3m has merged.**
+  - It is written red-first with its own tests. It is first checked that `scan_map.tsv` names no file `make test` ignores. It is proved on one real train before it stays on.
+  - **A part merged alone keeps its scans.** The checks (the 3 minutes) stay as they are. The pre-flight runs the scan-map tests before the lock, so attribution is kept.
+- **C. `NO_DUPLICATE_PYTEST.diff` (`39f7040f`)** is applied by the owner with the adviser's command, which stages `OspreyFlow_Build/Makefile` alone. **A command for the owner never uses `git commit -a` or `git add -A`:** the tree always holds his modified files. The conductor records the commit when it lands, and it reaches origin with the merge script's push-pending.
+- **A, D and E** are agreed as set out at 15:25.
+- **G.** The adviser puts the listed items to the owner as options. Two are answered: **IS4f's O4 is (a),** a release never runs as the releaser; **GA1b to GA1d stand at their briefs' (a),** unless the adviser brings one back.
+
+## 29 November 2026, about 15:25 UTC: pre-flight, the per-part step, pruning, IS4a's base branch (the owner, in chat; no change to the line's code)
+
+- **A. Pre-flight, from the next train on.** Before a train or unit takes the merge lock, it is stacked in a scratch worktree, and the tests its parts own are run there by hand: each part's acceptance command and the test files it adds or changes, its planted-fault checks included. A part red there leaves the train before the proof and goes to a round; the rest go on.
+  - **The conductor adds** the scan-map tests of the files each part touches, because IS4a's red was in a test it did not change (`test_govuk_help_scenario.py`, which reads the `spec/08` IS4a changed).
+- **B. The per-part step** is reported to the owner before anything is changed.
+- **C. Pruning, decided:**
+  - The nine image scans stay in the proof.
+  - The deployment checks stay as they are; no path rule.
+  - **The duplicated pytest halves of `cp-policy-check` and `chart-check` come out** (`NO_DUPLICATE_PYTEST.diff`, sha256 `39f7040f…`). The owner applies it by hand between two trains.
+- **D.** SE9j and CO3l were not at fault. From now on, parts not at fault go together, not one an hour.
+- **E. What can go now, after CO3m and AD1c:** GG5b1, SE9l (the pathfinder's audit fix, a security part) and GA1b to GA1d as one unit, each with the pre-flight. Then the units, in the conductor's order, each with the pre-flight in front.
+- **F. IS4a stops blocking the pipeline editor's stream.** The owner pushes IS4a's verified tip (`9abd3e4b`) by hand to `origin` as `base-IS4a`, with no pull request, so the server builds the editor on it today. IS4a itself merges later in a train, after its round, proved as usual.
+- **G.** The owner's items inside the built streams are put to him as options by the adviser.
+- **Order unchanged:** CO3m first and alone when verified, then AD1c.
+
+## 29 November 2026, about 14:20 UTC: CO3m's cause and the owner's answers (for CO3m's builder: these bind its round)
+
+**The cause, from CO3m's builder: a fault in the product.** When a wait for the models-file lock is cancelled, closing the file descriptor (`services/api/model_admin.py:833`) while another thread is blocked in `flock` on it can freeze the event loop on macOS. If the lock's holder runs on that same loop, the freeze is permanent.
+- **Reproduced red** through the real `start()` and `close()`: the first hang came after 510, 3, 1,594, 1,457 and 230 runs, in five attempts.
+- **Not yet shown:** that this trigger stalled the train.
+
+**The owner's answers:**
+1. **CO3m's clear-stop line is in `resume.tsv`.** The round goes on: the acceptance test red first, the fix, 20 clean runs in a row of the four files, and the report.
+2. **A Models request waits 30 seconds for the models-file lock, then is refused in words** (the owner's (b)). Two things follow, and the builder handles both:
+   - **The refusal is not a fault.** A holder can keep the lock legitimately for up to about 30 seconds during a gateway call (`model_admin.py:469`, `timeout=30.0`), so a refusal after 30 seconds can happen with nothing wrong. The sentence says so plainly (the settings are being changed by someone else; try again shortly), does not read as a fault, and changes nothing.
+   - **The background sweep is not a person's request.** The report says what the sweep does when it cannot take the lock in time: it skips this pass and tries at the next one; it never hangs and never piles up. A test proves it.
+3. **The report gives the Linux answer plainly:** can a cancelled wait freeze the loop on Linux, yes or no, with the evidence. A deployment runs Linux.
+4. **When CO3m is verified, it merges first and alone,** ahead of any waiting train. AD1c follows it.
+
+## 29 November 2026, about 14:15 UTC: the whole-dataset load; stalls and proofs (the owner, in chat)
+
+**The whole-dataset load** (briefs on `drafts/dataset-load`, in `slices/drafts_2026-11-29/dataset_load/`: IS6b1 the Conduit's load, IS6b2 the report, IS6b3 the map's action and report page). Its build stream started on the server (session `load`, on the default account).
+
+1. **Every question L1 to L8 in that INDEX is answered (a).** These are said outright:
+   - **L3:** a failure stops only the pipelines set to run after it; the rest carry on.
+   - **L7:** a dataset with no stored order loads by name, and the report says so.
+   - **L4:** an order through a pipeline the starter cannot see is refused before anything runs, in one sentence that names and counts nothing.
+   - **L8:** one load at a time per unit, and another unit's load is never told.
+   - **After 0.7.0:** the scheduler's start, the job file and the cover. S-O1 (a) stands.
+   - This reverses S-O3 (a) for X3 alone.
+2. **The owner's word is given for the new Conduit table `dataset_loads`** (D225 item 6).
+3. **"approved: ADR141_AMENDMENT_4 11d1310b"** (spec/06 only).
+   - **The conductor's check:** Amendment 4 follows Amendment 3, IS6a's, proposed on 24 November. **Amendment 3 was never applied:** IS6a merged on 24 November and its record stayed a proposed diff (`IS6a_diffs/IS6a_ADR141_AM3.diff`). That diff no longer applies, because spec/06's end has moved. Neither number is reserved.
+   - **Amendment 4 also cites four test files that IS6b1 to IS6b3 will write.** On main today, `citation-check` refuses it.
+   - **The re-cut diffs** (the same added lines as the originals, each with its reservation row):
+     - `ADR141_AMENDMENT_3_recut.diff`, sha256 `d4e268f6…`;
+     - `ADR141_AMENDMENT_4_after_3.diff`, sha256 `98159bd1…`.
+     Both are for the owner's approval.
+4. **Shared files:** IS6b3 edits the dataset map's files that DM1 and DM2 also edit, and IS6b1 moves code in Run now's route that IS4e round 2 touches. The INDEX's shared-files table gives the order it recommends.
+
+**Stalls and proofs:**
+- **No change to the line:** no finish-stalled verb, no Makefile change. CO3m is the cure.
+- **If the SE9j, CO3l and IS4a proof stalls at the same stack, proofs keep running rather than trains being held,** unless they can be seen slowing CO3m's builder or verifier; then they are held, and the owner is told.
+- **When CO3m is verified, it merges first and alone,** ahead of any waiting train, so the next proof is the first with the fix in it. AD1c follows it.
+- **The owner wants one count at 18:00:** proofs started and proofs stalled today, with times.
 ## 29 November 2026, about 13:30 UTC: the rebased ADR-140 diff approved; IS4a brought forward (the owner, in chat)
 
 - **"approved: ADR140_AMENDMENT_23_after_152 c3f9896b".** The adviser checked the hash, that its spec/06 lines are identical to the approved `aaf49fb5`, the one reservation row, and that it applies after `AD4_0_ADR152_AMENDMENT` on a scratch copy of main.
