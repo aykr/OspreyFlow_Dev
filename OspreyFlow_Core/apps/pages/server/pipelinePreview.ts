@@ -21,6 +21,7 @@
 import { ConduitUnreachable, v1 } from "./conduit.js";
 import type { Conduit } from "./conduit.js";
 import type { Chosen } from "./views/pipelineWords.js";
+import { PIPELINES_WORDS } from "./views/pipelinesWords.js";
 import { readReport } from "./views/verifyWords.js";
 import type { Report } from "./views/verifyWords.js";
 
@@ -50,6 +51,7 @@ export const PREVIEW_WORDS = {
   refused: "This preview is not available to you: it needs rights you do not hold, or the pipeline is no longer one of this dataset's.",
   unreadable: "The preview could not be read just now. Try again in a few minutes.",
   settings: "Settings",
+  ended: PIPELINES_WORDS.ended,
 } as const;
 
 /** `NodePreview.tsx`'s `PREVIEW_ERRORS`: a refusal the routes name by a code, in the screen's words. */
@@ -99,6 +101,7 @@ function refusal(answer: Answer): PreviewView {
   if (answer.status === 403 && code === "right_required" && (said["right"] ?? detail["right"]) === "write_sql_transforms") return words(PREVIEW_WORDS.expertRight);
   if (answer.status === 409 && code !== undefined && Object.hasOwn(PREVIEW_ERRORS, code)) return words(PREVIEW_ERRORS[code] as string);
   if (answer.status === 403 || answer.status === 404) return words(PREVIEW_WORDS.refused);
+  if (answer.status === 401) return words(PREVIEW_WORDS.ended, true);
   return words(PREVIEW_WORDS.unreadable, true);
 }
 
