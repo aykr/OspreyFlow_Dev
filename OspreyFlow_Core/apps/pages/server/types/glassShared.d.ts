@@ -231,3 +231,47 @@ export const MAP_SCHEDULES: { hours: 0 | 6 | 24 | 168; label: string }[];
  */
 export const GRADING_COMMAND: string;
 export const GRADING_PARTS: { key: "source" | "intelligence" | "handling"; label: string }[];
+
+/*
+ * Admin › Audit's words and query (slice AD3v): `packages/glass-shared/src/admin/auditWords.ts`, moved out of the React
+ * `admin/sections/Audit.tsx`. `test/govuk/admin-audit.test.ts` holds each to the package's own type.
+ */
+export interface AuditQuery {
+  held_in: "case_and_admin" | "rules" | "models";
+  kind?: string;
+  who?: string;
+  case?: string;
+  dataset?: string;
+  since?: string;
+  until?: string;
+  offset?: number;
+  limit?: number;
+}
+export interface AuditForm {
+  held_in: AuditQuery["held_in"];
+  kind: string;
+  who: string;
+  case: string;
+  dataset: string;
+  since: string;
+  until: string;
+}
+export interface AuditEntryShape {
+  recorded_at: string;
+  who: string;
+  action: string;
+  kind: "assertions" | "loads_and_promotions" | "types" | "people_and_roles" | "datasets" | "rules" | "models" | "reads_and_other";
+  held_in: "case_and_admin" | "rules" | "models";
+  investigation_id?: string | null;
+  case_name?: string | null;
+  detail?: Record<string, unknown> | null;
+  words_withheld?: boolean;
+  result_cardinality?: number | null;
+}
+export const AUDIT_RECORDS: { value: AuditQuery["held_in"]; label: string }[];
+export const AUDIT_KINDS: { value: string; label: string }[];
+export const AUDIT_KIND_LABEL: Record<AuditEntryShape["kind"], string>;
+export const AUDIT_PAGE: number;
+export function actionWords(action: string): string;
+export function entryWords(entry: AuditEntryShape): string;
+export function auditQueryOf(form: AuditForm, offset: number): AuditQuery;

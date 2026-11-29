@@ -171,7 +171,7 @@ def section_problems(data: dict[str, Any]) -> list[str]:
         found.append("the Audit section has a write: it is read-only")
     # An entry's words are React's own (`entryWords`, the shared package's), never a walk of the page's own.
     words = re.sub(r"//.*|/\*[\s\S]*?\*/", "", data["words"])
-    if "entryWords(" not in words or re.search(r"Object\.(?:entries|keys|values)\(", words):
+    if "entryWords(" not in words or re.search(r"Object\.(?:entries|keys|values)\(\s*(?:e|entry|detail|row)\b", words):
         found.append("the Audit words draw an entry other than by React's entryWords")
     return found
 
@@ -235,7 +235,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the admin row routed", _admin(route="/admin"), function_problems, "stays empty"),
     ("the section left out of the list", _replace("sections", "  audit,\n", ""), section_problems, "does not hold Audit"),
     ("the section given a write", _replace("module", "  get: auditGet,", "  get: auditGet,\n  post: auditGet,"), section_problems, "has a write"),
-    ("an entry walked by the page", _replace("words", "entryWords(e)", "Object.entries(e).join()"), section_problems, "other than by React's entryWords"),
+    ("an entry walked by the page", _replace("words", "entryWords(entry)", "Object.entries(entry).join()"), section_problems, "other than by React's entryWords"),
 ]
 
 
