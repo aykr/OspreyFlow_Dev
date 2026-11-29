@@ -87,7 +87,7 @@ SPLIT_ROWS = {
     "reports-figures": "Reports: Reports and Figures views, trends, packs, published and data feeds",
     "reports-dashboards": "Reports: embedded dashboards and the alert monitoring board",
 }
-EXPECTED_FUNCTIONS = 50
+EXPECTED_FUNCTIONS = 51
 
 
 def read(path: Path) -> str:
