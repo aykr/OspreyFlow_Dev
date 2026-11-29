@@ -326,6 +326,28 @@ test.describe("expanding the live graph", () => {
     expect(await post(`/v1/investigations/${CASE}/expand/preview`, { request: { node_ids: ["a"], depth: 1, sneaky: true }, extra: 1 })).toBe(200);
     expect(server.writes.every((w) => w.bearer !== "")).toBe(true);
   }));
+
+  test("GW41: a reader without the right to investigate: every working-set route refuses 403 right_required before the case's gate, and nothing is drawn or sent", async ({ page }) => {
+    await withLive(
+      assets,
+      async (server) => {
+        await openLive(page, server.base);
+        await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
+        await onFirst(page);
+        await page.keyboard.press("Enter");
+        // The preview is refused, so its size is not known: asked first, nothing sent.
+        await expect(prompt(page)).toContainText("The size of this expansion could not be counted.");
+        const refused = server.writes.filter((w) => w.path.endsWith("/expand/preview"));
+        expect(refused.length).toBeGreaterThan(0);
+        expect(server.writes.filter((w) => w.path.endsWith("/expand"))).toEqual([]);
+        await prompt(page).getByRole("button", { name: "Add all of them" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(prompt(page)).toContainText("You need the Editor level on this case to change its graph.");
+        await expect(drawn(page)).toHaveAttribute("data-drawn-items", "6");
+      },
+      { snapshots: [LINE], level: "editor", rights: [], world: { around: { a: { OWNS: 1 } } } },
+    );
+  });
 });
 
 async function walkTo(page: Page, name: string): Promise<void> {
