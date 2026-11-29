@@ -383,3 +383,25 @@ def test_a_held_row_shows_nothing_its_reader_may_not_read() -> None:
             await store.close()
 
     asyncio.run(run())
+
+
+def test_a_release_says_which_rows_it_left_held_even_where_its_counts_are_withheld() -> None:
+    from services.api.load_records import report_view
+
+    from schemas.ingest import LoadReport
+
+    reader = LOADER
+    report = LoadReport(
+        load_id="load-r", recipe_id="r", recipe_version=3, nodes_created=1,
+        release_notes=["Row 0 is still held: …"],
+        markings=[_marking("SECRET")],
+    )  # fmt: skip
+    shown = report_view(report, reader, SCHEME)
+    assert shown.withheld and shown.nodes_created == 0
+    assert shown.release_notes == ["Row 0 is still held: …"]
+
+
+def _marking(classification: str) -> Any:
+    from schemas.domain import Handling
+
+    return Handling(**{**OFFICIAL, "classification": classification})
