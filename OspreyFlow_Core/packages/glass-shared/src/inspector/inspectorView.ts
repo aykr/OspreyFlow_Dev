@@ -135,6 +135,7 @@ export function linkHistoryOf(body: unknown): LinkHistory | undefined {
 /** The part of an `EventRecord` the inspector reads. */
 export interface InspectorEvent {
   event_id: string;
+  edge_type: string;
   occurred_at: string;
   properties: Record<string, unknown>;
 }
@@ -155,7 +156,7 @@ export function linkEventsOf(body: unknown): InspectorEventPage | undefined {
     for (const key of ["event_id", "edge_id", "edge_type", "source_id", "target_id", "investigation_scope"]) if (!isText(event[key])) return undefined;
     if (!isWhen(event["occurred_at"]) || !isObject(event["handling"])) return undefined;
     if (event["properties"] !== undefined && !isObject(event["properties"])) return undefined;
-    events.push({ event_id: event["event_id"] as string, occurred_at: event["occurred_at"] as string, properties: (event["properties"] as Record<string, unknown> | undefined) ?? {} });
+    events.push({ event_id: event["event_id"] as string, edge_type: event["edge_type"] as string, occurred_at: event["occurred_at"] as string, properties: (event["properties"] as Record<string, unknown> | undefined) ?? {} });
   }
   return { total: body["total"] as number, offset: body["offset"] as number, limit: body["limit"] as number, events };
 }
@@ -206,6 +207,16 @@ export function sharedContactsOf(body: unknown): InspectorContacts | undefined {
     contacts.push({ node: { type: node["type"], properties: (node["properties"] as Record<string, unknown> | undefined) ?? {} }, shared: contact["shared"] as number });
   }
   return { contacts, total: body["total"] as number };
+}
+
+/** The events' noun where the caller holds no source node to ask (`eventsNoun` reads its `endpoint_kind`): the server, which cannot
+ * read a node by id. Read from the page itself: links of communication whose events carry a subject are emails, those with text but no
+ * subject messages, anything else events. The module, which has the store, asks `eventsNoun` instead. */
+export function eventsNounOfPage(page: InspectorEventPage): EventsNoun {
+  const said = page.events.filter((e) => e.edge_type === "COMMUNICATED_WITH");
+  if (said.length === 0 || said.length !== page.events.length) return "events";
+  if (said.some((e) => typeof e.properties["subject"] === "string")) return "emails";
+  return said.some((e) => typeof (e.properties["body"] ?? e.properties["text"]) === "string") ? "messages" : "events";
 }
 
 // ------------------------------------------------------------------------------------------------ the view model

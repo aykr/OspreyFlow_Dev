@@ -41,6 +41,8 @@ import { PLAY_WORDS, clockOver, dayOf, itemTimes, rangeOf, readFirstSeen, saidEv
 import type { Clock, FirstSeenAnswer } from "./livePlayback.js";
 import type { LiveQuery, LiveTable } from "./liveMatrix.js";
 import { cycle } from "./savedViewLogic.js";
+import { attachInspector } from "./liveInspector.js";
+import type { Selected } from "./liveInspector.js";
 
 interface PageData {
   page: string;
@@ -128,6 +130,35 @@ function start(): void {
   const labelOfId = (id: string): string | undefined => {
     const node = graph()?.hasNode(id) ? graph()?.getNodeAttribute(id, "data") : undefined;
     return node ? itemLabel(node) : undefined;
+  };
+  // GG3d1: the inspector, in PL8b's frame's `inspector` panel: the focused item, or the link L reached.
+  const inspectorBox = byId("inspector");
+  const inspector = inspectorBox ? attachInspector({ caseId: data.case, place: { caseId: data.case, ...(data.window ? { window: { from: data.window.from, to: data.window.to } } : {}) }, box: inspectorBox }) : null;
+  let edgeTypes: { name: string; label?: string | null; from: string[]; to: string[]; system?: boolean }[] = [];
+  const inspect = (): void => {
+    const g = graph();
+    if (!inspector || !g) return;
+    let selected: Selected = { kind: "none" };
+    if (link !== null && g.hasEdge(link)) {
+      const edge = g.getEdgeAttribute(link, "data");
+      const source = g.source(link);
+      const target = g.target(link);
+      selected = {
+        kind: "link",
+        id: link,
+        details: { type: edge.type, from: labelOfId(source) ?? "", to: labelOfId(target) ?? "", classification: edge.handling?.classification, interval: (edge as { interval?: { valid_from: string; valid_to?: string | null } | null }).interval ?? null, properties: (edge.properties ?? {}) as Record<string, unknown> },
+        source: g.hasNode(source) ? (g.getNodeAttribute(source, "data") as never) : undefined,
+      };
+    } else if (focused !== null && g.hasNode(focused)) {
+      const node = g.getNodeAttribute(focused, "data");
+      const links: Record<string, number> = {};
+      for (const id of g.edges(focused)) {
+        const type = g.getEdgeAttribute(id, "data").type;
+        links[type] = (links[type] ?? 0) + 1;
+      }
+      selected = { kind: "node", id: focused, details: { type: node.type, classification: node.handling?.classification, properties: (node.properties ?? {}) as Record<string, unknown>, links } };
+    }
+    inspector.select(selected, edgeTypes);
   };
   const counts = (): void => {
     if (!handle) return;
@@ -294,6 +325,7 @@ function start(): void {
       canvas.setAttribute("data-focused-screen", `${Math.round(at.x)},${Math.round(at.y)}`);
     }
     drawBar();
+    inspect();
     // The canvas's selection carried to the Matrix (`canvas-selection-carried-to-the-matrix`).
     selection.fromCanvas(ring);
     markSelected();
@@ -876,6 +908,9 @@ function start(): void {
     .then((answer) => (answer.ok ? answer.json() : undefined))
     .then((body: unknown) => {
       entityTypes = entityTypesOf(body);
+      // GG3d1: the link types, for the inspector's shared-contacts asks (`contactTypes`) and its link type names.
+      const types = (body as { edge_types?: unknown } | undefined)?.edge_types;
+      edgeTypes = Array.isArray(types) ? types.filter((t): t is (typeof edgeTypes)[number] => typeof t === "object" && t !== null && typeof (t as { name?: unknown }).name === "string" && Array.isArray((t as { from?: unknown }).from) && Array.isArray((t as { to?: unknown }).to)) : [];
       if (labelsBox && !labelsBox.hidden) drawPickers();
       drawLegendIcons();
       show();
@@ -1188,6 +1223,7 @@ function start(): void {
         // A link L reached is hidden for this reader alone (GG2g1, `delete-hides-selected-link`): nothing is sent.
         hiddenLinks.add(link);
         link = null;
+        inspect();
         applyLegend();
         handle?.renderer.refresh();
       } else if (expansion.key(event)) {
@@ -1201,6 +1237,7 @@ function start(): void {
         const reached = own.find((e) => e.id === link);
         if (reached && announce) announce.textContent = linkSaid(reached, labelOfId(reached.source) ?? "", labelOfId(reached.target) ?? "");
         canvas.setAttribute("data-link", reached ? String(own.indexOf(reached) + 1) : "");
+        inspect();
       } else if (across && ctrl && event.shiftKey) {
         focused = cycle(g.nodes(), focused, back);
         link = null;
