@@ -277,6 +277,9 @@ describe("adding an item to a working pack (the govuk tree)", () => {
     expect(res.status).toBe(404);
     expect(addFormOf(res.text)).toBeUndefined();
     expect((await v.get(packPage("pack-kinds"))).status).toBe(404);
+    // Catch-up, 29 November 2026: "the unknown path's page" byte for byte (but for the session's token and the nonce), not only a 404.
+    const sameFor = (html: string): string => html.split(v.csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
+    expect(sameFor(res.text)).toBe(sameFor((await v.get("/nothing-is-served-here")).text));
   });
 
   it("PK30: each step's stops come in the page's order, none out of it, and the keyboard spec walks each kind", async () => {

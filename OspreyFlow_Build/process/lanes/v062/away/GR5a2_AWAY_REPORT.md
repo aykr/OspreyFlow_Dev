@@ -63,3 +63,54 @@ playwright keyboard/ scripts-off/ (whole GOV.UK set)   59 passed
 ## Not done
 
 - No scan-map row (the conductor's). `graphify update .` not run.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**For the owner (access to what a reader sees; not decided here).** This is the report's question 1, raised again
+because it touches who sees what. `GET …/trends` lists every saved trend of a case, with its title and definition, to
+any reader of the case who holds `run_analysis`.
+- **Why.** A trend definition carries no marking, so nothing can be left out by clearance. The figures themselves are
+  counted as the reader.
+- **What the page does.** It draws what the route sends (PK24 says so). Brief case 7's trend half ("a trend only the
+  SECRET reader may see") cannot be built.
+- **What a change would need.** Whether a trend's title should carry a marking is a Conduit change and a decision
+  record, so it is the owner's.
+- **Recommendation:** decide it before trends hold words drawn from SECRET material. Until then, record the gap in the
+  decision log.
+
+**Level with main at `ac0fb1d5e`.** I merged `away/GR5a1`, which holds main, the R-b chain to GR5a1, and their
+catch-ups. The merge was clean: no conflicts.
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| vitest `packs-add`, `packs`, `pack-trends-order`, `pack-trends` and `reports-figures-more` | 90/90 |
+| `pytest tests/glass_trees/` (whole folder), `test_pages_setting.py`, the citation test and the two word tests | 2,406 passed, 24 skipped |
+| Playwright `keyboard/` and `scripts-off/` | 63/63 |
+| `npm run lint`, `npm run typecheck` | both exit 0 |
+| `scripts.page_goldens --check` | every route as it answers now |
+| citation-check | every cited path exists |
+| ui-words-check | exit 0 |
+| design-check | exit 0 |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | no new drift |
+
+**Findings and fixes.**
+
+1. **PK29's refusal was held to a 404, not to the page.** PK29 says the reader "gets the unknown path's page".
+   - **Fixed:** the refusal is now compared with that page, byte for byte except for the token and the nonce.
+   - **Red first, at the real call site:** `packs.ts`'s `notFound` was rendered under another title. That passed the
+     earlier case and failed this one. After restoring, 15/15.
+
+**Reviewed and found right:**
+- **PK25 holds each kind's refused add to one sentence.** Its pages legitimately differ by kind, because each redraws
+  that kind's step, so they are not compared byte for byte.
+- **Hidden and missing are told apart by neither the route nor the page.** The route answers both with 404, and the page
+  maps every 404 alike.
+- PK18 to PK32 sit inside PK, after PK17.
+- No scan row is needed.
+
+**Still open.** The owner's question above.

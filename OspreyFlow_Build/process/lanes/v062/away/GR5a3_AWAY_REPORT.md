@@ -56,3 +56,44 @@ playwright keyboard/ scripts-off/ (whole GOV.UK set)   63 passed
 ## Not done
 
 - No scan-map row (the conductor's). `graphify update .` not run.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**Owner's questions:** none for this part. GR5a1's and GR5a2's catch-ups each hold one, carried on this branch.
+
+**Level with main at `ac0fb1d5e`.** I merged `away/GR5a2`, which holds main, the R-b chain to GR5a2, and their
+catch-ups. The merge was clean: no conflicts.
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| vitest `packs-items`, `packs-add`, `packs`, `pack-trends-order` and `pack-trends` | 83/83 |
+| `pytest tests/glass_trees/` (whole folder), `test_pages_setting.py`, the citation test and the two word tests | 2,406 passed, 24 skipped |
+| Playwright `keyboard/` and `scripts-off/` | 67/67 |
+| `npm run lint`, `npm run typecheck` | both exit 0 |
+| `scripts.page_goldens --check` | every route as it answers now |
+| citation-check | every cited path exists |
+| ui-words-check | exit 0 |
+| design-check | exit 0 |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | no new drift |
+
+**Review against the brief.**
+- **Cases 1 to 11 and 13 to 15** are PK33 to PK46.
+- **Case 12 ("a published pack: none of the three drawn")** has no case of its own. It holds by the page's structure: this
+  page reads and draws only the working pack, and GR5b draws the published versions.
+  - A reader who may not read the working pack gets the unknown path's page.
+  - Since GR5a2's catch-up, PK29 holds that page to the unknown path's page byte for byte, so it carries no control of any
+    kind.
+  - GR5b must give its published-version view a case showing it draws none of the three.
+- **PK40's refused writes** are drawn on the pack page in one sentence, as PK40 says: not the unknown path's page, and
+  correctly so.
+- PK33 to PK46 sit inside PK, after PK32.
+- No scan row is needed.
+
+**Findings.** None needing a change.
+
+**Still open.** Case 12, for GR5b, as above.

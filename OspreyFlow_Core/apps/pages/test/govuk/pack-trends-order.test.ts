@@ -281,23 +281,33 @@ describe("arranging the trends shown together (the govuk tree)", () => {
 
   it("TS23: a post naming a pack, case or item the reader cannot see, or a published pack, gets the unknown path's page and nothing is sent", async () => {
     const seen = [O("harbour"), O("ferry"), O("toll")].join(" ");
+    // Catch-up, 29 November 2026: "the unknown path's page" byte for byte (but for the session's token and the nonce), not only a 404.
+    const sameFor = (html: string, csrf: string): string => html.split(csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
+    const isTheUnknownPathsPage = async (who: Visit, refused: { status: number; text: string }): Promise<void> => {
+      const nowhere = await who.get("/nothing-is-served-here");
+      expect(refused.status).toBe(nowhere.status);
+      expect(sameFor(refused.text, who.csrf)).toBe(sameFor(nowhere.text, who.csrf));
+    };
     // No level on the case.
     const outsider = await visit("outsider");
     let before = outsider.conduit.calls.length;
     let res = await outsider.post(page(PACK.order), { _csrf: outsider.csrf, trend: O("harbour"), seen, move: "down" });
     expect(res.status).toBe(404);
     expect(outsider.conduit.calls.slice(before).map(describeCall)).toEqual([reread(PACK.order)]);
+    await isTheUnknownPathsPage(outsider, res);
     // A pack that is not in the case.
     const editor = await visit();
     before = editor.conduit.calls.length;
     res = await editor.post(page(PACK.missing), { _csrf: editor.csrf, trend: O("harbour"), seen: O("harbour"), move: "down" });
     expect(res.status).toBe(404);
     expect(editor.conduit.calls.slice(before).map(describeCall)).toEqual([reread(PACK.missing)]);
+    await isTheUnknownPathsPage(editor, res);
     // An item of another pack, in the order the pack holds.
     before = editor.conduit.calls.length;
     res = await editor.post(page(PACK.order), { _csrf: editor.csrf, trend: "item-withheld-ferry", seen, move: "down" });
     expect(res.status).toBe(404);
     expect(editor.conduit.calls.slice(before).map(describeCall)).toEqual([reread(PACK.order)]);
+    await isTheUnknownPathsPage(editor, res);
     // A note, not a trend, of the pack itself.
     before = editor.conduit.calls.length;
     res = await editor.post(page(PACK.order), { _csrf: editor.csrf, trend: O("note-a"), seen, move: "down" });
