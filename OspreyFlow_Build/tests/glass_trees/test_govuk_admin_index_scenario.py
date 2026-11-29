@@ -14,6 +14,10 @@ This file holds the document, the page test, the `admin` function row, the route
   scripts off                                                         -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
 * the `admin` row without AX's ids after AP's, or given a route        -> `test_the_admin_row_carries_both_scenarios_and_no_route`
 * `/admin` not in the route list once, or the old `/admin/people` left -> `test_the_route_list_holds_admin_once_and_not_the_old_address`
+* AX15 saying a `DELETE` on the rows path is 405 while the real
+  Conduit has a parametrised `DELETE /v1/admin/people/{user_id}`,
+  which Starlette's router prefers to the rows route's method-only
+  match (catch-up, 29 November 2026)                                  -> `test_ax15_says_where_a_delete_on_the_rows_path_goes`
 * a section of the table that is not the React place's (its label,
   group, place or right), a coming section that is not one of its two,
   or two entries with one id                                          -> `test_the_section_table_is_the_react_place_s`
@@ -52,6 +56,7 @@ PAGE_TEST = PAGES / "test" / "govuk" / "admin-index.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "admin-index.spec.ts"
 ADMIN = PAGES / "server" / "admin"
 SECTIONS_JSON = CORE / "apps" / "workspace" / "src" / "admin" / "sections.json"
+APP = CORE / "services" / "api" / "app.py"
 
 SECTION = "## Scenario AX"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AX\d+): """)
@@ -120,6 +125,7 @@ def inputs() -> dict[str, Any]:
         "sections": {name: read(ADMIN / f"{module}.ts") for name, module in listed},
         "coming": read(ADMIN / "coming.ts"),
         "react": json.loads(read(SECTIONS_JSON)),
+        "app": read(APP),
     }
 
 
@@ -271,6 +277,29 @@ def test_the_route_list_holds_admin_once_and_not_the_old_address() -> None:
     assert route_problems(inputs()) == []
 
 
+# A DELETE on `/v1/admin/people/rows` is not 405 in the real Conduit: Starlette takes the first FULL match (path and method) over an
+# earlier PARTIAL one (path alone), so it reaches `remove_person_route` as a person called "rows". Probed against the real router on
+# 29 November 2026 (the catch-up's report). AX15 must say so, and its fixture must model it, as long as app.py has that route.
+_PERSON_DELETE = re.compile(r'@app\.delete\(\s*"/v1/admin/people/\{user_id\}"')
+_ROWS_DELETE = re.compile(r'@app\.(?:delete|api_route)\(\s*"/v1/admin/people/rows"')
+
+
+def rows_delete_problems(data: dict[str, Any]) -> list[str]:
+    if not _PERSON_DELETE.search(data["app"]) or _ROWS_DELETE.search(data["app"]):
+        return ["app.py no longer routes a DELETE on the rows path to the person's removal: re-probe the router and rewrite AX15"]
+    row = rows_of(section_of(data["spec_08"])).get("AX15", [""])[0]
+    found: list[str] = []
+    if "405" in row:
+        found.append("AX15 says a DELETE on the rows path is 405: the real router sends it to the person's removal")
+    if "remove_person_route" not in row:
+        found.append("AX15 does not say a DELETE on the rows path reaches `remove_person_route`")
+    return found
+
+
+def test_ax15_says_where_a_delete_on_the_rows_path_goes() -> None:
+    assert rows_delete_problems(inputs()) == []
+
+
 def test_the_section_table_is_the_react_place_s() -> None:
     assert section_table_problems(inputs()) == []
 
@@ -322,6 +351,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a section out of its place", _in_section("people", "order: 1", "order: 3"), section_table_problems, "at 3 in its group"),
     ("a section offered on another right", _in_section("people", 'right: "manage_people"', 'right: "administer_system"'), section_table_problems, "the right"),
     ("a coming section's sentence changed", _replace("coming", "and the formats accepted.", "and the sizes accepted."), section_table_problems, "sentence"),
+    ("AX15 back to its 405", _replace("spec_08", "reaches the person's removal", "is 405; it reaches the person's removal"), rows_delete_problems, "is 405"),
+    ("the real route's DELETE gone", _replace("app", '@app.delete(\n    "/v1/admin/people/{user_id}"', '@app.post(\n    "/v1/admin/people/{user_id}"'), rows_delete_problems, "re-probe"),
     ("a coming section dropped", _replace("coming", 'id: "uploads"', 'id: "people"'), section_table_problems, "two Admin sections claim"),
 ]
 
