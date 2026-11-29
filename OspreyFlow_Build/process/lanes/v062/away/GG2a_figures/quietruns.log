@@ -1,0 +1,33 @@
+== pages run 1 start 14:05:35 load 2.31 9.08 12.97
+perf pages first-frame-ms: {"figure":"first-frame-ms","value":24536,"at":"2026-11-25T14:06:25.932Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","readyMarkMs":24528,"gateMs":30000}
+perf pages sweep-ms-per-frame: {"figure":"sweep-ms-per-frame","value":2487.3,"at":"2026-11-25T14:07:13.714Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","frames":8,"elapsedMs":19898,"target":"sigma-mouse","gateMs":3000}
+perf pages expansion-500-ms: {"figure":"expansion-500-ms","value":11149.9,"at":"2026-11-25T14:08:00.482Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","added":500}
+  5 passed (2.4m)
+== pages run 1 end 14:08:00 load 12.18 10.59 12.97
+== pages run 2 start 14:08:00 load 12.18 10.59 12.97
+perf pages first-frame-ms: {"figure":"first-frame-ms","value":24819,"at":"2026-11-25T14:08:51.604Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","readyMarkMs":24811,"gateMs":30000}
+perf pages sweep-ms-per-frame: {"figure":"sweep-ms-per-frame","value":2515.9,"at":"2026-11-25T14:09:39.579Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","frames":8,"elapsedMs":20128,"target":"sigma-mouse","gateMs":3000}
+perf pages expansion-500-ms: {"figure":"expansion-500-ms","value":11052,"at":"2026-11-25T14:10:26.082Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","added":500}
+  5 passed (2.4m)
+== pages run 2 end 14:10:26 load 4.00 8.56 11.92
+== pages run 3 start 14:10:26 load 4.00 8.56 11.92
+perf pages first-frame-ms: {"figure":"first-frame-ms","value":24675,"at":"2026-11-25T14:11:16.777Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","readyMarkMs":24666,"gateMs":30000}
+perf pages sweep-ms-per-frame: {"figure":"sweep-ms-per-frame","value":2497.6,"at":"2026-11-25T14:12:04.422Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","frames":8,"elapsedMs":19981,"target":"sigma-mouse","gateMs":3000}
+perf pages expansion-500-ms: {"figure":"expansion-500-ms","value":11076.9,"at":"2026-11-25T14:12:51.193Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","added":500}
+  5 passed (2.4m)
+== pages run 3 end 14:12:51 load 0.63 5.42 10.26
+== workspace run 1 start 14:12:51 load 0.63 5.42 10.26
+perf first frame: 10802 ms in all; {"responseEnd":19,"domContentLoaded":1368,"readyAt":3687,"modules":170,"slowestModule":210}
+perf sweep: 2004.5 ms per frame over 8 frames in 16036 ms
+  3 passed (56.5s)
+== workspace run 1 end 14:13:48 load 4.72 5.64 10.04
+== workspace run 2 start 14:13:48 load 4.72 5.64 10.04
+perf first frame: 10774 ms in all; {"responseEnd":16,"domContentLoaded":1343,"readyAt":3736,"modules":170,"slowestModule":219}
+perf sweep: 1971.9 ms per frame over 8 frames in 15775 ms
+  3 passed (56.2s)
+== workspace run 2 end 14:14:45 load 9.29 6.62 10.10
+== workspace run 3 start 14:14:45 load 9.29 6.62 10.10
+perf first frame: 10625 ms in all; {"responseEnd":16,"domContentLoaded":1365,"readyAt":3709,"modules":170,"slowestModule":211}
+perf sweep: 1696.4 ms per frame over 8 frames in 13572 ms
+  3 passed (53.8s)
+== workspace run 3 end 14:15:39 load 9.84 7.13 10.07
