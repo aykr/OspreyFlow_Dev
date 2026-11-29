@@ -119,7 +119,7 @@ functions:
     name: "Studio: Connect (with Profile and Deduplicate)"
     where: "apps/workspace/src/ingest/ConnectScreen.tsx, ProfileScreen.tsx, DeduplicateControl.tsx, mounted from dag/NodeDrawer.tsx"
     slice: "IS5f"
-    scenario: "B1, B2, B3"
+    scenario: "B1, B2, B3, CN1, CN2, CN3, CN4, CN5, CN6, CN7, CN8, CN9, CN10, CN11, CN12, CN13, CN14"
     route: ""
     status: "planned"
   # C1 (spec/08) is proposed, not owner-ruled.

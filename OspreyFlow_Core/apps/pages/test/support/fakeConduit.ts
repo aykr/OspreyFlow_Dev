@@ -49,6 +49,7 @@ import { SCHEME, answerGovernance } from "../govuk/sourceGovernanceConduit.js";
 import { answerRegister } from "../govuk/sourceRegisterConduit.js";
 import { answerLists } from "../govuk/screeningConduit.js";
 import { answerManage } from "../govuk/screeningManageConduit.js";
+import { answerConnect } from "../govuk/connectConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -374,6 +375,8 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       })
     )
       return;
+    // Connect: the connectors, the case's files on the server, and a pipeline draft's own settings, in the real routes' order (IS5f1).
+    if (answerConnect(res, { method, path, body, person, has, visibleCase: (id) => visibleCase(id) !== undefined && !(person.casesDenied ?? []).includes(id), compositeWords: COMPOSITE_WORDS })) return;
     // Managing the screening lists, and a dataset's own list rows, in the real routes' order (IS5c2).
     if (answerManage(res, { method, path, body, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
     // The screening lists and a dataset's subscriptions to them, in the real routes' order (IS5c1).
