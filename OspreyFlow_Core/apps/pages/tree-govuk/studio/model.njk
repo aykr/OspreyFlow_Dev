@@ -1,0 +1,114 @@
+{#- Studio › 1 Model on the GOV.UK tree (slice GS1; scenario MS, MS1 to MS19): the same view model as the Default tree's
+    `tree-default/studio/model.njk` (`server/model.ts`), drawn with GOV.UK markup written by hand and `MODEL_WORDS`. The draft's types
+    and the live version's are a GOV.UK table each (caption, header cells, one row header per type); a draft is opened, saved and
+    discarded by forms that carry the anti-forgery token, the case and, for a save and a discard, the version and revision the
+    person's copy was read at. Only the draft's creator is offered the forms. A failure to read or to save is an error summary, never
+    an empty model. Complete without a script. Under the draft, a link to make it live (slice IS2b: `model-make-live.njk`, for anyone
+    who can read the draft, since the Conduit decides who may), and a Make live just carried out is a notification banner. -#}
+{% extends "studio/frame.njk" %}
+{% macro problemSummary(text) %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ text }}</p></div></div>{% endmacro %}
+{% macro types(caption, rows, empty, columns) %}{% if rows | length %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--s">{{ caption }}</caption>
+<thead class="govuk-table__head">
+<tr class="govuk-table__row">{% for column in columns %}<th scope="col" class="govuk-table__header">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody class="govuk-table__body">
+{% for row in rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ row.name }}</th><td class="govuk-table__cell">{{ row.klass }}</td><td class="govuk-table__cell">{{ row.identifiers }}</td><td class="govuk-table__cell">{{ row.rule }}</td><td class="govuk-table__cell">{{ row.properties }}</td>
+</tr>
+{% endfor %}</tbody>
+</table>
+{% else %}<p class="govuk-body">{{ empty }}</p>
+{% endif %}{% endmacro %}
+{% macro kept(lines, words) %}{% if lines | length %}<section aria-labelledby="kept-heading">
+<h4 class="govuk-heading-s" id="kept-heading">{{ words.keptHeading }}</h4>
+<p class="govuk-body">{{ words.keptIntro }}</p>
+<ul class="govuk-list govuk-list--bullet">
+{% for line in lines %}<li>{{ line.text }}</li>
+{% endfor %}</ul>
+</section>
+{% endif %}{% endmacro %}
+{% block place %}
+{% if problem %}{{ problemSummary(problem) }}
+{% endif %}
+{% if mv.kind == "model" %}
+<section class="studio-model" aria-labelledby="model-heading">
+<h2 class="govuk-heading-m" id="model-heading">{{ modelWords.heading }}</h2>
+<p class="govuk-body">{{ modelWords.intro }}</p>
+{% if madeLive %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="made-live-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="made-live-title">{{ liveWords.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ madeLive }}</p></div>
+</div>
+{% endif %}{% if notice %}<div class="govuk-inset-text" role="status">{{ notice }}</div>{% endif %}
+{% if f.proposed > 0 and f.datasetId %}{% set proposalsPage = pageHref("studio-model-proposals") %}<p class="govuk-body">{{ modelWords.proposals(f.proposed) }} {% if proposalsPage %}<a class="govuk-link" href="{{ proposalsPage }}">{{ modelWords.proposalsLink }}</a>{% else %}<a class="govuk-link" href="{{ modelWords.proposalsHref(f.caseId) }}" data-opens-model="{{ f.datasetId }}">{{ modelWords.proposalsLink }}</a>{% endif %}</p>
+{% endif %}
+{% if offerMakeLive and listsHref %}<p class="govuk-body"><a class="govuk-link" href="{{ listsHref }}">{{ liveWords.listsLink }}</a></p>
+{% endif %}
+<section aria-labelledby="draft-heading">
+<h3 class="govuk-heading-s" id="draft-heading">{{ modelWords.draftHeading }}</h3>
+{% if mv.draft %}
+<p class="govuk-body">{{ mv.draft.held }}</p>
+<p class="govuk-body">{{ mv.draft.builtOn }}</p>
+{{ types(mv.draft.caption, mv.draft.rows, modelWords.noTypes, modelWords.columns) }}
+{% if offerMakeLive and makeLiveHref %}<p class="govuk-body"><a class="govuk-link" href="{{ makeLiveHref }}">{{ liveWords.link }}</a></p>
+{% endif %}
+{% if mv.draft.mine %}
+<form method="post" action="/studio/model">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="action" value="save">
+<input type="hidden" name="expected_version" value="{{ mv.draft.version }}">
+<input type="hidden" name="expected_revision" value="{{ mv.draft.revision }}">
+<div class="govuk-form-group">
+<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ modelWords.packsLegend }}</legend>
+{% for pack in mv.draft.packs %}<div class="govuk-form-group">
+<label class="govuk-label" for="{{ pack.id }}">{{ pack.text }}</label>
+<input class="govuk-input govuk-input--width-4" type="text" inputmode="numeric" id="{{ pack.id }}" name="{{ pack.field }}" value="{{ pack.value }}">
+</div>
+{% endfor %}</fieldset>
+</div>
+<button type="submit" class="govuk-button">{{ modelWords.save }}</button>
+</form>
+<form method="post" action="/studio/model">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="action" value="discard">
+<input type="hidden" name="expected_version" value="{{ mv.draft.version }}">
+<input type="hidden" name="expected_revision" value="{{ mv.draft.revision }}">
+<button type="submit" class="govuk-button govuk-button--warning">{{ modelWords.discard }}</button>
+</form>
+{% else %}
+<p class="govuk-body">{{ mv.draft.notYours }}</p>
+{{ kept(mv.kept, modelWords) }}
+{% endif %}
+{% else %}
+<p class="govuk-body">{{ modelWords.noDraft }}</p>
+{{ kept(mv.kept, modelWords) }}
+<form method="post" action="/studio/model">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="action" value="open">
+<button type="submit" class="govuk-button">{{ modelWords.open }}</button>
+</form>
+{% endif %}
+</section>
+<section aria-labelledby="live-heading">
+<h3 class="govuk-heading-s" id="live-heading">{{ modelWords.liveHeading }}</h3>
+{% if mv.live %}
+<p class="govuk-body">{{ mv.live.version }}</p>
+<p class="govuk-body">{{ mv.live.builtOn }}</p>
+{{ types(mv.live.caption, mv.live.rows, modelWords.noTypes, modelWords.columns) }}
+{% if offerMakeLive and versionsHref %}<p class="govuk-body"><a class="govuk-link" href="{{ versionsHref }}">{{ liveWords.historyLink }}</a></p>
+{% endif %}
+{% else %}
+<p class="govuk-body">{{ modelWords.noLive }}</p>
+{% endif %}
+</section>
+</section>
+{% elif mv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ modelWords.refused }}</p>
+{% elif mv.kind == "unreadable" %}
+{{ problemSummary(modelWords.unreadable) }}
+{% endif %}
+{% endblock %}

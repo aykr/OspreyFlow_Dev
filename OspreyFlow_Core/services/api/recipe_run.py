@@ -437,6 +437,8 @@ async def _execute_recipe_run(
             staging_meter=staging,
             list_store=deps.list_store,
             source_store=deps.sources,
+            # IS4f: a row whose "use it only" item is not found is held here, rules or none.
+            held_store=deps.held_rows,
         )
         for branch in report.branches:
             # C249 and L06: the ids are kept, never discarded, so a job that fails or whose worker
@@ -467,6 +469,7 @@ async def _execute_recipe_run(
             scheme=deps.handling_scheme,
             sink=sink,
             refresh=refresh,
+            held_store=deps.held_rows,
         )
         report.resolution_jobs.extend(
             await resolution_trigger_module.submit_post_ingest_resolution_jobs(

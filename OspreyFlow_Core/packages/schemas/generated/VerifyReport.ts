@@ -121,6 +121,7 @@ export interface VerifyReport {
   rows_read: RowsRead;
   rows_deduplicated: RowsDeduplicated;
   rows_already_loaded?: RowsAlreadyLoaded;
+  would_hold?: WouldHold;
   sample_is_whole_source: SampleIsWholeSource;
   values_masked: ValuesMasked;
   entities_by_type?: EntitiesByType;
@@ -134,6 +135,9 @@ export interface VerifyReport {
   model_version?: ModelVersion;
   expert_steps?: ExpertSteps;
   [k: string]: unknown;
+}
+export interface WouldHold {
+  [k: string]: number;
 }
 export interface EntitiesByType {
   [k: string]: VerifyEntityCount;

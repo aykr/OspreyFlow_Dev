@@ -63,6 +63,7 @@ from conduit_common.identity import new_id
 from schemas.dataset_model import ReferenceList
 from schemas.list_connector import (
     BlankListMapping,
+    DatasetOwnList,
     DeploymentList,
     DeploymentListInput,
     ListImport,
@@ -144,6 +145,11 @@ class ListStore(Protocol):
     async def subscribe(self, dataset_id: str, list_id: str, principal_id: str) -> None: ...
     async def unsubscribe(self, dataset_id: str, list_id: str) -> None: ...
     async def subscribed(self, dataset_id: str) -> list[str]: ...
+    #: IS2c2 (ADR-152 X6): a dataset's own lists created without a Make live.
+    async def create_own(
+        self, dataset_id: str, name: str, key_column: str, principal_id: str
+    ) -> DatasetOwnList: ...
+    async def own(self, dataset_id: str) -> list[DatasetOwnList]: ...
 
 
 def _licence(template: str) -> tuple[str, bool, str | None]:
@@ -188,6 +194,7 @@ class InMemoryListStore:
         self._lists: dict[str, _Held] = {}
         self._imports: list[ListImport] = []
         self._subscriptions: dict[str, set[str]] = {}
+        self._own: dict[str, list[DatasetOwnList]] = {}
 
     async def lists(self) -> list[DeploymentList]:
         return sorted(
@@ -265,6 +272,24 @@ class InMemoryListStore:
     async def subscribed(self, dataset_id: str) -> list[str]:
         return sorted(self._subscriptions.get(dataset_id, set()))
 
+    async def create_own(
+        self, dataset_id: str, name: str, key_column: str, principal_id: str
+    ) -> DatasetOwnList:
+        """As the Postgres store's unique index refuses it: a second list of one name (case
+        aside) in one dataset."""
+        mine = self._own.setdefault(dataset_id, [])
+        if any(r.name.casefold() == name.casefold() for r in mine):
+            raise ListConnectorRefused(already_named(name))
+        made = DatasetOwnList(
+            id=new_id(), dataset_id=dataset_id, name=name, key_column=key_column,
+            created_by=principal_id, created_at=datetime.now(UTC),
+        )  # fmt: skip
+        mine.append(made)
+        return made
+
+    async def own(self, dataset_id: str) -> list[DatasetOwnList]:
+        return sorted(self._own.get(dataset_id, []), key=lambda r: r.name.casefold())
+
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS deployment_lists (
@@ -296,6 +321,16 @@ CREATE TABLE IF NOT EXISTS deployment_list_imports (
 );
 CREATE INDEX IF NOT EXISTS deployment_list_imports_by_list
     ON deployment_list_imports (list_id, at DESC);
+CREATE TABLE IF NOT EXISTS dataset_own_lists (
+    id text PRIMARY KEY,
+    dataset_id text NOT NULL,
+    name text NOT NULL,
+    key_column text NOT NULL,
+    created_by text NOT NULL,
+    created_at timestamptz NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS dataset_own_lists_name
+    ON dataset_own_lists (dataset_id, lower(name));
 CREATE TABLE IF NOT EXISTS dataset_list_subscriptions (
     dataset_id text NOT NULL,
     list_id text NOT NULL REFERENCES deployment_lists(id) ON DELETE CASCADE,
@@ -461,6 +496,54 @@ class PostgresListStore:
             dataset_id,
         )  # fmt: skip
         return [r["list_id"] for r in rows]
+
+    async def create_own(
+        self, dataset_id: str, name: str, key_column: str, principal_id: str
+    ) -> DatasetOwnList:
+        made = DatasetOwnList(
+            id=new_id(), dataset_id=dataset_id, name=name, key_column=key_column,
+            created_by=principal_id, created_at=datetime.now(UTC),
+        )  # fmt: skip
+        try:
+            await self._pool.execute(
+                "INSERT INTO dataset_own_lists (id, dataset_id, name, key_column, created_by, "
+                "created_at) VALUES ($1, $2, $3, $4, $5, $6)",
+                made.id, made.dataset_id, made.name, made.key_column, made.created_by,
+                made.created_at,
+            )  # fmt: skip
+        except asyncpg.UniqueViolationError as exc:
+            raise ListConnectorRefused(already_named(name)) from exc
+        return made
+
+    async def own(self, dataset_id: str) -> list[DatasetOwnList]:
+        rows = await self._pool.fetch(
+            "SELECT id, dataset_id, name, key_column, created_by, created_at "
+            "FROM dataset_own_lists WHERE dataset_id = $1 ORDER BY lower(name)",
+            dataset_id,
+        )
+        return [DatasetOwnList(**dict(r)) for r in rows]
+
+
+def already_named(name: str) -> str:
+    """The refusal of a second list of one name in a dataset (IS2c2)."""
+    return f"this dataset already has a list named “{name}”: choose another name"
+
+
+async def created_lists(store: ListStore | None, dataset_id: str) -> list[DatasetOwnList]:
+    """The lists `dataset_id` created without a Make live (IS2c2); none without a store, or with a
+    store that keeps none (a deployment-wide store's stand-in that predates them)."""
+    if store is None or not hasattr(store, "own"):
+        return []
+    return await store.own(dataset_id)
+
+
+async def own_list_ids(
+    dataset_id: str, live_names: Collection[str], store: ListStore | None
+) -> set[str]:
+    """The ids of the dataset's own lists (IS2c2; ADR-152 X6; ADR-140 Amendment 22 item 4): those
+    its live domain model names, and those it created without a Make live. Its imports' `named`
+    check, its rules' and its Lookups' lists all read this one set."""
+    return set(live_names) | {r.id for r in await created_lists(store, dataset_id)}
 
 
 # --- where a version's rows are kept -------------------------------------------------------------

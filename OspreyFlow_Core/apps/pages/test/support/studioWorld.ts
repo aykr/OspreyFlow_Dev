@@ -3,7 +3,9 @@
  * refuses what the real one refuses, and a sign-in whose bearer is the fake's person's. Synthetic throughout (rule 9).
  */
 import { PAGES } from "../../server/pageList.js";
+import type { PagesTree } from "../../server/config.js";
 import type { IdentityProvider } from "../../server/identity.js";
+import type { PageModule } from "../../server/pages.js";
 import type { MemorySessionStore, SessionStore } from "../../server/sessionStore.js";
 import { build } from "./build.js";
 import type { Built } from "./build.js";
@@ -82,6 +84,12 @@ export interface WorldOptions {
    * session store is given into this list, so a test can show that no folder reaches it (the deployment's Valkey saves to disk).
    */
   sessionStoreWrites?: string[];
+  /** The page list, when a test wants its own (a throw-away page beside the real ones): the real list when left out. */
+  pages?: readonly PageModule[];
+  /** The tree the service serves: the Default tree when left out. */
+  tree?: PagesTree;
+  /** Extra template folders, searched after the tree's. */
+  viewDirs?: readonly string[];
 }
 
 export async function world(me: Person = person(), others: Person[] = [], options: WorldOptions = {}): Promise<World> {
@@ -100,7 +108,9 @@ export async function world(me: Person = person(), others: Person[] = [], option
         };
   const built = build({
     clock,
-    pages: PAGES,
+    pages: options.pages ?? PAGES,
+    ...(options.tree ? { tree: options.tree } : {}),
+    ...(options.viewDirs ? { viewDirs: options.viewDirs } : {}),
     ...(options.sessionStoreWrites
       ? {
           stagedApart: true,

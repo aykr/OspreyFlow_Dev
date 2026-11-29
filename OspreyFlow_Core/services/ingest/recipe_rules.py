@@ -260,28 +260,56 @@ def reference_match_problems(
     refused here, in one sentence. An entity that is not a reference, one with no `match_on`, and a
     type the ontology lacks (refused elsewhere) are not judged.
 
+    IS4f (ADR-152 X4): an entity set to "use it only" (`on_match: reference_only`) is judged as a
+    reference is, and refused besides when it names no `match_on`; its words say every row would
+    be held, which is what such a mistake would do.
+
     `complete=False` is a template still being built (a Map save): the field must be findable, but
     the entity need not bind it yet, so a half-built template can still be saved. Verify, publish
     and the run judge a complete template."""
     problems: list[str] = []
     for entity in template.entities:
-        if entity.on_match != "reference" or not entity.match_on:
+        # IS4f (ADR-152 X4): "use it only" is found exactly as a reference is, and with no field to
+        # be found by it could never be found, so every row would be held. Refused at every save,
+        # publish and run, as the rules below are.
+        only = entity.on_match == "reference_only"
+        if only and not entity.match_on:
+            problems.append(
+                f"{entity.type} is used only if it is found, so it needs a field to be found by: "
+                f"choose the identifier or indexed property of {entity.type} it is matched on "
+                f"(item {entity.ref!r})."
+            )
+            continue
+        if entity.on_match not in ("reference", "reference_only") or not entity.match_on:
             continue
         type_def = ontology.entity_type(entity.type)
         if type_def is None:
             continue
+        # What a mistake costs differs: a reference makes a new item for every row, a use-it-only
+        # item holds every row.
+        cost = (
+            "every row would be held"
+            if only
+            else f"this would make a new {entity.type} for every row"
+        )
         findable = set(type_def.identifiers) | {p.name for p in type_def.properties if p.indexed}
         if entity.match_on not in findable:
             problems.append(
-                f"{entity.type} cannot be found by {entity.match_on}: a reference can only match "
-                f"an identifier or an indexed property of the type, so this would make a new "
-                f"{entity.type} for every row."
+                f"{entity.type} cannot be found by {entity.match_on}: "
+                + (
+                    "an item used only if it is found can only be found by an identifier or an "
+                    "indexed property of the type"
+                    if only
+                    else "a reference can only match an identifier or an indexed property of the "
+                    "type"
+                )
+                + f", so {cost}."
             )
         elif complete and entity.match_on not in _written(entity):
             problems.append(
                 f"{entity.type} cannot be found by {entity.match_on}: the entity does not write "
                 f"{entity.match_on}, and a reference can only match a stored identifier or "
-                f"indexed property, so this would make a new {entity.type} for every row."
+                f"indexed property, so {cost}."
             )
     return problems
 
