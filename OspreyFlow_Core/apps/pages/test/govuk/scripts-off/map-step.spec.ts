@@ -6,7 +6,7 @@ import { mapper } from "../../support/mapStepFixture.js";
 import { startEditorService } from "../../support/pipelineEditorConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { mapStepWalk } from "../mapStepWalk.js";
+import { mapTemplateScriptsOffWalk, mapStepWalk } from "../mapStepWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -22,6 +22,15 @@ test.describe("the Map step, with scripts switched off", () => {
     const s = await startEditorService(assets, mapper());
     try {
       await mapStepWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("MF27: with scripts off the region says the drawing needs scripts, and the forms below do the job", async ({ page }) => {
+    const s = await startEditorService(assets, mapper());
+    try {
+      await mapTemplateScriptsOffWalk(page, s.base);
     } finally {
       await s.stop();
     }

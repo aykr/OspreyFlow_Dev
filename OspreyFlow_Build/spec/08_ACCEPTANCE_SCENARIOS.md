@@ -1156,7 +1156,7 @@ scripts-off case of the GOV.UK tree's folder.
 | PC44 | With scripts off there is no palette and no dot, and the editor's own forms add the item and the link. | `apps/pages/PARITY_EXCEPTIONS.yaml` "scripts-off-drawn-canvas" | `govuk/scripts-off/pipeline-canvas.spec.ts` | GOV.UK |
 
 
-## Scenario MF — The Map step's bindings by form, on the GOV.UK tree (slices IS4m1a and IS4m1b; IS4m2a and IS4m2b add their rows in place)
+## Scenario MF — The Map step's bindings by form, on the GOV.UK tree (slices IS4m1a, IS4m1b and IS4m2a; IS4m2b adds its rows in place)
 
 **Status: written first, 29 November 2026** (ADR-152 decision 12; ADR-140 Amendment 23; `09_INGEST_STUDIO.md` §4 and §1.5). In
 the pipeline editor, an item's or a link's drawer opens its **Map step**, which binds the item's fields to the columns of the one
@@ -1187,6 +1187,15 @@ scripts-off case of the GOV.UK tree's folder, or `packages/glass-shared/src/inge
 | MF16 | A read that failed is an alert, never an empty list of columns (rule 2). | `spec/00_ARCHITECTURE.md` "Silent truncation of an intelligence picture is a correctness failure" | `map-step.test.ts` | GOV.UK |
 | MF17 | By keyboard alone, in a browser: the Map step opened, a column bound through an adapter, the sample paged, a column ignored with a note. | `spec/02_GLASS_FRONTEND.md` "Every canvas action reachable by keyboard." | `govuk/keyboard/map-step.spec.ts` | GOV.UK |
 | MF18 | With scripts off, the same. | `apps/pages/PARITY_EXCEPTIONS.yaml` "scripts-off-drawn-canvas" | `govuk/scripts-off/map-step.spec.ts` | GOV.UK |
+| MF19 | With scripts on, the Map step gains "What one row becomes", drawn with the graph module's Sigma: the Delivery event, the Organisation and the SUPPLIED_BY link between them, each element coloured by its class and labelled by its type and name, the link an arrow labelled by its type; the page's data block holds exactly the template's items and links and the values the forms show for the current row, and nothing else. | `spec/09_INGEST_STUDIO.md` "the template looks like the thing it will produce" | `map-template.test.ts` | GOV.UK |
+| MF20 | A SAME_AS a fuzzy match writes between two items is drawn as an inferred link, in its own colour and labelled inferred. | `spec/09_INGEST_STUDIO.md` "the engine writes it on each matched row with the row's" | `map-template.test.ts` | GOV.UK |
+| MF21 | A shape-masked row is drawn masked, as the Conduit sent it and as the forms show it; no other field's value stands in. | `packages/schemas/ingest.py` "Shape-masked exactly like `ColumnProfile.sample_values`" | `map-template.test.ts` | GOV.UK |
+| MF22 | Enter on an element, or a click, opens that element's fields in IS4m1's forms, through the Map step's own action: there is no second editor in the drawing. | `spec/09_INGEST_STUDIO.md` "the template looks like the thing it will produce" | `map-template.test.ts` | GOV.UK |
+| MF23 | ▸ redraws the drawing for the next row, from one sample-row read. | `spec/09_INGEST_STUDIO.md` "page through" | `map-template.test.ts` | GOV.UK |
+| MF24 | Access control (rule 4): a Map step whose reads are refused writes no data block and draws nothing: the step's one sentence. | `services/api/app.py` "async def get_studio_recipe_profile(" | `map-template.test.ts` | GOV.UK |
+| MF25 | Sigma is in the graph module's bundle alone: the drawing's page entry imports it through the module, and no other file of the pages service does. | `apps/pages/scripts/assets.mjs` "export const DRAWING_MODULES = { graph: [\"sigma\"] };" | `map-template.test.ts` | GOV.UK |
+| MF26 | By keyboard alone, in a browser: Tab reaches the drawing; the arrow keys move between its elements, each said; Enter opens one's fields. | `spec/02_GLASS_FRONTEND.md` "Every canvas action reachable by keyboard." | `govuk/keyboard/map-step.spec.ts` | GOV.UK |
+| MF27 | With scripts off the region says the drawing needs scripts and that the forms below do the same job, and the forms do. | `apps/pages/PARITY_EXCEPTIONS.yaml` "scripts-off-drawn-canvas" | `govuk/scripts-off/map-step.spec.ts` | GOV.UK |
 
 ## Scenario MS — The Studio's Model step as a server-rendered page, with the expected version on the draft's save and discard (slice IS2a, Default tree)
 

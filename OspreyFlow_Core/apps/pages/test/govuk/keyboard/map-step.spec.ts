@@ -6,7 +6,7 @@ import { mapper } from "../../support/mapStepFixture.js";
 import { startEditorService } from "../../support/pipelineEditorConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { mapStepWalk } from "../mapStepWalk.js";
+import { mapTemplateWalk, mapStepWalk } from "../mapStepWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -21,6 +21,15 @@ test.describe("the Map step, by keyboard", () => {
     const s = await startEditorService(assets, mapper());
     try {
       await mapStepWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("MF26: by keyboard alone, Tab reaches the drawn row template, the arrows move between its elements, each said, and Enter opens one's fields", async ({ page }) => {
+    const s = await startEditorService(assets, mapper());
+    try {
+      await mapTemplateWalk(page, s.base);
     } finally {
       await s.stop();
     }

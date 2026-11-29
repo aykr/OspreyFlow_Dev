@@ -1,4 +1,4 @@
-"""Scenario MF: the Map step's bindings by form on the GOV.UK tree (slices IS4m1a and IS4m1b; ADR-140 Amendment 23; ADR-152 decision 12,
+"""Scenario MF: the Map step's bindings by form on the GOV.UK tree, and its drawn row template (slices IS4m1a, IS4m1b and IS4m2a; ADR-140 Amendment 23; ADR-152 decision 12,
 "each rebuilt screen's acceptance scenario is written first").
 
 `spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario MF") holds one row per behaviour, and `spec/09_INGEST_STUDIO.md` section 1.5 says
@@ -42,6 +42,7 @@ SECTION = "## Scenario MF"
 TESTS = {
     "map-step.test.ts": PAGES / "test" / "govuk" / "map-step.test.ts",
     "suggestMapping.test.ts": CORE / "packages" / "glass-shared" / "src" / "ingest" / "suggestMapping.test.ts",
+    "map-template.test.ts": PAGES / "test" / "govuk" / "map-template.test.ts",
     "govuk/keyboard/map-step.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "map-step.spec.ts",
     "govuk/scripts-off/map-step.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "map-step.spec.ts",
 }
@@ -53,6 +54,10 @@ BRIEF: dict[str, str] = {
     "MF11": "suggestMapping.test.ts",
     "MF17": "govuk/keyboard/map-step.spec.ts",
     "MF18": "govuk/scripts-off/map-step.spec.ts",
+    # The drawn row template (slice IS4m2a).
+    **{f"MF{n}": "map-template.test.ts" for n in (19, 20, 21, 22, 23, 24, 25)},
+    "MF26": "govuk/keyboard/map-step.spec.ts",
+    "MF27": "govuk/scripts-off/map-step.spec.ts",
 }
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|'|`)(MF\d+)[:,]""")
 SPEC_09_SAYS = (
@@ -67,6 +72,9 @@ SPEC_09_SAYS = (
     "Use this suggestion",
     "never stored",
     "no accept all",
+    "The row template, drawn",
+    "as built, IS4m2a",
+    "The drawing needs scripts; the forms below do the same job.",
 )
 
 

@@ -49,3 +49,35 @@ export async function mapStepWalk(page: Page, base: string): Promise<void> {
   await pressOn(page, page.getByRole("button", { name: "Preview handling", exact: true }));
   await expect(page.getByRole("region", { name: "Map: delivery (Delivery)" }).getByRole("status")).toContainText("this item is marked OFFICIAL");
 }
+
+const MAP_DELIVERY = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=map&item=delivery`;
+
+/**
+ * The drawn row template by keyboard (slice IS4m2a; scenario MF26; `CLAUDE.md` rule 13): Tab reaches the drawing, the arrow keys
+ * move between its elements, each said in its live region, and Enter opens the element's fields in the forms.
+ */
+export async function mapTemplateWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}${MAP_DELIVERY}`);
+  const canvas = page.locator("#map-template-canvas");
+  await expect(canvas).toHaveAttribute("data-graph-state", "ready");
+  for (let i = 0; i < 120 && !(await canvas.evaluate((c) => c === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+  await expect(canvas).toBeFocused();
+  const said = page.locator("#map-template-said");
+  await expect(said).toHaveText(/^Event delivery: Delivery\b/);
+  await page.keyboard.press("ArrowRight");
+  await expect(said).toHaveText(/^Organisation org: Organisation\b/);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Map: org (Organisation)" })).toBeVisible();
+}
+
+/** The drawn row template with scripts off (scenario MF27): the region's sentence, and the forms below it. */
+export async function mapTemplateScriptsOffWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}${MAP_DELIVERY}`);
+  await expect(page.getByText("The drawing needs scripts; the forms below do the same job.")).toBeVisible();
+  await expect(page.locator("#map-template-canvas canvas")).toHaveCount(0);
+  await page.getByRole("button", { name: "Bind delivered_at", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Adapter", { exact: true })).toBeVisible();
+}
