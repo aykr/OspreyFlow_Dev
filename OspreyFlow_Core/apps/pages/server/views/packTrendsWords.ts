@@ -201,7 +201,7 @@ function isResult(result: unknown): boolean {
 }
 
 /** `TrendFigures`: its definition, its result, the day it was counted and the window's first day. */
-function isFigures(figures: unknown): figures is TrendFigures {
+export function isFigures(figures: unknown): figures is TrendFigures {
   return (
     isObject(figures) &&
     isDefinition(figures["definition"]) &&

@@ -89,7 +89,7 @@ const writesOf = (p: Person): { method: string; url: string; json: unknown }[] =
   p.conduit.calls.filter((c) => c.method !== "GET").map((c) => ({ method: c.method, url: c.url, json: c.json }));
 /** The saved trends' links, in the order drawn. */
 const links = (html: string): { href: string; text: string }[] =>
-  [...((/<ul class="trends__saved">([\s\S]*?)<\/ul>/.exec(mainOf(html))?.[1] as string | undefined) ?? "").matchAll(/<a href="([^"]+)">([\s\S]*?)<\/a>/g)].map((m) => ({
+  [...((/<ul class="[^"]*trends__saved">([\s\S]*?)<\/ul>/.exec(mainOf(html))?.[1] as string | undefined) ?? "").matchAll(/<a href="([^"]+)">([\s\S]*?)<\/a>/g)].map((m) => ({
     href: unescaped(m[1] as string),
     text: unescaped(m[2] as string),
   }));

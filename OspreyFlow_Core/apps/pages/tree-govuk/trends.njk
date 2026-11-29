@@ -1,0 +1,78 @@
+{#- Trends (slice GR4d1; scenario TB): the case's saved trends as a list of links in React's words; one trend's figures drawn as trends
+    shown together draws one (a plain SVG chart with classes and the table of the same figures), with its marking and period; Delete as a
+    link to its confirmation and then a POST form; Add to pack as radios of the case's packs and a POST form. A trend past its bound is
+    words with the limit and no figure (rule 2). No id is drawn but in a link or a hidden field. The words are
+    `server/views/trendsWords.ts`'s. No script, no handler, no inline style. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if view.kind == "list" %}
+<h1>{{ words.title }}</h1>
+{% include "reports-nav.njk" %}
+{% if view.done %}<p role="status">{{ view.done }}</p>
+{% endif %}<h2>{{ words.saved }}</h2>
+{% if view.trends.length > 0 %}<ul class="govuk-list trends__saved">
+{% for t in view.trends %}<li><a href="{{ t.href }}">{{ t.title }}</a>{% if t.outside %} <span class="trends__tag">{{ words.outsideTag }}</span>{% endif %}</li>
+{% endfor %}</ul>
+{% else %}<p>{{ words.noTrends }}</p>
+{% endif %}
+{% elif view.kind == "trend" %}
+{% set trend = view.trend %}
+<h1>{{ trend.title }}</h1>
+{% include "reports-nav.njk" %}
+{% if view.outside %}<p>{{ words.outside }}</p>
+{% endif %}<p>{{ trend.sentence }}</p>
+<p>{{ trend.period }}</p>
+<p>{{ trend.countedOn }}</p>
+<p class="pack__marking">{{ trend.marking }}</p>
+<svg class="pack-trend__chart" viewBox="0 0 {{ trend.chart.width }} {{ trend.chart.height }}" role="img" aria-labelledby="trend-chart" focusable="false"><title id="trend-chart">{{ trend.chart.label }}</title>{% for bar in trend.chart.bars %}<rect class="pack-trend__bar" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"></rect>{% endfor %}</svg>
+<table class="table">
+<caption class="caption">{{ trend.table.caption }}</caption>
+<thead>
+<tr>{% for column in trend.table.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for row in trend.table.rows %}<tr><th scope="row">{{ row.head }}</th>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+{% if view.packs %}{% if view.packs.length > 0 %}<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="add">
+<input type="hidden" name="trend" value="{{ view.trendId }}">
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.pack }}</legend>
+{% for p in view.packs %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="pack-{{ loop.index }}" name="pack" type="radio" value="{{ p.id }}"{% if p.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="pack-{{ loop.index }}">{{ p.title }}</label></div>
+{% endfor %}</fieldset>
+<button type="submit" class="govuk-button">{{ words.addToPack }}</button>
+</form>
+{% else %}<p>{{ words.noPack }} <a href="{{ view.packsHref }}">{{ words.noPackLink }}</a></p>
+{% endif %}{% endif %}
+{% if view.canDelete %}<p><a href="{{ view.deleteHref }}">{{ words.delete }}<span class="visually-hidden"> {{ trend.title }}</span></a></p>
+{% endif %}<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% elif view.kind == "confirm" %}
+<h1>{{ view.title }}</h1>
+<p>{{ view.confirm }}</p>
+<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="delete">
+<input type="hidden" name="trend" value="{{ view.trendId }}">
+<button type="submit" class="govuk-button govuk-button--warning">{{ words.yesDelete }}</button>
+</form>
+<p><a href="{{ view.toList }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "limit" %}
+<h1>{{ view.title }}</h1>
+{% include "reports-nav.njk" %}
+{% if view.outside %}<p>{{ words.outside }}</p>
+{% endif %}<p role="alert">{{ view.limit }}</p>
+<p>{{ words.limitHow }}</p>
+<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% elif view.kind == "level" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ view.level }}</p>
+<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ view.ended }}</p>
+{% else %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

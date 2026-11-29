@@ -20,3 +20,4 @@ routes:
   - /reports/published
   - /alerts
   - /rules
+  - /reports/trends
