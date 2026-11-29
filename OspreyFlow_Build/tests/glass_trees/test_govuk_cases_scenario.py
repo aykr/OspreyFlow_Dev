@@ -115,6 +115,7 @@ DOMAIN = CORE / "packages" / "schemas" / "domain.py"
 SETTINGS_TEST = PAGES / "test" / "govuk" / "case-settings.test.ts"
 CHANGE_TEST = PAGES / "test" / "govuk" / "case-datasets-change.test.ts"
 BRIEF_TEST = PAGES / "test" / "govuk" / "case-brief.test.ts"
+ATTACH_TEST = PAGES / "test" / "govuk" / "case-brief-attach.test.ts"
 BRIEF_KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "case-brief.spec.ts"
 BRIEF_SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "case-brief.spec.ts"
 SETTINGS_WORDS = PAGES / "server" / "views" / "caseSettingsWords.ts"
@@ -144,10 +145,13 @@ SETTINGS_IDS = [f"CS{n}" for n in range(62, 74)]
 CHANGE_IDS = [f"CS{n}" for n in range(74, 86)]
 #: Changing the brief (slice GR1g1), proved by its own page test.
 BRIEF_IDS = [f"CS{n}" for n in range(86, 101)]
-EXPECTED_IDS = READ_IDS + NEW_IDS + VIEWS_IDS + SETTINGS_IDS + CHANGE_IDS + BRIEF_IDS
+#: A requirement's attachments (slice GR1g2), proved by their own page test.
+ATTACH_IDS = [f"CS{n}" for n in range(101, 111)]
+EXPECTED_IDS = READ_IDS + NEW_IDS + VIEWS_IDS + SETTINGS_IDS + CHANGE_IDS + BRIEF_IDS + ATTACH_IDS
 SETTINGS_TEST_NAME = "case-settings.test.ts"
 CHANGE_TEST_NAME = "case-datasets-change.test.ts"
 BRIEF_TEST_NAME = "case-brief.test.ts"
+ATTACH_TEST_NAME = "case-brief-attach.test.ts"
 VIEWS_TEST_NAME = "case-views.test.ts"
 LEFT_OUT = "**Left out, by field name.**"
 NEW_LEFT_OUT = "**Left out of the new case form, by field name.**"
@@ -367,6 +371,7 @@ def inputs() -> dict[str, Any]:
         "settings_test": read(SETTINGS_TEST) if SETTINGS_TEST.is_file() else "",
         "change_test": read(CHANGE_TEST) if CHANGE_TEST.is_file() else "",
         "brief_test": read(BRIEF_TEST),
+        "attach_test": read(ATTACH_TEST),
         "brief_keyboard": read(BRIEF_KEYBOARD_TEST),
         "brief_scripts_off": read(BRIEF_SCRIPTS_OFF_TEST),
         "settings_words": read(SETTINGS_WORDS) if SETTINGS_WORDS.is_file() else "",
@@ -416,6 +421,8 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             if row_id in CHANGE_IDS
             else BRIEF_TEST_NAME
             if row_id in BRIEF_IDS
+            else ATTACH_TEST_NAME
+            if row_id in ATTACH_IDS
             else PAGE_TEST_NAME
         )
         if wanted not in page_test:
@@ -433,6 +440,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         ("settings_test", SETTINGS_TEST_NAME, SETTINGS_IDS),
         ("change_test", CHANGE_TEST_NAME, CHANGE_IDS),
         ("brief_test", BRIEF_TEST_NAME, BRIEF_IDS),
+        ("attach_test", ATTACH_TEST_NAME, ATTACH_IDS),
     ):
         named_in_test = set(TITLE.findall(data[key]))
         for row_id in sorted((set(rows) & set(ids)) - named_in_test):
@@ -452,6 +460,9 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         # Changing the brief, by keyboard with scripts on and off (slice GR1g1, rule 13).
         ("brief_keyboard", "CS99", "keyboard/case-brief.spec.ts"),
         ("brief_scripts_off", "CS98", "scripts-off/case-brief.spec.ts"),
+        # A requirement's attachments, by keyboard with scripts on and off (slice GR1g2, rule 13).
+        ("brief_keyboard", "CS110", "keyboard/case-brief.spec.ts"),
+        ("brief_scripts_off", "CS110", "scripts-off/case-brief.spec.ts"),
     ):
         if not re.search(rf'\btest\("[^"\n]*\b{row_id}\b', data[key]):
             found.append(f"{file} has no case naming {row_id}")
