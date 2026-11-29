@@ -701,7 +701,8 @@ async function listRowsPost(req: Request, res: Response, frame: Frame, fields: R
   const datasetId = frame.datasetId as string;
   const listId = fields["list"] ?? "";
   const file = (fields["file"] ?? "").slice(0, 400);
-  if (!/^[A-Za-z0-9._:-]{1,200}$/.test(listId)) {
+  // A dot segment ("." or "..") would be collapsed by the URL into the path above the list (catch-up, 29 November 2026).
+  if (!/^[A-Za-z0-9._:-]{1,200}$/.test(listId) || /^\.{1,2}$/.test(listId)) {
     await showLists(req, res, frame, { status: 400, problem: MODEL_WORDS.notUnderstood });
     return;
   }

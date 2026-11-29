@@ -159,6 +159,15 @@ describe("a dataset's reference lists on the GOV.UK Model page (Scenario ML)", (
     expect(summaryOf(none.text)).toContain("Choose one of the dataset's files.");
   });
 
+  it("a list id that is a dot segment is refused before any call, so the import's path cannot climb out of the list (catch-up, 29 November 2026)", async () => {
+    const w = await make();
+    for (const list of ["..", "."]) {
+      const res = await giveRows(w, { list });
+      expect(res.status).toBe(400);
+    }
+    expect(w.conduit.calls.filter((c) => c.method === "POST")).toEqual([]);
+  });
+
   it("ML26: a person who may add lists but not give them rows is offered Add a list alone, with a sentence for the other", async () => {
     const w = await make({ rights: ["edit_target_model", "edit_pipelines"] });
     const res = await w.get(VIEW);
