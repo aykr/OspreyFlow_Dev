@@ -23,3 +23,5 @@ routes:
   - /studio/model
   - /studio/model/proposals
   - /studio/sources
+  - /studio/load-rules
+  - /studio/publish

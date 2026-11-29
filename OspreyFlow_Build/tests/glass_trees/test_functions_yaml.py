@@ -81,7 +81,6 @@ KNOWN_WITHOUT_SCENARIO = {
     "studio-screening-lists",
     "studio-pipeline-canvas",
     "studio-preview",
-    "studio-checks",
     "studio-runs-promotions",
     "studio-runs-drawn-merge",
     "studio-runs-external-orchestration",
