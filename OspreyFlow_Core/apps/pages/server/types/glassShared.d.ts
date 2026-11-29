@@ -92,3 +92,10 @@ export function utcStampOf(iso: string): string;
 // alone; a composite says how many it joins). `test/govuk/cases-new.test.ts` holds both to the package's own types.
 export const UNTITLED_CASE = "Untitled case";
 export function datasetChoiceLabel(dataset: { id: string; name: string; owning_unit: string; kind?: "source" | "composite"; members?: string[] }): string;
+// The sign-in refusals said in words (slice SI2): `packages/glass-shared/src/auth/refusals.ts`, for every page's Conduit 401.
+// `test/govuk/session-words.test.ts` holds each to the package's own type.
+export const CONDUIT_DISABLED_DETAIL: string;
+export const DISABLED_ACCOUNT_WORDS: string;
+export const ACTIONABLE_REFUSALS: readonly string[];
+export function isDisabledAnswer(status: number, body: unknown): boolean;
+export function actionableAnswerWords(status: number, body: unknown): string | null;

@@ -32,14 +32,19 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 KNOWN = BUILD / "tests" / "glass_trees" / "test_functions_yaml.py"
-TESTS = {"account.test.ts": PAGES / "test" / "govuk" / "account.test.ts"}
+TESTS = {
+    "account.test.ts": PAGES / "test" / "govuk" / "account.test.ts",
+    "session-words.test.ts": PAGES / "test" / "govuk" / "session-words.test.ts",
+    "test_govuk_account_scenario.py": Path(__file__).resolve(),
+}
 
 SECTION = "## Scenario SG"
 BEFORE = "## Scenario DR"
 ROW = "sign-in-session"
 PATH = "/account"
-#: SI1's rows. SI2, SA1 and SI3 add their own, and extend this.
-SI1_IDS = [f"SG{n}" for n in range(1, 8)]
+#: SI1's rows (SG1 to SG7), then SI2's (SG8 to SG16). SA1 and SI3 add their own, and extend this.
+SI1_IDS = [f"SG{n}" for n in range(1, 17)]
+TITLE_PY = re.compile(r"^def test_(sg\d+)_", re.M)
 TITLE_TS = re.compile(r"""\bit\(\s*(?:"|')(SG\d+)\b""")
 CITE = re.compile(r"`([^`]+\.[a-z]+)` \"([^\"]+)\"")
 
@@ -82,7 +87,7 @@ def scenario_problems(spec: str, tests: dict[str, str]) -> list[str]:
     if not rows:
         return ["spec/08 has no Scenario SG table"]
     problems = [f"{missing} has no row in Scenario SG" for missing in SI1_IDS if missing not in rows]
-    named = {name: set(TITLE_TS.findall(text)) for name, text in tests.items()}
+    named = {name: set(TITLE_TS.findall(text)) | {m.upper() for m in TITLE_PY.findall(text)} for name, text in tests.items()}
     for sg, cells in rows.items():
         test_file = cells[2].strip("`")
         if test_file not in tests:
@@ -119,7 +124,7 @@ def row_problems(functions: str, known: str) -> list[str]:
     block = re.search(r"^KNOWN_WITHOUT_SCENARIO = \{\n(.*?)^\}", known, re.M | re.S)
     if block is None or f'"{ROW}",' in block.group(1):
         problems.append(f"{ROW} is still listed in KNOWN_WITHOUT_SCENARIO")
-    if row.get("route", "") not in ("", PATH):
+    if row.get("route", "") != PATH:
         problems.append(f"the {ROW} row's route is {row.get('route')!r}: its page is {PATH}")
     return problems
 
@@ -165,14 +170,17 @@ def test_each_check_is_red() -> None:
     spec, tests = read(SPEC_08), _tests()
     dropped = re.sub(r"^\| SG3 \|.*\n", "", spec, count=1, flags=re.M)
     assert "SG3 has no row in Scenario SG" in scenario_problems(dropped, tests)
-    gone = {"account.test.ts": tests["account.test.ts"].replace('it("SG4:', 'it("Gone:')}
+    gone = {**tests, "account.test.ts": tests["account.test.ts"].replace('it("SG4:', 'it("Gone:')}
     assert "SG4 has no case in account.test.ts" in scenario_problems(spec, gone)
     cited = '`apps/pages/server/views/accountWords.ts` "Your account\'s details could not be read."'
     moved = spec.replace(cited, '`apps/pages/server/views/accountWords.ts` "Your account could not be read."', 1)
     assert moved != spec
     assert any("SG4 cites words not in" in p for p in citation_problems(moved, _source))
     functions, known = read(FUNCTIONS), read(KNOWN)
-    assert "the sign-in-session row does not name SG7" in row_problems(functions.replace(", SG7", "", 1), known)
+    assert "the sign-in-session row does not name SG7" in row_problems(functions.replace(", SG7,", ",", 1), known)
+    unrouted = functions.replace('    route: "/account"', '    route: ""', 1)
+    assert unrouted != functions
+    assert "the sign-in-session row's route is '': its page is /account" in row_problems(unrouted, known)
     still = known.replace('    "signin-govuk-assets",\n', '    "signin-govuk-assets",\n    "sign-in-session",\n', 1)
     assert "sign-in-session is still listed in KNOWN_WITHOUT_SCENARIO" in row_problems(functions, still)
     routes = read(ROUTES)
@@ -181,3 +189,11 @@ def test_each_check_is_red() -> None:
     elsewhere = spec.replace(section, "", 1).replace("## Scenario B ", section + "## Scenario B ", 1)
     assert elsewhere != spec
     assert placement_problems(elsewhere) == ["Scenario SG is not directly after Scenario DR"]
+
+
+def test_sg15_the_row_closes_at_the_account_page_and_the_tree_counts_it() -> None:
+    """SG15: the `sign-in-session` row's route is `/account`, the page SI1 built, and the tree's state reads the row as having its
+    page (it is in the route list), so the row closes by a path and the owner's P7 is not needed for it."""
+    rows = {row["id"]: row for row in yaml.safe_load(read(FUNCTIONS))["functions"]}
+    assert rows[ROW]["route"] == PATH
+    assert PATH in yaml.safe_load(read(ROUTES))["routes"]

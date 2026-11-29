@@ -79,7 +79,7 @@ async function adminPeopleGet(req: Request, res: Response): Promise<void> {
   const people = await ask(conduit, v1("admin", "people"));
   if (people === undefined) return unreadable(res);
   if (people.status === 401) {
-    res.status(401).render("admin-people", context({ kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
+    res.status(401).render("admin-people", context({ kind: "ended" }, { ended: refusalWords(401, people.json, "") }));
     return;
   }
   if (refused(people)) {
@@ -90,7 +90,7 @@ async function adminPeopleGet(req: Request, res: Response): Promise<void> {
   const roles = await ask(conduit, v1("admin", "roles"));
   if (roles === undefined) return unreadable(res);
   if (roles.status === 401) {
-    res.status(401).render("admin-people", context({ kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
+    res.status(401).render("admin-people", context({ kind: "ended" }, { ended: refusalWords(401, roles.json, "") }));
     return;
   }
   if (refused(roles)) {

@@ -1139,7 +1139,7 @@ first source. It needs a live stack to confirm and is recorded here rather than 
 **Status: written first (29 November 2026, slice SI1), with no React-first proof of its own.** The React account menu
 (`apps/workspace/src/auth/AccountMenu.tsx`) is the model. The proof is `apps/pages/test/govuk/account.test.ts` (vitest, the real
 service for the GOV.UK tree, the real page list, a fixture Conduit that serves `GET /v1/me` as the real route does and refuses what
-it refuses) and its keyboard case `keyboard/cases.spec.ts` AK1. SI2, SA1 and SI3 add their rows here.
+it refuses) and its keyboard case `keyboard/cases.spec.ts` AK1. SI2's rows (SG8 to SG16: the refusals in words, the ended-session page, the row's route) add `apps/pages/test/govuk/session-words.test.ts`; SA1 and SI3 add theirs here.
 
 **What the account page is.** `/account`, linked from every page's header after the sign-out, says the person's name (the session's),
 their clearance, unit, the handling codes they may receive and their roles, from one `GET /v1/me` asked as the person. A built-in
@@ -1158,6 +1158,15 @@ in step.
 | SG5 | The person's id, their identity provider's subject, is nowhere in the page. | `apps/pages/server/views/accountWords.ts` "is read and never drawn" | `account.test.ts` | GOV.UK |
 | SG6 | Every page's header links *Your account* after the sign-out. | `apps/pages/tree-govuk/layout.njk` "Your account" | `account.test.ts` | GOV.UK |
 | SG7 | The page needs no script and has no control of its own; *Your account* is reached by Tab and opened by Enter, and the page's sign-out works by Enter (`keyboard/cases.spec.ts` AK1). It answers GET alone. | `apps/pages/server/account.ts` "GET is the only method it answers" | `account.test.ts` | GOV.UK |
+| SG8 | A page's Conduit 401 whose `detail` is exactly the Conduit's words for a disabled account says "Your account is disabled in this deployment. Ask an administrator.", keeps the sign-out and never says to sign in again; words near those are not it. | `packages/glass-shared/src/auth/refusals.ts` "this account is disabled in this deployment: ask an administrator" | `session-words.test.ts` | GOV.UK |
+| SG9 | Every other 401, with any other detail or none, keeps the session's words. | `apps/pages/server/views/studioWords.ts` "the words every page said before slice SI2" | `session-words.test.ts` | GOV.UK |
+| SG10 | Each actionable refusal (`access_not_set`, `token_version`, `guest_not_admitted`) is said in the Conduit's own words for it; an untagged detail is not. | `apps/workspace/src/auth/refusalWords.ts` "none is shown from a guess at an untagged `detail`" | `session-words.test.ts` | GOV.UK |
+| SG11 | **Access control:** the disabled and the actionable words are never said without the Conduit's 401: not from a 403, a 404, a 5xx or a body that is not the route's. | `packages/glass-shared/src/auth/refusals.ts` "never a guess from any other status, body or failure to read one" | `session-words.test.ts` | GOV.UK |
+| SG12 | An ended session on a page `GET` meets the page "Your session has ended" with *Sign in again*, a link back to the page as `safeReturnTo` allows, in place of a silent redirect; nothing is asked of the Conduit (the owner's O-S1 (a)). | `apps/workspace/src/auth/SessionPrompt.tsx` "Sign in again to carry on." | `session-words.test.ts` | GOV.UK |
+| SG13 | A script's call with an ended session is answered 401 in words, as JSON, as before, and never given the page. | `apps/pages/server/app.ts` "A script's call is 401 in the forwarder's own words" | `session-words.test.ts` | GOV.UK |
+| SG14 | A sign-in refused moments after it was made is still "Sign-in refused", and the Default tree's page `GET` is still sent to sign in. | `apps/pages/server/app.ts` "Sign-in was refused. Nothing about your access has changed." | `session-words.test.ts` | GOV.UK |
+| SG15 | The `sign-in-session` row's route is `/account`, the account page, and the tree counts it. | `apps/pages/server/account.ts` "GET is the only method it answers" | `test_govuk_account_scenario.py` | GOV.UK |
+| SG16 | *Sign in again* is a plain link: the page has no form, no script and no handler. | `apps/pages/tree-govuk/session-ended.njk` "No form, no control and no script" | `session-words.test.ts` | GOV.UK |
 
 ---
 

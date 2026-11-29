@@ -18,6 +18,7 @@ import type { Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { ACCOUNT_PATH, ACCOUNT_WORDS, accountView, readMe } from "./views/accountWords.js";
+import { refusalWords } from "./views/studioWords.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -46,7 +47,8 @@ async function accountGet(req: Request, res: Response): Promise<void> {
     return;
   }
   if (reply.status === 401) {
-    words(res, 401, ACCOUNT_WORDS.ended);
+    // The shared answer for a page's Conduit 401 (slice SI2): the disabled and the actionable refusals in their own words.
+    words(res, 401, { title: ACCOUNT_WORDS.title, message: refusalWords(401, reply.json, "") });
     return;
   }
   const me = reply.status === 200 ? readMe(reply.json) : undefined;

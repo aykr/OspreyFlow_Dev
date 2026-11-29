@@ -167,7 +167,10 @@ function wantsJson(req: Request): boolean {
  * words, because sending them round again would sign them in and refuse them without end. The session is already destroyed and its
  * cookie cleared (`accessToken.ts` ends it before it throws).
  */
-function answerEnded(req: Request, res: Response, ended: SessionEnded): void {
+/** The GOV.UK tree's ended-session page's words (slice SI2; O-S1 (a)): React's prompt (`SessionPrompt.tsx`). */
+export const SESSION_ENDED_PAGE = { title: "Your session has ended", message: "Sign in again to carry on.", signIn: "Sign in again" } as const;
+
+function answerEnded(req: Request, res: Response, ended: SessionEnded, tree: PagesTree = "default"): void {
   if (res.headersSent) return;
   if (wantsJson(req)) {
     refuseJson(res, 401, SIGNED_OUT_WORDS);
@@ -182,7 +185,13 @@ function answerEnded(req: Request, res: Response, ended: SessionEnded): void {
   }
   if (req.method === "GET" || req.method === "HEAD") {
     const back = req.originalUrl;
-    res.redirect(302, safeReturnTo(back) === back && back !== "/" ? `/session/sign-in?returnTo=${encodeURIComponent(back)}` : "/session/sign-in");
+    const signIn = safeReturnTo(back) === back && back !== "/" ? `/session/sign-in?returnTo=${encodeURIComponent(back)}` : "/session/sign-in";
+    // The GOV.UK tree says why, on a page of its own (O-S1 (a)); the Default tree is sent straight to sign in, as before.
+    if (tree === "govuk") {
+      res.status(401).render("session-ended", { ...SESSION_ENDED_PAGE, signInHref: signIn });
+      return;
+    }
+    res.redirect(302, signIn);
     return;
   }
   res.redirect(303, "/session/sign-in");
@@ -372,7 +381,7 @@ export function createApp(deps: AppDeps): Express {
       await accessTokenFor(auth);
     } catch (error) {
       if (error instanceof SessionEnded) {
-        answerEnded(req, res, error);
+        answerEnded(req, res, error, tree);
         return;
       }
       next(error);
@@ -634,7 +643,7 @@ export function createApp(deps: AppDeps): Express {
   const onError: ErrorRequestHandler = (error: unknown, req, res, _next) => {
     // A handler asked for a token the provider would not renew: the same answer as the middleware's.
     if (error instanceof SessionEnded) {
-      answerEnded(req, res, error);
+      answerEnded(req, res, error, tree);
       return;
     }
     const status = (error as { status?: number; statusCode?: number }).status ?? (error as { statusCode?: number }).statusCode;

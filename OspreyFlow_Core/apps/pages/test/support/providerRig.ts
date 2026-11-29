@@ -19,7 +19,7 @@ import type { Response } from "supertest";
 
 import { createApp } from "../../server/app.js";
 import type { RenewalOptions } from "../../server/accessToken.js";
-import type { ForwardSettings } from "../../server/config.js";
+import type { ForwardSettings, PagesTree } from "../../server/config.js";
 import { Secret } from "../../server/config.js";
 import type { CodeFlowProvider } from "../../server/identity.js";
 import { LOGIN_COOKIE_NAME } from "../../server/loginState.js";
@@ -106,6 +106,8 @@ export interface RigOptions {
   wrapFlow?: (flow: CodeFlowProvider) => CodeFlowProvider;
   /** Without a code flow at all: the one-shot seam's app. */
   noCodeFlow?: boolean;
+  /** The tree the service serves (slice SI2: the GOV.UK tree's ended-session page); the Default tree when left out. */
+  tree?: PagesTree;
 }
 
 export interface Rig {
@@ -161,6 +163,7 @@ export async function rig(options: RigOptions = {}): Promise<Rig> {
       log.push(message);
     },
     ...(options.renewal ? { renewal: options.renewal } : {}),
+    ...(options.tree ? { tree: options.tree } : {}),
     extraRoutes: (router) => {
       router.all("/_test/echo", (_req, res) => {
         res.status(200).type("text/plain").send("accepted");

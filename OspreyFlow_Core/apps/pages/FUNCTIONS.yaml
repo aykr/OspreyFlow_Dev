@@ -400,9 +400,9 @@ functions:
   - id: sign-in-session
     name: "Sign-in, session renewal, account menu, launcher handoff"
     where: "apps/workspace/src/auth/ (userManager.ts uses oidc-client-ts); GOV.UK account page apps/pages/server/account.ts"
-    slice: "PL9; SI1"
-    scenario: "SG1, SG2, SG3, SG4, SG5, SG6, SG7"
-    route: ""
+    slice: "PL9; SI1; SI2"
+    scenario: "SG1, SG2, SG3, SG4, SG5, SG6, SG7, SG8, SG9, SG10, SG11, SG12, SG13, SG14, SG15, SG16"
+    route: "/account"
     status: "planned"
   # No function: the app shell and shared infrastructure. A whole-function line in PARITY_EXCEPTIONS.yaml.
   - id: app-shell
