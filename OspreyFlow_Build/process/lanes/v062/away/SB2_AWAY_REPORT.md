@@ -117,3 +117,24 @@ None.
 this part matched `"## Scenario SB"` first, and every case of that file failed. The file was not in this part's fuller run. Fixed on
 this branch by the full heading `"## Scenario S —"` (commit "the Studio frame's scenario test finds its own section"), found by
 SB1's wider run, which is green with it.
+
+## Catch-up, 29 November 2026
+
+Reviewed on branch `catchup/frame` (unit FRM1; the unit report is `FRM1_UNIT_REPORT.md`), level with `origin/main` at `7a256e323` (merge: slice CO3m), with `catchup/admin` (`673720426`), then `away/AD3f2` (holding AD3e3 and AD3f1), then `away/NY1` (holding GF1, GF2, HM2, SB2, SB1, SI1, SI2, SA1 and HM1) merged in. Tests run through `d246_ns.sh` at nice 19, with REPO set:
+
+- **Page service (vitest, all of `apps/pages`):** 1484 of 1486 pass. That is the full run's 1483 plus CS61, which passed on its own
+  once it was given 30 s (`842e56f03`). The two left are `assetsTraversal.test.ts`'s and `foundation.test.ts`'s probes against a
+  naive route. They are not this unit's: both files are byte-identical to main's, and the same two fail in this account's earlier
+  logs (`~/osprey-d246/gg3e-full.log`, `gg5a-checks*.log`).
+- **The GOV.UK tree's keyboard and scripts-off specs:** 102 of 102 pass. **The Default tree's keyboard specs:** 21 of 21 pass.
+  **`identity.spec.ts` (GF2):** 12 of 12 pass.
+- **`npm run typecheck`, `eslint apps/pages`, `node scripts/no_react_check.mjs` and `npm run build --workspace apps/pages`:** all clean.
+- **All of `OspreyFlow_Build/tests/glass_trees`, with `tests/harness/test_pages_setting.py`, `tests/services/api/test_guides.py` and
+  `test_place_routes.py`:** 2677 passed, 24 skipped. They were first red in `test_fonts_list.py`, fixed in `d5b737fdf`.
+- **All of `OspreyFlow_Build/tests/harness`:** 3330 passed and 211 skipped, with 40 errors, all in `test_page_addresses_caddy.py`.
+  That test needs the real Caddy through Docker, which this account refuses (a server-only test, run under `stack_lease.sh`). It is
+  not run here; GF1 changed `harness/render.py` and `cluster.py`, so it should be run on the test server.
+- **Workspace vitest** (`src/auth`, `home`, `shell`, `rights`, `brand`, `admin`): 857 of 857 pass. **glass-shared:** 477 of 477 pass.
+  **The Keycloak theme (`node --test`):** 31 of 31 pass.
+
+**Fixed for this part:** The frame's second read (`GET /v1/handling-scheme`) was added to the call pins of the pages main built without it (Admin, Ask, boards' drawing): `c8b23086f`. `boardsWords.ts`'s merge keeps both GG4d's `draw` and SB2's `markings`.

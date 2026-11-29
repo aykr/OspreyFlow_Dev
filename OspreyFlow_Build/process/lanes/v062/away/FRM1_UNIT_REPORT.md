@@ -43,7 +43,20 @@ The checks: `npm test --workspace apps/pages`, `npm run lint`, `npm run typechec
 
 ## What was run, and the results
 
-@@RESULTS@@
+- **Page service (vitest, all of `apps/pages`):** 1484 of 1486 pass. That is the full run's 1483 plus CS61, which passed on its own
+  once it was given 30 s (`842e56f03`). The two left are `assetsTraversal.test.ts`'s and `foundation.test.ts`'s probes against a
+  naive route. They are not this unit's: both files are byte-identical to main's, and the same two fail in this account's earlier
+  logs (`~/osprey-d246/gg3e-full.log`, `gg5a-checks*.log`).
+- **The GOV.UK tree's keyboard and scripts-off specs:** 102 of 102 pass. **The Default tree's keyboard specs:** 21 of 21 pass.
+  **`identity.spec.ts` (GF2):** 12 of 12 pass.
+- **`npm run typecheck`, `eslint apps/pages`, `node scripts/no_react_check.mjs` and `npm run build --workspace apps/pages`:** all clean.
+- **All of `OspreyFlow_Build/tests/glass_trees`, with `tests/harness/test_pages_setting.py`, `tests/services/api/test_guides.py` and
+  `test_place_routes.py`:** 2677 passed, 24 skipped. They were first red in `test_fonts_list.py`, fixed in `d5b737fdf`.
+- **All of `OspreyFlow_Build/tests/harness`:** 3330 passed and 211 skipped, with 40 errors, all in `test_page_addresses_caddy.py`.
+  That test needs the real Caddy through Docker, which this account refuses (a server-only test, run under `stack_lease.sh`). It is
+  not run here; GF1 changed `harness/render.py` and `cluster.py`, so it should be run on the test server.
+- **Workspace vitest** (`src/auth`, `home`, `shell`, `rights`, `brand`, `admin`): 857 of 857 pass. **glass-shared:** 477 of 477 pass.
+  **The Keycloak theme (`node --test`):** 31 of 31 pass.
 
 ## Fixed
 
@@ -62,8 +75,10 @@ The checks: `npm test --workspace apps/pages`, `npm run lint`, `npm run typechec
    page: status 401, the shared words (a disabled account said as one), and *Sign in again* back to the page.
 5. **`test_fonts_list.py` was red once the pages were built.** SA1's route compiles to `dist/server/signinAssets.js`, which names
    `/assets/govuk`. Only its source was skipped; the built file is now skipped with it (`d5b737fdf`).
-6. **Admin's 401s dropped the Conduit's body**, so a disabled account met "your session has ended" on every Admin page (fix 1's
-   lost change). The index's rights read, People, a person's lifecycle and Roles now pass it (`061be3f6d`, red then green, AX11).
+6. **CS61 (`case-views.test.ts`) went past the 5 s limit,** because the frame adds two reads to each of its many renders. It is
+   given 30 s, as `cases.test.ts`'s census cases are (`842e56f03`).
+7. **Admin's 401s dropped the Conduit's body**, so a disabled account met "your session has ended" on every Admin page (fix 1's lost
+   change). The index's rights read, People, a person's lifecycle and Roles now pass it (`061be3f6d`, red then green, AX11).
 
 ## For the backlog
 
@@ -72,8 +87,8 @@ The checks: `npm test --workspace apps/pages`, `npm run lint`, `npm run typechec
   side navigation already does.
 - **The frame's two reads come on every page render,** so each page with a call pin must append `FRAME_READS`. Any branch adding
   a page test will meet this at merge (HM2's report said so too).
-- **CS61 (`case-views.test.ts`) timed out at 5 s under the full run at nice 19**, and passes alone. It needs a longer timeout or a
-  smaller world.
+- **CS61's census renders the page many times** and, with the frame's reads, went past 5 s; it was given 30 s (`842e56f03`). A
+  smaller world would be faster.
 - **The skip of `dist/server/signinAssets.js` in the font list** means a GDS face planted in that one built file would not be
   caught. The source is skipped for the same reason, and SG18 reads the folder it serves. A planted case at the built path would
   close this.
@@ -115,4 +130,6 @@ The checks: `npm test --workspace apps/pages`, `npm run lint`, `npm run typechec
 ## What the unit waits for
 
 Nothing on this branch. It waits for the orchestrator's merge to main. The owner's answers above change no code on it today.
-Server-only checks that this account cannot run (the real Caddy, which needs Docker) are listed under the results.
+One server-only check could not run here: `tests/harness/test_page_addresses_caddy.py`, which needs the real Caddy
+through Docker. GF1 changed `harness/render.py` and `cluster.py`, so it should be run on the test server under a lease before
+the merge. That is the one install or start risk not checked here.

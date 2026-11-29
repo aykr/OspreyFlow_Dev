@@ -112,3 +112,24 @@ answer.
 ## Questions
 
 None new. O-S1 (a) is the owner's answer, built as given.
+
+## Catch-up, 29 November 2026
+
+Reviewed on branch `catchup/frame` (unit FRM1; the unit report is `FRM1_UNIT_REPORT.md`), level with `origin/main` at `7a256e323` (merge: slice CO3m), with `catchup/admin` (`673720426`), then `away/AD3f2` (holding AD3e3 and AD3f1), then `away/NY1` (holding GF1, GF2, HM2, SB2, SB1, SI1, SI2, SA1 and HM1) merged in. Tests run through `d246_ns.sh` at nice 19, with REPO set:
+
+- **Page service (vitest, all of `apps/pages`):** 1484 of 1486 pass. That is the full run's 1483 plus CS61, which passed on its own
+  once it was given 30 s (`842e56f03`). The two left are `assetsTraversal.test.ts`'s and `foundation.test.ts`'s probes against a
+  naive route. They are not this unit's: both files are byte-identical to main's, and the same two fail in this account's earlier
+  logs (`~/osprey-d246/gg3e-full.log`, `gg5a-checks*.log`).
+- **The GOV.UK tree's keyboard and scripts-off specs:** 102 of 102 pass. **The Default tree's keyboard specs:** 21 of 21 pass.
+  **`identity.spec.ts` (GF2):** 12 of 12 pass.
+- **`npm run typecheck`, `eslint apps/pages`, `node scripts/no_react_check.mjs` and `npm run build --workspace apps/pages`:** all clean.
+- **All of `OspreyFlow_Build/tests/glass_trees`, with `tests/harness/test_pages_setting.py`, `tests/services/api/test_guides.py` and
+  `test_place_routes.py`:** 2677 passed, 24 skipped. They were first red in `test_fonts_list.py`, fixed in `d5b737fdf`.
+- **All of `OspreyFlow_Build/tests/harness`:** 3330 passed and 211 skipped, with 40 errors, all in `test_page_addresses_caddy.py`.
+  That test needs the real Caddy through Docker, which this account refuses (a server-only test, run under `stack_lease.sh`). It is
+  not run here; GF1 changed `harness/render.py` and `cluster.py`, so it should be run on the test server.
+- **Workspace vitest** (`src/auth`, `home`, `shell`, `rights`, `brand`, `admin`): 857 of 857 pass. **glass-shared:** 477 of 477 pass.
+  **The Keycloak theme (`node --test`):** 31 of 31 pass.
+
+**Fixed for this part:** Two fixes. (1) `/reports` drew a Conduit 401 as its 502 page, which this part's own report found. It now answers with the ended-session page, a 401 and the shared words, so a disabled account is said as one (`8e6e06b1e`, red then green in AM7). (2) SI2's edit to `adminPeople.ts` was lost in the merge, because main had moved that page into `admin/`. The index, People, a person's lifecycle and Roles now pass the 401's body to `refusalWords` (`061be3f6d`, red then green in AX11). `boards.ts`'s `readBoard` passes the body too (merge `18580380c`).
