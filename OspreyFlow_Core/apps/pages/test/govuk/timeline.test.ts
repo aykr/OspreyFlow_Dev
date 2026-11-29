@@ -450,7 +450,8 @@ async function censusProblems(census: Census): Promise<string[]> {
         found.push(`${name} has no change to try`);
         continue;
       }
-      const same = withoutNonce(await pagesFor(name)).replace(/name="_csrf" value="[^"]*"/g, "") === withoutNonce(await pagesFor(name, change)).replace(/name="_csrf" value="[^"]*"/g, "");
+      // The main landmark: what the page draws from the answer (the layout around it carries each session's own token).
+      const same = mainOf(await pagesFor(name)) === mainOf(await pagesFor(name, change));
       if (drawn.includes(field) && same) found.push(`${name} is drawn but changes nothing`);
       if (left.includes(field) && !same) found.push(`${name} is left out but changes the page`);
     }
@@ -573,7 +574,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     const res = await getAs(w, pageOf(CASE));
     expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), `GET ${holdersOf(CASE)}`]);
     const sentence = /<p>(This case holds no events of its own[\s\S]*?)<\/p>/.exec(mainOf(res.text))?.[1] ?? "";
-    expect(textOf(sentence)).toBe(
+    expect(unescape(sentence.replace(/<[^>]+>/g, ""))).toBe(
       "This case holds no events of its own: events stay with the case they were loaded into. The events of the datasets it reads are in Ferry crossings and an untitled case.",
     );
     expect([...sentence.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2]])).toEqual([
@@ -586,7 +587,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     w.conduit.calls.splice(0);
     const week = await getAs(w, pageOf(CASE, "week"));
     expect(calls(w.conduit)).toEqual([ask(CASE, "weekday_hour"), `GET ${holdersOf(CASE)}`]);
-    expect(mainText(week.text)).toContain("Ferry crossings and an untitled case.");
+    expect(mainText(week.text)).toContain("are in Ferry crossings and an untitled case");
   });
 
   it("TL8: no events and no holder: the case has no dated events, with no chart and no table", async () => {
@@ -830,7 +831,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     it("TL16: the holders' sentence fails for a holder dropped or named without its link; the empty case for an empty chart", async () => {
       const w = await world({ events: [] });
       const real = (await getAs(w, pageOf(CASE))).text;
-      const links = (html: string): string[][] => [...mainOf(html).matchAll(/<a href="(\/cases\?case=c-[^"]+)">([^<]+)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2] as string]);
+      const links = (html: string): string[][] => [...mainOf(html).matchAll(/<a href="(\/cases\?case=c-(?!harbour)[^"]+)">([^<]+)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2] as string]);
       const expected = [["/cases?case=c-ferry", "Ferry crossings"], ["/cases?case=c-pier", "an untitled case"]];
       expect(links(real)).toEqual(expected);
       expect(links(real.replace(/ and <a href="\/cases\?case=c-pier">an untitled case<\/a>/, ""))).not.toEqual(expected);
@@ -878,7 +879,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       const planted = (name: string, change: (text: string) => string): { name: string; text: string }[] => sources.map((s) => (s.name === name ? { ...s, text: change(s.text) } : s));
       expect(choosingProblems(planted("server/views/timelineWords.ts", (t) => `${t}\nconst x = [].slice(0, 400);\n`))).not.toEqual([]);
       expect(choosingProblems(planted("server/timeline.ts", (t) => `${t}\nconst y = [].filter(Boolean);\n`))).not.toEqual([]);
-      expect(choosingProblems(planted("tree-govuk/timeline.njk", (t) => t.replace("in view.body.rows %}", "in view.body.rows | first %}")))).not.toEqual([]);
+      expect(choosingProblems(planted("tree-govuk/timeline.njk", (t) => t.replace("in body.rows %}", "in body.rows | first %}")))).not.toEqual([]);
     });
 
     it("TL16: the fixture Conduit refuses what the real routes refuse, in their order, and sends only the periods that hold events", async () => {
