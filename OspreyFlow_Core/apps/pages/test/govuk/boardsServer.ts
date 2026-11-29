@@ -64,6 +64,9 @@ export interface BoardsWorld {
   boards: Board[];
   items: Item[];
   links: Link[];
+  /** GG4e2: the layout route's answer in place of its own, and each body it was sent. */
+  layout_answer?: { status: number; body: unknown };
+  layout_calls?: string[];
 }
 export const KEYBOARD_WORLD: BoardsWorld = { boards: BOARDS, items: ITEMS, links: LINKS };
 export const KEYBOARD_CASE = CASE;
@@ -77,6 +80,8 @@ export async function withBoards(assets: Assets, run: (base: string) => Promise<
     boards: world.boards,
     items: world.items,
     links: world.links,
+    ...(world.layout_answer ? { layout_answer: world.layout_answer } : {}),
+    ...(world.layout_calls ? { layout_calls: world.layout_calls } : {}),
   });
   const cases = await casesConduit({
     readers: [{ token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "author" } }],
