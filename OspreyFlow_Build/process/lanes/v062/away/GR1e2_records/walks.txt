@@ -1,0 +1,15 @@
+[52/65] test/govuk/keyboard/live-graph.spec.ts:539:3 › arranging the live graph by keyboard › LA4: Show previous positions, once a layout has moved items, toggles by Enter
+[53/65] test/govuk/keyboard/live-graph.spec.ts:550:3 › arranging the live graph by keyboard › LA5: Grid toggles by Enter
+[54/65] test/govuk/keyboard/live-graph.spec.ts:559:3 › arranging the live graph by keyboard › LA6: Delete with items selected and no link reached removes them
+[55/65] test/govuk/keyboard/live-graph.spec.ts:567:3 › arranging the live graph by keyboard › LA7: Clear the graph by Tab and Enter, asked first, Clear all by Enter
+[56/65] test/govuk/keyboard/live-graph.spec.ts:587:3 › groups on the live graph by keyboard › LG1: Communities by Tab and Enter finds the groups
+[57/65] test/govuk/keyboard/live-graph.spec.ts:593:3 › groups on the live graph by keyboard › LG2: g folds the focused item's group and opens it again
+[58/65] test/govuk/keyboard/live-graph.spec.ts:603:3 › groups on the live graph by keyboard › LG3: a group's fold button by Tab and Enter
+[59/65] test/govuk/keyboard/live-graph.spec.ts:611:3 › groups on the live graph by keyboard › LG4: Collapse all and Expand all by Tab and Enter
+[60/65] test/govuk/keyboard/live-graph.spec.ts:622:3 › groups on the live graph by keyboard › LG5: the Layout menu chooses Clustered bubbles, and Bubbles by chooses what they group by
+[61/65] test/govuk/keyboard/live-graph.spec.ts:636:1 › LM5: Mark for suppression from the item's menu by End and Enter, the reason typed, the mark sent by Enter
+[62/65] test/govuk/keyboard/live-graph.spec.ts:658:1 › LK14: every action the live page offers was proved by a case above
+[63/65] test/govuk/scripts-off/case-history.spec.ts:20:3 › a case's history with scripts switched off › HO1 (CS121): every step of the restore works with no script, by keyboard alone
+[64/65] test/govuk/scripts-off/live-graph.spec.ts:19:1 › GL1: the sentence and the saved views as links; no canvas and no stream; a view's link opens its own page
+[65/65] test/govuk/scripts-off/live-graph.spec.ts:31:1 › GL2: a case with no saved views says so
+  65 passed (1.7m)
