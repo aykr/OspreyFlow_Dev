@@ -1,0 +1,173 @@
+// Admin › People with scripts switched off (slices AD3a and AD3d; ADR-152 decision 6 and invariant I4; `CLAUDE.md` rule 13; scenario AP,
+// AP23): the same walk as `../keyboard/admin-people.spec.ts`, in a browser with no script, so the list's links work, the invitation
+// posts and draws its answer, and a person's roles and access are saved (AP36, slice AD3e1). AD3d's brief named this file (its case 13) and it was not written; added by the catch-up of 29 November 2026.
+import { expect, test } from "@playwright/test";
+
+import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+import { MANAGE_PEOPLE, account, adminConduit } from "../adminPeopleConduit.js";
+import { MemorySessionStore } from "../../../server/sessionStore.js";
+import { main } from "../../../server/start.js";
+import type { Running } from "../../../server/start.js";
+import { generateSecret } from "../../support/secret.js";
+import { bearer } from "../../support/studioWorld.js";
+
+/** The stops of the People page, in the page's own order: the skip link, the layout's sign-out, the Admin side navigation's one link
+ * (slice AD3c), the link to Help, the way back. */
+const PEOPLE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: People and roles", "a: Invite a person", "a: Alex Example", "a: Blake Sample", "a: What each role and right lets a person do", "a: Back to Home"];
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+test.use({ javaScriptEnabled: false });
+
+async function withPeople(run: (base: string) => Promise<void>, more: ReturnType<typeof account>[] = []): Promise<void> {
+  const token = bearer();
+  const conduit = await adminConduit({
+    readers: [{ token, rights: [MANAGE_PEOPLE] }],
+    people: [
+      account({ id: "k-alex", username: "alex.example", name: "Alex Example", roles: ["analyst"] }),
+      account({ id: "k-blake", username: "blake.sample", name: "Blake Sample", roles: ["osprey-admin"], enabled: false }),
+      ...more,
+    ],
+  });
+  const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
+  const running: Running | undefined = await main(
+    {
+      OSPREY_PAGES_PORT: "0",
+      OSPREY_PAGES_SESSION_SECRET: generateSecret(48),
+      OSPREY_PAGES_TREE: "govuk",
+      OSPREY_PAGES_CONDUIT_URL: conduit.url,
+      OSPREY_PAGES_PUBLIC_ORIGIN: "https://osprey.test",
+    },
+    io,
+    {
+      store: new MemorySessionStore(),
+      host: "127.0.0.1",
+      assets,
+      identityProvider: {
+        async signIn() {
+          return { subject: "sub-keyboard", displayName: "Alex Example", accessToken: token, refreshToken: "not-used", idpSessionExpiresAt: Date.now() + 3_600_000 };
+        },
+      },
+    },
+  );
+  if (!running) throw new Error("the pages server did not start");
+  try {
+    await run(`http://127.0.0.1:${running.port}`);
+  } finally {
+    await running.stop();
+    await conduit.stop();
+  }
+}
+
+async function openPeople(page: import("@playwright/test").Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}/admin?section=people`);
+}
+
+test.describe("the Admin People page with scripts switched off", () => {
+  test("AK1: Tab reaches the skip link first, then the sign-out, the side navigation, the link to Help and the way back, in the page's order, and the table adds no stop", async ({ page }) => {
+    await withPeople(async (base) => {
+      await openPeople(page, base);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: People");
+      await expect(page.getByRole("table", { name: "People and their roles" }).getByRole("row")).toHaveCount(3);
+      expect(await tabOrder(page)).toEqual(PEOPLE_TAB_ORDER);
+    });
+  });
+
+  test("AK2: the skip link takes focus to the main landmark, and Enter on each link goes where it says", async ({ page }) => {
+    await withPeople(async (base) => {
+      await openPeople(page, base);
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/#main$/);
+      await expect(page.getByRole("main")).toBeFocused();
+      await page.getByRole("link", { name: "What each role and right lets a person do" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/help$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Help");
+      await page.goBack();
+      await page.getByRole("link", { name: "Back to Home" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+    });
+  });
+
+  test("AK3: the landmarks are there, and the people are a table a reader can move through by its headers", async ({ page }) => {
+    await withPeople(async (base) => {
+      await openPeople(page, base);
+      await expect(page.getByRole("banner")).toHaveCount(1);
+      await expect(page.getByRole("main")).toHaveCount(1);
+      const table = page.getByRole("table", { name: "People and their roles" });
+      await expect(table.getByRole("columnheader")).toHaveText(["Person", "Roles", "State"]);
+      await expect(table.getByRole("rowheader")).toHaveText(["Alex Example", "Blake Sample"]);
+    });
+  });
+
+  test("AP23: the invite by keyboard alone: every field and the button in order, the boxes by Space, Enter posts and the code page answers", async ({ page }) => {
+    await withPeople(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=people`);
+      await page.getByRole("link", { name: "Invite a person" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Invite a person");
+      await page.getByRole("textbox", { name: "Sign-in name" }).focus();
+      await page.keyboard.type("casey.test");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("textbox", { name: "First name" })).toBeFocused();
+      await page.keyboard.type("Casey");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("Test");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("textbox", { name: "Email (optional)" })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("radio", { name: "OFFICIAL", exact: true })).toBeFocused();
+      await page.keyboard.press("Space");
+      await page.getByRole("textbox", { name: "Unit" }).focus();
+      await page.keyboard.type("unit-north");
+      await page.getByRole("checkbox", { name: "Analyst" }).focus();
+      await page.keyboard.press("Space");
+      await expect(page.getByRole("checkbox", { name: "Analyst" })).toBeChecked();
+      // A role the inviter cannot give is no stop: from Data Engineer, Tab goes past Admin to Reports Viewer.
+      await page.getByRole("checkbox", { name: "Data Engineer" }).focus();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("checkbox", { name: "Reports Viewer" })).toBeFocused();
+      await page.getByRole("button", { name: "Invite" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: A one-time code");
+      await expect(page.getByRole("status")).toContainText("Give this one-time code to Casey Test in person.");
+    });
+  });
+
+  test("AP36: a person's page by keyboard: the name link, a role ticked by Space and saved by Enter, then the access saved, each said", async ({ page }) => {
+    await withPeople(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=people`);
+      await page.getByRole("link", { name: "Alex Example" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Alex Example");
+      await page.getByRole("checkbox", { name: "Reports Viewer for Alex Example" }).focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Save roles" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveCount(1);
+      await page.getByRole("textbox", { name: "Unit" }).focus();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("unit-south");
+      await page.getByRole("radio", { name: "OFFICIAL", exact: true }).focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Save access" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveCount(1);
+      await expect(page.getByText("Unit: unit-south")).toHaveCount(1);
+      // An enabled person who manages people, so the Conduit's lock-out rule is not what a role change meets here.
+    }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
+  });
+});

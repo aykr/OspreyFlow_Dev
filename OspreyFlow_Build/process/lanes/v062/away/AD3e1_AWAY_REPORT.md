@@ -69,3 +69,79 @@ and adds none.
 ## Questions
 
 None new. O-A2 is answered (a) and built as (a).
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (worktree `~/away-cu-admin`), on the owner's word of 29
+November. Nothing pushed, merged into main or rebased.
+
+**For the owner (not decided here).** The brief says: "Every finding that names an access rule is the owner's". These
+were found and recorded. None was changed.
+
+1. **An access save can remove handling codes the giver does not hold, without saying so.** The form draws only the
+   giver's own codes (`givableCodes`, as the brief's line 27 asked) and sends only the ticked ones. On Keycloak the
+   Conduit sets the codes to exactly that list. A giver holding OPEN who changes only Blake's unit therefore takes
+   RESTRICTED away from Blake. React draws every code in the scheme, with the person's own ticked; there the Conduit
+   refuses with 403 `handling_code_you_do_not_hold` and nothing changes. The brief's own instruction causes this. The
+   options:
+   - (a) Send back, unchanged, the codes the person holds that the giver cannot give.
+   - (b) Draw them as React does and let the Conduit refuse.
+   - (c) Keep it as built.
+2. **O-A2 (a) is ruled and built, but nothing proves it (rule 12).** AP37 adds `p-self`, who is not the reader; the
+   fixture's `/v1/me` id is `id-<token prefix>`. Measured: a plant that gives the 404 page for the giver's own page
+   (option (b)) **left AP37 green** (`AD3e1-plants.log`). The test it needs: a person with the reader's own id who holds
+   `osprey-admin`, both forms drawn, and a save that removes Admin while nobody else manages people, said as
+   `locks_out_administrators`.
+3. **On Entra ID, refusals the real store makes are not modelled, and the page turns one of them into the 404 page.**
+   - The store refuses with 403 `setter_cannot_set` and 409 `entra_holds_accounts` (`entra_people.py`). The fixture's
+     `setAccess` models neither.
+   - The page sends a 403 it has no words for to the 404 page, so a giver who may read the page is told it does not
+     exist. React has words for this (`api.ts`).
+4. **Two cases cannot fail for their named fault.** Measured by plants:
+   - **AP33** stayed green when a refused write was drawn in words. The list read refuses before any `PUT`, so a 403 from
+     the `PUT` itself is never reached.
+   - **AP32** stayed green when every access field was sent on Entra ID. The body sent is never checked against the
+     fields the deployment sets.
+5. **Smaller access points, recorded:**
+   - Ticking the Super user preset does not add its three roles, which the brief's question 3 (a) asks. It only refuses
+     when one of them is unticked; React's button sets all three.
+   - The unit is not trimmed, so a value of only spaces passes and is sent; React trims it.
+   - AP31 does not assert that nothing else was sent after the above-clearance post.
+
+**Level with main at `ac0fb1d5e`**, through `away/AD3d`. One conflict, in AP's prose in `spec/08`, resolved keeping
+both: AD3e1's person's page, and AD3d's catch-up naming every read. The person's page's reads (AP34) were added to the
+same sentence. AP25 to AP37 still sit inside AP's table.
+
+**Tests and checks**, through `d246_ns.sh` (nice 19); logs in `~/osprey-d246/cu-admin/AD3e1-*.log`:
+- acceptance (`admin-person`, `admin-people-invite`, `admin-people`, `admin-index`): 59 passed;
+- `npm test --workspace apps/pages`: 1297 passed, 2 failed (the known traversal probes);
+- lint, typecheck, `no_react_check`, ruff: clean;
+- workspace unit run: 4005 passed;
+- pytest: 878 passed;
+- keyboard and scripts off: 12 passed;
+- the five checks: all exit 0.
+
+**Findings and fixes (not the owner's kind)**
+
+1. **The brief's row 14 asked for scripts off on the person's page, and there was none.**
+   `scripts-off/admin-people.spec.ts` now also carries AP36's walk: a role ticked and saved, then the access saved, with
+   `javaScriptEnabled: false`. It is named in AP36's row (`6e5e94467`). It was shown red by a Save roles button made
+   script-only.
+2. **Planted faults on record (rule 15).** The harness (`~/osprey-d246/cu-admin/plant.py`, `plants-AD3e1.json`) planted
+   six faults:
+   - **Red, each for its stated reason (3):** AP28, the other grants dropped from a roles save; AP30, the short preset
+     not refused; AP35, `/admin` left outside the anti-forgery check.
+   - **Red, the scripts-off plant (1):** AP36.
+   - **Green (3):** AP32, AP33 and AP37. These are owner items 2 and 4 above.
+
+**Still open (the conductor's)**
+- The keyboard case AP36 reaches its controls by `.focus()` and never presses Tab, so "each control and button in
+  order" is proved nowhere.
+- The keyboard case AK1's title still says "the table adds no stop", but each name is now a link and a stop.
+- The 409 refusals use the page's own words rather than "the React words" that brief row 6 asks for. The first report
+  flagged this, because React's message names `manage_people`.
+- `AdminPeopleConduit`'s `/v1/me` id is derived from the token. A test of the giver's own page must build that id, as
+  AD3e2's `withSelf` does.
+- **The old session is still running.** The overnight session that built this part was still alive, idle at its prompt
+  (about 0.3 s of CPU a minute, no child processes, last commit 9 hours earlier), with its working folder in
+  `~/away-admin`. That worktree was clean, and it was detached to free `away/AD3e2`, as the owner's word allows.

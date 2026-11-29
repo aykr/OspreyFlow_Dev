@@ -391,7 +391,7 @@ describe("People inside the side navigation", () => {
 // ------------------------------------------------------------------------------------------------ the fixture
 
 describe("the fixture Conduit refuses what the real routes refuse", () => {
-  it("AX15: no bearer and an unknown bearer are 401 everywhere, the rights read included; the rows route answers GET alone", async () => {
+  it("AX15: no bearer and an unknown bearer are 401 everywhere, the rights read included; a DELETE on the rows path reaches the person's removal, as the real router sends it", async () => {
     const w = await world();
     const ask = async (path: string, init: RequestInit = {}): Promise<number> => (await fetch(`${w.conduit.url}${path}`, init)).status;
     for (const path of ["/v1/me/rights", "/v1/admin/people", "/v1/admin/roles", "/v1/admin/people/rows"]) {
@@ -401,7 +401,17 @@ describe("the fixture Conduit refuses what the real routes refuse", () => {
     const as = { headers: { authorization: `Bearer ${w.token}` } };
     expect(await ask("/v1/me/rights", as)).toBe(200);
     expect(await ask("/v1/admin/people/rows", as)).toBe(200);
-    expect(await ask("/v1/admin/people/rows", { ...as, method: "DELETE" })).toBe(405);
+    // A DELETE on the rows path is not 405 in the real Conduit: Starlette prefers a later full match to an earlier method-only one, so it
+    // reaches `DELETE /v1/admin/people/{user_id}` as a person called "rows" (catch-up of 29 November 2026, probed against the real router).
+    // That route asks for the right first; on Keycloak a person it cannot find is 502 `identity_provider_refused`, "no such person".
+    const deleteRows = await fetch(`${w.conduit.url}/v1/admin/people/rows`, { ...as, method: "DELETE" });
+    expect([deleteRows.status, await deleteRows.json()]).toEqual([502, { error: "identity_provider_refused", detail: "no such person" }]);
+    const unprivileged = await world({ rights: [] });
+    const asUnprivileged = await fetch(`${unprivileged.conduit.url}/v1/admin/people/rows`, { headers: { authorization: `Bearer ${unprivileged.token}` }, method: "DELETE" });
+    expect(asUnprivileged.status).toBe(403);
+    expect(await ask("/v1/admin/people/rows", { method: "DELETE" })).toBe(401);
+    // A GET on a person's own address is a method that address does not serve (it serves DELETE), as the real router answers.
+    expect(await ask("/v1/admin/people/p-0000-synthetic", as)).toBe(405);
     expect(await ask("/v1/me/rights", { ...as, method: "POST" })).toBe(405);
     // The rights read takes no right: a person with none still gets their (empty) list.
     const none = await world({ rights: [] });

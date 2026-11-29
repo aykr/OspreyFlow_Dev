@@ -11,8 +11,11 @@
  *  - a method a route does not serve is 405 `{"detail": "Method Not Allowed"}`, and a route it has not is 404 `{"detail": "Not Found"}`, both
  *    before the bearer is looked at (the router answers first). The methods are the real routes': `/v1/admin/people` and `/v1/admin/roles`
  *    serve GET and POST (the invite, `InviteInput`, which also requires `clearance` and `org_unit` from `AccessInput`; a custom role, `CustomRoleInput`), and `/v1/admin/people/rows` serves GET
- *    alone (`services/api/app.py`'s `@app.get("/v1/admin/people/rows")`; the real DELETE is on `/v1/admin/people/{user_id}`, which this
- *    fixture does not model, so a DELETE on the rows route is 405 as FastAPI answers it: slice AD3c corrected this); nothing else is served;
+ *    (`services/api/app.py`'s `@app.get("/v1/admin/people/rows")`); a person's own address `/v1/admin/people/{user_id}` serves DELETE
+ *    alone (`remove_person_route`). Starlette prefers a later full match to an earlier method-only one, so a DELETE on the rows path
+ *    reaches the removal as a person called "rows", never 405 (probed against the real router, 29 November 2026). The removal asks for the
+ *    right first; a person it cannot find is 502 `identity_provider_refused`, "no such person", as Keycloak's store refuses (the
+ *    removal of a person who exists is a write, not modelled: see below); nothing else is served;
  *  - `GET /v1/me/rights` (slice AD3c, the Admin side navigation's read) takes the principal alone and no right (`my_rights_route`): any
  *    signed-in person gets `RightsResponse` (`rights`, sorted), and no bearer or an unknown one is 401 as everywhere;
  *  - a POST the route serves is checked for who the reader is and the right first, as a GET is, and then for its body, as FastAPI does: a
@@ -298,7 +301,10 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
     // In pydantic's order: the parent model's fields first (`AccessInput`: clearance, org_unit), then `InviteInput`'s own (username).
     const required: Record<string, string[]> = { "/v1/admin/people": ["clearance", "org_unit", "username"], "/v1/admin/roles": ["name", "rights"] };
     // The router answers first, as FastAPI's does: a route it has not is 404 and a method the route does not serve is 405, for anyone.
-    const served = methods[path];
+    // A person's own address (one path segment after `/v1/admin/people/`) serves DELETE, and a DELETE on the rows path is that route too.
+    const person = /^\/v1\/admin\/people\/([^/]+)$/.exec(path);
+    const removal = person !== null && (path !== "/v1/admin/people/rows" || req.method === "DELETE");
+    const served = removal ? ["DELETE"] : methods[path];
     if (!served) return send(404, { detail: "Not Found" });
     if (!served.includes(req.method ?? "")) return send(405, { detail: "Method Not Allowed" });
     // Then the route's dependencies, in order: who the bearer is, and the right, before the route does anything else.
@@ -308,6 +314,11 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
     if (!reader) return send(401, { detail: "Not authenticated" });
     // The rights, the person and the scheme take the principal alone; every admin route asks for the right to manage people first.
     if (!["/v1/me/rights", "/v1/me", "/v1/handling-scheme"].includes(path) && !reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
+    if (removal) {
+      const id = decodeURIComponent((person as RegExpExecArray)[1] as string);
+      if (!options.people.some((p) => p.id === id)) return send(502, { error: "identity_provider_refused", detail: "no such person" });
+      return send(500, { detail: "the fixture Conduit does not model a successful write" });
+    }
     if (req.method === "GET") return (get[path] as (reader: Reader) => void)(reader);
     if (req.method === "POST") {
       let parsed: unknown;
