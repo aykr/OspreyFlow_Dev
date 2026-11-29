@@ -727,6 +727,32 @@ def test_the_complete_govuk_tree_with_the_setting_on_renders_without_the_workspa
     assert on_findings(shape, "govuk", files) == []
 
 
+def signin_assets_upstreams(caddyfile: str) -> list[str]:
+    """Where the front proxy sends `/assets/govuk/*` on the sign-in page's name: each `handle` of
+    that path and the `reverse_proxy` it holds (the identity host's block, `harness.site`)."""
+    return re.findall(r"handle /assets/govuk/\* \{\n\s*reverse_proxy (\S+)", caddyfile)
+
+
+@pytest.mark.parametrize("shape", ON_COMPOSE)
+def test_sg22_the_sign_in_assets_reach_the_page_service_once_the_workspace_is_gone(
+    shape: str, tmp_path: Path
+) -> None:
+    """Slice SA1, scenario SG22: on a complete GOV.UK render there is no workspace (I22), and the
+    sign-in page's `/assets/govuk/*` goes to the page service, which serves it; while the tree is
+    partial it goes to the workspace, as before. Planted: the route left on the workspace."""
+    from harness import pages_service as ps
+
+    partial = _render(shape, "govuk", **_on(shape))
+    assert signin_assets_upstreams(partial["Caddyfile"].decode("utf-8")) == [ps.WORKSPACE_UPSTREAM]
+    with a_complete_govuk_tree(tmp_path):
+        files = _render(shape, "govuk", **_on(shape))
+    complete = files["Caddyfile"].decode("utf-8")
+    assert signin_assets_upstreams(complete) == [ps.UPSTREAM]
+    planted = complete.replace(f"handle /assets/govuk/* {{\n\t\treverse_proxy {ps.UPSTREAM}", f"handle /assets/govuk/* {{\n\t\treverse_proxy {ps.WORKSPACE_UPSTREAM}")
+    assert planted != complete
+    assert signin_assets_upstreams(planted) != [ps.UPSTREAM]
+
+
 def test_the_complete_tree_check_is_the_one_function(tmp_path: Path) -> None:
     """The renderer asks `scripts.tree_parity.govuk_tree_state` (PL7a1's), not a check of its own:
     with it patched to say complete, the same refusal; to say partial, the reference."""

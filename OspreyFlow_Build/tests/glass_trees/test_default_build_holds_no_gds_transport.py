@@ -566,7 +566,9 @@ def test_fr21_the_switch_on_build_holds_the_four_faces_and_the_crown(pages_ident
     }
     assert held == faces
     problems = pages_build_problems(pages_identity, faces)
-    assert len([p for p in problems if "(by hash)" in p]) == 4
+    # The identity's own four, and (slice SA1) the sign-in page's copy of the same four under `govuk-signin/`.
+    assert len([p for p in problems if "(by hash)" in p and p.startswith("govuk-identity/")]) == 4
+    assert len([p for p in problems if "(by hash)" in p and p.startswith("govuk-signin/fonts/")]) == 4
     assert any("names the family GDS Transport" in p for p in problems)
     assert any(p.startswith("govuk-identity/templates/identity-header.njk: draws the crown") for p in problems)
     manifest = json.loads(pages_identity["govuk-identity/manifest.json"])

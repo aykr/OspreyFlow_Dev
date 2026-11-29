@@ -424,7 +424,9 @@ def scanned_files(core: Path = CORE) -> list[tuple[Path, str]]:
     for name in SIGN_IN_FILES:
         path = core / name
         if path.is_file():
-            files.append((path, "python" if name.endswith(".py") else "javascript"))
+            # A sign-in file already read as its theme folder's own (slice SA1 moved the chrome script there) is read once.
+            if all(path != seen for seen, _ in files):
+                files.append((path, "python" if name.endswith(".py") else "javascript"))
         elif moved_sign_in_file(core, name) is None:
             raise ThemeScanError(
                 f"the sign-in theme file {name} is not under {core}, and no file of that name is "

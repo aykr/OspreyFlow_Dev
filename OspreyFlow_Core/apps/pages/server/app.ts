@@ -118,7 +118,7 @@ export interface AppDeps {
    */
   identityDir?: string;
   /**
-   * The build's sign-in assets folder (`dist/govuk-signin`, slice SA1): what `/assets/govuk/*` serves on the GOV.UK tree, with no
+   * The build's sign-in assets folder (`dist/govuk-signin`, slice SA1): what the sign-in assets' path serves on the GOV.UK tree, with no
    * session. Left out on the GOV.UK tree, that path is a plain 404 and never the sign-in redirect.
    */
   signinAssetsDir?: string;

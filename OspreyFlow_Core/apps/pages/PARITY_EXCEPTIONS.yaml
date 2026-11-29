@@ -30,6 +30,10 @@ exceptions:
     reason: "Plain shared code with no screen: the Studio's request functions and helpers. They move to the shared package (PL4 slice D) and every page uses them; there is no page to build."
     scope: "whole function"
     agreed: "the owner, 20 November 2026"
+  - id: signin-govuk-assets
+    reason: "Wiring, not a page: the sign-in page is the identity provider's, and its GOV.UK assets are served by the page service at /assets/govuk/ (slice SA1), from the GOV.UK theme's folder. There is no page of the tree to build."
+    scope: "whole function"
+    agreed: "the owner, 28 November 2026 (P7 (a))"
   - id: app-shell
     reason: "No function: the app shell and shared infrastructure (App.tsx, colour, design, ontology, rights, analytics, time, motion, testing). It is wiring, not something a person does; the pages have their own server and templates."
     scope: "whole function"

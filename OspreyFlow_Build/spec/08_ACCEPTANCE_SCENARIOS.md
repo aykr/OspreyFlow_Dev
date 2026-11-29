@@ -1149,7 +1149,7 @@ first source. It needs a live stack to confirm and is recorded here rather than 
 **Status: written first (29 November 2026, slice SI1), with no React-first proof of its own.** The React account menu
 (`apps/workspace/src/auth/AccountMenu.tsx`) is the model. The proof is `apps/pages/test/govuk/account.test.ts` (vitest, the real
 service for the GOV.UK tree, the real page list, a fixture Conduit that serves `GET /v1/me` as the real route does and refuses what
-it refuses) and its keyboard case `keyboard/cases.spec.ts` AK1. SI2's rows (SG8 to SG16: the refusals in words, the ended-session page, the row's route) add `apps/pages/test/govuk/session-words.test.ts`; SA1 and SI3 add theirs here.
+it refuses) and its keyboard case `keyboard/cases.spec.ts` AK1. SI2's rows (SG8 to SG16: the refusals in words, the ended-session page, the row's route) add `apps/pages/test/govuk/session-words.test.ts`; SA1's rows (SG17 to SG23: the sign-in page's assets) add `apps/pages/test/govuk/signin-assets.test.ts` and `test_pages_setting.py`'s `test_sg22_*`, and the `signin-govuk-assets` row is the owner's whole-function wiring line (P7 (a)); SI3 is not built (O-S2 (a)).
 
 **What the account page is.** `/account`, linked from every page's header after the sign-out, says the person's name (the session's),
 their clearance, unit, the handling codes they may receive and their roles, from one `GET /v1/me` asked as the person. A built-in
@@ -1177,6 +1177,13 @@ in step.
 | SG14 | A sign-in refused moments after it was made is still "Sign-in refused", and the Default tree's page `GET` is still sent to sign in. | `apps/pages/server/app.ts` "Sign-in was refused. Nothing about your access has changed." | `session-words.test.ts` | GOV.UK |
 | SG15 | The `sign-in-session` row's route is `/account`, the account page, and the tree counts it. | `apps/pages/server/account.ts` "GET is the only method it answers" | `test_govuk_account_scenario.py` | GOV.UK |
 | SG16 | *Sign in again* is a plain link: the page has no form, no script and no handler. | `apps/pages/tree-govuk/session-ended.njk` "No form, no control and no script" | `session-words.test.ts` | GOV.UK |
+| SG17 | The page service answers `GET /assets/govuk/govuk-frontend.css`, the GOV.UK sign-in page's stylesheet, as `text/css`, with no session; with no such build it is a plain 404, never the sign-in redirect. | `harness/keycloak_theme.py` "GOV.UK Frontend's stylesheet, served on the sign-in page's own name" | `signin-assets.test.ts` | GOV.UK |
+| SG18 | A default build serves no GDS Transport face and no crest under `/assets/govuk/`, and its stylesheet names neither. | `apps/workspace/scripts/sync_govuk_assets.mjs` "What must be gone from the stylesheet of a build with the identity off." | `signin-assets.test.ts` | GOV.UK |
+| SG19 | A build with the GOV.UK identity on serves the faces and the crest there, so SG18 cannot pass by an empty folder. | `packages/themes/govuk/signinAssets.mjs` "the package's fonts and images as well" | `signin-assets.test.ts` | GOV.UK |
+| SG20 | An unknown file, a dot segment, an encoded escape, a file of another type or another method under `/assets/govuk/` is the plain 404. | `apps/pages/server/signinAssets.ts` "every other request the same plain-text 404" | `signin-assets.test.ts` | GOV.UK |
+| SG21 | **Access control:** the sign-in assets read no session and ask the Conduit nothing, and no page of the service is reached under the path. | `apps/pages/server/signinAssets.ts` "No session is read" | `signin-assets.test.ts` | GOV.UK |
+| SG22 | On a complete GOV.UK render, with no workspace, the front proxy sends the sign-in page's `/assets/govuk/*` to the page service; while the tree is partial, to the workspace. | `harness/site.py` "the sign-in page's GOV.UK stylesheet and fonts come from the" | `test_pages_setting.py` | GOV.UK |
+| SG23 | The sign-in page's chrome script is the GOV.UK theme's, `packages/themes/govuk/govuk_chrome.js`, moved there whole; the old file is gone and the Keycloak theme reads the new one. | `spec/06_DECISIONS.md` "the sign-in theme's stylesheet and `govuk_chrome.js`" | `signin-assets.test.ts` | GOV.UK |
 
 ---
 

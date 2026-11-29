@@ -36,14 +36,17 @@ TESTS = {
     "account.test.ts": PAGES / "test" / "govuk" / "account.test.ts",
     "session-words.test.ts": PAGES / "test" / "govuk" / "session-words.test.ts",
     "test_govuk_account_scenario.py": Path(__file__).resolve(),
+    "signin-assets.test.ts": PAGES / "test" / "govuk" / "signin-assets.test.ts",
+    "test_pages_setting.py": BUILD / "tests" / "harness" / "test_pages_setting.py",
 }
 
 SECTION = "## Scenario SG"
 BEFORE = "## Scenario DR"
 ROW = "sign-in-session"
 PATH = "/account"
-#: SI1's rows (SG1 to SG7), then SI2's (SG8 to SG16). SA1 and SI3 add their own, and extend this.
-SI1_IDS = [f"SG{n}" for n in range(1, 17)]
+#: SI1's rows (SG1 to SG7), then SI2's (SG8 to SG16), then SA1's (SG17 to SG23). SI3 is not built (the owner's O-S2 (a)).
+SI1_IDS = [f"SG{n}" for n in range(1, 24)]
+SA1_ROW = "signin-govuk-assets"
 TITLE_PY = re.compile(r"^def test_(sg\d+)_", re.M)
 TITLE_TS = re.compile(r"""\bit\(\s*(?:"|')(SG\d+)\b""")
 CITE = re.compile(r"`([^`]+\.[a-z]+)` \"([^\"]+)\"")
@@ -120,9 +123,14 @@ def row_problems(functions: str, known: str) -> list[str]:
     if row is None:
         return [f"FUNCTIONS.yaml has no {ROW} row"]
     ids = [one.strip() for one in str(row.get("scenario", "")).split(",") if one.strip()]
-    problems = [f"the {ROW} row does not name {missing}" for missing in SI1_IDS if missing not in ids]
+    problems = [f"the {ROW} row does not name {missing}" for missing in SI1_IDS[:16] if missing not in ids]
+    sa1 = rows.get(SA1_ROW, {})
+    sa1_ids = [one.strip() for one in str(sa1.get("scenario", "")).split(",") if one.strip()]
+    problems += [f"the {SA1_ROW} row does not name {missing}" for missing in SI1_IDS[16:] if missing not in sa1_ids]
+    if sa1.get("status") != "parity exception" or sa1.get("route", ""):
+        problems.append(f"the {SA1_ROW} row is not the owner's wiring line: a parity exception with no route (P7 (a))")
     block = re.search(r"^KNOWN_WITHOUT_SCENARIO = \{\n(.*?)^\}", known, re.M | re.S)
-    if block is None or f'"{ROW}",' in block.group(1):
+    if block is None or f'"{ROW}",' in block.group(1) or f'"{SA1_ROW}",' in block.group(1):
         problems.append(f"{ROW} is still listed in KNOWN_WITHOUT_SCENARIO")
     if row.get("route", "") != PATH:
         problems.append(f"the {ROW} row's route is {row.get('route')!r}: its page is {PATH}")
@@ -181,7 +189,8 @@ def test_each_check_is_red() -> None:
     unrouted = functions.replace('    route: "/account"', '    route: ""', 1)
     assert unrouted != functions
     assert "the sign-in-session row's route is '': its page is /account" in row_problems(unrouted, known)
-    still = known.replace('    "signin-govuk-assets",\n', '    "signin-govuk-assets",\n    "sign-in-session",\n', 1)
+    still = known.replace('    "panel-frames",\n', '    "panel-frames",\n    "sign-in-session",\n', 1)
+    assert still != known
     assert "sign-in-session is still listed in KNOWN_WITHOUT_SCENARIO" in row_problems(functions, still)
     routes = read(ROUTES)
     assert route_problems(routes.replace(f"  - {PATH}\n", "")) == [f"{PATH} is listed 0 times in the route list"]

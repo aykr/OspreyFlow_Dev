@@ -92,7 +92,6 @@ KNOWN_WITHOUT_SCENARIO = {
     "needs-you",
     "top-bar-home",
     "panel-frames",
-    "signin-govuk-assets",
 }
 
 
@@ -251,8 +250,9 @@ def test_the_owners_rulings_of_20_november_are_in_the_files() -> None:
     assert [line["scope"] for line in switch] == [PART]
     assert "light/dark" in switch[0]["reason"]
 
-    # The three whole-function exceptions the owner listed (478, 496, 520).
-    assert full_exceptions(lines) == {"admin-proposed-types", "studio-api-helpers", "app-shell"}
+    # The three whole-function exceptions the owner listed (478, 496, 520), and since SA1 the sign-in assets' wiring line,
+    # the owner's P7 (a) of 28 November 2026.
+    assert full_exceptions(lines) == {"admin-proposed-types", "studio-api-helpers", "app-shell", "signin-govuk-assets"}
     for function_id in full_exceptions(lines):
         assert rows[function_id]["status"] == "parity exception"
 

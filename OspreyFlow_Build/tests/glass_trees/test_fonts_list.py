@@ -79,7 +79,14 @@ SKIP_DIRS = frozenset({"node_modules", "dist", "coverage", "test-results", "play
 #: identity's own sources (slice GF2, the owner's O-F2 (a)) are the switch-on build's alone: `scripts/identity.mjs` writes the
 #: faces' rules and `identity-govuk/` holds the logotype and crown, and no default build holds either. That absence is proved
 #: on the build's real output, not here: `test_default_build_holds_no_gds_transport.py`'s `test_fr20_*`.
-PAGES_SKIPPED = ("apps/pages/test", "apps/pages/scripts/identity.mjs", "apps/pages/identity-govuk")
+#: And (slice SA1) `server/signinAssets.ts`, the route that serves the GOV.UK sign-in page's assets: it names their folder by its
+#: path, and what it serves is the built folder, read by `signin-assets.test.ts`'s SG18 (no face, no crest in a default build).
+PAGES_SKIPPED = (
+    "apps/pages/test",
+    "apps/pages/scripts/identity.mjs",
+    "apps/pages/identity-govuk",
+    "apps/pages/server/signinAssets.ts",
+)
 TEXT_SUFFIXES = frozenset({".ts", ".tsx", ".js", ".mjs", ".cjs", ".css", ".scss", ".html", ".njk", ".json", ".yaml", ".yml"})
 FONT_SUFFIXES = frozenset({".woff", ".woff2", ".ttf", ".otf", ".eot"})
 

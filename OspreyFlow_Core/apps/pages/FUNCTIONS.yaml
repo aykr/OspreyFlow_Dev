@@ -416,8 +416,8 @@ functions:
   # front proxy sends the sign-in name's /assets/govuk/* to the workspace (Amendment 1, "Context").
   - id: signin-govuk-assets
     name: "Sign-in page's GOV.UK assets"
-    where: "harness/keycloak_theme.py (the sign-in theme's stylesheet); harness/site.py (the sign-in name's /assets/govuk/* route)"
-    slice: "PL7"
-    scenario: ""
+    where: "harness/keycloak_theme.py (the sign-in theme's stylesheet); harness/site.py (the sign-in name's /assets/govuk/* route); packages/themes/govuk/ (signinAssets.mjs, govuk_chrome.js); apps/pages/server/signinAssets.ts"
+    slice: "PL7; SA1"
+    scenario: "SG17, SG18, SG19, SG20, SG21, SG22, SG23"
     route: ""
-    status: "planned"
+    status: "parity exception"
