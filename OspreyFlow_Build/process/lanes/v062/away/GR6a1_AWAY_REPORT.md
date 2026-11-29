@@ -66,3 +66,47 @@ playwright keyboard/ scripts-off/ (whole GOV.UK set)   70 passed
 
 - GR6a2, GR4d1, GR4d2: not built, as instructed.
 - No scan-map row for `test_govuk_published_scenario.py` (the conductor's; it reads named files only). `graphify update .` not run.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**Owner's questions:** none for this part. GR5a1's and GR5a2's catch-ups each hold one, carried on this branch.
+GR6a2 still waits on O4, which was ruled R-O4 (a): SE4b first.
+
+**Level with main at `ac0fb1d5e`.** `away/GR6a1` was checked out in `~/away-reports2`. Its status was clean and no
+session was working there, so I freed it with `git switch --detach`. I then merged `away/GR5b`, which holds main, the
+whole R-b chain and their catch-ups. The merge was clean: no conflicts.
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| vitest `published`, `packs-publish`, `packs`, `alert-monitoring` and `reports-figures-more` | 216/216, then `published` 12/12 after the fix |
+| `pytest tests/glass_trees/` (whole folder), `test_pages_setting.py`, the citation test and the two word tests | 2,434 passed, 24 skipped |
+| Playwright `keyboard/` and `scripts-off/` | 74/74 |
+| `npm run lint`, `npm run typecheck` | both exit 0 |
+| `scripts.page_goldens --check` | every route as it answers now |
+| citation-check | every cited path exists |
+| ui-words-check | exit 0 |
+| design-check | exit 0 |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | no new drift |
+
+**Findings and fixes.**
+
+1. **PB5's and PB6's refusals were held to their words, not to the page.** Both say "the unknown path's page".
+   - PB5 covers no right, no level, another case's pack, and a pack never published.
+   - PB6 covers the list for no right and no level.
+   - **Fixed:** each is now compared with the unknown path's page, byte for byte except for the token and the nonce.
+   - **Red first, at the real call site:** `published.ts`'s `notFound` was rendered under another title, and both cases
+     failed. After restoring, 12/12.
+
+**Reviewed and found right:**
+- PB sits directly after PK (:701) and before DM (:813), as the brief says.
+- PB10 holds the page read-only.
+- The scenario file reads named files only, so no scan row is needed.
+
+**Still open:**
+- The report's finding 1 (a shared Nunjucks partial for item markup) and finding 2 (a tab-order pin that reads the places
+  from the page list) are both small follow-ups for the line.
