@@ -13,6 +13,7 @@
 // It fails, in words, when the package's stylesheet does not lose or gate the face cleanly: a build never writes half of either.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import process from "node:process";
 import { dirname, join } from "node:path";
 
 import { gateTypefaceOnTheAddress, identityOn, rewriteAssetUrls, withoutGdsTransport } from "../../../apps/workspace/scripts/sync_govuk_assets.mjs";

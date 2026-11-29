@@ -4,7 +4,7 @@
  * once the GOV.UK tree is complete there is no workspace (I22), so the page service must answer it, or the sign-in page loses its
  * stylesheet.
  *
- * The folder is the build's (`packages/themes/govuk/signinAssets.mjs`, written by `scripts/build.mjs` into `dist/govuk-signin`): the
+ * The folder is the build's (`packages/themes/govuk/signinAssets.mjs`, written by `apps/pages/scripts/build.mjs` into `dist/govuk-signin`): the
  * stylesheet alone in a default build, with the package's fonts and images only in a build with the GOV.UK identity on (slice GF2's
  * build argument). **No session is read** (the sign-in page asks before anyone is signed in), nothing is asked of the Conduit, and
  * nothing but the folder's own files is served: a GET or a HEAD of a plain path to a file of a known type inside the folder, every

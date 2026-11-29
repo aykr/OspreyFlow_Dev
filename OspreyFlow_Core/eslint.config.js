@@ -65,8 +65,9 @@ export default [
   {
     // The plain ES5 scripts put into pages that are not React as they are (the sign-in page's
     // form and the light/dark cookie, ADR-072): browser globals, and `catch (e)` kept, since ES5
-    // has no catch without a binding.
-    files: ["harness/**/*.js"],
+    // has no catch without a binding. The sign-in page's GOV.UK chrome moved into its theme's
+    // folder (slice SA1) and is the same kind of script.
+    files: ["harness/**/*.js", "packages/themes/govuk/govuk_chrome.js"],
     languageOptions: {
       sourceType: "script",
       globals: { document: "readonly", window: "readonly", location: "readonly" },
