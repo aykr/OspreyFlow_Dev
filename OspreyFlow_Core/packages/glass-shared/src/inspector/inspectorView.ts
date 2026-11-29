@@ -43,7 +43,6 @@ export const INSPECTOR_WORDS = {
   linkHeading: "The selected link",
   itemHeading: "The selected item",
   leftOut: "Left out of this panel for now: neighbourhood risk, a link's strength explained, judgements and an item's own picture.",
-  name: "Name",
   type: "Type",
   marking: "Marking",
   from: "From",
@@ -484,7 +483,6 @@ export function nodeInspection(input: NodeInspection): InspectorView {
     parts.push(
       part("details", INSPECTOR_WORDS.details, {
         facts: [
-          { term: INSPECTOR_WORDS.name, value: name },
           { term: INSPECTOR_WORDS.type, value: details.type },
           ...(details.classification ? [{ term: INSPECTOR_WORDS.marking, value: details.classification }] : []),
           ...propertyFacts(details.properties),
