@@ -26,7 +26,8 @@ import type { Place } from "./views/alertMonitoringWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { placesFor, rightsOf } from "./views/reportsNav.js";
 import { refusalWords } from "./views/studioWords.js";
-import { TRENDS_WORDS, readFigures, readLimit, readPacks, readSaved } from "./views/trendsWords.js";
+import { BUILD_WORDS, TRENDS_WORDS, readFigures, readLimit, readOptions, readPacks, readSaved } from "./views/trendsWords.js";
+import type { TrendOptionsView } from "./views/trendsWords.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -38,7 +39,7 @@ const listHref = (caseId: string, tail = ""): string => `${PATH}?case=${encodeUR
 const trendHref = (caseId: string, trendId: string, tail = ""): string => listHref(caseId, `&trend=${encodeURIComponent(trendId)}${tail}`);
 
 function draw(res: Response, status: number, view: Record<string, unknown>): void {
-  res.status(status).render("trends", { title: TRENDS_WORDS.title, page: "trends", words: TRENDS_WORDS, view });
+  res.status(status).render("trends", { title: TRENDS_WORDS.title, page: "trends", words: TRENDS_WORDS, build: BUILD_WORDS, view });
 }
 
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
@@ -93,6 +94,7 @@ async function listGet(req: Request, res: Response, conduit: Conduit, caseId: st
     kind: "list",
     places,
     done: req.query["done"] === "deleted" ? TRENDS_WORDS.deleted : undefined,
+    newHref: listHref(caseId, "&new=1"),
     trends: saved.map((t) => ({ href: trendHref(caseId, t.id), title: t.title, outside: t.outside })),
   });
 }
@@ -132,8 +134,209 @@ async function trendGet(req: Request, res: Response, conduit: Conduit, caseId: s
   });
 }
 
+// ------------------------------------------------------------------------------------------------ a trend built (slice GR4d2)
+//
+// "New trend" in two steps with no script (Q1 (a)): step 1 is a GET form (the title, what it counts, the event types from the options);
+// step 2 the same page with step 1's choices in the address, offering only what every chosen event type declares (or the alert fields).
+// Preview and Save trend are POSTs: the preview is drawn on the POST's own answer (Q2 (a): it is audited, so no GET previews), and a save
+// is a 303 to the new trend. Every choice is from the options the Conduit sent; a filter's value is a literal compared for equality,
+// never parsed (rule 8, Q3 (a)). Event types posted by hand are the route's to refuse (`check_in_case_domains`, its 422).
+
+const FILTER_ROWS = 5;
+const FILTER_MOST = 9;
+
+interface Build {
+  title: string;
+  source: string;
+  types: string[];
+  measure: string;
+  measureField: string;
+  interval: string;
+  weeks: string;
+  groupBy: string;
+  filters: { field: string; value: string }[];
+}
+
+const listOf = (source: unknown, name: string): string[] => {
+  const value = typeof source === "object" && source !== null ? (source as Record<string, unknown>)[name] : undefined;
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : typeof value === "string" ? [value] : [];
+};
+
+function buildOf(source: unknown): Build {
+  const one = (name: string): string => (listOf(source, name)[0] ?? "").trim();
+  const filters: Build["filters"] = [];
+  for (let n = 1; n <= FILTER_MOST; n += 1) {
+    const field = one(`filter_field_${n}`);
+    if (field !== "") filters.push({ field, value: listOf(source, `filter_value_${n}`)[0] ?? "" });
+  }
+  return {
+    title: one("title"),
+    source: one("source") || "events",
+    types: listOf(source, "types"),
+    measure: one("measure") || "count",
+    measureField: one("measure_field"),
+    interval: one("interval") || "week",
+    weeks: one("weeks") || "12",
+    groupBy: one("group_by"),
+    filters,
+  };
+}
+
+/** What step 2 may offer: for events, only the fields every chosen type declares; for alerts, the alert fields. */
+function offeredOf(build: Build, options: TrendOptionsView): { numbers: string[]; groups: string[]; filterFields: string[] } {
+  if (build.source === "alerts") {
+    const names = options.alertFields.map((f) => f.name);
+    return { numbers: [], groups: names, filterFields: names };
+  }
+  const chosen = options.eventTypes.filter((t) => build.types.includes(t.name));
+  const shared = (kind: string): string[] => {
+    if (chosen.length === 0) return [];
+    const [first, ...rest] = chosen as [TrendOptionsView["eventTypes"][number], ...TrendOptionsView["eventTypes"]];
+    return first.fields.filter((f) => f.kind === kind && rest.every((t) => t.fields.some((g) => g.name === f.name && g.kind === kind))).map((f) => f.name);
+  };
+  const numbers = shared("number");
+  const groups = ["event_type", ...shared("category")];
+  return { numbers, groups, filterFields: [...shared("category"), ...numbers] };
+}
+
+function stepOneErrors(build: Build): string[] {
+  const E = BUILD_WORDS.errors;
+  const errors: string[] = [];
+  if (build.title === "") errors.push(E.title);
+  else if (build.title.length > 120) errors.push(E.titleLong);
+  if (build.source !== "events" && build.source !== "alerts") errors.push(E.source);
+  if (build.source === "events" && build.types.length === 0) errors.push(E.types);
+  if (build.types.length > 12) errors.push(E.typesMany);
+  return errors;
+}
+
+function stepTwoErrors(build: Build, offered: ReturnType<typeof offeredOf>): string[] {
+  const E = BUILD_WORDS.errors;
+  const errors = stepOneErrors(build);
+  if (!/^[0-9]{1,3}$/.test(build.weeks) || Number(build.weeks) < 1 || Number(build.weeks) > 104) errors.push(E.weeks);
+  if (build.measure !== "count" && !(build.measure === "sum" && build.source === "events")) errors.push(E.measure);
+  if (build.measure === "sum" && !offered.numbers.includes(build.measureField)) errors.push(E.measureField);
+  if (build.groupBy !== "" && !offered.groups.includes(build.groupBy)) errors.push(E.groupBy);
+  if (build.interval !== "week" && build.interval !== "month") errors.push(E.measure);
+  if (build.filters.length > FILTER_ROWS) errors.push(E.filtersMany);
+  if (build.filters.some((f) => !offered.filterFields.includes(f.field))) errors.push(E.filterField);
+  if (build.filters.some((f) => f.value.trim() === "")) errors.push(E.filterValue);
+  if (build.filters.some((f) => f.value.length > 200)) errors.push(E.filterLong);
+  return [...new Set(errors)];
+}
+
+/** The `TrendDefinitionInput` the form describes, every field in the schema's own names. */
+function definitionOf(build: Build): Record<string, unknown> {
+  return {
+    title: build.title,
+    source: build.source,
+    event_types: build.source === "alerts" ? [] : build.types,
+    measure: build.measure,
+    measure_field: build.measure === "sum" ? build.measureField : null,
+    interval: build.interval,
+    weeks: Number(build.weeks),
+    group_by: build.groupBy === "" ? null : build.groupBy,
+    filters: build.filters.map((f) => ({ field: f.field, value: f.value })),
+  };
+}
+
+function drawBuild(res: Response, status: number, caseId: string, step: 1 | 2, build: Build, options: TrendOptionsView, more: Record<string, unknown> = {}): void {
+  const offered = offeredOf(build, options);
+  const radios = (values: { value: string; label: string }[], chosen: string): { value: string; label: string; checked: boolean }[] =>
+    values.map((v) => ({ ...v, checked: v.value === chosen }));
+  const fieldLabel = (name: string): string => (name === "event_type" ? BUILD_WORDS.eventType : name.replace(/_/g, " "));
+  draw(res, status, {
+    kind: "build",
+    step,
+    caseId,
+    path: PATH,
+    action: listHref(caseId),
+    toList: listHref(caseId),
+    title: build.title,
+    sources: radios([...BUILD_WORDS.sources], build.source),
+    types: options.eventTypes.map((t) => ({ value: t.name, label: t.label, checked: build.types.includes(t.name) })),
+    carried: [["title", build.title], ["source", build.source], ...build.types.map((t) => ["types", t])],
+    alerts: build.source === "alerts",
+    measures: radios(build.source === "alerts" ? [{ value: "count", label: BUILD_WORDS.measures["count"] as string }] : (["count", "sum"] as const).map((m) => ({ value: m, label: BUILD_WORDS.measures[m] as string })), build.measure),
+    numbers: radios(offered.numbers.map((n) => ({ value: n, label: fieldLabel(n) })), build.measureField),
+    intervals: radios([...BUILD_WORDS.intervals], build.interval),
+    weeks: build.weeks,
+    groups: radios([{ value: "", label: BUILD_WORDS.nothing }, ...offered.groups.map((g) => ({ value: g, label: fieldLabel(g) }))], build.groupBy),
+    filters: Array.from({ length: FILTER_ROWS }, (_, i) => ({
+      n: i + 1,
+      options: [{ value: "", label: BUILD_WORDS.noField, selected: (build.filters[i]?.field ?? "") === "" }, ...offered.filterFields.map((f) => ({ value: f, label: fieldLabel(f), selected: build.filters[i]?.field === f }))],
+      value: build.filters[i]?.value ?? "",
+    })),
+    errors: [],
+    ...more,
+  });
+}
+
+async function readOptionsOf(conduit: Conduit, res: Response, caseId: string): Promise<TrendOptionsView | undefined> {
+  const reply = await needed(conduit, res, v1("investigations", caseId, "trends", "options"));
+  if (reply === undefined) return undefined;
+  const options = reply.status === 200 ? readOptions(reply.json) : undefined;
+  if (options === undefined) return void unreadable(res);
+  return options;
+}
+
+async function builderGet(req: Request, res: Response, conduit: Conduit, caseId: string): Promise<void> {
+  const options = await readOptionsOf(conduit, res, caseId);
+  if (options === undefined) return;
+  const build = buildOf(req.query);
+  if (req.query["next"] !== "1") return drawBuild(res, 200, caseId, 1, build, options);
+  const errors = stepOneErrors(build);
+  if (errors.length > 0) return drawBuild(res, 400, caseId, 1, build, options, { errors });
+  drawBuild(res, 200, caseId, 2, build, options);
+}
+
+/** The route's own sentence only where it names a choice of the form; otherwise the page's (never an internal word). */
+function refusedWords(detail: unknown, build: Build, options: TrendOptionsView): string {
+  if (typeof detail !== "string") return BUILD_WORDS.refused;
+  const names = [...options.eventTypes.filter((t) => build.types.includes(t.name)).map((t) => t.label), ...offeredOf(build, options).filterFields];
+  return names.some((n) => detail.includes(n)) ? detail : BUILD_WORDS.refused;
+}
+
+async function builderPost(req: Request, res: Response, caseId: string, action: "preview" | "save"): Promise<void> {
+  const conduit = await open(req, res);
+  if (conduit === undefined) return;
+  const options = await readOptionsOf(conduit, res, caseId);
+  if (options === undefined) return;
+  const build = buildOf(req.body);
+  const errors = stepTwoErrors(build, offeredOf(build, options));
+  if (errors.length > 0) return drawBuild(res, 400, caseId, 2, build, options, { errors });
+  const sent = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "trends", ...(action === "preview" ? ["preview"] : [])), json: definitionOf(build) });
+  if (sent === undefined || sent.status >= 500) return unreadable(res);
+  if (sent.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
+  const body = typeof sent.json === "object" && sent.json !== null ? (sent.json as Record<string, unknown>) : {};
+  if (action === "save" && sent.status === 201) {
+    const made = identifier(body["id"]);
+    return made === undefined ? unreadable(res) : void res.redirect(303, trendHref(caseId, made));
+  }
+  if (action === "preview" && sent.status === 200) {
+    const trend = readFigures("preview", sent.json);
+    if (trend === undefined) return unreadable(res);
+    return drawBuild(res, 200, caseId, 2, build, options, { trend });
+  }
+  if (sent.status === 409) {
+    const limit = readLimit(sent.json);
+    if (limit === undefined) return unreadable(res);
+    return drawBuild(res, 409, caseId, 2, build, options, { limit: TRENDS_WORDS.limit(build.title, limit.kind, limit.wouldBe, limit.cap), limitWay: BUILD_WORDS.limitWay });
+  }
+  if (sent.status === 422 && body["error"] === "trend_refused") return drawBuild(res, 422, caseId, 2, build, options, { errors: [refusedWords(body["detail"], build, options)] });
+  const detail = body["detail"];
+  const rightRefused = typeof detail === "object" && detail !== null && (detail as Record<string, unknown>)["error"] === "right_required";
+  if (action === "save" && sent.status === 403 && !rightRefused) return draw(res, 403, { kind: "level", toList: listHref(caseId), level: BUILD_WORDS.level });
+  return notFound(res);
+}
+
 async function trendsGet(req: Request, res: Response): Promise<void> {
   const caseId = identifier(req.query["case"]);
+  if (caseId !== undefined && req.query["new"] === "1") {
+    const conduit = await open(req, res);
+    if (conduit === undefined) return;
+    return builderGet(req, res, conduit, caseId);
+  }
   const trendId = req.query["trend"] === undefined ? undefined : identifier(req.query["trend"]);
   if (caseId === undefined || (req.query["trend"] !== undefined && trendId === undefined)) return notFound(res);
   const conduit = await open(req, res);
@@ -149,6 +352,7 @@ const fieldOf = (body: unknown, name: string): string | undefined => {
 async function trendsPost(req: Request, res: Response): Promise<void> {
   const caseId = identifier(req.query["case"]);
   const action = fieldOf(req.body, "action");
+  if (caseId !== undefined && (action === "preview" || action === "save")) return builderPost(req, res, caseId, action);
   const trendId = identifier(fieldOf(req.body, "trend"));
   const packId = action === "add" ? identifier(fieldOf(req.body, "pack")) : undefined;
   if (caseId === undefined || trendId === undefined || (action !== "delete" && action !== "add") || (action === "add" && packId === undefined)) return notFound(res);
