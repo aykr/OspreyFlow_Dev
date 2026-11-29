@@ -65,3 +65,76 @@ No `slices.tsv` row. AD3p1, AD3p2 and AD3q (keys, engines, defaults) are not bui
 ## Questions
 
 None of the owner's kind. For the conductor: the usage 502's text is withheld by extension of O-A6 (a).
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (worktree `~/away-cu-admin`), on the owner's word of 29
+November. Nothing pushed, merged into main or rebased.
+
+**For the owner (not decided here).**
+
+1. **The engines' history is cut at 200 with nothing said (rule 2), as O-A5's runs were at 50.**
+   - Where the cut is made: `model_admin.py` caps the history at 200. The route (`GET /v1/admin/models/history`) passes
+     no limit and sends no `more` flag.
+   - What the page does: it draws the rows as the whole history.
+   - Neither the brief nor the first report names this.
+   - The mirror of the owner's ruling on O-A5 (a) would be: the page says "The latest 200 changes are shown; older changes
+     are not listed here." whenever it draws 200 rows; and a backlog row is added for a Conduit `more` flag.
+   - This is a Conduit cap and a decision-record exception, so it is the owner's. Nothing was changed.
+2. **The usage 502's text is withheld "by extension of O-A6 (a)".** The first report says this and calls the part "none
+   of the owner's kind". O-A6 was ruled for a component's failure text. Extending it to the gateway's usage failure
+   narrows what an administrator sees compared with React, and that is the owner's to confirm.
+3. **An engine's address could carry a key.** `api_base` is drawn as sent. The schema's only check is that it starts
+   `https://`, so an address such as `https://user:sk-…@host/` or `…?api-key=…` would be printed. React does the same.
+   This touches keys, so it is recorded for the owner. Nothing was changed.
+
+**Level with main at `ac0fb1d5e`**, through `away/AD3n`. No conflicts. Scenario MO is still directly after SY.
+
+**Tests and checks**, through `d246_ns.sh` (nice 19); logs in `~/osprey-d246/cu-admin/AD3o-*.log`:
+- acceptance: `admin-models.test.ts` with `admin-index.test.ts`, 24 passed;
+- `npm test --workspace apps/pages`: 1313 passed, 2 failed (the known traversal probes);
+- lint, typecheck, `no_react_check`, ruff: clean;
+- workspace unit run: 4005 passed. The part moved `KEY_WORDS`, `JOB_WORDS` and `limitsInWords` to `glass-shared`, so
+  convention 5 wants this run in the row;
+- pytest: the row's files, the Models, System and Operations scenario tests, and the two `glass-shared` tests. 924
+  passed;
+- keyboard and scripts off: 20 passed;
+- the five checks: all exit 0.
+
+**Findings and fixes**
+
+1. **The brief's MO4 asked that "the test asserts the fixture cannot send one" (a key). No test did.** A new MO4 case now
+   walks every body the fixture serves (`viewBody`, `usageBody`, `historyBody`). It looks for a field named as a key or
+   secret, and for a value shaped as a key. Its planted twin finds both (`4f1a2ae94`).
+2. **MO4 said "nowhere" but looked only at the page.** It now also runs a service whose session store and log it can
+   read, and finds the planted key in neither (`4f1a2ae94`). This was shown red by a plant that keeps the view in the
+   session.
+3. **MO3 did not check that nothing more is asked after the usage is refused.** It does now (`4f1a2ae94`). This was shown
+   red by a plant that asks for the history after the refusal.
+4. **MO8's "scripts off" had no browser case.** `scripts-off/admin-models.spec.ts` was added and named in MO8's row
+   (`2cefc9a42`). It walks the stop order with `javaScriptEnabled: false`. It was shown red by a stop planted out of
+   order.
+5. **The brief's planted faults had never been shown red (rule 15).** The harness (`~/osprey-d246/cu-admin/plant.py`,
+   `plants-AD3o.json`) planted each fault in the real module. **9 of 9 went red, each for its stated reason**
+   (`AD3o-plants.log`):
+   - MO1: a key's state given as its raw word;
+   - MO2: the usage asked before the view's refusal;
+   - MO3: the history asked after the usage's refusal;
+   - MO4: the whole engine passed through to the page;
+   - MO4: the view kept in the session;
+   - MO5: the gateway's words shown;
+   - MO6: who made a change shown;
+   - MO8: the rights asked first;
+   - MO8, scripts off: a stop out of order.
+
+**Still open (the conductor's)**
+- MO4's row cites `System.tsx`, "Only the named fields are read". Those words are another section's. No sentence of the
+  Models screen or schema says the same, so a better source was not found.
+- The fixture leaves out `provider.kind`, `auth` and `region`, which the real route sends. It always serves
+  `providers: []`.
+- The brief asked for "the kind in React's words". It is not drawn, and React's table does not draw it either. The brief
+  may be wrong, but the first report should have said so.
+- The brief's citations into `Models.tsx` moved by 5 lines through this part's own edit, and `KEY_WORDS` left the file.
+  The AD3p1, AD3p2 and AD3q briefs should be re-read.
+- The test helpers (`steady`, `notFoundProblems`, `mainOf`, `rowsOf`) are copied into five Admin tests.
+- The proposed row's checks should add the workspace unit run and the scripts-off spec.
