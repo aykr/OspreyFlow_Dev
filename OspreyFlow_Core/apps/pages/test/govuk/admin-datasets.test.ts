@@ -139,6 +139,12 @@ describe("Admin › Datasets (the govuk tree)", () => {
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Suppliers");
     expect(asked(holder.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/me/rights"]);
     expect(textOf(mainOf(res.text))).toContain("Can approve: Ash Example, Bo Sample.");
+    // Authors that cannot be read are said, never left out (rule 2); the forms stay, since the Conduit decides each write.
+    const failing = await world({ authors_fail: true });
+    const unread = mainOf((await getAs(failing, SUPPLIERS)).text);
+    expect(textOf(unread)).toContain(ADMIN_DATASETS_WORDS.authorsUnread);
+    expect(textOf(unread)).not.toContain("Can approve");
+    expect(unread).toMatch(/<button type="submit" class="btn">Save promotion policy<\/button>/);
   });
 
   it("DS4: an id not in the list, or an address the section has not, is the 404 page, and nothing more is asked", async () => {
