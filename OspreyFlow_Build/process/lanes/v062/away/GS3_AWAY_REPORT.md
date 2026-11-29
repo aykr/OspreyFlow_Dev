@@ -149,3 +149,31 @@ that with scripts off Chromium sends each file's path below the folder (`webkitR
 3. **SR12 on the GOV.UK app:** that the GOV.UK tree's upload path really reaches `readUploadForm`. The plant shows that
    leaving it out turns 17 cases red.
 4. **The FUNCTIONS route.** `test_tree_parity` still reads partial. `/studio/releases` is the first Studio row to close.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November). Nothing pushed, nothing
+merged into main.
+
+- **Level with main at `ac0fb1d5e`**, through `away/GS0` (level, with its catch-up): `git merge --no-edit away/GS0`, merge
+  commit `a35cf04e6`. **No conflicts.** `routes.yaml` keeps main's lines, then `/studio`, then `/studio/releases`.
+- **Tests and checks**, through `d246_ns.sh` at nice 19 from `~/away-cu-studio`:
+  - GOV.UK and Default Releases, GOV.UK frame, HP, F1's places: **104 passed** (105 with the new case below).
+  - GOV.UK walks `keyboard/` and `scripts-off/` for Releases and the frame: **15 passed**.
+  - `npm test --workspace apps/pages` (plain `TMPDIR`): **1293 passed, 0 failed**.
+  - lint, typecheck, `no_react_check`, ruff: clean (lint and typecheck run again after the new case). The brief's 15 pytest
+    files: **878 passed**.
+  - `citation-check` (3430 files), `ui-words-check` and its test (8 passed), `design-check` and `colour_drift_check`,
+    `route-coverage-check` (435, no drift), `test-file-coverage-check` (1323, no drift): all exit 0.
+- **GS0's open point is closed here:** SF7's GOV.UK case is on Releases' real Export, and GS0's test-only `studio-gated`
+  page is gone.
+- **Finding 1, fixed in `3763f9773` (an acceptance point with no test).** The brief's case 8 asks that "a dataset not theirs
+  and one that does not exist read alike, byte for byte but for the nonce". The suite compared another person's dataset with
+  a right not held (SR3, the error summary only), never with a dataset that does not exist. New case: `?dataset=` naming
+  another person's dataset and one that exists nowhere give the same whole page, byte for byte but for the nonce and the id,
+  naming neither. It passed first time (the page was right). Shown red against a plant in the real switch refusal
+  (`loadFrame`'s `switchProblem` varied with the dataset asked for): 1 failed; restored, 1 passed.
+- Also looked at, no change needed: a refused export is an error summary on a 200 page, as on the Default tree (SR3); the
+  GOV.UK templates show no "recipe" (the ruling: the on-screen word is "Pipeline"); no new folder walk, no fixed port;
+  Scenario S's SR, SK and SO rows are edited in place.
+- **Still open:** nothing.

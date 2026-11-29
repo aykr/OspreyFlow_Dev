@@ -147,3 +147,33 @@ and GS3's SF7 coverage can then move onto the real page.
 3. **HP7's new rule, and the HP8 edit.** HP8 is the one pin the brief did not name.
 4. **The front-door point (Q2).** On a GOV.UK deployment `harness/pages_service.py` now sends all of `/studio/…` to `pages`.
    I did not run the harness. This is the brief's own accepted (a).
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November). Nothing pushed, nothing
+merged into main.
+
+- **Level with main at `ac0fb1d5e`**, through `away/F1` (itself level with `ac0fb1d5e`, with F1's catch-up): `git merge
+  --no-edit away/F1`, merge commit `5ce06740f`. **No conflicts.** `tree-govuk/routes.yaml` keeps main's lines and `/studio`
+  last.
+- **Tests and checks**, all through `d246_ns.sh` at nice 19 from `~/away-cu-studio`:
+  - `studio-frame.test.ts` (GOV.UK), `help.test.ts`, `places.test.ts`, `default/studio-frame.test.ts`: **73 passed**.
+  - GOV.UK walks `keyboard/studio-frame` and `scripts-off/studio-frame`: **7 passed**.
+  - `npm test --workspace apps/pages` (plain `TMPDIR`): **1267 passed, 1 failed**: CS61 in main's own
+    `case-views.test.ts`, under load (14 s for the file). Alone, straight after: **23 of 23**. Not GS0's file.
+  - lint, typecheck, `no_react_check`, ruff: clean. The brief's 15 pytest files: **876 passed**.
+  - `citation-check` (3425 files), `ui-words-check` and its test (8 passed), `design-check` and `colour_drift_check`,
+    `route-coverage-check` (435, no drift), `test-file-coverage-check` (1323, no drift): all exit 0.
+- **Review against the brief.** Cases 1 to 17 each have a test. The access-control cases (SF11) check every read's bearer and
+  that nothing of the browser's goes with it; a hidden case and a missing one, and a dataset not the person's and a missing
+  one, are compared byte for byte but for the nonce. HP8 compares the GOV.UK app's answer at `/studio/model`,
+  `/studio/releases` and `/studio/dataset-map` with the unknown-path 404 page byte for byte. Scenario S is edited in place
+  (spec/08, SF1 to SF11), not appended. No new test walks a folder, no fixed port, no on-screen "Pipeline" added (the strip's
+  key "Pipelines" is the Default frame's existing place label).
+- **Findings:** none needing a change.
+  - Noted, not changed: case 14 asks for Enter on *Switch dataset* in the keyboard walk. With scripts on, the select submits
+    itself on change (GF2); Enter on the button is walked with scripts off (GO2). The behaviour is proved; the scripts-on walk
+    proves the enhancement instead.
+- **Still open (for GS3):** SF7's GOV.UK case draws the frame's `gated` macro in a test-only page, `/_fixture/govuk-gated`,
+  because the frame has no gated action of its own. That is a stand-in for the real call site until Releases' Export reaches
+  the GOV.UK tree in GS3; GS3's catch-up checks that it moved.
