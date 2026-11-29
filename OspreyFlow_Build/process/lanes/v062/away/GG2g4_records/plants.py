@@ -8,6 +8,7 @@ KB = 'test/govuk/keyboard/live-graph.spec.ts'
 PLANTS = [
   ("GW90 the button on with an empty reason", P, '''    if (reasonSend) reasonSend.disabled = reasonOf(reasonText.value) === null;''', '''    if (reasonSend) reasonSend.disabled = false;''', SPEC, "GW90"),
   ("GW90 the reason sent untrimmed", M, '''  const trimmed = typed.trim();''', '''  const trimmed = typed;''', SPEC, "GW90"),
+  ("GW90 the trimmed check kept, the untrimmed text sent", M, '''  return trimmed === "" || trimmed.length > MAX_REASON ? null : trimmed;''', '''  return trimmed === "" || trimmed.length > MAX_REASON ? null : typed;''', SPEC, "GW90"),
   ("GW91 the mark sent on Escape", P, '''    if (event.key !== "Escape") return;
     event.preventDefault();
     closeReason();''', '''    if (event.key !== "Escape") return;
