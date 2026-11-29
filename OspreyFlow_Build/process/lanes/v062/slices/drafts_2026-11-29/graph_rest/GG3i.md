@@ -25,7 +25,7 @@ need a 'scripts off only' line").
 2. **The clock's plain half moves to `glass-shared`** (the advance, the speed, the fraction: `usePlayback.ts` is a React
    hook; its arithmetic becomes a plain module both call: I11).
 3. **Scripts off, by P1's (a): a *First seen* table on a saved view's page** (GG2b's `/cases/views`): one first-seen read
-   with the view's own node ids in the filter (`EventFilter.node_ids`, `analytics.py:196`), and the view's items in the
+   with the view's own node ids in the filter (`EventFilter.node_ids`, `analytics.py:195`), and the view's items in the
    order they were first seen, each with its date, by the names GG2b's tables already use. It is the table "that takes
    the place of the graph" in the existing `scripts-off-drawn-canvas` line (`apps/pages/PARITY_EXCEPTIONS.yaml`, its
    last line), so **no new line is needed** under (a).
