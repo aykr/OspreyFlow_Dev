@@ -23,6 +23,7 @@ export const PAGE_REGISTRIES: readonly string[] = [
   "MATRIX_ACTIONS",
   "TIMELINE_PLAYBACK_ACTIONS",
   "BOARD_ACTIONS",
+  "PANEL_FRAME_ACTIONS",
 ];
 
 export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
@@ -58,4 +59,8 @@ export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
   { registry: "BOARD_ACTIONS", id: "choose-an-items-icon-by-keyboard", by: "unowned" },
   { registry: "BOARD_ACTIONS", id: "inspect-an-item-by-keyboard", by: "unowned" },
   { registry: "BOARD_ACTIONS", id: "inspect-an-item-from-its-menu-by-keyboard", by: "unowned" },
+  // PL8c: the live page's frame has the side column alone; the timeline's region and Details are no GOV.UK page's yet.
+  { registry: "PANEL_FRAME_ACTIONS", id: "hide-and-show-the-timeline-by-keyboard", by: "unowned" },
+  { registry: "PANEL_FRAME_ACTIONS", id: "resize-the-timeline-by-keyboard", by: "unowned" },
+  { registry: "PANEL_FRAME_ACTIONS", id: "close-and-open-the-details-panel-by-keyboard", by: "unowned" },
 ];

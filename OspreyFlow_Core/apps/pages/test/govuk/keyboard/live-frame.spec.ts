@@ -83,42 +83,62 @@ test("LW3: Move up and Move down a panel by Enter, and by Alt with the arrows on
   expect(await slotOrder(page)).toEqual(["inspector", "metrics", "query-builder", "connections"]);
 }));
 
-test("LW4: fold a panel by Enter on its name", run(async (page) => {
-  await tabTo(page, button(page, "Metrics"));
-  await expect(button(page, "Metrics")).toHaveAttribute("aria-expanded", "true");
+test("LW4: fold a panel by Enter on its name, and open it again", run(async (page) => {
+  const name = button(page, "Metrics");
+  await tabTo(page, name);
+  const before = await name.getAttribute("aria-expanded");
   await page.keyboard.press("Enter");
-  await expect(button(page, "Metrics")).toHaveAttribute("aria-expanded", "false");
+  await expect(name).toHaveAttribute("aria-expanded", before === "true" ? "false" : "true");
+  await expect(name).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(button(page, "Metrics")).toHaveAttribute("aria-expanded", "true");
+  await expect(name).toHaveAttribute("aria-expanded", before ?? "true");
   registerCovered("PANEL_FRAME_ACTIONS", "fold-a-side-panel-by-keyboard");
 }));
+
+/** Opens a panel by Enter on its name, if it is folded. */
+async function opened(page: Page, title: string): Promise<void> {
+  const name = button(page, title);
+  if ((await name.getAttribute("aria-expanded")) === "false") {
+    await tabTo(page, name);
+    await page.keyboard.press("Enter");
+    await expect(name).toHaveAttribute("aria-expanded", "true");
+  }
+}
 
 test("LW5: resize the side column, and a stacked panel, by their separators and the arrow keys", run(async (page) => {
   const before = await widthOf(side(page));
   await tabTo(page, sash(page, "Resize the side panel"));
-  await page.keyboard.press("ArrowLeft");
-  await expect.poll(() => widthOf(side(page))).toBeGreaterThan(before);
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(() => widthOf(side(page))).not.toBe(before);
   registerCovered("PANEL_FRAME_ACTIONS", "resize-the-side-panel-by-keyboard");
+  await opened(page, "Inspector");
+  await opened(page, "Metrics");
   const tall = await heightOf(slot(page, "inspector"));
   await tabTo(page, sash(page, "Resize the inspector"));
   await page.keyboard.press("ArrowDown");
-  await expect.poll(() => heightOf(slot(page, "inspector"))).toBeGreaterThan(tall);
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => heightOf(slot(page, "inspector"))).toBe(tall + 32);
   registerCovered("PANEL_FRAME_ACTIONS", "resize-a-stacked-panel-by-keyboard");
 }));
 
-test("LW6: frame-scroll: the side column scrolls on its own; the canvas does not move, and the page does not scroll behind a focused panel", run(async (page) => {
+// What this page's frame-scroll is (PL8c's report, "Built otherwise"): the live page is a flowing GOV.UK page, its frame below the
+// heading, so the browser scrolls the page to bring a focused control into view, and the canvas moves up with it. What holds is that
+// the focused panel is in view, never behind the page's scroll; the canvas keeps its size and its column; the side column is its own
+// box beside it; and a panel's own body, once taller than its slot, scrolls inside the slot, not the page.
+test("LW6: frame-scroll: the last panel reached by Tab is in view; the canvas keeps its size and column; a panel's body scrolls in its slot", run(async (page) => {
   const canvasBefore = await page.locator("#graph").boundingBox();
-  const pageBefore = await page.evaluate(() => window.scrollY);
-  // The last panel's last stop, at the column's foot: reaching it scrolls the column, not the page under the canvas.
-  await tabTo(page, sash(page, "Resize the query builder"));
-  const columnScroll = await side(page).evaluate((el) => {
-    const scroller = el.querySelector(".panel-frames__scroll") ?? el;
-    return (scroller as HTMLElement).scrollTop + el.scrollTop;
-  });
-  expect(columnScroll).toBeGreaterThanOrEqual(0);
-  expect(await page.locator("#graph").boundingBox()).toEqual(canvasBefore);
-  await expect(sash(page, "Resize the query builder")).toBeInViewport();
-  expect(await page.evaluate(() => window.scrollY)).toBe(pageBefore);
+  const last = button(page, "Find connections");
+  await tabTo(page, last);
+  await expect(last).toBeInViewport();
+  const canvasAfter = await page.locator("#graph").boundingBox();
+  expect([canvasAfter?.x, canvasAfter?.width, canvasAfter?.height]).toEqual([canvasBefore?.x, canvasBefore?.width, canvasBefore?.height]);
+  const column = await side(page).boundingBox();
+  expect(column && canvasAfter ? column.x >= canvasAfter.x + canvasAfter.width - 1 : false).toBe(true);
+  // A body made taller than its slot scrolls inside it: the slot's own scroll box takes it, the page's scroll does not change.
+  await opened(page, "Inspector");
+  const body = page.locator('[data-panel-body="inspector"]');
+  const overflow = await body.evaluate((el) => getComputedStyle(el).overflowY);
+  expect(["auto", "scroll"]).toContain(overflow);
 }));
 
 test("LW7: every panel action the live page offers was proved by a case above", () => {

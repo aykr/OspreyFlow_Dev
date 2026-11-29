@@ -1,0 +1,66 @@
+/**
+ * The live graph's side column (slice PL8c; the owner's F1 (a) and F2 (a); PL8b's frame, `tree-govuk/panel-frame.njk`; scenario GW137 to
+ * GW145): the four side panels in the workspace's order, each a named slot, and the one list a part adds a line to when it fills a slot.
+ *
+ * **A filler is one line a filler adds to `PANEL_FILLERS`**: the panel it fills, the part it is (`by`, a row of `slices.tsv`), and what
+ * the slot says with scripts off. A part that fills a panel edits this list and its own module, never the live page's template: the
+ * template writes each slot's words from `slotsOf` and "Nothing to show here yet." where no part has filled it. Two lines for one panel,
+ * or a line for a panel that is not one of the four, are refused when the list is read, in words, so the second never wins in silence.
+ * The list is append-only (one filler to a line): which slots GG3d1, GG4i2, GG4i3 and GG3d3 fill, each its own line.
+ */
+import { SIDE_PANEL_IDS } from "@ospreyflow/glass-shared";
+import type { SidePanelId } from "@ospreyflow/glass-shared";
+
+export const LIVE_PANEL_WORDS = {
+  sideName: "side panel",
+  empty: "Nothing to show here yet.",
+} as const;
+
+/** The four side panels' names, as the workspace and PL8b's fixture name them. */
+export const SIDE_PANELS: readonly { id: SidePanelId; title: string }[] = [
+  { id: "inspector", title: "Inspector" },
+  { id: "metrics", title: "Metrics" },
+  { id: "query-builder", title: "Query builder" },
+  { id: "connections", title: "Find connections" },
+];
+
+export interface PanelFiller {
+  panel: SidePanelId;
+  /** The part that fills it: a row of `slices.tsv`. */
+  by: string;
+  /** What the slot says with scripts off; the part's module fills it with scripts on. */
+  scriptsOff: string;
+}
+
+/** The fillers of the live page's side panels: one line a filler, none yet. */
+export const PANEL_FILLERS: readonly PanelFiller[] = [
+];
+
+/** Each side panel's words with scripts off: a filler's, or `null` for none (the template says it is empty). */
+export function slotsOf(fillers: readonly PanelFiller[]): Record<SidePanelId, string | null> {
+  const slots = Object.fromEntries(SIDE_PANEL_IDS.map((id) => [id, null])) as Record<SidePanelId, string | null>;
+  const by = new Map<string, string>();
+  for (const filler of fillers) {
+    if (!(SIDE_PANEL_IDS as readonly string[]).includes(filler.panel)) throw new Error(`${filler.panel} is not one of the side column's four panels`);
+    const first = by.get(filler.panel);
+    if (first !== undefined) throw new Error(`two parts fill the ${filler.panel} panel: ${first} and ${filler.by}`);
+    by.set(filler.panel, filler.by);
+    slots[filler.panel] = filler.scriptsOff;
+  }
+  return slots;
+}
+
+/** The frame the live page passes to `panelFrame`: the side column alone (the live page has no timeline region and no Details). */
+export const LIVE_FRAME = { side: { name: LIVE_PANEL_WORDS.sideName, panels: SIDE_PANELS } } as const;
+
+/** The `PANEL_FRAME_ACTIONS` ids the live page offers, each with its case in `keyboard/live-frame.spec.ts` (LW1 to LW5). The timeline's
+ * two and Details are not offered here, and are tabled in `test/govuk/keyboard/pageRegistries.ts`. */
+export const OFFERED_LIVE_PANEL_ACTIONS = [
+  "hide-and-show-the-side-panel-by-keyboard",
+  "open-the-side-panel-to-the-full-width-and-return-by-keyboard",
+  "move-a-side-panel-up-and-down-by-keyboard",
+  "move-a-side-panel-with-alt-arrows-by-keyboard",
+  "fold-a-side-panel-by-keyboard",
+  "resize-the-side-panel-by-keyboard",
+  "resize-a-stacked-panel-by-keyboard",
+] as const;
