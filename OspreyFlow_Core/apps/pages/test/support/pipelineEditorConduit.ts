@@ -6,14 +6,18 @@
  * another unit's, another dataset's and one that does not exist are all told does not exist). Synthetic throughout (rule 9):
  * suppliers, orders and deliveries.
  */
+import { createServer, request as httpRequest } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
 import type { Assets, Govuk } from "../govuk/helpServer.js";
 import { fakeConduit } from "./fakeConduit.js";
-import type { CaseRow, Person } from "./fakeConduit.js";
+import type { CaseRow, FakeConduit, Person } from "./fakeConduit.js";
 import { generateSecret } from "./secret.js";
-import { CASE_ID, DATASET, bearer, caseRow, person } from "./studioWorld.js";
+import { ALL_RIGHTS, CASE_ID, DATASET, caseRow, person } from "./studioWorld.js";
 
 export { CASE_ID, DATASET };
 export const EDITOR_DATASET_NAME = "Supplier deliveries (synthetic)";
@@ -118,13 +122,163 @@ export function editorCase(over: Partial<CaseRow> = {}): CaseRow {
 
 /** The person who edits pipelines: their case, and "Supplier orders" (or the pipelines given). */
 export function editor(over: Partial<Person> = {}): Person {
-  return person({ cases: [editorCase()], pipelines: [supplierOrders()], ...over });
+  // The Studio's rights, with the right to test pipelines, which a graph preview needs (slice PV1).
+  return person({ rights: [...ALL_RIGHTS, "verify_pipelines"], cases: [editorCase()], pipelines: [supplierOrders()], ...over });
+}
+
+// ------------------------------------------------------------------------------------------------ the editor's own routes (PV1)
+
+/** What a person's previews answer (slice PV1), kept beside the person as `publishConduit.ts` keeps its seed. */
+export interface PreviewSeed {
+  /** The pipeline's own source's bounded sample, row by row (`GET …/map/sample-rows/{i}`): ten at most are read. */
+  rows?: Record<string, string>[];
+  /** The source's rows are shape-masked for this reader (`MapSampleRow.values_masked`). */
+  masked?: boolean;
+  /** `POST …/staging-preview`'s answer by step, as the real route gives it; a step not here gets the sample's first ten rows. */
+  staging?: Record<string, unknown>;
+  /** `POST …/preview-graph`'s `VerifyReport`; or a status and body the route answers instead. */
+  graph?: unknown;
+  /** Answers planted for one route, whatever the gates say: a failure the page must say (`{ status, body }`). */
+  fail?: Partial<Record<"sample" | "staging" | "graph", { status: number; body: unknown }>>;
+  /** The pipeline as the Conduit has it saved, when a test wants it to differ from what the page read (an expert step since). */
+  saved?: { nodes: unknown[]; edges: unknown[] };
+}
+
+const SEEDS = new WeakMap<Person, PreviewSeed>();
+export function seedPreview(person: Person, seed: PreviewSeed): Person {
+  SEEDS.set(person, seed);
+  return person;
+}
+
+/** A row of the sample: deliveries, synthetic. */
+export const deliveryRow = (n: number): Record<string, string> => ({
+  order_ref: `ORD-${1000 + n}`,
+  supplier_code: `SUP-${(n % 7) + 1}`,
+  quantity: String((n % 5) + 1),
+  status: n % 3 === 0 ? "open" : "closed",
+});
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+
+const EXPERT = new Set(["sql", "fuzzy_match"]);
+/** The expert steps of a graph, each as its id, kind and settings: what `expert_steps_changed` compares. */
+const expertParts = (graph: unknown): string =>
+  JSON.stringify(
+    ((graph as { nodes?: unknown[] } | null)?.nodes ?? [])
+      .map((n) => n as { id?: unknown; kind?: unknown; config?: unknown })
+      .filter((n) => EXPERT.has(String(n.kind)))
+      .map((n) => [n.id, n.kind, n.config])
+      .sort(),
+  );
+
+const ROUTE = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/(staging-preview|preview-graph|map\/sample-rows\/(-?\d+))$/;
+
+/**
+ * The editor's own routes, in the real routes' order (`services/api/app.py`): the bearer (401), the route's right (403
+ * `right_required`: `edit_pipelines` for the sample and the staging preview, `verify_pipelines` for the graph), the case (404 for
+ * one the person does not hold; the graph needs the editor's level, 403 for a viewer), the pipeline (404 alike for none, another
+ * unit's and another dataset's), then the route's own refusals: a row past the sample's end (404 `row_index_out_of_range`), and an
+ * expert step the saved pipeline does not hold, for a person without `write_sql_transforms` (403 `right_required`). `false` for a
+ * request that is not one of them.
+ */
+function answerEditor(inner: FakeConduit, req: IncomingMessage, body: string, res: ServerResponse): boolean {
+  const target = new URL(req.url ?? "/", "http://conduit.test");
+  const found = ROUTE.exec(target.pathname);
+  const method = req.method ?? "GET";
+  if (!found) return false;
+  const route = found[3]?.startsWith("map/") ? "sample" : found[3] === "staging-preview" ? "staging" : "graph";
+  if ((route === "sample") !== (method === "GET")) return false;
+  inner.calls.push({ method, url: req.url ?? "", path: target.pathname, query: target.searchParams, headers: req.headers, rawHeaders: req.rawHeaders, body });
+  const header = req.headers["authorization"];
+  const person = typeof header === "string" && header.startsWith("Bearer ") ? inner.people.get(header.slice(7)) : undefined;
+  if (!person) return void send(res, 401, { detail: "Not authenticated" }), true;
+  const planted = inner.planted.get(target.pathname);
+  if (planted !== undefined && planted !== "dropped") return void send(res, planted.status, planted.body), true;
+  const right = route === "graph" ? "verify_pipelines" : "edit_pipelines";
+  if (!person.rights.includes(right)) return void send(res, 403, { detail: { error: "right_required", right } }), true;
+  const opened = person.cases.find((c) => c.id === decodeURIComponent(found[1] as string));
+  if (!opened || (person.casesDenied ?? []).includes(opened.id)) return void send(res, 404, { error: "investigation_not_found" }), true;
+  if (route === "graph" && opened.level === "viewer") return void send(res, 403, { detail: "editor access is needed on this case; this account has viewer" }), true;
+  const id = decodeURIComponent(found[2] as string);
+  const reach = new Set(opened.dataset_ids ?? []);
+  const recipe = (person.pipelines ?? []).find(
+    (r) => r["recipe_id"] === id && (r["owning_unit"] === undefined || r["owning_unit"] === "unit-1") && (r["dataset_id"] == null || reach.has(String(r["dataset_id"]))),
+  );
+  if (recipe === undefined || (person.recipesDenied ?? []).includes(id)) return void send(res, 404, { error: "studio_recipe_not_found" }), true;
+  const seed = SEEDS.get(person) ?? {};
+  const failure = seed.fail?.[route];
+  if (failure !== undefined) return void send(res, failure.status, failure.body), true;
+  const rows = seed.rows ?? [];
+  if (route === "sample") {
+    const at = Number(found[4]);
+    if (at < 0 || at >= Math.min(rows.length, 10_000)) return void send(res, 404, { error: "row_index_out_of_range", detail: `row ${at} is past the sample` }), true;
+    return void send(res, 200, { row_index: at, values: rows[at], values_masked: seed.masked === true, is_last_row: at === rows.length - 1 }), true;
+  }
+  let sent: { pipeline?: unknown; step?: unknown };
+  try {
+    sent = JSON.parse(body) as typeof sent;
+  } catch {
+    return void send(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] }), true;
+  }
+  if (route === "graph") return void send(res, 200, seed.graph ?? {}), true;
+  if (typeof sent?.step !== "string" || sent.step === "" || typeof sent.pipeline !== "object" || sent.pipeline === null) {
+    return void send(res, 422, { detail: [{ type: "missing", loc: ["body", "step"], msg: "Field required" }] }), true;
+  }
+  const saved = seed.saved ?? recipe["pipeline"];
+  if (expertParts(saved) !== expertParts(sent.pipeline) && !person.rights.includes("write_sql_transforms")) {
+    return void send(res, 403, { error: "right_required", right: "write_sql_transforms", problems: ["Only a holder of write_sql_transforms may run an expert step."] }), true;
+  }
+  const own = seed.staging?.[sent.step];
+  if (own !== undefined) return void send(res, 200, own), true;
+  const first = rows.slice(0, 10);
+  send(res, 200, { step: sent.step, problems: [], columns: Object.keys(first[0] ?? {}), rows: first, values_masked: false, rows_sampled: first.length, counts: [], rejections: [], profile: null });
+  return true;
+}
+
+/**
+ * The Studio's fake Conduit with the editor's own routes before it: a front server that answers them, logging each call in the
+ * same `calls` as the fake, and passes every other request on to `fakeConduit` unchanged.
+ */
+export async function editorConduit(people: Person[]): Promise<FakeConduit> {
+  const inner = await fakeConduit(people);
+  const upstream = new URL(inner.url);
+  const server = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
+    req.on("end", () => {
+      const body = Buffer.concat(chunks);
+      if (answerEditor(inner, req, body.toString("utf8"), res)) return;
+      const onward = httpRequest(
+        { host: upstream.hostname, port: upstream.port, method: req.method, path: req.url, headers: req.headers },
+        (answer) => {
+          res.writeHead(answer.statusCode ?? 502, answer.headers);
+          answer.pipe(res);
+        },
+      );
+      onward.on("error", () => res.destroy());
+      onward.end(body);
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  const stopInner = inner.stop;
+  return Object.assign(inner, {
+    url: `http://127.0.0.1:${port}`,
+    stop: async () => {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await stopInner();
+    },
+  });
 }
 
 /** The GOV.UK pages service on the fake Conduit, for the browser cases: `editor()` signed in, on a free port. */
 export async function startEditorService(assets: Assets, me: Person = editor()): Promise<Govuk & { me: Person }> {
-  const token = me.token || bearer();
-  const conduit = await fakeConduit([{ ...me, token }]);
+  // The person itself, not a copy: a preview's seed is kept by the person (`seedPreview`).
+  const token = me.token;
+  const conduit = await editorConduit([me]);
   const said: string[] = [];
   const io = { log: () => undefined, error: (message: string) => void said.push(message), exit: () => undefined };
   const running: Running | undefined = await main(

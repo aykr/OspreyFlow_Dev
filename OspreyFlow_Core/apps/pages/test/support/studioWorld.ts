@@ -90,10 +90,16 @@ export interface WorldOptions {
   tree?: PagesTree;
   /** Extra template folders, searched after the tree's. */
   viewDirs?: readonly string[];
+  /**
+   * The fake Conduit to start, when a test wants routes `fakeConduit.ts` does not answer (slice PV1: the pipeline editor's own
+   * fake, `pipelineEditorConduit.ts`, which answers its routes and passes every other on to `fakeConduit`): `fakeConduit` when
+   * left out.
+   */
+  conduit?: (people: Person[]) => Promise<FakeConduit>;
 }
 
 export async function world(me: Person = person(), others: Person[] = [], options: WorldOptions = {}): Promise<World> {
-  const conduit = await fakeConduit([me, ...others]);
+  const conduit = await (options.conduit ?? fakeConduit)([me, ...others]);
   const logs: string[] = [];
   const clock = testClock();
   const base = providerFor(me.token);
