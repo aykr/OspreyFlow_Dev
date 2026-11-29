@@ -88,7 +88,7 @@ test.describe("the suppression mark and drawn items", () => {
     await button.focus();
     await page.keyboard.press("Enter");
     await expect(reasonBox(page)).toBeHidden();
-    expect(marks(server).map((w) => [w.method, w.path, w.body])).toEqual([["POST", `/v1/investigations/${CASE}/nodes/a/suppression-mark`, { investigation_id: CASE, reason: "Duplicate of a record from the quay ledger." }]]);
+    await expect.poll(() => marks(server).map((w) => [w.method, w.path, w.body])).toEqual([["POST", `/v1/investigations/${CASE}/nodes/a/suppression-mark`, { investigation_id: CASE, reason: "Duplicate of a record from the quay ledger." }]]);
   }));
 
   test("GW91: Escape in the reason box sends nothing", run(async (page, server) => {
@@ -108,7 +108,7 @@ test.describe("the suppression mark and drawn items", () => {
     const remove = page.getByRole("menuitem", { name: "Remove suppression mark" });
     await remove.focus();
     await page.keyboard.press("Enter");
-    expect(marks(server).map((w) => w.method)).toEqual(["DELETE"]);
+    await expect.poll(() => marks(server).map((w) => w.method)).toEqual(["DELETE"]);
     await canvasOf(page).focus();
     await openMenu(page);
     await expect(markItem(page)).toHaveCount(1);

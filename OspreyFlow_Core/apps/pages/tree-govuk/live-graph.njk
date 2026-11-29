@@ -38,6 +38,13 @@
 <button type="button" class="btn" data-action="save-cancel">{{ words.cancel }}</button>
 </div>
 <p id="live-graph-save-status" role="status" aria-live="polite"></p>
+<div class="live-graph__prompt" id="live-graph-reason" role="dialog" aria-modal="true" aria-labelledby="live-graph-reason-heading" hidden>
+<h2 id="live-graph-reason-heading">{{ words.markTitle }}</h2>
+<label class="label" for="live-graph-reason-text">{{ words.markReason }}</label>
+<input class="input" id="live-graph-reason-text" type="text" maxlength="1000">
+<button type="button" class="btn" data-action="mark-send" disabled>{{ words.markSend }}</button>
+<button type="button" class="btn" data-action="mark-cancel">{{ words.cancel }}</button>
+</div>
 <div class="live-graph__arrange" role="group" aria-label="{{ words.arrange }}">
 <label class="label" for="live-graph-layout">{{ words.layout }}</label>
 <select id="live-graph-layout" aria-label="{{ words.layout }}"></select>
@@ -75,6 +82,7 @@
 <dl>
 <dt>{{ words.panelItem }}</dt><dd id="live-graph-panel-label">{{ words.nothingSelected }}</dd>
 <dt>{{ words.panelType }}</dt><dd id="live-graph-panel-type"></dd>
+<dt>{{ words.panelDrawn }}</dt><dd id="live-graph-panel-drawn"></dd>
 </dl>
 </div>
 <section class="matrix-view" id="live-matrix" aria-labelledby="live-matrix-heading">

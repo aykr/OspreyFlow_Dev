@@ -22,6 +22,11 @@ export interface ExpansionContext {
   /** The selection (GG2g1), and its actions in the bar's words and order, each with what it does. */
   selected(): string[];
   selectionActions(): { says: string; act: () => void }[];
+  /** GG2g4: whether an item was drawn on a board (offered no editing action), and the item's own entries (the suppression mark). */
+  isDrawn(id: string): boolean;
+  nodeItems(id: string): { says: string; act: () => void }[];
+  /** A menu opened on an item not in the selection selects it first (§3.1d). */
+  selectFirst(id: string): void;
 }
 
 export interface ExpansionHandle {
@@ -245,7 +250,9 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
     const g = ctx.graph();
     const node = g?.hasNode(nodeId) ? g.getNodeAttribute(nodeId, "data") : undefined;
     if (!node || !menuBox || !menuHeading || !menuList) return;
-    const offered = types ? offeredOn(types, node.type) : [];
+    ctx.selectFirst(nodeId);
+    // A drawn item is offered no expansion (ADR-143 C15, GG2g4): its types are not listed.
+    const offered = types && !ctx.isDrawn(nodeId) ? offeredOn(types, node.type) : [];
     const previews = await Promise.all(offered.map((t) => calls.preview(nodeId, t.name, g?.order ?? 0)));
     if (!ctx.graph()?.hasNode(nodeId)) return;
     const { shown, folded } = menuOf(offered, Object.fromEntries(offered.map((t, i) => [t.name, previews[i]?.linkCount ?? "unavailable"])));
@@ -263,7 +270,7 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
     if (promptBox) promptBox.hidden = true;
     menuHeading.textContent = many ? SELECT_WORDS.selected(ctx.selected().length) : EXPAND_WORDS.menuHeading(node.type, ctx.nameOf(nodeId));
     menuList.replaceChildren(...actions, ...(many ? [] : shown.map(entry)));
-    if (types === undefined && !many) menuList.append(menuItem(EXPAND_WORDS.noTypes, () => undefined, false));
+    if (types === undefined && !many && !ctx.isDrawn(nodeId)) menuList.append(menuItem(EXPAND_WORDS.noTypes, () => undefined, false));
     if (folded.length > 0 && !many) {
       // Folded into one line that opens in place (§3.1d), the focus on the first type it held.
       const line = menuItem(EXPAND_WORDS.folded(folded.length), () => {
@@ -273,6 +280,11 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
       }, true);
       menuList.append(line);
     }
+    // The item's own entries, last (§3.1d's Actions): the suppression mark (GG2g4).
+    if (!many) for (const item of ctx.nodeItems(nodeId)) menuList.append(menuItem(item.says, () => {
+      back();
+      item.act();
+    }, true));
     openOver = nodeId;
     menuBox.hidden = false;
     menuList.querySelector<HTMLElement>("[role='menuitem']")?.focus();

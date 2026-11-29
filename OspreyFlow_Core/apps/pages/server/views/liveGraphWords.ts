@@ -52,6 +52,11 @@ export const LIVE_WORDS = {
   previousList: "Previous positions",
   clearGraph: "Clear the graph",
   // GG2g3: groups (the module's words are `modules/graph/liveGroups.ts`).
+  // GG2g4: the suppression mark's reason box and a drawn item in the panel (the module's words are `modules/graph/liveMarks.ts`).
+  markTitle: "Mark this record for suppression (hides nothing yet)",
+  markReason: "Why should it be suppressed? (required, kept with the mark)",
+  markSend: "Mark for suppression",
+  panelDrawn: "Drawn",
   groupsTitle: "Groups",
   groupsList: "Groups",
   communities: "Communities",

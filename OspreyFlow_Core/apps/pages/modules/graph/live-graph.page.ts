@@ -22,6 +22,7 @@ import { attachExpansion } from "./liveExpandUi.js";
 import { SELECTION_WORDS, SELECT_WORDS, saveRequestOf, saveView, selectionActionsOf } from "./liveSelection.js";
 import { ARRANGE_WORDS, LAYOUT_CHOICES, isDrawn, layoutOf, removeNodes } from "./liveArrange.js";
 import { GROUP_WORDS, bubbleOf, bubblesSaid, latestAnswers } from "./liveGroups.js";
+import { MARK_WORDS, boardHref, boardOf, markCalls, reasonOf } from "./liveMarks.js";
 import type { BubblesBy } from "./liveGroups.js";
 import { collapseView, groupLabel } from "@ospreyflow/glass-shared";
 import type { Community } from "@ospreyflow/glass-shared";
@@ -125,7 +126,15 @@ function start(): void {
     focused: () => focused,
     nameOf: (id) => labelOfId(id) ?? "",
     selected: () => ring,
-    selectionActions: () => selectionActionsOf(ring.length, expansion.canChange(), removable().length).map((action) => ({ says: SELECTION_WORDS[action], act: () => doAction(action) })),
+    isDrawn: (id) => isDrawn(dataOf(id) as never),
+    nodeItems: (id) => markItems(id),
+    selectFirst: (id) => {
+      if (ring.includes(id)) return;
+      ring = [id];
+      focused = id;
+      show();
+    },
+    selectionActions: () => selectionNow().map((action) => ({ says: SELECTION_WORDS[action], act: () => doAction(action) })),
   });
   // GG2g1: links hidden for this reader alone (Delete on a link L reached), shown again by Show hidden links; nothing is sent.
   const hiddenLinks = new Set<string>();
@@ -158,7 +167,7 @@ function start(): void {
     barBox.hidden = ring.length === 0;
     barCount.textContent = ring.length === 0 ? "" : SELECT_WORDS.selected(ring.length);
     barActions.replaceChildren(
-      ...selectionActionsOf(ring.length, expansion.canChange(), removable().length).map((action) => {
+      ...selectionNow().map((action) => {
         const button = el("button", SELECTION_WORDS[action]);
         button.type = "button";
         button.className = "btn";
@@ -236,6 +245,16 @@ function start(): void {
     const node = focused !== null && g?.hasNode(focused) ? g.getNodeAttribute(focused, "data") : undefined;
     if (panelLabel) panelLabel.textContent = node ? (labelOfId(focused as string) ?? "") : noneSelected;
     if (panelType) panelType.textContent = node ? node.type : "";
+    const panelDrawn = byId("live-graph-panel-drawn");
+    if (panelDrawn) {
+      const board = node ? boardOf(node as never) : null;
+      panelDrawn.replaceChildren(...(board === null ? [] : [document.createTextNode(MARK_WORDS.drawn)]));
+      if (board) {
+        const link = el("a", MARK_WORDS.editOnBoard);
+        link.href = boardHref(data.case, board);
+        panelDrawn.append(document.createTextNode(" "), link);
+      }
+    }
     if (announce) announce.textContent = node ? nodeSaid(node, g?.edges(focused as string).length ?? 0, LIVE_ACTION_WORDS) : "";
     canvas.setAttribute("data-selected", String(ring.length));
     if (handle && focused !== null && handle.graph.hasNode(focused)) {
@@ -257,6 +276,9 @@ function start(): void {
   const noticeBox = byId("live-graph-notice");
   const dataOf = (id: string) => (graph()?.hasNode(id) ? graph()?.getNodeAttribute(id, "data") : undefined);
   /** The selection's items that may be taken off the graph: never one drawn on a board (ADR-143 C15). */
+  /** The bar's actions; a lone drawn item is offered no Expand (ADR-143 C15, GG2g4). */
+  const selectionNow = (): SelectionAction[] =>
+    selectionActionsOf(ring.length, expansion.canChange(), removable().length).filter((a) => !(a === "expand" && ring.length === 1 && isDrawn(dataOf(ring[0] as string) as never)));
   const removable = (): string[] => ring.filter((id) => !isDrawn(dataOf(id) as never));
   const removeSelected = (): void => {
     const ids = removable();
@@ -324,6 +346,94 @@ function start(): void {
   bubblesBy?.addEventListener("change", () => layoutSelect?.dispatchEvent(new Event("change")));
   const arrangeBubbles = (nodes: { id: string; type: string; x: number; y: number }[], groupOf: (id: string) => string) =>
     layoutOf("bubbles", nodes, handle?.graph.mapEdges((_e, _a, source, target) => [source, target] as [string, string]) ?? [], null, groupOf);
+
+  // ------------------------------------------------------------------------------------------ the suppression mark and drawn items (GG2g4)
+  const marking = markCalls(data.case, csrf);
+  let mayMark = false;
+  let marked = new Set<string>();
+  let marksAsked = new Set<string>();
+  const readMarks = (): void => {
+    const g = graph();
+    if (!g) return;
+    marksAsked = new Set(g.nodes());
+    void marking.marked().then((found) => {
+      if (found) marked = found;
+    });
+  };
+  void marking.mayMark().then((may) => {
+    mayMark = may;
+    readMarks();
+  });
+  const reasonBox = byId("live-graph-reason");
+  const reasonText = byId<HTMLInputElement>("live-graph-reason-text");
+  const reasonSend = reasonBox?.querySelector<HTMLButtonElement>('button[data-action="mark-send"]');
+  let reasonFor: string | null = null;
+  const closeReason = (): void => {
+    if (reasonBox) reasonBox.hidden = true;
+    reasonFor = null;
+    canvas.focus();
+  };
+  const say = (words: string): void => {
+    if (noticeBox) noticeBox.textContent = words;
+  };
+  reasonText?.addEventListener("input", () => {
+    if (reasonSend) reasonSend.disabled = reasonOf(reasonText.value) === null;
+  });
+  reasonBox?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    closeReason();
+  });
+  reasonBox?.querySelector('button[data-action="mark-cancel"]')?.addEventListener("click", closeReason);
+  reasonSend?.addEventListener("click", () => {
+    const nodeId = reasonFor;
+    const reason = reasonOf(reasonText?.value ?? "");
+    if (nodeId === null || reason === null) return;
+    closeReason();
+    void marking.mark(nodeId, reason).then((refused) => {
+      if (refused === null) marked.add(nodeId);
+      say(refused ?? MARK_WORDS.marked);
+    });
+  });
+  /** The item's own menu entries: the mark, or its removal, to a holder of `edit_graph` at Editor; none on a drawn item. */
+  const markItems = (id: string): { says: string; act: () => void }[] => {
+    if (!mayMark || !expansion.canChange() || isDrawn(dataOf(id) as never)) return [];
+    if (marked.has(id)) {
+      return [{ says: MARK_WORDS.unmark, act: () => void marking.unmark(id).then((refused) => {
+        if (refused === null) marked.delete(id);
+        say(refused ?? MARK_WORDS.unmarked);
+      }) }];
+    }
+    return [{ says: MARK_WORDS.mark, act: () => {
+      if (!reasonBox || !reasonText) return;
+      reasonFor = id;
+      reasonText.value = "";
+      if (reasonSend) reasonSend.disabled = true;
+      reasonBox.hidden = false;
+      reasonText.focus();
+    } }];
+  };
+  /** Drawn items drawn as drawn: the drawing's quiet colour (a token), counted on the canvas (GG2g4). */
+  const markDrawn = (): void => {
+    const h = handle;
+    if (!h) return;
+    const quiet = getComputedStyle(canvas).getPropertyValue("--text-secondary").trim();
+    let n = 0;
+    h.graph.forEachNode((id) => {
+      if (!isDrawn(dataOf(id) as never)) return;
+      n += 1;
+      if (quiet) h.graph.setNodeAttribute(id, "color", quiet);
+    });
+    h.graph.forEachEdge((id) => {
+      const edge = graph()?.hasEdge(id) ? graph()?.getEdgeAttribute(id, "data") : undefined;
+      if (!isDrawn(edge as never)) return;
+      n += 1;
+      if (quiet) h.graph.setEdgeAttribute(id, "color", quiet);
+    });
+    canvas.setAttribute("data-drawn-as-drawn", String(n));
+    // The marks are read again as items arrive (§9.5).
+    if (mayMark && (graph()?.nodes() ?? []).some((id) => !marksAsked.has(id))) readMarks();
+  };
 
   // ------------------------------------------------------------------------------------------ groups (GG2g3)
   const groupsButton = region.querySelector<HTMLButtonElement>('button[data-action="communities"]');
@@ -658,6 +768,7 @@ function start(): void {
     counts();
     redraw();
     expansion.changed();
+    markDrawn();
     // The selection and the bar follow the store (an item taken out leaves the selection: GG2g2).
     show();
   };
