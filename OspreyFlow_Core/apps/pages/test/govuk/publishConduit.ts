@@ -42,6 +42,11 @@ export interface FakeDraft {
   published_by: string | null;
   published_at: string | null;
   git_path: string | null;
+  /** The schedule's state (slice IS5e2): paused and why, who set it, and who owns it externally. */
+  schedule_paused?: boolean;
+  schedule_paused_reason?: string | null;
+  schedule_owner?: string | null;
+  owned_externally_by?: string | null;
 }
 
 export interface PublishSeed {
@@ -62,6 +67,11 @@ export function seedPublish(person: Person, seed: PublishSeed): void {
   HELD.set(person, seed);
 }
 
+/** The person's seed, for the schedule's routes (slice IS5e2, `scheduleConduit.ts`), which act on the same drafts. */
+export function seedOf(person: Person): PublishSeed {
+  return HELD.get(person) ?? { drafts: [] };
+}
+
 export function draft(over: Partial<FakeDraft> = {}): FakeDraft {
   return {
     recipe_id: "r1",
@@ -76,6 +86,10 @@ export function draft(over: Partial<FakeDraft> = {}): FakeDraft {
     published_by: null,
     published_at: null,
     git_path: null,
+    schedule_paused: false,
+    schedule_paused_reason: null,
+    schedule_owner: null,
+    owned_externally_by: null,
     ...over,
   };
 }

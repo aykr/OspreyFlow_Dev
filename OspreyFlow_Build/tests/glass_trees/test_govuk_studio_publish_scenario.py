@@ -1,5 +1,6 @@
-"""Scenario PB: Publish as a page of the GOV.UK tree, Deploy as vN, Deploy and run now and Run now by form (slice IS5e1; ADR-152 decision 12, "each rebuilt screen's
-acceptance scenario is written first, run against today's React screen, then the page is built to pass it").
+"""Scenario PB: Publish as a page of the GOV.UK tree, Deploy as vN, Deploy and run now and Run now by form (slice IS5e1), and a deployed
+pipeline's schedule by form (slice IS5e2; ADR-152 decision 12, "each rebuilt screen's acceptance scenario is written first, run against
+today's React screen, then the page is built to pass it").
 
 `spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario PB", directly after Scenario CH) holds one row per behaviour of the React Publish
 screen the page rebuilds. Each row names (a) the source it was read from, by path and by words that must be in that file today, and
@@ -11,12 +12,13 @@ screen the page rebuilds. Each row names (a) the source it was read from, by pat
 * the FUNCTIONS row without PB's ids, or with a route before IS5e3 -> `test_the_function_row_without_the_ids_or_with_a_route_is_caught`
 * the page's own path not in the route list once                   -> `test_the_page_s_own_route_is_listed_once`
 * the page's words saying "recipe", "publish" or "target model"    -> `test_a_forbidden_word_in_the_page_is_caught`
+* the schedule's walks missing, or clicking                        -> `test_the_walks_set_preview_pause_resume_and_watch_by_keyboard`
 * the module on the wrong tree, or claiming the Pipelines place    -> `test_the_module_on_the_default_tree_or_claiming_a_place_is_caught`
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path: `spec/08`, and under
 `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `apps/pages/server/pageList.ts`,
-`apps/pages/server/publish.ts`, `apps/pages/server/views/publishWords.ts`, `apps/pages/tree-govuk/studio/publish.njk`,
-the page's three tests, the walk, and the files a row cites.
+`apps/pages/server/publish.ts`, `apps/pages/server/views/publishWords.ts`, `apps/pages/server/views/scheduleWords.ts`,
+`apps/pages/tree-govuk/studio/publish.njk`, the page's four tests, the two walks, and the files a row cites.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go
 through, which finds nothing in them.
@@ -40,13 +42,16 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 MODULE = PAGES / "server" / "publish.ts"
 WORDS = PAGES / "server" / "views" / "publishWords.ts"
+SCHEDULE_WORDS = PAGES / "server" / "views" / "scheduleWords.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "publish.njk"
 PAGE_TESTS = {
     "govuk/studio-publish.test.ts": PAGES / "test" / "govuk" / "studio-publish.test.ts",
+    "govuk/studio-schedule.test.ts": PAGES / "test" / "govuk" / "studio-schedule.test.ts",
     "govuk/keyboard/studio-publish.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "studio-publish.spec.ts",
     "govuk/scripts-off/studio-publish.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "studio-publish.spec.ts",
 }
 WALK = PAGES / "test" / "govuk" / "studioPublishWalk.ts"
+SCHEDULE_WALK = PAGES / "test" / "govuk" / "studioScheduleWalk.ts"
 
 SECTION = "## Scenario PB"
 ROW = "studio-publish"
@@ -56,7 +61,7 @@ ID = re.compile(r"^PB\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(PB\d+)\b""")
 NONE_PREFIX = "none:"
 #: The rows that are a duty of the page with no counterpart in the React screen; no other row may cite none.
-PAGE_ONLY = {"PB9", "PB11"}
+PAGE_ONLY = {"PB9", "PB11", "PB20", "PB22"}
 #: What the brief asks of the page, each line with its rows: a line with no row is a behaviour nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
     "React's words and three buttons": ("PB1",),
@@ -70,6 +75,18 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "anti-forgery on each action": ("PB9",),
     "keyboard (rule 13)": ("PB10",),
     "scripts off": ("PB11",),
+    # Slice IS5e2: a deployed pipeline's schedule.
+    "Every weekday at 06:30: cronOf's cron, the banner in the preview's words": ("PB12",),
+    "Preview: one preview, nothing saved; Continue redraws": ("PB13",),
+    "Not scheduled sends nulls": ("PB14",),
+    "a schedule more often than every 15 minutes: the route's words, fields kept": ("PB15",),
+    "a file pattern sent and said": ("PB16",),
+    "owned externally: its words, no form after it": ("PB17",),
+    "pause, then resume: each one POST with no body": ("PB18",),
+    "the schedule's access control, every read and write (rule 4)": ("PB19",),
+    "the schedule's anti-forgery": ("PB20",),
+    "the schedule by keyboard (rule 13)": ("PB21",),
+    "the schedule with scripts off": ("PB22",),
 }
 #: The Studio's words (ADR-140 decision 2): a recipe is a pipeline, Publish is Deploy.
 FORBIDDEN = re.compile(r"\brecipe|\bpublish|target\s+model", re.IGNORECASE)
@@ -130,7 +147,11 @@ def inputs() -> dict[str, Any]:
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_list": read(PAGE_LIST),
         "module": read(MODULE) if MODULE.is_file() else "",
-        "words": {name: read(path) for name, path in (("publishWords.ts", WORDS), ("publish.njk", TEMPLATE)) if path.is_file()},
+        "words": {
+            name: read(path)
+            for name, path in (("publishWords.ts", WORDS), ("scheduleWords.ts", SCHEDULE_WORDS), ("publish.njk", TEMPLATE))
+            if path.is_file()
+        },
     }
 
 
@@ -204,6 +225,8 @@ def problems(data: dict[str, Any]) -> list[str]:
         found.append("the page's module names a Studio place: the Pipelines place is IS4a's")
     if not re.search(r"^  publishPage,$", data["page_list"], re.M):
         found.append("the page list does not hold the page on a line of its own")
+    if "scheduleWords.ts" not in data["words"]:
+        found.append("the schedule's words, server/views/scheduleWords.ts, are missing")
     for name, body in data["words"].items():
         for hit in FORBIDDEN.finditer(shown(name, body)):
             found.append(f"{name} says {hit.group(0)!r}")
@@ -216,7 +239,7 @@ def shown(name: str, body: str) -> str:
     only what is shown changes"), so `recipe_not_runnable` and `published` as keys are not shown words."""
     if name.endswith(".njk"):
         return re.sub(r"\{\{.*?\}\}|\{%.*?%\}", "", re.sub(r"\{#.*?#\}", "", body, flags=re.S), flags=re.S)
-    block = re.search(r"export const DEPLOY_WORDS = \{.*?\} as const;", body, re.S)
+    block = re.search(r"export const (?:DEPLOY|SCHEDULE)_WORDS = \{.*?\} as const;", body, re.S)
     return block.group(0) if block else body
 
 
@@ -260,6 +283,21 @@ def test_the_walks_deploy_deploy_and_run_and_run_by_keyboard() -> None:
     walk = read(WALK)
     for needle in ('keyboard.press("Enter")', '"button: Deploy as v3"', '"button: Deploy and run now"', '"button: Run now"',
                    *[f"export async function {step}(" for step in steps]):
+        assert needle in walk, needle
+    assert ".click(" not in walk
+
+
+def test_the_walks_set_preview_pause_resume_and_watch_by_keyboard() -> None:
+    """Rule 13 for the schedule (slice IS5e2): React's cases, each reached by Tab and pressed with Enter, with scripts and without."""
+    keyboard = read(PAGE_TESTS["govuk/keyboard/studio-publish.spec.ts"])
+    off = read(PAGE_TESTS["govuk/scripts-off/studio-publish.spec.ts"])
+    steps = ("chooseExplainAndSave", "pauseAndResume", "setAFolderWatch")
+    for text in (keyboard, off):
+        for step in steps:
+            assert step in text, step
+    walk = read(SCHEDULE_WALK)
+    for needle in ('keyboard.press("Enter")', '"button: Continue"', '"button: Preview"', '"button: Update schedule"',
+                   '"button: Pause schedule"', '"button: Resume schedule"', *[f"export async function {step}(" for step in steps]):
         assert needle in walk, needle
     assert ".click(" not in walk
 
@@ -345,3 +383,6 @@ def test_a_forbidden_word_in_the_page_is_caught() -> None:
         data = planted()
         data["words"]["publishWords.ts"] = data["words"]["publishWords.ts"].replace('  heading: "Deploy",', f'  heading: "{phrase}",')
         assert any("publishWords.ts says" in p for p in problems(data)), phrase
+        data = planted()
+        data["words"]["scheduleWords.ts"] = data["words"]["scheduleWords.ts"].replace('  heading: "Schedule",', f'  heading: "{phrase}",')
+        assert any("scheduleWords.ts says" in p for p in problems(data)), phrase

@@ -46,6 +46,7 @@ import type { AddressInfo } from "node:net";
 
 import { answerLoadRules } from "../govuk/loadRulesConduit.js";
 import { answerPublish } from "../govuk/publishConduit.js";
+import { answerPreview, answerSchedule } from "../govuk/scheduleConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -358,6 +359,23 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
         method,
         caseId: decodeURIComponent(found[1] as string),
         recipeId: decodeURIComponent(found[2] as string),
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    // A deployed pipeline's schedule, its pause and resume, and the schedule's preview, in the real routes' order (slice IS5e2).
+    if (path === "/v1/ingest/schedule-preview" && answerPreview(res, method, body, has)) return;
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/schedule(?:\/(pause|resume))?$/.exec(path);
+    if (
+      found &&
+      answerSchedule(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        action: found[3] ?? "",
         body,
         person,
         has,
