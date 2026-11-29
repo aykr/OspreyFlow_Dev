@@ -787,7 +787,7 @@ reasoning, are recorded as out of scope for v1, not deleted from here.
 | MO5 | Usage the gateway cannot give (502) is a sentence in its place, never its words, and the rest of the section is drawn. | `services/api/app.py` "model_usage_unavailable" | `admin-models.test.ts` | GOV.UK |
 | MO6 | The history says when, what, which engine and the outcome; never who. | `packages/schemas/model_admin.py` "Never a key, a fragment, a hash or a length." | `admin-models.test.ts` | GOV.UK |
 | MO7 | No form or control in the main landmark; what the installer declared, each job's default and the engines being checked are words and tables. | `apps/workspace/src/admin/sections/Models.tsx` "What the installer declared" | `admin-models.test.ts` | GOV.UK |
-| MO8 | By keyboard and with scripts off, the stops are the skip link, the sign-out, the side navigation and the way back, in order. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-models.test.ts`, `keyboard/admin-models.spec.ts` | GOV.UK |
+| MO8 | By keyboard and with scripts off, the stops are the skip link, the sign-out, the side navigation and the way back, in order. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-models.test.ts`, `keyboard/admin-models.spec.ts`, `scripts-off/admin-models.spec.ts` | GOV.UK |
 
 **What each is read from.** A row's words are in the file it names.
 
