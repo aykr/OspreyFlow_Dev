@@ -121,8 +121,8 @@ _BANNER = (
     "# the workloads read the Kubernetes Secret named under secrets.name.\n"
 )
 
-#: Not after a `$`: Compose's `$${` is a literal `${` (a deployment's own text, escaped by its renderer), never a
-#: reference (slice GF1: a banner's words must not be read as a Secret's name).
+#: Not after a `$`: Compose's `$${` is a literal `${` (a deployment's own text, escaped by its
+#: renderer), never a reference (slice GF1: a banner's words must not be read as a Secret's name).
 _REF = re.compile(r"(?<!\$)\$\{(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?P<rest>[^}]*)\}")
 
 
