@@ -44,6 +44,7 @@ export const STRENGTH_WORDS = {
   why: "Why, in words",
   save: "Change",
   saved: "This case's influencers are saved.",
+  addToCase: "Add an influencer to this case",
   level: "Only an Author of this case can change how strength is worked out in it.",
   refused: (label: string, reason: string): string => `${label}: ${reason}`,
   errorTitle: "There is a problem",
@@ -159,12 +160,18 @@ export const SET_WORDS = {
   why: "Why, in words",
   confirmApprove: (n: number): string => `Approve version ${n} of the installation's influencers?`,
   yesApprove: "Yes, approve it",
-  done: { approved: "Approved. It is the set in force now.", sentBack: "Sent back, with your words. The set in force is unchanged." } as Record<string, string>,
+  done: {
+    approved: "Approved. It is the set in force now.",
+    sentBack: "Sent back, with your words. The set in force is unchanged.",
+    proposed: "Proposed. It changes nothing until a second person who holds the right approves it.",
+  } as Record<string, string>,
   problems: {
+    waiting: "A version is already waiting for a second person: decide it first.",
     ownChange: "You proposed this version, so someone else must approve it.",
     notWaiting: "This version is no longer waiting: here is the set now.",
   } as Record<string, string>,
   whyNeeded: "Enter why it is sent back",
+  addToSet: "Add an influencer to a new version",
 } as const;
 
 export interface VersionView {
@@ -174,7 +181,7 @@ export interface VersionView {
   own: boolean;
 }
 
-function influencerLine(i: Fields): string {
+export function influencerLine(i: Fields): string {
   const types = (isList(i["link_types"]) ? (i["link_types"] as string[]) : []).map((t) => (t === "SHARED_VALUE" ? STRENGTH_WORDS.sharedValue : t)).join(", ");
   return SET_WORDS.influencer(i["label"] as string, STRENGTH_WORDS.change(isText(i["change"]) ? i["change"] : "add", isNumber(i["size"]) ? i["size"] : 0), types);
 }
@@ -203,4 +210,132 @@ export function readHistory(body: unknown, me: string | undefined): { versions: 
   }
   const defaults = `${SET_WORDS.defaults} ${(body["defaults"] as Fields[]).map(influencerLine).join("; ")}.`;
   return { versions, defaults, noneApproved: !versions.some((v) => v.lines[0]?.includes(SET_WORDS.statuses["in_force"] as string)) };
+}
+
+/** The approved version in force, as the history read sent it: its influencers whole, to be sent back as read (RM4b2). */
+export function inForceOf(body: unknown): { influencers: Fields[]; composition: string; rarity: string } {
+  const versions = isObject(body) && isList(body["versions"]) ? body["versions"] : [];
+  const found = versions.find((v): v is Fields => isObject(v) && v["in_force"] === true);
+  return {
+    influencers: found && isList(found["influencers"]) ? (found["influencers"] as Fields[]) : [],
+    composition: found && isText(found["composition"]) ? found["composition"] : "",
+    rarity: found && isText(found["rarity_measure"]) ? found["rarity_measure"] : "",
+  };
+}
+
+// ------------------------------------------------------------------------------------------------ an influencer written by form (RM4b2)
+
+/** Every blank a closed choice from the ontology, a dataset the reader reads, a number, or a value of the record's property (rule 8). */
+export const FORM_WORDS = {
+  title: "Add an influencer",
+  to: { set: "To a new version of this installation's influencers", case: "To this case's own influencers" } as Record<string, string>,
+  label: "Label in the legend",
+  labelHint: "Give it a label: the legend shows it.",
+  when: "What triggers it",
+  whens: [
+    { value: "record", label: "A kind of record" },
+    { value: "dataset", label: "Dataset it is in" },
+    { value: "always", label: "Always: these are direct links" },
+  ],
+  type: "Kind of record",
+  property: "Its property",
+  values: "Values that trigger it",
+  valuesTyped: "Values that trigger it, one on each line (at most 20)",
+  datasets: "Datasets it is in",
+  linkTypes: "Link types it changes",
+  sharedValue: "A pair linked through a shared value",
+  how: "How it changes the strength",
+  changes: [
+    { value: "add", label: "Add a boost before the curve" },
+    { value: "multiply", label: "Multiply the score before the curve" },
+    { value: "floor", label: "At least this strong" },
+    { value: "exclude", label: "No stronger than its stored weight" },
+  ],
+  size: { add: "The boost (above 0, at most 2)", multiply: "The multiplier (from 0.1 to 5)", floor: "The least strength (above 0, at most 1)" } as Record<string, string>,
+  newVersion: "The new version",
+  newCase: "This case's own influencers, once it is added",
+  adding: (label: string, types: string): string => `${label}: the one you are adding, on ${types}`,
+  composition: "How strength is worked out",
+  rarity: "How shared-attribute rarity is measured",
+  rarities: [
+    { value: "", label: "As the installation chooses" },
+    { value: "share", label: "A share of the records" },
+    { value: "idf", label: "Its inverse document frequency" },
+  ],
+  words: "Why, in words, for the approver",
+  next: "Next",
+  add: "Add this influencer",
+  back: "Back to connection strength",
+  errors: {
+    label: "Give it a label: the legend shows it.",
+    labelLong: "The label is at most 80 characters",
+    when: "Choose what triggers it",
+    type: "Choose a kind of record",
+    property: "Choose its property",
+    values: "Choose at least one value that triggers it.",
+    valuesMany: "At most 20 values trigger one influencer",
+    valuesTwice: "Each value is named once",
+    datasets: "Choose the dataset whose links it changes.",
+    datasetsMany: "At most 20 datasets trigger one influencer",
+    types: "Choose at least one link type it changes.",
+    typesMany: "At most 30 link types for one influencer",
+    change: "Choose how it changes the strength",
+    shared: "A pair linked through a shared value takes an added boost, triggered by a dataset or always.",
+    sizeNumber: "Enter the size as a number",
+    size: {
+      add: "A boost before the curve is above 0 and at most 2",
+      multiply: "A multiplier is from 0.1 to 5",
+      floor: "At least this strong is a strength above 0 and at most 1",
+    } as Record<string, string>,
+    wordsLong: "Why, in words, is at most 500 characters",
+  },
+} as const;
+
+export interface OntologyChoices {
+  types: { name: string; properties: { name: string; values: string[] | null }[] }[];
+  links: { name: string; label: string }[];
+}
+
+/** `GET /v1/ontology`'s schema, strictly, as the form's closed choices; `undefined` when it is not one. */
+export function readOntology(body: unknown): OntologyChoices | undefined {
+  if (!isObject(body) || !isList(body["entity_types"]) || !isList(body["edge_types"])) return undefined;
+  const types: OntologyChoices["types"] = [];
+  for (const t of body["entity_types"]) {
+    if (!isObject(t) || !isText(t["name"]) || !optional(t, "properties", isList)) return undefined;
+    const properties: OntologyChoices["types"][number]["properties"] = [];
+    for (const p of (t["properties"] as unknown[] | undefined) ?? []) {
+      if (!isObject(p) || !isText(p["name"]) || !optional(p, "values", (l) => isList(l) && l.every(isText), true)) return undefined;
+      properties.push({ name: p["name"], values: isList(p["values"]) && p["values"].length > 0 ? (p["values"] as string[]) : null });
+    }
+    types.push({ name: t["name"], properties });
+  }
+  const links: OntologyChoices["links"] = [];
+  for (const e of body["edge_types"]) {
+    if (!isObject(e) || !isText(e["name"]) || !optional(e, "label", isText, true) || !optional(e, "system", (v) => typeof v === "boolean")) return undefined;
+    if (e["system"] === true) continue;
+    links.push({ name: e["name"], label: isText(e["label"]) ? e["label"] : e["name"] });
+  }
+  return { types, links };
+}
+
+/** The datasets the reader's own cases read (`GET /v1/investigations`), each once, by id and name; `undefined` when it is not a listing. */
+export function readDatasets(body: unknown): { id: string; name: string }[] | undefined {
+  if (!isList(body)) return undefined;
+  const seen = new Map<string, string>();
+  for (const c of body) {
+    if (!isObject(c) || !optional(c, "dataset_ids", (l) => isList(l) && l.every(isText)) || !optional(c, "datasets", (l) => isList(l) && l.every(isText))) return undefined;
+    const names = (c["datasets"] as string[] | undefined) ?? [];
+    ((c["dataset_ids"] as string[] | undefined) ?? []).forEach((id, n) => {
+      if (!seen.has(id)) seen.set(id, names[n] ?? id);
+    });
+  }
+  return [...seen].map(([id, name]) => ({ id, name }));
+}
+
+/** An influencer's id from its label, as React makes it (`StrengthPanel.tsx`'s `slug`), made distinct from those it joins. */
+export function idFor(label: string, taken: readonly string[]): string {
+  const stem = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "influencer";
+  let id = stem;
+  for (let n = 2; taken.includes(id); n += 1) id = [stem, String(n)].join("-");
+  return id;
 }
