@@ -1,6 +1,6 @@
 // Admin › People with scripts switched off (slices AD3a and AD3d; ADR-152 decision 6 and invariant I4; `CLAUDE.md` rule 13; scenario AP,
-// AP23): the same walk as `../keyboard/admin-people.spec.ts`, in a browser with no script, so the list's links work and the invitation
-// posts and draws its answer. AD3d's brief named this file (its case 13) and it was not written; added by the catch-up of 29 November 2026.
+// AP23): the same walk as `../keyboard/admin-people.spec.ts`, in a browser with no script, so the list's links work, the invitation
+// posts and draws its answer, and a person's roles and access are saved (AP36, slice AD3e1). AD3d's brief named this file (its case 13) and it was not written; added by the catch-up of 29 November 2026.
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -14,7 +14,7 @@ import { bearer } from "../../support/studioWorld.js";
 
 /** The stops of the People page, in the page's own order: the skip link, the layout's sign-out, the Admin side navigation's one link
  * (slice AD3c), the link to Help, the way back. */
-const PEOPLE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: People and roles", "a: Invite a person", "a: What each role and right lets a person do", "a: Back to Home"];
+const PEOPLE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: People and roles", "a: Invite a person", "a: Alex Example", "a: Blake Sample", "a: What each role and right lets a person do", "a: Back to Home"];
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -25,13 +25,14 @@ test.beforeEach(async ({ context }) => {
 });
 test.use({ javaScriptEnabled: false });
 
-async function withPeople(run: (base: string) => Promise<void>): Promise<void> {
+async function withPeople(run: (base: string) => Promise<void>, more: ReturnType<typeof account>[] = []): Promise<void> {
   const token = bearer();
   const conduit = await adminConduit({
     readers: [{ token, rights: [MANAGE_PEOPLE] }],
     people: [
       account({ id: "k-alex", username: "alex.example", name: "Alex Example", roles: ["analyst"] }),
       account({ id: "k-blake", username: "blake.sample", name: "Blake Sample", roles: ["osprey-admin"], enabled: false }),
+      ...more,
     ],
   });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
@@ -143,5 +144,30 @@ test.describe("the Admin People page with scripts switched off", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: A one-time code");
       await expect(page.getByRole("status")).toContainText("Give this one-time code to Casey Test in person.");
     });
+  });
+
+  test("AP36: a person's page by keyboard: the name link, a role ticked by Space and saved by Enter, then the access saved, each said", async ({ page }) => {
+    await withPeople(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=people`);
+      await page.getByRole("link", { name: "Alex Example" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Alex Example");
+      await page.getByRole("checkbox", { name: "Reports Viewer for Alex Example" }).focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Save roles" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveCount(1);
+      await page.getByRole("textbox", { name: "Unit" }).focus();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("unit-south");
+      await page.getByRole("radio", { name: "OFFICIAL", exact: true }).focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Save access" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveCount(1);
+      await expect(page.getByText("Unit: unit-south")).toHaveCount(1);
+      // An enabled person who manages people, so the Conduit's lock-out rule is not what a role change meets here.
+    }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
   });
 });

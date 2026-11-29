@@ -871,7 +871,7 @@ first source. It needs a live stack to confirm and is recorded here rather than 
 | AP33 | Both writes by a person without the right are the page of a path nothing serves. | `services/api/app.py` "right_required" | `admin-person.test.ts` | GOV.UK |
 | AP34 | One render of a person's page reads the people, the roles, the sign-in kind, the giver's details, the scheme and the giver's rights, once each. | `services/api/app.py` "Not a gate — every route still checks its own right" | `admin-person.test.ts` | GOV.UK |
 | AP35 | A post with no anti-forgery token sends nothing. | `apps/pages/server/csrf.ts` "This request could not be checked, so it was not carried out." | `admin-person.test.ts` | GOV.UK |
-| AP36 | By keyboard and with scripts off, both forms' controls and buttons come in order, and each posts and reports. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-person.test.ts`, `keyboard/admin-people.spec.ts` | GOV.UK |
+| AP36 | By keyboard and with scripts off, both forms' controls and buttons come in order, and each posts and reports. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-person.test.ts`, `keyboard/admin-people.spec.ts`, `scripts-off/admin-people.spec.ts` | GOV.UK |
 | AP37 | The giver's own page offers the same forms as anyone's (the owner's O-A2 (a)): the Conduit decides what they may change. | `services/api/app.py` "a change leaving no enabled person holding `manage_people`, is 409" | `admin-person.test.ts` | GOV.UK |
 
 **What each is read from.** A row's words are in the file it names: change that file and the row's check fails until the row is read again. A row that says "none" is a duty of the page with no counterpart in a source, and says why.
