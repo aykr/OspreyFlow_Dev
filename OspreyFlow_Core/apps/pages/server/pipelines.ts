@@ -47,6 +47,7 @@ import { PIPELINES_PATH, PIPELINES_WORDS, isListed, pipelineHref, pipelineLinks,
 import type { DrawnPipeline, DrawnStep, PipelineLink } from "./views/pipelinesWords.js";
 import { DEFINITION_WORDS, definitionOf, saveDefinition } from "./pipelineDefinition.js";
 import { editorPage } from "./pipelineEditor.js";
+import { MAP_WORDS, mapAsked } from "./mapStep.js";
 import type { EditView } from "./pipelineEditor.js";
 import { EDIT_WORDS } from "./pipelineEditing.js";
 import { ACTION_WORDS, isAction, runAction } from "./pipelineActions.js";
@@ -267,6 +268,7 @@ function draw(res: Response, status: number, view: GovukView, caseId: string | n
     tw: TARGET_WORDS,
     aw: ACTION_WORDS,
     cw: CANVAS_WORDS,
+    mw: MAP_WORDS,
     vw: VERIFY_WORDS,
     kl: KEY_LABELS,
     caseId,
@@ -343,7 +345,8 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
   if (outcome.kind === "refused") return notFound(res);
   if (outcome.kind === "ended") return draw(res, 401, { kind: "message", words: PIPELINES_WORDS.ended }, caseId);
   // A drawer asked for (slice IS4b) says a pipeline that could not be read in an alert.
-  const chosen = asked === null ? null : chosenOf(q);
+  // The Map step's address names its item or link (`&view=map&item=<ref>`, slice IS4m1a): that is the editor's, not a drawer.
+  const chosen = asked === null ? null : q["view"] === "map" ? null : chosenOf(q);
   if (outcome.kind === "unreadable") {
     const words = asked === null ? PIPELINES_WORDS.listUnreadable : PIPELINES_WORDS.oneUnreadable;
     return draw(res, 502, chosen === null ? { kind: "message", words } : { kind: "message", words, alert: true }, caseId);
@@ -358,14 +361,14 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
   const status = (outcome.body as Record<string, unknown>)["status"];
   // The editor (slice IS4c1): drawn only where the Conduit would let the person save; a form carrying a working copy is always
   // taken, so that a forged save is sent and its refusal said, never guessed.
-  if (q["view"] === "edit" && chosen === null) {
+  if ((q["view"] === "edit" || q["view"] === "map") && chosen === null) {
     if (!posted && !may(level, status)) {
       view.editWords = level === "viewer" || level === undefined ? EDIT_WORDS.viewer : EDIT_WORDS.deployed;
       return draw(res, 200, view, caseId);
     }
     const here = pipelineHref(caseId, pipelineId);
     const recipe = outcome.body as Record<string, unknown>;
-    const answer = await editorPage(req, { conduit, caseId, pipelineId, datasetId, body: recipe, name: outcome.pipeline.name, here, datasetName }, posted);
+    const answer = await editorPage(req, { conduit, caseId, pipelineId, datasetId, body: recipe, name: outcome.pipeline.name, here, datasetName, mapAsked: mapAsked(q) }, posted);
     if (answer.kind === "tampered") return draw(res, 400, { kind: "message", words: EDIT_WORDS.tampered, alert: true }, caseId);
     if (answer.kind === "saved") return void res.redirect(303, answer.location);
     view.editor = answer.view;

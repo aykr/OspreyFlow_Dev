@@ -242,7 +242,7 @@ describe("editing on the pipeline canvas: the palette, adding, choosing and remo
     expect(own).toEqual([]);
     expect(last()["action"]).toBe("remove:orders");
     // The carried fields are the editor's own (the working copy and what it began from), and no field is invented.
-    const carried = ["_csrf", "case", "pipeline", "working", "base", "changes", "template", "baseTemplate"];
+    const carried = ["_csrf", "case", "pipeline", "working", "base", "changes", "template", "baseTemplate", "unmapped"];
     expect(Object.keys(last()).sort()).toEqual([...carried, "action"].sort());
     const after = await post(w, last());
     expect(after.status).toBe(422);

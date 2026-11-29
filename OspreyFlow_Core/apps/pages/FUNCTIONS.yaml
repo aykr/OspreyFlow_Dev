@@ -116,9 +116,9 @@ functions:
   # B1 indirectly; B13 by the walk through the Studio.
   - id: studio-map-step
     name: "Studio: Map step (row template, field bindings, its own Sigma instance; the only dragging in the Studio)"
-    where: "apps/workspace/src/ingest/map/ (MapEditor, MapScreen, MapCanvas :1–4, ElementInspector, FieldBindingEditor, SourceFieldsPanel, …)"
-    slice: "none named"
-    scenario: "B1, B13"
+    where: "apps/workspace/src/ingest/map/ (MapEditor, MapScreen, MapCanvas :1–4, ElementInspector, FieldBindingEditor, SourceFieldsPanel, …); pages: apps/pages/server/mapStep.ts and tree-govuk/studio/map-step.njk (the bindings by form in the GOV.UK editor: IS4m1a)"
+    slice: "IS4"
+    scenario: "B1, B13, MF1, MF2, MF3, MF4, MF5, MF6, MF7, MF9, MF13, MF14, MF15, MF16, MF17, MF18"
     route: ""
     status: "planned"
   - id: studio-connect

@@ -425,8 +425,8 @@ owed for 0.7.5.
     step reading that box; it never writes SQL for the person and never translates a guided step (point 6). With the fuzzy
     match's editor: *as built (IS4h)*, below.
 12. **The suggested mapping**, worked out by the page from the profile's recognised patterns, shown as suggestions, each
-    confirmed one at a time, never stored, with no "accept all" (point 7). With the Map step's bindings by form: *to be built by
-    IS4m1*; the row template drawn with Sigma and a column dragged onto an element, or bound by keyboard: *to be built by IS4m2a
+    confirmed one at a time, never stored, with no "accept all" (point 7). With the Map step's bindings by form: *the bindings as built (IS4m1a)*, below; the
+    suggestions *to be built by IS4m1b*; the row template drawn with Sigma and a column dragged onto an element, or bound by keyboard: *to be built by IS4m2a
     and IS4m2b*.
 13. **Test, Load now and Deploy** from the editor (Load now is the pipeline's "Deploy and run now"), *as built (IS4e)*; and
     the same three from the dataset map, *to be built by DM2*. The dataset map drawn with lines from the sources through the
@@ -625,6 +625,25 @@ drawn finish warning away, and the status region says it now finishes in an item
 and the editor's forms add the item and the link. **The canvas's own address** is `/studio/pipelines/canvas?case=…&pipeline=…`
 (`FUNCTIONS.yaml` `studio-pipeline-canvas`; two rows may not share a route, and the Pipelines page's is
 `studio-pipelines-place`'s): it reads nothing and sends the person on to the pipeline's editor, where every check is the editor's.
+
+**The Map step, by form** (*as built, IS4m1a*; §4; Scenario MF). An item's drawer and a link's have *Map its fields*, which opens the
+Map step in the editor (and `&view=map&item=<ref>`, or `&link=<n>` counted from 1, opens it from an address). It binds the item's
+fields, its type's identifiers then its properties, each once, to columns of the one table every target reads, **through a Knowledge
+Adapter of the Conduit's catalogue (`GET /v1/ingest/transforms`) and never an expression** (rule 8). A field is bound in three
+choices, each from a list: **the adapter first** (or none, the column as it is), because it says how many columns it reads; then
+that many columns, leaving out any column the profile tried that adapter on and found none of its sampled values parse; then, for a
+structured adapter, its part (`person_name(part=family)`), never the bare transform. Each refusal is in words and changes nothing:
+too few columns, a column the adapter does not fit, a part missing, an adapter not in the catalogue. A link's time is *Not
+recorded* or *From a column*, and only a column chosen there is saved; set with neither chosen, it is refused. The columns, each
+with what the profile recognised it as (at 0.6 or more, `PATTERN_MATCH_THRESHOLD`) and its value in the current row of the sample,
+are listed with what reads each; the columns no binding reads and nobody ignored are counted and named at the top ("3 columns not
+mapped: …"), and each may be ignored with a note, which the save sends in `unmapped_fields`. The sample is read one row at a time
+(`GET …/map/sample-rows/{i}`), "Row 5 of the sample", with no ▸ on the last; a shape-masked row is shown as the Conduit sent it,
+and said to be masked. Its reads are the person's (the profile, the row, the catalogue): a read refused is one sentence for the whole
+step, with no column's name, value or count and no binding of the stored template drawn; a read that failed is an alert, never an
+empty list. Every change goes into the editor's working copy (the template, and the ignored columns, carried in every form as
+`unmapped`); *Save the pipeline* sends them, and its refusals are the Conduit's (a Document's `object_ref`, which the engine alone
+sets; a viewer; a composite case). A handling override and its preview are IS4m1b's; the drawn template is IS4m2a's.
 
 ## 2. Stage 1 — Connect
 

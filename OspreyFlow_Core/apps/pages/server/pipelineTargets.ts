@@ -114,7 +114,7 @@ export function templateIn(body: Record<string, unknown>): RowTemplate {
 }
 
 export interface Model {
-  types: { name: string; pole_class: string; findable: string[] }[];
+  types: { name: string; pole_class: string; findable: string[]; identifiers: string[]; properties: string[] }[];
   edgeTypes: pipelineEdit.EdgeTypeShape[];
 }
 
@@ -137,6 +137,9 @@ export async function modelOf(conduit: Conduit): Promise<Model | null> {
       ...(Array.isArray(t["identifiers"]) ? (t["identifiers"] as unknown[]).map(String) : []),
       ...(Array.isArray(t["properties"]) ? (t["properties"] as unknown[]).filter(isObject).filter((p) => p["indexed"] === true).map((p) => String(p["name"])) : []),
     ],
+    // The Map step's fields (slice IS4m1a): the type's identifiers, then its properties, each once.
+    identifiers: Array.isArray(t["identifiers"]) ? (t["identifiers"] as unknown[]).map(String) : [],
+    properties: Array.isArray(t["properties"]) ? (t["properties"] as unknown[]).filter(isObject).map((p) => String(p["name"])) : [],
   }));
   const edgeTypes = (o["edge_types"] as unknown[]).filter(isObject).map((t) => ({
     name: String(t["name"]),

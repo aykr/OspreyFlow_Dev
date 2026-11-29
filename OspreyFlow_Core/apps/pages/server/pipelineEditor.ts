@@ -42,6 +42,8 @@ import type { DrawnStep } from "./views/pipelinesWords.js";
 import { TARGET_WORDS, addTargetItem, addTargetLink, applyItem, chooseLink, lineIntoTargets, modelOf, readTemplate, removeTarget, tableName, templateIn, writesSomething } from "./pipelineTargets.js";
 import type { TargetEdit } from "./pipelineTargets.js";
 import { actionsView } from "./pipelineActions.js";
+import { catalogueOf, columnsOf as mapColumnsOf, mapActionOf, mapCarried, mapViewOf, readUnmapped } from "./mapStep.js";
+import type { MapState, MapView, Template as MapTemplate } from "./mapStep.js";
 import type { ActionsView } from "./pipelineActions.js";
 
 type Graph = { nodes?: { id: string; kind: string; label: string; config?: Record<string, unknown> }[]; edges?: { source: string; target: string }[] };
@@ -97,6 +99,9 @@ export interface EditView {
   discardHref: string;
   /** The canvas of the working copy (slice IS4g2a), its boxes naming the buttons above that open and remove each. */
   canvas: CanvasView | "tooLarge" | null;
+  /** The columns ignored, carried in every form (slice IS4m1a), and the Map step when it is open. */
+  unmapped: string;
+  map: MapView | null;
 }
 
 /** The targets as the editor draws them (slice IS4c3): each item and link a button to its drawer, and their one table. */
@@ -319,6 +324,8 @@ interface At {
   here: string;
   /** The dataset the pipeline loads into, by name: the canvas's end box (slice IS4g2a). */
   datasetName: string;
+  /** The Map step a GET asks for (`&view=map&item=<ref>`, slice IS4m1a), or `null`. */
+  mapAsked: MapState | null;
 }
 
 /** A canvas box's key as the tail of an HTML id, as `pipelineCanvasWords.ts` makes it. */
@@ -341,6 +348,11 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   const template = posted ? readTemplate(form["template"] ?? storedTemplate) : readTemplate(storedTemplate);
   const baseTemplate = posted ? str(form["baseTemplate"]) || storedTemplate : storedTemplate;
   if (template === undefined || readTemplate(baseTemplate) === undefined) return { kind: "tampered" };
+  // The columns ignored (slice IS4m1a), carried beside the template and re-read as it is.
+  const storedUnmapped = JSON.stringify(Array.isArray(at.body["unmapped_fields"]) ? at.body["unmapped_fields"] : []);
+  let unmapped = readUnmapped(posted && typeof form["unmapped"] === "string" ? form["unmapped"] : storedUnmapped);
+  if (unmapped === undefined) return { kind: "tampered" };
+  let mapState: MapState | null = posted ? mapCarried(form) : at.mapAsked;
   const model = await modelOf(at.conduit);
   let targeted: TargetEdit = { template, changed: false, notice: null, open: null };
 
@@ -361,11 +373,21 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   if (action === "save" && unchosen.length > 0) {
     problems = unchosen.map((e) => TARGET_WORDS.choiceMissing(e.ref));
   } else if (action === "save") {
-    const said = await savePipeline(at.conduit, where, working, base, { now: template, base: baseTemplate });
+    const said = await savePipeline(at.conduit, where, working, base, { now: template, base: baseTemplate, unmapped });
     if (said.kind === "saved") return { kind: "saved", location: `${at.here}&saved=1` };
     problems = said.kind === "stepsOnly" ? [TARGET_WORDS.stepsSavedOnly, ...said.problems] : said.problems;
     // The steps are stored now: what the next save is held to is what this one wrote.
     if (said.kind === "stepsOnly") savedBase = JSON.stringify(working);
+  } else if (MAP_ACTION.test(action)) {
+    // The Map step (slice IS4m1a): its reads are the person's, made for the action that needs them.
+    const columns = await mapColumnsOf(at.conduit, where);
+    const catalogue = /^(mapadapter|bind):/.test(action) ? await catalogueOf(at.conduit) : null;
+    const done = mapActionOf(action, form, { template: template as MapTemplate, unmapped, state: mapState, model, columns: Array.isArray(columns) ? columns : null, catalogue });
+    if (done !== null) {
+      targeted = { template: done.template as unknown as typeof template, changed: done.changed, notice: done.notice, open: null };
+      unmapped = done.unmapped;
+      mapState = done.state;
+    }
   } else if (action === "add" && typeof form["add"] === "string" && form["add"].startsWith("item:")) {
     targeted = addTargetItem(template, form["add"].slice(5), model);
     if (targeted.changed) {
@@ -536,7 +558,16 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     sqlCheck,
     discardHref: at.here,
     canvas: null,
+    unmapped: JSON.stringify(unmapped),
+    map: null,
   };
+  // The Map step, when it is open (slice IS4m1a): drawn from the working copy's template, its reads made as the person.
+  if (mapState !== null && !/^(save|add|addlink|line|unline:|remove|open:|apply)/.test(action)) {
+    const columns = await mapColumnsOf(at.conduit, where);
+    const catalogue = mapState.field !== null ? await catalogueOf(at.conduit) : null;
+    const drawn = await mapViewOf(at.conduit, where, { template: kept as unknown as MapTemplate, unmapped, state: mapState, model, columns, catalogue });
+    view.map = drawn === "ended" ? null : drawn;
+  }
   // The canvas of the working copy (slice IS4g2a): the open drawer's box chosen and, after a change, given the focus.
   const chosenKey =
     open !== null
@@ -562,6 +593,9 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   const refused = edited.refused || problems.length > 0 || (targeted.notice !== null && !(targeted.newLink !== undefined && targeted.notice === TARGET_WORDS.noLinkType));
   return { kind: "page", status: refused ? 422 : 200, view };
 }
+
+/** The Map step's own actions (slice IS4m1a): `mapStep.ts`'s `mapActionOf` takes each. */
+const MAP_ACTION = /^(map:item:|map:link:|maprow:|mapfield:|mapadapter:|bind:|unbind:|ignore:|unignore:|time$|mapclose$)/;
 
 /** The link types the domain model allows from each item to each other (slice IS4g2c), as the link form would offer them. */
 function linkTypesOf(template: Parameters<typeof chooseLink>[0], model: Parameters<typeof chooseLink>[3]): Record<string, string[]> {

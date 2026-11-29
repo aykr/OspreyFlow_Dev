@@ -632,7 +632,7 @@ export async function savePipeline(
   at: { caseId: string; pipelineId: string },
   graph: PipelineGraph,
   base: string,
-  template?: { now: unknown; base: string },
+  template?: { now: unknown; base: string; unmapped?: unknown[] },
 ): Promise<Saved> {
   const recipe = v1("investigations", at.caseId, "ingest", "recipes", at.pipelineId);
   const now = await ask(conduit, { path: recipe });
@@ -650,8 +650,10 @@ export async function savePipeline(
   if (template !== undefined && canonical(storedTemplate) !== canonical(startedTemplate)) return { kind: "refused", problems: [EDIT_WORDS.stale] };
   const answer = await ask(conduit, { method: "PUT", path: `${recipe}/pipeline`, json: graph });
   if (answer.status !== 200) return { kind: "refused", problems: refusedWords(answer) };
-  if (template === undefined || canonical(template.now) === canonical(storedTemplate)) return { kind: "saved" };
-  const unmapped = Array.isArray(now.json["unmapped_fields"]) ? now.json["unmapped_fields"] : [];
+  // The columns ignored (slice IS4m1a): the editor's own, when it carries them; else what is stored, sent back as it is.
+  const storedUnmapped = Array.isArray(now.json["unmapped_fields"]) ? now.json["unmapped_fields"] : [];
+  const unmapped = template?.unmapped ?? storedUnmapped;
+  if (template === undefined || (canonical(template.now) === canonical(storedTemplate) && canonical(unmapped) === canonical(storedUnmapped))) return { kind: "saved" };
   const second = await ask(conduit, { method: "PUT", path: `${recipe}/row-template`, json: { row_template: template.now, unmapped_fields: unmapped } });
   return second.status === 200 ? { kind: "saved" } : { kind: "stepsOnly", problems: refusedWords(second) };
 }

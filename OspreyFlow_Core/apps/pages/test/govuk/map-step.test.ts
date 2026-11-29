@@ -190,8 +190,11 @@ describe("the Map step's bindings by form (Scenario MF)", () => {
     const page = (await w.get(MAP_ITEM("delivery"))).text;
     expect(sampleReads(w)).toEqual(["0"]);
     expect(textOf(mapOf(page))).toContain("Row 1 of the sample");
-    const fifth = await press(w, page, "maprow:4");
-    expect(sampleReads(w)).toEqual(["0", "4"]);
+    // Each ▸ is one read of one row, never the whole sample.
+    let at = page;
+    for (const n of [1, 2, 3, 4]) at = (await press(w, at, `maprow:${n}`)).text;
+    const fifth = { text: at };
+    expect(sampleReads(w)).toEqual(["0", "1", "2", "3", "4"]);
     expect(textOf(mapOf(fifth.text))).toContain("Row 5 of the sample");
     expect(mapOf(fifth.text)).toContain(row(4)["contact_number"] as string);
     const last = await press(w, fifth.text, "maprow:5");
@@ -242,7 +245,11 @@ describe("the Map step's bindings by form (Scenario MF)", () => {
       const w = await make(mapper({ template: stored, fail }));
       const map = mapOf((await w.get(MAP_ITEM("delivery"))).text);
       expect(textOf(map)).toContain(sentence);
-      for (const name of [...COLUMNS, "ref_column_secret", "columns not mapped", "Row 1"]) expect(map).not.toContain(name);
+      // What is drawn: no column, no count, no stored binding. (The working copy the forms carry back is the person's own
+      // pipeline, read as they may read it, in hidden fields.)
+      const drawn = textOf(map.replace(/<input type="hidden"[^>]*>/g, ""));
+      for (const name of [...COLUMNS, "ref_column_secret", "columns not mapped", "Row 1"]) expect(drawn).not.toContain(name);
+      expect(map).not.toContain("<table");
     }
     // The catalogue refused: the same sentence for the field's adapters, no adapter drawn.
     const w = await make(mapper());
@@ -274,7 +281,7 @@ describe("the Map step's bindings by form (Scenario MF)", () => {
   it("MF16: a read that failed is an alert, never an empty list of columns", async () => {
     const w = await make(mapper({ fail: { profile: { status: 502, body: { detail: "upstream" } } } }));
     const map = mapOf((await w.get(MAP_ITEM("delivery"))).text);
-    expect(map).toMatch(/role="alert"[^>]*>[^<]*The source's columns could not be read just now/);
+    expect(map).toMatch(/role="alert"[^>]*>The source&#39;s columns could not be read just now/);
     expect(map).not.toContain("<table");
     expect(map).not.toContain("columns not mapped");
   });
