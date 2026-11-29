@@ -37,6 +37,7 @@ const ORDERS = `${DATASETS}&dataset=ds-orders`;
 const JOINED = `${DATASETS}&dataset=ds-joined`;
 const DELIVERIES = `${DATASETS}&dataset=ds-deliveries`;
 const NOWHERE = "/nothing-is-served-here";
+const SUPPLIER_WRITES: Record<string, string>[] = [{ action: "egress", dataset: "ds-suppliers", egress: "any" }, { action: "promotion-policy", dataset: "ds-suppliers", promotion_policy: "second_person_reviews" }];
 
 const conduits: DatasetsConduit[] = [];
 afterEach(async () => {
@@ -221,11 +222,12 @@ describe("Admin › Datasets (the govuk tree)", () => {
     expect(main).not.toMatch(/<form\b/);
     expect(textOf(main)).not.toContain("Cy Other");
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-deliveries/authors", "GET /v1/me/rights"]);
-    for (const fields of [{ action: "egress", dataset: "ds-deliveries", egress: "any" }, { action: "promotion-policy", dataset: "ds-deliveries", promotion_policy: "second_person_reviews" }]) {
+    const tries: Record<string, string>[] = [{ action: "egress", dataset: "ds-deliveries", egress: "any" }, { action: "promotion-policy", dataset: "ds-deliveries", promotion_policy: "second_person_reviews" }];
+    for (const fields of tries) {
       const refused = await post(w, fields);
-      expect(refused.status, fields.action).toBe(403);
-      expect(textOf(mainOf(refused.text)), fields.action).toContain(ADMIN_DATASETS_WORDS.otherUnit("Deliveries", "South unit"));
-      expect(textOf(mainOf(refused.text)), fields.action).toContain(ADMIN_DATASETS_WORDS.nothingChanged);
+      expect(refused.status, fields["action"]).toBe(403);
+      expect(textOf(mainOf(refused.text)), fields["action"]).toContain(ADMIN_DATASETS_WORDS.otherUnit("Deliveries", "South unit"));
+      expect(textOf(mainOf(refused.text)), fields["action"]).toContain(ADMIN_DATASETS_WORDS.nothingChanged);
       expect(refused.text).not.toContain("dataset_not_found");
     }
     const deliveries = w.conduit.datasets.find((d) => d.id === "ds-deliveries");
@@ -237,8 +239,8 @@ describe("Admin › Datasets (the govuk tree)", () => {
 
   it("DS9: access control, the writes: by a person without the right each is the 404 page and nothing is written; so is a write to a dataset not in the list, or an action the section has not", async () => {
     const w = await world({ rights: ["manage_people"] });
-    for (const fields of [{ action: "egress", dataset: "ds-suppliers", egress: "any" }, { action: "promotion-policy", dataset: "ds-suppliers", promotion_policy: "second_person_reviews" }]) {
-      expect(await isNotFound(w, await post(w, fields)), fields.action).toBe(true);
+    for (const fields of SUPPLIER_WRITES) {
+      expect(await isNotFound(w, await post(w, fields)), fields["action"]).toBe(true);
     }
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();
@@ -249,9 +251,9 @@ describe("Admin › Datasets (the govuk tree)", () => {
 
   it("DS10: a post with no anti-forgery token is refused and sends nothing", async () => {
     const w = await world();
-    for (const fields of [{ action: "egress", dataset: "ds-suppliers", egress: "any" }, { action: "promotion-policy", dataset: "ds-suppliers", promotion_policy: "second_person_reviews" }]) {
+    for (const fields of SUPPLIER_WRITES) {
       const res = await request(w.app).post(DATASETS).set("Cookie", w.cookie).type("form").send(fields);
-      expect(res.status, fields.action).toBe(403);
+      expect(res.status, fields["action"]).toBe(403);
     }
     expect(asked(w.conduit)).toEqual([]);
   });

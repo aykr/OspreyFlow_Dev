@@ -274,16 +274,17 @@ def test_the_real_section_list_passes_its_check() -> None:
 @pytest.mark.parametrize("order", [("a", "b"), ("b", "a")], ids=["a-first", "b-first"])
 def test_two_admin_sections_added_side_by_side_merge_clean_in_either_order_and_keep_both(tmp_path: Path, order) -> None:
     repo = _new_repo(tmp_path)
-    _branch(repo, "a", sections=add_section("operations", "operations"), new_files={
-        "OspreyFlow_Core/apps/pages/server/admin/operations.ts": "export const operations = {};\n"})
-    # Branch b's section is one not built yet (Roles became a real section in slice AD3f1, so it cannot be the synthetic one).
-    _branch(repo, "b", sections=add_section("datasets", "datasets"), new_files={
-        "OspreyFlow_Core/apps/pages/server/admin/datasets.ts": "export const datasets = {};\n"})
+    # Both sections are synthetic names no part builds: a real section's name is already in the list (Roles became one in slice AD3f1,
+    # Datasets in AD3h), and the line it would add is already there.
+    _branch(repo, "a", sections=add_section("samplea", "samplea"), new_files={
+        "OspreyFlow_Core/apps/pages/server/admin/samplea.ts": "export const samplea = {};\n"})
+    _branch(repo, "b", sections=add_section("sampleb", "sampleb"), new_files={
+        "OspreyFlow_Core/apps/pages/server/admin/sampleb.ts": "export const sampleb = {};\n"})
     for branch in order:
         clean, conflicted = _merge(repo, branch)
         assert clean, f"merging {branch} conflicted in {conflicted}"
     sections = _read(repo, SECTION_LIST)
-    assert "  operations,\n" in sections and "  datasets,\n" in sections, sections
+    assert "  samplea,\n" in sections and "  sampleb,\n" in sections, sections
     assert section_list_problems(sections) == []
 
 
