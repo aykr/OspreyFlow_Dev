@@ -60,6 +60,7 @@ export const SOURCES_TAB_ORDER = [
   "a: Call records 2026",
   "a: Subscribers",
   "a: Register a source",
+  "a: Screening lists",
   "a: Add files",
 ];
 

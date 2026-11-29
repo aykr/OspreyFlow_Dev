@@ -72,6 +72,8 @@ interface ListView {
   /** Register a source's first step, and the case's add-a-file form (slice IS5b4). */
   registerHref?: string;
   addFilesHref?: string;
+  /** The dataset's screening lists, their own page (slice IS5c1). */
+  listsHref?: string;
 }
 
 interface SourceView {
@@ -145,6 +147,7 @@ async function showList(req: Request, res: Response, frame: Frame): Promise<void
     rows: list.map((s) => ({ name: s.name, href: sourceHref(caseId, s.id), cells: [fileOf(s.location), markingOf(s), basisOf(s), String(s.version)] })),
     registerHref: `${PATH}?${new URLSearchParams({ case: caseId, register: "1", step: "connection" }).toString()}`,
     addFilesHref: `/cases/document?${new URLSearchParams({ case: caseId, add: "1" }).toString()}`,
+    listsHref: `/studio/screening-lists?${new URLSearchParams({ case: caseId }).toString()}`,
   });
 }
 
