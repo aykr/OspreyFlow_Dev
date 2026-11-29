@@ -177,3 +177,7 @@ export function coordinatesFrom(
 
 /** How close a found place is shown (`packages/glass-shared/src/map/geometries.ts`, slice GG5d1), for the case map (`server/caseMap.ts`). */
 export const PLACE_ZOOM: number;
+
+/** The site plan's shape check (`packages/glass-shared/src/site/bilinear.ts`, the workspace's own), for the site plans page's words
+ * (`server/views/sitePlansWords.ts`, slice GG5e1). */
+export function formsASimpleQuadrilateral(points: readonly { lon: number; lat: number }[]): boolean;

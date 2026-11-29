@@ -208,9 +208,10 @@ describe("the map module's bundle alone may carry MapLibre", () => {
   it("carries the map module's page entries and worker alone: never its index.ts as an entry, and MapLibre in no other file", async () => {
     const { manifest, outDir } = await assets.buildAssets({ outDir: join(root, "out-production-map") });
     const mapKeys = Object.keys(manifest).filter((key) => key.startsWith("modules/map/")).sort();
-    expect(mapKeys).toEqual(["modules/map/case-map.page.ts", "modules/map/worker.js"]);
+    // GG5e1 added the site plan's page entry.
+    expect(mapKeys).toEqual(["modules/map/case-map.page.ts", "modules/map/site-plan.page.ts", "modules/map/worker.js"]);
     expect(manifest["modules/map/index.ts"]).toBeUndefined();
-    const allowed = new Set([manifest["modules/map/case-map.page.ts"], manifest["modules/map/worker.js"]]);
+    const allowed = new Set([manifest["modules/map/case-map.page.ts"], manifest["modules/map/site-plan.page.ts"], manifest["modules/map/worker.js"]]);
     const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
     expect(written.length).toBeGreaterThan(allowed.size);
     for (const name of written) {
