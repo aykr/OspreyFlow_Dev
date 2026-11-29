@@ -153,6 +153,8 @@ function conversationWith(change: (answers: Answer[]) => void): Answer[] {
   change(sent);
   return sent;
 }
+/** An answer's items as the shared package works them out (the fixture's `Answer` holds its markers loosely typed). */
+const idsOf = (answer: Answer): Real.AnswerIds => answerIds(answer as unknown as Real.AnswerMarkers);
 const answerOf = (answers: Answer[], id: string): Answer => {
   for (const answer of answers) if (answer.id === id) return answer;
   throw new Error(`no answer ${id}`);
@@ -234,7 +236,7 @@ function bodyProblems(made: string[], path: string, want: unknown): string[] {
 const writeCountProblems = (made: string[], n: number): string[] => (made.length === n ? [] : [`${made.length} writes were sent, not ${n}`]);
 
 const addOf = (answer: string) => {
-  const held = WORLD.adding.answers.find((a) => a.reader === "senior" && JSON.stringify(a.node_ids) === JSON.stringify(answerIds(answerOf(WORLD.sent.senior, answer)).nodeIds));
+  const held = WORLD.adding.answers.find((a) => a.reader === "senior" && JSON.stringify(a.node_ids) === JSON.stringify(idsOf(answerOf(WORLD.sent.senior, answer)).nodeIds));
   if (held === undefined) throw new Error(`the world holds no add of ${answer}`);
   return { node_ids: held.node_ids, link_ids: held.link_ids };
 };
@@ -274,7 +276,7 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(res.headers["location"]).toBe(LIVE(SHOWN));
     expect(calls(w.conduit)).toEqual([QUESTIONS, `POST ${ADD_PATH}`]);
     const want = { node_ids: ["n-vance", "n-marchbank"], link_ids: ["l-assoc"] };
-    expect(answerIds(answerOf(WORLD.sent.senior, SHOWN))).toEqual({ nodeIds: want.node_ids, linkIds: want.link_ids });
+    expect(idsOf(answerOf(WORLD.sent.senior, SHOWN))).toEqual({ nodeIds: want.node_ids, linkIds: want.link_ids });
     expect(bodyProblems(writes(w.conduit), ADD_PATH, want)).toEqual([]);
     const live = await getAs(w, LIVE(SHOWN));
     expect(live.status).toBe(200);
@@ -287,7 +289,7 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect((await show(w, FOUND)).headers["location"]).toBe(LIVE(FOUND));
     expect(bodyProblems(writes(w.conduit), ADD_PATH, addOf(FOUND))).toEqual([]);
     // The plant: the ids of every answer in the conversation sent.
-    const every = WORLD.sent.senior.map((a) => answerIds(a));
+    const every = WORLD.sent.senior.map((a) => idsOf(a));
     const all = { node_ids: [...new Set(every.flatMap((i) => i.nodeIds))], link_ids: [...new Set(every.flatMap((i) => i.linkIds))] };
     expect(bodyProblems([`${ADD_PATH} ${JSON.stringify(all)}`], ADD_PATH, addOf(FOUND))).not.toEqual([]);
   });
@@ -512,7 +514,7 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(module.match(/answerSelection\(/g)).toHaveLength(1);
     expect(read("apps", "pages", "modules", "graph", "liveAnswer.ts")).toContain("answerIds(");
     // The plant: every node of the conversation selected.
-    const every = (body: Answer[]): string[] => [...new Set(body.flatMap((a) => answerIds(a).nodeIds))];
+    const every = (body: Answer[]): string[] => [...new Set(body.flatMap((a) => idsOf(a).nodeIds))];
     expect(every(sent)).not.toEqual(answerSelection(sent, FOUND, () => true));
   });
 
