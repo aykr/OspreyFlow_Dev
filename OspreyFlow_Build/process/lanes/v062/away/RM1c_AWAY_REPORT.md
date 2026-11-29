@@ -112,3 +112,48 @@ it).
    - the hotlist entry is drawn only from what the route sent.
 3. **The `/alerts/:id` route in `app.ts`.** Express decodes `%2F` into the parameter, and `identifier` then refuses it (AL6).
 4. **The queue's stand-in `_in_scope`** against the real `queue_scope`, now that it includes team-shared hotlist alerts.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**Owner's questions:** none new. **O5 is now ruled: R-O5 (a)** (`RULINGS.md`, "Scope and closing rows"). So the hold on
+this part's merge named at the top of this report is lifted, and the harness pin stays as built.
+
+**Level with main at `ac0fb1d5e`.** I merged `away/RM1b`, which holds main, GR3b1 and RM1b with their catch-ups.
+- **One conflict, in `test_page_goldens.py`.** Both sides had added tests at the end: this part's alert routes, and
+  RM1b's catch-up case that refuses a filter. I kept both, the queue's case first.
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| `pytest tests/glass_trees/` (whole folder, where the count pins at 51 live), `tests/harness/test_pages_setting.py` and `test_doc_citations_check.py` | 2,363 passed, 24 skipped |
+| vitest `alert.test.ts`, `alert-queue.test.ts`, `alert-monitoring.test.ts` and `server/foundation.test.ts` | 186 of 187 passed |
+| Playwright `keyboard/alert.spec.ts`, `alert-queue` and `alert-monitoring` | 9/9 |
+| `scripts.page_goldens --check` | all five routes as they answer now |
+| citation-check | every cited path exists |
+| ui-words-check | 8 passed |
+| design-check | 31 passed |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | 1,325 files, no new drift |
+
+The one vitest red is `foundation.test.ts`'s traversal probe, which is red on main itself at `ac0fb1d5e`. The count pin
+in that same file is green at 51.
+
+**Review against the brief.**
+- **Placement.** AL sits directly after Scenario B (:642) and before "Cross-cutting assertions" (:668), as the brief and
+  the owner's 10:45 ruling say.
+- **Refusals.** AL6 (the paths), AL7 (hidden, missing, another case's) and AL8 (the place, the right) are each compared
+  byte for byte, except for the token and the nonce.
+- **The scan row.** `scan_rows/RM1c.tsv` records that the scenario file reads named files only.
+- **The two reads, not one.** This part chose them over the brief's one read; see question 3 above. It is a
+  correctness choice, not a widening: the address route answers `suppressed: false` always. The Conduit's docstring gap
+  stays a backlog candidate for the conductor.
+
+**Findings.** None needing a change on this branch.
+
+**Still open:**
+- The `DEFAULT_TWINS_0.7.5.md` line is for the conductor.
+- The address route's explanation still differs from its own docstring: a backlog candidate.
+- **The count pins.** GR6b adds a FUNCTIONS row too, so whichever merges second resolves the pins to the sum.

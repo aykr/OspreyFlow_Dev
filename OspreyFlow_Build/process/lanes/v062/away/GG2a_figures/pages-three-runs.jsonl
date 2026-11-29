@@ -1,0 +1,9 @@
+{"figure":"first-frame-ms","value":28961,"at":"2026-11-25T13:40:19.775Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","readyMarkMs":28940,"gateMs":30000}
+{"figure":"sweep-ms-per-frame","value":1228.1,"at":"2026-11-25T13:41:00.639Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","frames":8,"elapsedMs":9825,"target":"sigma-mouse","gateMs":3000}
+{"figure":"expansion-500-ms","value":12494.9,"at":"2026-11-25T13:41:48.400Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","added":500}
+{"figure":"first-frame-ms","value":33989,"at":"2026-11-25T13:42:55.467Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","readyMarkMs":33946,"gateMs":30000}
+{"figure":"sweep-ms-per-frame","value":1184.5,"at":"2026-11-25T13:43:39.084Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","frames":9,"elapsedMs":10661,"target":"sigma-mouse","gateMs":3000}
+{"figure":"expansion-500-ms","value":16289.8,"at":"2026-11-25T13:44:44.120Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","added":500}
+{"figure":"first-frame-ms","value":36488,"at":"2026-11-25T13:45:59.923Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","readyMarkMs":36404,"gateMs":30000}
+{"figure":"sweep-ms-per-frame","value":1538.4,"at":"2026-11-25T13:46:54.484Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","frames":9,"elapsedMs":13845,"target":"sigma-mouse","gateMs":3000}
+{"figure":"expansion-500-ms","value":10749.3,"at":"2026-11-25T13:47:46.536Z","machine":"gpu-1 (AMD Ryzen 7 3700X 8-Core Processor, 16 CPUs)","added":500}
