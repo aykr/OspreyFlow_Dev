@@ -48,3 +48,32 @@ test.describe("watches with scripts", () => {
     }
   });
 });
+
+test.describe("hotlists with scripts (RM3b)", () => {
+  test("WHK2: a hotlist kept by keyboard alone, its identifier, date and audience typed and chosen, and Enter on Keep", async ({ page }) => {
+    const routes = ["hotlists-routes"];
+    const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r, n) => [r, `tok-hot-keyboard-${n}-${r}`])));
+    const service = await startQueueService(assets, conduit.url, conduit.tokens["watch-owner"] as string);
+    try {
+      await page.goto(`${service.base}/session/sign-in`);
+      await page.goto(`${service.base}/watches?case=case-watching`);
+      await page.getByLabel("Identifier (e.g. MSISDN, email, account number)").focus();
+      await page.keyboard.type("07700 900111");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("1");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("3");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("2027");
+      await page.locator("#new-audience-2").focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Keep the hotlist" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("The hotlist is kept. Its alerts reach whom you chose.")).toBeVisible();
+      expect(conduit.misses.map((m) => `${m.method} ${m.url}`)).toEqual([]);
+    } finally {
+      await service.stop();
+      await conduit.stop();
+    }
+  });
+});

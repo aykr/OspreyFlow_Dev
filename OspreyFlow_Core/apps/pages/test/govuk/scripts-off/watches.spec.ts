@@ -41,4 +41,29 @@ test.describe("watches with scripts switched off", () => {
       await conduit.stop();
     }
   });
+
+  test("WHO2: a hotlist kept and its audience changed as plain forms without a script (RM3b)", async ({ page }) => {
+    const routes = ["hotlists-routes"];
+    const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r, n) => [r, `tok-hot-off-${n}-${r}`])));
+    const service = await startQueueService(assets, conduit.url, conduit.tokens["watch-owner"] as string);
+    try {
+      await page.goto(`${service.base}/session/sign-in`);
+      await page.goto(`${service.base}/watches?case=case-watching`);
+      await page.getByLabel("Identifier (e.g. MSISDN, email, account number)").fill("07700 900111");
+      await page.locator("#review-day").fill("1");
+      await page.locator("#review-month").fill("3");
+      await page.locator("#review-year").fill("2027");
+      await page.locator("#new-audience-2").check();
+      await page.getByRole("button", { name: "Keep the hotlist" }).press("Enter");
+      await expect(page.getByText("The hotlist is kept. Its alerts reach whom you chose.")).toBeVisible();
+      const first = page.locator("table.watches__hotlists tbody tr").first();
+      await first.locator("input[value=team]").check();
+      await first.getByRole("button", { name: /^Change who its alerts reach/ }).press("Enter");
+      await expect(page.getByText("Alerts from that hotlist now reach whom you chose.")).toBeVisible();
+      expect(conduit.misses).toEqual([]);
+    } finally {
+      await service.stop();
+      await conduit.stop();
+    }
+  });
 });

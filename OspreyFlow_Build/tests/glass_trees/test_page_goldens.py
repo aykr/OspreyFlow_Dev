@@ -919,3 +919,68 @@ def test_the_watches_check_fails_for_each_store_that_forgets_the_owner(plant: st
         expected = "a schedule is set"
     planted = page_goldens.compute(WATCHES, only=_WATCH_GOLDENS)
     assert any(expected in m for m in watches_leaks(planted)), watches_leaks(planted)
+
+
+# ------------------------------------------------------------------------------------------------ hotlists (slice RM3b)
+#
+# * a hotlists golden that is not what its routes answer now                                    -> `test_the_hotlists_goldens_are_what_the_routes_answer_now`
+# * a reader sent another's hotlist, another's audience changed, or a fixed audience changed (rule 4) -> `test_the_hotlists_routes_refuse_as_they_must`
+#   (each red at its real call site: the hotlist store's `WHERE owner_id`, `hotlists_routes.Hotlists`; the deployment's setting,
+#   `MonitoringSettings.hotlist_audience_editable`)
+
+from tests.glass_trees.page_goldens import hotlists_routes  # noqa: E402
+
+HOT = hotlists_routes.ROUTE_ID
+_HOT_GOLDENS = {"hotlists.watch-owner.json", "hotlists.watch-other.json", "fixed.watch-fixed.json"}
+
+
+def test_the_hotlists_goldens_are_what_the_routes_answer_now() -> None:
+    now, disk = page_goldens.compute(HOT), page_goldens.on_disk(HOT)
+    assert page_goldens.drift(HOT, now, disk) == [], f"the goldens have drifted: run `python -m scripts.page_goldens --write {HOT}`"
+    assert set(now) == set(disk) and len(disk) >= 5
+
+
+def hotlist_problems(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+    owner = json.loads(answers["hotlists.watch-owner.json"])["answers"]
+    if hotlists_routes.THEIRS in json.dumps([a["body"] for a in owner]):
+        found.append("the owner is sent another reader's hotlist")
+    other = [a for a in json.loads(answers["hotlists.watch-other.json"])["answers"] if a["method"] == "PUT"]
+    if not other or other[0]["status"] != 404:
+        found.append("another reader's hotlist's audience is changed")
+    fixed = [a for a in json.loads(answers["fixed.watch-fixed.json"])["answers"] if a["method"] == "PUT"]
+    if not fixed or fixed[0]["status"] != 403 or "hotlist_audience_fixed" not in json.dumps(fixed[0]["body"]):
+        found.append("a fixed audience is changed")
+    return found
+
+
+def test_the_hotlists_routes_refuse_as_they_must() -> None:
+    assert hotlist_problems(page_goldens.on_disk(HOT)) == []
+    assert hotlist_problems(page_goldens.compute(HOT, only=_HOT_GOLDENS)) == []
+
+
+@pytest.mark.parametrize("plant", ["every owner's hotlists", "the audience always editable"])
+def test_the_hotlists_check_fails_for_each_refusal_taken_away(plant: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the store's owner filter, or the deployment's fixed setting, removed where the route reaches it."""
+    if plant == "every owner's hotlists":
+        async def every(self: Any, principal: Any) -> list[Any]:
+            return list(self.held)
+
+        async def anyones(self: Any, hotlist_id: str, principal: Any) -> Any:
+            return next(h for h in self.held if h.id == hotlist_id)
+
+        monkeypatch.setattr(hotlists_routes.Hotlists, "list_authorized", every)
+        monkeypatch.setattr(hotlists_routes.Hotlists, "get_authorized", anyones)
+        expected = "another reader's hotlist"
+    else:
+        from services.api.config import MonitoringSettings
+
+        real = MonitoringSettings.__init__
+
+        def always(self: Any, *args: Any, **kwargs: Any) -> None:
+            real(self, *args, **{**kwargs, "hotlist_audience_editable": True})
+
+        monkeypatch.setattr(MonitoringSettings, "__init__", always)
+        expected = "a fixed audience is changed"
+    planted = page_goldens.compute(HOT, only=_HOT_GOLDENS)
+    assert any(expected in m for m in hotlist_problems(planted)), hotlist_problems(planted)

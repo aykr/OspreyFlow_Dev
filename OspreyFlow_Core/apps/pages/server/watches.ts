@@ -142,7 +142,9 @@ async function watchesPost(req: Request, res: Response, caseId: string): Promise
     // RM3b: a new hotlist: its identifier as typed, its review date from the date input, and (where the deployment lets the owner
     // choose) whom its alerts reach.
     const identifierTyped = field(req.body, "identifier").trim();
-    const [d, m, y] = [field(req.body, "review-day"), field(req.body, "review-month"), field(req.body, "review-year")].map((x) => x.trim());
+    const d = field(req.body, "review-day").trim();
+    const m = field(req.body, "review-month").trim();
+    const y = field(req.body, "review-year").trim();
     const review = /^\d{1,2}$/.test(d) && /^\d{1,2}$/.test(m) && /^\d{4}$/.test(y) ? `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}` : undefined;
     const real = review !== undefined && new Date(`${review}T00:00:00Z`).toISOString().slice(0, 10) === review;
     if (identifierTyped === "" || identifierTyped.length > 200) return drawPage(req, res, caseId, conduit, 400, { errors: { identifier: WATCHES_WORDS.errors["identifier"] } });

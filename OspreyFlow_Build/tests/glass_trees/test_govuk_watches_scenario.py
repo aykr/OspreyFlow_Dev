@@ -47,7 +47,7 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "watches.test.ts"
-PART_TESTS: list[tuple[int, Path]] = []
+PART_TESTS: list[tuple[int, Path]] = [(12, PAGES / "test" / "govuk" / "hotlists.test.ts")]
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "watches.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "watches.spec.ts"
 PAGE_MODULE = PAGES / "server" / "watches.ts"
@@ -61,7 +61,7 @@ PAGE_TEST_NAME = "watches.test.ts"
 PATH = "/watches"
 ROW = "alert-watches"
 #: The rows of each part, in order: RM2a1's, then each later part's after them.
-EXPECTED_IDS = [f"WH{n}" for n in range(1, 12)]
+EXPECTED_IDS = [f"WH{n}" for n in range(1, 24)]
 ROW_NAME = "Alerts: watches, a saved pattern watched and hotlists"
 ROW_SLICE = "RM1"
 #: The types the census walks.
@@ -236,8 +236,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     ids = [item.strip() for item in row["scenario"].split(",") if item.strip()]
     if ids != list(rows_of(section_of(data["spec_08"]))):
         found.append(f"the {ROW} row's scenario is {row['scenario']!r}, not the section's ids")
-    if row["route"] != "":
-        found.append(f"the {ROW} row has the route {row['route']!r}: the function is not whole until RM3b's hotlists, so its route stays empty")
+    if row["route"] != PATH:
+        found.append(f"the {ROW} row has the route {row['route']!r}: RM3b makes the function whole, so its route is {PATH}")
     if row["name"] != ROW_NAME or row["slice"] != ROW_SLICE or row["status"] != "planned":
         found.append(f"the {ROW} row's name, slice or status has moved")
     if "apps/pages/server/watches.ts" not in row["where"]:
@@ -370,7 +370,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a left-out field of a type the census does not walk", _in_section("`Monitor.owner_id`", "`PackDraft.marking`"), census_problems, "not a type"),
     ("the page test's list not the scenario's", _replace("page_test", "const LEFT_OUT = [", 'const LEFT_OUT = ["Monitor.every", '), census_problems, "differ"),
     ("the row without its scenario", _row(scenario=""), function_problems, "scenario"),
-    ("the row routed before the function is whole", _row(route=PATH), function_problems, "stays empty"),
+    ("the row's route left out once the function is whole", _row(route=""), function_problems, "so its route is"),
     ("the row on another slice", _row(slice="GR3"), function_problems, "has moved"),
     ("the path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),

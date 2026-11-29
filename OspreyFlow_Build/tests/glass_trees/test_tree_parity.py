@@ -186,7 +186,8 @@ def test_the_real_tree_is_partial() -> None:
     listed = tree_parity._routes(tree_parity.ROUTE_LIST)
     assert "/help" in listed and len(set(listed)) == len(listed), listed
     # `reports-figures` is emptied from GR3c until GR3d closes it (the reports and alerts briefs' question O1 (a)).
-    assert [row["id"] for row in real_rows() if row["route"]] == ["reports-trends-shown-together", "reports-packs", "help"]
+    # RM3b closes `alert-watches` (Watches, whole), so its row carries `/watches`.
+    assert [row["id"] for row in real_rows() if row["route"]] == ["reports-trends-shown-together", "reports-packs", "alert-watches", "help"]
 
 
 def real_defaults_problems() -> list[str]:
