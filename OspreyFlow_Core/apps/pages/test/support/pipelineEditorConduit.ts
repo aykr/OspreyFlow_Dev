@@ -139,7 +139,7 @@ export interface PreviewSeed {
   /** `POST …/preview-graph`'s `VerifyReport`; or a status and body the route answers instead. */
   graph?: unknown;
   /** Answers planted for one route, whatever the gates say: a failure the page must say (`{ status, body }`). */
-  fail?: Partial<Record<"sample" | "staging" | "graph" | "profile", { status: number; body: unknown }>>;
+  fail?: Partial<Record<"sample" | "staging" | "graph" | "profile" | "handling", { status: number; body: unknown }>>;
   /** `GET …/profile`'s `SourceProfile` (slice IS4m1a): the pipeline's own profile, its columns and their recognised patterns. */
   profile?: unknown;
   /** The pipeline as the Conduit has it saved, when a test wants it to differ from what the page read (an expert step since). */
@@ -176,7 +176,7 @@ const expertParts = (graph: unknown): string =>
       .sort(),
   );
 
-const ROUTE = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/(staging-preview|preview-graph|profile|map\/sample-rows\/(-?\d+))$/;
+const ROUTE = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/(staging-preview|preview-graph|profile|map\/handling-preview|map\/sample-rows\/(-?\d+))$/;
 
 /**
  * The editor's own routes, in the real routes' order (`services/api/app.py`): the bearer (401), the route's right (403
@@ -191,7 +191,7 @@ function answerEditor(inner: FakeConduit, req: IncomingMessage, body: string, re
   const found = ROUTE.exec(target.pathname);
   const method = req.method ?? "GET";
   if (!found) return false;
-  const route = found[3]?.startsWith("map/") ? "sample" : found[3] === "profile" ? "profile" : found[3] === "staging-preview" ? "staging" : "graph";
+  const route = found[3] === "map/handling-preview" ? "handling" : found[3]?.startsWith("map/") ? "sample" : found[3] === "profile" ? "profile" : found[3] === "staging-preview" ? "staging" : "graph";
   if ((route === "sample" || route === "profile") !== (method === "GET")) return false;
   inner.calls.push({ method, url: req.url ?? "", path: target.pathname, query: target.searchParams, headers: req.headers, rawHeaders: req.rawHeaders, body });
   const header = req.headers["authorization"];
@@ -227,6 +227,14 @@ function answerEditor(inner: FakeConduit, req: IncomingMessage, body: string, re
     return void send(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] }), true;
   }
   if (route === "graph") return void send(res, 200, seed.graph ?? {}), true;
+  if (route === "handling") {
+    // `POST …/map/handling-preview` (slice IS4m1b): gated on `ready_for_profile`, then the source's marking with the override over it.
+    if (recipe["ready_for_profile"] !== true) return void send(res, 409, { error: "recipe_not_ready_for_profile" }), true;
+    const asked = sent as { row_index?: unknown; handling_override?: Record<string, unknown> | null };
+    if (typeof asked.row_index !== "number") return void send(res, 422, { detail: [{ type: "missing", loc: ["body", "row_index"], msg: "Field required" }] }), true;
+    const handling = { classification: "OFFICIAL", handling_code: "H1", originator: "unit-1", owning_unit: "unit-1", ...((recipe["handling"] as Record<string, unknown>) ?? {}), ...(asked.handling_override ?? {}) };
+    return void send(res, 200, { handling, provenance: { state: "asserted", sources: [], first_seen: "2026-11-20T10:00:00Z" } }), true;
+  }
   if (typeof sent?.step !== "string" || sent.step === "" || typeof sent.pipeline !== "object" || sent.pipeline === null) {
     return void send(res, 422, { detail: [{ type: "missing", loc: ["body", "step"], msg: "Field required" }] }), true;
   }
@@ -462,6 +470,7 @@ export const ONTOLOGY = {
         { name: "delivered_at", type: "datetime", indexed: false },
         { name: "grid_ref", type: "string", indexed: false },
         { name: "driver_family_name", type: "string", indexed: false },
+        { name: "msisdn", type: "string", indexed: false },
       ],
     },
     { name: "Document", pole_class: "object", channel: "c5", shape: "square", identifiers: ["doc_ref"], properties: [{ name: "object_ref", type: "string", indexed: false }, { name: "title", type: "string", indexed: false }] },
@@ -480,6 +489,9 @@ export const ONTOLOGY = {
     { name: "NOT_SAME_AS", from: ["*"], to: ["*"], directed: false, system: true },
   ],
 };
+
+/** The classifications from least to most restrictive, as the fake's one handling scheme ranks them. */
+const RANK = ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"];
 
 /** `GET /v1/ingest/transforms`, as the real catalogue gives it (`knowledge_adapters.REGISTRY`, `ARITY`, `STRUCTURED_PARTS`). */
 export const TRANSFORMS = [
@@ -591,6 +603,15 @@ function answerTargets(inner: FakeConduit, req: IncomingMessage, body: string, r
   }
   const problems = templateProblems(sent.row_template);
   if (problems.length > 0) return void send(res, 422, { error: "recipe_rule", problems }), true;
+  // `validate_handling_tightens` (`services/api/studio_map.py`): an element's override may tighten the source's marking, never
+  // loosen it (422 `handling_loosened`, its words in `detail`).
+  const baseline = String((recipe["handling"] as Record<string, unknown> | undefined)?.["classification"] ?? "OFFICIAL");
+  for (const element of [...(sent.row_template.entities ?? []), ...(sent.row_template.edges ?? [])] as { handling?: { classification?: unknown } | null }[]) {
+    const classification = element.handling?.classification;
+    if (typeof classification === "string" && RANK.indexOf(classification) < RANK.indexOf(baseline)) {
+      return void send(res, 422, { error: "handling_loosened", detail: `handling override classification '${classification}' is less restrictive than the source's own '${baseline}' — an override may tighten a source's marking, never loosen it` }), true;
+    }
+  }
   if (recipe["status"] !== "draft") return void send(res, 409, { error: "studio_recipe_not_a_draft" }), true;
   recipe["row_template"] = sent.row_template;
   recipe["unmapped_fields"] = Array.isArray(sent.unmapped_fields) ? sent.unmapped_fields : [];

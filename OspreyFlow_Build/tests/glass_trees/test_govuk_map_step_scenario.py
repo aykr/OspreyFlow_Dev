@@ -1,4 +1,4 @@
-"""Scenario MF: the Map step's bindings by form on the GOV.UK tree (slice IS4m1a; ADR-140 Amendment 23; ADR-152 decision 12,
+"""Scenario MF: the Map step's bindings by form on the GOV.UK tree (slices IS4m1a and IS4m1b; ADR-140 Amendment 23; ADR-152 decision 12,
 "each rebuilt screen's acceptance scenario is written first").
 
 `spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario MF") holds one row per behaviour, and `spec/09_INGEST_STUDIO.md` section 1.5 says
@@ -18,6 +18,7 @@ copy of what it read: `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS.md,09_INGE
 02_GLASS_FRONTEND.md}`; under `OspreyFlow_Core`: `packages/schemas/{ingest.py,profile.py}`, `services/ingest/recipe_rules.py`,
 `services/api/app.py`, `apps/pages/PARITY_EXCEPTIONS.yaml`, `apps/pages/FUNCTIONS.yaml`,
 `apps/pages/tree-govuk/studio/map-step.njk`, `apps/pages/test/govuk/{map-step.test.ts,mapStepWalk.ts}`,
+`packages/glass-shared/src/ingest/suggestMapping.test.ts`, `services/ingest/profiler.py`, `services/api/studio_map.py`,
 `apps/pages/test/govuk/{keyboard,scripts-off}/map-step.spec.ts`.
 """
 
@@ -40,14 +41,16 @@ ROW = "studio-map-step"
 SECTION = "## Scenario MF"
 TESTS = {
     "map-step.test.ts": PAGES / "test" / "govuk" / "map-step.test.ts",
+    "suggestMapping.test.ts": CORE / "packages" / "glass-shared" / "src" / "ingest" / "suggestMapping.test.ts",
     "govuk/keyboard/map-step.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "map-step.spec.ts",
     "govuk/scripts-off/map-step.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "map-step.spec.ts",
 }
 WALK = PAGES / "test" / "govuk" / "mapStepWalk.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "map-step.njk"
-#: IS4m1a's rows; IS4m1b adds MF8 and MF10 to MF12, and IS4m2a and IS4m2b theirs, each with its own entries here.
+#: IS4m1a's rows, and IS4m1b's (MF8, MF10 to MF12); IS4m2a and IS4m2b add theirs, each with its own entries here.
 BRIEF: dict[str, str] = {
-    **{f"MF{n}": "map-step.test.ts" for n in (1, 2, 3, 4, 5, 6, 7, 9, 13, 14, 15, 16)},
+    **{f"MF{n}": "map-step.test.ts" for n in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16)},
+    "MF11": "suggestMapping.test.ts",
     "MF17": "govuk/keyboard/map-step.spec.ts",
     "MF18": "govuk/scripts-off/map-step.spec.ts",
 }
@@ -59,6 +62,11 @@ SPEC_09_SAYS = (
     "the adapter first",
     "only a column chosen there is saved",
     "Scenario MF",
+    "The suggested mapping, by form",
+    "as built, IS4m1b",
+    "Use this suggestion",
+    "never stored",
+    "no accept all",
 )
 
 
@@ -195,6 +203,8 @@ def template_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"the Map step's template lets {name.group(1)} be typed: rule 8 offers it as a choice")
     if "|safe" in body.replace(" ", ""):
         found.append("the Map step's template uses |safe")
+    if re.search(r"accept all|use all|all (the )?suggestions", body, re.IGNORECASE) or "suggestall" in body:
+        found.append("the Map step's template has a control that accepts every suggestion: each is the person's, one at a time")
     return found
 
 
@@ -250,6 +260,7 @@ def _sub(key: str, name: str | None, old: str, new: str) -> Any:
         (_sub("spec_09", None, "never an expression", "an expression where needed"), "does not say 'never an expression'"),
         (lambda d: d.update(template=d["template"] + '<input class="govuk-input" name="m_transform" type="text">\n'), "lets m_transform be typed"),
         (lambda d: d.update(template=d["template"] + '<script>bind()</script>\n'), "has a script"),
+        (lambda d: d.update(template=d["template"] + '<button name="action" value="suggestall">Accept all</button>\n'), "accepts every suggestion"),
         (_sub("tests", "govuk/scripts-off/map-step.spec.ts", "javaScriptEnabled: false", "javaScriptEnabled: true"), "never switches scripts off"),
         (lambda d: next(r for r in d["functions"] if r["id"] == ROW).update(route="/studio/pipelines/map"), "has a route or is not planned"),
     ],

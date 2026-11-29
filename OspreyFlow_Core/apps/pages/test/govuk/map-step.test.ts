@@ -23,10 +23,13 @@
  *  - a column's name drawn after a refused read, from the stored template                                              -> MF14
  *  - a refused save said as saved                                                                                      -> MF15
  *  - a failed read drawn as an empty list                                                                              -> MF16
+ *  - the handling preview not asked as the person, or the Conduit's refusal of a looser override swallowed             -> MF8
+ *  - a suggestion bound before it is used, or saved as a binding                                                       -> MF10
+ *  - a control that uses more than one suggestion                                                                      -> MF12
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { COLUMNS, TEMPLATE, mapper, row } from "../support/mapStepFixture.js";
+import { COLUMNS, PROFILE, TEMPLATE, mapper, row } from "../support/mapStepFixture.js";
 import { CASE_ID, PIPELINE_ID, TRANSFORMS, editorCase, editorConduit } from "../support/pipelineEditorConduit.js";
 import { textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
@@ -292,5 +295,66 @@ describe("the Map step's bindings by form (Scenario MF)", () => {
     expect(map).toMatch(/role="alert"[^>]*>The source&#39;s columns could not be read just now/);
     expect(map).not.toContain("<table");
     expect(map).not.toContain("columns not mapped");
+  });
+
+  it("MF8: Preview handling asks the Conduit for this row and shows the marking in words; a looser override is its refusal at the save", async () => {
+    const w = await make(mapper({ recipe: { handling: { classification: "OFFICIAL-SENSITIVE" } } }));
+    const page = (await w.get(MAP_ITEM("delivery"))).text;
+    const previewed = await press(w, page, "maphandling");
+    expect(previewed.status).toBe(200);
+    const asked = w.conduit.calls.filter((c) => c.method === "POST" && c.path === `${RECIPE}/map/handling-preview`);
+    expect(asked).toHaveLength(1);
+    expect(JSON.parse(asked[0]?.body ?? "{}")).toEqual({ row_index: 0, handling_override: null, provenance_override: null });
+    expect(textOf(mapOf(previewed.text))).toContain("For row 1 of the sample, this item is marked OFFICIAL-SENSITIVE, handling code H1, owned by unit-1; its provenance is asserted.");
+    // An override looser than the source's, held in the template, is refused at the save in the Conduit's words.
+    const loose = { ...TEMPLATE, entities: [{ ...TEMPLATE.entities[0], handling: { classification: "OFFICIAL" } }, TEMPLATE.entities[1]] };
+    const v = await make(mapper({ recipe: { handling: { classification: "OFFICIAL-SENSITIVE" } }, template: TEMPLATE }));
+    const fields = await fieldsOf((await v.get(MAP_ITEM("delivery"))).text, "save");
+    const { _csrf: _ignored, ...rest } = fields;
+    const res = await v.post("/studio/pipelines", { ...rest, template: JSON.stringify(loose) });
+    expect(res.status).toBe(422);
+    expect(alertOf(res.text)).toContain("handling override classification 'OFFICIAL' is less restrictive than the source's own 'OFFICIAL-SENSITIVE'");
+    expect((v.me.pipelines ?? [])[0]?.["row_template"]).toEqual(TEMPLATE);
+    // A preview refused is one sentence.
+    const refused = await make(mapper({ fail: { handling: { status: 403, body: { detail: { error: "right_required", right: "edit_pipelines" } } } } }));
+    const no = await press(refused, (await refused.get(MAP_ITEM("delivery"))).text, "maphandling");
+    expect(textOf(mapOf(no.text))).toContain("The handling cannot be shown to you here.");
+  });
+
+  it("MF10: contact_number recognised as msisdn at 98% is suggested for msisdn, and bound only when that one is used; never saved unused", async () => {
+    const w = await make(mapper());
+    const page = (await w.get(MAP_ITEM("delivery"))).text;
+    expect(textOf(mapOf(page))).toContain("Suggested: contact_number (msisdn, 98%)");
+    // Nothing is bound by the suggestion: the field is not bound, the column still not mapped.
+    expect(templateOf(page).entities[0]?.properties["msisdn"]).toBeUndefined();
+    expect(textOf(mapOf(page))).toContain("9 columns not mapped:");
+    // Saved with the suggestion unused, the template holds no binding for it.
+    const unused = await press(w, page, "save");
+    expect(unused.status).toBe(303);
+    expect(JSON.parse(putsOf(w).at(-1)?.body ?? "{\"row_template\":{\"entities\":[{}]}}").row_template?.entities?.[0]?.properties?.["msisdn"]).toBeUndefined();
+    // Used, it is bound as a binding the person chose.
+    const v = await make(mapper());
+    const used = await press(v, (await v.get(MAP_ITEM("delivery"))).text, "bind:msisdn", {});
+    expect(used.status).toBe(200);
+    expect(templateOf(used.text).entities[0]?.properties["msisdn"]).toEqual({ field: "contact_number", transform: "msisdn" });
+    expect(textOf(mapOf(used.text))).not.toContain("Suggested: contact_number");
+    // A column recognised at 59% is no suggestion.
+    const low = { ...PROFILE, columns: PROFILE.columns.map((c) => (c.name === "contact_number" ? { ...c, pattern_matches: [{ adapter: "msisdn", match_rate: 0.59 }] } : c)) };
+    const x = await make(mapper({ profile: low }));
+    expect(textOf(mapOf((await x.get(MAP_ITEM("delivery"))).text))).not.toContain("Suggested: contact_number");
+  });
+
+  it("MF12: no accept all: each suggestion has its own button, and no control uses more than one", async () => {
+    const w = await make(mapper());
+    const map = mapOf((await w.get(MAP_ITEM("delivery"))).text);
+    const suggested = [...map.matchAll(/Suggested: /g)].length;
+    expect(suggested).toBeGreaterThan(1);
+    expect([...map.matchAll(/>Use this suggestion</g)]).toHaveLength(suggested);
+    expect(textOf(map)).not.toMatch(/accept all|use all|all suggestions/i);
+    // Each suggestion's form binds one field.
+    for (const form of map.match(/<form\b[\s\S]*?<\/form>/g) ?? []) {
+      if (!form.includes(">Use this suggestion<")) continue;
+      expect([...form.matchAll(/name="action" value="bind:/g)]).toHaveLength(1);
+    }
   });
 });

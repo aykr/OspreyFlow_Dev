@@ -1131,7 +1131,7 @@ scripts-off case of the GOV.UK tree's folder.
 | PC44 | With scripts off there is no palette and no dot, and the editor's own forms add the item and the link. | `apps/pages/PARITY_EXCEPTIONS.yaml` "scripts-off-drawn-canvas" | `govuk/scripts-off/pipeline-canvas.spec.ts` | GOV.UK |
 
 
-## Scenario MF — The Map step's bindings by form, on the GOV.UK tree (slice IS4m1a; IS4m1b, IS4m2a and IS4m2b add their rows in place)
+## Scenario MF — The Map step's bindings by form, on the GOV.UK tree (slices IS4m1a and IS4m1b; IS4m2a and IS4m2b add their rows in place)
 
 **Status: written first, 29 November 2026** (ADR-152 decision 12; ADR-140 Amendment 23; `09_INGEST_STUDIO.md` §4 and §1.5). In
 the pipeline editor, an item's or a link's drawer opens its **Map step**, which binds the item's fields to the columns of the one
@@ -1140,7 +1140,7 @@ the profile recognised it as and the current sample row's value; the item's iden
 a link's time; the columns nobody mapped, each ignored with a note or bound; and the sample, paged one row at a time. Every change
 goes into the editor's working copy and is saved with *Save the pipeline* (IS4c3's two-part save). The forms are the scripts-off
 twin of IS4m2a and IS4m2b's drawn template. A row's test is `apps/pages/test/govuk/map-step.test.ts`, or the keyboard or
-scripts-off case of the GOV.UK tree's folder. Rows MF8 (handling) and MF10 to MF12 (the suggested mapping) are IS4m1b's.
+scripts-off case of the GOV.UK tree's folder, or `packages/glass-shared/src/ingest/suggestMapping.test.ts` (the suggested mapping's rule). Rows MF8 (handling) and MF10 to MF12 (the suggested mapping) are IS4m1b's.
 
 | Id | Behaviour | Read from | Test | Tree |
 | --- | --- | --- | --- | --- |
@@ -1151,7 +1151,11 @@ scripts-off case of the GOV.UK tree's folder. Rows MF8 (handling) and MF10 to MF
 | MF5 | The columns no binding reads and nobody ignored are counted and named at the top; *Ignore* with a note keeps the column out of that count with its note, and the save sends it in `unmapped_fields` with the note. | `spec/09_INGEST_STUDIO.md` "Unmapped fields are shown, always." | `map-step.test.ts` | GOV.UK |
 | MF6 | ▸ asks for one sample row, row 4, and says "Row 5 of the sample"; the last row has no ▸; the whole sample is never read. | `spec/09_INGEST_STUDIO.md` "page through" | `map-step.test.ts` | GOV.UK |
 | MF7 | A shape-masked row is shown as the Conduit sent it, and said to be masked. | `packages/schemas/ingest.py` "Shape-masked exactly like `ColumnProfile.sample_values`" | `map-step.test.ts` | GOV.UK |
+| MF8 | *Preview handling* asks the Conduit what an item's handling and provenance resolve to for the current sample row (`POST …/map/handling-preview`) and shows them in words; an override looser than the source's marking, held in the template, is the Conduit's refusal at the save, in its words, and nothing is saved. | `services/api/studio_map.py` "an override may tighten a source's marking" | `map-step.test.ts` | GOV.UK |
 | MF9 | Binding `object_ref` on a Document is the Conduit's refusal at the save, in its words, and nothing is saved. | `services/ingest/recipe_rules.py` "whose {name!r} the engine alone sets" | `map-step.test.ts` | GOV.UK |
+| MF10 | The suggested mapping: for a Delivery's `msisdn` field, `contact_number` recognised as msisdn at 98% is drawn "Suggested: contact_number (msisdn, 98%)" with *Use this suggestion*; nothing is bound until that one is used, and a suggestion is never saved as a binding. | `spec/09_INGEST_STUDIO.md` "every proposal is visibly a proposal until confirmed" | `map-step.test.ts` | GOV.UK |
+| MF11 | A column recognised at 59% is not suggested: a suggestion needs the profile's threshold, 60%, or more. | `services/ingest/profiler.py` "PATTERN_MATCH_THRESHOLD = 0.6" | `suggestMapping.test.ts` | GOV.UK |
+| MF12 | No "accept all": each suggestion is used one at a time, by its own button, and the page has no control that uses more than one. | `spec/06_DECISIONS.md` "each confirmed by the person one at a time, never stored, with no" | `map-step.test.ts` | GOV.UK |
 | MF13 | No expression anywhere: a transform is chosen from the Conduit's catalogue alone, no field takes a transform as text, and an adapter forged outside the catalogue is refused in words. | `spec/09_INGEST_STUDIO.md` "Transforms are Knowledge Adapters, not free expressions." | `map-step.test.ts` | GOV.UK |
 | MF14 | Access control, every read (rule 4): the profile, a sample row and the catalogue, each refused (no `edit_pipelines`, another dataset's pipeline, none), is one sentence, with no column's name, value or count, and no binding of the stored template drawn. | `services/api/app.py` "async def get_studio_recipe_profile(" | `map-step.test.ts` | GOV.UK |
 | MF15 | The write (rule 4): a save at viewer level, in a composite case, or forged for another pipeline is refused by the Conduit, and nothing is saved. | `services/api/app.py` "NoLoadingInACompositeCase" | `map-step.test.ts` | GOV.UK |

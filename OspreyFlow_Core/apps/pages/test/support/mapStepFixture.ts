@@ -57,8 +57,11 @@ export const TEMPLATE = {
   edges: [{ type: "SUPPLIED_BY", from: "delivery", to: "org", properties: {} }],
 };
 /** The editor over "Supplier orders" reading `deliveries.csv`, its profile and its six sample rows. */
-export function mapper(over: { template?: unknown; masked?: boolean; fail?: Record<string, { status: number; body: unknown }>; person?: Partial<Person> } = {}): Person {
-  const me = editor({ pipelines: [supplierOrders({ pipeline: DELIVERIES_GRAPH, row_template: over.template ?? TEMPLATE, source_location: "deliveries.csv" })], ...over.person });
-  return seedPreview(me, { rows: [0, 1, 2, 3, 4, 5].map(row), profile: { ...PROFILE, values_masked: over.masked === true }, masked: over.masked === true, ...(over.fail ? { fail: over.fail } : {}) });
+export function mapper(
+  over: { template?: unknown; masked?: boolean; fail?: Record<string, { status: number; body: unknown }>; person?: Partial<Person>; recipe?: Record<string, unknown>; profile?: unknown } = {},
+): Person {
+  const me = editor({ pipelines: [supplierOrders({ pipeline: DELIVERIES_GRAPH, row_template: over.template ?? TEMPLATE, source_location: "deliveries.csv", ...over.recipe })], ...over.person });
+  const profile = (over.profile ?? PROFILE) as typeof PROFILE;
+  return seedPreview(me, { rows: [0, 1, 2, 3, 4, 5].map(row), profile: { ...profile, values_masked: over.masked === true }, masked: over.masked === true, ...(over.fail ? { fail: over.fail } : {}) });
 }
 
