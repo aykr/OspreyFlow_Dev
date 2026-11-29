@@ -18,6 +18,7 @@
  */
 import type { Request, Response } from "express";
 
+import { ConduitUnreachable, v1 } from "./conduit.js";
 import type { PageModule } from "./pages.js";
 import { context, loadFrame, one } from "./studio.js";
 import type { Frame } from "./studio.js";
@@ -51,6 +52,8 @@ interface RunsView {
   links: { text: string; href: string }[];
   /** The analyst promotions into the dataset (slice IS5d3a), a page of its own under Runs; null with no dataset. */
   promotions: string | null;
+  /** Merge this drawing into a dataset (slice IS5d4): for a drawn dataset the reader may merge, as the route says; null otherwise. */
+  drawnMerge: string | null;
   chosen: { heading: string; lines: { text: string; command: string | null }[]; empty: string | null; revert: { sentence: string | null; why: string | null } } | null;
   readAgain: string;
 }
@@ -67,6 +70,7 @@ function bare(frame: Frame, kind: RunsView["kind"], problem: string | null = nul
     rows: [],
     links: [],
     promotions: frame.caseId !== null && frame.datasetId !== null ? `/studio/runs/promotions?${new URLSearchParams({ case: frame.caseId }).toString()}` : null,
+    drawnMerge: null,
     chosen: null,
     readAgain: pageHref(frame.caseId ?? ""),
   };
@@ -74,6 +78,23 @@ function bare(frame: Frame, kind: RunsView["kind"], problem: string | null = nul
 
 function render(req: Request, res: Response, frame: Frame, view: RunsView, status = 200): void {
   res.status(status).render("studio/runs", context(req, frame, { title: RUNS_WORDS.title, rv: view, rw: RUNS_WORDS }));
+}
+
+/**
+ * The link to merge a drawn dataset (slice IS5d4), as React's Runs tab draws its panel: only when the route answers this reader's
+ * targets, which it does only for a drawn dataset and a holder of the right to merge datasets. Asked only of a reader whose rights may
+ * hold it; a refusal or a failure draws no link and changes nothing else.
+ */
+async function drawnMergeLink(frame: Frame): Promise<string | null> {
+  if (frame.caseId === null || frame.datasetId === null || frame.conduit === undefined) return null;
+  if (frame.rights !== null && !frame.rights.has("merge_datasets")) return null;
+  try {
+    const reply = await frame.conduit({ path: v1("datasets", frame.datasetId, "merge-targets") });
+    return reply.status === 200 ? `/studio/runs/drawn-merge?${new URLSearchParams({ case: frame.caseId }).toString()}` : null;
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return null;
+    throw error;
+  }
 }
 
 const isScheduled = (p: Pipeline): boolean => {
@@ -113,7 +134,7 @@ async function runsGet(req: Request, res: Response): Promise<void> {
   const byId = new Map(registry.list.filter(isDeployed).map((p) => [String(p.recipe_id ?? ""), p]));
   const deployed = mapRows(registry.list, frame.datasetId).filter((row) => row.deployed && byId.has(row.id));
   if (deployed.length === 0) {
-    render(req, res, frame, bare(frame, "none", RUNS_WORDS.noneDeployed));
+    render(req, res, frame, { ...bare(frame, "none", RUNS_WORDS.noneDeployed), drawnMerge: await drawnMergeLink(frame) });
     return;
   }
   const read = frame.runsByPipeline ?? {};
@@ -171,6 +192,7 @@ async function runsGet(req: Request, res: Response): Promise<void> {
   const valid = picked.chosen !== null && askedPipeline !== undefined && askedDay !== undefined && DAY.test(askedDay);
   render(req, res, frame, {
     ...bare(frame, "runs"),
+    drawnMerge: await drawnMergeLink(frame),
     days: days.map(dayInWords),
     rows,
     links: deployed.map((row) => ({ text: RUNS_WORDS.runOrScheduleOne(row.name, row.version), href: `/studio/publish?${new URLSearchParams({ case: caseId, pipeline: row.id }).toString()}` })),

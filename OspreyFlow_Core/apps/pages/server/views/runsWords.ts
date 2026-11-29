@@ -225,6 +225,7 @@ export const RUNS_WORDS = {
   runOrScheduleOne: (label: string, version: string) => `Run now or schedule ${label} (${version})`,
   readAgain: "Read the runs again",
   promotions: "Analyst promotions",
+  drawnMerge: "Merge this drawing into a dataset",
   scheduledToday: "Scheduled, not yet run today.",
   noRunThatDay: "No run that day.",
   dayHeading: (label: string, day: string) => `${label} · ${day}`,

@@ -6,6 +6,7 @@
 {% block place %}
 {% if rv.kind == "none" %}{% if rv.problem %}<p class="govuk-body">{{ rv.problem }}</p>{% endif %}
 {% if rv.promotions %}<p class="govuk-body"><a class="govuk-link" href="{{ rv.promotions }}">{{ rw.promotions }}</a></p>{% endif %}
+{% if rv.drawnMerge %}<p class="govuk-body"><a class="govuk-link" href="{{ rv.drawnMerge }}">{{ rw.drawnMerge }}</a></p>{% endif %}
 {% elif rv.kind == "refused" %}
 <p class="govuk-body" role="note">{{ rv.problem }}</p>
 {% elif rv.kind == "unreadable" %}
@@ -34,5 +35,6 @@
 <ul class="govuk-list">{% for l in rv.links %}<li><a class="govuk-link" href="{{ l.href }}">{{ l.text }}</a></li>{% endfor %}</ul>
 <p class="govuk-body"><a class="govuk-link" href="{{ rv.readAgain }}">{{ rw.readAgain }}</a></p>
 {% if rv.promotions %}<p class="govuk-body"><a class="govuk-link" href="{{ rv.promotions }}">{{ rw.promotions }}</a></p>{% endif %}
+{% if rv.drawnMerge %}<p class="govuk-body"><a class="govuk-link" href="{{ rv.drawnMerge }}">{{ rw.drawnMerge }}</a></p>{% endif %}
 {% endif %}
 {% endblock %}

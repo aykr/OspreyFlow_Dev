@@ -135,7 +135,9 @@ describe("Merge a drawn dataset on the GOV.UK tree (Scenario DW)", () => {
     expect(calls(w, "merge-sheet").map((c) => [c.query.get("target"), c.query.get("mapping")])).toEqual([["harbour-main", null]]);
     // Vehicle mapped onto Asset: read again with the mapping, and each drawn property's place offered.
     const remapped = await step(w, "map", choices({ "type:node:Vehicle": "Asset" }));
-    expect(JSON.parse(calls(w, "merge-sheet")[1]?.query.get("mapping") ?? "null")).toEqual([
+    // Each later step reads the sheet as it stands, then again under the mapping posted (the read the matches come from).
+    expect(calls(w, "merge-sheet").map((c) => c.query.get("mapping") === null)).toEqual([true, true, false]);
+    expect(JSON.parse(calls(w, "merge-sheet")[2]?.query.get("mapping") ?? "null")).toEqual([
       { kind: "node", drawn_type: "Vehicle", target_type: "Asset", properties: [{ drawn_property: "colour", target_property: null }, { drawn_property: "plate", target_property: "plate" }] },
       { kind: "node", drawn_type: "Note", target_type: null, properties: [] },
     ]);
@@ -165,8 +167,8 @@ describe("Merge a drawn dataset on the GOV.UK tree (Scenario DW)", () => {
     const w = await make();
     const p = placeOf((await step(w, "open", { target: "harbour-main" })).text);
     expect(p).toMatch(/<input class="govuk-checkboxes__input" id="drawn-merge-item-i2" name="item" type="checkbox" value="i2" disabled aria-describedby="drawn-merge-item-i2-why">/);
-    expect(p).toContain(
-      '<div id="drawn-merge-item-i2-why" class="govuk-hint govuk-checkboxes__hint">Cannot go: It is marked SECRET, above Harbour main\'s highest allowed marking, OFFICIAL-SENSITIVE. Its source is not one this dataset may hold.</div>',
+    expect(textOf(/<div id="drawn-merge-item-i2-why" class="govuk-hint govuk-checkboxes__hint">([\s\S]*?)<\/div>/.exec(p)?.[1] ?? "")).toBe(
+      "Cannot go: It is marked SECRET, above Harbour main's highest allowed marking, OFFICIAL-SENSITIVE. Its source is not one this dataset may hold.",
     );
     // Ticked as the sheet opens: every item that may go.
     expect(p).toMatch(/value="i1" checked>/);
@@ -271,7 +273,9 @@ describe("Merge a drawn dataset on the GOV.UK tree (Scenario DW)", () => {
     failing.conduit.failing.add("/merges");
     const failed = await step(failing, "merge", choices());
     expect(failed.status).toBe(502);
-    expect(textOf(failed.text)).toContain("Merging could not be carried out just now. Nothing was changed. Try again in a few minutes.");
+    // A merge the Conduit did not answer may have been written: never said to have changed nothing.
+    expect(summaryOf(failed.text)).toBe("The merge could not be confirmed: it may have been sent. Analyst promotions show whether it was; do not merge again until they do.");
+    expect(textOf(failed.text)).not.toContain("Nothing was changed");
   });
 
   it("DW10: a choice changed between the dry run and the merge: Run the dry run again, and nothing is sent", async () => {
