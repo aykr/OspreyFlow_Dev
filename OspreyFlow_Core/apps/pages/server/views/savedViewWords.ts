@@ -60,7 +60,6 @@ export const SAVED_VIEW_WORDS = {
     filter: "Narrow what is shown: some types of item, or a window of dates.",
     promote_to_batch: "Run it on the server as a batch job: its result opens as a saved view when it finishes.",
   },
-  noPageYet: "None of these has a page in this service yet.",
   unreadable: "This view could not be read just now. Nothing is shown. Try again in a few minutes.",
   unnamed: (type: string): string => `${/^[AEIOU]/i.test(type) ? "An" : "A"} ${type} with no name`,
   toCase: "Back to this case",

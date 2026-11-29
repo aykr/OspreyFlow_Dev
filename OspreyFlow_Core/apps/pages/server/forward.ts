@@ -49,7 +49,8 @@
  * form's fields come first and become the route's query fields, the file part's name becomes `?name=`, and the file's
  * bytes are sent raw. The Conduit is unchanged. A multipart post to any other route is 415; that includes the
  * Conduit's one multipart route, `/v1/investigations/{id}/sites` (not carried: the owner's ruling is needed), and
- * `/rules/import` (it takes JSON). The route table below is the allow-list for this translation only.
+ * `/rules/import` (it takes JSON). The reader, the translation and the route table (the allow-list) are `formUpload.ts`'s, one
+ * function this module and the document page's server half both call (slice GG3e; the owner's answer to its question 3).
  *
  * Nothing secret is written down: a log line is a fixed phrase and a status, and no error's own message is passed on.
  */
@@ -64,8 +65,7 @@ import { SessionEnded, accessTokenFor } from "./accessToken.js";
 import { BodyStalled, DEFAULT_BODY_STALL_MS, untilStalled } from "./bodyStall.js";
 import type { ForwardSettings } from "./config.js";
 import { CSRF_REFUSED, csrfDeferred, formKind, tokensMatch } from "./csrf.js";
-import { MultipartRefusal, boundaryOf, readMultipart } from "./multipart.js";
-import type { FileSink } from "./multipart.js";
+import { FORM_UPLOAD_WORDS, drained, translateFormUpload, uploadRouteFor } from "./formUpload.js";
 import { SIGNED_OUT_WORDS, isV1Path, rawPathOf, refuseJson } from "./v1.js";
 
 const SAFE_WORDS = {
@@ -74,8 +74,7 @@ const SAFE_WORDS = {
   signedOut: SIGNED_OUT_WORDS,
   fileTooLarge: "That file is larger than the upload limit.",
   bodyTooLarge: "That request is larger than the limit.",
-  notAFileRoute:
-    "That address does not take a file sent as a form. Choose the file from the page that offers it, or send it without a form.",
+  notAFileRoute: FORM_UPLOAD_WORDS.notAFileRoute,
   unreachable: "The service could not be reached just now. Nothing was changed. Try again in a few minutes.",
   timedOut: "The service took too long to answer. It may still be working. Try again in a few minutes.",
   access: "Your access could not be prepared just now. Try again in a few minutes.",
@@ -100,19 +99,9 @@ const DENIED = [
   /^\/v1\/session-events\/?$/i,
 ];
 
-/**
- * The raw-body upload routes of the Conduit (`services/api/app.py`): the body is the file's bytes and its name is in
- * the query. This table is the allow-list for the form translation, and for the streamed (never held) body.
- */
-const UPLOAD_ROUTES: ReadonlyArray<{ method: "POST" | "PUT"; path: RegExp }> = [
-  { method: "POST", path: /^\/v1\/investigations\/[^/]+\/ingest\/source-files$/ },
-  { method: "PUT", path: /^\/v1\/investigations\/[^/]+\/boards\/[^/]+\/nodes\/[^/]+\/picture$/ },
-  { method: "PUT", path: /^\/v1\/investigations\/[^/]+\/nodes\/[^/]+\/picture$/ },
-  { method: "POST", path: /^\/v1\/investigations\/[^/]+\/documents$/ },
-];
+// The raw-body upload routes of the Conduit, the allow-list for the form translation and for the streamed (never held) body, are
+// `formUpload.ts`'s `UPLOAD_ROUTES` (`uploadRouteFor`), with the form's envelope allowance.
 
-/** What a form's boundaries and headers add to a file's bytes. */
-const FORM_ENVELOPE_ALLOWANCE = 1024 * 1024;
 /** What is read and thrown away after a refusal, so that the browser can be answered, and no more. */
 const DRAIN_MAX_BYTES = 1024 * 1024;
 const DRAIN_MAX_MS = 5000;
@@ -228,25 +217,6 @@ function withoutCsrf(body: Buffer): { body: Buffer; token: string | undefined } 
     kept.push(pair);
   }
   return { body: Buffer.from(kept.join("&"), "latin1"), token };
-}
-
-function uploadRouteFor(path: string) {
-  return UPLOAD_ROUTES.find((route) => route.path.test(path));
-}
-
-/** Waits until a stream can take more, or can take no more. */
-function drained(target: ClientRequest): Promise<void> {
-  return new Promise((resolve) => {
-    const done = (): void => {
-      target.off("drain", done);
-      target.off("close", done);
-      target.off("error", done);
-      resolve();
-    };
-    target.once("drain", done);
-    target.once("close", done);
-    target.once("error", done);
-  });
 }
 
 /** After a refusal: take what the browser is still sending, up to a limit and a time, so that it can read the answer. */
@@ -430,83 +400,36 @@ export function forwarder(deps: ForwarderDeps): RequestHandler {
     };
 
     // ---- a browser's form upload to a raw route: the file's bytes, raw, with the fields in the query ----
+    // The reader, the translation and the allow-list are `formUpload.ts`'s (one function, which the document page also calls).
     if (isForm) {
-      if (route === undefined || (method !== "POST" && method !== route.method)) {
-        // Anti-forgery before anything else is said about the request.
-        if (pending) refuse(403, CSRF_REFUSED);
-        else refuse(415, SAFE_WORDS.notAFileRoute);
+      const outcome = await translateFormUpload({
+        path,
+        method,
+        contentType,
+        declared,
+        pending,
+        csrfToken: auth.csrfToken,
+        maxBytes: settings.uploadMaxBytes,
+        tooLarge: SAFE_WORDS.fileTooLarge,
+        body: stream,
+        open: (_method, fields) => open(upstreamTarget(fields), headersFor({ "Content-Type": "application/octet-stream" })),
+        settled: () => settled,
+      });
+      if (outcome.kind === "refused") {
+        refuse(outcome.status, outcome.detail);
         return;
       }
-      const boundary = boundaryOf(contentType);
-      if (boundary === undefined) {
-        refuse(422, "The form could not be read. Go back and send it again.");
+      if (outcome.kind === "stalled") {
+        stalled();
         return;
       }
-      if (declared !== undefined && declared > settings.uploadMaxBytes + FORM_ENVELOPE_ALLOWANCE) {
-        refuse(413, SAFE_WORDS.fileTooLarge);
-        return;
-      }
-      const fields = new URLSearchParams();
-      let fileSeen = false;
-      let size = 0;
-      let parts = 0;
-      let verified = !pending;
-      try {
-        await readMultipart(stream(), boundary, {
-          field(name, value) {
-            const first = parts === 0;
-            parts += 1;
-            if (name === "_csrf") {
-              // Never copied into the query or the body. Where the token is the form's only proof, it must be the first part and right.
-              if (!verified) {
-                if (!first || !tokensMatch(value, auth.csrfToken)) throw new MultipartRefusal(403, CSRF_REFUSED);
-                verified = true;
-              }
-              return;
-            }
-            if (!verified) throw new MultipartRefusal(403, CSRF_REFUSED);
-            // The query goes before the bytes, so every field must come before the file.
-            if (fileSeen) throw new MultipartRefusal(422, "The form's fields must come before its file. Go back and send it again.");
-            fields.append(name, value);
-          },
-          file(_name, filename): FileSink {
-            // Before a byte of the file is read: no proof, no upload.
-            if (!verified) throw new MultipartRefusal(403, CSRF_REFUSED);
-            if (fileSeen) throw new MultipartRefusal(422, "Send one file at a time.");
-            if (filename === "") throw new MultipartRefusal(422, "No file was chosen. Go back and choose one.");
-            fileSeen = true;
-            fields.set("name", filename);
-            const up = open(upstreamTarget(fields.toString()), headersFor({ "Content-Type": "application/octet-stream" }));
-            return {
-              async write(chunk) {
-                size += chunk.length;
-                if (size > settings.uploadMaxBytes) throw new MultipartRefusal(413, SAFE_WORDS.fileTooLarge);
-                if (settled || up.destroyed) return;
-                if (!up.write(chunk)) await drained(up);
-              },
-            };
-          },
-          fileEnd() {
-            // Not ended here: a field after the file is still to be refused, and a call the Conduit has not been told
-            // is finished is one it does not act on. It ends when the whole form has been read.
-          },
-        });
-      } catch (error) {
-        if (error instanceof MultipartRefusal) {
-          refuse(error.status, error.detail);
-          return;
-        }
-        if (error instanceof BodyStalled) {
-          stalled();
-          return;
-        }
+      if (outcome.kind === "gone") {
         // The browser went away mid-form: what the Conduit has is not a whole upload, so it is abandoned, not ended.
         settled = true;
         upstream?.destroy();
         return;
       }
-      if (!fileSeen) refuse(422, "No file was sent. Go back and choose one.");
-      else if (!settled) upstream?.end();
+      if (!settled) upstream?.end();
       return;
     }
 

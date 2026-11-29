@@ -25,6 +25,38 @@
 {% endif %}{% else %}<p>{{ empty }}</p>
 {% endif %}
 {% endmacro %}
+{#- *Save a smaller view* and *Try again* (slice GG2f3): a plain form posted to this page's own path, the ontology's types as checkboxes,
+    a window as two GOV.UK date inputs and a name. On a refusal it comes again with the error summary, which takes the focus. -#}
+{% macro smallerViewForm(form, w, csrf) %}
+{% if form.error %}<div class="govuk-error-summary" role="alert" tabindex="-1" id="smaller-error" autofocus><h2 class="govuk-error-summary__title">{{ w.errorTitle }}</h2><p>{{ form.error }}</p></div>{% endif %}
+<h2 id="smaller-heading">{{ w.formTitle }}</h2>
+<p>{{ w.formLede }}</p>
+<form method="post" action="/cases/views" class="smaller-view" aria-labelledby="smaller-heading">
+<input type="hidden" name="_csrf" value="{{ csrf }}">
+<input type="hidden" name="case" value="{{ form.caseId }}">
+<input type="hidden" name="kind" value="{{ form.kind }}">
+<input type="hidden" name="back" value="{{ form.back }}">
+<div class="govuk-form-group"><label class="govuk-label" for="smaller-name">{{ w.name }}</label>
+<input class="govuk-input" id="smaller-name" name="name" type="text" maxlength="200" value="{{ form.name }}"></div>
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ w.types }}</legend>
+{% if form.types %}<div class="govuk-checkboxes">
+{% for t in form.types %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="{{ t.id }}" name="type" type="checkbox" value="{{ t.name }}"{% if t.checked %} checked{% endif %}><label class="govuk-label govuk-checkboxes__label" for="{{ t.id }}">{{ t.name }}</label></div>
+{% endfor %}</div>{% else %}<p>{{ w.noTypes }}</p>{% endif %}
+</fieldset>
+{% for which, label, kept in [["from", w.from, form.from], ["to", w.to, form.to]] %}
+<fieldset class="govuk-fieldset" role="group" aria-describedby="smaller-window-hint"><legend class="govuk-fieldset__legend">{{ label }}</legend>
+<div class="govuk-date-input">
+<div class="govuk-date-input__item"><label class="govuk-label" for="smaller-{{ which }}-day">{{ w.day }}</label><input class="govuk-input govuk-date-input__input" id="smaller-{{ which }}-day" name="{{ which }}-day" type="text" inputmode="numeric" value="{{ kept[0] }}"></div>
+<div class="govuk-date-input__item"><label class="govuk-label" for="smaller-{{ which }}-month">{{ w.month }}</label><input class="govuk-input govuk-date-input__input" id="smaller-{{ which }}-month" name="{{ which }}-month" type="text" inputmode="numeric" value="{{ kept[1] }}"></div>
+<div class="govuk-date-input__item"><label class="govuk-label" for="smaller-{{ which }}-year">{{ w.year }}</label><input class="govuk-input govuk-date-input__input" id="smaller-{{ which }}-year" name="{{ which }}-year" type="text" inputmode="numeric" value="{{ kept[2] }}"></div>
+</div></fieldset>
+{% endfor %}
+<p id="smaller-window-hint" class="govuk-hint">{{ w.windowHint }}</p>
+<button type="submit" class="govuk-button">{{ w.save }}</button>
+</form>
+<p><a href="{{ form.tryAgain }}">{{ w.tryAgain }}</a> <span class="govuk-hint">{{ w.tryAgainHint }}</span></p>
+<p>{{ w.batch }}</p>
+{% endmacro %}
 {% block content %}
 {% if view.kind == "view" %}
 <h1>{{ view.name }}</h1>
@@ -56,6 +88,17 @@
 {{ matrixTable(view.matrix.entities, "entities", matrixWords.noEntities, words) }}
 {{ matrixTable(view.matrix.links, "links", matrixWords.noLinks, words) }}
 </section>
+{% if view.firstSeen %}<section aria-labelledby="first-seen-heading">
+<h2 id="first-seen-heading">{{ firstSeenWords.heading }}</h2>
+{% if view.firstSeen.rows %}<p>{{ firstSeenWords.lede }}</p>
+<table class="table govuk-table" id="first-seen">
+<caption class="caption">{{ firstSeenWords.caption }}</caption>
+<thead><tr>{% for column in firstSeenWords.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in view.firstSeen.rows %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.type }}</td><td>{{ row.when }}</td></tr>
+{% endfor %}</tbody>
+</table>{% else %}<p>{{ view.firstSeen.said }}</p>{% endif %}
+</section>{% endif %}
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "too-large" %}
@@ -65,9 +108,14 @@
 <ul>
 {% for option in view.options %}<li>{{ option }}</li>
 {% endfor %}</ul>
-<p>{{ words.noPageYet }}</p>
+{{ smallerViewForm(view.form, overCap, csrfToken) }}
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "smaller" %}
+<h1>{{ overCap.formTitle }}</h1>
+{{ smallerViewForm(view.form, overCap, csrfToken) }}
+<p><a href="{{ view.form.backHref }}">{{ view.form.backWords }}</a></p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 {% elif view.kind == "ended" %}
 <h1>{{ words.unreadable }}</h1>
 <div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>

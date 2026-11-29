@@ -5,7 +5,8 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { CASE_ID, DOCUMENT_TAB_ORDER, FILM_TAB_ORDER, KEPT_TAB_ORDER, openDocument, tabOrderPastControls, withDocuments } from "../documentServer.js";
+import { PNG } from "../documentConduit.js";
+import { ADD_TAB_ORDER, CASE_ID, DOCUMENT_TAB_ORDER, FILM_TAB_ORDER, KEPT_TAB_ORDER, namedTabOrder, openDocument, tabOrderPastControls, withDocuments } from "../documentServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -53,6 +54,31 @@ test.describe("the reader page with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/v1/investigations/${CASE_ID}/documents/k-kept/file$`));
       await expect(page.locator("body")).toHaveText("A kept note, from the file.");
+    });
+  });
+
+  test("DO4: the case page's Add a file opens the form; its stops come in order; a marking, a legal basis and a file by keyboard, and Enter adds it", async ({ page }) => {
+    await withDocuments(assets, async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/cases?case=${CASE_ID}`);
+      await page.getByRole("link", { name: "Add a file" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/document\\?case=${CASE_ID}&add=1$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add a file to the case");
+      expect(await namedTabOrder(page)).toEqual(ADD_TAB_ORDER);
+      // The marking by Space, the legal basis by typing, the file chosen (a browser's own chooser, given its file), then Enter on Add the file.
+      await page.locator("#marking-1").focus();
+      await page.keyboard.press("Space");
+      await expect(page.locator("#marking-1")).toBeChecked();
+      await page.locator("#legal-basis").focus();
+      await page.keyboard.type("Synthetic: a made-up power, for this test alone");
+      await page.locator("#file-to-add").setInputFiles({ name: "gate-photo.png", mimeType: "image/png", buffer: PNG });
+      await page.getByRole("button", { name: "Add the file" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/document\\?case=${CASE_ID}&document=content`));
+      await expect(page.getByRole("status")).toHaveText("The file was added to the case.");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("gate-photo.png");
+      await expect.poll(() => page.getByRole("img", { name: "A picture from the document" }).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
     });
   });
 });
