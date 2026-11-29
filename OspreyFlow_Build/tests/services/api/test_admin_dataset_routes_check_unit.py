@@ -2,13 +2,14 @@
 28 November 2026; rules 3, 4, 12 and 15). The real app, `require_right` and the routes run; the
 stores are stand-ins that hold what the real ones hold.
 
-Four routes checked only `administer_system`, so an administrator of one unit could change, or read
-the cases of, another unit's dataset. Their neighbours, the dry run and Admin's Delete, answered
+Four routes (and, from round 2, a fifth: `/authors`, the owner's send-back of 29 November)
+checked only `administer_system`, so an administrator of one unit could change, or read the cases
+or the Authors of, another unit's dataset. Their neighbours, the dry run and Admin's Delete, answered
 another unit's administrator as for a dataset that does not exist (ADR-143 Amendment 5).
 
 What a mistake would do, and the case that catches it:
 
-- one of the four changing, or reading, another unit's dataset: `test_another_units_dataset_is_
+- one of the five changing, or reading, another unit's dataset: `test_another_units_dataset_is_
   untouched_and_unread`, for each route, on the real call site;
 - the refusal telling a dataset of another unit from a missing one, by status, body, or by the
   order of the checks (a composite's 409, or a not-yet-live dataset's 409, before the unit is
@@ -50,14 +51,23 @@ T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
 #: Unit A's administrators (and one of unit B's, and one with no unit), as the resolver finds them.
 PEOPLE = {
-    "admin_a": Principal(id="adm-a", clearance="SECRET", org_unit="unit-a", roles=["osprey-admin"]),
-    "admin_b": Principal(id="adm-b", clearance="SECRET", org_unit="unit-b", roles=["osprey-admin"]),
-    "admin_none": Principal(id="adm-n", clearance="SECRET", org_unit="", roles=["osprey-admin"]),
+    "admin_a": Principal(
+        id="adm-a", clearance="SECRET", org_unit="unit-a", roles=["osprey-admin"]
+    ),
+    "admin_b": Principal(
+        id="adm-b", clearance="SECRET", org_unit="unit-b", roles=["osprey-admin"]
+    ),
+    "admin_none": Principal(
+        id="adm-n", clearance="SECRET", org_unit="", roles=["osprey-admin"]
+    ),
 }
 PERSONS = {"adm-a", "adm-b", "adm-n", "per-2"}
 
 #: A name and a case that only unit B's dataset holds: nothing of them may reach unit A's answer.
-SECRET_NAMES = ("Custody suites of unit B", "Op Heron of unit B", "case-b-open", "case-b-home")
+SECRET_NAMES = (
+    "Custody suites of unit B", "Op Heron of unit B", "case-b-open", "case-b-home",
+    "Name of adm-b", "adm-b",
+)  # fmt: skip
 
 
 class _Resolver:
@@ -76,7 +86,8 @@ class _Names:
 class _Directory:
     async def list_people(self) -> list[PersonAccount]:
         return [
-            PersonAccount(id=i, username=i, name=i, enabled=True, roles=[]) for i in sorted(PERSONS)
+            PersonAccount(id=i, username=i, name=i, enabled=True, roles=[])
+            for i in sorted(PERSONS)
         ]
 
 
@@ -88,7 +99,9 @@ class _Cases:
         self.grants: dict[str, dict[str, AccessLevel]] = {}
         self.asked: list[str] = []
 
-    def seed(self, case_id: str, name: str, unit: str, grants: dict[str, AccessLevel]) -> None:
+    def seed(
+        self, case_id: str, name: str, unit: str, grants: dict[str, AccessLevel]
+    ) -> None:
         self.made[case_id] = Investigation(
             id=case_id, name=name, created_at=T0, created_by="seed", owning_unit=unit
         )
@@ -105,7 +118,9 @@ class _Cases:
     async def replace_authors(
         self, case_id: str, owners: Sequence[str], *, by: Any, audit: Any
     ) -> list[str]:
-        before = sorted(a for a, lvl in self.grants[case_id].items() if lvl == AccessLevel.AUTHOR)
+        before = sorted(
+            a for a, lvl in self.grants[case_id].items() if lvl == AccessLevel.AUTHOR
+        )
         self.grants[case_id] = {o: AccessLevel.AUTHOR for o in owners}
         await audit("the-transaction", before)
         return before
@@ -143,16 +158,22 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
         ("ds-b-new", "Not live yet of unit B", "unit-b"),
     ):
         datasets.add(
-            Dataset(id=ds_id, name=name, owning_unit=unit, created_at=T0, created_by="seed")
+            Dataset(
+                id=ds_id, name=name, owning_unit=unit, created_at=T0, created_by="seed"
+            )
         )
     datasets.add(
         Dataset(id="cmp-b", name="Both of unit B", owning_unit="unit-b", created_at=T0,
                 created_by="seed", kind="composite", members=["ds-b"])
     )  # fmt: skip
     cases, graph, audit = _Cases(), _Graph(), _Audit()
-    cases.seed("case-a-home", "Prison records home", "unit-a", {"adm-a": AccessLevel.AUTHOR})
+    cases.seed(
+        "case-a-home", "Prison records home", "unit-a", {"adm-a": AccessLevel.AUTHOR}
+    )
     cases.seed("case-b-home", "Custody home", "unit-b", {"adm-b": AccessLevel.AUTHOR})
-    cases.seed("case-b-open", "Op Heron of unit B", "unit-b", {"adm-b": AccessLevel.AUTHOR})
+    cases.seed(
+        "case-b-open", "Op Heron of unit B", "unit-b", {"adm-b": AccessLevel.AUTHOR}
+    )
     datasets.cases["case-a-home"] = ["ds-a"]
     datasets.cases["case-b-home"] = ["ds-b"]
     datasets.cases["case-b-open"] = ["ds-b"]
@@ -180,6 +201,7 @@ class Route:
     method: str
     suffix: str
     body: dict[str, Any] | None
+    audited: bool = True
 
 
 #: The four routes this slice is about, each with a body the route would accept.
@@ -190,12 +212,19 @@ FOUR = [
     Route("owners", "PUT", "owners", {"people": ["per-2"]}),
     Route("cases", "GET", "cases", None),
 ]  # fmt: skip
-ALL = pytest.mark.parametrize("route", FOUR, ids=[r.name for r in FOUR])
+#: Round 2: the owner folded `/authors` in (RULINGS.md, 29 November 2026): the same fault, an
+#: administrator of another unit was told the dataset's Authors, by account and name. It writes
+#: nothing, so it audits nothing (`audited=False`).
+AUTHORS = Route("authors", "GET", "authors", None, audited=False)
+ROUTES = [*FOUR, AUTHORS]
+ALL = pytest.mark.parametrize("route", ROUTES, ids=[r.name for r in ROUTES])
 
 
 def _call(world: SimpleNamespace, person: str, route: Route, dataset: str) -> Any:
     return world.client.request(
-        route.method, f"/v1/admin/datasets/{dataset}/{route.suffix}", json=route.body,
+        route.method,
+        f"/v1/admin/datasets/{dataset}/{route.suffix}",
+        json=route.body,
         headers={"Authorization": f"Bearer {person}"},
     )
 
@@ -211,7 +240,9 @@ def _state(world: SimpleNamespace) -> str:
     )  # fmt: skip
 
 
-def _leaks(world: SimpleNamespace, person: str, route: Route, dataset: str) -> list[str]:
+def _leaks(
+    world: SimpleNamespace, person: str, route: Route, dataset: str
+) -> list[str]:
     """What an administrator of another unit managed against `dataset`: the reasons the answer is
     not 'no such dataset', the dataset changed, anything read, or anything audited. Empty is right."""
     before, asked_before = _state(world), len(world.cases.asked)
@@ -250,9 +281,14 @@ def test_the_refusal_is_the_one_a_missing_dataset_gets(
     other = _call(world, "admin_a", route, "ds-b")
     missing = _call(world, "admin_a", route, "no-such-dataset")
     assert other.status_code == missing.status_code == 404, other.text
-    assert other.json() == missing.json() == {
-        "error": "dataset_not_found", "detail": "There is no such dataset.",
-    }
+    assert (
+        other.json()
+        == missing.json()
+        == {
+            "error": "dataset_not_found",
+            "detail": "There is no such dataset.",
+        }
+    )
     assert other.text == missing.text
 
 
@@ -282,7 +318,12 @@ def test_an_administrator_of_the_datasets_own_unit_is_still_answered(
     answer = _call(world, "admin_a", route, "ds-a")
     assert answer.status_code == 200, answer.text
     assert answer.json().get("dataset_id", answer.json().get("id")) == "ds-a"
-    assert [e["action"] for e in world.audit.entries]
+    if route.audited:
+        assert [e["action"] for e in world.audit.entries]
+    if (
+        route is AUTHORS
+    ):  # the own unit's administrator is still told the Authors, by name
+        assert [p["id"] for p in answer.json()["people"]] == ["adm-a"]
 
 
 def test_the_own_units_changes_are_made(world: SimpleNamespace) -> None:
@@ -337,9 +378,6 @@ def test_the_neighbours_use_the_same_helper(
 OTHER_ROUTES = {
     # (method, path template): (where, asks the dataset's unit?)
     ("GET", "/v1/admin/datasets"): ("services/api/app.py admin_datasets_route", False),
-    ("GET", "/v1/admin/datasets/{dataset_id}/authors"): (
-        "services/api/app.py admin_dataset_authors_route", False,
-    ),
     ("POST", "/v1/admin/datasets/{dataset_id}/cases/{investigation_id}/{action}/dry-run"): (
         "services/api/app.py layer_action_dry_run_route", True,
     ),
@@ -359,5 +397,7 @@ def test_the_other_dataset_routes_are_the_ones_listed() -> None:
         for m in getattr(r, "methods", ())
         if m != "HEAD"
     }
-    four = {(r.method, f"/v1/admin/datasets/{{dataset_id}}/{r.suffix}") for r in FOUR}
-    assert found == four | set(OTHER_ROUTES)
+    checked = {
+        (r.method, f"/v1/admin/datasets/{{dataset_id}}/{r.suffix}") for r in ROUTES
+    }
+    assert found == checked | set(OTHER_ROUTES)
