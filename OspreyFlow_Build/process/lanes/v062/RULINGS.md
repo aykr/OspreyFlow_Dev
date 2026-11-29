@@ -3,6 +3,77 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 10:50 UTC: the stream units' owner items (the owner, in chat)
+
+1. **REP1, GR5a2's trends: (a).** A trend carries a marking set when it is saved, the case's highest by default, and the adapter filters on it (rule 3), with an access test (rule 4). The decision record comes to the owner as a diff, checked by the adviser. This is done in REP1's round, and the Conduit change covers the existing route, not only the page.
+2. **CAS1, GR1f2 Q6, the last Author: (a), the React panel's rule.**
+   - No Remove and no lower level is offered for the last Author grant, with the sentence "The last Author stays: removing them would leave nobody to manage the case."
+   - An Author lowering or removing their own grant while another Author is left gets the confirmation line "You will no longer be able to change who can open this case."
+   - **GR1f2 is built now.** A backlog row for the next release: a Conduit guard that refuses the last Author's removal (ADR-052 §4).
+3. **ADM1, groups A, B and C: (a) each.**
+   - A: one `glass-shared` helper strips a URL's user-info and query before it is drawn (AD3n's update-check text, AD3o's `api_base`), with a planted test.
+   - B: the schedule owner's name is withheld in AD3l's refusal reasons.
+   - C: rights are asked first, so a person without the right gets the 404 page (AD3m, AD3n).
+4. **ADM1, group D, handling codes: (a).** The Conduit keeps every code the giver cannot give and changes only the givable ones, in the adapter, with an access test. If today's React screen has the same fault, this fixes it too, and the release notes say so.
+5. **Group E** (AD3l OP3; AD3d AP15 and the sign-in read; AD3e1 O-A2 (a)): fixed in ADM1's round, not sent to the backlog.
+6. **The two approved diffs** (`CI_RELEASE.diff` `01dabdba…`, `NAME_THE_STUCK_TEST.diff` `7ad6f85a…`): `apply-approved` cannot take them (Makefile, `pytest.ini`, `lists.tsv`). The owner applies them by the adviser's single command, which checks the merge lock and both hashes and makes two commits. **The conductor pushes them** when CI allows, and says "ready for the two diffs" when the GA1a, GG4d and SE4c train has landed or been refused.
+
+## 29 November 2026, about 10:30 UTC: GitHub stays a second opinion; naming the stuck test (the owner, in chat)
+
+1. **GitHub stays a second opinion, not the proof,** and pull-request pre-checks are not routine. **Making GitHub the proof is for after the release:** a line fix, a "GitHub green on this exact candidate" record in place of the merge's step 5, plus a Mac step for the checks only the Mac runs.
+2. **The 99% stall has cost five proofs.** The conductor finds the smallest way, with no change to `merge_slice.py` or any line script, for the gate's `make test` to name the test running when it goes silent. It is tried in a scratch tree with a planted sleeping test, and handed over with the `ci-release` diff. **The owner applies both between two trains; the conductor applies neither.**
+
+## 29 November 2026, about 10:05 UTC: WS4b's GitHub check opened; PL7e, AD1e and row 55 after 0.7.0 (the owner, in chat)
+
+1. **Before the push to the public development repository:** the client-name check runs on `aa02a46e58` in a scratch worktree, as the gate's target runs it, with the hash list copied in. Its result is reported as "clean" or "found", and never prints the name.
+   - **Result: clean** (0 hits in 0 files).
+   - The owner opened draft PR 6, "WS4b CI check (never merge)", from `ws4b-ci-check` at `aa02a46e58`. It is watched read-only with `gh`, then closed with its branch deleted, whatever the result. It is never merged from there.
+2. **PL7e (the page service's sign-in on the cloud-platform shape, Entra) is not in 0.7.0,** which uses its own set of components; it moves to the release straight after. The render's plain-words refusal of the pages on that shape stays.
+3. **AD1e (no role's password sent to PostgreSQL in plain text) and backlog row 55 (map keys kept as model keys are) are not in 0.7.0;** both go into the release straight after. This replaces the owner's 28 November ruling on the map keys. **AD1e is not started.**
+   - 0.7.0's release notes name all three as known items for the next release, without naming the client (`BACKLOG.md` row 61).
+   - **The conductor's check:** no decision record names 0.7.0 for PL7e or AD1e, so nothing needs a line in a record. AD1c does not depend on AD1e; AD1e depends on AD1c.
+
+## 29 November 2026, about 09:50 UTC: test gaps go to the backlog; WS4b's speed on GitHub's runner (the owner, in chat)
+
+1. **A "gap in a test" finding goes straight to the backlog on first sight,** as a numbered row, with no round, and the part or unit carries on to merge. **Two exceptions, fixed before merge as now:** a gap that leaves a security or access rule unproven, and any fault in behaviour. This holds for single parts and stream units until 0.7.0 is cut.
+2. **WS4b's speed is measured by GitHub's own runner,** not on the server or the Mac. This is the owner's one-time exception to ADR-142 decision 6 and to ruling (d) of 27 November, for this one check only.
+   - WS4b's verified tip (`aa02a46e58`) goes to the private development repository as branch `ws4b-ci-check`, with a pull request against main, so `ci.yml`'s `pull_request` trigger runs every job, `glass-perf-a11y-keyboard` included.
+   - **The pull request is never merged;** WS4b merges through the line, after the owner says so.
+   - **Reported:** each job's result, and the perf suite's figures (the sweep against its 3 s limit above all, and `community-links.spec.ts`). Then the pull request is closed and the branch deleted, whatever the result.
+   - **No server run and no Mac run,** unless the sweep lands within 10% of its limit either way; then the owner decides.
+   - **If the guard refuses the push,** it is not gone round: the conductor gives the owner the exact commands.
+   - `away/WS4B_CI_SHAPE_PROMPT.md` is kept, not used.
+
+## 29 November 2026, about 09:45 UTC: the line's own tests leave the per-merge proof (the owner, in chat)
+
+- **Decision:** `slice-line-check` and `lanes-check` test the build line's scripts, not the product, and the line is frozen; they cost about 21 minutes of every proof. They come out of `ci` (the per-merge proof) and run once, on the release commit, as a new target `ci-release: ci slice-line-check lanes-check`.
+- **The job:** the conductor drafts the Makefile diff in a scratch tree, runs every reader of that Makefile and of `ci`'s list there (the line's own suite included, this once), and reports the diff with its sha256, what passed, and what pins the list. **The conductor does not apply it:** the adviser checks it and the owner applies it between two trains.
+- **`ci-release` is in the release's close:** `slices/RL2.md` item 3b.
+
+## 29 November 2026, about 08:55 UTC: the server's new streams; GG2f1 split; GG3e's questions (the owner, in chat)
+
+1. **AD1c's clear-stop line is in resume.tsv;** its round goes on (take main in, rerun the checks).
+2. **Started on the server:**
+   - **spine2:** `away/GG2f1a`, GG2f2, GG2g1 to GG2g4.
+   - **inspect:** `away/GG3c`, GG3e; then GG3d1 and GG3d2, only if PL8b is on main.
+   - **Stored, starting by itself when GG4d is on main: studio3.** `away/IS5e2`, IS5e3, IS5d1, IS5d2, IS5d3a, IS5d4, IS5d3b, IS5d5, IS5g1, then IS5b3, IS5b4, IS5c1, IS5c2, IS5f1, IS5f2, IS5f3.
+3. **Two rulings these builds rest on:**
+   - **GG2f1 is split:** GG2f1a (the expansion half) now, and GG2f1b (Add to the case's graph on a search hit) when GG3a has merged. The session proposes both rows in GG2f1a's report.
+   - **GG3e question 3 is answered (a):** the file is streamed through one function factored out of `forward.ts`, with `forward.test.ts` and the anti-forgery tests unchanged and green, and a planted fault each. **Question 5b: (a).** (This answers S-O2, IS5f1's upload, too.)
+4. **The server's proof (gate-03) is installed** and passed a full `make test` this morning. It stays a fallback; `gate_on_build` stays off.
+5. **Early warning:** routine stacks stop until after the release (the owner, about 08:50).
+
+## 29 November 2026, about 08:45 UTC: the split of the two machines (the owner, in chat)
+
+1. **The Mac proves; the server builds and reviews.**
+   - The merge proof stays on the Mac.
+   - **`gate_on_build` stays off and is not coming on:** the server cannot prove and run build sessions together (one Docker for both, 8 cores, a 31 GB cap). The server's proof stays installed only as a fallback.
+2. **The dial's balanced builders are 2 from now** (the owner changed line 23), so the Mac's proof has the machine. Running builders finish; no new one starts above 2.
+   - The two seats are for what only the Mac can do: rounds on parts already in the line (AD1c, SE4c, SE9j, WS4b's findings), and the short round that takes a server-built stream in.
+3. **All new building happens on the server, in streams,** and comes to the conductor as stream units already level with main and reviewed. **No Mac builder starts on a part that a server stream could build.**
+4. **Early warning** costs the server up to 12 processors and 40 GB, which the build sessions now need. No more trains are sent to the server for a pre-check, unless it can be shown to have saved a proof in the last two days. The conductor's account is in the owner's report.
+5. **Trains of up to six, and merging by stream,** as ruled at 07:35 (the line takes at most three a train; three-unit trains back to back are the workaround).
+
 ## 29 November 2026, about 07:35 UTC: a change of approach (the owner, in chat; standing until 0.7.0 is cut)
 
 **The rule:** every line or server failure is judged first by whether it shows a defect in what the client will run, or weakens security or the release's integrity. If it does not, the smallest workaround that keeps merging moving is used, noted for after the release, and the line carries on. **Unchanged:** the owner's standing rules; security findings are never accepted narrower; the release checks.
