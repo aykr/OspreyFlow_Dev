@@ -41,6 +41,8 @@ ROUTE_RIGHTS = {
     "dataset_model_impact": "edit_target_model",
     "make_dataset_model_live": "edit_target_model",
     "revert_dataset_model": "edit_target_model",
+    # IS2c1: the model's versions (ADR-152 X6), behind the dataset's own gate as the model read is.
+    "read_dataset_model_versions": "edit_target_model",
     # ADR-140 Amendment 9 decision 4: Studio › Releases, behind the dataset's own gate; export also
     # asks publish_pipelines, import edit_pipelines (each route names both).
     "export_dataset_release": "edit_target_model",
