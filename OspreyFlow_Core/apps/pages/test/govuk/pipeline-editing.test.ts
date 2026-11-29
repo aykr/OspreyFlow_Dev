@@ -27,7 +27,10 @@
  *  - "recipe" in the words                                                                                             -> PE17
  *  - a save over a pipeline changed meanwhile                                                                          -> PE18
  */
+import type * as Real from "@ospreyflow/glass-shared";
 import { afterEach, describe, expect, it } from "vitest";
+
+import type * as Stub from "../../server/types/glassShared.js";
 
 import { CASE_ID, EMPTY_GRAPH, ORDERS_GRAPH, PIPELINE_ID, editor, editorCase, editorConduit, supplierOrders } from "../support/pipelineEditorConduit.js";
 import { ALL_RIGHTS, textOf, world } from "../support/studioWorld.js";
@@ -287,3 +290,20 @@ describe("editing a pipeline by form on the GOV.UK tree (Scenario PE)", () => {
     expect(workingOf(res.text)).toEqual(workingOf(page));
   });
 });
+
+// The compiled service is checked against `server/types/glassShared.d.ts`, not the package's source; this holds each of the
+// pipeline editor's declarations to the package's own type (as `help.test.ts` holds the help words'), so a shape `pipelineEdit.ts`
+// changes and the declaration still has as it was fails `npm run typecheck`.
+type Conforms<Real, Stub> = Real extends Stub ? true : never;
+export const EDIT_STUB_CONFORMS: [
+  Conforms<typeof Real.pipelineEdit.addSourceChain, typeof Stub.pipelineEdit.addSourceChain>,
+  Conforms<typeof Real.pipelineEdit.addStagingStep, typeof Stub.pipelineEdit.addStagingStep>,
+  Conforms<typeof Real.pipelineEdit.removeNode, typeof Stub.pipelineEdit.removeNode>,
+  Conforms<typeof Real.pipelineEdit.removeStagingStep, typeof Stub.pipelineEdit.removeStagingStep>,
+  Conforms<typeof Real.pipelineEdit.rewireStaging, typeof Stub.pipelineEdit.rewireStaging>,
+  Conforms<typeof Real.pipelineEdit.stepInputs, typeof Stub.pipelineEdit.stepInputs>,
+  Conforms<typeof Real.pipelineEdit.withNodeConfig, typeof Stub.pipelineEdit.withNodeConfig>,
+  Conforms<typeof Real.pipelineEdit.withStepRecord, typeof Stub.pipelineEdit.withStepRecord>,
+  Conforms<typeof Real.pipelineEdit.STAGING_KIND_NAMES, typeof Stub.pipelineEdit.STAGING_KIND_NAMES>,
+  Conforms<typeof Real.pipelineEdit.DERIVE_OPERATIONS, typeof Stub.pipelineEdit.DERIVE_OPERATIONS>,
+] = [true, true, true, true, true, true, true, true, true, true];

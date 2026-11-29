@@ -489,6 +489,33 @@ own guess of a right: the gate's refusals (a cycle, a text that is not a pipelin
 nothing saved. A save carries the text the person began from, and the page reads the stored definition again just before the save: if it is no longer that text, someone changed the pipeline meanwhile, and the save is refused in words before anything is sent, the typed text kept (the owner's O7 (a); the PUT carries no expected version, so this check is not atomic). A composite case is known only from that refusal: no read tells the page a case is composite before a save. The text
 is a declaration, read by the Conduit and never run (rule 8); nothing on the view runs.
 
+**Editing by form** (*as built, IS4c1*; Scenario PE). A pipeline's page links to **Edit the pipeline** (`&view=edit`) for a
+person the Conduit would let save it (the editor's level on the case, a draft); a viewer, and a deployed pipeline, are told why
+there is none. The editor's forms are the scripts-off twin of the palette and the drag (items 1 to 3), and IS4g2a's drawn
+gestures will submit the same forms:
+
+- **The working copy.** The graph being edited is carried in the page as one hidden field (`working`, a `PipelineGraph`), with
+  the stored graph it began from (`base`) and how many changes it holds. Nothing is kept on the server between two forms. Every
+  form re-reads the copy and never trusts it (a size cap, its JSON, every node a kind the Studio knows with a unique id, every line
+  between two of its nodes); a copy that fails is refused in words and nothing is sent. "Not saved yet: 2 changes" says what it holds.
+- **Each edit** is one of `packages/glass-shared/src/ingest/pipelineEdit.ts`'s pure functions, ported with React's own tests from
+  `apps/workspace/src/ingest/dag/` (whose files are unchanged): **Add to the pipeline** adds a registered source's whole branch
+  (source, profile, map and load, wired to the domain root, so the gate's rules hold), or a one-input step (Lookup, Filter, Derive,
+  Dedupe) reading the box chosen, Map then reading the new last step; a step's **settings** are a form whose every choice is from a
+  catalogue (a Lookup's list from the dataset's offered lists, a key's normalising from the text adapters, a Derive's operation from
+  Derive's catalogue with that operation's typed settings, a Filter condition's test from its four), with no expression (rule 8);
+  **Remove selected** removes a step and redraws the lines, and refuses, in words, the domain root and a source a step still reads.
+  Without the right to add files the Sources group is not drawn, a sentence says why, and nothing is counted.
+- **The save gate's words, live.** After each edit the gate is asked what it would refuse in the copy (`POST …/staging-preview`,
+  which judges the pipeline it is sent and writes nothing) and its words are listed above the steps. That route previews a step, so
+  for a copy with no transformation the gate is not asked, and the page says so; a gate that could not be asked is an alert, never
+  "nothing to refuse".
+- **Save the pipeline** sends the copy with `PUT …/pipeline` and goes back to the pipeline with a banner; **Discard changes** is a
+  link back to the stored pipeline. Before the save the page reads the stored pipeline again just before the save, and refuses in
+  words, the copy kept, if it is no longer `base` (the owner's O7 (a); the PUT carries no expected version, so this is not atomic).
+  Every refusal of the save is the Conduit's, in its words, the copy kept: the gate's, a viewer's, a composite case's, an expert
+  step changed without `write_sql_transforms`. The page never refuses a save on its own guess of a right.
+
 ## 2. Stage 1 — Connect
 
 Connectors are **profiles**, following the same pattern as map providers (ADR-016): a validated

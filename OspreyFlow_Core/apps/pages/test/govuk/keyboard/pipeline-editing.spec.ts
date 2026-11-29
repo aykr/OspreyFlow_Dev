@@ -1,0 +1,27 @@
+// Editing a pipeline by form on the GOV.UK tree by keyboard alone (slice IS4c1; `CLAUDE.md` rule 13; scenario PE15). The walk is
+// `../pipelineEditingWalk.ts`'s, made here with scripts on; `../scripts-off/pipeline-editing.spec.ts` makes it with scripts off.
+import { test } from "@playwright/test";
+
+import { startEditorService } from "../../support/pipelineEditorConduit.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+import { editingWalk } from "../pipelineEditingWalk.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+
+test.describe("editing a pipeline by form, with scripts", () => {
+  test("PE15: Edit the pipeline, add a Filter by keyboard, set and apply it, Save the pipeline, each result read", async ({ page }) => {
+    const s = await startEditorService(assets);
+    try {
+      await editingWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+});
