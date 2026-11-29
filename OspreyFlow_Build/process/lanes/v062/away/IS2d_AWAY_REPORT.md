@@ -181,7 +181,7 @@ merged into main. The branch was checked out in `~/away-studio`, clean and with 
   - lint, typecheck, `no_react_check`, ruff: clean.
   - The brief's 15 pytest files and `test_govuk_model_proposals_scenario.py`: **906 passed, 1 failed**. The failure was
     `test_model_step_scenario.py::test_the_govuk_walks_press_every_step`, broken by my own GS1 catch-up fix (the pin looked
-    for *Open a draft* in a spec I had moved it out of). Fixed on GS1 (`60fa03134`, recorded in GS1's catch-up) and merged
+    for *Open a draft* in a spec I had moved it out of). Fixed on GS1 (`fff19eeaa`, recorded in GS1's catch-up) and merged
     in again; the two scenario files then: **61 passed**.
   - `citation-check` (3449 files), `ui-words-check` and its test (8 passed), `design-check` and `colour_drift_check`,
     `route-coverage-check` (435, no drift), `test-file-coverage-check` (1324, no drift): all exit 0.
