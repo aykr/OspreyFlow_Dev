@@ -60,7 +60,7 @@ def goldens() -> list[Golden]:
         Golden("fixed", _FIXED_READER, [*page, create({"identifier": TYPED, "review_date": REVIEW}), *page,
                                         audience("h-fixed", "team"), *page]),
         Golden("shapes", "watch-owner", [create({"identifier": TYPED, "review_date": "2027-02-30"})]),
-        Golden("refused", "watch-no-right", [HOTLISTS]),
+        Golden("refused", "watch-no-right", [watches.MONITORS, HOTLISTS]),
     ]  # fmt: skip
 
 

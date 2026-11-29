@@ -51,6 +51,49 @@
 <button type="submit" class="govuk-button">{{ words.watch }}</button>
 </form>
 {% endif %}
+<h2>{{ words.hotlistsTitle }}</h2>
+<p>{{ words.hotlistsLede }}</p>
+{% if not view.audienceEditable %}<p>{{ words.audienceFixed }}</p>
+{% endif %}{% if view.hotlists.length == 0 %}<p>{{ words.noHotlists }}</p>
+{% else %}<table class="table watches__hotlists">
+<caption class="caption">{{ words.hotlistsCaption }}</caption>
+<thead>
+<tr>{% for column in words.hotlistColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for h in view.hotlists %}<tr><th scope="row">{{ h.identifier }}</th><td>{{ h.review }}</td><td>{{ h.state }}</td><td>{{ h.reach }}{% if view.audienceEditable %}<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="audience">
+<input type="hidden" name="hotlist" value="{{ h.id }}">
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.audienceLegend }}<span class="visually-hidden">: {{ h.identifier }}</span></legend>
+{% for c in h.choices %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="audience-{{ h.id }}-{{ loop.index }}" name="audience" type="radio" value="{{ c.value }}"{% if c.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="audience-{{ h.id }}-{{ loop.index }}">{{ c.label }}</label></div>
+{% endfor %}</fieldset>
+<button type="submit" class="govuk-button govuk-button--secondary">{{ words.changeAudience }}<span class="visually-hidden">: {{ h.identifier }}</span></button>
+</form>{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+<h3>{{ words.newHotlist }}</h3>
+<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="hotlist">
+<div class="govuk-form-group">
+<label class="govuk-label" for="hotlist-identifier">{{ words.identifier }}</label>
+<input class="govuk-input" id="hotlist-identifier" name="identifier" type="text" maxlength="200">
+</div>
+<fieldset class="govuk-fieldset" role="group"><legend class="govuk-fieldset__legend">{{ words.reviewDate }}</legend>
+<p class="govuk-hint">{{ words.reviewHint }}</p>
+<div class="govuk-date-input">
+<label class="govuk-label" for="review-day">{{ words.day }}</label><input class="govuk-input govuk-input--width-2" id="review-day" name="review-day" type="text" inputmode="numeric">
+<label class="govuk-label" for="review-month">{{ words.month }}</label><input class="govuk-input govuk-input--width-2" id="review-month" name="review-month" type="text" inputmode="numeric">
+<label class="govuk-label" for="review-year">{{ words.year }}</label><input class="govuk-input govuk-input--width-4" id="review-year" name="review-year" type="text" inputmode="numeric">
+</div>
+</fieldset>
+{% if view.audienceEditable %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.audienceLegend }}</legend>
+{% for c in view.newAudience %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="new-audience-{{ loop.index }}" name="audience" type="radio" value="{{ c.value }}"{% if c.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="new-audience-{{ loop.index }}">{{ c.label }}</label></div>
+{% endfor %}</fieldset>
+{% endif %}<button type="submit" class="govuk-button">{{ words.keep }}</button>
+</form>
 <p><a href="{{ view.back }}">{{ words.back }}</a></p>
 {% elif view.kind == "ended" %}
 <p role="alert">{{ view.ended }}</p>

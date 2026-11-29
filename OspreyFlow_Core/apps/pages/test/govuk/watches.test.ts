@@ -133,7 +133,8 @@ describe("watches on the GOV.UK tree", () => {
       ["A pattern you can no longer read", "Only as data loads", "Active"],
     ]);
     for (const id of ["pat-new-payees", "pat-deleted", "m-payees", "analyst-watch-owner"]) expect(words(res.text), id).not.toContain(id);
-    expect(v.conduit.calls.map((c) => c.url)).toEqual([MONITORS, PATTERNS]);
+    // RM3b: the page reads the reader's hotlists too.
+    expect(v.conduit.calls.map((c) => c.url)).toEqual([MONITORS, PATTERNS, `/v1/investigations/${CASE}/hotlists`]);
   });
 
   it("WH2: Watch a saved pattern sends exactly the pattern's id, then a 303 says it is watched", async () => {

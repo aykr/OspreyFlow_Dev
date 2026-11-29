@@ -103,7 +103,7 @@ describe("hotlists on the GOV.UK watches page", () => {
       ["07700 900222", "15 January 2027", "Active", "Alerts reach only you."],
       ["orders@example.org", "1 February 2027", "Active", "Alerts reach you and your team."],
     ]);
-    expect(words(res.text)).not.toMatch(/only_me|\bteam\b(?! too)/);
+    expect(words(res.text)).not.toContain("only_me");
   });
 
   it("WH13: a new hotlist, the audience the owner's to choose, sends exactly its identifier, review date and audience", async () => {

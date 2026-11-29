@@ -4,7 +4,9 @@
  * "Weekly, and as data loads", "Only as data loads"; "Choose a saved pattern…". A watch whose pattern the reader can no longer read says
  * so, never its id (Q2 (a)). A stopped watch says why, in the route's words. Nothing here is a call or a right. Plain words, British English.
  */
-import { isList, isNumber, isObject, isText, oneOf, optional } from "./packTrendsWords.js";
+import { formatDay } from "@ospreyflow/glass-shared";
+
+import { isDay, isList, isNumber, isObject, isText, oneOf, optional } from "./packTrendsWords.js";
 
 type Fields = Record<string, unknown>;
 
@@ -40,19 +42,47 @@ export const WATCHES_WORDS = {
   errorTitle: "There is a problem",
   errors: {
     pattern: "Choose a saved pattern",
+    identifier: "Enter the identifier",
+    date: "Enter a real review date",
+    future: "Enter a review date in the future",
     weekday: "Choose the day of the week it runs on",
     hour: "Choose the hour it runs at",
   } as Record<string, string>,
   done: {
     watched: "Watched. It runs as data loads, and every day at 06:00.",
     scheduled: "The schedule is set.",
+    hotlist: "The hotlist is kept. Its alerts reach whom you chose.",
+    audience: "Alerts from that hotlist now reach whom you chose.",
   } as Record<string, string>,
   problems: {
     notYours: "That watch is not one of yours, so its schedule was not set.",
     noPattern: "That pattern is not one of yours, so it was not watched.",
     drawn: "A pattern cannot be watched over a drawn dataset until its drawn items are judged.",
     level: "Only an Editor of this case may watch a pattern here.",
+    audienceFixed: "This deployment fixes who a hotlist's alerts reach, so it was not changed.",
   } as Record<string, string>,
+  // RM3b: hotlists (`apps/workspace/src/watches/HotlistPanel.tsx`).
+  hotlistsTitle: "Hotlists",
+  hotlistsLede: "A list of identifiers with an owner and a review date.",
+  hotlistsCaption: "Your hotlists",
+  hotlistColumns: ["Identifier", "Review date", "State", "Who its alerts reach"],
+  noHotlists: "You keep no hotlist yet.",
+  reach: { only_me: "Alerts reach only you.", team: "Alerts reach you and your team." } as Record<string, string>,
+  audienceChoices: [
+    { value: "only_me", label: "Only me" },
+    { value: "team", label: "Me and my team" },
+  ],
+  audienceLegend: "Who its alerts reach",
+  changeAudience: "Change who its alerts reach",
+  audienceFixed: "This deployment fixes who a hotlist's alerts reach.",
+  newHotlist: "A new hotlist",
+  identifier: "Identifier (e.g. MSISDN, email, account number)",
+  reviewDate: "Review date",
+  reviewHint: "For example, 1 3 2027",
+  day: "Day",
+  month: "Month",
+  year: "Year",
+  keep: "Keep the hotlist",
   unreadable: "Your watches could not be read just now. Nothing is shown. Try again in a few minutes.",
   back: "Back to what raises alerts",
 } as const;
@@ -115,4 +145,49 @@ export function readMonitors(body: unknown, patterns: { id: string; name: string
       weekday: isNumber(m["weekday"]) ? m["weekday"] : undefined,
     };
   });
+}
+
+export interface HotlistView {
+  id: string;
+  identifier: string;
+  review: string;
+  state: string;
+  audience: string;
+  reach: string;
+}
+
+function isHotlist(h: unknown): h is Fields {
+  return (
+    isObject(h) &&
+    isText(h["id"]) &&
+    isText(h["identifier"]) &&
+    optional(h, "identifier_typed", isText, true) &&
+    isText(h["owner_id"]) &&
+    isDay(h["review_date"]) &&
+    optional(h, "status", oneOf("active", "stopped")) &&
+    optional(h, "stopped_why", isText, true) &&
+    isText(h["created_at"]) &&
+    optional(h, "audience", oneOf("only_me", "team"))
+  );
+}
+
+/** `GET …/hotlists`'s `HotlistList`, strictly: the reader's own hotlists and whether the deployment lets them choose the audience. */
+export function readHotlists(body: unknown): { hotlists: HotlistView[]; editable: boolean; byDefault: string } | undefined {
+  if (!isObject(body) || !isList(body["hotlists"]) || !body["hotlists"].every(isHotlist)) return undefined;
+  if (!oneOf("only_me", "team")(body["audience_default"]) || typeof body["audience_editable"] !== "boolean") return undefined;
+  return {
+    editable: body["audience_editable"],
+    byDefault: body["audience_default"] as string,
+    hotlists: (body["hotlists"] as Fields[]).map((h) => {
+      const audience = isText(h["audience"]) ? h["audience"] : "only_me";
+      return {
+        id: h["id"] as string,
+        identifier: isText(h["identifier_typed"]) ? h["identifier_typed"] : (h["identifier"] as string),
+        review: formatDay(h["review_date"] as string),
+        state: h["status"] === "stopped" ? WATCHES_WORDS.stopped(isText(h["stopped_why"]) ? h["stopped_why"] : undefined) : WATCHES_WORDS.active,
+        audience,
+        reach: WATCHES_WORDS.reach[audience] as string,
+      };
+    }),
+  };
 }
