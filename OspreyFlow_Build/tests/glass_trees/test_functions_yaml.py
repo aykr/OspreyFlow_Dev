@@ -3,13 +3,14 @@
 Amendment 1 says the GOV.UK tree is *complete* when every row of `FUNCTIONS.yaml` has its page, less the
 owner-agreed lines of `PARITY_EXCEPTIONS.yaml`. It names no schema; the owner accepted these columns.
 
-  FUNCTIONS.yaml            functions: one row per function, 51 in all (the 46 rows of the front-end
+  FUNCTIONS.yaml            functions: one row per function, 54 in all (the 46 rows of the front-end
                             inventory, part B, the sign-in page's GOV.UK assets, the three rows the
                             owner's rulings of 24 November 2026 added by splitting two: `top-bar-home-help`
                             into `top-bar-home` and `help`, and `reports` into `reports-figures` and
                             `reports-dashboards`; slice GR2a; `reports-trends-shown-together`, the
                             row of the new page of ADR-152 decision 10; slice GR4a; and `ownership`,
-                            the Ownership view's own row, out of `matrix-ownership`, now the Matrix's; slice GG4h)
+                            the Ownership view's own row, out of `matrix-ownership`, now the Matrix's; slice GG4h; `saved-view`,
+                            slice GG2b; and `working-set-batch` and `working-set-add`, slice GG2f2)
                             id, name, where, slice, scenario, route, status
   PARITY_EXCEPTIONS.yaml    exceptions: id, reason, scope, agreed
 
@@ -72,7 +73,7 @@ SCRIPTS_OFF_REQUIRED = ("scripts-off-resize", "scripts-off-reorder", "scripts-of
 SCRIPTS_OFF_CLASS = (*SCRIPTS_OFF_REQUIRED, "scripts-off-live-working-set")
 
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-EXPECTED_FUNCTIONS = 51
+EXPECTED_FUNCTIONS = 54
 
 # Functions with no spec/08 scenario today (ADR-152 decision 12: each gets one before its page is built).
 # The list may only shrink: a new function with none fails the test. A slice that writes a scenario removes
@@ -85,9 +86,7 @@ KNOWN_WITHOUT_SCENARIO = {
     "studio-runs-promotions",
     "studio-runs-drawn-merge",
     "studio-runs-external-orchestration",
-    "working-set",
     "drawing-boards",
-    "matrix-ownership",
     "reports-dashboards",
     "needs-you",
     "top-bar-home",
@@ -308,7 +307,7 @@ def test_a_whole_function_row_removed_leaves_its_exception_naming_nothing() -> N
     functions_doc["functions"] = [row for row in functions_doc["functions"] if row["id"] != "app-shell"]
     problems = check(functions_doc, exceptions_doc)
     assert any("exception app-shell names no function" in problem for problem in problems)
-    assert any("not the 51 of the inventory" in problem for problem in problems)
+    assert any(f"not the {EXPECTED_FUNCTIONS} of the inventory" in problem for problem in problems)
 
 
 def test_a_duplicate_id_is_caught() -> None:

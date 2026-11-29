@@ -57,12 +57,13 @@ export function defineActionRegistry<const T extends readonly string[]>(
 }
 
 /**
- * `GlassCanvas.tsx`'s own keyboard-reachable actions. Pan, zoom and lasso are deliberately absent
- * — `keyboard.spec.ts`'s own header comment already names them as having no keyboard equivalent
- * in `02_GLASS_FRONTEND.md` §6's own text, the same exemption this registry inherits rather than
- * re-litigates. There is no `overlay-dismiss-edge-inspection`: the hover overlay it would dismiss
- * was taken off the canvas by ADR-064 decision 3 and removed by its Amendment 1; a link's details
- * are in the Inspector, which `L` reaches.
+ * `GlassCanvas.tsx`'s own keyboard-reachable actions. Panning, zooming and lassoing with the pointer are deliberately absent — the
+ * pointer's gestures, which `keyboard.spec.ts`'s own header comment already names as having no keyboard equivalent in
+ * `02_GLASS_FRONTEND.md` §6's own text, the same exemption this registry inherits rather than re-litigates;
+ * zoom by keyboard is registered (`zoom-in-and-out-by-keyboard`), and so is fitting to the view (corrected by slice GG2e2, 29 November
+ * 2026: this said that pan, zoom and lasso were deliberately absent, which read as if zooming were exempt). There is no `overlay-dismiss-edge-inspection`: the hover
+ * overlay it would dismiss was taken off the canvas by ADR-064 decision 3 and removed by its Amendment 1; a link's details are in the
+ * Inspector, which `L` reaches.
  */
 export const CANVAS_ACTIONS = defineActionRegistry("CANVAS_ACTIONS", [
   "zoom-in-and-out-by-keyboard",

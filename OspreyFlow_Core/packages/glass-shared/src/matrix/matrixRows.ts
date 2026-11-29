@@ -2,14 +2,21 @@
 // screen-reader-navigable rendering of the same data") and §2 rule 1 ("Graph, Map and Matrix are
 // three renderings of the same graphology instance").
 //
-// Read from the working set's own graph and nothing else: no request, no count from the server.
+// Read from the graph it is given and nothing else: no request, no count from the server.
 // What the reader may not see never reaches that graph (rule 3, in the adapter), so it cannot reach
 // a row either, and the Glass learns no number about it (rule 7). A node the cross-filter dims stays
 // a row, marked as dimmed, as it stays on the canvas (§2 rule 2).
-import type { ProvenanceState } from "../../../../packages/schemas/generated/Node";
-import { nodeLabel } from "../canvas/nodeAttributes";
-import { linkTypeName, type NamedType } from "@ospreyflow/glass-shared";
-import type { WorkingSetGraph } from "@ospreyflow/glass-shared";
+//
+// Moved here from `apps/workspace/src/matrix/` (slice GG2d, I11; behaviour unchanged) so the workspace's Matrix and the saved view
+// page's are one set of rows, never two that can disagree. What a node is called is a parameter (`label`): the workspace names it as
+// its canvas does (`canvas/nodeAttributes.ts`'s `nodeLabel`, with the browser's own label choice), the page by `namedLabel` or its type.
+// A row is made by one function for each table (`entityRow`, `linkRow`), whether the rows come from the working set's graph
+// (`entityRows`, `linkRows`: the workspace) or from an answer's own lists (`entityRowsOf`, `linkRowsOf`: the saved view page, whose server
+// bundles no graph library), so the two can never shape a row differently.
+import type { Edge, Node } from "../../../schemas/generated";
+import type { ProvenanceState } from "../../../schemas/generated/Node";
+import { linkTypeName, type NamedType } from "../canvas/linkLabel";
+import type { WorkingSetGraph } from "../workingset/store";
 
 /** How many rows a page of the Matrix shows. A longer view is paged, and says which rows are shown
  * (rule 2: never a silent cut). Small enough that a page draws well inside §5's budget at 50k. */
@@ -54,24 +61,75 @@ export interface LinkValues {
 
 const NONE: ReadonlySet<string> = new Set();
 
-export function entityRows(graph: WorkingSetGraph, dimmed: ReadonlySet<string> = NONE): EntityRow[] {
-  return graph.mapNodes((id, attributes) => {
-    const node = attributes.data;
-    return {
-      id,
-      name: nodeLabel(node),
-      type: node.type,
-      marking: node.handling?.classification ?? null,
-      provenance: node.provenance.state,
-      links: graph.edges(id).length,
-      dimmed: dimmed.has(id),
-    };
-  });
+/** What a row calls a node. */
+export type NodeLabel = (node: Node) => string;
+
+/** One entity's row: `links` is how many links it has in what the rows are read from. */
+function entityRow(node: Node, links: number, label: NodeLabel, dimmed: ReadonlySet<string>): EntityRow {
+  return {
+    id: node.id,
+    name: label(node),
+    type: node.type,
+    marking: node.handling?.classification ?? null,
+    provenance: node.provenance.state,
+    links,
+    dimmed: dimmed.has(node.id),
+  };
+}
+
+/** One link's row, its ends already named. */
+function linkRow(
+  edge: Edge,
+  ends: { source: string; target: string; from: string; to: string },
+  edgeTypes: readonly NamedType[],
+  dimmed: ReadonlySet<string>,
+  values: LinkValues,
+): LinkRow {
+  return {
+    id: edge.id,
+    type: linkTypeName(edge.type, edgeTypes),
+    from: ends.from,
+    fromId: ends.source,
+    to: ends.to,
+    toId: ends.target,
+    marking: edge.handling?.classification ?? null,
+    provenance: edge.provenance.state,
+    dimmed: dimmed.has(edge.id),
+    strength: values.strength?.[edge.id] ?? null,
+    rarity: values.rarity?.[edge.id] ?? null,
+  };
+}
+
+export function entityRows(
+  graph: WorkingSetGraph,
+  label: (node: Node) => string,
+  dimmed: ReadonlySet<string> = NONE,
+): EntityRow[] {
+  return graph.mapNodes((id, attributes) => entityRow(attributes.data, graph.edges(id).length, label, dimmed));
+}
+
+/** The entities' rows from lists, in the order of `nodes`: a link counts once for each of its two ends, and once for an end linked to
+ * itself, as the working set's graph counts it. Only a link whose two ends are among `nodes` is counted (the graph holds no other). */
+export function entityRowsOf(
+  nodes: readonly Node[],
+  edges: readonly Edge[],
+  label: NodeLabel,
+  dimmed: ReadonlySet<string> = NONE,
+): EntityRow[] {
+  const held = new Set(nodes.map((node) => node.id));
+  const counts = new Map<string, number>();
+  for (const edge of edges) {
+    if (!held.has(edge.source) || !held.has(edge.target)) continue;
+    counts.set(edge.source, (counts.get(edge.source) ?? 0) + 1);
+    if (edge.target !== edge.source) counts.set(edge.target, (counts.get(edge.target) ?? 0) + 1);
+  }
+  return nodes.map((node) => entityRow(node, counts.get(node.id) ?? 0, label, dimmed));
 }
 
 export function linkRows(
   graph: WorkingSetGraph,
   edgeTypes: readonly NamedType[],
+  label: NodeLabel,
   dimmed: ReadonlySet<string> = NONE,
   values: LinkValues = {},
 ): LinkRow[] {
@@ -80,27 +138,38 @@ export function linkRows(
   const nameOf = (id: string): string => {
     let name = names.get(id);
     if (name === undefined) {
-      name = nodeLabel(graph.getNodeAttribute(id, "data"));
+      name = label(graph.getNodeAttribute(id, "data"));
       names.set(id, name);
     }
     return name;
   };
-  return graph.mapEdges((id, attributes, source, target) => {
-    const edge = attributes.data;
-    return {
-      id,
-      type: linkTypeName(edge.type, edgeTypes),
-      from: nameOf(source),
-      fromId: source,
-      to: nameOf(target),
-      toId: target,
-      marking: edge.handling?.classification ?? null,
-      provenance: edge.provenance.state,
-      dimmed: dimmed.has(id),
-      strength: values.strength?.[id] ?? null,
-      rarity: values.rarity?.[id] ?? null,
-    };
-  });
+  return graph.mapEdges((_id, attributes, source, target) =>
+    linkRow(attributes.data, { source, target, from: nameOf(source), to: nameOf(target) }, edgeTypes, dimmed, values),
+  );
+}
+
+/** The links' rows from lists, in the order of `edges`: only a link whose two ends are among `nodes` (the graph holds no other). */
+export function linkRowsOf(
+  nodes: readonly Node[],
+  edges: readonly Edge[],
+  edgeTypes: readonly NamedType[],
+  label: NodeLabel,
+  dimmed: ReadonlySet<string> = NONE,
+  values: LinkValues = {},
+): LinkRow[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const names = new Map<string, string>();
+  const nameOf = (id: string): string => {
+    let name = names.get(id);
+    if (name === undefined) {
+      name = label(byId.get(id) as Node);
+      names.set(id, name);
+    }
+    return name;
+  };
+  return edges
+    .filter((edge) => byId.has(edge.source) && byId.has(edge.target))
+    .map((edge) => linkRow(edge, { source: edge.source, target: edge.target, from: nameOf(edge.source), to: nameOf(edge.target) }, edgeTypes, dimmed, values));
 }
 
 /** Provenance in words (rule 5: what a model proposed is labelled inferred until a person confirms

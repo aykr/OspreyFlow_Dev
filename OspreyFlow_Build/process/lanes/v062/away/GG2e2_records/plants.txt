@@ -1,0 +1,65 @@
+PLANT GW15 an action's key handler removed (L) (browser): exit 1 -> RED
+    14 × locator resolved to <p role="status" aria-live="polite" id="live-graph-announce" class="live-graph__announce">Morning Star, Vessel, 2 links</p>
+    1 failed
+    npm error Lifecycle script `test:govuk` failed with error:
+    npm error command failed
+PLANT GW15 the legend never leaving a type out (browser): exit 1 -> RED
+    14 × locator resolved to <div id="graph" tabindex="0" role="application" data-drawn-items="6" data-drawn-links="4" data-hidden-links="0" data-graph-state="ready" data-camera-ratio="1.000" class="live-
+    1 failed
+    npm error Lifecycle script `test:govuk` failed with error:
+    npm error command failed
+PLANT GW16 an offered id with no case (legend-moves' proof removed): exit 1 -> RED
+    1 failed
+    17 passed (21.3s)
+    npm error Lifecycle script `test:govuk` failed with error:
+    npm error command failed
+PLANT GW17 the item's id announced: exit 1 -> RED
+         × GW17: a selected item is said by its label and type, a link by its type's label and its ends' labels; never an id 15ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW18 the Matrix built from a second read: exit 1 -> RED
+         × GW18: the live Matrix: 40 items, then a delta adding 3, and the Matrix holds 43, from the store, with no request 38ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW20 the selection carried by the row's place, not the item: exit 1 -> RED
+         × GW20: the selection is carried by the item, both ways, through a delta that moves the rows 18ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW21 the first item focused whatever the row (browser): exit 1 -> RED
+    14 × locator resolved to <dd id="live-graph-panel-label">Hale, Rowan</dd>
+    1 failed
+    npm error Lifecycle script `test:govuk` failed with error:
+    npm error command failed
+PLANT GW22 a link with no figure sorted as zero: exit 1 -> RED
+         × GW22: the strength sort: one POST naming the drawn links, with the page's anti-forgery token and no credential; no figure sorts last and says so 42ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW23 the refusal shown as an empty column (figures kept as zeros): exit 1 -> RED
+         × GW23: the sort refused (403) or the case gone (404) is said in words and takes the sort away; the Matrix stays 34ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW24 a partial rarity sort of the first pairs: exit 1 -> RED
+         × GW24: rarity past its cap says the route's words, and gives no rarity at all 39ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW25 a call on every change (the controller asking twice): exit 1 -> RED
+         × GW25: a sort asked, then three deltas: one call; a link that arrives after has no figure until the sort is asked again 35ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW26 the registry comment left as it was: exit 1 -> RED
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+    +   // A failed `/v1/paths` call is a distinguishable state from a completed zero-result search
+    +   // `expandNode`/`manualAssertion`/`explainCluster` used to drop a failed call silently — fixed
+    +   // Proven via manual link/split, the priority fix (a failed write, not a failed read) — and via
+PLANT GW19 the rows read from the first reader's store (a module-level cache): exit 1 -> RED
+         × GW19: two readers' stores, two Matrices: each holds only its own rows and no count beyond them 15ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯

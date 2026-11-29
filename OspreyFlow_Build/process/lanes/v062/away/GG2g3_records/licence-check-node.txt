@@ -1,0 +1,2 @@
+licence-check: 446 packages, all allowed.
+exit 0
