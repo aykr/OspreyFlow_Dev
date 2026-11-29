@@ -64,6 +64,13 @@ sent; `items-changed` has someone else's note land between the read and the orde
 (a new snapshot takes its place; the old one is kept as an earlier snapshot) and reads; `remove` removes the note and reads; `gone`
 refreshes and removes an item of another pack (each the route's 404); `items-viewer` is a Viewer refused each of the three writes
 (403).
+
+**Publishing, withdrawing and the history** (slice GR5b): `publish` publishes a pack of two notes (version 1) and reads it;
+`publish-withheld` holds a note only a SECRET reader may see, so the official editor is refused (409, a yes or no); `publish-empty`
+holds nothing (422); `versions` holds two versions, the first withdrawn by someone the directory does not name, and the official editor
+withdraws the second with a reason, reads, withdraws it again (the route's 404) and reads; `history` holds two earlier snapshots, one
+only a SECRET reader may see, read by both editors, by a reader of reports alone (refused for the right) and by the outsider (no level);
+`publish-viewer` is a Viewer refused the publish and the withdrawal (403).
 """
 
 from __future__ import annotations
@@ -110,7 +117,17 @@ PACKS = {
     "remove": "pack-remove",
     "gone": "pack-gone",
     "items-viewer": "pack-items-viewer",
+    "publish": "pack-publish",
+    "publish-withheld": "pack-publish-withheld",
+    "publish-empty": "pack-publish-empty",
+    "versions": "pack-versions",
+    "history": "pack-history",
+    "publish-viewer": "pack-publish-viewer",
 }
+#: The worlds of GR5b.
+PUBLISH_WORLDS = ("publish", "publish-withheld", "publish-empty", "versions", "history", "publish-viewer")
+#: The one who withdrew `versions`' first version: someone the directory has no name for, so the page says "someone".
+UNNAMED = "someone-unnamed"
 #: The worlds of GR5a3: each a pack of the five items of `_five`.
 ITEM_WORLDS = ("items", "items-withheld", "items-changed", "refresh", "remove", "gone", "items-viewer")
 #: The worlds of GR5a2, and the case each pack is in.
@@ -273,8 +290,33 @@ def _item_goldens() -> list[Golden]:
     ]  # fmt: skip
 
 
+def _publish_goldens() -> list[Golden]:
+    """Publishing, withdrawing and the history (GR5b)."""
+    read = {w: Ask(path=_pack_path(w)) for w in PUBLISH_WORLDS}
+
+    def publish(world: str) -> Ask:
+        return Ask(path=_pack_path(world, "publish"), method="POST")
+
+    def withdraw(world: str, version: int, reason: str) -> Ask:
+        return Ask(path=_pack_path(world, "versions", str(version), "withdraw"), method="POST", json={"reason": reason})
+
+    history = Ask(path=_pack_path("history", "history"))
+    reason = "Superseded by the quarterly pack."
+    return [
+        Golden("publish", "official-editor", [read["publish"], publish("publish"), read["publish"]]),
+        Golden("publish-withheld", "official-editor", [read["publish-withheld"], publish("publish-withheld")]),
+        Golden("publish-empty", "official-editor", [read["publish-empty"], publish("publish-empty")]),
+        Golden("versions", "official-editor", [read["versions"], withdraw("versions", 2, reason), read["versions"], withdraw("versions", 2, reason), read["versions"]]),
+        Golden("history", "official-editor", [read["history"], history]),
+        Golden("history", "secret-editor", [read["history"], history]),
+        Golden("history", "reports-reader", [history]),
+        Golden("history", "outsider", [history]),
+        Golden("publish-viewer", "official-viewer", [read["publish-viewer"], publish("publish-viewer"), withdraw("publish-viewer", 1, reason)]),
+    ]  # fmt: skip
+
+
 def _page_goldens() -> list[Golden]:
-    """The Packs page's worlds (GR5a1), adding an item (GR5a2), and the items moved, refreshed and removed (GR5a3)."""
+    """The Packs page's worlds (GR5a1), adding an item (GR5a2), the items moved, refreshed and removed (GR5a3), and publishing (GR5b)."""
     kinds = Ask(path=_pack_path("kinds"))
     return [
         *(Golden("me", reader, [Ask(path="/v1/me/rights")]) for reader in READERS),
@@ -296,6 +338,7 @@ def _page_goldens() -> list[Golden]:
         Golden("other-case", "official-editor", [Ask(path=f"/v1/investigations/{OTHER_CASE}/packs/{PACKS['kinds']}")]),
         *_add_goldens(),
         *_item_goldens(),
+        *_publish_goldens(),
     ]  # fmt: skip
 
 
@@ -407,6 +450,38 @@ def _alert_item(item_id: str, *, minute: int) -> Any:
     )  # fmt: skip
     return StoredPackItem(id=item_id, kind="alert", marking=marking_of(handlings, _scheme()), added_by="someone-synthetic",
                           added_at=_ADDED.replace(minute=minute), handlings=handlings, alert=snapshot)  # fmt: skip
+
+
+def _version(pack_id: str, number: int, items: list[Any], *, day: int, withdrawn: bool = False) -> Any:
+    from services.api.packs import PackVersion
+
+    return PackVersion(pack_id=pack_id, version=number, published_at=datetime(2026, 11, day, 15, 0, tzinfo=UTC), published_by="someone-synthetic",
+                       items=list(items), withdrawn_at=datetime(2026, 11, day + 1, 9, 0, tzinfo=UTC) if withdrawn else None,
+                       withdrawn_by=UNNAMED if withdrawn else None, withdrawal_reason="Sent to the wrong team." if withdrawn else None)  # fmt: skip
+
+
+def _publish_world(world: str) -> Any:
+    """GR5b's packs."""
+    p = f"item-{world}-"
+    notes = [_note(f"{p}note-a", "Seen from the quay on the Tuesday.", minute=1), _note(f"{p}note-b", "Checked twice.", minute=2)]
+    pack = Pack(PACKS[world], "Quayside review", notes)
+    if world == "publish-withheld":
+        pack.items.insert(1, _note(f"{p}secret-note", "A note only a SECRET reader may see.", "SECRET", minute=3))
+    if world == "publish-empty":
+        pack.items = []
+    if world in ("versions", "publish-viewer"):
+        pack.versions = [_version(pack.id, 1, notes, day=3, withdrawn=world == "versions")]
+        if world == "versions":
+            pack.versions.append(_version(pack.id, 2, notes, day=10))
+    if world == "history":
+        old = _trend(f"{p}old-trend", "Ferry crossings", [("2026-09-14", 1)], minute=4)
+        secret = _note(f"{p}old-secret", "An earlier note only a SECRET reader may see.", "SECRET", minute=5)
+        pack.earlier = [
+            old.model_copy(update={"replaced_by": f"{p}note-a", "replaced_at": datetime(2026, 11, 5, 10, 0, tzinfo=UTC)}),
+            secret.model_copy(update={"replaced_by": f"{p}note-b", "replaced_at": datetime(2026, 11, 6, 10, 0, tzinfo=UTC)}),
+        ]
+        pack.versions = [_version(pack.id, 1, notes, day=7)]
+    return pack
 
 
 def _five(world: str) -> list[Any]:
@@ -526,6 +601,30 @@ class MemoryPacks:
         pack.updated_at = datetime.now(UTC)
         return True
 
+    async def publish(self, pack_id: str, by: Principal) -> Any:
+        """A new immutable version of the draft's current items (the real store's max + 1)."""
+        from services.api.packs import PackVersion
+
+        pack = self.packs[pack_id]
+        version = PackVersion(pack_id=pack_id, version=max((v.version for v in pack.versions), default=0) + 1,
+                              published_at=datetime.now(UTC), published_by=by.id, items=list(pack.items))  # fmt: skip
+        pack.versions.append(version)
+        return version
+
+    async def withdraw(self, pack_id: str, version: int, by: Principal, reason: str) -> bool:
+        """Once: a version already withdrawn, or not there, is not withdrawn again."""
+        pack = self.packs[pack_id]
+        for n, v in enumerate(pack.versions):
+            if v.version == version and v.withdrawn_at is None:
+                pack.versions[n] = v.model_copy(update={"withdrawn_at": datetime.now(UTC), "withdrawn_by": by.id, "withdrawal_reason": reason})
+                return True
+        return False
+
+    async def readable_earlier(self, pack_id: str, reader: Principal, scheme: Any) -> tuple[list[Any], bool]:
+        earlier = self.packs[pack_id].earlier
+        shown = self._visible(earlier, reader)
+        return list(shown), len(shown) < len(earlier)
+
     async def remove_item(self, pack_id: str, item_id: str) -> bool:
         pack = self.packs[pack_id]
         kept = [i for i in pack.items if i.id != item_id]
@@ -591,6 +690,8 @@ def _world(world: str) -> MemoryPacks:
     cases: dict[str, str] = {}
     if world in ITEM_WORLDS:
         packs[PACKS[world]] = Pack(PACKS[world], "Quayside review", _five(world))
+    if world in PUBLISH_WORLDS:
+        packs[PACKS[world]] = _publish_world(world)
     if world == "gone":
         # The ids the official editor posts by hand are another pack's: that pack is in the case, and the ids are not in this one.
         packs[PACKS["items"]] = Pack(PACKS["items"], "Estuary movements", _five("items"))
@@ -644,7 +745,8 @@ class Names:
     """ADR-106's directory: one synthetic person is named; anyone else has no name."""
 
     async def display_names(self, ids: Any) -> dict[str, str]:
-        return {i: "Sam Synthetic" for i in ids if i == "someone-synthetic"}
+        known = {"someone-synthetic": "Sam Synthetic", "reader-official": "Alex Official"}
+        return {i: known[i] for i in ids if i in known}
 
 
 class Audit:
