@@ -41,7 +41,9 @@ test.describe("the Pipelines page with scripts", () => {
       expect(await tabOrder(page)).toEqual([...TOP, OPEN, ...STEPS, "a: All pipelines of this dataset", "a: All cases", "a: Back to Home"]);
       await page.getByRole("link", { name: "Step 3 Join Visits with officers" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(/#step-3$/);
+      // Since slice IS4b a step opens its drawer, on the same page.
+      await expect(page).toHaveURL(/&step=j#drawer$/);
+      await expect(page.getByRole("complementary", { name: "The drawer of Visits with officers" })).toBeVisible();
       await page.getByRole("link", { name: "All pipelines of this dataset" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/studio/pipelines\\?case=${CASE}$`));

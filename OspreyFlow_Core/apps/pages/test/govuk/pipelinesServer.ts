@@ -30,7 +30,22 @@ export async function startPipelinesService(assets: Assets): Promise<Govuk> {
     cases: [
       { id: CASE, name: "Wing review", level: "author", created_at: "2026-11-01T09:00:00Z", created_by: "analyst-1", domains: [], datasets: [DATASET_NAME], dataset_ids: ["harbour-extract"] },
     ],
-    pipelines: [{ recipe_id: "r1", version: 3, status: "published", label: "Visits", dataset_id: "harbour-extract", pipeline: GRAPH }],
+    // Every required field of `StudioRecipeDraft`, as the real read sends it: since slice IS4b a step's drawer reads the pipeline
+    // as a whole, and says one missing a field could not be read.
+    pipelines: [
+      {
+        recipe_id: "r1",
+        version: 3,
+        status: "published",
+        label: "Visits",
+        dataset_id: "harbour-extract",
+        owning_unit: "unit-1",
+        created_by: "analyst-1",
+        created_at: "2026-11-02T10:00:00Z",
+        ready_for_profile: true,
+        pipeline: GRAPH,
+      },
+    ],
   };
   const conduit = await fakeConduit([me]);
   const said: string[] = [];

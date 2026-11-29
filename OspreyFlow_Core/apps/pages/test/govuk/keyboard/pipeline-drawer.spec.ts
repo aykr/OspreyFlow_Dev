@@ -1,0 +1,28 @@
+// A pipeline step's drawer on the GOV.UK tree by keyboard alone (slice IS4b; `CLAUDE.md` rule 13; scenario PD11): Tab to a step,
+// Enter opens its drawer, Tab reaches Close and Preview, and Enter on Close returns to the step, whose link the next Tab reaches.
+// The same for an item the pipeline makes. `../scripts-off/pipeline-drawer.spec.ts` is the same walk with scripts switched off.
+import { test } from "@playwright/test";
+
+import { startEditorService } from "../../support/pipelineEditorConduit.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+import { drawerWalk } from "../pipelineDrawerWalk.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+
+test.describe("a pipeline step's drawer with scripts", () => {
+  test("PD11: Tab to a step, Enter opens its drawer, Tab reaches Close and Preview, Enter on Close returns to the step", async ({ page }) => {
+    const s = await startEditorService(assets);
+    try {
+      await drawerWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+});

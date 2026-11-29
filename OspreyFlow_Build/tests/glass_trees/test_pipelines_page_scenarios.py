@@ -279,7 +279,10 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         return [f"FUNCTIONS.yaml lacks the {ROW} row"]
     found: list[str] = []
     have = {part.strip() for part in row["scenario"].split(",") if part.strip()}
-    want = {"B13", *rows_of(data["spec_08"])}
+    # Slice IS4b's drawer is the same function's next part: Scenario PD's rows are this row's too
+    # (`test_govuk_pipeline_drawer_scenario.py` holds them).
+    drawer = {part for part in have if re.fullmatch(r"PD\d+", part)}
+    want = {"B13", *rows_of(data["spec_08"]), *drawer}
     if have != want:
         found.append(f"FUNCTIONS row {ROW} names scenarios {sorted(have)}, not {sorted(want)}")
     if row["route"] != "":
