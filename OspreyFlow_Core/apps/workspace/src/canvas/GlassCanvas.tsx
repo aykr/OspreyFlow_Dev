@@ -188,7 +188,7 @@ import {
   type Box,
   type CollapsedView,
   type Community,
-} from "./communities";
+} from "@ospreyflow/glass-shared";
 import { SelectionBar, type SelectionBarProps } from "./SelectionBar";
 import { AddFiles } from "../content/AddFiles";
 import { linkMenuItems, linkMenuTitle } from "./linkMenu";

@@ -1,0 +1,4 @@
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+Error: Cannot find module './communities' imported from /home/ospreyflow_build/away-spine2/OspreyFlow_Core/packages/glass-shared/src/canvas/communities.test.ts
+ Test Files  1 failed (1)
+      Tests  no tests

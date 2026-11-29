@@ -1,7 +1,7 @@
 // "Collapse into one node" on a same-as link (ADR-080): which nodes fold together. A way of looking
 // at the view, like Communities (ADR-066): nothing is merged or written, and Expand puts every
 // node back. Pure, so it can be tested without a renderer.
-import type { Community } from "./communities";
+import type { Community } from "@ospreyflow/glass-shared";
 
 /**
  * The group a same-as link folds. When both ends belong to one resolution cluster the whole cluster

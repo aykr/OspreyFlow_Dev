@@ -1,0 +1,15 @@
+--- a/OspreyFlow_Core/apps/pages/server/app.ts
++++ b/OspreyFlow_Core/apps/pages/server/app.ts
+@@ -400,8 +400,12 @@
+   }
+   // A /v1 body is the forwarder's to read, whole or streamed: this parser would take it, and refuse past 16 kB.
+   const forms = express.urlencoded({ extended: false, limit: "16kb" });
++  // PROPOSED (GG2f2, for the owner): the add-by-list page's pasted list may be up to the forwarder's own body cap, so that a list of up to
++  // 5,000 identifiers reaches the page and one over is refused there in words with its figure. Every other form keeps 16 kB.
++  const listForm = deps.forward ? express.urlencoded({ extended: false, limit: deps.forward.bodyMaxBytes }) : forms;
+   app.use((req, res, next) => {
+     if (isV1Path(rawPathOf(req))) next();
++    else if (rawPathOf(req) === "/cases/graph/add" && req.method === "POST") listForm(req, res, next);
+     else forms(req, res, next);
+   });
+   // The anti-forgery token, for a page's own script (a meta tag in the layout) and for its forms. No endpoint returns it.

@@ -1,0 +1,7 @@
+[41m[1m FAIL [22m[49m test/govuk/case-views.test.ts[2m > [22ma case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS61)[2m > [22mCS61: each check is red against the real page with one thing changed[2m > [22mCS61: the reader fails for a missing field read as empty, and the census for a used field shown or a field in the wrong class
+[41m[1m FAIL [22m[49m test/govuk/live-graph-actions.test.ts[2m > [22mthe live graph's read-only actions and live Matrix (scenario GW, GG2e2)[2m > [22mGW15: the offered actions are CANVAS_ACTIONS ids, read-only; the legend folds, leaves out a type and moves; L steps through the focused item's links
+[41m[1m FAIL [22m[49m test/govuk/saved-view.test.ts[2m > [22mthe saved view page (scenario GV)[2m > [22mGV3: 4,213 items: Rows 1 to 100 of 4,213, page links reach every row, the last page says 4,201 to 4,213; a page past the last is the 404 page
+[41m[1m FAIL [22m[49m test/govuk/view-matrix.test.ts[2m > [22mthe Matrix on the saved view page (scenario GV, GG2d)[2m > [22mGV19: 4,213 items: the caption says Rows 1 to 100 of 4,213; Next page reaches every row
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 4 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[2m Test Files [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m58 passed[39m[22m[90m (62)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m1287 passed[39m[22m[90m (1291)[39m
