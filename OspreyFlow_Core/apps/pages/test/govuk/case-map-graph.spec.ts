@@ -52,7 +52,8 @@ test("MP78: a node's size on the screen is the same at the fitted view and after
     // Two of Sigma's steps (a factor of 1.5 each) are a little over one of MapLibre's zooms; the second has landed when the map is past it.
     await expect.poll(async () => Number(await attr(page, "data-zoom"))).toBeGreaterThan(fitted + 1.1);
     await expect.poll(async () => Number(await attr(page, "data-node-size"))).toBeCloseTo(before, 1);
-    expect(Number(await attr(page, "data-graph-offset"))).toBeLessThanOrEqual(1);
+    // Once the zoom has settled: an offset that stays (the map not following Sigma) fails here, a moment of the animation does not.
+    await expect.poll(async () => Number(await attr(page, "data-graph-offset"))).toBeLessThanOrEqual(1);
     registerCovered("CASE_MAP_GRAPH_ACTIONS", "zoom-the-graph-map-by-keyboard");
   }, over);
 });

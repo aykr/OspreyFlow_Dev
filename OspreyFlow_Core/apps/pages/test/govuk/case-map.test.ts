@@ -39,7 +39,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { CASE_MAP_WORDS, GEOMETRY_CENSUS, MODULE_WORDS, positionWords, readGeometries } from "../../server/views/caseMapWords.js";
 import { SAVED_VIEW_WORDS } from "../../server/views/savedViewWords.js";
-import { archiveCentre, boundsOf, channelToken, placeLayers } from "../../modules/map/caseMapLogic.js";
+import { archiveCentre, boundsOf, channelToken } from "../../modules/map/caseMapLogic.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
@@ -492,12 +492,11 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     for (const p of data.places) expect(p.colour).toBe(`ch-${channel.get(p.type)}`);
     expect(channelToken("ochre")).toBe("ch-ochre");
     expect(channelToken("not-a-channel")).toBe("text-secondary");
-    // The paint: every colour is a token read from the page's stylesheet, never a value written in the module.
-    const layers = placeLayers((token) => `resolved:${token}`, ["ch-ochre", "ch-azure"]);
-    const paint = JSON.stringify(layers.map((l) => l.paint));
-    expect(paint).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(/);
-    expect(paint).toContain("resolved:ch-ochre");
-    expect(paint).toContain("resolved:ch-azure");
+    // The paint (since GG5f, Sigma's nodes and links over the map): every colour is a token read from the page's stylesheet, never a
+    // value written in the module; the browser's MP30 and MP86 read what was painted.
+    const drawing = read(PAGES_DIR, "modules", "map", "case-map.page.ts");
+    expect(drawing).toMatch(/color: tokenValue\(p\.colour\)/);
+    expect(drawing).toMatch(/tokenValue\("border-strong"\)/);
     const tokens = read(CORE, "packages", "design", "tokens.css");
     for (const p of data.places) expect(tokens).toContain(`--${p.colour}:`);
     // The module's source: no colour of its own, no style attribute, no markup as a string, and a CSSOM write only in its helper.

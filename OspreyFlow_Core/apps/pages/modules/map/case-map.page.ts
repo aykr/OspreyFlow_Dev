@@ -23,13 +23,15 @@
 // it. The map stays north up and flat (the layer locks pitch and Sigma's rotation; the map's own turning handlers are disabled too).
 //
 // WHAT IT REPORTS. The container (`#map`) carries `data-map-state` (GG5b1's `watchReady`: `ready` at the map's first `idle` after its
-// `load`), and, measured inside a Sigma frame drawn after the map is idle: `data-graph-nodes` and `data-graph-links` (what Sigma holds),
-// `data-drawn-places` (the nodes Sigma drew inside the map), `data-graph-offset` (the largest distance, in pixels, between a node as
-// Sigma drew it and MapLibre's projection of its place), `data-node-size` (a node's size on the screen), `data-sigma-settings` (read
-// back from the live renderer), `data-node-colour` and `data-link-colour` (what Sigma resolved for the first of each),
-// `data-place-colours` (the pixel Sigma painted at the first place), `data-bearing` and `data-pitch`; then `data-map-idle`,
-// `data-sigma-drawn`, and `data-graph-state="ready"` only once both hold. `data-zoom` and `data-centre` follow the map. A test reads
-// these, never a timer.
+// `load`). Once Sigma has drawn a frame after the map's `load` and the map has gone idle after it (so it has followed Sigma), the
+// container says `data-map-idle` and `data-graph-offset` (the largest distance, in pixels, between a node where Sigma's camera puts it
+// and MapLibre's projection of its place, read from the two cameras as they stand, with no frame drawn first); then, inside the next
+// Sigma frame: `data-graph-nodes` and `data-graph-links` (what Sigma holds), `data-drawn-places` (the nodes Sigma drew inside the map),
+// `data-node-size` (a node's size on the screen), `data-sigma-settings` (read back from the live renderer), `data-node-colour` and
+// `data-link-colour` (what Sigma resolved for the first of each) and `data-place-colours` (the pixel Sigma painted at the first place);
+// then `data-sigma-drawn`, and `data-graph-state="ready"` only once both marks hold. After each later move, once the camera has stopped
+// and the map is idle, the offset, the size and the count are measured again. `data-zoom`, `data-centre`, `data-bearing` and
+// `data-pitch` follow the map's own moves. A test reads these, never a timer.
 //
 // BY KEYBOARD (rule 13). The map's canvas is a stop. On it, `]` and `[` step to the next and the previous place, centre the map on it
 // and say its name in the live line (`#case-map-place`); the arrows move the map and `+` and `-` zoom it; Shift with an arrow does not
@@ -345,8 +347,12 @@ function draw(region: HTMLElement, container: HTMLElement, status: HTMLElement, 
     // a zoom (MP78). Not on every Sigma frame: measured that way, a view of 2,000 places took 1.3 s from an arrow to the map's first
     // move, and a frame measured before the layer's sync lags the map by a frame (8.65 px mid-zoom).
     map.on("idle", () => {
-      // The map can go idle between two frames of Sigma's camera animation, a frame behind it: measured only once the camera stops.
-      if (sigmaDrawn && !renderer.getCamera().isAnimating()) measure(drawn, container, true, false);
+      // The map can go idle between two frames of Sigma's camera animation, and after its last, before Sigma has drawn the camera's
+      // final state (measured: 3.35 px, one run in twelve, MP78). So once the camera has stopped, the measure is taken inside Sigma's
+      // next frame, in which the layer has made the map follow first; a frame that changes nothing moves the map no further.
+      if (!sigmaDrawn || renderer.getCamera().isAnimating()) return;
+      renderer.once("afterRender", () => measure(drawn, container, true, false));
+      renderer.scheduleRender();
     });
     placeCamera(drawn, data, archive);
     // The map is idle only once it has followed Sigma: after Sigma's first frame since `load` (the layer syncs the map inside it), and

@@ -15,10 +15,4 @@ export function ringLinks(prefix: string): Link[] {
 /** A link above `OFFICIAL`, for the two-readers case. */
 export const markedLink = (prefix: string): Link => ({ id: `${prefix}-l-marked`, type: "SUPPLIES", source: `${prefix}-depot-10`, target: `${prefix}-depot-11`, marking: "OFFICIAL-SENSITIVE" });
 
-/** The link types the ontology names, with their labels. */
-export const EDGE_TYPES = [
-  { name: "SUPPLIES", label: "Supplies", from: ["Location"], to: ["Location"] },
-  { name: "DELIVERED_TO", label: "Delivered to", from: ["Location"], to: ["Person"] },
-];
-
 export type { Item, Link };
