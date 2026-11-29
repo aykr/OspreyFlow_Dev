@@ -156,6 +156,16 @@ export function timeInWords(iso: string): string {
   return `${String(when.getUTCHours()).padStart(2, "0")}:${String(when.getUTCMinutes()).padStart(2, "0")} UTC`;
 }
 
+/**
+ * The revert, as the operator runs it (React's `revertCommand`, `RunsTab.tsx`; slice IS5d2). There is no revert route and no button: a
+ * revert runs with the Conduit stopped. The username is React's placeholder when none is known, and the page knows none (`GET /v1/me`
+ * has no username, and the page reads no token's claims: the brief's question 1, (a)).
+ */
+export function revertCommand(datasetId: string | null, loadId: string, username: string | null): string {
+  const pack = datasetId?.startsWith("prison-intelligence") ? "prison-intelligence" : "ledger";
+  return `python -m scripts.seed_internal ${pack} --revert-load ${loadId} --reverted-by ${username || "<your username>"} --stop-api`;
+}
+
 /** One run as a line of the day's list (React's: the time, the trigger, who it ran as, the outcome). */
 export const runLine = (run: RunRow): string => `${timeInWords(run.started_at)} — ${triggerInWords(run)}, as ${run.run_as}: ${runInWords(run)}`;
 
@@ -219,4 +229,9 @@ export const RUNS_WORDS = {
   dayHeading: (label: string, day: string) => `${label} · ${day}`,
   cellName: (label: string, day: string) => `${label}, ${day}: `,
   rowHeader: (label: string, version: string, status: string) => `${label} · ${version} · ${status}`,
+  // A load's revert (slice IS5d2), React's words.
+  revertLabel: "Revert this load, from OspreyFlow_Core:",
+  revertIsACommand:
+    "A revert is the operator's command, not a button: it runs with the Conduit stopped, so nothing it takes back is put back while it works.",
+  revertRightsUnknown: "Your rights could not be read, so a revert command is not shown. Try again in a few minutes.",
 } as const;

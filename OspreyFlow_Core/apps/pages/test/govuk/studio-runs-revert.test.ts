@@ -16,8 +16,7 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { revertCommand } from "../../server/views/runsWords.js";
-import { runInWords, triggerInWords } from "../../server/views/runsWords.js";
+import { revertCommand, runInWords, triggerInWords } from "../../server/views/runsWords.js";
 import type { RunRow } from "../../server/views/runsWords.js";
 import { ALL_RIGHTS, CASE_ID, DATASET, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";

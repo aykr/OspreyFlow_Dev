@@ -11,6 +11,10 @@
  * give says so in its row, never "no run" (rule 2); when it refused every one, the page says so in one sentence, with no row and no
  * count. A `pipeline` in the address that is not one of the table's (another unit's, another dataset's, a draft, none) is drawn as
  * nothing and never echoed. Each cell is a link to its day; with scripts off that is how a day is chosen (the brief's question 1, (a)).
+ *
+ * A load's revert (slice IS5d2) is the operator's command, never a button, as React's screen has it: under a day's run that made a
+ * load, to a person whose rights hold `revert_loads`, the command as text and React's sentence. Anyone else is told which right they
+ * need, and the page holds no command and no load id; rights that could not be read show no command either.
  */
 import type { Request, Response } from "express";
 
@@ -18,9 +22,9 @@ import type { PageModule } from "./pages.js";
 import { context, loadFrame, one } from "./studio.js";
 import type { Frame } from "./studio.js";
 import { mapRows } from "./views/datasetMapWords.js";
-import { GRID_DAYS, RUNS_WORDS, STATE_WORDS, dayInWords, lastDays, readRun, rowCells, runLine } from "./views/runsWords.js";
+import { GRID_DAYS, RUNS_WORDS, STATE_WORDS, dayInWords, lastDays, readRun, revertCommand, rowCells, runLine } from "./views/runsWords.js";
 import type { DayCell, RunRow } from "./views/runsWords.js";
-import { isDeployed, refusalWords } from "./views/studioWords.js";
+import { isDeployed, refusalWords, whyNot } from "./views/studioWords.js";
 import type { Pipeline } from "./views/studioWords.js";
 
 const PATH = "/studio/runs";
@@ -45,7 +49,7 @@ interface RunsView {
   days: string[];
   rows: RowView[];
   links: { text: string; href: string }[];
-  chosen: { heading: string; lines: string[]; empty: string | null } | null;
+  chosen: { heading: string; lines: { text: string; command: string | null }[]; empty: string | null; revert: { sentence: string | null; why: string | null } } | null;
   readAgain: string;
 }
 
@@ -135,10 +139,20 @@ async function runsGet(req: Request, res: Response): Promise<void> {
       cells: cells.map((cell) => {
         const current = askedPipeline === row.id && askedDay === cell.day;
         if (current) {
+          // A load's revert: the command only for a person whose rights are read and hold the right; no load id otherwise.
+          const loads = cell.runs.some((r) => r.load_id !== null);
+          const mayRevert = frame.rights !== null && frame.rights.has("revert_loads");
           picked.chosen = {
             heading: RUNS_WORDS.dayHeading(row.name, dayInWords(cell.day)),
-            lines: cell.runs.map(runLine),
+            lines: cell.runs.map((r) => ({
+              text: runLine(r),
+              command: mayRevert && r.load_id !== null ? revertCommand(frame.datasetId, r.load_id, null) : null,
+            })),
             empty: cell.runs.length > 0 ? null : cell.state === "scheduled" ? RUNS_WORDS.scheduledToday : RUNS_WORDS.noRunThatDay,
+            revert: {
+              sentence: loads && mayRevert ? RUNS_WORDS.revertIsACommand : null,
+              why: !loads || mayRevert ? null : frame.rights === null ? RUNS_WORDS.revertRightsUnknown : whyNot(frame.rights, ["revert_loads"]),
+            },
           };
         }
         return {
