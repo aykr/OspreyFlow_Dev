@@ -1,0 +1,30 @@
+{
+  "answers": [
+    {
+      "body": {
+        "error": "rule_not_found"
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/rulebook-moorland/versions",
+      "query": {},
+      "status": 404
+    },
+    {
+      "body": {
+        "error": "rule_not_found"
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/rulebook-moorland/export.bpmn",
+      "query": {},
+      "status": 404
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-rulebook": "author"
+  },
+  "reader": "rule-author",
+  "route": "rule-routes",
+  "world": "refused",
+  "written_by": "python -m scripts.page_goldens --write rule-routes"
+}
