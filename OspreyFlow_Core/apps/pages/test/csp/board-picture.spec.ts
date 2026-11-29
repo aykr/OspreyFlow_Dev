@@ -1,4 +1,4 @@
-// The board page's picture under the page service's own security policy (slice GG4e1; ADR-152 decision 8; scenario BD35 to BD38 of
+// The board page's picture under the page service's own security policy (slice GG4e1; ADR-152 decision 8; scenario BD51 to BD54 of
 // `spec/08_ACCEPTANCE_SCENARIOS.md`), in Chromium and WebKit. The pages service is the real one, started for the GOV.UK tree with the
 // real security headers, the real built stylesheet and the boards page's fixture Conduit (`../govuk/boardsServer.ts`); nothing of the
 // policy is copied or stood in for here.
@@ -123,7 +123,7 @@ function selection(count: number): BoardsWorld {
   return {
     items,
     links: items.slice(1).map((item, i) => ({ id: `k-tie-${i}`, type: "KNOWS", source: `k-ref-${i}`, target: item.id, marking: "OFFICIAL" as const })),
-    boards: [{ id: "k-quay", case_id: KEYBOARD_CASE, name: "Quay sketch", created_by: KEYBOARD_PERSON, created_at: "2026-11-10T09:30:00Z", shared: true, references: items.map((i) => i.id), drawn: [], layout: {} }],
+    boards: [{ id: "k-quay", case_id: KEYBOARD_CASE, name: "Quay sketch", created_by: KEYBOARD_PERSON, created_at: "2026-11-10T09:30:00Z", shared: true, references: items.map((i) => i.id), drawn: [], layout: {}, storedOnly: true }],
   };
 }
 

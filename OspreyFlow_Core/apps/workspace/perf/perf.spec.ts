@@ -9,7 +9,8 @@
 // phase's exit evidence, not re-asserted here on every PR.
 import { expect, test } from "@playwright/test";
 
-import { FIXTURE_EDGE_COUNT, FIXTURE_NODE_COUNT } from "./fixture";
+// The fixture is the shared package's (slice GG2a), imported by the package's name; the harness draws the same one.
+import { FIXTURE_EDGE_COUNT, FIXTURE_NODE_COUNT } from "@ospreyflow/glass-shared";
 
 // ADR-132: `OSPREY_PERF_BRAND=govuk npm run test:perf` measures the GOV.UK brand; unset, the OspreyFlow
 // brand, as before.
@@ -107,7 +108,9 @@ test("a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate", asy
     .toBeLessThan(100);
   await page.waitForTimeout(3000);
 
-  const canvas = page.locator("canvas.sigma-nodes");
+  // The canvas by its role, not by the class name Sigma 3 gives the layer it draws nodes on (WS4a): the
+  // renderer's layers fill the application element (`network-canvas__sigma`, inset 0), so the box is the same.
+  const canvas = page.getByRole("application", { name: "Network canvas" });
   const box = await canvas.boundingBox();
   if (!box) throw new Error("canvas not found");
   const cx = box.x + box.width / 2;

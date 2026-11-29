@@ -331,8 +331,9 @@ const NEVER = [
 const hiddenProblems = (html: string): string[] =>
   [/\b4 drawn items\b/, /\b4\b/, /withheld|cannot see|may not see|not shown to you|hidden/i].filter((re) => re.test(mainText(html))).map((re) => `the page says ${re}`);
 /** The two hidden fields a write's form holds (slice GG4c): the anti-forgery token and which write it is. Only these two, as written,
- * are set aside: any other hidden field is read with the rest. */
-const FORM_FIELDS = /<input type="hidden" name="_csrf" value="[A-Za-z0-9_-]+">|<input type="hidden" name="action" value="(?:make|share|delete)">/g;
+ * are set aside: any other hidden field is read with the rest. And the address of a drawing link to one of the reader's own items (slice
+ * GG4d: an item's id travels in a link's query, as a board's does, never in text): only that attribute, as written, is set aside. */
+const FORM_FIELDS = /<input type="hidden" name="_csrf" value="[A-Za-z0-9_-]+">|<input type="hidden" name="action" value="(?:make|share|delete)">| href="\/cases\/boards\?case=[^"&]+&amp;board=[^"&]+&amp;(?:change|withdraw)=[^"&]+"/g;
 const neverProblems = (html: string): string[] => NEVER.filter((word) => mainOf(html).replace(FORM_FIELDS, "").includes(word)).map((word) => `the page shows ${JSON.stringify(word)}`);
 
 // ------------------------------------------------------------------------------------------------ what the page should draw
@@ -527,7 +528,7 @@ const NAMED_FILTERS = [
   ".filter((field) => !NOT_SENT.includes(`${model}.${field}`) && !MAY_BE_ABSENT.includes(`${model}.${field}`))",
   ".filter((node) => drawnIds.has(node.id))",
   ".filter((node) => !drawnIds.has(node.id))",
-  // The picture's cut of a long label to what its box takes, marked with an ellipsis, the label whole in its table (BD34): characters of
+  // The picture's cut of a long label to what its box takes, marked with an ellipsis, the label whole in its table (BD50): characters of
   // one label, never an item or a link.
   '.slice(0, LABEL_LIMIT - 1).join("")}…',
 ];
@@ -1376,7 +1377,9 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       expect(await ask(`${base}/b-quay`, { method: "PATCH", ...as })).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
       expect(await ask(base, { method: "PUT" })).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
       // A route the real Conduit serves and the fixture does not model: never a 404 the real router would not give.
-      expect((await ask(`${base}/b-quay/items`, as)).status).toBe(500);
+      // Drawing's routes are modelled since GG4d: a GET of the items route is the real router's 405, never a 404.
+      expect(await ask(`${base}/b-quay/items`, as)).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
+      expect((await ask(`${base}/b-quay/matches`, as)).status).toBe(500);
       expect((await ask(`/v1/investigations/${CASE}/drawn-watches`, as)).status).toBe(500);
       expect(await ask("/v1/boards", as)).toEqual({ status: 404, body: { detail: "Not Found" } });
       // The right is checked before the case's gate and the board, as the route-level dependency runs first.

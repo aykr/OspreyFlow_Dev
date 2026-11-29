@@ -1,6 +1,6 @@
 /**
  * A board drawn as a picture above its tables on the GOV.UK tree (slice GG4e1; ADR-143 C6 and decision 4; ADR-152 decisions 1, 5 and 8;
- * FUNCTIONS row `drawing-boards`; scenario BD32 to BD39 of `spec/08_ACCEPTANCE_SCENARIOS.md`, written first):
+ * FUNCTIONS row `drawing-boards`; scenario BD48 to BD55 of `spec/08_ACCEPTANCE_SCENARIOS.md`, written first):
  * the view model (`server/views/boardPicture.ts`) and the SVG the real service writes, over the real page list and a fixture Conduit that
  * sends a stored place only for an item the reader is shown, as the route does (`boardsConduit.ts`). The browser's half (the page under the
  * real security policy, in Chromium and WebKit) is `test/csp/board-picture.spec.ts`; `tests/glass_trees/test_govuk_boards_scenario.py`
@@ -12,15 +12,15 @@
  * grid does not fit (the conductor's two answers of 28 November 2026).
  *
  * Which test fails if the invariant is broken (rule 12):
- *  - an item away from its stored place, a link not a line between its ends, a drawn item or link not dashed by class          -> BD32
- *  - an item the reader is not sent drawn, leaving a gap, a line ending in space, a place of the layout's own keys             -> BD33
- *  - a label written as markup, cut with no mark, an id of a node anywhere in the SVG                                          -> BD34
- *  - a style attribute, a colour attribute, a colour not a token's, a drawn class not dashed on the drawn colour               -> BD35
- *  - an unplaced reference on another item, off the surface, above a stored place, or its place written                        -> BD36
- *  - a board past 500 items drawn in part, or a table cut                                                                     -> BD37
- *  - the picture needing a script, without its name, or holding a tab stop                                                    -> BD38
+ *  - an item away from its stored place, a link not a line between its ends, a drawn item or link not dashed by class          -> BD48
+ *  - an item the reader is not sent drawn, leaving a gap, a line ending in space, a place of the layout's own keys             -> BD49
+ *  - a label written as markup, cut with no mark, an id of a node anywhere in the SVG                                          -> BD50
+ *  - a style attribute, a colour attribute, a colour not a token's, a drawn class not dashed on the drawn colour               -> BD51
+ *  - an unplaced reference on another item, off the surface, above a stored place, or its place written                        -> BD52
+ *  - a board past 500 items drawn in part, or a table cut                                                                     -> BD53
+ *  - the picture needing a script, without its name, or holding a tab stop                                                    -> BD54
  * Every planted fault is the real page (or the real file, the real view's input, or the real view model at its one call site) with one
- * thing changed, run through the same function that finds nothing in the real one (BD39, rule 15).
+ * thing changed, run through the same function that finds nothing in the real one (BD55, rule 15).
  */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -44,7 +44,7 @@ import { boardsConduit, openedOf } from "./boardsConduit.js";
 import type { Board, BoardsConduit, BoardsConduitOptions, Item, Link, Marking, Reader } from "./boardsConduit.js";
 import type * as BoardPictureModule from "../../server/views/boardPicture.js";
 
-/** Case 10's fault, off unless BD39 turns it on: the view model reads the layout's keys rather than the items the route sent. It stands
+/** Case 10's fault, off unless BD55 turns it on: the view model reads the layout's keys rather than the items the route sent. It stands
  * at the view model's one real call (`boardView`'s, which the served page goes through); off, every call is the real one, unchanged. */
 const planted = vi.hoisted(() => ({ itemsFromLayoutKeys: false }));
 vi.mock("../../server/views/boardPicture.js", async (importOriginal) => {
@@ -119,6 +119,7 @@ const BOARD: Board = {
   references: ["node-ledger-a", "node-ledger-b"],
   drawn: ["node-drawn-c", "node-drawn-d", "node-drawn-e"],
   layout: PLACES,
+  storedOnly: true,
 };
 
 interface WorldOf {
@@ -411,7 +412,7 @@ async function layoutKeyProblems(): Promise<string[]> {
 }
 
 describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
-  it("BD32: the picture holds each item at its stored place and each link as a line between its ends, the drawn ones by the drawn class, above the tables", async () => {
+  it("BD48: the picture holds each item at its stored place and each link as a line between its ends, the drawn ones by the drawn class, above the tables", async () => {
     const w = await world();
     const html = await page(w);
     const picture = pictureOf(html);
@@ -444,7 +445,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     expect(CENSUS.BoardOpened.left as readonly string[]).not.toContain("layout");
   });
 
-  it("BD33: an item the reader is not sent is in no part of the picture, and two readers each see only what the route sent them", async () => {
+  it("BD49: an item the reader is not sent is in no part of the picture, and two readers each see only what the route sent them", async () => {
     const lower = await world({ items: HIDDEN_ITEMS, links: HIDDEN_LINKS, board: HIDDEN_BOARD });
     const higher = await world({ items: HIDDEN_ITEMS, links: HIDDEN_LINKS, board: HIDDEN_BOARD, clearance: "SECRET" });
     const low = pictureOf(await page(lower));
@@ -468,7 +469,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     expect(built?.kind === "picture" ? built.lines : undefined).toEqual([{ x1: 192, y1: 240, x2: 768, y2: 240, drawn: false }]);
   });
 
-  it("BD34: each label is written as text, escaped, a long one cut with a mark and whole in its table, and no id is anywhere in the picture", async () => {
+  it("BD50: each label is written as text, escaped, a long one cut with a mark and whole in its table, and no id is anywhere in the picture", async () => {
     const long = "A very long label that no box could ever hold";
     const astral = `${"𝔸".repeat(14)}𝔹𝔹`;
     const items = ITEMS.map((i) =>
@@ -488,7 +489,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     expect(idProblems(pictureOf(await page(await world())), [...ITEMS.map((i) => i.id), ...LINKS.map((l) => l.id), ...ITEMS.flatMap((i) => (i.drawn ? [i.drawn.item_id] : [])), CASE, "b-picture", ME])).toEqual([]);
   });
 
-  it("BD35: the page has no style attribute, the picture is coloured and dashed by class alone, and every class's colour is a token's", async () => {
+  it("BD51: the page has no style attribute, the picture is coloured and dashed by class alone, and every class's colour is a token's", async () => {
     const html = await page(await world());
     expect(styleProblems(html)).toEqual([]);
     const picture = pictureOf(html);
@@ -514,7 +515,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     }
   });
 
-  it("BD36: items with no stored place stand on a grid below the stored places, none on another, the surface growing taller, and nothing is written", async () => {
+  it("BD52: items with no stored place stand on a grid below the stored places, none on another, the surface growing taller, and nothing is written", async () => {
     // A board made from a selection: references and no layout. Six to a row, 160 apart; rows 120 apart.
     const six = await world(selection(8));
     const html = await page(six);
@@ -547,7 +548,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     expect(crowdingProblems(footed)).toEqual([]);
   });
 
-  it("BD37: a board of 500 items is drawn whole; one of 501 is not drawn and says so, with its tables whole", { timeout: 120_000 }, async () => {
+  it("BD53: a board of 500 items is drawn whole; one of 501 is not drawn and says so, with its tables whole", { timeout: 120_000 }, async () => {
     const at500 = await world(selection(500));
     const started = performance.now();
     const html = await page(at500);
@@ -561,12 +562,12 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     const body = sentTo(at500);
     const viewStarted = performance.now();
     boardView(CASE, "b-picture", body);
-    console.info(`BD37: 500 items and 499 links: the page served in ${served.toFixed(0)} ms (the fixture's answer included), its view model in ${(performance.now() - viewStarted).toFixed(1)} ms, ${html.length} characters`);
+    console.info(`BD53: 500 items and 499 links: the page served in ${served.toFixed(0)} ms (the fixture's answer included), its view model in ${(performance.now() - viewStarted).toFixed(1)} ms, ${html.length} characters`);
     const past = await page(await world(selection(501)));
     expect(tooLargeProblems(past, 501)).toEqual([]);
   });
 
-  it("BD38: the picture is on the page as served with no script, is an image with its name, and adds nothing to the tab order", async () => {
+  it("BD54: the picture is on the page as served with no script, is an image with its name, and adds nothing to the tab order", async () => {
     const html = await page(await world());
     expect(scriptsOffProblems(html)).toEqual([]);
     expect(nameProblems(pictureOf(html))).toEqual([]);
@@ -576,7 +577,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     expect(main).not.toMatch(/<(?:form|button|input|select|textarea)\b|\stabindex=/);
   });
 
-  it("BD39: each check of BD32 to BD38 is red against the real page or view with one thing changed", { timeout: 120_000 }, async () => {
+  it("BD55: each check of BD48 to BD54 is red against the real page or view with one thing changed", { timeout: 120_000 }, async () => {
     const w = await world();
     const html = await page(w);
     const real = pictureOf(html);
@@ -619,7 +620,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     // 9: an item in the tab order, and the picture without its name.
     expect(nameProblems(pictureOf(changed('<rect class="board-picture__item', '<rect tabindex="0" class="board-picture__item'))).join()).toContain("tab order");
     expect(nameProblems(pictureOf(changed('role="img"', 'role="group"'))).join()).toContain("not role img");
-    // 10: a view model that draws the layout's keys rather than the route's items: BD33's own comparison, red in the view and in the
+    // 10: a view model that draws the layout's keys rather than the route's items: BD49's own comparison, red in the view and in the
     // page served, which then holds an item where the item not sent is stored.
     planted.itemsFromLayoutKeys = true;
     try {
@@ -635,7 +636,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
       "the picture holds node-ledger-a",
       "the picture has an id, a data attribute, a title or a description",
     ]);
-    // And two items one on another is seen (BD36's own check).
+    // And two items one on another is seen (BD52's own check).
     const stacked = { ...real, items: real.items.map((i) => ({ ...i, x: 192, y: 120 })) };
     expect(crowdingProblems(stacked).join()).toContain("is on");
     expect(crowdingProblems({ ...real, viewBox: [0, 0, 960, 300] }).join()).toContain("off the surface");

@@ -1,6 +1,6 @@
 /**
- * A board drawn as a picture on its GOV.UK page (slice GG4e1; ADR-143 C6 and decision 4; ADR-152 decisions 5 and 8; scenario BD32 to
- * BD39): where each item stands, where each link's two ends are, and how tall the surface is. Pure: nothing here is a call, and no place
+ * A board drawn as a picture on its GOV.UK page (slice GG4e1; ADR-143 C6 and decision 4; ADR-152 decisions 5 and 8; scenario BD48 to
+ * BD55): where each item stands, where each link's two ends are, and how tall the surface is. Pure: nothing here is a call, and no place
  * worked out here is written anywhere. The template (`tree-govuk/board-picture.njk`) writes what this gives, as attributes of an SVG;
  * every colour and dash is a class of `packages/design/primitives.css`, which the pages' stylesheet is built from.
  *
