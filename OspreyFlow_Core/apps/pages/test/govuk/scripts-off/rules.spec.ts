@@ -36,4 +36,24 @@ test.describe("what raises alerts with scripts switched off", () => {
       await conduit.stop();
     }
   });
+
+  test("RUO2: one rule's page and Changes are whole, and Show more is a link that works without a script (RM2a2)", async ({ page }) => {
+    const routes = ["rule-routes"];
+    const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r, n) => [r, `tok-rule-off-${n}-${r}`])));
+    const service = await startQueueService(assets, conduit.url, conduit.tokens["rule-author"] as string);
+    try {
+      await page.goto(`${service.base}/session/sign-in`);
+      await page.goto(`${service.base}/rules?case=case-rulebook&rule=rulebook-scheduled`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Accounts checked each morning");
+      await expect(page.getByRole("list", { name: "Runs of Accounts checked each morning" }).locator("li")).toHaveCount(2);
+      await page.goto(`${service.base}/rules?case=case-rulebook&changes=1`);
+      await expect(page.locator("table.rule__audit tbody tr")).toHaveCount(100);
+      await page.getByRole("link", { name: "Show more" }).press("Enter");
+      await expect(page.getByText("Showing 101 to 200 of 340 entries.")).toBeVisible();
+      expect(conduit.misses).toEqual([]);
+    } finally {
+      await service.stop();
+      await conduit.stop();
+    }
+  });
 });

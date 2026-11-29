@@ -79,7 +79,7 @@ def _explain(alert_id: str) -> Ask:
 
 
 def goldens() -> list[Golden]:
-    one = [Ask(path=_rules_path()), ME]
+    one = [Ask(path=_rules_path()), ME, Ask(path="/v1/investigations")]
     return [
         Golden("rule", "rule-author", [
             *one,

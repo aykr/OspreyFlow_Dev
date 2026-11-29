@@ -100,7 +100,7 @@ const sameFor = (csrf: string, html: string): string => html.split(csrf).join("C
 const linksOf = (html: string): { text: string; href: string }[] =>
   [...mainOf(html).matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({ text: plain(m[2] as string), href: unescaped(m[1] as string) }));
 const itemsOf = (html: string, name: string): string[] =>
-  [...((new RegExp(`<(?:ol|ul) class="govuk-list[^"]*" aria-label="${name}">([\\s\\S]*?)</(?:ol|ul)>`).exec(mainOf(html))?.[1] as string | undefined) ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map(
+  [...((new RegExp(`<(?:ol|ul) aria-label="${name}">([\\s\\S]*?)</(?:ol|ul)>`).exec(mainOf(html))?.[1] as string | undefined) ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map(
     (m) => plain(m[1] as string),
   );
 const auditRows = (html: string): string[][] =>
@@ -166,8 +166,8 @@ const DRAWN: Record<string, (b: Body) => void> = {
   "RuleVersion.proposed_by_name": (v) => void (v["proposed_by_name"] = "Pat Proposer"),
   "RuleVersion.decided_by_name": (v) => void (v["decided_by_name"] = "Pat Decider"),
   "RuleScheduleView.schedule": (s) => void (s["schedule"] = "every Monday at 07:00 (Europe/London)"),
-  "RuleScheduleView.state": (s) => void (s["state"] = "paused"),
-  "RuleScheduleView.words": (s) => void ((s["state"] = "paused"), (s["words"] = "Paused by its author.")),
+  "RuleScheduleView.state": (s) => void (s["state"] = "stopped"),
+  "RuleScheduleView.words": (s) => void ((s["state"] = "stopped"), (s["words"] = "Stopped: its author retired it.")),
   "RuleScheduleView.next_run": (s) => void (s["next_run"] = "2026-11-25T06:00:00Z"),
   "RuleScheduleView.runs": (s) => void (s["runs"] as unknown[]).reverse(),
   "RuleRun.slot": (r) => void (r["slot"] = "2026-11-01T06:00:00Z"),
@@ -186,7 +186,7 @@ describe("one rule's page and Changes on the GOV.UK tree", () => {
     const v = await visit();
     const res = await v.get(rulePage(SENTENCE));
     expect(res.status).toBe(200);
-    expect(mainOf(res.text)).toContain("<h1 class=\"govuk-heading-l\">Older people paying companies</h1>");
+    expect(mainOf(res.text)).toContain("<h1>Older people paying companies</h1>");
     const text = words(res.text);
     expect(text).toContain("When a Person whose age is above 70, is linked by PAID to an Organisation: a high-severity alert for the case team.");
     expect(text).toContain("Runs after each load commits");
@@ -197,7 +197,7 @@ describe("one rule's page and Changes on the GOV.UK tree", () => {
       "Version 2: changed by Robin Rulewright 10 November 2026, 14:30 UTC · approved by Chris Checker — Raised the age from 65 to 70",
     ]);
     // Read from the rule the list sent: no sentence route is asked (it reads a drawn pattern, not a rule).
-    expect(v.conduit.calls.map((c) => c.url)).toEqual([RULES, ME, `${RULES}/${SENTENCE}/versions`]);
+    expect(v.conduit.calls.map((c) => c.url)).toEqual([RULES, ME, "/v1/investigations", `${RULES}/${SENTENCE}/versions`]);
     const template = await v.get(rulePage(STRUCTURING));
     expect(words(template.text)).toContain("3+ movements each under 10,000, summing past it, within 7 day(s)");
     for (const raw of ["threshold", "minimum_count", "window_days", "typology", "{"]) expect(words(template.text), raw).not.toContain(raw);
@@ -428,7 +428,7 @@ describe("one rule's page and Changes on the GOV.UK tree", () => {
   }, 600_000);
 
   it("RU26: the keyboard's order and scripts off are walked by their own specs", () => {
-    expect(read(PAGES_DIR, "test", "govuk", "keyboard", "rules.spec.ts")).toContain("RUK3");
+    expect(read(PAGES_DIR, "test", "govuk", "keyboard", "rules.spec.ts")).toContain("RUK4");
     expect(read(PAGES_DIR, "test", "govuk", "scripts-off", "rules.spec.ts")).toContain("RUO2");
   });
 

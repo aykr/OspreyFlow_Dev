@@ -28,6 +28,7 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 import { FILTERED, RULES_PATH, RULES_WORDS, filtered, readLists, readSources, rulesHref } from "./views/rulesWords.js";
 import type { FilterKey } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { changesGet, ruleGet, ruleHref } from "./rule.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -69,6 +70,9 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
   const settings = req.app.locals["studio"] as Settings;
   const caseId = identifier(req.query["case"]);
   if (caseId === undefined) return notFound(res);
+  // RM2a2: one rule, its file, or the case's Changes, on the same page.
+  if (req.query["rule"] !== undefined) return ruleGet(req, res, caseId);
+  if (req.query["changes"] !== undefined) return req.query["changes"] === "1" ? changesGet(req, res, caseId) : notFound(res);
   const auth = req.session.auth;
   if (!auth || !settings.forward) return unreadable(res, settings, 503);
   let conduit: Conduit;
@@ -94,7 +98,7 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
   if (rows === undefined || lists === undefined) return unreadable(res, settings);
   const filters = filtersOf(req);
   const watches = servedPaths(req).has("/watches") ? `/watches?case=${encodeURIComponent(caseId)}` : undefined;
-  const shown = filtered(rows, filters).map((row) => ({ ...row, href: row.isWatch ? watches : undefined }));
+  const shown = filtered(rows, filters).map((row) => ({ ...row, href: row.isWatch ? watches : ruleHref(caseId, row.id) }));
   draw(res, 200, {
     kind: "inventory",
     caseId,

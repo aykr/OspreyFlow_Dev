@@ -128,13 +128,15 @@ function fieldsOf(file: string, name: string): { field: string; required: boolea
 
 /** The scenario's "Left out, by field name" sentence, held here too: `test_govuk_rules_scenario.py` holds them equal. */
 const LEFT_OUT = [
-  "AlertSource.id", "AlertSource.rule_id", "AlertSource.kind", "AlertSource.maker", "AlertSource.owner", "SuppressedAlert.by",
+  "AlertSource.rule_id", "AlertSource.kind", "AlertSource.maker", "AlertSource.owner", "SuppressedAlert.by",
   "ScreeningListStatus.location", "ScreeningListStatus.attempted_at", "ScreeningListStatus.schedule", "ScreeningListStatus.schedule_owner",
   "ScreeningListsOverview.can_manage",
 ];
 /** How each drawn field is changed, on the first row (the structuring rule, with two suppressed alerts) or the first list. */
 const DRAWN: Record<string, (row: Body) => void> = {
   "AlertSource.name": (r) => void (r["name"] = "Another rule"),
+  // RM2a2: a rule's name links to its page, so its id is drawn, in that link's address alone.
+  "AlertSource.id": (r) => void (r["id"] = "another-rule"),
   "AlertSource.source": (r) => void (r["source"] = "watch"),
   "AlertSource.maker_name": (r) => void (r["maker_name"] = "Robin Other"),
   "AlertSource.dataset_id": (r) => void (r["dataset_id"] = "moorland-extract"),

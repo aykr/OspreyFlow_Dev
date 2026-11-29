@@ -211,6 +211,31 @@
     {
       "body": [
         {
+          "created_at": "2026-11-02T09:00:00Z",
+          "created_by": "analyst-official",
+          "dataset_ids": [
+            "harbour-extract"
+          ],
+          "datasets": [
+            "Harbour prison extract (synthetic)"
+          ],
+          "domains": [
+            "niem"
+          ],
+          "id": "case-rulebook",
+          "level": "author",
+          "name": "Rulebook",
+          "tab_hidden": false
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
           "action": "deploy",
           "budget_ms": 5000,
           "decided_at": null,

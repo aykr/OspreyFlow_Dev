@@ -1,7 +1,7 @@
 """Scenario RU: Rules and Monitoring as a page of the GOV.UK tree, *What raises alerts* and the screening lists (slice RM2a1 onward;
 ADR-146 decision 5; ADR-152 decisions 5, 6, 7 and 12; the reports and alerts briefs of 28 November 2026, every question answered (a)).
 
-This file holds the document, the page test (`apps/pages/test/govuk/rules.test.ts`), the page's own function row (`alert-rules`), the
+This file holds the document, the page tests (`apps/pages/test/govuk/rules.test.ts`, and from RU14 RM2a2's `rule.test.ts`), the page's own function row (`alert-rules`), the
 route list and the page module in step, as `test_govuk_published_scenario.py` does for scenario PB.
 
 * a scenario row with no page test case, or a case with no row            -> `test_every_scenario_has_a_page_test_and_back`
@@ -22,8 +22,9 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
 `OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md` and the files its rows cite, and under `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`,
 `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/rules.test.ts`, `apps/pages/test/govuk/keyboard/rules.spec.ts`,
-`apps/pages/test/govuk/scripts-off/rules.spec.ts`, `apps/pages/server/{rules,pageList}.ts` and
-`packages/schemas/generated/{AlertSource,SuppressedAlert,ScreeningListsOverview}.ts`.
+`apps/pages/test/govuk/scripts-off/rules.spec.ts`, `apps/pages/test/govuk/rule.test.ts` (RM2a2), `apps/pages/server/{rules,pageList}.ts`
+and `packages/schemas/generated/{AlertSource,SuppressedAlert,ScreeningListsOverview,TypologyRule,RuleVersion,RuleScheduleView,RuleRun,
+RuleAuditPage,RuleAuditEntry}.ts`.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same checks the real inputs pass.
 """
@@ -47,7 +48,8 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "rules.test.ts"
-PART_TESTS: list[tuple[int, Path]] = []
+#: Each later part's page test and the first row it writes (RM2a2: one rule's page and Changes, from RU14).
+PART_TESTS: list[tuple[int, Path]] = [(14, PAGES / "test" / "govuk" / "rule.test.ts")]
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "rules.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "rules.spec.ts"
 PAGE_MODULE = PAGES / "server" / "rules.ts"
@@ -61,14 +63,23 @@ PAGE_TEST_NAME = "rules.test.ts"
 PATH = "/rules"
 ROW = "alert-rules"
 #: The rows of each part, in order: RM2a1's, then each later part's after them.
-EXPECTED_IDS = [f"RU{n}" for n in range(1, 14)]
+EXPECTED_IDS = [f"RU{n}" for n in range(1, 27)]
 ROW_NAME = "Rules and Monitoring: what raises alerts, the rules, their editor, tests, changes and screening lists"
 ROW_SLICE = "RM1"
 #: The types the census walks.
-CENSUS_TYPES = ("AlertSource", "SuppressedAlert", "ScreeningListStatus", "ScreeningListsOverview")
+CENSUS_TYPES = ("AlertSource", "SuppressedAlert", "ScreeningListStatus", "ScreeningListsOverview",
+                "TypologyRule", "RuleVersion", "RuleScheduleView", "RuleRun", "RuleAuditPage", "RuleAuditEntry")  # fmt: skip
 #: The generated file each census type is declared in.
 GENERATED_FILE = {"AlertSource": "AlertSource", "SuppressedAlert": "SuppressedAlert", "ScreeningListStatus": "ScreeningListsOverview",
-                  "ScreeningListsOverview": "ScreeningListsOverview"}  # fmt: skip
+                  "ScreeningListsOverview": "ScreeningListsOverview", "TypologyRule": "TypologyRule", "RuleVersion": "RuleVersion",
+                  "RuleScheduleView": "RuleScheduleView", "RuleRun": "RuleRun", "RuleAuditPage": "RuleAuditPage",
+                  "RuleAuditEntry": "RuleAuditEntry"}  # fmt: skip
+#: Each census sentence, the page test whose LEFT_OUT list holds it equal, and the types it may name (RM2a1's, then RM2a2's).
+CENSUS_SENTENCES = (
+    ("**Left out, by field name**", PAGE_TEST_NAME, ("AlertSource", "SuppressedAlert", "ScreeningListStatus", "ScreeningListsOverview")),
+    ("**Left out of a rule's page, by field name**", "rule.test.ts",
+     ("TypologyRule", "RuleVersion", "RuleScheduleView", "RuleRun", "RuleAuditPage", "RuleAuditEntry")),
+)  # fmt: skip
 
 
 def read(path: Path) -> str:
@@ -115,8 +126,8 @@ def fields_of(text: str, name: str) -> list[str]:
     return re.findall(r"^  ([a-z_]+)\??: ", found.group(1), flags=re.MULTILINE) if found else []
 
 
-def left_out(section: str) -> list[str]:
-    sentence = re.search(r"\*\*Left out, by field name\*\*([^\n]*)", section)
+def left_out(section: str, heading: str = "**Left out, by field name**") -> list[str]:
+    sentence = re.search(re.escape(heading) + r"([^\n]*)", section)
     return re.findall(r"`([A-Za-z]+\.[a-z_]+)`", sentence.group(1)) if sentence else []
 
 
@@ -207,25 +218,28 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
 
 
 def census_problems(data: dict[str, Any]) -> list[str]:
-    named = left_out(section_of(data["spec_08"]))
-    if not named:
-        return ["the scenario names no field as left out"]
     found: list[str] = []
-    for key in named:
-        type_name, _, field = key.partition(".")
-        if type_name not in CENSUS_TYPES:
-            found.append(f"{key}: {type_name} is not a type the census walks")
-        elif field not in fields_of(data["generated"][type_name], type_name):
-            found.append(f"{key}: the generated {type_name} has no field {field}")
-    if len(set(named)) != len(named):
-        found.append("a field is named as left out twice")
-    held = re.search(r"const LEFT_OUT = \[([^\]]*)\]", data["page_test"])
-    in_test = re.findall(r'"([A-Za-z]+\.[a-z_]+)"', held.group(1)) if held else []
-    if not in_test:
-        found.append(f"{PAGE_TEST_NAME} holds no LEFT_OUT list")
-    elif sorted(in_test) != sorted(named):
-        found.append(f"the page test's LEFT_OUT list and the scenario's sentence differ: only in the test {sorted(set(in_test) - set(named))}, "
-                     f"only in the scenario {sorted(set(named) - set(in_test))}")  # fmt: skip
+    texts = {PAGE_TEST_NAME: data["page_test"], **{name: text for name, (_, text) in data["part_tests"].items()}}
+    for heading, test_name, types in CENSUS_SENTENCES:
+        named = left_out(section_of(data["spec_08"]), heading)
+        if not named:
+            found.append(f"the scenario names no field as left out under {heading}")
+            continue
+        for key in named:
+            type_name, _, field = key.partition(".")
+            if type_name not in types:
+                found.append(f"{key}: {type_name} is not a type the census walks under {heading}")
+            elif field not in fields_of(data["generated"][type_name], type_name):
+                found.append(f"{key}: the generated {type_name} has no field {field}")
+        if len(set(named)) != len(named):
+            found.append(f"a field is named as left out twice under {heading}")
+        held = re.search(r"const LEFT_OUT = \[([^\]]*)\]", texts.get(test_name, ""))
+        in_test = re.findall(r'"([A-Za-z]+\.[a-z_]+)"', held.group(1)) if held else []
+        if not in_test:
+            found.append(f"{test_name} holds no LEFT_OUT list")
+        elif sorted(in_test) != sorted(named):
+            found.append(f"{test_name}'s LEFT_OUT list and the scenario's sentence differ: only in the test {sorted(set(in_test) - set(named))}, "
+                         f"only in the scenario {sorted(set(named) - set(in_test))}")  # fmt: skip
     return found
 
 
@@ -348,6 +362,15 @@ def _in_section(old: str, new: str) -> Callable[[dict[str, Any]], None]:
     return plant
 
 
+def _part(name: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        first, text = data["part_tests"][name]
+        assert old in text, f"the plant's anchor {old!r} is not in {name}"
+        data["part_tests"][name] = (first, text.replace(old, new, 1))
+
+    return plant
+
+
 def _row(**changes: Any) -> Callable[[dict[str, Any]], None]:
     def plant(data: dict[str, Any]) -> None:
         next(r for r in data["functions"] if r["id"] == ROW).update(changes)
@@ -372,6 +395,12 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a left-out field the type does not have", _in_section("`AlertSource.rule_id`", "`AlertSource.colour`"), census_problems, "no field colour"),
     ("a left-out field of a type the census does not walk", _in_section("`AlertSource.rule_id`", "`PackDraft.marking`"), census_problems, "not a type"),
     ("the page test's list not the scenario's", _replace("page_test", "const LEFT_OUT = [", 'const LEFT_OUT = ["AlertSource.name", '), census_problems, "differ"),
+    # RM2a2: the rule page's own census sentence and list.
+    ("a rule page's left-out field the type does not have", _in_section("`RuleRun.run_as`", "`RuleRun.colour`"), census_problems, "no field colour"),
+    ("a rule page's field under the other sentence", _in_section("`RuleRun.run_as`", "`AlertSource.kind`"), census_problems, "not a type the census walks"),
+    ("the rule page test's list not the scenario's", _part("rule.test.ts", "const LEFT_OUT = [", 'const LEFT_OUT = ["TypologyRule.name", '), census_problems, "rule.test.ts's LEFT_OUT"),
+    ("a rule page row removed", _without_row("RU20"), scenario_problems, "titled RU20, which is no scenario"),
+    ("a rule page case retitled", _part("rule.test.ts", 'it("RU21: ', 'it("RU91: '), scenario_problems, "titled RU21"),
     ("the row without its scenario", _row(scenario=""), function_problems, "scenario"),
     ("the row routed before the function is whole", _row(route=PATH), function_problems, "stays empty"),
     ("the row on another slice", _row(slice="GR3"), function_problems, "has moved"),

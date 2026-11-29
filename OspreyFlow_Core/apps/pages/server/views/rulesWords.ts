@@ -88,6 +88,8 @@ export interface SuppressedView {
 
 /** One row as drawn: each filtered column's words (what its filter is matched against), and the rest. */
 export interface SourceView {
+  /** The rule's or watch's own id: only ever in a link's address (RM2a2: a rule's name opens its page). */
+  id: string;
   cells: Record<FilterKey, string>;
   isWatch: boolean;
   stoppedWhy: string | undefined;
@@ -133,6 +135,7 @@ export function readSources(body: unknown): SourceView[] | undefined {
     const named = (value: unknown): string => (isText(value) ? value : RULES_WORDS.someone);
     const share = s["not_of_interest"];
     return {
+      id: s["id"] as string,
       cells: {
         name: s["name"] as string,
         maker: named(s["maker_name"]),

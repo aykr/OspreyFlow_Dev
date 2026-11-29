@@ -40,8 +40,8 @@ async function stops(page: Page): Promise<string[]> {
   return seen;
 }
 
-async function withService(run: (service: Govuk, conduit: GoldenConduit) => Promise<void>, reader = "rules-official"): Promise<void> {
-  const conduit = await goldenConduit(ROUTES, Object.fromEntries(goldenReaders(ROUTES).map((r, n) => [r, `tok-rules-keyboard-${n}-${r}`])));
+async function withService(run: (service: Govuk, conduit: GoldenConduit) => Promise<void>, reader = "rules-official", routes = ROUTES): Promise<void> {
+  const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r, n) => [r, `tok-rules-keyboard-${n}-${r}`])));
   const service = await startQueueService(assets, conduit.url, conduit.tokens[reader] as string);
   try {
     await run(service, conduit);
@@ -106,5 +106,54 @@ test.describe("what raises alerts with scripts", () => {
       const others = conduit.misses.filter((m) => !m.path.startsWith("/v1/alerts/") && !m.path.startsWith("/v1/me"));
       conduit.misses.splice(0, conduit.misses.length, ...others);
     });
+  });
+
+  test("RUK4: Enter on a rule's name opens its page (RM2a2)", async ({ page }) => {
+    await withService(async ({ base }, conduit) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/rules?case=case-rules`);
+      const link = page.getByRole("link", { name: "Payments just under the limit" });
+      await expect(link).toHaveAttribute("href", "/rules?case=case-rules&rule=structuring-rules");
+      const asked = page.waitForRequest((r) => r.url().endsWith("/rules?case=case-rules&rule=structuring-rules"));
+      await link.focus();
+      await page.keyboard.press("Enter");
+      await asked;
+      await page.waitForLoadState();
+      // The rule's own page is walked over its own goldens (RUK5); what it asks of this world is not this world's goldens'.
+      const others = conduit.misses.filter(
+        (m) => !m.path.startsWith("/v1/investigations/case-rules/rules") && !m.path.startsWith("/v1/me") && m.path !== "/v1/investigations",
+      );
+      conduit.misses.splice(0, conduit.misses.length, ...others);
+    });
+  });
+});
+
+test.describe("one rule and its changes with scripts (RM2a2)", () => {
+  test("RUK5: Tab reaches each download, Show its alerts, Changes and the way back, in the page's order; Enter on Changes, then on Show more, pages on", async ({ page }) => {
+    await withService(
+      async ({ base }) => {
+        await page.goto(`${base}/session/sign-in`);
+        await page.goto(`${base}/rules?case=case-rulebook&rule=rulebook-sentence`);
+        expect(await stops(page)).toEqual([
+          "a: Skip to main content",
+          "button: Sign out",
+          "a: Download as BPMN",
+          "a: Download as DMN",
+          "a: Show its alerts",
+          "a: Changes to this case's rules",
+          "a: Back to what raises alerts",
+        ]);
+        await page.getByRole("link", { name: "Changes to this case's rules" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/changes=1$/);
+        await expect(page.getByText("Showing 1 to 100 of 340 entries.")).toBeVisible();
+        await page.getByRole("link", { name: "Show more" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/offset=100$/);
+        await expect(page.getByText("Showing 101 to 200 of 340 entries.")).toBeVisible();
+      },
+      "rule-author",
+      ["rule-routes"],
+    );
   });
 });
