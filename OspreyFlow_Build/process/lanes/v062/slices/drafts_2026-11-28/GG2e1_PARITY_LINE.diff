@@ -1,0 +1,30 @@
+# GG2e1: the parity line the owner ruled on 26 November 2026, about 10:35 UTC ("GG2e Q2 (a): a parity line").
+# PARITY_EXCEPTIONS.yaml is the owner's file ("Each line is the owner's: his reason, and the day he agreed it",
+# its line 2), so this is a diff for him to approve and apply. The builder never writes it.
+#
+# Why a new line, not the existing one: `scripts-off-drawn-canvas` says "With scripts off a table takes the place of
+# the graph". The live working set has no HTTP read (only the delta stream, `services/api/app.py:22138`), so no table
+# can take its place on that page. What the page offers instead is a sentence and links to the case's saved views,
+# which GG2b and GG2d draw as tables. The existing line's condition is not met, so it cannot cover this page.
+#
+# With the line applied, GG2e1 adds `scripts-off-live-working-set` to `SCRIPTS_OFF_CLASS`
+# (`OspreyFlow_Build/tests/glass_trees/test_functions_yaml.py:67`), red first: the line refused while the class is unknown.
+--- a/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
++++ b/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
+@@ -3,7 +3,7 @@
+ # A line lists only what one tree lacks, never a version or a look difference (decision 9).
+ #
+ #   id      a function's id in FUNCTIONS.yaml, or (for a "scripts off only" line) the name of a class of
+-#           behaviour: scripts-off-resize, scripts-off-reorder or scripts-off-drawn-canvas
++#           behaviour: scripts-off-resize, scripts-off-reorder, scripts-off-drawn-canvas or scripts-off-live-working-set
+ #   reason  why it is left out
+ #   scope   whole function        the function has no GOV.UK page, and the tree is complete without it
+ #           part of a function    one named part is left out; the rest of the function stays a function
+@@ -46,3 +46,7 @@
+     reason: "The drawn canvases (the graph, the map and the Studio canvases) need a script. With scripts off a table takes the place of the graph, and every task can still be done."
+     scope: "scripts off only"
+     agreed: "the owner, 20 November 2026"
++  - id: scripts-off-live-working-set
++    reason: "The live working set reaches a page only through the delta stream, which needs a script. With scripts off the live graph page says so in words and links to each of the case's saved views, each of which is drawn as tables; every task of reading the graph can still be done there."
++    scope: "scripts off only"
++    agreed: "the owner, 26 November 2026 (GG2e question 2 (a)); these words approved on 28 November 2026"

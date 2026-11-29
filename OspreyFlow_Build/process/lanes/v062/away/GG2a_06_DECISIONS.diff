@@ -1,0 +1,14 @@
+# GG2a (away round, 25 November 2026): ADR-152's R4 bullet names the perf fixture by its old place. Slice GG2a moved
+# it to the shared package (the owner's ruling 3(a)). spec/06_DECISIONS.md is not this round's to edit. Line 1541's
+# citation of `apps/workspace/perf/fixture.ts:10` is a dated audit record of the file as it was, and is left.
+--- a/OspreyFlow_Build/spec/06_DECISIONS.md
++++ b/OspreyFlow_Build/spec/06_DECISIONS.md
+@@ -41092,7 +41092,7 @@
+    - **The new modules start on Sigma 4.** The graph and map modules in `pages` use Sigma 4.0.x, with
+      `@sigma/layer-maplibre` 4.0.1 and `maplibre-gl` `>=6.4.1 <7`, written against the version 4 interfaces
+      from the start (styles, built-in dashed and curved links), not ported program by program.
+-   - **R4's first step decides it for both.** It is a page that mounts the graph module on `perf/fixture.ts`'s
++   - **R4's first step decides it for both.** It is a page that mounts the graph module on the perf fixture's (`packages/glass-shared/src/perf/fixture.ts`, moved from the workspace's `perf/` by slice GG2a)
+      50k/250k set, with a Sigma 4 readiness signal (Sigma 4 has no `canvas.sigma-nodes`) shown red on a
+      planted wrong selector, then measured against `spec/02` §5.
+    - **If it meets the budget**, the React workspace moves to Sigma 4 at once, as its own slice, **WS4**. WS4
