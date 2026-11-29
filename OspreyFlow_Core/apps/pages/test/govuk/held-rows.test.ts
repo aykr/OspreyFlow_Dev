@@ -186,6 +186,13 @@ describe("held rows on the GOV.UK rules page", () => {
     expect(words(asked.text)).toContain("Release and load 2 rows of harbour-payments.csv, held 22 November 2026, 07:30 UTC?");
     expect(hiddenOf(asked.text, "id")).toEqual(A_IDS);
     expect(writesOf(v)).toEqual([]);
+    // Ids the question did not show — another load's, a row hidden from the person, a row not there — are not sent, and the hidden and the
+    // missing are answered alike.
+    for (const ids of [[...A_IDS, "held-b-1"], ["held-b-secret"], ["held-none"]]) {
+      const moved = await v.post({ action: "release", load: ids[0] === "held-a-1" ? "load-held-a" : "load-held-b", reason: "", confirm: "1", id: ids });
+      expect(moved.headers["location"], ids.join()).toBe(`${PAGE}&problem=moved`);
+    }
+    expect(writesOf(v)).toEqual([]);
     const done = await v.post({ action: "release", load: "load-held-a", reason: "", confirm: "1", id: A_IDS });
     expect(done.status).toBe(303);
     expect(done.headers["location"]).toBe(`${PAGE}&done=released&links=2`);
