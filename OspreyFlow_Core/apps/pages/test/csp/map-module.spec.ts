@@ -221,6 +221,13 @@ function failures(run: Run): string[] {
   return out;
 }
 
+/** MapLibre's own pool (`util/worker_pool.ts`): one worker, except on Safari's engine, where it is half the machine's cores,
+ * at least one and at most three. The module sets no count of its own. */
+function expectWorkerPool(run: Run, browserName: string): void {
+  expect(run.workers.length).toBeGreaterThanOrEqual(1);
+  expect(run.workers.length).toBeLessThanOrEqual(browserName === "webkit" ? 3 : 1);
+}
+
 test.describe("the map module through the page service (GG5b1)", () => {
   test("MP15: the module reaches ready, with the basemap read by range through the forwarder and drawn, and the label drawn from the glyph route", async ({ page }) => {
     const run = await openMap(page, "self");
@@ -235,16 +242,18 @@ test.describe("the map module through the page service (GG5b1)", () => {
     }
   });
 
-  test("MP16: the worker is MapLibre's file from the page's own origin, served as .js, under worker-src 'self'", async ({ page }) => {
+  test("MP16: the worker is MapLibre's file from the page's own origin, served as .js, under worker-src 'self'", async ({ page, browserName }) => {
     const run = await openMap(page, "self");
     expect(failures(run)).toEqual([]);
     expect(run.policy).toContain("worker-src 'self'");
-    expect(run.workers).toEqual([`${server.origin}/assets/pages/${server.files.worker}`]);
+    expectWorkerPool(run, browserName);
+    expect([...new Set(run.workers)]).toEqual([`${server.origin}/assets/pages/${server.files.worker}`]);
     const served = run.served.filter((s) => s.path === `/assets/pages/${server.files.worker}`);
-    expect(served.map((s) => [s.status, s.type])).toEqual([[200, "text/javascript; charset=utf-8"]]);
+    expect(served.length).toBeGreaterThan(0);
+    for (const s of served) expect([s.status, s.type]).toEqual([200, "text/javascript; charset=utf-8"]);
   });
 
-  test("MP17: the policy is the page service's own, and nothing in the document or the worker is refused by it", async ({ page }) => {
+  test("MP17: the policy is the page service's own, and nothing in the document or the worker is refused by it", async ({ page, browserName }) => {
     const run = await openMap(page, "self");
     expect(run.policy).toBe(
       "default-src 'self';script-src 'self' " +
@@ -257,7 +266,7 @@ test.describe("the map module through the page service (GG5b1)", () => {
     expect(run.consoleRefusals).toEqual([]);
     // The worker's record was read: a worker whose record could not be read is not taken for one refused nothing.
     expect(run.unreadWorkers).toEqual([]);
-    expect(run.workers.length).toBe(1);
+    expectWorkerPool(run, browserName);
   });
 
   test("MP18: no request leaves the page's own origin", async ({ page }) => {

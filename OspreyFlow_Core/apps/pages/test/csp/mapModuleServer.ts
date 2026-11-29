@@ -15,7 +15,7 @@
 // every request that reaches it: a request it records left the page's origin, whatever the browser's own events said.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import type { Server } from "node:http";
+import type { Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -159,7 +159,20 @@ function close(server: Server): Promise<void> {
   });
 }
 
-const escapeAttribute = (s: string): string => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+/**
+ * For this plain-http loopback test server only: takes `Secure` off the cookies the service sets. A deployment's browser reaches
+ * the service over TLS, ended at the front proxy; Playwright's WebKit keeps no `Secure` cookie from `http://127.0.0.1` (measured:
+ * sign-in then redirects for ever), where Chromium does. The browser still holds the session cookie and sends it itself. The
+ * service's own cookie attributes are `test/server/session.test.ts`'s to prove, not this run's.
+ */
+function keepCookiesOverLoopback(res: ServerResponse): void {
+  const setHeader = res.setHeader.bind(res);
+  const insecure = (cookie: string): string => cookie.replace(/;\s*Secure(?=;|$)/i, "");
+  res.setHeader = (name, value) =>
+    setHeader(name, name.toLowerCase() !== "set-cookie" || typeof value === "number" ? value : typeof value === "string" ? insecure(value) : value.map(insecure));
+}
+
+const escapeAttribute =(s: string): string => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 export async function startModuleServer(): Promise<ModuleServer> {
   const root = mkdtempSync(join(tmpdir(), "ospreyflow-pages-map-module-"));
@@ -240,6 +253,7 @@ try {
       const range = req.headers["range"];
       served.push({ method: req.method ?? "", path, ...(typeof range === "string" ? { range } : {}), status: res.statusCode, type: String(res.getHeader("content-type") ?? "") });
     });
+    keepCookiesOverLoopback(res);
     app(req, res);
   });
   const other = express();
