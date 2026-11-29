@@ -138,6 +138,28 @@ describe("withChunkedLayerRefresh", () => {
     expect({ ...wrapped, lifecycle: undefined }).toEqual({ ...layer, lifecycle: undefined });
   });
 
+  // WS4b round 4: on Sigma 4 each share is drawn as a whole frame, every link included. At 2,000 a frame the 50,000-node
+  // budget fixture took 25 whole-scene frames, one after another, and `perf/community-links.spec.ts` waited behind them
+  // past its 30 s. Asked as the canvas asks (`glassPrimitivesFor`: no share given).
+  it.each([
+    [5_000, [2000, 2000, 1000]],
+    [8_000, [2000, 2000, 2000, 2000]],
+    [8_001, [2001, 2001, 2001, 1998]],
+    [50_000, [12_500, 12_500, 12_500, 12_500]],
+  ])("spreads a texture's refresh of %i nodes over no more than four frames", (count, shares) => {
+    const { renderer, calls, frames, runFrames } = fakeRenderer(count);
+    const { layer, held } = fakeLayer();
+    withChunkedLayerRefresh(layer, () => renderer, (s) => frames.push(s)).lifecycle({
+      requestRefresh: () => undefined,
+      gl: "gl",
+    });
+    held.context!.requestRefresh();
+    expect(calls).toEqual([]);
+    runFrames();
+    expect(calls.map((c) => c?.partialGraph?.nodes?.length)).toEqual(shares);
+    expect(new Set(calls.flatMap((c) => c?.partialGraph?.nodes ?? [])).size).toBe(count);
+  });
+
   it("leaves a layer with no lifecycle as it is", () => {
     const plain = { name: "fill", glsl: "" };
     expect(withChunkedLayerRefresh(plain, () => undefined)).toBe(plain);
