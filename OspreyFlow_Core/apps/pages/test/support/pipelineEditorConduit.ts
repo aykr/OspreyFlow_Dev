@@ -366,7 +366,14 @@ export function gateProblems(graph: Graph): string[] {
   for (const step of steps) {
     const c = step.config ?? {};
     const missing = (key: string): boolean => c[key] === undefined || c[key] === "" || (Array.isArray(c[key]) && (c[key] as unknown[]).length === 0);
-    const need: Record<string, string[]> = { lookup: ["input", "list", "on", "add"], filter: ["input", "keep"], derive: ["input", "column", "columns"], dedupe: ["input", "on"] };
+    const need: Record<string, string[]> = {
+      lookup: ["input", "list", "on", "add"],
+      filter: ["input", "keep"],
+      derive: ["input", "column", "columns"],
+      dedupe: ["input", "on"],
+      join: ["left", "right", "left_key", "right_key"],
+    };
+    if (step.kind === "union" && (!Array.isArray(c["inputs"]) || (c["inputs"] as unknown[]).length < 2)) problems.push(`step '${step.label}': a union stacks two or more tables`);
     for (const key of need[step.kind] ?? []) if (missing(key)) problems.push(`step '${step.label}': ${key} is not set`);
   }
   return problems;
