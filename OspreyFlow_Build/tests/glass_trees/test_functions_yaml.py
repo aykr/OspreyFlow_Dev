@@ -83,7 +83,6 @@ KNOWN_WITHOUT_SCENARIO = {
     "working-set",
     "ask-chat",
     "drawing-boards",
-    "matrix-ownership",
     "reports-dashboards",
     "needs-you",
     "top-bar-home",
