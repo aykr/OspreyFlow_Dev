@@ -50,6 +50,8 @@ interface RunsView {
   days: string[];
   rows: RowView[];
   links: { text: string; href: string }[];
+  /** Each deployed pipeline's external orchestration and quota (slice IS5d5), a page of its own under Runs. */
+  external: { text: string; href: string }[];
   /** The analyst promotions into the dataset (slice IS5d3a), a page of its own under Runs; null with no dataset. */
   promotions: string | null;
   /** Merge this drawing into a dataset (slice IS5d4): for a drawn dataset the reader may merge, as the route says; null otherwise. */
@@ -69,6 +71,7 @@ function bare(frame: Frame, kind: RunsView["kind"], problem: string | null = nul
     days: [],
     rows: [],
     links: [],
+    external: [],
     promotions: frame.caseId !== null && frame.datasetId !== null ? `/studio/runs/promotions?${new URLSearchParams({ case: frame.caseId }).toString()}` : null,
     drawnMerge: null,
     chosen: null,
@@ -196,6 +199,7 @@ async function runsGet(req: Request, res: Response): Promise<void> {
     days: days.map(dayInWords),
     rows,
     links: deployed.map((row) => ({ text: RUNS_WORDS.runOrScheduleOne(row.name, row.version), href: `/studio/publish?${new URLSearchParams({ case: caseId, pipeline: row.id }).toString()}` })),
+    external: deployed.map((row) => ({ text: RUNS_WORDS.externalOne(row.name), href: `/studio/runs/external?${new URLSearchParams({ case: caseId, pipeline: row.id }).toString()}` })),
     chosen: picked.chosen,
     readAgain: valid ? pageHref(caseId, { pipeline: askedPipeline, day: askedDay }) : pageHref(caseId),
   });
