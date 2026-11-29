@@ -9,7 +9,8 @@
  * A page route that takes a browser's file upload (a `PageModule` with `upload: true`, slice IS5a) is the one other place a
  * form's token is read from a multipart body by the route itself: it too is "deferred", for exactly the paths such pages
  * declare and for a multipart body only, and the route's reader (`upload.ts`) checks the token as the form's FIRST part before
- * a byte of any file is read. Any other page, and any other body, is checked here as before.
+ * a byte of any file is read. The document page's add form (slice GG3e) is read by the forwarder's own reader instead
+ * (`formUpload.ts`, `translateFormUpload`), which checks it the same way. Any other page, and any other body, is checked here as before.
  * Default-deny: every method but GET, HEAD and OPTIONS needs it.
  */
 import { createHash, timingSafeEqual } from "node:crypto";

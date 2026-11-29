@@ -61,7 +61,8 @@
 </dl>
 <p><a href="{{ view.boards }}">{{ words.boards }}</a></p>
 <p><a href="{{ view.timeline }}">{{ words.timeline }}</a></p>
-<h2 id="brief">{{ words.brief }}</h2>
+{% if addFile %}<p><a href="{{ addFile }}">{{ addWords.link }}</a></p>
+{% endif %}<h2 id="brief">{{ words.brief }}</h2>
 {% if view.brief.kind == "none" %}
 <p>{{ words.noBrief }}</p>
 {% else %}

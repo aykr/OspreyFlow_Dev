@@ -316,7 +316,8 @@ describe("adding a file to a case, on the GOV.UK tree, scripts off (scenario DR,
     const w = await world();
     const file = { filename: "gate.png", data: pngOf(64 * 1024) };
     const form = filled(w, file);
-    const after = await post(w, [form[0] as Part, form[1] as Part, form[3] as Part, form[2] as Part]);
+    // Every field before the file, and one more after it.
+    const after = await post(w, [...form, { name: "legal_basis", value: "a second basis" }]);
     expect(after.status).toBe(422);
     expect(mainText(after.text)).toContain(FORM_UPLOAD_WORDS.fieldsFirst);
     const two = await post(w, [...form, { name: "file", filename: "second.png", data: pngOf(1024) }]);
@@ -334,16 +335,19 @@ describe("adding a file to a case, on the GOV.UK tree, scripts off (scenario DR,
 
   it("DR25: a declared length over the cap is 413 before the body is read, the Conduit not called; a stream past it is 413 as it goes", async () => {
     const w = await world({ uploadMaxBytes: 1024 * 1024 });
-    const file = { filename: "big.png", data: pngOf(3 * 1024 * 1024) };
-    const res = await post(w, filled(w, file));
+    // Declared at 3 MB; only the form's first parts are sent, and the answer comes before the rest would be read.
+    const start = formBody(filled(w, { filename: "big.png", data: Buffer.alloc(0) })).subarray(0, 400);
+    const res = await declaredPost(w.app, postOf(CASE), w.cookie, start, 3 * 1024 * 1024);
     expect(res.status).toBe(413);
     expect(mainText(res.text)).toContain(UPLOAD_LIMIT_WORDS);
     expect(w.conduit.uploads).toEqual([]);
-    expect(formOn(res.text)?.legal).toBe(LEGAL);
-    // No declared length: cut as it streams.
+    // (Refused before a field is read, so there is no legal basis to keep: the form is drawn empty.)
+    expect(formOn(res.text)?.legal).toBe("");
+    // No declared length: cut as it streams, with the fields read and kept.
     const streamed = await chunkedPost(w.app, postOf(CASE), w.cookie, formBody(filled(w, { filename: "big.png", data: pngOf(2 * 1024 * 1024) })));
     expect(streamed.status).toBe(413);
     expect(streamed.text).toContain(UPLOAD_LIMIT_WORDS);
+    expect(formOn(streamed.text)?.legal).toBe(LEGAL);
     expect(w.conduit.uploads.filter((u) => u.complete)).toEqual([]);
   });
 
@@ -497,7 +501,7 @@ describe("adding a file to a case, on the GOV.UK tree, scripts off (scenario DR,
     const at = (caseId: string, query: Record<string, string>): string => `${w.conduit.url}/v1/investigations/${caseId}/documents?${new URLSearchParams(query).toString()}`;
     const full = { name: "gate.png", classification: "OFFICIAL", legal_basis: LEGAL };
     const send = async (url: string, init: RequestInit = {}): Promise<{ status: number; body: unknown }> => {
-      const res = await fetch(url, { method: "POST", body: pngOf(16), ...init });
+      const res = await fetch(url, { method: "POST", body: new Uint8Array(pngOf(16)), ...init });
       return { status: res.status, body: await res.json() };
     };
     const as = (token: string): RequestInit => ({ headers: { Authorization: `Bearer ${token}` } });
@@ -589,6 +593,23 @@ async function listening(app: Express): Promise<string> {
       }),
   );
   return `127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+/** A post that declares `declared` bytes and sends only `start`: what the page answers before it reads the rest. */
+async function declaredPost(app: Express, path: string, cookie: string, start: Buffer, declared: number): Promise<{ status: number; text: string }> {
+  const [host, port] = (await listening(app)).split(":");
+  return new Promise((resolve, reject) => {
+    const req = httpRequest({ host, port, path, method: "POST", headers: { Cookie: cookie, "Content-Type": `multipart/form-data; boundary=${BOUNDARY}`, "Content-Length": String(declared) } }, (res) => {
+      const parts: Buffer[] = [];
+      res.on("data", (c: Buffer) => parts.push(c));
+      res.on("end", () => {
+        resolve({ status: res.statusCode ?? 0, text: Buffer.concat(parts).toString("utf8") });
+        req.destroy();
+      });
+    });
+    req.on("error", reject);
+    req.write(start);
+  });
 }
 
 /** A form posted with no declared length (chunked), as a browser streaming it might. */

@@ -429,6 +429,8 @@ const caseCalls = (id: string): string[] => [
   "GET /v1/investigations",
   `GET /v1/investigations/${encodeURIComponent(id)}/views`,
   "GET /v1/me",
+  // Whether "Add a file" is offered (slice GG3e).
+  "GET /v1/me/rights",
 ];
 const callProblems = (made: string[], want: string[]): string[] => (JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page asked ${JSON.stringify(made)}, not ${JSON.stringify(want)}`]);
 

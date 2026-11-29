@@ -144,9 +144,10 @@ export async function translateFormUpload(u: FormUpload): Promise<FormUploadOutc
         // Before a byte of the file is read: no proof, no upload.
         if (!verified) throw new MultipartRefusal(403, CSRF_REFUSED);
         if (fileSeen) throw new MultipartRefusal(422, FORM_UPLOAD_WORDS.oneFile);
-        if (filename === "") throw new MultipartRefusal(422, FORM_UPLOAD_WORDS.noFileChosen);
+        // The page's own check of its fields (and of a file not chosen, so that it says every problem at once); the forwarder has none.
         const refused = u.beforeFile?.(fields, filename);
         if (refused !== undefined) throw refused;
+        if (filename === "") throw new MultipartRefusal(422, FORM_UPLOAD_WORDS.noFileChosen);
         fileSeen = true;
         fields.set("name", filename);
         const up = u.open(route.method, fields.toString());

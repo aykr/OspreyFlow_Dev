@@ -453,7 +453,8 @@ const stopsProblems = (html: string): string[] => {
 /** The calls one render of a case's page must make, and no others. */
 const caseCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
-  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/history`, "GET /v1/investigations", `GET /v1/investigations/${e}/views`, "GET /v1/me"];
+  // The last is whether "Add a file" is offered (slice GG3e).
+  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/history`, "GET /v1/investigations", `GET /v1/investigations/${e}/views`, "GET /v1/me", "GET /v1/me/rights"];
 };
 const askingCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
