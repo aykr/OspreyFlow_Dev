@@ -190,3 +190,27 @@ INDEX.md names no owner's question for CK1. Both of the brief's were built as (a
 2. `answerLoadRules` against `app.py:14108-14163`, `:2885-2950`, `:2994-3004` and `:3102-3128`, and `load_checks.py:105-156`: the
    order, and the bodies (`checks_refused` carries `message`, not `detail`).
 3. The page claiming no place, while opening with Pipelines current.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November). Nothing pushed, nothing
+merged into main.
+
+- **Level with main at `ac0fb1d5e`**, through `away/IS2d` (level, with its catch-up and GS1's pin fix): `git merge
+  --no-edit away/IS2d`, merge commit `31891f5c6`. **No conflicts.** Scenario CH sits directly after C, as the index says.
+- **Tests and checks**, through `d246_ns.sh` at nice 19 from `~/away-cu-studio`:
+  - GOV.UK load rules, GOV.UK frame, F1's places: **36 passed**.
+  - GOV.UK walks (load rules keyboard and scripts off): **2 passed**.
+  - `npm test --workspace apps/pages` (plain `TMPDIR`): **1365 passed, 0 failed**.
+  - lint, typecheck, `no_react_check`, ruff: clean. The brief's 15 pytest files with the CH and MP scenario files: **923 passed**.
+  - `citation-check` (3457 files), `ui-words-check` and its test (8 passed), `design-check` and `colour_drift_check`,
+    `route-coverage-check` (435, no drift), `test-file-coverage-check` (1325, no drift): all exit 0.
+- **Review against the brief.** CH1 to CH10 each have a test. CH6 holds the refusals (no right, a viewer's level, a case not
+  theirs, another unit's pipeline and none) to one sentence, the two pipeline refusals byte for byte but for the nonce, and a
+  forged save refused by the Conduit. CH9's walk covers React's keyboard cases that apply here: open from a pipeline, attach,
+  leave off, set to hold, save (React's Verify case is IS5g's; its registry self-check has no pages-tree equivalent). No
+  "recipe" on screen; no folder walk; no fixed port.
+- **Findings:** none needing a change.
+- **Still open (for the morning, not the owner's kind; both the report's own):** CH3's whole-deployment rule follows React
+  (sent only when held here), not the brief's "always in the body"; CH6's forged save is refused at the save's own re-read,
+  so the `PUT` is not sent. If the brief's version is wanted, React changes too (decision 12).
