@@ -51,7 +51,7 @@ import {
   signInKind,
   transferAndDisable,
 } from "@ospreyflow/glass-shared";
-import { PLACE_NAME, placesFor } from "../../shell/places";
+import { PLACE_NAME, placesFor } from "@ospreyflow/glass-shared";
 import { LEVELS_TIP_ID, RoleAndLevelTips, grantWords, roleTip, roleTipId } from "../tips";
 import { Button, Input, Select } from "../../design/primitives";
 import { useInviter } from "../inviter";

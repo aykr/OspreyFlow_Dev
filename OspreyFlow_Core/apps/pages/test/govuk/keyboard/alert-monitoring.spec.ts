@@ -2,6 +2,7 @@
 // scenario AM8). The page adds no action beyond links, so the case that proves it is the tab order through the whole page: every stop a
 // native one, in the page's own order, the skip link first, and that Enter on a period's link opens that period. No `page.mouse`, no
 // `.click()`. The Conduit is the fixture of `test/support/fakeReportConduit.ts`, which refuses what the real report route refuses.
+import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -25,11 +26,12 @@ test.beforeEach(async ({ context }) => {
 /** The page's own stops, in its own order: the skip link, the layout's sign-out, the periods but the one shown (12), the way back. */
 const TAB_ORDER = [
   "a: Skip to main content",
-  "button: Sign out",
+  "button: Sign out", "a: Your account",
   "a: Last 4 weeks",
   "a: Last 26 weeks",
   "a: Last 52 weeks",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];
 
 async function withPage(run: (base: string) => Promise<void>): Promise<void> {

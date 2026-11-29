@@ -275,6 +275,8 @@ export * from "./ingest/studio/packs";
 export * from "./ingest/runs/externalOrchestrationApi";
 export * from "./help/roles";
 export { default as PLACES_BY_ROLE } from "./shell/placesByRole.json" with { type: "json" };
+export * from "./auth/refusals";
+export * from "./shell/places";
 export {
   addPersonByObjectId,
   type AdminApi,

@@ -36,6 +36,8 @@ import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { utcStampOf } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
@@ -769,7 +771,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(res.status).toBe(200);
     expect(emptyListProblems(res.text)).toEqual([]);
     expect(BOARDS_WORDS.noBoards).toBe("No boards in this case yet.");
-    expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", "Sign out", `/cases?case=${CASE}`, "/"]);
+    expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
   });
 
   it("BD3: one board draws its facts, then its drawn items, its loaded items and its links, each in the Conduit's order", async () => {
@@ -965,10 +967,10 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
   it("BD9: the Conduit is asked as the person, each route exactly once per render, nothing of the browser's, no write, nothing unsigned", async () => {
     const w = await world();
     await getAs(w, listOf()).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    expect(callProblems(calls(w.conduit), [listCall(), "GET /v1/me/rights"])).toEqual([]);
+    expect(callProblems(calls(w.conduit), [listCall(), "GET /v1/me/rights", ...FRAME_READS])).toEqual([]);
     w.conduit.calls.splice(0);
     await getAs(w, boardOfPath("b-quay")).set("Origin", "http://example.invalid");
-    expect(callProblems(calls(w.conduit), [boardCall("b-quay")])).toEqual([]);
+    expect(callProblems(calls(w.conduit), [boardCall("b-quay"), ...FRAME_READS])).toEqual([]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
@@ -1136,7 +1138,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(empty.status).toBe(200);
     expect(mainText(empty.text)).toContain("No items are shown on this board.");
     expect(mainOf(empty.text)).not.toMatch(/<table|<caption|<th\b/);
-    expect(focusable(empty.text).map((s) => s.href ?? s.text)).toEqual(["#main", "Sign out", listOf(), "/"]);
+    expect(focusable(empty.text).map((s) => s.href ?? s.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", listOf(), "/", ...FOOTER_HREFS]);
     // The shared board: one drawn item, nothing loaded, no link.
     const shift = await getAs(w, boardOfPath("b-shift"));
     expect(boardProblems(shift.text, w, "b-shift")).toEqual([]);
@@ -1158,10 +1160,10 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(structureProblems(list.text)).toEqual([]);
     expect(structureProblems(one.text)).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
-    expect(hrefs(list.text)).toEqual(["#main", "Sign out", ...ALEXS.map((id) => boardOfPath(id)), `/cases?case=${CASE}`, "/"]);
-    expect(hrefs(one.text)).toEqual(["#main", "Sign out", listOf(), "/"]);
-    expect(focusable(list.text).map((s) => s.text).slice(-2)).toEqual([BOARDS_WORDS.toCase, BOARDS_WORDS.back]);
-    expect(focusable(one.text).map((s) => s.text).slice(2)).toEqual([BOARDS_WORDS.toBoards, BOARDS_WORDS.back]);
+    expect(hrefs(list.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...ALEXS.map((id) => boardOfPath(id)), `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
+    expect(hrefs(one.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", listOf(), "/", ...FOOTER_HREFS]);
+    expect(focusable(list.text).map((s) => s.text).slice(-4)).toEqual([BOARDS_WORDS.toCase, BOARDS_WORDS.back, ...FOOTER_TEXTS]);
+    expect(focusable(one.text).map((s) => s.text).slice(3 + GLASS_PLACE_HREFS.length)).toEqual([BOARDS_WORDS.toBoards, BOARDS_WORDS.back, ...FOOTER_TEXTS]);
     expect(headings(mainOf(one.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, 2]);
   });
 

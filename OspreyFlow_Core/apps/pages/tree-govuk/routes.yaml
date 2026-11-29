@@ -17,3 +17,5 @@ routes:
   - /alert-queue
   - /cases/ask
   - /cases/document
+  - /accessibility-statement
+  - /account

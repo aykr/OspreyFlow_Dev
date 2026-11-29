@@ -288,16 +288,17 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(
             "the admin row's name or where has moved: only its scenario is this slice's to fill"
         )
+    # Since NY1 the needs-you row is Home's (scenario HO, borrowing `/`, the owner's P7 (a)): it is not this slice's to fill.
     needs = rows.get("needs-you")
-    if needs is None or needs["scenario"] != "" or needs["route"] != "":
-        found.append("the needs-you row is not as it was: no scenario and no route")
+    if needs is None or not str(needs["scenario"]).startswith("HO") or needs["route"] != "/":
+        found.append("the needs-you row is not as NY1 left it: Home's scenario and route")
     help_row = rows.get("help")
     if help_row is None or help_row["route"] != "/help":
         found.append("the help row's route is not /help")
     routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
     # slice GR3a's page (`reports-figures`, `/reports`) is the other row with a route; slice RM1a's `/alert-queue` is in the list and no row carries it
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    if routed != ["/", "/", "/accessibility-statement", "/account", "/help", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just / (twice), /accessibility-statement, /account, /help (twice) and /reports")
     return found
 
 
@@ -602,7 +603,7 @@ PLANTS: list[
     ),
     (
         "admin left in the known list",
-        _replace("known", '"needs-you",', '"needs-you", "admin",'),
+        _replace("known", '"panel-frames",', '"panel-frames", "admin",'),
         known_list_problems,
         "still holds",
     ),

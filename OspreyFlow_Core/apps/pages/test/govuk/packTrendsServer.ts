@@ -3,6 +3,7 @@
  * started in the case for the `govuk` tree, against the fixture Conduit that answers and refuses as the real pack routes do
  * (`packsConduit.ts`), with a pack of two trends and a note, of which the person may read one trend and the note. Synthetic throughout.
  */
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
@@ -18,7 +19,7 @@ export const PACK = "pack-estuary";
 export const ADDRESS = `/packs/trends?case=${CASE}&pack=${PACK}`;
 
 /** The stops of the page, in its own order: the skip link, the layout's sign-out and the way back. A chart and a table add none. */
-export const TRENDS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Back to Home"];
+export const TRENDS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Your account", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withTrends(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();

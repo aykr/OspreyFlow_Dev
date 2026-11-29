@@ -111,6 +111,44 @@ def caddy_matcher(paths: list[str]) -> str:
     )
 
 
+def frame_environment(config: OspreyConfig) -> dict[str, str]:
+    """The frame's four settings (slice GF1; ADR-152 decision 14: "The harness renders them … into
+    `pages`' environment"): the service's and the organisation's names, the phase and the banner's
+    words, from `appearance`, each left out when `osprey.yaml` sets none (the phase when it is
+    `none`, its default). `apps/pages/server/config.ts` reads them and refuses, in words, what
+    `AppearanceConfig` refuses. Only ever part of the service's own block: with the setting off
+    nothing here is asked.
+
+    Each value is the deployment's own text, so every `$` is written as Compose's `$$` (one `$`):
+    unescaped, a banner holding `${OSPREY_PAGES_SESSION_SECRET}` would be filled from the env file
+    and drawn on every page. The chart's translation (`harness.cluster`) reads `$$` back as `$` and
+    leaves it a literal for Kubernetes.
+
+    With the GOV.UK identity switched on for the deployment (`harness.render.wants_govuk_identity`:
+    the GOV.UK brand and `appearance.govuk_identity`), `OSPREY_PAGES_GOVUK_IDENTITY` is `1` (slice
+    GF2; ADR-152 decision 14), and the service's image is then a switch-on build of its own
+    (`render.GOVUK_IDENTITY_SERVICES`). Off, the variable is not written at all.
+
+    `OSPREY_PAGES_MARKING` is always written (slice SB2): `harness.site.marking_floor`, the
+    deployment's `governance.marking` or its handling scheme's lowest, so the strip is never
+    "none"; a marking outside the scheme is refused at render, in that function's words."""
+    from harness.site import marking_floor
+
+    appearance = config.appearance
+    identity = appearance.brand == "govuk" and bool(appearance.govuk_identity)
+    named = {
+        "OSPREY_PAGES_SERVICE_NAME": appearance.service_name,
+        "OSPREY_PAGES_ORGANISATION": appearance.organisation,
+        "OSPREY_PAGES_PHASE": None if appearance.phase == "none" else appearance.phase,
+        "OSPREY_PAGES_BANNER_TEXT": appearance.banner_text,
+        "OSPREY_PAGES_GOVUK_IDENTITY": "1" if identity else None,
+        # The protective marking strip's floor (slice SB2; ADR-115 decision 2): always set, the
+        # deployment's own or its scheme's lowest, and a value outside the scheme refused here.
+        "OSPREY_PAGES_MARKING": marking_floor(config),
+    }
+    return {name: value.replace("$", "$$") for name, value in named.items() if value is not None}
+
+
 def service_environment(config: OspreyConfig, *, with_sign_in: bool) -> dict[str, str]:
     """The page service's own variables, as the compose file and a chart's workload carry them.
 
@@ -140,6 +178,7 @@ def service_environment(config: OspreyConfig, *, with_sign_in: bool) -> dict[str
         "VALKEY_TLS": "${VALKEY_TLS:-false}",
         "VALKEY_PASSWORD": "${VALKEY_PASSWORD:-}",
     }
+    environment.update(frame_environment(config))
     if with_sign_in:
         environment.update(derived.sign_in())
         if derived.trust:

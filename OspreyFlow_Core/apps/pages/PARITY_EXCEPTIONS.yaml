@@ -22,6 +22,10 @@ exceptions:
     reason: "The light/dark switch, one part of the GOV.UK frame row: the GOV.UK look is light only (ADR-132 decision 3, kept by ADR-152 decision 13), so a switch between light and dark means nothing on its pages. The rest of the row (header, footer, phase banner, skip link) stays a function."
     scope: "part of a function"
     agreed: "the owner, 20 November 2026"
+  - id: status-bar
+    reason: "The canvas's dimmed and grouped counts, one part of the status bar row: they are the live graph's (GG2e), not a status bar of their own on a list page. The rest of the row (the protective marking strip and the withheld sentence) stays a function."
+    scope: "part of a function"
+    agreed: "the owner, 28 November 2026 (O-F3 (a))"
   - id: admin-proposed-types
     reason: "Dead code: the Admin screen for Proposed types is mounted nowhere (its section was removed in 027cbad), so no person can reach it, and neither tree rebuilds a screen no one can reach."
     scope: "whole function"
@@ -30,6 +34,10 @@ exceptions:
     reason: "Plain shared code with no screen: the Studio's request functions and helpers. They move to the shared package (PL4 slice D) and every page uses them; there is no page to build."
     scope: "whole function"
     agreed: "the owner, 20 November 2026"
+  - id: signin-govuk-assets
+    reason: "Wiring, not a page: the sign-in page is the identity provider's, and its GOV.UK assets are served by the page service at /assets/govuk/ (slice SA1), from the GOV.UK theme's folder. There is no page of the tree to build."
+    scope: "whole function"
+    agreed: "the owner, 28 November 2026 (P7 (a))"
   - id: app-shell
     reason: "No function: the app shell and shared infrastructure (App.tsx, colour, design, ontology, rights, analytics, time, motion, testing). It is wiring, not something a person does; the pages have their own server and templates."
     scope: "whole function"

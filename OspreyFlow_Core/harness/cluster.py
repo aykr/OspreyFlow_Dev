@@ -121,7 +121,9 @@ _BANNER = (
     "# the workloads read the Kubernetes Secret named under secrets.name.\n"
 )
 
-_REF = re.compile(r"\$\{(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?P<rest>[^}]*)\}")
+#: Not after a `$`: Compose's `$${` is a literal `${` (a deployment's own text, escaped by its
+#: renderer), never a reference (slice GF1: a banner's words must not be read as a Secret's name).
+_REF = re.compile(r"(?<!\$)\$\{(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?P<rest>[^}]*)\}")
 
 
 class ClusterNotRenderable(ValueError):
@@ -177,7 +179,7 @@ class _Translator:
             value = str(raw)
             refs = list(_REF.finditer(value))
             if not refs:
-                entries.append({"name": name, "value": value.replace("$$", "$")})
+                entries.append({"name": name, "value": _no_compose_escapes(value)})
             elif len(refs) == 1 and refs[0].span() == (0, len(value)) and _present(refs[0]):
                 # ADR-135: `${KEY:+yes}` is whether a model key is present, never the key. A
                 # cluster install stops without every enabled provider's key, so it is present.

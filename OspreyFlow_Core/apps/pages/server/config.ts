@@ -93,6 +93,40 @@ export interface OidcSettings {
 export const PAGES_TREES = ["default", "govuk"] as const;
 export type PagesTree = (typeof PAGES_TREES)[number];
 
+/** The service's phase (ADR-132 decision 8): the banner shows at `alpha` or `beta`, as `deployment.py`'s `phase` says. */
+export const PHASES = ["alpha", "beta", "live", "none"] as const;
+export type Phase = (typeof PHASES)[number];
+
+/**
+ * The frame's settings (slice GF1; ADR-152 decision 14: "The harness renders them … into `pages`' environment"): the
+ * deployment's `appearance` section as the harness passes it, each left out when `osprey.yaml` sets none. They are the same
+ * for every reader and every request, so the frame they draw reads nothing.
+ */
+export interface FrameSettings {
+  /** `appearance.service_name`: the service's name, in the header and the page title. */
+  serviceName?: string;
+  /** `appearance.organisation`: the organisation's name, in the header's logo place and the footer's "Run by". */
+  organisation?: string;
+  /** `appearance.phase`; `none` when not set. */
+  phase: Phase;
+  /** `appearance.banner_text`: the banner's own words, in place of "This is a new service.". */
+  bannerText?: string;
+  /**
+   * Present only with the GOV.UK identity switched on for this deployment (`OSPREY_PAGES_GOVUK_IDENTITY`, which the harness sets only
+   * when `appearance.govuk_identity` is on under the GOV.UK brand: slice GF2, ADR-152 decision 14). `publicHost` is the host of the
+   * service's own public origin (`OSPREY_PAGES_PUBLIC_ORIGIN`), the one thing the crown is decided by (ADR-132 Amendment 7: on a gov.uk
+   * address alone); empty when the deployment sets none, which is off gov.uk. Never a request's `Host` header.
+   */
+  govukIdentity?: { publicHost: string };
+  /**
+   * `OSPREY_PAGES_MARKING`: the deployment's protective marking (`harness/site.py`'s `marking_floor`: `governance.marking`, or the
+   * handling scheme's lowest; slice SB2, ADR-115 decision 2). The strip shows it on a page with no case data, and never anything below
+   * it. The harness always sets it with the page service on; left out here (a test, a developer's start) the strip shows the scheme's
+   * lowest, read with the scheme.
+   */
+  marking?: string;
+}
+
 export interface Config {
   port: number;
   /** Which tree's templates and pages the service serves, from `OSPREY_PAGES_TREE`: the one place it is read. */
@@ -106,6 +140,8 @@ export interface Config {
   forward?: ForwardSettings;
   /** Absent when none of the three sign-in settings is set: sign-in then answers 503, as it did before it was built. */
   oidc?: OidcSettings;
+  /** The frame's names, phase and banner words (slice GF1). */
+  frame: FrameSettings;
 }
 
 /** Valkey's default is 16 databases, numbered 0 to 15. */
@@ -294,6 +330,59 @@ function treeSetting(env: NodeJS.ProcessEnv): PagesTree {
   throw new Error(`OSPREY_PAGES_TREE must be ${PAGES_TREES.join(" or ")} (or left out, which means default), not ${said}`);
 }
 
+/** The most a banner may hold, as `deployment.py`'s `banner_text` rule says (ADR-132 Amendment 7). */
+const MAX_BANNER = 200;
+
+/**
+ * The frame's settings, refused in words as `packages/schemas/deployment.py`'s `AppearanceConfig` refuses them: a phase outside
+ * the four, a banner that is not one line of at most 200 characters. A name set to nothing is refused too (`min_length=1` there):
+ * a setting that is there and says nothing is a renderer's mistake. Each message names the setting and the rule, never the value.
+ */
+function frameSettings(env: NodeJS.ProcessEnv): FrameSettings {
+  const name = (setting: string): string | undefined => {
+    const raw = env[setting];
+    if (raw === undefined) return undefined;
+    if (raw.trim() === "") throw new Error(`${setting} must not be empty: leave it out when the deployment sets none`);
+    return raw;
+  };
+  const rawPhase = env["OSPREY_PAGES_PHASE"];
+  const phase = rawPhase === undefined ? "none" : PHASES.find((one) => one === rawPhase);
+  if (phase === undefined) throw new Error("OSPREY_PAGES_PHASE must be alpha, beta, live or none (or left out, which means none)");
+  const banner = env["OSPREY_PAGES_BANNER_TEXT"];
+  if (banner !== undefined && (banner.trim() === "" || banner.length > MAX_BANNER || /[\r\n]/.test(banner))) {
+    throw new Error(`OSPREY_PAGES_BANNER_TEXT must be one line of at most ${MAX_BANNER} characters`);
+  }
+  const serviceName = name("OSPREY_PAGES_SERVICE_NAME");
+  const organisation = name("OSPREY_PAGES_ORGANISATION");
+  const marking = env["OSPREY_PAGES_MARKING"];
+  if (marking !== undefined && (marking.trim() === "" || marking.length > 64 || /[\r\n]/.test(marking))) {
+    throw new Error("OSPREY_PAGES_MARKING must be one line of at most 64 characters, a classification of the handling scheme");
+  }
+  const identity = env["OSPREY_PAGES_GOVUK_IDENTITY"];
+  if (identity !== undefined && !["", "1", "true", "0", "false"].includes(identity.trim().toLowerCase())) {
+    throw new Error("OSPREY_PAGES_GOVUK_IDENTITY must be 1 or true for on, or 0, false or left out for off");
+  }
+  const on = identity !== undefined && ["1", "true"].includes(identity.trim().toLowerCase());
+  return {
+    ...(organisation === undefined ? {} : { organisation }),
+    ...(serviceName === undefined ? {} : { serviceName }),
+    phase,
+    ...(banner === undefined ? {} : { bannerText: banner }),
+    ...(marking === undefined ? {} : { marking }),
+    ...(on ? { govukIdentity: { publicHost: hostOf(env["OSPREY_PAGES_PUBLIC_ORIGIN"]) } } : {}),
+  };
+}
+
+/** The host of the service's own public origin, or empty when it is not set or not an address (off gov.uk: no crown). */
+function hostOf(raw: string | undefined): string {
+  if (raw === undefined) return "";
+  try {
+    return new URL(raw).hostname;
+  } catch {
+    return "";
+  }
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const secret = sessionSecret(env);
   const tree = treeSetting(env);
@@ -310,7 +399,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const stream = streamSettings(env, conduit);
   const forward = forwardSettings(env, conduit);
   const oidc = oidcSettings(env);
+  const frame = frameSettings(env);
   return {
+    frame,
     sessionSecret: secret,
     tree,
     port: wholeNumber("OSPREY_PAGES_PORT", env["OSPREY_PAGES_PORT"] ?? "8090", 65535),

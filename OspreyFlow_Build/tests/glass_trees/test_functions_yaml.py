@@ -88,12 +88,7 @@ KNOWN_WITHOUT_SCENARIO = {
     "drawing-boards",
     "matrix-ownership",
     "reports-dashboards",
-    "needs-you",
-    "top-bar-home",
-    "govuk-frame",
     "panel-frames",
-    "sign-in-session",
-    "signin-govuk-assets",
 }
 
 
@@ -238,19 +233,24 @@ def test_the_owners_rulings_of_20_november_are_in_the_files() -> None:
     excepted = {line["id"] for line in lines}
     assert "panel-frames" not in excepted and "studio-dataset-map" not in excepted
 
-    # Rows 515 and 516 wait for the owner: functions with an empty route and the status "owner to rule",
-    # in neither file as a whole exception.
+    # Rows 515 and 516 wait for the owner: functions with the status "owner to rule", in neither file as a
+    # whole exception. 516's route stays empty; 515's is its page's since GF2, as the owner's P7 (a) of
+    # 28 November 2026 lets a row with no page of its own name a route the service serves.
     for function_id in ("govuk-frame", "status-bar"):
-        assert rows[function_id]["status"] == "owner to rule" and rows[function_id]["route"] == ""
+        assert rows[function_id]["status"] == "owner to rule"
         assert function_id not in full_exceptions(lines)
+    # 516's route is `/help` since SB1 (P7 (a)), and the canvas's counts are its part-of-function line (O-F3 (a), 28 November 2026).
+    assert rows["status-bar"]["route"] == "/help"
+    assert rows["govuk-frame"]["route"] == "/accessibility-statement"
 
     # Only the light/dark switch, a part of 515, is an exception, and the rest of 515 stays a function.
     switch = [line for line in lines if line["id"] == "govuk-frame"]
     assert [line["scope"] for line in switch] == [PART]
     assert "light/dark" in switch[0]["reason"]
 
-    # The three whole-function exceptions the owner listed (478, 496, 520).
-    assert full_exceptions(lines) == {"admin-proposed-types", "studio-api-helpers", "app-shell"}
+    # The three whole-function exceptions the owner listed (478, 496, 520), and since SA1 the sign-in assets' wiring line,
+    # the owner's P7 (a) of 28 November 2026.
+    assert full_exceptions(lines) == {"admin-proposed-types", "studio-api-helpers", "app-shell", "signin-govuk-assets"}
     for function_id in full_exceptions(lines):
         assert rows[function_id]["status"] == "parity exception"
 

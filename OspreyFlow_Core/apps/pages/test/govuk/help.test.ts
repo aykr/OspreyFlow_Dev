@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_TEXTS } from "../support/footerStops.js";
 import {
   HELP_TITLE,
   LEVEL_WORDS,
@@ -54,6 +55,7 @@ import { fakeConduit } from "../support/fakeConduit.js";
 import type { FakeConduit } from "../support/fakeConduit.js";
 import { csrfFromPage, cookieFrom, request } from "../support/http.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS, asLines } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 
@@ -332,9 +334,12 @@ describe("the tree's own Help page (the govuk tree)", () => {
       forward: { conduitUrl: conduit.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
     });
     const who = await signIn(app);
+    // The sign-in's own home render reads Home's figures (slice HM1): not this page's.
+    conduit.calls.splice(0);
     const page = await request(app).get("/help").set("Cookie", who.cookie);
     expect(page.status).toBe(200);
-    expect(conduit.calls).toEqual([]);
+    // The page asks nothing; the frame's own reads (the places' rights, HM2; the marking scheme, SB2) are the only calls.
+    expect(asLines(conduit.calls)).toEqual([...FRAME_READS]);
     // The one form the page has is the layout's sign-out, which posts to the service's own route.
     const forms = [...strip(page.text).matchAll(/<form\b([^>]*)>/g)].map((f) => [attr(f[1] as string, "method"), attr(f[1] as string, "action")]);
     expect(forms).toEqual([["post", "/session/sign-out"]]);
@@ -344,7 +349,8 @@ describe("the tree's own Help page (the govuk tree)", () => {
       expect(sent.status, method).toBe(404);
     }
     expect(help.methods).toEqual(["GET"]);
-    expect(conduit.calls).toEqual([]);
+    // The writes, each a 404 page, asked nothing more: the frame reads no rights for a 404 (slice HM2, FR27).
+    expect(asLines(conduit.calls)).toEqual([...FRAME_READS]);
   });
 
   it("HP5: is complete with scripts off: no script, handler, inline style or tab stop above 0, and the stops come in the page's order", async () => {
@@ -354,10 +360,10 @@ describe("the tree's own Help page (the govuk tree)", () => {
     expect(res.headers["content-security-policy"]).not.toMatch(/unsafe-inline|unsafe-eval/);
     const stops = focusable(res.text);
     const sections = headings(mainOf(res.text)).filter((h) => h.level === 2);
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", ...sections.map((s) => s.text), "Back to Home"]);
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Your account", ...sections.map((s) => s.text), "Back to Home", ...FOOTER_TEXTS]);
     expect(stops[0]?.href).toBe("#main");
-    expect(stops.at(-1)?.href).toBe("/");
-    expect(stops.slice(2, -1).map((s) => s.href)).toEqual(sections.map((s) => `#${s.id}`));
+    expect(stops.at(-3)?.href).toBe("/");
+    expect(stops.slice(3, -3).map((s) => s.href)).toEqual(sections.map((s) => `#${s.id}`));
   });
 
   it("HP6: the page's own words are British English and its own: nothing roles.ts says is written again in server/ or tree-govuk/", () => {
