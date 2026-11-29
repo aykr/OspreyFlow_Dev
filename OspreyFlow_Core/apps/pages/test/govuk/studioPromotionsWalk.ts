@@ -64,6 +64,7 @@ export async function rejectWithAReason(page: Page, base: string, conduit: FakeC
   await review(page, base);
   await tabTo(page, "a: Reject with a reason");
   await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Why it is rejected")).toBeVisible();
   await tabTo(page, "button: Reject");
   await page.keyboard.press("Enter");
   await expect(page.locator(".govuk-error-summary")).toContainText("Say why it is rejected");

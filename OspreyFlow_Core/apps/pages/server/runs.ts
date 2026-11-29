@@ -49,6 +49,8 @@ interface RunsView {
   days: string[];
   rows: RowView[];
   links: { text: string; href: string }[];
+  /** The analyst promotions into the dataset (slice IS5d3a), a page of its own under Runs; null with no dataset. */
+  promotions: string | null;
   chosen: { heading: string; lines: { text: string; command: string | null }[]; empty: string | null; revert: { sentence: string | null; why: string | null } } | null;
   readAgain: string;
 }
@@ -64,6 +66,7 @@ function bare(frame: Frame, kind: RunsView["kind"], problem: string | null = nul
     days: [],
     rows: [],
     links: [],
+    promotions: frame.caseId !== null && frame.datasetId !== null ? `/studio/runs/promotions?${new URLSearchParams({ case: frame.caseId }).toString()}` : null,
     chosen: null,
     readAgain: pageHref(frame.caseId ?? ""),
   };

@@ -25,3 +25,4 @@ routes:
   - /studio/load-rules
   - /studio/publish
   - /studio/runs
+  - /studio/runs/promotions

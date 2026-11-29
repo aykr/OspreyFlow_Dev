@@ -31,6 +31,7 @@ import { packTrends } from "./packTrends.js";
 import { studioFrame, studioReleases } from "./studio.js";
 import { askPage } from "./ask.js";
 import { studioRuns } from "./runs.js";
+import { studioPromotions } from "./promotions.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -50,4 +51,5 @@ export const PAGES: readonly PageModule[] = [
   loadRules,
   publishPage,
   studioRuns,
+  studioPromotions,
 ];
