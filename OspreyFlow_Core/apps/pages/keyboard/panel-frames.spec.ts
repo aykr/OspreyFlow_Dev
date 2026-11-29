@@ -27,7 +27,9 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { PANEL_FRAME_ACTIONS, assertAllCovered, registerCovered } from "@ospreyflow/glass-shared";
+import { PANEL_FRAME_ACTIONS } from "@ospreyflow/glass-shared";
+
+import { assertAllCovered, registerCovered } from "../../provedActions.js";
 
 import { buildAssets } from "../scripts/assets.mjs";
 import { createApp } from "../server/app.js";
