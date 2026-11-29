@@ -85,3 +85,48 @@ time but not findable by that check. LS2 is now two cases, each with its literal
 
 1. The menu with a selection against `spec/02` §3.1d, and the bar's words against `selectionActions.ts`.
 2. The layout sent with a saved view: this reader's places, as the workspace sends its own.
+
+## Catch-up, 29 November 2026
+
+GRAPH1 review (away review session, branch `catchup/graph`), with GG2b to GG2g4 as one unit; the unit report is `GRAPH1_UNIT_REPORT.md`.
+
+**Level with:** origin/main `7a256e323`.
+
+**Tests run** (the unit's whole run, through `d246_ns.sh` at nice 19):
+- Run 2, on this review's fixes (`GRAPH1_records/full.sh`, record `GRAPH1_records/run2-summary.txt`): page service vitest 1,366 of 1,369
+  (the 3 were 5-second timeouts under load; those files alone: 51 of 51); glass-shared 525 of 525; workspace 3,962 of 3,962, and its
+  budget file 2 of 3 (`MatrixView.budget.test.tsx`, a load red: below); lint, typecheck, `no_react_check`, `version_isolation_check`:
+  pass; the GOV.UK Playwright config 210 of 210; `test:keyboard` 21 and 132, all passed; the CSP live-graph spec 1 of 1 (Chromium);
+  the whole of `OspreyFlow_Build/tests/glass_trees` with the words, client-name and pages-setting tests: 2,460 passed, 24 skipped,
+  **6 failed**: the five glass-shared guards of Q-GRAPH1-4 and `test_the_real_trees_hold_the_window` (red until WS4b); ruff: pass;
+  `make licence-check`: 94 packages, all allowed.
+- Run 1, on the merge alone (`run1-summary.txt`): the same, but 28 glass-trees failures: 22 fixed by `848030827` (its message says 23; it is 17, 3 and 2), and the 6 of run 2 left.
+- After main's next merge (`7a256e323`): `test_explore_routes.py`, `test_model_admin_lock_cannot_hang.py`, `test_investigation_levels.py`, `test_functions_yaml.py` and
+  `test_govuk_live_graph_scenario.py` 341 passed; ruff: pass; the workspace's budget files 3 of 3 (`MatrixView.budget.test.tsx`
+  green at a load of about 6); the workspace's keyboard suite (`OSPREY_PORTS_SLOT=1`, inside the namespace) 1,507 passed, 5 skipped,
+  10 failed, all in `case-brief.spec.ts`, `refresh-sign-in.spec.ts` and `ingest-studio.spec.ts`, which no GRAPH1 file reaches, at a
+  load of 18 to 21; those three specs alone afterwards: 74 of 74.
+- By hand: `GRAPH1_records/checks-by-hand.md` (each fix red then green; the anti-forgery plant; the parity line applied and taken out).
+
+**Findings, by kind.**
+
+1. *Behaviour.* None found in GG2g1's own code. (The prose that said "nothing about a place is ever sent", beside GG2g1's save that sends
+   the selection's `layout`, was GG2g2's; fixed in `spec/08` and `liveArrange.ts`, `57d10d35e`.)
+2. *Security and access.* None found. The save sends `X-CSRF-Token` through the `/v1` forwarder, which checks every method but GET,
+   HEAD and OPTIONS; the real `POST …/views` needs Viewer (`test_investigation_levels.py`); names are set as `textContent` and the view id
+   is URL-encoded. No GG2g1 test posts as a reader of another case (the fixture's 404 for it, `casesConduit.ts`, matches the real route,
+   which the Conduit's own tests prove).
+3. *Test gaps (backlog).*
+   - Rule 15: case 8 ("refused on the page… nothing sent") is tested on `saveRequestOf` only (GW70). The views fixture accepts more than
+     10,000 `node_ids` and any `layout` shape (`casesConduit.ts`), which the real `CaseViewInput` refuses (`case_views.py`), so a page
+     that skipped its guard would pass against the fake.
+   - GW71 reads `innerText` only (the brief: "no id in the HTML"); GW72's title says a Viewer may save, but no save is posted as a Viewer;
+     GW73 was never shown red (absent from `red-1.txt`).
+   - `SELECTION_WORDS` is a second copy of the workspace's (`selectionActions.ts`), with no test for drift.
+   - GW63 to GW73 are on the `working-set` row of `FUNCTIONS.yaml`; the `graph-canvas` row the brief names is unchanged.
+   - `checks.txt` records the full page run red (1,313 of 1,314) with only a one-file green re-run; this review's whole run is the record.
+4. *Owner's questions.* None of GG2g1's own; it carries Q-GRAPH1-1 (GG2f2's form limit) as the train does.
+
+**Event ends, cross-filter, histogram, first-seen:** none. Not held.
+
+**Once WS4b is on main:** nothing in GG2g1 changes.

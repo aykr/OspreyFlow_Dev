@@ -1,7 +1,7 @@
 // Arranging and clearing the live graph on the GOV.UK page, with no browser in it (slice GG2g2; scenario GW74 to GW81; GG2g questions 3
 // and 4 (a)): the layouts (the shared `arrange` and `settleLayout`, as the workspace lays out), the previous positions they leave, and
-// taking items off the case's graph (`DELETE …/nodes`, Editor) through the `/v1` forwarder. Positions are this reader's alone: nothing
-// about a place is ever sent. A drawn item (`provenance.drawn`, ADR-143 C15) is never taken off by the page: Remove and Clear leave it.
+// taking items off the case's graph (`DELETE …/nodes`, Editor) through the `/v1` forwarder. Positions are this reader's alone: a drag
+// or a layout sends nothing (a selection saved as a view sends its places: `liveSelection.ts`, GG2g1). A drawn item (`provenance.drawn`, ADR-143 C15) is never taken off by the page: Remove and Clear leave it.
 import { LAYOUT_MODES, arrange, settleLayout } from "@ospreyflow/glass-shared";
 import type { LayoutMode } from "@ospreyflow/glass-shared";
 

@@ -86,3 +86,67 @@ graph · GW87 Bubbles by ignored · GW89 LG3's proof removed.
 1. Question 1 (the worker's two thin transports) against I11's "one copy".
 2. `package-lock.json` after a clean `npm ci` on the Mac.
 3. The groups on a 50,000-item case: the worker is off the main thread, but folding relabels and hides on the drawing in one pass.
+
+## Catch-up, 29 November 2026
+
+GRAPH1 review (away review session, branch `catchup/graph`), with GG2b to GG2g4 as one unit; the unit report is `GRAPH1_UNIT_REPORT.md`.
+
+**Level with:** origin/main `7a256e323`.
+
+**Tests run** (the unit's whole run, through `d246_ns.sh` at nice 19):
+- Run 2, on this review's fixes (`GRAPH1_records/full.sh`, record `GRAPH1_records/run2-summary.txt`): page service vitest 1,366 of 1,369
+  (the 3 were 5-second timeouts under load; those files alone: 51 of 51); glass-shared 525 of 525; workspace 3,962 of 3,962, and its
+  budget file 2 of 3 (`MatrixView.budget.test.tsx`, a load red: below); lint, typecheck, `no_react_check`, `version_isolation_check`:
+  pass; the GOV.UK Playwright config 210 of 210; `test:keyboard` 21 and 132, all passed; the CSP live-graph spec 1 of 1 (Chromium);
+  the whole of `OspreyFlow_Build/tests/glass_trees` with the words, client-name and pages-setting tests: 2,460 passed, 24 skipped,
+  **6 failed**: the five glass-shared guards of Q-GRAPH1-4 and `test_the_real_trees_hold_the_window` (red until WS4b); ruff: pass;
+  `make licence-check`: 94 packages, all allowed.
+- Run 1, on the merge alone (`run1-summary.txt`): the same, but 28 glass-trees failures: 22 fixed by `848030827` (its message says 23; it is 17, 3 and 2), and the 6 of run 2 left.
+- After main's next merge (`7a256e323`): `test_explore_routes.py`, `test_model_admin_lock_cannot_hang.py`, `test_investigation_levels.py`, `test_functions_yaml.py` and
+  `test_govuk_live_graph_scenario.py` 341 passed; ruff: pass; the workspace's budget files 3 of 3 (`MatrixView.budget.test.tsx`
+  green at a load of about 6); the workspace's keyboard suite (`OSPREY_PORTS_SLOT=1`, inside the namespace) 1,507 passed, 5 skipped,
+  10 failed, all in `case-brief.spec.ts`, `refresh-sign-in.spec.ts` and `ingest-studio.spec.ts`, which no GRAPH1 file reaches, at a
+  load of 18 to 21; those three specs alone afterwards: 74 of 74.
+- By hand: `GRAPH1_records/checks-by-hand.md` (each fix red then green; the anti-forgery plant; the parity line applied and taken out).
+
+**Five guards on main are red because of this part, and they are the owner's (Q-GRAPH1-4).** Run whole, main's glass-trees suite holds
+glass-shared's manifest to `graphology` and `zustand` and says "a `package.json` change is the owner's"
+(`test_glass_shared_admin_clients.py`, `test_glass_shared_case_clients.py`, `test_glass_shared_canvas_logic.py`
+`test_no_new_dependency_and_no_new_entry_was_added_to_the_package`, `test_glass_shared_leaves.py`
+`test_the_manifest_lists_graphology_and_zustand_and_nothing_from_react`), and holds `canvas/communities.ts` in the workspace by the
+owner's ruling of 22 November (file 013, item 3: "the community files stay"; `test_the_files_that_stay_stay`). GG2g3 added
+`graphology-communities-louvain` to glass-shared's manifest and moved `communities.ts`, on GG2g question 5 (a), which was ruled by the
+standing word for non-owner questions (D274). The parts' own check lists did not include these files, so they were never run. Not
+changed here: whether 5 (a) under the standing word may override file 013 item 3 and a manifest change "the owner's" is his to say.
+
+**Findings, by kind.**
+
+1. *Behaviour.*
+   - **Fixed on `catchup/graph` (`67101468e`), red first:** a folded group did not follow the stream. `draw()` never applied the folds
+     again, so when the stream took away a folded group's stand-in, the other members stayed hidden with nothing standing in for them (they
+     vanished), and the group's label kept counting the item that had gone. Each frame now drops gone members from the found groups and
+     applies the folds again. A GW83 case (fold Hale, Rowan's group; the stream removes its stand-in, North quay) was red (hidden items 2,
+     expected 1), then green with the groups, suppression, arrange, select and keyboard specs.
+   - **Open:** `apps/workspace/compute-tier1/harness.mjs` imports `graphology-communities-louvain`, which `apps/workspace/package.json`
+     no longer declares (it resolves through the hoisted copy). Declare it as a dev dependency there, or point the harness at the package.
+   - **Open (minor):** folded (hidden) items can still take arrow focus.
+2. *Security and access.* None found. The worker is same-origin under `worker-src 'self'` (no `blob:`, no eval; GW82 reads the worker's
+   address), Louvain runs over this reader's own stream-fed graph, and nothing is sent. Louvain is MIT; `make licence-check` passes on the
+   unit (94 packages, all allowed).
+3. *Test gaps (backlog).*
+   - `communities.ts` moved unchanged (checked against main's file); the worker did **not** move (two transports), groups are a list,
+     not boxes, and "main thread not held" is proved by a worker counter, not a frame clock: departures from Q5 (a), Q-GRAPH1-11.
+   - LG4's `not.toHaveAttribute("data-folded","0")` is weak; the GW86 plant uses hand-typed ids, not the other reader's frame.
+   - The perf spec was not run, though `collapseView` and `groupLabel` now bring Louvain into `live-graph.page.js`. The pages image (which
+     runs `npm ci --workspace apps/pages`) was not built here; it reaches Louvain through glass-shared as it already reaches `zustand`.
+4. *Owner's questions.* **Q-GRAPH1-4** (the manifest and the community files) and **Q-GRAPH1-11** (the departures from Q5 (a)).
+
+**Event ends, cross-filter, histogram, first-seen:** **groups by links' ends:** Louvain runs over `g.mapEdges`' source and target of
+this reader's own store graph (working-set links, not event records). No cross-filter, histogram or first-seen read. Not held on the
+analytics leak.
+
+**Once WS4b is on main:** GG2g3 re-points the workspace's importers of `./communities` (`GlassCanvas.tsx`, `CommunityBoxOverlay.tsx`,
+`communityAssigner.ts`, `communityWorker.ts`, `linkCollapse.ts`) and takes Louvain out of `apps/workspace/package.json`; WS4b edits
+`GlassCanvas.tsx`, `package.json` and the lockfile. `git merge-tree` with `away/WS4b-look` and `away/WS4b-speed` merges them without a
+textual conflict, and WS4b adds no new importer of `./communities` (its new `communityLinkLayer.ts` does not import it); the lockfile
+must still be checked with a clean `npm ci` on the result.

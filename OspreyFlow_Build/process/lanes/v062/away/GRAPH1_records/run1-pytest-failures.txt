@@ -1,0 +1,29 @@
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_admin_clients.py::test_no_new_dependency_was_added_to_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_canvas_logic.py::test_the_files_that_stay_stay
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_canvas_logic.py::test_no_new_dependency_and_no_new_entry_was_added_to_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_case_clients.py::test_no_new_dependency_was_added_to_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_leaves.py::test_the_manifest_lists_graphology_and_zustand_and_nothing_from_react
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_link_clients.py::test_no_tracked_file_names_an_old_path
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_plain_clients.py::test_no_tracked_file_names_an_old_path
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_real_inputs_have_no_problem
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_function_row_and_the_route_list_are_in_step
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[the row given the route while incomplete]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[the row given the route: the tree counts it as covered]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[the row on the wrong slice]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[the row that lost a scenario of its other halves]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[the row that does not name the page]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[a row marked built while its halves are not]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[a second row given a route]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_boards_scenario.py::test_the_real_inputs_have_no_problem
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_boards_scenario.py::test_every_row_cites_words_that_are_in_the_source
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_boards_scenario.py::test_the_check_fails_for_each_planted_fault[words a source does not hold]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_real_inputs_have_no_problem
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_pages_own_row_carries_the_scenario_and_no_route
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_check_fails_for_each_planted_fault[the row without its scenario]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_check_fails_for_each_planted_fault[the row routed while incomplete]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_check_fails_for_each_planted_fault[the row's where moved]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_check_fails_for_each_planted_fault[GR3a's row given this scenario's ids]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_check_fails_for_each_planted_fault[GR3a's row without its route]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_check_fails_for_each_planted_fault[the dashboards row given a scenario]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_no_sigma_page_merges_in_the_window.py::test_the_real_trees_hold_the_window
+28 failed, 2438 passed, 24 skipped, 2 warnings in 1026.70s (0:17:06)

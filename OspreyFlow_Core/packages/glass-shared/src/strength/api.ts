@@ -31,8 +31,13 @@ async function call<T>(url: string, bearerToken: string | null, init: RequestIni
   });
   if (!response.ok) {
     let said: string | null = null;
+    // The status, and a refusal's words where they are a plain string (the GOV.UK page service's own forwarder answers
+    // `{"detail": "<words>"}` for an anti-forgery check or an ended session), kept on the error for a caller that says them
+    // itself (the live graph page's sort, GRAPH1 review). The error's message is as before.
+    let plainDetail: string | undefined;
     try {
       const body = (await response.json()) as Record<string, unknown>;
+      if (typeof body.detail === "string") plainDetail = body.detail;
       const detail = (body.detail ?? body) as Record<string, unknown>;
       said = (detail.message ?? detail.reason ?? null) as string | null;
       if (detail.error === "limit_exceeded") {
@@ -42,7 +47,7 @@ async function call<T>(url: string, bearerToken: string | null, init: RequestIni
     } catch {
       // No words in the body: the status says it.
     }
-    throw new Error(said ?? `The request was refused (${response.status}).`);
+    throw Object.assign(new Error(said ?? `The request was refused (${response.status}).`), { status: response.status, plainDetail });
   }
   return (await response.json()) as T;
 }

@@ -1,0 +1,117 @@
+== [1] mkdir -p /tmp/plain; TMPDIR=/tmp/plain npm test --workspace apps/pages
+stderr | test/govuk/ask.test.ts > a case's Ask & Chat on the GOV.UK tree (scenario AC) > AC9: a failed read says it could not be read (502) and draws no conversation; an ended session says to sign in again (401)
+stderr | test/govuk/ask.test.ts > a case's Ask & Chat on the GOV.UK tree (scenario AC) > AC9: a failed read says it could not be read (502) and draws no conversation; an ended session says to sign in again (401)
+stderr | test/govuk/ask.test.ts > a case's Ask & Chat on the GOV.UK tree (scenario AC) > AC9: a failed read says it could not be read (502) and draws no conversation; an ended session says to sign in again (401)
+stderr | test/govuk/ask.test.ts > a case's Ask & Chat on the GOV.UK tree (scenario AC) > AC9: a failed read says it could not be read (502) and draws no conversation; an ended session says to sign in again (401)
+stderr | test/govuk/ask.test.ts > a case's Ask & Chat on the GOV.UK tree (scenario AC) > AC9: a failed read says it could not be read (502) and draws no conversation; an ended session says to sign in again (401)
+stderr | test/govuk/ask.test.ts > a case's Ask & Chat on the GOV.UK tree (scenario AC) > AC9: a failed read says it could not be read (502) and draws no conversation; an ended session says to sign in again (401)
+     ✓ AP4: a list with no person says so and draws no table; a Conduit that failed says the people could not be read, and draws no part of a table 354ms
+stderr | test/govuk/ask.test.ts > a case's Ask & Chat on the GOV.UK tree (scenario AC) > AC18: each check is red against the real page with one thing changed > AC18: the conversation's check fails for the engine left out, an answer skipped or out of order, what was read left out
+stderr | test/govuk/ask.test.ts > a case's Ask & Chat on the GOV.UK tree (scenario AC) > AC18: each check is red against the real page with one thing changed > AC18: the checks fail for an empty list, a 403 passed through, a failed read drawn empty, a second read
+stderr | test/govuk/ask.test.ts > a case's Ask & Chat on the GOV.UK tree (scenario AC) > AC18: each check is red against the real page with one thing changed > AC18: the checks fail for an empty list, a 403 passed through, a failed read drawn empty, a second read
+stderr | test/govuk/boards-write.test.ts > making, sharing and deleting a drawing board on the GOV.UK tree (scenario BD) > BD20: an empty name or one of 201 characters is the GOV.UK error summary with the words kept, and nothing is sent
+stderr | test/govuk/boards-write.test.ts > making, sharing and deleting a drawing board on the GOV.UK tree (scenario BD) > BD20: an empty name or one of 201 characters is the GOV.UK error summary with the words kept, and nothing is sent
+stderr | test/govuk/boards-write.test.ts > making, sharing and deleting a drawing board on the GOV.UK tree (scenario BD) > BD20: an empty name or one of 201 characters is the GOV.UK error summary with the words kept, and nothing is sent
+stderr | test/govuk/boards-write.test.ts > making, sharing and deleting a drawing board on the GOV.UK tree (scenario BD) > BD20: an empty name or one of 201 characters is the GOV.UK error summary with the words kept, and nothing is sent
+stderr | test/govuk/boards-write.test.ts > making, sharing and deleting a drawing board on the GOV.UK tree (scenario BD) > BD20: an empty name or one of 201 characters is the GOV.UK error summary with the words kept, and nothing is sent
+stderr | test/govuk/boards-write.test.ts > making, sharing and deleting a drawing board on the GOV.UK tree (scenario BD) > BD20: an empty name or one of 201 characters is the GOV.UK error summary with the words kept, and nothing is sent
+stderr | test/server/oidc.test.ts > an unreachable provider is not an access refusal (ADR-044) > is a 503 when the token address answers with a server error
+stderr | test/govuk/boards-write.test.ts > making, sharing and deleting a drawing board on the GOV.UK tree (scenario BD) > BD31: each check is red against the real page or calls with one thing changed > BD31: the make's check fails for the form passed through, a second call, a render on the post
+stderr | test/govuk/boards-write.test.ts > making, sharing and deleting a drawing board on the GOV.UK tree (scenario BD) > BD31: each check is red against the real page or calls with one thing changed > BD31: the error's check fails for no summary, the words lost, the browser's own limit, the Conduit's detail
+pages: unhandled error: store.get was called
+pages: unhandled error: provider.signIn was called
+pages: unhandled error: template not found: home.njk
+     ✓ the built service, started for the govuk tree from where the workspace package cannot be found, serves /help, / and its error page 3489ms
+ Test Files  68 passed (68)
+      Tests  1367 passed (1367)
+-- exit 0
+== [2] npm test --workspace packages/glass-shared
+ Test Files  10 passed (10)
+      Tests  525 passed (525)
+-- exit 0
+== [3] npm test --workspace apps/workspace
+   ✓ each read, late and failed in turn (53)
+     ✓ offers no second try of a failed job once a view is open 4493ms
+     ✓ a consult_originator block renders the item's own label, not a generic export-failed message 692ms
+     ✓ says how many rows the case already held and skipped, beside the created counts 797ms
+ Test Files  411 passed (411)
+      Tests  3962 passed (3962)
+  4493 ms  src/App.batchExpand.test.tsx > an expansion the cap refused, run as a batch job (ADR-151) > offers no second try of a failed job once a view is open
+ ❯ src/matrix/MatrixView.budget.test.tsx (1 test | 1 failed) 10024ms
+ FAIL  src/matrix/MatrixView.budget.test.tsx > MatrixView at 50,000 nodes and 250,000 links > opens inside §5's first-frame budget, drawing one page of each table and saying so
+AssertionError: opened in 4964 ms: expected 4964.19291 to be less than 2500
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 2 passed (3)
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path /home/ospreyflow_build/away-rv-graph/OspreyFlow_Core/apps/workspace
+npm error workspace @ospreyflow/workspace@0.0.0
+npm error location /home/ospreyflow_build/away-rv-graph/OspreyFlow_Core/apps/workspace
+npm error command failed
+npm error command sh -c vitest run && vitest run --config vitest.budget.config.ts
+-- exit 1
+== [4] npm run lint
+-- exit 0
+== [5] npm run typecheck
+-- exit 0
+== [6] node scripts/no_react_check.mjs
+PASS (326 resolved packages, 360 source files, 127 modules reached, 0 bundle files)
+-- exit 0
+== [7] node scripts/version_isolation_check.mjs
+PASS
+-- exit 0
+== [8] npm exec --workspace apps/pages -- playwright test --config test/govuk/playwright.config.ts
+  ✓   36 test/govuk/keyboard/cases.spec.ts:167:3 › New case by keyboard › CK6 (CS40): a new dataset by keyboard; a refused name is reached from the error summary's link; the banner's link to the Studio is a stop (552ms)
+  ✓   73 test/govuk/keyboard/live-graph.spec.ts:379:3 › expanding the live graph by keyboard › LX9: Escape puts an action's error away and gives the focus back to the canvas (2.3s)
+  ✓  136 test/govuk/live-graph-expand.spec.ts:191:3 › expanding the live graph › GW34: a 409 that is not the cap's says Expand failed (409). Try again. (1.2s)
+  ✓  143 test/govuk/live-graph-expand.spec.ts:297:3 › expanding the live graph › GW40: the menu shows each type's link count, count unavailable where its preview failed, and folds the types with none into one line opened in place (1.8s)
+  207 passed (4.3m)
+-- exit 0
+== [9] npm run test:keyboard --workspace apps/pages
+  21 passed (10.4s)
+  ✓   26 test/govuk/keyboard/cases.spec.ts:167:3 › New case by keyboard › CK6 (CS40): a new dataset by keyboard; a refused name is reached from the error summary's link; the banner's link to the Studio is a stop (484ms)
+  ✓   63 test/govuk/keyboard/live-graph.spec.ts:379:3 › expanding the live graph by keyboard › LX9: Escape puts an action's error away and gives the focus back to the canvas (3.8s)
+  132 passed (2.8m)
+-- exit 0
+== [10] npm run test:csp--workspace apps/pages -- live-graph.spec.ts --project chromium
+npm error Missing script: "test:csp--workspace"
+npm error
+npm error To see a list of scripts, run:
+npm error   npm run
+npm error A complete log of this run can be found in: /home/ospreyflow_build/.npm/_logs/2026-11-29T18_29_50_116Z-debug-0.log
+-- exit 1
+== [11] ARCADEDB_HTTP_PORT=9 POSTGRES_PORT=9 uv run --frozen pytest -c ../OspreyFlow_Build/pytest.ini -q ../OspreyFlow_Build/tests/glass_trees ../OspreyFlow_Build/tests/test_ui_words_check.py ../OspreyFlow_Build/tests/test_copy_says_no_client.py ../OspreyFlow_Build/tests/harness/test_pages_setting.py
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_leaves.py::test_the_manifest_lists_graphology_and_zustand_and_nothing_from_react
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_link_clients.py::test_no_tracked_file_names_an_old_path
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_plain_clients.py::test_no_tracked_file_names_an_old_path
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_real_inputs_have_no_problem
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_function_row_and_the_route_list_are_in_step
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[the row given the route while incomplete]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[the row given the route: the tree counts it as covered]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[the row on the wrong slice]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[the row that lost a scenario of its other halves]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[the row that does not name the page]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[a row marked built while its halves are not]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py::test_the_check_fails_for_each_planted_fault[a second row given a route]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_boards_scenario.py::test_the_real_inputs_have_no_problem
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_boards_scenario.py::test_every_row_cites_words_that_are_in_the_source
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_boards_scenario.py::test_the_check_fails_for_each_planted_fault[words a source does not hold]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_real_inputs_have_no_problem
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_pages_own_row_carries_the_scenario_and_no_route
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_check_fails_for_each_planted_fault[the row without its scenario]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_check_fails_for_each_planted_fault[the row routed while incomplete]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_check_fails_for_each_planted_fault[the row's where moved]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_check_fails_for_each_planted_fault[GR3a's row given this scenario's ids]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_check_fails_for_each_planted_fault[GR3a's row without its route]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py::test_the_check_fails_for_each_planted_fault[the dashboards row given a scenario]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_no_sigma_page_merges_in_the_window.py::test_the_real_trees_hold_the_window
+28 failed, 2438 passed, 24 skipped, 2 warnings in 1026.70s (0:17:06)
+-- exit 1
+== [12] ARCADEDB_HTTP_PORT=9 POSTGRES_PORT=9 uv run --frozen ruff check .
+All checks passed!
+-- exit 0
+== [13] make -C ../OspreyFlow_Build licence-check PY=/home/ospreyflow_build/away-rv-graph/OspreyFlow_Core/.venv/bin/python
+licence-check: 94 packages, all allowed (0 image runtime(s) not yet passed, named above) (8 demo data licence(s) checked, all allowed or undeclared); this project's own LICENSE/NOTICE present and correct; the licence register agrees with the code (3 row(s) or name(s) not yet settled, named above).
+# skipped 0
+-- exit 0
+== done

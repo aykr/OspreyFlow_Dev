@@ -17,6 +17,8 @@ import { CANVAS_ACTIONS, MATRIX_ACTIONS, createWorkingSet } from "@ospreyflow/gl
 import { LIVE_ACTION_WORDS, NOT_OFFERED_LIVE_ACTIONS, OFFERED_LIVE_ACTIONS, READ_ONLY_LIVE_ACTIONS, OFFERED_LIVE_MATRIX_ACTIONS, legendOf, linkStep, linkSaid, nodeSaid } from "../../modules/graph/liveActions.js";
 import { matrixOf, selectionOf, sortController } from "../../modules/graph/liveMatrix.js";
 import { askSort } from "../../modules/graph/sortClient.js";
+import { CSRF_REFUSED } from "../../server/csrf.js";
+import { SIGNED_OUT_WORDS } from "../../server/v1.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
@@ -195,6 +197,17 @@ describe("the live graph's read-only actions and live Matrix (scenario GW, GG2e2
     forwarder({ caseGone: true });
     expect(await askSort("rarity", "c-harbour", ws.graph, { csrf: "csrf-of-the-page" })).toEqual({ refused: LIVE_ACTION_WORDS.caseGone });
     expect(matrixOf(ws.graph).links.total).toBe(2);
+  });
+
+  it("GW23: the page service's own refusals (an anti-forgery check failed, a session ended) are said in its words, never as a missing right (GRAPH1 review)", async () => {
+    const ws = storeOf(forty().slice(0, 3), chain(3));
+    const answering = (status: number, detail: string) => {
+      globalThis.fetch = (async () => new Response(JSON.stringify({ detail }), { status, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+    };
+    answering(403, CSRF_REFUSED);
+    expect(await askSort("strength", "c-harbour", ws.graph, { csrf: "csrf-of-the-page" })).toEqual({ refused: CSRF_REFUSED });
+    answering(401, SIGNED_OUT_WORDS);
+    expect(await askSort("rarity", "c-harbour", ws.graph, { csrf: "csrf-of-the-page" })).toEqual({ refused: SIGNED_OUT_WORDS });
   });
 
   it("GW24: rarity past its cap says the route's words, and gives no rarity at all", async () => {
