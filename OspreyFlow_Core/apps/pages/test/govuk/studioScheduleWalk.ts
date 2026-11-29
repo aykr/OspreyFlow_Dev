@@ -98,3 +98,13 @@ export async function setAFolderWatch(page: Page, base: string, conduit: FakeCon
   await expect(banner(page)).toContainText(`Runs when a file matching *.csv arrives in the ${DATASET} folder.`);
   expect(patches(conduit)).toEqual([{ schedule_cron: null, schedule_watch: "*.csv", schedule_timezone: null }]);
 }
+
+/** A deployed pipeline reopened for editing by Enter on its button (slice IS5e3; PB28, PB29: React has no keyboard case for it). */
+export async function reopenForEditing(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  await openStudio(page, base, `${PATH}r2`);
+  await tabTo(page, "button: Reopen for editing");
+  await page.keyboard.press("Enter");
+  await expect(banner(page)).toContainText("v3 is open for editing. v2 is no longer deployed");
+  await expect(page.locator(".govuk-tag")).toHaveText("Draft");
+  expect(conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/versions")).map((c) => c.body)).toEqual([""]);
+}

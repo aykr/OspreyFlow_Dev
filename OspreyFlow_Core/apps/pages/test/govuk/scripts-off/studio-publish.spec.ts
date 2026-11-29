@@ -7,7 +7,7 @@ import type { Page } from "@playwright/test";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { PUBLISH_PERSON, deployAndRunAtOnce, deployWithoutRunning, runNow, seedDrafts } from "../studioPublishWalk.js";
-import { SCHEDULE_PERSON, chooseExplainAndSave, pauseAndResume, seedSchedules, setAFolderWatch } from "../studioScheduleWalk.js";
+import { SCHEDULE_PERSON, chooseExplainAndSave, pauseAndResume, reopenForEditing, seedSchedules, setAFolderWatch } from "../studioScheduleWalk.js";
 import { withStudio } from "../studioServer.js";
 import type { FakeConduit } from "../../support/fakeConduit.js";
 
@@ -52,3 +52,6 @@ test.describe("A deployed pipeline's schedule on the GOV.UK tree by posting the 
   test("PB22: a schedule is paused and resumed by posting the form", async ({ page }) => scheduleWalk(page, pauseAndResume));
   test("PB22: a folder watch is set by posting the form", async ({ page }) => scheduleWalk(page, setAFolderWatch));
 });
+
+// Reopen for editing (slice IS5e3; scenario PB29): the first keyboard case for it, React having none.
+test("PB29: a deployed pipeline is reopened for editing by posting the form", async ({ page }) => scheduleWalk(page, reopenForEditing));

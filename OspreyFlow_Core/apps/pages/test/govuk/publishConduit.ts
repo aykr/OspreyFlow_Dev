@@ -2,14 +2,15 @@
  * The fake Conduit's answer to a pipeline's draft read, its deploy and its run (slice IS5e1; scenario PB), as `services/api/app.py`
  * answers them:
  *
- *   GET  /v1/investigations/{id}/ingest/recipes/{rid}            `get_studio_recipe_draft`
+ *   GET  /v1/investigations/{id}/ingest/recipes/{rid}            `get_studio_recipe_draft` (the highest version)
  *   POST /v1/investigations/{id}/ingest/recipes/{rid}/publish    `publish_studio_recipe` (Deploy)
  *   POST /v1/investigations/{id}/ingest/recipes/{rid}/run        `run_studio_recipe` (Run now)
+ *   POST /v1/investigations/{id}/ingest/recipes/{rid}/versions   `create_studio_recipe_version` (Reopen for editing, slice IS5e3)
  *
  * It refuses as the real routes do, in their order (rule 15), which FastAPI fixes: the route's own `dependencies` in the order
  * listed, then the handler's parameters as declared, then the body, then the handler:
  *
- *  1. the right: `edit_pipelines` for the read, `publish_pipelines` for the deploy, `run_pipelines` for the run: 403
+ *  1. the right: `edit_pipelines` for the read and the reopening, `publish_pipelines` for the deploy, `run_pipelines` for the run: 403
  *     `{"detail": "Missing right: …"}`;
  *  2. the case's gate (`InvestigationViewerDep` for the read, `InvestigationEditorDep` for the writes): 404
  *     `{"error": "investigation_not_found"}`, or 403 with words for a viewer on a write. For the writes it runs inside
@@ -21,6 +22,11 @@
  *  5. the handler. A deploy's 422s (`pipeline_invalid`, `pipeline_not_runnable`, `recipe_not_mapped`, `pack_not_composed`, a
  *     refresh needing a key) come before the store's 409s, `studio_recipe_not_a_draft` then `studio_recipe_not_verified`. A run of
  *     a pipeline that is not deployed is 409 `recipe_not_runnable`; a file changed since Test is 409 `source_changed_since_verify`.
+ *
+ * A reopening takes no body. Its handler (`studio_recipes.py` `create_new_version`) refuses a pipeline that is neither deployed nor
+ * flagged (409 `studio_recipe_cannot_version`), else supersedes the deployed version and answers 201 with a new draft one version
+ * ahead, in the same dataset, holding no schedule, no watch and no Test (the new row's INSERT names none of them). Who owns it
+ * externally is kept by recipe, not by version (`studio_external_owners`), so it stays.
  *
  * The brief gave the role before the case; the roles are the routes' own rights, so the order changes nothing. Synthetic (rule 9).
  */
@@ -133,7 +139,7 @@ export interface PublishAsked {
   method: string;
   caseId: string;
   recipeId: string;
-  /** "" for the draft, "publish" or "run". */
+  /** "" for the draft, "publish", "run" or "versions". */
   action: string;
   body: string;
   person: Person;
@@ -144,9 +150,10 @@ export interface PublishAsked {
 /** Answers the three routes in their order; false for a path or a method none of them takes. */
 export function answerPublish(res: ServerResponse, asked: PublishAsked): boolean {
   const { method, action, person } = asked;
-  const route = method === "GET" && action === "" ? "read" : method === "POST" && (action === "publish" || action === "run") ? action : null;
+  const route =
+    method === "GET" && action === "" ? "read" : method === "POST" && (action === "publish" || action === "run" || action === "versions") ? action : null;
   if (route === null) return false;
-  const right = route === "read" ? "edit_pipelines" : route === "publish" ? "publish_pipelines" : "run_pipelines";
+  const right = route === "read" || route === "versions" ? "edit_pipelines" : route === "publish" ? "publish_pipelines" : "run_pipelines";
   // 1. the right.
   if (!asked.has(right)) return json(res, 403, { detail: `Missing right: ${right}` });
   // 2. the case's gate, at the viewer's level for the read and the editor's for a write; then the composite and drawn refusals.
@@ -164,6 +171,26 @@ export function answerPublish(res: ServerResponse, asked: PublishAsked): boolean
   const found = seed.drafts.find((d) => d.recipe_id === asked.recipeId);
   if (found === undefined) return json(res, 404, { error: "studio_recipe_not_found" });
   if (route === "read") return json(res, 200, found);
+  if (route === "versions") {
+    // No body; the Source author role is the route's own right. The store keeps the deployed version as superseded (the fake keeps
+    // only the highest, which is what the draft read answers).
+    if (found.status !== "published" && found.status !== "flagged") return json(res, 409, { error: "studio_recipe_cannot_version" });
+    Object.assign(found, {
+      version: found.version + 1,
+      status: "draft",
+      schedule_cron: null,
+      schedule_watch: null,
+      schedule_timezone: null,
+      schedule_paused: false,
+      schedule_paused_reason: null,
+      schedule_owner: null,
+      verified_at: null,
+      published_by: null,
+      published_at: null,
+      git_path: null,
+    });
+    return json(res, 201, found);
+  }
   if (route === "run" && (seed.aboveClearance ?? []).includes(found.recipe_id)) {
     return json(res, 403, { error: "source_above_clearance", detail: ABOVE_CLEARANCE_WORDS });
   }

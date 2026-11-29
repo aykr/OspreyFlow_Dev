@@ -383,8 +383,8 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       })
     )
       return;
-    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)(?:\/(publish|run))?$/.exec(path);
-    // A pipeline's draft read, its deploy and its run, in the real routes' order (slice IS5e1).
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)(?:\/(publish|run|versions))?$/.exec(path);
+    // A pipeline's draft read, its deploy, its run (slice IS5e1) and its reopening as a new version (slice IS5e3), in the real routes' order.
     if (
       found &&
       answerPublish(res, {

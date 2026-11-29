@@ -1,5 +1,5 @@
 """Scenario PB: Publish as a page of the GOV.UK tree, Deploy as vN, Deploy and run now and Run now by form (slice IS5e1), and a deployed
-pipeline's schedule by form (slice IS5e2; ADR-152 decision 12, "each rebuilt screen's acceptance scenario is written first, run against
+pipeline's schedule by form (slice IS5e2), and Reopen for editing by form (slice IS5e3; ADR-152 decision 12, "each rebuilt screen's acceptance scenario is written first, run against
 today's React screen, then the page is built to pass it").
 
 `spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario PB", directly after Scenario CH) holds one row per behaviour of the React Publish
@@ -9,7 +9,7 @@ screen the page rebuilds. Each row names (a) the source it was read from, by pat
 * a scenario with no page test, or a page test with no scenario -> `test_the_real_inputs_have_no_problem`
 * a row whose words are not in the file it cites                  -> `test_cited_words_that_are_not_in_the_source_are_caught`
 * a row on another tree                                            -> `test_a_row_on_another_tree_is_caught`
-* the FUNCTIONS row without PB's ids, or with a route before IS5e3 -> `test_the_function_row_without_the_ids_or_with_a_route_is_caught`
+* the FUNCTIONS row without PB's ids, or without its route (IS5e3) -> `test_the_function_row_without_the_ids_or_the_route_is_caught`
 * the page's own path not in the route list once                   -> `test_the_page_s_own_route_is_listed_once`
 * the page's words saying "recipe", "publish" or "target model"    -> `test_a_forbidden_word_in_the_page_is_caught`
 * the schedule's walks missing, or clicking                        -> `test_the_walks_set_preview_pause_resume_and_watch_by_keyboard`
@@ -18,7 +18,7 @@ screen the page rebuilds. Each row names (a) the source it was read from, by pat
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path: `spec/08`, and under
 `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `apps/pages/server/pageList.ts`,
 `apps/pages/server/publish.ts`, `apps/pages/server/views/publishWords.ts`, `apps/pages/server/views/scheduleWords.ts`,
-`apps/pages/tree-govuk/studio/publish.njk`, the page's four tests, the two walks, and the files a row cites.
+`apps/pages/tree-govuk/studio/publish.njk`, the page's five tests, the two walks, and the files a row cites.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go
 through, which finds nothing in them.
@@ -47,6 +47,7 @@ TEMPLATE = PAGES / "tree-govuk" / "studio" / "publish.njk"
 PAGE_TESTS = {
     "govuk/studio-publish.test.ts": PAGES / "test" / "govuk" / "studio-publish.test.ts",
     "govuk/studio-schedule.test.ts": PAGES / "test" / "govuk" / "studio-schedule.test.ts",
+    "govuk/studio-reopen.test.ts": PAGES / "test" / "govuk" / "studio-reopen.test.ts",
     "govuk/keyboard/studio-publish.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "studio-publish.spec.ts",
     "govuk/scripts-off/studio-publish.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "studio-publish.spec.ts",
 }
@@ -55,13 +56,13 @@ SCHEDULE_WALK = PAGES / "test" / "govuk" / "studioScheduleWalk.ts"
 
 SECTION = "## Scenario PB"
 ROW = "studio-publish"
-#: The page's own path. It is not yet the row's route: *Reopen for editing* (IS5e3) closes the row and writes it.
+#: The page's own path, and since *Reopen for editing* (IS5e3) closed the row, the row's route.
 PATH = "/studio/publish"
 ID = re.compile(r"^PB\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(PB\d+)\b""")
 NONE_PREFIX = "none:"
 #: The rows that are a duty of the page with no counterpart in the React screen; no other row may cite none.
-PAGE_ONLY = {"PB9", "PB11", "PB20", "PB22"}
+PAGE_ONLY = {"PB9", "PB11", "PB20", "PB22", "PB27", "PB29"}
 #: What the brief asks of the page, each line with its rows: a line with no row is a behaviour nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
     "React's words and three buttons": ("PB1",),
@@ -87,6 +88,15 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the schedule's anti-forgery": ("PB20",),
     "the schedule by keyboard (rule 13)": ("PB21",),
     "the schedule with scripts off": ("PB22",),
+    # Slice IS5e3: Reopen for editing.
+    "a deployed v3 reopened: one POST, no body, 303 to v4, the banner": ("PB23",),
+    "a draft is not offered it": ("PB24",),
+    "reopen's access control (rule 4)": ("PB25",),
+    "a composite case's refusal": ("PB26",),
+    "reopen's anti-forgery": ("PB27",),
+    "reopen by keyboard, the first case (rule 13)": ("PB28",),
+    "reopen with scripts off": ("PB29",),
+    "the row's route, listed once": ("PB30",),
 }
 #: The Studio's words (ADR-140 decision 2): a recipe is a pipeline, Publish is Deploy.
 FORBIDDEN = re.compile(r"\brecipe|\bpublish|target\s+model", re.IGNORECASE)
@@ -213,8 +223,8 @@ def problems(data: dict[str, Any]) -> list[str]:
         missing = sorted(set(rows) - have)
         if missing:
             found.append(f"FUNCTIONS row {ROW} does not name {missing}")
-        if row["route"] != "":
-            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, which waits for IS5e3")
+        if row["route"] != PATH:
+            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, not {PATH!r}")
     found += route_problems(data)
     module = data["module"]
     for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'methods: ["GET", "POST"]', 'trees: ["govuk"]'):
@@ -291,13 +301,14 @@ def test_the_walks_set_preview_pause_resume_and_watch_by_keyboard() -> None:
     """Rule 13 for the schedule (slice IS5e2): React's cases, each reached by Tab and pressed with Enter, with scripts and without."""
     keyboard = read(PAGE_TESTS["govuk/keyboard/studio-publish.spec.ts"])
     off = read(PAGE_TESTS["govuk/scripts-off/studio-publish.spec.ts"])
-    steps = ("chooseExplainAndSave", "pauseAndResume", "setAFolderWatch")
+    steps = ("chooseExplainAndSave", "pauseAndResume", "setAFolderWatch", "reopenForEditing")
     for text in (keyboard, off):
         for step in steps:
             assert step in text, step
     walk = read(SCHEDULE_WALK)
     for needle in ('keyboard.press("Enter")', '"button: Continue"', '"button: Preview"', '"button: Update schedule"',
-                   '"button: Pause schedule"', '"button: Resume schedule"', *[f"export async function {step}(" for step in steps]):
+                   '"button: Pause schedule"', '"button: Resume schedule"', '"button: Reopen for editing"',
+                   *[f"export async function {step}(" for step in steps]):
         assert needle in walk, needle
     assert ".click(" not in walk
 
@@ -349,14 +360,14 @@ def test_the_section_moved_to_the_end_is_caught() -> None:
     assert any("Scenario PB follows" in p for p in problems(data))
 
 
-def test_the_function_row_without_the_ids_or_with_a_route_is_caught() -> None:
+def test_the_function_row_without_the_ids_or_the_route_is_caught() -> None:
     data = planted()
     for row in data["functions"]:
         if row["id"] == ROW:
-            row["route"] = PATH
+            row["route"] = ""
             row["scenario"] = "B13"
     found = problems(data)
-    assert any(f"{ROW} has the route '{PATH}'" in p for p in found)
+    assert any(f"{ROW} has the route ''" in p for p in found)
     assert any(f"{ROW} does not name ['PB1', 'PB10'" in p for p in found)
 
 
