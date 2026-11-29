@@ -88,7 +88,7 @@ export async function readWithoutScripts(page: Page, base: string, conduit: Fake
   await expect(page.locator("#verify-graph-drawn")).toBeHidden();
   await expect(page.locator("#graph")).toBeHidden();
   await expect(page.locator("#graph canvas")).toHaveCount(0);
-  expect((await region.innerText()).trim()).toBe("The graph this sample would make\nThe graph needs scripts; the tables below show the same sample.");
+  expect((await region.innerText()).split("\n").map((line) => line.trim()).filter((line) => line !== "")).toEqual(["The graph this sample would make", "The graph needs scripts; the tables below show the same sample."]);
   // The tables are the content.
   await expect(page.getByRole("table", { name: "Entities" })).toContainText("Supplier");
   await expect(page.getByRole("table", { name: "Edges" })).toContainText("PLACED");

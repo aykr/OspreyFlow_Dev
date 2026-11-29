@@ -61,12 +61,16 @@ test.describe("Verify's graph by keyboard (VF13)", () => {
       registerCovered("CANVAS_ACTIONS", "focused-node-is-announced");
     }));
 
-  test("VF13: Tab leaves the canvas for the next stop on the page", async ({ page }) =>
+  test("VF13: Tab leaves the canvas: it is the page's last stop, so Tab leaves the page, and Shift and Tab come straight back to it", async ({ page }) =>
     graphWalk(page, async () => {
       await tabToTheCanvas(page);
       await page.keyboard.press("Tab");
+      // Not kept on the canvas: the page has no stop after it (the tables and lists below are read, not stopped at).
       expect(await onCanvas(page)).toBe(false);
-      expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+      await page.keyboard.press("Shift+Tab");
+      expect(await onCanvas(page)).toBe(true);
+      await page.keyboard.press("Shift+Tab");
+      expect(await focusedName(page)).toBe("button: Fit to view");
       registerCovered("CANVAS_ACTIONS", "tab-leaves-the-canvas");
     }));
 
