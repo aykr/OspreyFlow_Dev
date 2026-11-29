@@ -1,0 +1,21 @@
+# AE3 question 1 (b): one more sentence for the chart in GG2e1's parity line, for the owner. PARITY_EXCEPTIONS.yaml is the owner's file;
+# the builder never writes it. Written on 29 November 2026 by the AE3 away build.
+#
+# Why: GG2e1's line (`slices/drafts_2026-11-28/GG2e1_PARITY_LINE.diff`, applied as e60d5f9 and reverted as df53237, so not on main
+# today) says "every task of reading the graph can still be done there", at the saved views' pages. Exporting the chart, a picture of
+# the live drawing, is not a task of reading the graph, and no saved view page exports a chart (AE3's brief, out of scope: "a chart of a
+# saved view (GG2b's page; not React's function)"). So the line, as worded, does not cover the chart's scripts-off form.
+#
+# This diff applies on top of GG2e1's line (the file as e60d5f9 left it); it changes that one line's reason and its agreed field, and
+# nothing else. The day in the agreed field is the owner's to write.
+--- a/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
++++ b/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
+@@ -47,6 +47,6 @@
+     scope: "scripts off only"
+     agreed: "the owner, 20 November 2026"
+   - id: scripts-off-live-working-set
+-    reason: "The live working set reaches a page only through the delta stream, which needs a script. With scripts off the live graph page says so in words and links to each of the case's saved views, each of which is drawn as tables; every task of reading the graph can still be done there."
++    reason: "The live working set reaches a page only through the delta stream, which needs a script. With scripts off the live graph page says so in words and links to each of the case's saved views, each of which is drawn as tables; every task of reading the graph can still be done there. The chart, a picture of the live drawing, is exported from the live graph page with scripts on alone, so with scripts off there is no chart; a subgraph and the assessment as a report are still exported, with scripts off, from the case's assessment page."
+     scope: "scripts off only"
+-    agreed: "the owner, 26 November 2026 (GG2e question 2 (a)); these words approved on 28 November 2026"
++    agreed: "the owner, 26 November 2026 (GG2e question 2 (a)); these words approved on 28 November 2026; the chart's sentence ‹the day: the owner's› (AE3 question 1 (b))"

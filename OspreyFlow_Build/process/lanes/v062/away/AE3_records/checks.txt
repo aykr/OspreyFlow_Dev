@@ -1,0 +1,99 @@
+== mkdir -p /tmp/plain; TMPDIR=/tmp/plain npm test --workspace apps/pages 2>&1 | tail -8
+
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path /home/ospreyflow_build/away-misc/OspreyFlow_Core/apps/pages
+npm error workspace @ospreyflow/pages@0.0.0
+npm error location /home/ospreyflow_build/away-misc/OspreyFlow_Core/apps/pages
+npm error command failed
+npm error command sh -c vitest run
+== exit 0
+== npm test --workspace packages/glass-shared 2>&1 | tail -4
+      Tests  534 passed (534)
+   Start at  15:32:07
+   Duration  1.59s (tests 49%, import 26%, transform 23%, worker 2%)
+
+== exit 0
+== npm exec --workspace apps/workspace -- vitest run src/export 2>&1 | tail -4
+     1 ms  src/export/subgraphExport.test.ts > subgraph export — test_subgraph_export_produces_real_json_carrying_the_mark > carries the mark and manifest as top-level structured fields
+     0 ms  src/export/reportExport.test.ts > report export — test_report_export_produces_a_self_contained_html_document_carrying_the_mark > renders nothing of the manifest when nothing is withheld, or when the deployment omits it
+     0 ms  src/export/pngMark.test.ts > pngMark > an unmarked PNG carries no mark fields at all — the negative control for the marking test
+     0 ms  src/export/reportExport.test.ts > report export — test_report_export_produces_a_self_contained_html_document_carrying_the_mark > a document assembled without a mark is distinguishable from one that carries it — the negative control
+== exit 0
+== npm run lint 2>&1 | tail -15
+
+> ospreyflow@0.0.0 lint
+> eslint .
+
+== exit 0
+== npm run typecheck 2>&1 | tail -15
+
+> ospreyflow@0.0.0 typecheck
+> tsc --noEmit
+
+== exit 0
+== node scripts/no_react_check.mjs
+PASS (328 resolved packages, 379 source files, 131 modules reached, 0 bundle files)
+== exit 0
+== node scripts/version_isolation_check.mjs
+apps/workspace @sigma/export-image@3.0.0 @sigma/node-border@3.0.0 @sigma/node-image@3.0.0 maplibre-gl@6.19.0 sigma@3.0.3
+apps/pages sigma@4.0.6
+packages/glass-shared (no drawing library)
+PASS
+== exit 0
+== node scripts/same_drawing_versions_check.mjs
+PASS same drawing versions (I20): apps/workspace and apps/pages resolve one version of each drawing library they share
+== exit 0
+== cd apps/pages && npx playwright test --config test/govuk/playwright.config.ts chart-export.spec.ts keyboard/live-graph.spec.ts live-graph.spec.ts live-graph-suppression.spec.ts --reporter=line 2>&1 | tail -6
+[69/73] test/govuk/live-graph.spec.ts:69:3 › the live graph page with scripts › GW6: the stream closed while the session stands: could not be reached, one retry, no loop
+[70/73] test/govuk/live-graph.spec.ts:85:3 › the live graph page with scripts › GW6: the stream closed after the session has ended: sign in again, and no retry
+[71/73] test/govuk/live-graph.spec.ts:97:3 › the live graph page with scripts › GW7: view_over_cap is said with its three options, and the drawing is left as it was
+[72/73] test/govuk/scripts-off/live-graph.spec.ts:19:1 › GL1: the sentence and the saved views as links; no canvas and no stream; a view's link opens its own page
+[73/73] test/govuk/scripts-off/live-graph.spec.ts:31:1 › GL2: a case with no saved views says so
+  73 passed (1.4m)
+== exit 0
+== ARCADEDB_HTTP_PORT=9 POSTGRES_PORT=9 UV_PYTHON=3.12 UV_PROJECT_ENVIRONMENT=$HOME/dev/osprey-acceptance/AE3 uv run --frozen pytest -c ../OspreyFlow_Build/pytest.ini -q ../OspreyFlow_Build/tests/glass_trees/test_govuk_assessment_scenario.py ../OspreyFlow_Build/tests/glass_trees/test_route_pins.py ../OspreyFlow_Build/tests/glass_trees/test_functions_yaml.py ../OspreyFlow_Build/tests/glass_trees/test_tree_parity.py ../OspreyFlow_Build/tests/glass_trees/test_no_react_check.py ../OspreyFlow_Build/tests/glass_trees/test_same_drawing_versions.py ../OspreyFlow_Build/tests/glass_trees/test_version_isolation_check.py ../OspreyFlow_Build/tests/glass_trees/test_no_sigma_page_merges_in_the_window.py ../OspreyFlow_Build/tests/glass_trees/test_design_gates_reach.py ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py ../OspreyFlow_Build/tests/test_ui_words_check.py ../OspreyFlow_Build/tests/test_copy_says_no_client.py 2>&1 | tail -25
+.............................                                            [100%]
+=================================== FAILURES ===================================
+_____________________ test_the_real_trees_hold_the_window ______________________
+
+    def test_the_real_trees_hold_the_window() -> None:
+>       assert findings(PAGES) == []
+E       AssertionError: assert ['tree-govuk/...view.page.ts'] == []
+E         
+E         Left contains 5 more items, first extra item: 'tree-govuk/live-graph.njk mounts the Sigma module modules/graph/live-graph.page.ts'
+E         Use -v to get more diff
+
+../OspreyFlow_Build/tests/glass_trees/test_no_sigma_page_merges_in_the_window.py:147: AssertionError
+=============================== warnings summary ===============================
+tests/glass_trees/test_route_pins.py::test_an_eighth_page_in_the_route_list_leaves_each_page_s_own_route_check_green[test_govuk_alert_monitoring_scenario]
+  /home/ospreyflow_build/dev/osprey-acceptance/AE3/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/glass_trees/test_functions_yaml.py::test_functions_with_no_scenario_are_flagged
+  /home/ospreyflow_build/away-misc/OspreyFlow_Build/tests/glass_trees/test_functions_yaml.py:267: UserWarning: 14 functions have no spec/08 scenario (ADR-152 decision 12): studio-screening-lists, studio-pipeline-canvas, studio-preview, studio-checks, studio-runs-promotions, studio-runs-drawn-merge, studio-runs-external-orchestration, reports-dashboards, needs-you, top-bar-home, govuk-frame, panel-frames, sign-in-session, signin-govuk-assets
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_no_sigma_page_merges_in_the_window.py::test_the_real_trees_hold_the_window
+1 failed, 316 passed, 2 warnings in 56.47s
+== exit 0
+== ARCADEDB_HTTP_PORT=9 POSTGRES_PORT=9 UV_PYTHON=3.12 UV_PROJECT_ENVIRONMENT=$HOME/dev/osprey-acceptance/AE3 uv run --frozen ruff check . 2>&1 | tail -3
+All checks passed!
+== exit 0
+== npm run test:csp --workspace apps/pages -- live-graph.spec.ts --project chromium 2>&1 | tail -6
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › test/csp/live-graph.spec.ts:32:1 › GW11: the live graph draws under the policy, its socket on the page's own origin, with no request elsewhere (1.1s)
+
+  1 passed (2.4s)
+== exit 0
+== ARCADEDB_HTTP_PORT=9 POSTGRES_PORT=9 UV_PYTHON=3.12 UV_PROJECT_ENVIRONMENT=$HOME/dev/osprey-acceptance/AE3 uv run --frozen pytest -c ../OspreyFlow_Build/pytest.ini -q ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py ../OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py ../OspreyFlow_Build/tests/glass_trees/test_govuk_document_scenario.py ../OspreyFlow_Build/tests/glass_trees/test_govuk_boards_scenario.py ../OspreyFlow_Build/tests/glass_trees/test_govuk_help_scenario.py ../OspreyFlow_Build/tests/glass_trees/test_govuk_admin_people_scenario.py 2>&1 | tail -4
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_boards_scenario.py::test_the_real_inputs_have_no_problem
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_boards_scenario.py::test_every_row_cites_words_that_are_in_the_source
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_boards_scenario.py::test_the_check_fails_for_each_planted_fault[words a source does not hold]
+11 failed, 296 passed in 51.39s
+== exit 0
+== done
