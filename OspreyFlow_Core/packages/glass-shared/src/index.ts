@@ -78,6 +78,11 @@
 //                             import; the files that stay in the workspace's `canvas/` are the community files, the two
 //                             that keep a choice in the browser, the five that need splitting and the three that import
 //                             a drawing library
+//   strength/words, metrics/ranking
+//                             connection strength in words (the legend's composition and influencers, what a link's
+//                             strength rests on, each item's strongest link: moved whole from the workspace's
+//                             `strength/` folder, only its two imports changed, slice GG4i2) and the ranking's pure part
+//                             (the measures offered by right, the order, the pages of 20, the dropped ids, Mentions)
 //
 // What it must never import, as a value or as a type (I1, I13):
 //   react, react-dom, react/jsx-runtime        no React, so `pages` can use it (ADR-152 decision 1)
@@ -229,12 +234,14 @@ export * from "./connections/connectionsApi";
 export * from "./explore/exploreApi";
 export * from "./map/providers";
 export * from "./metrics/api";
+export * from "./metrics/ranking";
 export * from "./ownership/api";
 export * from "./ownership/words";
 export * from "./search/addFromListApi";
 export * from "./site/api";
 export * from "./site/bilinear";
 export * from "./strength/api";
+export * from "./strength/words";
 export * from "./watches/api";
 export * from "./time/utcStamp";
 export {

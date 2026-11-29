@@ -2,7 +2,8 @@
     scripts, and the case's saved views as links to their own pages, each of which draws its view as tables. With scripts on, the graph
     module (`modules/graph/live-graph.page.ts`) hides the sentence, shows the canvas region, which stays hidden without it, and draws the
     case's working set from its live stream. With scripts on an Editor expands it (slice GG2f1a: the menu, the prompts and *Show links
-    among the view*, each filled by the module, which writes through the `/v1` forwarder); with scripts off nothing here writes. The words are `server/views/liveGraphWords.ts`'s. -#}
+    among the view*, each filled by the module, which writes through the `/v1` forwarder); with scripts off nothing here writes. The Ranking section (slice GG4i2) is drawn folded and filled by the module
+    (`modules/graph/liveMetricsUi.ts`): with scripts off it stays hidden with the canvas. The words are `server/views/liveGraphWords.ts`'s. -#}
 {% extends "layout.njk" %}
 {% block content %}
 {% if view.kind == "live" %}
@@ -85,6 +86,26 @@
 <dt>{{ words.panelDrawn }}</dt><dd id="live-graph-panel-drawn"></dd>
 </dl>
 </div>
+<section class="live-metrics" id="live-metrics" aria-labelledby="live-metrics-heading">
+<h2 id="live-metrics-heading"><button type="button" class="btn" data-action="ranking-fold" aria-expanded="false" aria-controls="live-metrics-body">{{ words.ranking }}</button></h2>
+<div id="live-metrics-body" hidden>
+<p id="live-metrics-right" class="govuk-hint" hidden></p>
+<label class="label" for="live-metrics-by">{{ words.rankBy }}</label>
+<select id="live-metrics-by"></select>
+<p id="live-metrics-says" class="govuk-hint"></p>
+<label class="label" for="live-metrics-compare">{{ words.compareWith }}</label>
+<select id="live-metrics-compare"></select>
+<p><button type="button" class="btn" data-action="rank">{{ words.rank }}</button></p>
+<p id="live-metrics-status" role="status" aria-live="polite"></p>
+<div id="live-metrics-table"></div>
+<p id="live-metrics-pages"></p>
+<p id="live-metrics-note"></p>
+<section id="live-metrics-legend" aria-labelledby="live-metrics-legend-heading" hidden>
+<h3 id="live-metrics-legend-heading"><button type="button" class="btn" data-action="strength-legend-fold" aria-expanded="true">{{ words.strengthLegend }}</button></h3>
+<div id="live-metrics-legend-body"></div>
+</section>
+</div>
+</section>
 <section class="matrix-view" id="live-matrix" aria-labelledby="live-matrix-heading">
 <h2 id="live-matrix-heading">{{ words.matrix }}</h2>
 <p id="live-matrix-keys" class="govuk-hint">{{ words.matrixKeys }}</p>

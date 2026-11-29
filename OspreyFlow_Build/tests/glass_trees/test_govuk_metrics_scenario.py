@@ -334,7 +334,8 @@ def real_view(data: dict[str, Any], key: str, membership: str = "main") -> dict[
 COMPUTE_ASKED = [*(f"{reader}|{metric}" for reader in ("analyst", "cleared") for metric in SEVEN), "viewer|degree"]
 STRENGTH_ASKED = ["analyst", "cleared", "investigator"]
 VIEWS_ASKED = ["analyst", "cleared", "viewer", "investigator"]
-RIGHTS_ASKED = ["analyst", "cleared", "viewer", "investigator", "no-right"]
+#: Every reader the fixture may be asked as: it reads each one's right from these real answers.
+RIGHTS_ASKED = ["analyst", "cleared", "viewer", "investigator", "no-right", "unshared", "elsewhere"]
 
 
 def real_answers(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -746,8 +747,10 @@ def test_mt19_each_check_is_red_for_its_planted_fault() -> None:
 
     def spec(old: str, new: str) -> Callable[[dict[str, Any]], None]:
         def change(data: dict[str, Any]) -> None:
-            assert old in data["spec_08"], old
-            data["spec_08"] = data["spec_08"].replace(old, new, 1)
+            # In scenario MT's own section: another section may hold the same words.
+            section = section_of(data["spec_08"])
+            assert old in section, old
+            data["spec_08"] = data["spec_08"].replace(section, section.replace(old, new, 1), 1)
 
         return change
 

@@ -31,6 +31,7 @@ import type { LayoutMode } from "@ospreyflow/glass-shared";
 import type { SelectionAction } from "./liveSelection.js";
 import type { Legend } from "./liveActions.js";
 import { startLive } from "./liveLogic.js";
+import { attachMetrics, centreOn } from "./liveMetricsUi.js";
 import type { LiveWords, SocketLike } from "./liveLogic.js";
 import { DEFAULT_LIVE_QUERY, matrixOf, selectionOf, sortController } from "./liveMatrix.js";
 import type { LiveQuery, LiveTable } from "./liveMatrix.js";
@@ -702,6 +703,24 @@ function start(): void {
   region.querySelector<HTMLButtonElement>('button[data-action="sort-strength"]')?.addEventListener("click", () => askSort("strength"));
   region.querySelector<HTMLButtonElement>('button[data-action="sort-rarity"]')?.addEventListener("click", () => askSort("rarity"));
 
+  // ------------------------------------------------------------------------------------------ the Ranking section (GG4i2)
+  // A row's item focused, selected and said as the canvas says it, then centred where it is drawn (`row-select-and-centre`).
+  const metrics = attachMetrics({
+    caseId: data.case,
+    csrf,
+    region,
+    graph: () => graph(),
+    labelOf: (id) => labelOfId(id),
+    focusOn: (id) => {
+      if (!graph()?.hasNode(id)) return;
+      focused = id;
+      ring = [id];
+      link = null;
+      show();
+      void centreOn(handle, id).then(() => show());
+    },
+  });
+
   // ------------------------------------------------------------------------------------------ the legend
   const legendBox = byId("live-graph-legend");
   const legendList = byId("live-graph-legend-types");
@@ -768,6 +787,7 @@ function start(): void {
     counts();
     redraw();
     expansion.changed();
+    metrics.changed();
     markDrawn();
     // The selection and the bar follow the store (an item taken out leaves the selection: GG2g2).
     show();

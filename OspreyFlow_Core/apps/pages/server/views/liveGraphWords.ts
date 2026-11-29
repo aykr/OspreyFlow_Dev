@@ -66,6 +66,12 @@ export const LIVE_WORDS = {
   byType: "Entity type",
   byCommunity: "Community",
   bubbles: "Bubbles",
+  // GG4i2: the Ranking section (the module's words are `modules/graph/liveMetrics.ts` and the shared `metrics/ranking.ts`).
+  ranking: "Ranking",
+  rankBy: "Rank by",
+  compareWith: "Compare with",
+  rank: "Rank",
+  strengthLegend: "Strength legend",
   clearSays: "This takes them off the case's graph for everyone in the case. Nothing is deleted from the data.",
   unreadable: "This case could not be read just now. Nothing is shown. Try again in a few minutes.",
   toCase: "Back to this case",
