@@ -40,7 +40,7 @@ const SAMPLE = verifyReport({
   nodes: [
     { id: "dry-node-a", type: "Supplier", properties: { name: "Northwind Supplies" } },
     { id: "dry-node-b", type: "Supplier", properties: { name: "Harbour Parts" } },
-    { id: "dry-node-c", type: "Order", properties: { reference: "Order 4471" } },
+    { id: "dry-node-c", type: "Order", properties: { title: "Order 4471" } },
     { id: "dry-node-d", type: "Order", properties: {} },
     // Not counted by the tables: a type the Entities table has no row for.
     { id: "dry-node-x", type: "Invoice", properties: { name: "Uncounted invoice" } },

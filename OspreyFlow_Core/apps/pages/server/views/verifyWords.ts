@@ -6,7 +6,7 @@
  */
 import { namedLabel } from "@ospreyflow/glass-shared";
 
-import { SAVED_VIEW_WORDS } from "./savedViewWords.js";
+import { MODULE_WORDS, SAVED_VIEW_WORDS } from "./savedViewWords.js";
 
 export interface Report {
   rowsRead: number;
@@ -155,7 +155,7 @@ export function graphOf(value: unknown): SampleGraph | { tooLarge: true } | unde
     const id = "n" + String(nodes.length + 1);
     local.set(node["id"], id);
     const properties = isObject(node["properties"]) ? node["properties"] : {};
-    nodes.push({ id, type: node["type"], label: namedLabel({ type: node["type"], properties }) ?? SAVED_VIEW_WORDS.unnamed(node["type"]) });
+    nodes.push({ id, type: node["type"], label: namedLabel({ type: node["type"], properties } as unknown as Parameters<typeof namedLabel>[0]) ?? SAVED_VIEW_WORDS.unnamed(node["type"]) });
   }
   const edges: SampleGraph["edges"] = [];
   for (const edge of value["edges"] as unknown[]) {
@@ -170,4 +170,4 @@ export function graphOf(value: unknown): SampleGraph | { tooLarge: true } | unde
 }
 
 /** The words the graph module reads from the page's data block (decision 1: a module's words come from the page). */
-export const VERIFY_GRAPH_WORDS = { canvasLabel: VERIFY_WORDS.canvasLabel, link: SAVED_VIEW_WORDS.link, links: SAVED_VIEW_WORDS.links } as const;
+export const VERIFY_GRAPH_WORDS = { canvasLabel: VERIFY_WORDS.canvasLabel, link: MODULE_WORDS.link, links: MODULE_WORDS.links } as const;

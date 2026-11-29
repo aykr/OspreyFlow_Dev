@@ -141,8 +141,8 @@ describe("the budget page's bundle alone may carry Sigma", () => {
   it("builds only the drawing module's page entries into the pages' own build, with Sigma in those bundles alone", async () => {
     const { manifest, outDir } = await assets.buildAssets({ outDir: join(root, "out-production") });
     const graphEntries = Object.keys(manifest).filter((key) => /graph/.test(key));
-    // Each graph page's own entry (the saved view's, GG2b; the live graph's, GG2e1), never the module's `index.ts`.
-    expect(graphEntries).toEqual(["modules/graph/live-graph.page.ts", "modules/graph/saved-view.page.ts"]);
+    // Each graph page's own entry (the saved view's, GG2b; the live graph's, GG2e1; Verify's, IS5g2), never the module's `index.ts`.
+    expect(graphEntries).toEqual(["modules/graph/live-graph.page.ts", "modules/graph/saved-view.page.ts", "modules/graph/studio-verify.page.ts"]);
     const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
     expect(written.length).toBeGreaterThan(1);
     const withSigma = written.filter((name) => readFileSync(join(outDir, name), "utf8").includes("sigma-mouse"));
