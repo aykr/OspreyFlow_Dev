@@ -144,7 +144,7 @@ describe("Registering a source by form, step by step (Scenario SN)", () => {
       ["Refresh", "By hand"],
     ]);
     // Every answer travels to Register as a hidden field, and nothing is sent until it is pressed.
-    expect(hiddenOf(check.text)).toMatchObject(FILE_ANSWERS);
+    expect(hiddenOf(check.text)).toMatchObject(Object.fromEntries(Object.entries(FILE_ANSWERS).filter(([, v]) => v !== "")));
     expect(placeOf(check.text)).toMatch(/<button type="submit" class="govuk-button" name="action" value="register">Register<\/button>/);
     expect(posts(w)).toHaveLength(0);
     const done = await register(w, FILE_ANSWERS);

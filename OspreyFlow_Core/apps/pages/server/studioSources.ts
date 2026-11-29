@@ -9,6 +9,8 @@
  *   GET  /studio/sources?case=<case>&source=<id>&edit=…      its governance or its default marking as a form (IS5b3,
  *                                                            `sourceGovernance.ts`), posted with `action` governance or
  *                                                            default-marking
+ *   GET  /studio/sources?case=<case>&register=1&step=…       registering a source, a step at a time (IS5b4,
+ *                                                            `sourceRegister.ts`), registered by posting `action` register
  *
  * In the Studio's frame, with Sources as the open place. Every read and write is made as the person (`conduit.ts`) and the Conduit
  * authorises each (rules 3 and 4): the right (to add ingest files, or to schedule pipelines for the pause), the dataset's gate, the
@@ -18,8 +20,8 @@
  * the anti-forgery token or the case. Its outcome is said once in a banner held in the session for the source's next view, never in the
  * address. A read that failed, or an answer the page cannot read whole, is said in words and never drawn in part or as none (rule 2).
  *
- * One module for the list and a source's page, because a tree may not give one FUNCTIONS id to two pages. *Register a source* is not
- * drawn until its form exists (IS5b4).
+ * One module for the list, a source's page and registering one, because a tree may not give one FUNCTIONS id to two pages. The list
+ * links to *Register a source* and, under React's heading, to the case's add-a-file form (GG3e's, `/cases/document?case=…&add=1`).
  */
 import type { Request, Response } from "express";
 
@@ -44,6 +46,9 @@ import { refusalWords, whyNot } from "./views/studioWords.js";
 import { editPost, showEdit } from "./sourceGovernance.js";
 import type { EditWhat } from "./sourceGovernance.js";
 import { GOVERNANCE_WORDS } from "./views/sourceGovernanceWords.js";
+import { registerPost, showStep } from "./sourceRegister.js";
+import { REGISTER_WORDS, STEPS, answersFrom } from "./views/sourceRegisterWords.js";
+import type { Step } from "./views/sourceRegisterWords.js";
 
 declare module "express-session" {
   interface SessionData {
@@ -64,6 +69,9 @@ interface ListView {
   kind: "none" | "refused" | "unreadable" | "list";
   problem: string | null;
   rows: { name: string; href: string; cells: string[] }[];
+  /** Register a source's first step, and the case's add-a-file form (slice IS5b4). */
+  registerHref?: string;
+  addFilesHref?: string;
 }
 
 interface SourceView {
@@ -110,7 +118,7 @@ const refusedStatus = (reply: Reply | undefined): number | null =>
 // ------------------------------------------------------------------------------------------------------ the list (IS5b1)
 
 function renderList(req: Request, res: Response, frame: Frame, view: ListView, status = 200): void {
-  res.status(status).render("studio/sources", context(req, frame, { title: SOURCES_WORDS.title, sv: view, sw: SOURCES_WORDS }));
+  res.status(status).render("studio/sources", context(req, frame, { title: SOURCES_WORDS.title, sv: view, sw: SOURCES_WORDS, rw: REGISTER_WORDS }));
 }
 
 async function showList(req: Request, res: Response, frame: Frame): Promise<void> {
@@ -135,6 +143,8 @@ async function showList(req: Request, res: Response, frame: Frame): Promise<void
     kind: "list",
     problem: null,
     rows: list.map((s) => ({ name: s.name, href: sourceHref(caseId, s.id), cells: [fileOf(s.location), markingOf(s), basisOf(s), String(s.version)] })),
+    registerHref: `${PATH}?${new URLSearchParams({ case: caseId, register: "1", step: "connection" }).toString()}`,
+    addFilesHref: `/cases/document?${new URLSearchParams({ case: caseId, add: "1" }).toString()}`,
   });
 }
 
@@ -272,6 +282,19 @@ async function sourcesGet(req: Request, res: Response): Promise<void> {
     ...(one(req.query["dataset"]) === undefined ? {} : { wantsDataset: one(req.query["dataset"]) as string }),
   });
   if (frame === "sent") return;
+  if (one(req.query["register"]) === "1") {
+    // Registering a source (slice IS5b4): a step, with the answers the address carries; the dataset is always the case's.
+    if (frame.caseId === null || frame.datasetId === null || frame.conduit === undefined) {
+      await showList(req, res, frame);
+      return;
+    }
+    const asked = one(req.query["step"]);
+    const step: Step = (STEPS as readonly string[]).includes(asked ?? "") ? (asked as Step) : "connection";
+    const query: Record<string, string> = {};
+    for (const [key, value] of Object.entries(req.query)) if (typeof value === "string") query[key] = value;
+    await showStep(req, res, frame, step, answersFrom(query));
+    return;
+  }
   const asked = req.query["source"];
   if (asked === undefined) {
     await showList(req, res, frame);
@@ -310,6 +333,11 @@ async function sourcesPost(req: Request, res: Response): Promise<void> {
   const fields = fieldsOf(req);
   const frame = await loadFrame(req, res, { path: PATH, place: "sources", caseId: fields["case"] });
   if (frame === "sent") return;
+  if (fields["action"] === "register" && frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
+    // Registering a source (slice IS5b4): posted whatever the page guesses, and said on the step it belongs to.
+    await registerPost(req, res, frame, answersFrom(fields));
+    return;
+  }
   const sourceId = plainId(fields["source"]);
   // A source's governance or default marking (slice IS5b3): posted whatever the page guesses, and said.
   if ((fields["action"] === "governance" || fields["action"] === "default-marking") && sourceId !== null && frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {

@@ -1,0 +1,84 @@
+{#- Studio › 2 Sources › Register a source, as steps by form on the GOV.UK tree (slice IS5b4; scenario SN33 to SN46; React's
+    `RegisterSourceWizard.tsx`): 1 Connection, 2 File (or What to read, for a connection), 3 Governance and refresh, then a check of
+    the answers, each with a Change link, and Register. Each step is a GET form whose earlier answers travel as hidden fields; Register
+    is the one POST, with the anti-forgery token. A problem is an error summary on the step it belongs to, in the route's words or
+    React's "Still to give: …". The Register button is a real disabled one with the reason beside it where the person lacks a right
+    the route needs. Complete without a script: every read field of the connection's kind is drawn. The words are
+    `server/views/sourceRegisterWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% from "studio/rights.njk" import gated %}
+{% from "studio/governance-fields.njk" import governanceFields %}
+{% macro carry(pairs) %}{% for p in pairs %}<input type="hidden" name="{{ p[0] }}" value="{{ p[1] }}">
+{% endfor %}{% endmacro %}
+{% macro field(id, name, label, value, hint = "") %}<div class="govuk-form-group"><label class="govuk-label" for="{{ id }}">{{ label }}</label>
+{% if hint %}<div id="{{ id }}-hint" class="govuk-hint">{{ hint }}</div>{% endif %}<input class="govuk-input" id="{{ id }}" name="{{ name }}" type="text" spellcheck="false" value="{{ value }}"{% if hint %} aria-describedby="{{ id }}-hint"{% endif %}></div>
+{% endmacro %}
+{% block place %}
+{% if rv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ rv.problem[0] }}</p>
+{% elif rv.kind == "unreadable" or rv.kind == "stopped" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ rv.problem[0] }}</p></div></div>
+<p class="govuk-body"><a class="govuk-link" href="{{ rv.cancel }}">{{ rw.cancel }}</a></p>
+{% else %}
+<h2 class="govuk-heading-l">{{ rw.heading }}</h2>
+<ol class="govuk-list govuk-list--number" aria-label="{{ rw.steps }}">{% for s in rv.steps %}<li{% if s.current %} aria-current="step"{% endif %}>{% if s.current %}<strong>{{ s.label }}</strong>{% else %}{{ s.label }}{% endif %}</li>{% endfor %}</ol>
+{% if rv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list">{% for p in rv.problem %}<li>{{ p }}</li>{% endfor %}</ul></div></div>
+{% endif %}
+{% if rv.step == "check" %}
+<dl class="govuk-summary-list">{% for row in rv.summary %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ row.key }}</dt><dd class="govuk-summary-list__value">{{ row.value }}</dd><dd class="govuk-summary-list__actions"><a class="govuk-link" href="{{ row.change }}">{{ rw.change }}<span class="govuk-visually-hidden"> {{ row.key | lower }}</span></a></dd></div>
+{% endfor %}</dl>
+<p class="govuk-body">{{ rw.checkIntro }}</p>
+<form method="post" action="/studio/sources" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+{{ carry(rv.carried) }}<div class="govuk-button-group">{{ gated(rw.registerButton, rv.why, "register", "action", "register") }}
+<a class="govuk-link" href="{{ rv.back }}">{{ rw.back }}</a></div>
+</form>
+{% else %}
+<form method="get" action="/studio/sources" novalidate>
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="register" value="1">
+<input type="hidden" name="step" value="{{ rv.next or rv.step }}">
+{{ carry(rv.carried) }}
+{% if rv.step == "connection" %}
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ rw.connection }}</legend>
+<div class="govuk-radios">{% for c in rv.connections %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ c.id }}" name="connection" type="radio" value="{{ c.value }}"{% if c.checked %} checked{% endif %}{% if c.hint %} aria-describedby="{{ c.id }}-hint"{% endif %}>
+<label class="govuk-label govuk-radios__label" for="{{ c.id }}">{{ c.label }}</label>{% if c.hint %}<div id="{{ c.id }}-hint" class="govuk-hint govuk-radios__hint">{{ c.hint }}</div>{% endif %}</div>
+{% endfor %}</div></fieldset></div>
+{% elif rv.step == "file" and not rv.through %}
+{% if rv.files | length %}<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ rw.file }}</legend>
+<div class="govuk-radios govuk-radios--small">{% for fl in rv.files %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ fl.id }}" name="location" type="radio" value="{{ fl.value }}"{% if fl.checked %} checked{% endif %}>
+<label class="govuk-label govuk-radios__label" for="{{ fl.id }}">{{ fl.label }}</label></div>
+{% endfor %}</div></fieldset></div>
+{% else %}<p class="govuk-body">{{ rw.noFiles }}</p>
+{% endif %}
+{% elif rv.step == "file" %}
+{% if rv.readKind == "sql" %}{{ field("register-table", "table", rw.table, rv.answers.table) }}{{ field("register-columns", "columns", rw.columns, rv.answers.columns) }}
+{% elif rv.readKind == "api" %}{{ field("register-path", "path", rw.path, rv.answers.path, rw.example("/v1/records")) }}
+{% elif rv.readKind == "json" %}{{ field("register-pattern", "pattern", rw.pattern, rv.answers.pattern, rw.example("bookings-*.json")) }}
+{% elif rv.readKind == "s3" %}{{ field("register-folder", "folder", rw.folder, rv.answers.folder, rw.example("visits/2026/")) }}
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ rw.format }}</legend>
+<div class="govuk-radios govuk-radios--small govuk-radios--inline">
+<div class="govuk-radios__item"><input class="govuk-radios__input" id="register-format-csv" name="format" type="radio" value="csv"{% if rv.answers.format != "parquet" %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="register-format-csv">{{ rw.csv }}</label></div>
+<div class="govuk-radios__item"><input class="govuk-radios__input" id="register-format-parquet" name="format" type="radio" value="parquet"{% if rv.answers.format == "parquet" %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="register-format-parquet">{{ rw.parquet }}</label></div>
+</div></fieldset></div>
+<p class="govuk-body-s">{{ rw.s3Note }}</p>
+{% elif rv.readKind == "athena" %}<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ rw.athenaRead }}</legend>
+<div class="govuk-radios govuk-radios--small">
+<div class="govuk-radios__item"><input class="govuk-radios__input" id="register-athena-table" name="athena" type="radio" value="table"{% if rv.answers.athena != "named_query" %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="register-athena-table">{{ rw.athenaTable }}</label></div>
+<div class="govuk-radios__item"><input class="govuk-radios__input" id="register-athena-named" name="athena" type="radio" value="named_query"{% if rv.answers.athena == "named_query" %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="register-athena-named">{{ rw.athenaNamed }}</label></div>
+</div></fieldset></div>
+{{ field("register-athena-table-name", "table", rw.athenaTableField, rv.answers.table, rw.example("visits.visit_bookings")) }}{{ field("register-named-query", "named_query", rw.namedQuery, rv.answers.named_query) }}
+<p class="govuk-body-s">{{ rw.athenaNote }}</p>
+{% endif %}
+{% if rv.readKind == "api" or rv.readKind == "json" %}{{ field("register-records-at", "records_at", rw.recordsAt, rv.answers.records_at, rw.example("data.items")) }}{% endif %}
+{% elif rv.step == "governance" %}
+{{ field("register-name", "name", rw.name, rv.answers.name, rv.landsAs) }}
+{{ governanceFields(rv.form, rv.markings, rv.codes, gw) }}
+{% endif %}
+<div class="govuk-button-group">{% if rv.next %}<button type="submit" class="govuk-button">{{ rw.next }}</button>{% endif %}
+{% if rv.back %}<a class="govuk-link" href="{{ rv.back }}">{{ rw.back }}</a>{% else %}<a class="govuk-link" href="{{ rv.cancel }}">{{ rw.cancel }}</a>{% endif %}</div>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

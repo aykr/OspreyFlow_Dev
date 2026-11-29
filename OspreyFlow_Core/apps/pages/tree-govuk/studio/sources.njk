@@ -1,6 +1,7 @@
 {#- Studio › 2 Sources, on the GOV.UK tree (slice IS5b1; scenario SN): the dataset's registered sources as a GOV.UK table captioned
     "Source tables", with the React screen's five columns and each source's name as its row's header, a link to its own page
-    (`studio/source.njk`, slice IS5b2). A refusal is one sentence; a read that failed, or an answer the page cannot read whole, is an error summary and never
+    (`studio/source.njk`, slice IS5b2), then *Register a source* (slice IS5b4, `studio/source-register.njk`) and, under React's heading
+    "Files added to the dataset", *Add files*, a link to the case's add-a-file form (GG3e). A refusal is one sentence; a read that failed, or an answer the page cannot read whole, is an error summary and never
     "none". Complete without a script. The words are `server/views/studioSourcesWords.ts`'s. -#}
 {% extends "studio/frame.njk" %}
 {% block place %}
@@ -22,5 +23,9 @@
 {% endfor %}</tbody>
 </table>
 {% endif %}
+<p class="govuk-body"><a class="govuk-link" href="{{ sv.registerHref }}">{{ rw.register }}</a></p>
+<h2 class="govuk-heading-m">{{ rw.addFilesHeading }}</h2>
+<p class="govuk-body">{{ rw.addFilesNote }}</p>
+<p class="govuk-body"><a class="govuk-link" href="{{ sv.addFilesHref }}">{{ rw.addFiles }}</a></p>
 {% endif %}
 {% endblock %}
