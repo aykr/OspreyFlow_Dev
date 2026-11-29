@@ -50,6 +50,8 @@ const pageOf = (id: string): string => `${PATH}?case=${encodeURIComponent(id)}`;
 const askingOf = (id: string, view: string): string => `${pageOf(id)}&delete=${encodeURIComponent(view)}`;
 /** GG2b's page of one view, in the query form (not built yet: the owner's ruling, 26 November 2026). */
 const viewHrefOf = (id: string, view: string): string => `/cases/views?case=${encodeURIComponent(id)}&view=${encodeURIComponent(view)}`;
+/** A view's own conversation on the Ask & Chat page (slice GA1d: "Ask about this view" on each row). */
+const askAboutOf = (id: string, view: string): string => `/cases/ask?case=${encodeURIComponent(id)}&view=${encodeURIComponent(view)}`;
 /** GG4a's boards page of a case, in the same query form. */
 const boardsHrefOf = (id: string): string => `/cases/boards?case=${encodeURIComponent(id)}`;
 
@@ -422,15 +424,21 @@ const STOPS = [
   "#saved-views",
   boardsHrefOf("c-harbour"),
   viewHrefOf("c-harbour", "v-night"),
+  // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
+  askAboutOf("c-harbour", "v-night"),
   "Share with the case: Night berths",
   askingOf("c-harbour", "v-night"),
   viewHrefOf("c-harbour", "v-manifests"),
+  askAboutOf("c-harbour", "v-manifests"),
   viewHrefOf("c-harbour", "v-spring"),
+  askAboutOf("c-harbour", "v-spring"),
   askingOf("c-harbour", "v-spring"),
   viewHrefOf("c-harbour", "v-ferry"),
+  askAboutOf("c-harbour", "v-ferry"),
   "Share with the case: Ferry lens",
   askingOf("c-harbour", "v-ferry"),
   viewHrefOf("c-harbour", "v-annex"),
+  askAboutOf("c-harbour", "v-annex"),
   boardsHrefOf("c-harbour"),
   "name",
   "from-day",
@@ -925,15 +933,21 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "#saved-views",
       boardsHrefOf("c-harbour"),
       viewHrefOf("c-harbour", "v-night"),
+      // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
+      askAboutOf("c-harbour", "v-night"),
       "Share with the case: Night berths",
       askingOf("c-harbour", "v-night"),
       viewHrefOf("c-harbour", "v-manifests"),
+      askAboutOf("c-harbour", "v-manifests"),
       viewHrefOf("c-harbour", "v-spring"),
+      askAboutOf("c-harbour", "v-spring"),
       askingOf("c-harbour", "v-spring"),
       viewHrefOf("c-harbour", "v-ferry"),
+      askAboutOf("c-harbour", "v-ferry"),
       "Share with the case: Ferry lens",
       askingOf("c-harbour", "v-ferry"),
       viewHrefOf("c-harbour", "v-annex"),
+      askAboutOf("c-harbour", "v-annex"),
       boardsHrefOf("c-harbour"),
       "name",
       "from-day",

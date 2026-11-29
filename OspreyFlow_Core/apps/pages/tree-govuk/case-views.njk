@@ -1,8 +1,9 @@
 {#- A case's saved views (slice GR1d; scenario CS's rows CS45 to CS61), a part of the case's page, after its history, drawn on the server and complete
     without a script. The views are a table in the order the Conduit sent them, with a caption, column headers (th, scope col) and a row
     header holding each view's name as a link to its own page (GG2b's, not built yet); share and delete are offered on the reader's own
-    views alone, share as a form with a button and delete as a link to a page that asks first; the save form posts a name and a date
-    window as GOV.UK date inputs. Every form posts to `/cases` with the anti-forgery token. The words are `server/views/caseViewsWords.ts`'s. -#}
+    views alone, share as a form with a button and delete as a link to a page that asks first; every row has *Ask about this view*, a
+    link to the view's own conversation on the Ask & Chat page by the view's id (slice GA1d), its name for a screen reader; the save form
+    posts a name and a date window as GOV.UK date inputs. Every form posts to `/cases` with the anti-forgery token. The words are `server/views/caseViewsWords.ts`'s. -#}
 <h2 id="saved-views">{{ viewsWords.heading }}</h2>
 <p>{{ viewsWords.lede }}</p>
 {% if viewsPart.rows.length %}
@@ -14,7 +15,7 @@
 </tr>
 </thead>
 <tbody>
-{% for row in viewsPart.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th><td>{{ row.who }}</td><td>{% for said in row.shows %}<p>{{ said }}</p>{% endfor %}</td><td>{{ row.saved }}</td><td>{% if row.share %}<form method="post" action="/cases"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="share"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="view" value="{{ row.id }}"><button type="submit" class="btn">{{ viewsWords.share }}<span class="visually-hidden">: {{ row.name }}</span></button></form>{% endif %}{% if row.remove %}<p><a href="{{ row.askHref }}">{{ viewsWords.remove }}<span class="visually-hidden"> {{ row.name }}</span></a></p>{% endif %}</td></tr>
+{% for row in viewsPart.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th><td>{{ row.who }}</td><td>{% for said in row.shows %}<p>{{ said }}</p>{% endfor %}</td><td>{{ row.saved }}</td><td><p><a href="{{ row.askAbout }}">{{ viewsWords.askAbout }}<span class="visually-hidden"> {{ row.name }}</span></a></p>{% if row.share %}<form method="post" action="/cases"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="share"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="view" value="{{ row.id }}"><button type="submit" class="btn">{{ viewsWords.share }}<span class="visually-hidden">: {{ row.name }}</span></button></form>{% endif %}{% if row.remove %}<p><a href="{{ row.askHref }}">{{ viewsWords.remove }}<span class="visually-hidden"> {{ row.name }}</span></a></p>{% endif %}</td></tr>
 {% endfor %}</tbody>
 </table>
 {% else %}

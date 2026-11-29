@@ -83,6 +83,8 @@ export const VIEWS_WORDS = {
   writeFailedTitle: "The change could not be made",
   writeFailed: "The change could not be made just now. Nothing has changed. Try again in a few minutes.",
   toCase: "Back to the case",
+  // Slice GA1d: a link on each row to the view's own conversation on the Ask & Chat page.
+  askAbout: "Ask about this view",
 } as const;
 
 /** Each model the saved views read: the fields they draw, the fields they use without showing, and the fields they leave out. */
@@ -105,6 +107,8 @@ export const FILTER_REQUIRED: readonly string[] = [...VIEWS_CENSUS.ViewFilter.dr
 export const viewHref = (caseId: string, viewId: string): string => `/cases/views?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}`;
 /** The page that asks before a view is deleted: the case's page with the view in its query. */
 export const askHref = (caseId: string, viewId: string): string => `/cases?case=${encodeURIComponent(caseId)}&delete=${encodeURIComponent(viewId)}`;
+/** A view's own conversation on the Ask & Chat page (slice GA1d): the case and the view by their ids, never the view's name. */
+export const askAboutHref = (caseId: string, viewId: string): string => `/cases/ask?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}`;
 
 export interface ViewRow {
   id: string;
@@ -118,6 +122,10 @@ export interface ViewRow {
   /** Delete offered: the reader's own view. */
   remove: boolean;
   askHref: string;
+  /** Whether it is shared with the case (slice GA1d: the Ask page says a private one is private). */
+  shared: boolean;
+  /** Its own conversation on the Ask & Chat page (slice GA1d). */
+  askAbout: string;
 }
 
 export interface ViewsPart {
@@ -156,8 +164,9 @@ function filterWords(body: unknown): string[] | undefined {
 const isWindow = (value: unknown): boolean => value === null || (isObject(value) && isTime(value["valid_from"]) && isTimeOrNone(value["valid_to"]));
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
 
-/** One `CaseView`, read strictly, as a row for this reader; `undefined` when it is not one the route sends. */
-function rowOf(caseId: string, me: string, body: unknown): ViewRow | undefined {
+/** One `CaseView`, read strictly, as a row for this reader (`me`; `undefined` where whose it is is not asked, slice GA1d); `undefined`
+ * when it is not one the route sends. */
+function rowOf(caseId: string, me: string | undefined, body: unknown): ViewRow | undefined {
   if (!isObject(body) || !onlyKeys(body, VIEWS_REQUIRED)) return undefined;
   const { id, case_id, name, created_by, created_at, shared, chosen, first_item, filter, window, threshold, drawing, converted_from_case, merged_load } = body;
   if (!isText(id) || !isText(case_id) || !isText(name) || !isText(created_by) || !isTime(created_at) || typeof shared !== "boolean") return undefined;
@@ -180,7 +189,7 @@ function rowOf(caseId: string, me: string, body: unknown): ViewRow | undefined {
   // into it, so no template can draw one.
   if (converted_from_case !== null) shows.push(VIEWS_WORDS.converted);
   if (merged_load !== null) shows.push(VIEWS_WORDS.merged);
-  const mine = created_by === me;
+  const mine = me !== undefined && created_by === me;
   return {
     id,
     href: viewHref(caseId, id),
@@ -191,7 +200,26 @@ function rowOf(caseId: string, me: string, body: unknown): ViewRow | undefined {
     share: mine && !shared,
     remove: mine,
     askHref: askHref(caseId, id),
+    shared,
+    askAbout: askAboutHref(caseId, id),
   };
+}
+
+/**
+ * One view of the views route's answer, by its id, read as strictly as the part reads every view (slice GA1d: the Ask & Chat page's
+ * heading and its private sentence): its name and whether it is shared. `null` when the answer holds no such view (deleted meanwhile,
+ * or never the reader's to see), and `undefined` when the answer is not the route's. A view the reader may see that is not shared is
+ * their own (`CaseView.shared`), so nothing here compares ids.
+ */
+export function viewNamed(caseId: string, views: unknown, viewId: string): { name: string; shared: boolean } | null | undefined {
+  if (!Array.isArray(views)) return undefined;
+  let found: { name: string; shared: boolean } | null = null;
+  for (const view of views as unknown[]) {
+    const row = rowOf(caseId, undefined, view);
+    if (row === undefined) return undefined;
+    if (row.id === viewId) found = { name: row.name, shared: row.shared };
+  }
+  return found;
 }
 
 /** The reader's own principal id from `GET /v1/me`; `undefined` when the body does not carry one. */
