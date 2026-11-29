@@ -126,6 +126,7 @@ export interface LoadReport {
   rule_merged_edge_ids?: RuleMergedEdgeIds;
   rows_held?: RowsHeld;
   rule_notes?: RuleNotes;
+  held_by_item?: HeldByItem;
   drawn_watch_alerts?: DrawnWatchAlerts;
   resolution_jobs?: ResolutionJobs;
   markings?: Markings;
@@ -203,6 +204,9 @@ export interface SourceWatermark {
   kind: Kind;
   value: Value;
   [k: string]: unknown;
+}
+export interface HeldByItem {
+  [k: string]: number;
 }
 /**
  * What a run cost (ADR-110 Amendment 6 point 9, ADR-141 decision 2;

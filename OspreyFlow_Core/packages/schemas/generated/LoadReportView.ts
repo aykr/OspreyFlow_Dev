@@ -87,6 +87,7 @@ export interface LoadReportView {
   rejections?: Rejections;
   rows_held?: RowsHeld;
   rule_notes?: RuleNotes;
+  held_by_item?: HeldByItem;
   drawn_watch_alerts?: DrawnWatchAlerts;
   resolution_jobs?: ResolutionJobs;
   rows_withdrawn?: RowsWithdrawn;
@@ -137,6 +138,9 @@ export interface Handling {
   review_date?: ReviewDate;
   legal_basis?: LegalBasis;
   [k: string]: unknown;
+}
+export interface HeldByItem {
+  [k: string]: number;
 }
 /**
  * ADR-140 Amendment 12: what one staging step did in a run, as counts: the rows it read and

@@ -815,6 +815,8 @@ async def run_published_pipeline(
         report.edges_created += branch.report.edges_created
         report.rejections.extend(branch.report.rejections)
         report.rows_held += branch.report.rows_held
+        for item, held in branch.report.held_by_item.items():
+            report.held_by_item[item] = report.held_by_item.get(item, 0) + held
         report.rule_notes.extend(branch.report.rule_notes)
         report.created_node_ids.extend(branch.report.created_node_ids)
         report.referenced_node_ids.extend(branch.report.referenced_node_ids)
