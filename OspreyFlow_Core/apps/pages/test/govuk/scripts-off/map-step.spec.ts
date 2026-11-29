@@ -1,0 +1,29 @@
+// The Map step on the GOV.UK tree with scripts switched off (slice IS4m1a; `CLAUDE.md` rule 13; scenario MF18). The walk is
+// `../mapStepWalk.ts`'s.
+import { test } from "@playwright/test";
+
+import { mapper } from "../../support/mapStepFixture.js";
+import { startEditorService } from "../../support/pipelineEditorConduit.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+import { mapStepWalk } from "../mapStepWalk.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+test.use({ javaScriptEnabled: false });
+
+test.describe("the Map step, with scripts switched off", () => {
+  test("MF18: with scripts off, the Map step binds a column, pages the sample and ignores a column, by keyboard", async ({ page }) => {
+    const s = await startEditorService(assets, mapper());
+    try {
+      await mapStepWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+});

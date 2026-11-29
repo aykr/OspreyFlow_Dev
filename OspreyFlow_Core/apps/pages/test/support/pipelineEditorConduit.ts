@@ -139,7 +139,9 @@ export interface PreviewSeed {
   /** `POST …/preview-graph`'s `VerifyReport`; or a status and body the route answers instead. */
   graph?: unknown;
   /** Answers planted for one route, whatever the gates say: a failure the page must say (`{ status, body }`). */
-  fail?: Partial<Record<"sample" | "staging" | "graph", { status: number; body: unknown }>>;
+  fail?: Partial<Record<"sample" | "staging" | "graph" | "profile", { status: number; body: unknown }>>;
+  /** `GET …/profile`'s `SourceProfile` (slice IS4m1a): the pipeline's own profile, its columns and their recognised patterns. */
+  profile?: unknown;
   /** The pipeline as the Conduit has it saved, when a test wants it to differ from what the page read (an expert step since). */
   saved?: { nodes: unknown[]; edges: unknown[] };
 }
@@ -174,7 +176,7 @@ const expertParts = (graph: unknown): string =>
       .sort(),
   );
 
-const ROUTE = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/(staging-preview|preview-graph|map\/sample-rows\/(-?\d+))$/;
+const ROUTE = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/(staging-preview|preview-graph|profile|map\/sample-rows\/(-?\d+))$/;
 
 /**
  * The editor's own routes, in the real routes' order (`services/api/app.py`): the bearer (401), the route's right (403
@@ -189,8 +191,8 @@ function answerEditor(inner: FakeConduit, req: IncomingMessage, body: string, re
   const found = ROUTE.exec(target.pathname);
   const method = req.method ?? "GET";
   if (!found) return false;
-  const route = found[3]?.startsWith("map/") ? "sample" : found[3] === "staging-preview" ? "staging" : "graph";
-  if ((route === "sample") !== (method === "GET")) return false;
+  const route = found[3]?.startsWith("map/") ? "sample" : found[3] === "profile" ? "profile" : found[3] === "staging-preview" ? "staging" : "graph";
+  if ((route === "sample" || route === "profile") !== (method === "GET")) return false;
   inner.calls.push({ method, url: req.url ?? "", path: target.pathname, query: target.searchParams, headers: req.headers, rawHeaders: req.rawHeaders, body });
   const header = req.headers["authorization"];
   const person = typeof header === "string" && header.startsWith("Bearer ") ? inner.people.get(header.slice(7)) : undefined;
@@ -212,6 +214,7 @@ function answerEditor(inner: FakeConduit, req: IncomingMessage, body: string, re
   const failure = seed.fail?.[route];
   if (failure !== undefined) return void send(res, failure.status, failure.body), true;
   const rows = seed.rows ?? [];
+  if (route === "profile") return void send(res, 200, seed.profile ?? { rows_sampled: rows.length, sample_is_whole_source: true, values_masked: seed.masked === true, columns: [], anomalies: [] }), true;
   if (route === "sample") {
     const at = Number(found[4]);
     if (at < 0 || at >= Math.min(rows.length, 10_000)) return void send(res, 404, { error: "row_index_out_of_range", detail: `row ${at} is past the sample` }), true;
@@ -448,7 +451,20 @@ export const ONTOLOGY = {
   entity_types: [
     { name: "Organisation", pole_class: "organisation", channel: "c1", shape: "square", identifiers: ["company_number"], properties: [{ name: "name", type: "string", indexed: true }, { name: "notes", type: "string", indexed: false }] },
     { name: "Depot", pole_class: "location", channel: "c2", shape: "circle", identifiers: ["depot_code"], properties: [{ name: "town", type: "string", indexed: false }] },
-    { name: "Delivery", pole_class: "event", channel: "c3", shape: "diamond", identifiers: ["delivery_ref"], properties: [] },
+    {
+      name: "Delivery",
+      pole_class: "event",
+      channel: "c3",
+      shape: "diamond",
+      identifiers: ["delivery_ref"],
+      // Slice IS4m1a: what the Map step binds.
+      properties: [
+        { name: "delivered_at", type: "datetime", indexed: false },
+        { name: "grid_ref", type: "string", indexed: false },
+        { name: "driver_family_name", type: "string", indexed: false },
+      ],
+    },
+    { name: "Document", pole_class: "object", channel: "c5", shape: "square", identifiers: ["doc_ref"], properties: [{ name: "object_ref", type: "string", indexed: false }, { name: "title", type: "string", indexed: false }] },
     { name: "Parcel", pole_class: "object", channel: "c4", shape: "triangle", identifiers: [], properties: [] },
   ],
   edge_types: [
@@ -465,7 +481,28 @@ export const ONTOLOGY = {
   ],
 };
 
-type Item = { ref: string; type: string; on_match?: string; match_on?: string | null };
+/** `GET /v1/ingest/transforms`, as the real catalogue gives it (`knowledge_adapters.REGISTRY`, `ARITY`, `STRUCTURED_PARTS`). */
+export const TRANSFORMS = [
+  { name: "msisdn", arity: 1, parts: [] },
+  { name: "imei", arity: 1, parts: [] },
+  { name: "imsi", arity: 1, parts: [] },
+  { name: "email", arity: 1, parts: [] },
+  { name: "datetime", arity: 1, parts: [] },
+  { name: "person_name", arity: 1, parts: ["family", "given"] },
+  { name: "address", arity: 1, parts: ["lines", "postcode", "gazetteer_id"] },
+  { name: "iban", arity: 1, parts: [] },
+  { name: "card", arity: 1, parts: [] },
+  { name: "coordinate_lon", arity: 2, parts: [] },
+  { name: "coordinate_lat", arity: 2, parts: [] },
+  { name: "geometry_ref", arity: 2, parts: [] },
+  { name: "polygon_ref", arity: 8, parts: [] },
+  { name: "grid_ref", arity: 3, parts: [] },
+  { name: "postcode", arity: 1, parts: [] },
+  { name: "account_ref", arity: 1, parts: [] },
+  { name: "split", arity: 1, parts: [] },
+];
+
+type Item = { ref: string; type: string; on_match?: string; match_on?: string | null; properties?: Record<string, unknown> };
 
 /** The rules `check_recipe_rules` applies at a Map save that the fake models, in their words (`services/ingest/recipe_rules.py`). */
 export function templateProblems(template: { entities?: Item[]; edges?: { type: string; from: string; to: string }[] }): string[] {
@@ -485,6 +522,13 @@ export function templateProblems(template: { entities?: Item[]; edges?: { type: 
     if ((e.on_match === "reference" || e.on_match === "reference_only") && e.match_on) {
       const findable = new Set([...def.identifiers, ...def.properties.filter((p) => p.indexed).map((p) => p.name)]);
       if (!findable.has(e.match_on)) problems.push(`${e.type} cannot be found by ${e.match_on}: match on an identifier or an indexed property (item '${e.ref}')`);
+    }
+  }
+  // SE9e: a Document's file is the engine's alone (`services/ingest/recipe_rules.py`, `document_file_problems`), in its words.
+  for (const e of template.entities ?? []) {
+    if (e.type !== "Document") continue;
+    for (const name of ["object_ref", "media_kind"]) {
+      if (name in (e.properties ?? {})) problems.push(`'${e.ref}' is a Document, whose '${name}' the engine alone sets, for its own text or a file it stores: a pipeline cannot set it, from a column or as a fixed value.`);
     }
   }
   for (const l of template.edges ?? []) {
@@ -507,6 +551,14 @@ export function templateProblems(template: { entities?: Item[]; edges?: { type: 
 function answerTargets(inner: FakeConduit, req: IncomingMessage, body: string, res: ServerResponse): boolean {
   const target = new URL(req.url ?? "/", "http://conduit.test");
   const method = req.method ?? "GET";
+  if (target.pathname === "/v1/ingest/transforms" && method === "GET") {
+    inner.calls.push({ method, url: req.url ?? "", path: target.pathname, query: target.searchParams, headers: req.headers, rawHeaders: req.rawHeaders, body });
+    const header = req.headers["authorization"];
+    if (!(typeof header === "string" && header.startsWith("Bearer ") && inner.people.has(header.slice(7)))) return void send(res, 401, { detail: "Not authenticated" }), true;
+    const planted = inner.planted.get(target.pathname);
+    if (planted !== undefined && planted !== "dropped") return void send(res, planted.status, planted.body), true;
+    return void send(res, 200, TRANSFORMS), true;
+  }
   const save = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/row-template$/.exec(target.pathname);
   if (!(target.pathname === "/v1/ontology" && method === "GET") && !(save && method === "PUT")) return false;
   inner.calls.push({ method, url: req.url ?? "", path: target.pathname, query: target.searchParams, headers: req.headers, rawHeaders: req.rawHeaders, body });
@@ -541,6 +593,7 @@ function answerTargets(inner: FakeConduit, req: IncomingMessage, body: string, r
   if (problems.length > 0) return void send(res, 422, { error: "recipe_rule", problems }), true;
   if (recipe["status"] !== "draft") return void send(res, 409, { error: "studio_recipe_not_a_draft" }), true;
   recipe["row_template"] = sent.row_template;
+  recipe["unmapped_fields"] = Array.isArray(sent.unmapped_fields) ? sent.unmapped_fields : [];
   send(res, 200, recipe);
   return true;
 }

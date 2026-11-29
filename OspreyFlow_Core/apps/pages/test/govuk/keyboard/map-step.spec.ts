@@ -1,0 +1,28 @@
+// The Map step on the GOV.UK tree by keyboard alone (slice IS4m1a; `CLAUDE.md` rule 13; scenario MF17). The walk is
+// `../mapStepWalk.ts`'s.
+import { test } from "@playwright/test";
+
+import { mapper } from "../../support/mapStepFixture.js";
+import { startEditorService } from "../../support/pipelineEditorConduit.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+import { mapStepWalk } from "../mapStepWalk.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+
+test.describe("the Map step, by keyboard", () => {
+  test("MF17: by keyboard alone, the Map step binds a column through an adapter, pages the sample and ignores a column with a note", async ({ page }) => {
+    const s = await startEditorService(assets, mapper());
+    try {
+      await mapStepWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+});

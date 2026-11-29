@@ -1,0 +1,42 @@
+// The keyboard walk of the Map step on the GOV.UK tree (slice IS4m1a; scenarios MF17 and MF18), which `keyboard/map-step.spec.ts`
+// makes with scripts on and `scripts-off/map-step.spec.ts` with scripts off: the Map step opened from an item's drawer, a column
+// bound through an adapter, the sample paged, a column ignored with a note; every control reached by focus and pressed by a key.
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import { CASE_ID, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
+
+const EDIT = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit`;
+
+/** Focus a control and press a key on it (no pointer). */
+async function pressOn(page: Page, control: ReturnType<Page["locator"]>, key = "Enter"): Promise<void> {
+  await control.focus();
+  await expect(control).toBeFocused();
+  await page.keyboard.press(key);
+}
+
+export async function mapStepWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}${EDIT}`);
+  // The item's drawer, from the editor's list, then its Map step.
+  await pressOn(page, page.getByRole("button", { name: /^Item 1 Item Delivery delivery$/ }));
+  await pressOn(page, page.getByRole("button", { name: "Map its fields", exact: true }));
+  const map = page.getByRole("region", { name: "Map: delivery (Delivery)" });
+  await expect(map).toBeVisible();
+  await expect(map).toContainText("9 columns not mapped:");
+  // delivered_at, through datetime.
+  await pressOn(page, map.getByRole("button", { name: "Bind delivered_at", exact: true }));
+  await page.getByLabel("Adapter", { exact: true }).selectOption("datetime");
+  await pressOn(page, page.getByRole("button", { name: "Choose this adapter", exact: true }));
+  await page.getByLabel("Column", { exact: true }).selectOption("delivered_at");
+  await pressOn(page, page.getByRole("button", { name: "Bind the field", exact: true }));
+  await expect(page.getByRole("region", { name: "Map: delivery (Delivery)" })).toContainText("8 columns not mapped:");
+  // The sample, paged.
+  await pressOn(page, page.getByRole("button", { name: "Next row", exact: true }));
+  await expect(page.getByRole("region", { name: "Map: delivery (Delivery)" })).toContainText("Row 2 of the sample");
+  // A column ignored, with a note.
+  await page.getByLabel("Note on ignoring notes", { exact: true }).fill("Free text; not needed.");
+  await pressOn(page, page.getByRole("button", { name: "Ignore notes", exact: true }));
+  await expect(page.getByRole("region", { name: "Map: delivery (Delivery)" })).toContainText("7 columns not mapped:");
+  await expect(page.getByRole("region", { name: "Map: delivery (Delivery)" })).toContainText("Ignored: Free text; not needed.");
+}
