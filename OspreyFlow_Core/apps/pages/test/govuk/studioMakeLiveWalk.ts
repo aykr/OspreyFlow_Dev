@@ -1,0 +1,89 @@
+/**
+ * What the GOV.UK tree's *Make live* walks share (slice IS2b; scenario ML12 and ML13): the person (a holder of the right to edit
+ * the domain model, one case, nothing waiting in Needs you), the model the fake Conduit holds, and each step by keyboard alone: a
+ * link reached and Enter pressed, a box ticked with Space, the button pressed with Enter. There is no React screen to rebuild: the
+ * walk is the page's own.
+ */
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import type { FakeConduit, FakeModel, Person } from "../support/fakeConduit.js";
+import { CASE_ID, DATASET, caseRow } from "../support/studioWorld.js";
+import { openStudio } from "./studioServer.js";
+
+const ME = "alice-1";
+export const MODEL = `/studio/model?case=${CASE_ID}`;
+export const MAKE_LIVE_PERSON: Partial<Person> = { id: ME, cases: [caseRow({ domains: [] })], proposals: [] };
+
+function version(over: Partial<FakeModel>): FakeModel {
+  return {
+    dataset_id: DATASET,
+    version: 4,
+    state: "draft",
+    packs: {},
+    extensions: [{ name: "SUPPLIES", kind: "link_type", on_type: null, added_in: 4, retired_in: null, pole_class: null, identifiers: [], matching: null, value_type: null, indexed: false }],
+    reference_lists: [],
+    created_at: "2026-11-28T09:30:00Z",
+    created_by: "bob-2",
+    made_live_at: null,
+    made_live_by: null,
+    reverted_from: null,
+    revision: "rev-1",
+    ...over,
+  };
+}
+
+/** A draft v4 over live v3, the dataset owned, one pipeline writing the changed link type. */
+export function seedLater(conduit: FakeConduit): void {
+  conduit.models.set(DATASET, { live: version({ version: 3, state: "live", extensions: [], made_live_by: "sys-1", made_live_at: "2026-11-01T10:00:00Z" }), draft: version({}) });
+  conduit.makeLive.owned.add(DATASET);
+  conduit.makeLive.impacts.set(DATASET, { pipelines: [{ recipe_id: "r-orders", label: "Supplier orders", writes: ["SUPPLIES"] }] });
+}
+
+/** A first draft, v1, with no live model and no owners yet. */
+export function seedFirst(conduit: FakeConduit): void {
+  conduit.models.set(DATASET, { live: null, draft: version({ version: 1, created_by: ME }) });
+}
+
+const makes = (conduit: FakeConduit) => conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/model/make-live"));
+
+async function enterOn(page: Page, name: string, role: "link" | "button" = "link"): Promise<void> {
+  await page.getByRole(role, { name, exact: true }).focus();
+  await page.keyboard.press("Enter");
+}
+
+/** From the Model page: "Make this draft live", the impact read, "Make live" pressed, and the banner read. */
+export async function makeLiveFromTheModelPage(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  seedLater(conduit);
+  await openStudio(page, base, MODEL);
+  await enterOn(page, "Make this draft live");
+  await expect(page.getByRole("heading", { name: "Make version 4 live" })).toBeVisible();
+  await expect(page.getByText("Version 4 becomes live; version 3 becomes a previous version.")).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: "Supplier orders" })).toBeVisible();
+  await enterOn(page, "Make live", "button");
+  await page.waitForURL(`${base}${MODEL}`);
+  await expect(page.getByText("Version 4 is live; 1 pipeline needs attention.")).toBeVisible();
+  expect(makes(conduit).map((c) => JSON.parse(c.body))).toEqual([{ version: 4 }]);
+}
+
+/** A first Make live: the person proposed and ticked, unticked with Space and ticked again, then "Make live" pressed. */
+export async function firstMakeLiveWithOwners(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  seedFirst(conduit);
+  await openStudio(page, base, MODEL);
+  await enterOn(page, "Make this draft live");
+  await expect(page.getByText("Version 1 becomes the dataset's first live domain model.")).toBeVisible();
+  const me = page.getByLabel(`Me (${ME})`);
+  await expect(me).toBeChecked();
+  await me.focus();
+  await page.keyboard.press("Space");
+  await expect(me).not.toBeChecked();
+  await enterOn(page, "Make live", "button");
+  await expect(page.getByText("Name who answers for this dataset: tick yourself, or give a team.").first()).toBeVisible();
+  expect(makes(conduit)).toEqual([]);
+  await page.getByLabel(`Me (${ME})`).focus();
+  await page.keyboard.press("Space");
+  await enterOn(page, "Make live", "button");
+  await page.waitForURL(`${base}${MODEL}`);
+  await expect(page.getByText("Version 1 is live; no pipeline needs attention.")).toBeVisible();
+  expect(makes(conduit).map((c) => JSON.parse(c.body))).toEqual([{ version: 1, owners: { people: [ME] } }]);
+}

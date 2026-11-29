@@ -36,6 +36,7 @@ SCENARIO_TESTS = [
     "test_dataset_map_scenario",
     "test_model_step_scenario",
     "test_govuk_model_proposals_scenario",
+    "test_govuk_model_live_scenario",
     "test_govuk_studio_load_rules_scenario",
     "test_govuk_studio_publish_scenario",
 ]
