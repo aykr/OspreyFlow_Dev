@@ -920,7 +920,8 @@ of its tree's folder.
 
 ## Scenario MP — A case's map on the page service (slices GG5b1 and GG5b2, GOV.UK tree)
 
-**Status: written first, rows MP1 to MP19 (slice GG5b1, 29 November 2026, an away session; the owner's standing (a) to GG5b1's
+**Status: written first, rows MP1 to MP19 (slice GG5b1, 29 November 2026, an away session; MP20 and MP21 added in its second
+round on the Mac, the same day; the owner's standing (a) to GG5b1's
 questions 3, 5, 6 and 7, and his ruling on 4b: "an ADR-152 Amendment 2 diff adding Noto Sans for map glyphs only").** GG5b1 has
 no page and no route: it is the map's way through the page service, proved on a test page the real service serves
 (`apps/pages/test/csp/mapModuleServer.ts`, added with `extraRoutes`, never registered as a page). The basemap is read by range
@@ -951,6 +952,8 @@ recorded with the part's away report.
 | MP17 | The policy is the page service's own, unchanged, and nothing in the document or the worker is refused by it (I2). | `spec/06_DECISIONS.md` ADR-152 decision 8 | `test/csp/map-module.spec.ts` | none |
 | MP18 | No request leaves the page's own origin (I3). | `spec/02_GLASS_FRONTEND.md` §3.5 "with nothing from another origin" | `test/csp/map-module.spec.ts` | none |
 | MP19 | A worker address on another origin is refused by the module, in words, before MapLibre is asked; with that refusal taken out, the policy refuses it (`worker-src 'self'`). `maplibre-gl` is in the map module's bundle alone (no page bundle, no `glass-shared`; I13, I1), and one version of it across the two front ends (I20). | `apps/pages/scripts/assets.mjs` "DRAWING_MODULES"; `scripts/same_drawing_versions_check.mjs` | `test/csp/map-module.spec.ts`, `bundleRules.test.ts`, `test_same_drawing_versions.py` | none |
+| MP20 | The built page service, as the image holds it, serves the listed font's range: its list is the copy the build writes beside it. Built without that copy, or with a list naming no `map-glyphs` font, a service given a glyph folder refuses to start in words, never answering every glyph 404. | `apps/pages/server/glyphs.ts` "the map's glyph route cannot start"; `apps/pages/scripts/build.mjs` "the image carries no" | `buildLayout.test.ts` | none |
+| MP21 | With no glyph installed (the folder there and empty) the map still reaches `ready`: every glyph is a 404, the basemap draws although a layer on its own source needs glyphs, and the labels are drawn in a font on the browser's machine, with nothing refused by the policy and nothing from another origin. | `apps/pages/modules/map/index.ts` "A MISSING GLYPH IS NOT AN ERROR" | `test/csp/map-module-empty-glyphs.spec.ts` | none |
 
 ## Scenario AC — A case's Ask & Chat as a GOV.UK page, read-only (slice GA1a, GOV.UK tree)
 

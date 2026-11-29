@@ -17,6 +17,11 @@
 // READY. The container's `data-map-state` is `loading` from the start, `ready` at MapLibre's first `idle` after the style has
 // loaded (every tile and glyph asked for has been drawn), and `error` if the map reports an error before then. A test, or a
 // page's own script, waits on the attribute, never on a timer.
+//
+// A MISSING GLYPH IS NOT AN ERROR (MapLibre 6.19.0, measured: `test/csp/map-module-empty-glyphs.spec.ts`). A glyph range that
+// cannot be fetched (no glyph installed: every one the route's 404) reaches no `error` event: MapLibre warns on the console and
+// draws the letters itself in a font on the browser's machine, so the map still reaches `ready`, labels drawn. The workspace's
+// probe before it mounts (`glyphsServed`) is therefore not repeated here. A MapLibre upgrade that loses this fails that spec.
 import { Map as MapLibreMap, addProtocol, setWorkerUrl } from "maplibre-gl";
 import type { StyleSpecification } from "maplibre-gl";
 import { Protocol } from "pmtiles";

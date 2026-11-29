@@ -111,8 +111,25 @@ function archiveCentre(archive: Buffer): { lon: number; lat: number; zoom: numbe
   return { zoom: archive.readUInt8(118), lon: archive.readInt32LE(119) / 1e7, lat: archive.readInt32LE(123) / 1e7 };
 }
 
+export interface ModuleServerOptions {
+  /**
+   * The glyph folder is there and holds no range: a deployment's, before `scripts/fetch_basemap_glyphs.py` has run (the renderer
+   * mounts the folder whether or not anything is in it). Every glyph the map asks for is the route's 404.
+   */
+  emptyGlyphFolder?: boolean;
+  /**
+   * A label layer on the basemap's own vector source too, where the product's style has its place labels
+   * (`apps/workspace/src/map/style.ts`): a basemap tile then needs glyphs. The synthetic archive has no `place` layer, so the
+   * words are put on its water.
+   */
+  basemapLabel?: boolean;
+}
+
+/** The label layer on the basemap's own source, when one is asked for. */
+export const BASEMAP_LABEL_LAYER = "basemap-label";
+
 /** The style the page gives the module: the basemap through the forwarder, the glyphs from the page service's own route. */
-export function styleFor(origin: string, archive: Buffer): object {
+export function styleFor(origin: string, archive: Buffer, options: ModuleServerOptions = {}): object {
   const centre = archiveCentre(archive);
   return {
     version: 8,
@@ -132,6 +149,18 @@ export function styleFor(origin: string, archive: Buffer): object {
       { id: "water", type: "fill", source: "basemap", "source-layer": "water", paint: { "fill-color": COLOURS.water, "fill-antialias": false } },
       { id: "landcover", type: "fill", source: "basemap", "source-layer": "landcover", paint: { "fill-color": COLOURS.landcover, "fill-antialias": false } },
       { id: "road", type: "line", source: "basemap", "source-layer": "transportation", paint: { "line-color": COLOURS.road, "line-width": 3 } },
+      ...(options.basemapLabel
+        ? [
+            {
+              id: BASEMAP_LABEL_LAYER,
+              type: "symbol",
+              source: "basemap",
+              "source-layer": "water",
+              layout: { "text-field": "Water", "text-font": [FONT], "text-size": 12 },
+              paint: { "text-color": LABEL_COLOUR },
+            },
+          ]
+        : []),
       {
         id: "place-label",
         type: "symbol",
@@ -174,15 +203,15 @@ function keepCookiesOverLoopback(res: ServerResponse): void {
 
 const escapeAttribute =(s: string): string => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-export async function startModuleServer(): Promise<ModuleServer> {
+export async function startModuleServer(options: ModuleServerOptions = {}): Promise<ModuleServer> {
   const root = mkdtempSync(join(tmpdir(), "ospreyflow-pages-map-module-"));
   const built = await buildDrawingModule({ name: "map", outDir: join(root, "assets") });
   const module = built.manifest["modules/map/index.ts"];
   const worker = built.manifest["modules/map/worker.js"];
   if (!module || !worker) throw new Error(`the map module's build wrote no module or no worker: ${JSON.stringify(built.manifest)}`);
   const glyphs = join(root, "tiles", "fonts");
-  mkdirSync(join(glyphs, FONT), { recursive: true });
-  writeFileSync(join(glyphs, FONT, "0-255.pbf"), blockGlyphRange(FONT, "0-255"));
+  mkdirSync(options.emptyGlyphFolder ? glyphs : join(glyphs, FONT), { recursive: true });
+  if (!options.emptyGlyphFolder) writeFileSync(join(glyphs, FONT, "0-255.pbf"), blockGlyphRange(FONT, "0-255"));
 
   const archive = readFileSync(ARCHIVE_FILE);
   const accessToken = `eyJ${generateSecret(24)}.${generateSecret(40)}.${generateSecret(43)}`;
@@ -216,7 +245,7 @@ export async function startModuleServer(): Promise<ModuleServer> {
         const workerUrl = workerCase === "self" ? `${ASSETS_PREFIX}/${worker}` : `${elsewhere}${ASSETS_PREFIX}/${worker}`;
         const nonce = escapeAttribute(String(res.locals["cspNonce"]));
         // The style as data, never as script: `<` written as its escape so nothing in it can close the element.
-        const style = JSON.stringify(styleFor(origin, archive)).replace(/</g, "\\u003c");
+        const style = JSON.stringify(styleFor(origin, archive, options)).replace(/</g, "\\u003c");
         res.type("html").send(`<!doctype html>
 <html lang="en-GB">
 <head>

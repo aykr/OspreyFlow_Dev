@@ -3,7 +3,9 @@
  * read from the folder `OSPREY_PAGES_GLYPHS_DIR` names. The renderer mounts the tiles folder's `fonts/` there, read-only, in every
  * shape (`harness/render.py`), where `python -m scripts.fetch_basemap_glyphs` installs them as `<font>/<range>.pbf`. A GOV.UK
  * deployment whose tree is complete runs no workspace (ADR-152 Amendment 1, decision 2), whose nginx serves the same files at
- * `/fonts/`, so the page service serves them for its own maps.
+ * `/fonts/`, so the page service serves them for its own maps. An empty folder is a deployment before that script has run: every
+ * glyph is a 404, and the map still draws (`modules/map/index.ts`). A service given a folder but no font list, or one naming no
+ * map-glyphs font, is a broken build and does not start (`mapGlyphFontstacks`).
  *
  * THE RULE, BEFORE ANY FILE IS LOOKED FOR. The fontstack, percent-decoded once, must be exactly a family `fonts.json` lists for the
  * role `map-glyphs` (no other case, no stack of two), and the range must be `\d+-\d+` as written. The file's path is then made from
