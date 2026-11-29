@@ -168,7 +168,27 @@ Commands (from `OspreyFlow_Core`, each prefixed `REPO=/home/ospreyflow_build/awa
 
 ## The row's checks
 
-CHECKS_PLACEHOLDER
+`REPO=/home/ospreyflow_build/away-ask bash ~/osprey-d246/d246_ns.sh bash /home/ospreyflow_build/.cache/ga1b-probe/checks.sh`, once, at
+`5a00ee3b2` (the last fix after it, `40e712c99`, a condition value's own words, was rerun with the page test, 33 of 33, and the build type
+check, clean):
+
+- `npm test --workspace apps/pages`: exit 1, **6 failed, 1,459 passed (1,465)**, every one known or load: the two traversal probes
+  (`assetsTraversal.test.ts`, `foundation.test.ts`); CS61, GV3 and GV19 timed out at 5 s (alone: `case-views`, `saved-view` and
+  `view-matrix` **51 of 51**); and **BD10**, its "closed address" case answered 404 instead of 502: under the parallel run the freed port
+  was taken by another test's server. Alone, `boards.test.ts` is **26 of 26**. Not this part's code, but this part adds fixture servers
+  to the run, so it may make that race a little likelier; the fault is the closed-address helper's (a port freed, then re-used).
+- `npm run lint`: exit 0. `npm run typecheck`: exit 0. `node scripts/no_react_check.mjs`: exit 0.
+- The GOV.UK Python gates (`test_route_pins`, `test_page_lists_merge`, `test_govuk_*_scenario` of ask, cases, help and admin people,
+  `test_functions_yaml`, `test_tree_parity`, `test_no_react_check`, `test_pages_foundation`, `test_design_gates_reach`,
+  `test_ui_words_check`, `test_copy_says_no_client`, `harness/test_pages_setting`): exit 0, **910 passed**.
+- `uv run --frozen ruff check .`: exit 0, all checks passed.
+- This part's own new scenario test, beside them: **59 passed**.
+
+After the move, `tests/glass_trees` filtered to the glass_shared, boards, no-Sigma, page-list, parity and FUNCTIONS tests: first **12
+failed, 688 passed**: the known 11 and one of mine, `test_glass_shared_leaves.py::test_no_tracked_file_names_an_old_path`, which read my
+scenario test's `SHARED / "keyboard" / "actionRegistry.ts"` (and a docstring's brace list) as the registry's old workspace path. Both are
+now written in the package's own form (`"glass-shared" / "src" / "keyboard" / …`); that case and the scenario test: **60 passed**. So the
+part adds no failure to the baseline's 11 (before any change: 11 failed, 1,977 passed, 24 skipped).
 
 ## Files touched
 
@@ -187,7 +207,8 @@ CHECKS_PLACEHOLDER
 - `apps/pages/server/pageList.ts`: `patternsPage` (its import and its module, each on a line of its own).
 - `apps/pages/tree-govuk/routes.yaml`: `/cases/patterns`, at the end.
 - `tests/harness/test_pages_setting.py`'s route list: nothing to add; it reads `routes.yaml`.
-- No glass_shared test lists the moved file (no moved-file list or old-path check names `patterns/store.ts`), so none was changed.
+- No glass_shared test lists the moved file (no moved-file list or old-path check names `patterns/store.ts`), so none was changed;
+  my own scenario test was written to satisfy the leaves' old-path check (above).
 
 ## Review as a stranger: gaps, and what could not be checked
 

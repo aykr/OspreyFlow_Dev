@@ -43,7 +43,7 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/{patterns.test.ts,patternsConduit.ts,patternsWorld.json}`,
 `apps/pages/test/govuk/{keyboard,scripts-off}/patterns.spec.ts`, `apps/pages/server/{patterns,pageList}.ts`,
 `apps/pages/server/views/patternsWords.ts`, `apps/workspace/src/patterns/QueryBuilderPanel.tsx`,
-`packages/glass-shared/src/{index.ts,patterns/store.ts,patterns/store.test.ts,keyboard/actionRegistry.ts}`,
+`packages/glass-shared/src/{index.ts,patterns/store.ts,patterns/store.test.ts}`, `packages/glass-shared/src/keyboard/actionRegistry.ts`,
 `packages/schemas/{domain,search}.py`, `services/api/patterns.py`, `services/api/working_set/models.py`, and the sources the scenario's
 rows cite. It imports the real app.
 
@@ -121,7 +121,7 @@ SHARED = CORE / "packages" / "glass-shared" / "src"
 SHARED_STORE = SHARED / "patterns" / "store.ts"
 SHARED_STORE_TEST = SHARED / "patterns" / "store.test.ts"
 SHARED_INDEX = SHARED / "index.ts"
-REGISTRY = SHARED / "keyboard" / "actionRegistry.ts"
+REGISTRY = CORE / "packages" / "glass-shared" / "src" / "keyboard" / "actionRegistry.ts"
 DOMAIN = CORE / "packages" / "schemas" / "domain.py"
 SEARCH_SCHEMA = CORE / "packages" / "schemas" / "search.py"
 PATTERNS = CORE / "services" / "api" / "patterns.py"
