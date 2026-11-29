@@ -276,13 +276,14 @@ def test_two_admin_sections_added_side_by_side_merge_clean_in_either_order_and_k
     repo = _new_repo(tmp_path)
     _branch(repo, "a", sections=add_section("operations", "operations"), new_files={
         "OspreyFlow_Core/apps/pages/server/admin/operations.ts": "export const operations = {};\n"})
-    _branch(repo, "b", sections=add_section("roles", "roles"), new_files={
-        "OspreyFlow_Core/apps/pages/server/admin/roles.ts": "export const roles = {};\n"})
+    # Branch b's section is one not built yet (Roles became a real section in slice AD3f1, so it cannot be the synthetic one).
+    _branch(repo, "b", sections=add_section("datasets", "datasets"), new_files={
+        "OspreyFlow_Core/apps/pages/server/admin/datasets.ts": "export const datasets = {};\n"})
     for branch in order:
         clean, conflicted = _merge(repo, branch)
         assert clean, f"merging {branch} conflicted in {conflicted}"
     sections = _read(repo, SECTION_LIST)
-    assert "  operations,\n" in sections and "  roles,\n" in sections, sections
+    assert "  operations,\n" in sections and "  datasets,\n" in sections, sections
     assert section_list_problems(sections) == []
 
 
