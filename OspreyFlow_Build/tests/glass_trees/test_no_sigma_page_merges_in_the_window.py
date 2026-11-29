@@ -266,11 +266,11 @@ def test_either_tree_mounting_the_budget_page_s_own_module_is_red(tmp_path: Path
 @pytest.mark.parametrize(
     "files",
     [
-        {"matrix.ts": 'import Sigma from "sigma";\nnew Sigma(null as never, document.body);\n'},
-        {"matrix.ts": 'import { createNodeBorderProgram } from "@sigma/node-border";\nconsole.log(createNodeBorderProgram);\n'},
-        {"matrix.ts": 'void import("sigma/rendering").then((m) => console.log(m));\n'},
+        {"planted-drawing.ts": 'import Sigma from "sigma";\nnew Sigma(null as never, document.body);\n'},
+        {"planted-drawing.ts": 'import { createNodeBorderProgram } from "@sigma/node-border";\nconsole.log(createNodeBorderProgram);\n'},
+        {"planted-drawing.ts": 'void import("sigma/rendering").then((m) => console.log(m));\n'},
         {
-            "matrix.ts": 'import { draw } from "./shared/draw";\ndraw();\n',
+            "planted-drawing.ts": 'import { draw } from "./shared/draw";\ndraw();\n',
             "shared/draw.ts": 'import Sigma from "sigma";\nexport const draw = (): unknown => Sigma;\n',
         },
     ],
@@ -280,8 +280,8 @@ def test_a_page_module_that_reaches_sigma_is_red_once_a_tree_mounts_it(tmp_path:
     pages = copy_pages(tmp_path)
     for name, text in files.items():
         write(pages / "modules" / name, text)
-    write(pages / "tree-govuk" / "matrix.njk", template("modules/matrix.ts"))
-    assert planted(pages) == ["tree-govuk/matrix.njk mounts the Sigma module modules/matrix.ts"]
+    write(pages / "tree-govuk" / "planted-drawing.njk", template("modules/planted-drawing.ts"))
+    assert planted(pages) == ["tree-govuk/planted-drawing.njk mounts the Sigma module modules/planted-drawing.ts"]
 
 
 def test_a_type_of_sigma_alone_mounts_nothing(tmp_path: Path) -> None:

@@ -502,14 +502,18 @@ describe("the saved view page (scenario GV)", () => {
       expect(Object.keys(manifest)).toContain(MODULE_KEY);
       const files = readdirSync(join(out, "assets"), { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
       const withSigma = files.filter((name) => read(out, "assets", name).includes("sigma-mouse"));
-      expect(withSigma).toEqual([manifest[MODULE_KEY]]);
+      // Each graph page's own entry (GG2e1 added the live graph's), and no other file.
+      const graphEntries = Object.keys(manifest).filter((key) => /^modules\/graph\/[^/]+\.page\.ts$/.test(key));
+      expect(graphEntries).toContain(MODULE_KEY);
+      expect(withSigma.sort()).toEqual(graphEntries.map((key) => manifest[key]).sort());
       for (const name of files) expect(read(out, "assets", name)).not.toMatch(/react-dom|__SECRET_INTERNALS/);
       // The shared package imports no drawing library (I13).
       const shared = readdirSync(join(CORE, "packages", "glass-shared", "src"), { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name));
       expect(shared.filter((name) => /^\s*import\s+(?!type\b)[^;]*?from\s+["'](?:sigma|@sigma\/|maplibre-gl)/m.test(read(CORE, "packages", "glass-shared", "src", name)))).toEqual([]);
-      // Only the view page's template names the graph module.
+      // The view page's template names the view's own entry, and no other template names it.
       const templates = readdirSync(join(PAGES_DIR, "tree-govuk"), { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".njk"));
-      expect(templates.filter((name) => read(PAGES_DIR, "tree-govuk", name).includes("modules/graph/"))).toEqual(["saved-view.njk"]);
+      expect(templates.filter((name) => read(PAGES_DIR, "tree-govuk", name).includes(MODULE_KEY))).toEqual(["saved-view.njk"]);
+      for (const name of templates.filter((t) => t !== "saved-view.njk")) expect(read(PAGES_DIR, "tree-govuk", name), name).not.toContain(MODULE_KEY);
       // The planted fault: a page module importing Sigma is still refused by the build.
       const scratch = mkdtempSync(join(PAGES_DIR, "node_modules", ".cache", "saved-view-plant-"));
       try {
