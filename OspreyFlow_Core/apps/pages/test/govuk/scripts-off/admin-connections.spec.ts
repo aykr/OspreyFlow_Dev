@@ -89,4 +89,32 @@ test.describe("Admin › Connections with scripts off", () => {
       await expect(page.getByRole("status").filter({ hasText: "Not connected The host api.example.org is not on the egress allow-list" })).toHaveCount(1);
     });
   });
+
+  // Naming a connection (slice AD3k2, CX21; rule 13): each step and the submit by the keyboard alone.
+  test("CX21: Name a connection by keyboard: the kind by the arrow keys, Continue by Enter, its fields typed, a dataset by Space, Name the connection by Enter, said once", async ({ page }) => {
+    await withConnections(async (base) => {
+      await openConnections(page, base);
+      await page.getByRole("link", { name: "Name a connection" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Name a connection");
+      await page.getByRole("radio", { name: "Files", exact: true }).focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("radio", { name: "SQL database" })).toBeChecked();
+      await page.getByRole("button", { name: "Continue" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Name a connection: SQL database");
+      for (const [label, typed] of [["Connection name", "Orders database"], ["Host", "orders.example.org"], ["Database", "orders"], ["Read-only login", "reader"], ["Secret's name (the login's password)", "ORDERS_PASSWORD"]] as const) {
+        await page.getByRole("textbox", { name: label, exact: true }).focus();
+        await page.keyboard.type(typed);
+      }
+      const box = page.getByRole("checkbox", { name: "Suppliers" });
+      await box.focus();
+      await page.keyboard.press("Space");
+      await expect(box).toBeChecked();
+      await page.getByRole("button", { name: "Name the connection" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Connections");
+      await expect(page.getByRole("status").filter({ hasText: "Named Orders database." })).toHaveCount(1);
+    });
+  });
 });
