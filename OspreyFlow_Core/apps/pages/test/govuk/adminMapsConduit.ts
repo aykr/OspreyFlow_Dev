@@ -7,6 +7,15 @@
  * As `services/api/app.py` does, in the router's order: a path it has not is 404, a method a path does not serve 405; no bearer or an
  * unknown one 401; `GET /v1/admin/maps` and `…/history` are behind `_MANAGE_GEOSPATIAL` (403 `right_required`); `GET /v1/me/rights` takes
  * the principal alone.
+ *
+ * The writes (slice AD3s), as `services/api/app.py` and `services/api/map_admin.py` refuse them, in their order: 401, then 403; a body
+ * read by hand (`_map_admin_body`: `MapProviderInput`, `MapKeyInput` 1 to 4,096, `MapDefaultInput`, extra fields forbidden) is 422
+ * `map_admin_refused` in fixed words; then the service's own refusals, 409 unless it names another (`MapAdminRefused`): a provider
+ * already there, an id changed, a credential reference named or changed (the installer's alone), an installer's provider's address
+ * changed, a key-taking provider fetched by the browser; no provider (404); removing the default or one an area uses; a key for a
+ * provider that takes none or is fetched by the browser; no key set to remove (404). **An address change removes the key**, as
+ * `edit_provider` does. Every call's body is recorded. A set key is never kept: the view records that a key was set, never what it was.
+ * A test may answer the next write with a canned reply (`writeAnswer`).
  */
 import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
@@ -32,6 +41,8 @@ export interface MapsConduitOptions {
   readers: Reader[];
   view?: Record<string, unknown>;
   answers?: Partial<Record<"view" | "history" | "rights", Canned>>;
+  /** The next write's reply, after the route's own refusals (slice AD3s). */
+  writeAnswer?: Canned;
 }
 export interface MapsConduit {
   url: string;
@@ -104,16 +115,139 @@ export function mapsHistoryBody(): Record<string, unknown> {
   };
 }
 
+export const mapRefused = (status: number, words: string): Canned => ({ status, body: { detail: { error: "map_admin_refused", detail: words } } });
+export const CREDENTIAL_NAMED = "A provider's key is set in Admin › Maps with Enter key, never by naming one of the Conduit's settings here; an installer's reference in osprey.yaml stays as it is.";
+export const BROWSER_FETCHED_KEY = "Only a provider the Conduit fetches takes a key here: this one is fetched by the browser, or comes from a ready-made profile, so a key would never be used.";
+export const DEFAULT_REMOVED = "The map opens on this provider. Choose another default before removing it.";
+export const AREA_USES = "A prefetch area uses this provider. Remove the area before the provider.";
+export const NO_KEY_SET = "No key is set for this provider in Admin.";
+const PROVIDER_FIELDS = new Set(["id", "label", "kind", "licence", "source", "service", "endpoint", "layer", "tile_matrix_set", "format", "wmts_style", "zoom_min", "zoom_max", "profile", "variables", "credential", "credential_param", "proxy", "cache", "style", "attribution"]);
+const PROVIDERS_PATH = /^\/v1\/admin\/maps\/providers(?:\/([^/]+))?(\/key)?$/;
+const addressOf = (p: Record<string, unknown>): unknown => (p["service"] === "wmts" ? p["endpoint"] : p["source"]) ?? null;
+const needsKey = (p: Record<string, unknown>): boolean => Boolean(p["credential"]) || Boolean(p["credential_param"]) || String(p["source"] ?? "").includes("{credential}");
+
+/** A body read as `_map_admin_body` reads it: one JSON object holding exactly `field`, else the refusal's fixed words. */
+function bodyField(body: string, field: string): { value: unknown } | { refused: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { refused: `${field}: Field required` };
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return { refused: `${field}: Field required` };
+  const top = parsed as Record<string, unknown>;
+  if (Object.keys(top).some((k) => k !== field)) return { refused: `${Object.keys(top).find((k) => k !== field)}: Extra inputs are not permitted` };
+  if (!(field in top)) return { refused: `${field}: Field required` };
+  return { value: top[field] };
+}
+
+/** A `MapProvider` as far as the fixture checks one: its required fields, its kinds and its licence. */
+function providerRefusal(p: unknown): string | null {
+  if (typeof p !== "object" || p === null || Array.isArray(p)) return "provider: Input should be a valid dictionary";
+  const q = p as Record<string, unknown>;
+  const extra = Object.keys(q).find((k) => !PROVIDER_FIELDS.has(k));
+  if (extra) return `provider.${extra}: Extra inputs are not permitted`;
+  for (const f of ["id", "label", "attribution"]) if (typeof q[f] !== "string" || (f === "id" && q[f] === "")) return `provider.${f}: Field required`;
+  if (!["vector", "raster", "image", "dem"].includes(q["kind"] as string)) return "provider.kind: Input should be 'vector', 'raster', 'image' or 'dem'";
+  const l = q["licence"] as Record<string, unknown> | undefined;
+  if (typeof l !== "object" || l === null || typeof l["id"] !== "string" || l["id"] === "" || typeof l["redistributable"] !== "boolean" || !["open", "per-deployment", "per-seat"].includes(l["client_scope"] as string)) return "provider.licence: Field required";
+  if (!["required", "recommended", "none"].includes((q["proxy"] ?? "none") as string)) return "provider.proxy: Input should be 'required', 'recommended' or 'none'";
+  const where = addressOf(q);
+  if (where !== null && !(typeof where === "string" && (where.startsWith("https://") || where.startsWith("file://")))) return "provider.source: the address must be https:// or file://";
+  return null;
+}
+
 export async function mapsConduit(options: MapsConduitOptions): Promise<MapsConduit> {
   const calls: Call[] = [];
   const view = structuredClone(options.view ?? mapsViewBody());
-  const answer = (req: IncomingMessage, res: ServerResponse): void => {
+  let writeAnswer = options.writeAnswer;
+  const write = (req: IncomingMessage, send: (status: number, json: unknown) => void, path: string, body: string): boolean => {
+    const providersPath = PROVIDERS_PATH.exec(path);
+    const isDefault = path === "/v1/admin/maps/default";
+    if (!providersPath && !isDefault) return false;
+    const id = providersPath?.[1] === undefined ? undefined : decodeURIComponent(providersPath[1]);
+    const key = providersPath?.[2] === "/key";
+    const allowed = isDefault ? ["PUT"] : id === undefined ? ["POST"] : key ? ["PUT", "DELETE"] : ["PUT", "DELETE"];
+    if (!allowed.includes(req.method ?? "")) return send(405, { detail: "Method Not Allowed" }), true;
+    const header = req.headers["authorization"];
+    const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+    const reader = options.readers.find((r) => r.token === token);
+    if (!reader) return send(401, { detail: "Not authenticated" }), true;
+    if (!reader.rights.includes(MANAGE_GEOSPATIAL)) return send(403, { detail: { error: "right_required", right: MANAGE_GEOSPATIAL } }), true;
+    const refuse = (c: Canned): boolean => (send(c.status, c.body), true);
+    const rows = view["providers"] as Record<string, unknown>[];
+    const rowOf = (n: string): Record<string, unknown> | undefined => rows.find((r) => (r["provider"] as Record<string, unknown>)["id"] === n);
+    // The body first, for a route that takes one (`_map_admin_body` runs before the service).
+    let sent: unknown;
+    if (req.method !== "DELETE") {
+      const field = isDefault ? "default" : key ? "key" : "provider";
+      const read = bodyField(body, field);
+      if ("refused" in read) return refuse(mapRefused(422, read.refused));
+      sent = read.value;
+      if (field === "key" && !(typeof sent === "string" && [...sent].length >= 1 && [...sent].length <= 4096)) return refuse(mapRefused(422, "key: String should have at most 4096 characters"));
+      if (field === "default" && !(typeof sent === "string" && sent !== "")) return refuse(mapRefused(422, "default: String should have at least 1 character"));
+      if (field === "provider") {
+        const why = providerRefusal(sent);
+        if (why) return refuse(mapRefused(422, why));
+      }
+    }
+    const held = id === undefined ? undefined : rowOf(id);
+    if (id !== undefined && !held) return refuse(mapRefused(404, `There is no map provider ${id}.`));
+    if (isDefault && !rowOf(sent as string)) return refuse(mapRefused(404, `There is no map provider ${String(sent)}.`));
+    const before = held?.["provider"] as Record<string, unknown> | undefined;
+    const p = sent as Record<string, unknown>;
+    if (id === undefined && !isDefault) {
+      if (rowOf(p["id"] as string)) return refuse(mapRefused(409, `There is already a map provider ${String(p["id"])}.`));
+      if ((p["credential"] ?? null) !== null) return refuse(mapRefused(409, CREDENTIAL_NAMED));
+      if ((p["profile"] ?? null) !== null) return refuse(mapRefused(409, "A ready-made provider profile is set in osprey.yaml, not here."));
+      if (needsKey(p) && (p["proxy"] ?? "none") === "none") return refuse(mapRefused(409, "A provider that takes a key must be fetched by the Conduit: fetched by the browser, its key would be in every analyst's browser."));
+    }
+    if (id !== undefined && !key && req.method === "PUT") {
+      if (p["id"] !== id) return refuse(mapRefused(409, "A provider's id cannot be changed; add a new provider."));
+      if ((p["credential"] ?? null) !== (before?.["credential"] ?? null)) return refuse(mapRefused(409, CREDENTIAL_NAMED));
+      if ((before?.["credential"] ?? null) !== null && addressOf(p) !== addressOf(before as Record<string, unknown>)) {
+        return refuse(mapRefused(409, "This provider's key comes from the installer's settings, so its address is changed in osprey.yaml, not here; or add a provider of your own and enter its key."));
+      }
+      if (needsKey(p) && (p["proxy"] ?? "none") === "none") return refuse(mapRefused(409, "A provider that takes a key must be fetched by the Conduit: fetched by the browser, its key would be in every analyst's browser."));
+    }
+    if (id !== undefined && !key && req.method === "DELETE") {
+      if (view["default"] === id) return refuse(mapRefused(409, DEFAULT_REMOVED));
+      if ((view["areas"] as Record<string, unknown>[]).some((a) => (a["area"] as Record<string, unknown>)["provider_id"] === id)) return refuse(mapRefused(409, AREA_USES));
+    }
+    if (key && req.method === "PUT") {
+      if (!held?.["needs_key"]) return refuse(mapRefused(409, "This provider takes no key: its address has no {credential}, and it names no credential or credential_param. Edit it first if it should."));
+      if ((before?.["profile"] ?? null) !== null || (before?.["proxy"] ?? "none") === "none") return refuse(mapRefused(409, BROWSER_FETCHED_KEY));
+    }
+    if (key && req.method === "DELETE" && held?.["key_state"] !== "set") return refuse(mapRefused(404, NO_KEY_SET));
+    if (writeAnswer) {
+      const canned = writeAnswer;
+      writeAnswer = undefined;
+      return refuse(canned);
+    }
+    if (isDefault) view["default"] = sent;
+    else if (id === undefined) rows.push({ provider: p, tier: (p["service"] ?? null) === "wmts" ? 4 : 3, key_state: "none", needs_key: needsKey(p), key_set_at: null, key_set_by: null, state: needsKey(p) ? "A key is needed" : "Ready", ready: !needsKey(p) });
+    else if (key) {
+      (held as Record<string, unknown>)["key_state"] = req.method === "PUT" ? "set" : "none";
+      (held as Record<string, unknown>)["key_set_at"] = req.method === "PUT" ? "2026-11-29T12:00:00Z" : null;
+      (held as Record<string, unknown>)["key_set_by"] = req.method === "PUT" ? "Keyholder Synthetic" : null;
+    } else if (req.method === "PUT") {
+      const row = held as Record<string, unknown>;
+      // A changed address never receives the key held for the old one (`edit_provider`).
+      if (addressOf(p) !== addressOf(before as Record<string, unknown>) && row["key_state"] === "set") row["key_state"] = "none";
+      row["provider"] = p;
+      row["needs_key"] = needsKey(p);
+    } else rows.splice(rows.indexOf(held as Record<string, unknown>), 1);
+    send(200, view);
+    return true;
+  };
+  const answer = (req: IncomingMessage, res: ServerResponse, body: string): void => {
     const send = (status: number, json: unknown): void => {
       res.statusCode = status;
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(json));
     };
     const path = new URL(req.url ?? "/", "http://fixture").pathname;
+    if (write(req, send, path, body)) return;
     const reads: Record<string, "view" | "history" | "rights"> = { "/v1/admin/maps": "view", "/v1/admin/maps/history": "history", "/v1/me/rights": "rights" };
     const read = reads[path];
     if (!read) return send(404, { detail: "Not Found" });
@@ -132,8 +266,9 @@ export async function mapsConduit(options: MapsConduitOptions): Promise<MapsCond
     const chunks: Buffer[] = [];
     req.on("data", (chunk: Buffer) => chunks.push(chunk));
     req.on("end", () => {
-      calls.push({ method: req.method ?? "", url: req.url ?? "/", headers: req.headers, body: Buffer.concat(chunks).toString("utf8") });
-      answer(req, res);
+      const body = Buffer.concat(chunks).toString("utf8");
+      calls.push({ method: req.method ?? "", url: req.url ?? "/", headers: req.headers, body });
+      answer(req, res, body);
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
