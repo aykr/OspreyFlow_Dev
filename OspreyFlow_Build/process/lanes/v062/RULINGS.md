@@ -3,6 +3,32 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 21:12 UTC: STU1's refreeze; GRAPH1's guards (the owner, in chat)
+
+1. **STU1: the builder's (a).** `places.test.ts` P1, P2 and P7 are refrozen to match main: the Pipelines tab opens `/studio/pipelines`, as IS4a made it.
+   - The owner's `refreeze` and `clear-stop` lines are in `resume.tsv`, dated 2026-11-29.
+   - **For STU1's builder, this binds its round:** change those three expected values in `places.test.ts`, and nothing else.
+   - STU1 carries on, then STU2, MOD1, LOAD1 and ADM2 behind it, without waiting for the owner.
+2. **GRAPH1, Q-GRAPH1-4: (a).** The owner confirms GG2g question 5 (a) as his: `communities.ts` and `graphology-communities-louvain` stay in glass-shared. **This replaces file 013 item 3 of 22 November on this point only.**
+   - **The test-only change:** the four manifest guards list Louvain at the range glass-shared declares, and `STAYS` drops `canvas/communities.ts`.
+   - GRAPH1 is cut (`slices/GRAPH1.md`, after WS4b) and goes to its light seat and proof.
+3. **The parity line (Q-GRAPH1-3): the owner applies it as written, (a),** after GRAPH1 lands; the spine merges without it, since nothing fails while it is absent.
+   - **The file:** `OspreyFlow_Build/process/lanes/v062/slices/drafts_2026-11-28/GG2e1_PARITY_LINE.diff`, sha256 `a89bb71e2e147df2b1a9179cd5b8290ea0a7523a02bc0d8a071f696aa4f0b357`.
+   - It applies on main today.
+4. **The `ci-release` budget hook (`409652f4`):** the owner tried it at 21:10 while the lock was busy, so nothing changed. It stays on the morning list.
+5. **Rule as before:** nothing is held for hardening or access findings. Those go to the 0.7.1 backlog.
+
+## 29 November 2026, about 20:55 UTC: the night so far (the conductor's record, for the owner's morning)
+
+- **STU1 is stopped on its own checks** (`places.test.ts` P1, P2 and P7). The test is frozen and expects the Default Pipelines tab to open the workspace; main's PP13 and Default SF6 (IS4a) expect `/studio/pipelines`.
+  - **The builder's (a):** refreeze `places.test.ts` P1, P2 and P7 to match main. The code already does this. **For STU1's builder, this binds its next round.**
+  - **It needs the owner's `refreeze` and `clear-stop` lines.** STU2, MOD1, LOAD1 and ADM2 wait for STU1.
+- **GRAPH1** (`catchup/graph`, the spine) is complete but holds on Q-GRAPH1-4: five of main's guards are red. GG2g3 moved `communities.ts` and Louvain into glass-shared, against the owner's file 013 (22 November). The fix (a) is test-only, after his word. The parity line Q-GRAPH1-3 is his to apply too.
+- **RUL** waits for the Reports unit on `catchup/reports`, which has no unit report yet.
+- **MAP1** is not cut: its report reads "TESTS RUNNING".
+- **WS4b's only red** in its alone-merge was `MatrixView.budget.test` (2,754 ms against 2,500), so it waits for CO3n, by the owner's word, and then merges.
+- **Cut for the night, round 1 merging each away branch:** GA1U (GA1b, GA1c and GA1d, on `away/GA1d`), SE9l, and GG5b1.
+
 ## 29 November 2026, about 19:45 UTC: the timed budget tests become a release check (the owner, in chat)
 
 In the owner's words: "mark it passed since it ran on a busy mac and move to release ready."

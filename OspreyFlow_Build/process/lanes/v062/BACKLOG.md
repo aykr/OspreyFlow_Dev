@@ -680,3 +680,9 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
     - AD3h: the admin dataset list is not cut to the admin's unit;
     - AD3d: AP15 cannot fail, and the sign-in read has no access case.
   - **AD3k2:** a CA certificate longer than the page service's 16 kB form limit is refused (the form-limit ruling the owner has yet to give).
+
+### New row 74 (29 November 2026, GRAPH1's unit report on `catchup/graph`, for 0.7.1 under the owner's rule of 19:20 UTC)
+
+- **74.** Every question and open finding in `away/GRAPH1_UNIT_REPORT.md`: Q-GRAPH1-1, -2 and -5 to -12, and each part's open findings.
+  - **Security, known issues for 0.7.0's release notes:** Q-GRAPH1-1 (GG2f2's add half, the 16 kB form limit) and Q-GRAPH1-12 (GG2g4's access question).
+  - Q-GRAPH1-4 was ruled (a) by the owner at 21:12, and Q-GRAPH1-3 (the parity line) is his to apply after GRAPH1 lands.
