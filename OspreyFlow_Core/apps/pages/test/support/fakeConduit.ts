@@ -48,6 +48,7 @@ import { answerLoadRules } from "../govuk/loadRulesConduit.js";
 import { answerPublish } from "../govuk/publishConduit.js";
 import { answerPreview, answerSchedule } from "../govuk/scheduleConduit.js";
 import { answerPromotions } from "../govuk/promotionsConduit.js";
+import { answerDrawnMerge } from "../govuk/drawnMergeConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -397,6 +398,22 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
         person,
         has,
         visibleCase,
+      })
+    )
+      return;
+    // A drawn dataset's merge: its targets, its sheet, its dry run and the merge, in the real routes' order (slice IS5d4).
+    found = /^\/v1\/datasets\/([^/]+)\/(merge-targets|merge-sheet|merges\/dry-run|merges)$/.exec(path);
+    if (
+      found &&
+      answerDrawnMerge(res, {
+        method,
+        datasetId: decodeURIComponent(found[1] as string),
+        route: found[2] as string,
+        query: target.searchParams,
+        body,
+        person,
+        has,
+        visibleDataset,
       })
     )
       return;
