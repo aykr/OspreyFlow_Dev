@@ -19,3 +19,4 @@ routes:
   - /packs
   - /reports/published
   - /alerts
+  - /rules

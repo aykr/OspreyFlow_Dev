@@ -206,7 +206,7 @@ describe("what raises alerts (the govuk tree)", () => {
     const v = await visit();
     const res = await v.get(page());
     const stopped = rowsOf(res.text)[4];
-    expect(stopped?.[6]).toBe("Stopped Its owner can no longer sign in to OspreyFlow.");
+    expect(stopped?.[5]).toBe("Stopped Its owner can no longer sign in to OspreyFlow.");
   });
 
   it("RU4: a filter on Maker keeps the rows whose shown maker holds the words, over what was sent; the route is asked once, with no filter", async () => {
@@ -237,7 +237,7 @@ describe("what raises alerts (the govuk tree)", () => {
     ]);
     // The alert's id is in the link's address alone, never in words.
     expect(words(res.text)).not.toContain("alert-rules-1");
-    expect(words(res.text.replace(">One alert suppressed<", ">alert-rules-1<"))).toContain("alert-rules-1");
+    expect(words(res.text.replace(">One alert suppressed until 1 December 2026<", ">alert-rules-1<"))).toContain("alert-rules-1");
   });
 
   it("RU6: the screening lists beneath, read-only, in React's columns and sentences, with no control to subscribe or refresh", async () => {
@@ -255,7 +255,8 @@ describe("what raises alerts (the govuk tree)", () => {
     // The only form is the filter (a GET); nothing subscribes, refreshes or posts.
     const forms = [...mainOf(res.text).matchAll(/<form\b[^>]*>/g)].map((m) => m[0]);
     expect(forms).toEqual(['<form method="get" action="/rules" class="rules__filters" novalidate>']);
-    expect(mainOf(res.text)).not.toMatch(/Subscribe|Refresh now|method="post"/i);
+    expect([...mainOf(res.text).matchAll(/<button\b[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual([RULES_WORDS.filterButton]);
+    expect(mainOf(res.text)).not.toMatch(/method="post"/i);
     // No list at all: React's sentence (the route's own answer with its lists emptied: what a reader cleared for none is sent).
     const none = await through(LISTS, { ...listsBody(), lists: [] });
     expect(plain(none.text)).toContain(RULES_WORDS.noLists);

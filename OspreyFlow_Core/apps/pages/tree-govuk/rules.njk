@@ -1,0 +1,65 @@
+{#- Rules and Monitoring's *What raises alerts* (slice RM2a1; scenario RU): every rule of the case and every watch of the reader's as a
+    captioned table in the order sent (a column header is a th with scope col, a row's name a th with scope row), with a GET form of one text
+    field per filtered column above it, and the screening lists beneath as a second table, read-only. The filter is the page's, over the
+    rows sent and their shown words alone. Each alert suppressed today is a link to its alert, beside its rule or watch; a stopped watch says
+    why. No id is drawn but in a link's address. The words are `server/views/rulesWords.ts`'s. No script, no handler, no inline style. -#}
+{% extends "layout.njk" %}
+{% block content %}
+<h1>{{ words.title }}</h1>
+{% if view.kind == "inventory" %}
+<p>{{ words.lede }}</p>
+<form method="get" action="{{ view.action }}" class="rules__filters" novalidate>
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend">{{ words.filterLegend }}</legend>
+<p class="govuk-hint">{{ words.filterHint }}</p>
+{% for f in view.filters %}<div class="govuk-form-group">
+<label class="govuk-label" for="filter-{{ f.key }}">{{ f.label }}</label>
+<input class="govuk-input" id="filter-{{ f.key }}" name="{{ f.key }}" type="text" value="{{ f.value }}">
+</div>
+{% endfor %}<button type="submit" class="govuk-button">{{ words.filterButton }}</button>
+</fieldset>
+</form>
+{% if view.filtering %}<p><a href="{{ view.clearHref }}">{{ words.clearFilters }}</a></p>
+{% endif %}
+{% if view.all == 0 %}
+<p>{{ words.noSources }}</p>
+{% else %}
+<p>{{ view.shown }}</p>
+{% if view.rows.length == 0 %}
+<p>{{ words.noneMatch }}</p>
+{% else %}
+<table class="table rules__table">
+<caption class="caption">{{ words.caption }}</caption>
+<thead>
+<tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for row in view.rows %}<tr><th scope="row">{% if row.href %}<a href="{{ row.href }}">{{ row.cells.name }}</a>{% else %}{{ row.cells.name }}{% endif %}{% if row.suppressed.length > 0 %}<ul class="rules__suppressed">{% for q in row.suppressed %}<li><a href="{{ q.href }}">{{ q.link }}</a>{{ q.rest }}</li>{% endfor %}</ul>{% endif %}</th><td>{{ row.cells.maker }}</td><td>{{ row.cells.source }}</td><td>{{ row.cells.dataset }}</td><td>{{ row.cells.owner }}</td><td>{{ row.cells.state }}{% if row.stoppedWhy %} <span class="rules__why">{{ row.stoppedWhy }}</span>{% endif %}</td><td>{{ row.expires }}</td><td>{{ row.lastFired }}</td><td>{{ row.alerts }}</td><td>{{ row.notOfInterest }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+{% endif %}
+<h2>{{ words.listsTitle }}</h2>
+<p>{{ words.listsLede }}</p>
+<p>{{ words.listsStudio }}</p>
+{% if view.lists.length > 0 %}
+<table class="table rules__lists">
+<caption class="caption">{{ words.listsCaption }}</caption>
+<thead>
+<tr>{% for column in words.listColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for list in view.lists %}<tr><th scope="row">{{ list.name }}{% for note in list.notes %} <span class="rules__note">{{ note }}</span>{% endfor %}</th><td>{{ list.version }}</td><td>{{ list.entries }}</td><td>{{ list.updated }}</td><td>{{ list.state }}</td><td>{{ list.schedule }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p>{{ words.noLists }}</p>
+{% endif %}
+{% elif view.kind == "ended" %}
+<p role="alert">{{ view.ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}
