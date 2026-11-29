@@ -105,7 +105,9 @@ async function start(): Promise<void> {
       const lats = data.points.map((p) => p.lat);
       map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 32, duration: 0 });
       map.once("idle", () => {
-        container.setAttribute("data-plan-corners", data.points.map((p) => `${p.lon},${p.lat}`).join(";"));
+        // The corners the image source holds, read back from the map: what it draws, not what the page meant to give it.
+        const source = map.getSource("plan") as unknown as { coordinates?: number[][] } | undefined;
+        container.setAttribute("data-plan-corners", (source?.coordinates ?? []).map(([lon, lat]) => `${lon},${lat}`).join(";"));
         container.setAttribute("data-grid-cells", String(data.rows && data.cols ? data.rows * data.cols : 0));
         container.setAttribute("data-plan-loaded", String(map.isSourceLoaded("plan")));
         status.textContent = "";

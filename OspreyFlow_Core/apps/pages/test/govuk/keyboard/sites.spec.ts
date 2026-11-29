@@ -53,7 +53,8 @@ test.describe("the site plans by keyboard", () => {
     await withSites(assets, async ({ calls, base }) => {
       await openSites(page, base, FRESH_PATH);
       const corners = [["0", "0", "51.44, -1.16"], ["400", "0", "51.44, -1.14"], ["400", "300", "51.43, -1.14"], ["0", "300", "51.43, -1.16"]];
-      for (const [px, py, where] of corners) {
+      for (const [i, [px, py, where]] of corners.entries()) {
+        await expect(page.locator("legend")).toContainText(`Point ${i + 1} of 4`);
         await tabTo(page, 'input[name="px"]');
         await page.keyboard.type(px as string);
         await page.keyboard.press("Tab");
@@ -61,7 +62,7 @@ test.describe("the site plans by keyboard", () => {
         await tabTo(page, 'input[name="where"]');
         await page.keyboard.type(where as string);
         await tabTo(page, 'button[data-site="point"]');
-        await page.keyboard.press("Enter");
+        await Promise.all([page.waitForNavigation(), page.keyboard.press("Enter")]);
       }
       await expect(page.locator("main")).toContainText("The four points are saved.");
       expect(calls().filter((c) => c.method === "PATCH")).toHaveLength(1);

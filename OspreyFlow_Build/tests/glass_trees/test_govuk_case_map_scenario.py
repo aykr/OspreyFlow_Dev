@@ -64,6 +64,13 @@ CASE_MAP_IDS = [f"MP{n}" for n in range(20, 35)]
 PLACES_IDS = [f"MP{n}" for n in range(35, 49)]
 PLACES_TEST = PAGES / "test" / "govuk" / "map-places.test.ts"
 PLACES_KEYBOARD = PAGES / "test" / "govuk" / "keyboard" / "case-map.spec.ts"
+#: GG5e1's site plan rows follow GG5d1's, with their own page and tests (the `site-plans` row of FUNCTIONS.yaml).
+SITE_IDS = [f"MP{n}" for n in range(49, 66)]
+SITE_TESTS = {
+    "site-plans.test.ts": PAGES / "test" / "govuk" / "site-plans.test.ts",
+    "site-plans.spec.ts": PAGES / "test" / "govuk" / "site-plans.spec.ts",
+    "keyboard/sites.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "sites.spec.ts",
+}
 BROWSER_ONLY = {"MP31"}
 
 #: What each behaviour of the brief is, by id: a behaviour with no row is one nobody will build or test.
@@ -172,6 +179,7 @@ def inputs() -> dict[str, Any]:
         "browser_test": read(BROWSER_TEST),
         "places_test": read(PLACES_TEST),
         "places_keyboard": read(PLACES_KEYBOARD),
+        "site_tests": {name: read(path) for name, path in SITE_TESTS.items()},
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "words": read(WORDS),
@@ -189,12 +197,28 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
     rows = rows_of(section)
     found: list[str] = []
     ids = [row_id for row_id in rows if 20 <= int(row_id[2:]) < 35]
-    later = [row_id for row_id in rows if int(row_id[2:]) >= 35]
+    later = [row_id for row_id in rows if 35 <= int(row_id[2:]) < 49]
+    sites = [row_id for row_id in rows if int(row_id[2:]) >= 49]
     if ids != CASE_MAP_IDS:
         found.append(f"the case-map rows are {ids}, not {CASE_MAP_IDS}")
     if later != PLACES_IDS:
         found.append(f"GG5d1's rows are {later}, not {PLACES_IDS}")
-    if list(rows)[: len(rows) - len(ids) - len(later)] != [f"MP{n}" for n in range(1, 20)]:
+    if sites != SITE_IDS:
+        found.append(f"GG5e1's rows are {sites}, not {SITE_IDS}")
+    for row_id in sites:
+        _, read_from, tests, tree = rows[row_id]
+        if tree != "GOV.UK" or not read_from:
+            found.append(f"{row_id} is not the GOV.UK tree's, or says nothing of what it was read from")
+        named = [name for name in SITE_TESTS if f"`{name}`" in tests]
+        if not named:
+            found.append(f"{row_id} names none of GG5e1's tests")
+        for name in named:
+            if row_id not in set(TITLE.findall(data["site_tests"][name])):
+                found.append(f"{row_id} names {name}, but no case of it is titled {row_id}")
+    titled_sites = set().union(*(set(TITLE.findall(text)) for text in data["site_tests"].values()))
+    for row_id in sorted(titled_sites - set(sites)):
+        found.append(f"a case of GG5e1's tests is titled {row_id}, which is no row of GG5e1's")
+    if list(rows)[: len(rows) - len(ids) - len(later) - len(sites)] != [f"MP{n}" for n in range(1, 20)]:
         found.append("GG5b1's rows MP1 to MP19 no longer come first")
     for behaviour, row_id in BRIEF.items():
         if row_id not in rows:
@@ -430,6 +454,7 @@ PLANTS: dict[str, tuple[Callable[[dict[str, Any]], list[str]], Callable[[dict[st
     "a row whose test has no case of it": (scenario_problems, _replace("page_test", 'it("MP22: ', 'it("MP-22: ')),
     "the browser case of the keyboard row taken out": (scenario_problems, _every("browser_test", 'test("MP31: ', 'test("MP-31: ')),
     "a GG5d1 row taken out": (scenario_problems, _without_row("MP42")),
+    "a GG5e1 row taken out": (scenario_problems, _without_row("MP55")),
     "GG5d1's keyboard cases retitled": (scenario_problems, _every("places_keyboard", 'test("MP48: ', 'test("MP-48: ')),
     "a GG5d1 case retitled to no row": (scenario_problems, _replace("places_test", 'it("MP36: ', 'it("MP93: ')),
     "the row without GG5d1": (function_problems, _row(slice="GG5, GG5b2")),
