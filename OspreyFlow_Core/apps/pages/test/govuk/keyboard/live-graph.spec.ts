@@ -632,6 +632,29 @@ test.describe("groups on the live graph by keyboard", () => {
   }));
 });
 
+// The suppression mark's keyboard case (slice GG2g4; scenario GW98): the menu's item, reached by End, its reason box by keys alone.
+test("LM5: Mark for suppression from the item's menu by End and Enter, the reason typed, the mark sent by Enter", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, writes }) => {
+      await live(page, base);
+      await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
+      await tabTo(page, canvasOf(page));
+      await page.keyboard.press("\\");
+      await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+      await page.keyboard.press("End");
+      await expect(page.getByRole("menuitem", { name: "Mark for suppression (hides nothing yet)" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("Duplicate record");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await expect.poll(() => writes.filter((w) => w.path.endsWith("/suppression-mark")).length).toBe(1);
+      registerCovered("CANVAS_ACTIONS", "menu-item-mark-for-suppression");
+    },
+    { snapshots: [LINE], level: "editor", rights: ["investigate", "edit_graph"], world: { around: {} } },
+  );
+});
+
 test("LK14: every action the live page offers was proved by a case above", () => {
   assertAllCovered("CANVAS_ACTIONS", OFFERED_LIVE_ACTIONS);
   assertAllCovered("MATRIX_ACTIONS", OFFERED_LIVE_MATRIX_ACTIONS);

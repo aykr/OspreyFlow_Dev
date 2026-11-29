@@ -62,6 +62,10 @@ export interface ExpandWorld {
   expandAnswers?: ({ status: number; body: unknown } | null)[];
   /** `GET /v1/ontology` fails. */
   ontologyFails?: boolean;
+  /** The items marked for suppression on this case (GG2g4); a mark and an unmark change it. */
+  marked?: string[];
+  /** A mark answers 404 `node_not_found`, as for an item the reader may no longer see (GG2g4). */
+  markGone?: boolean;
 }
 
 export interface Recorded {
@@ -77,6 +81,8 @@ export interface ExpandFixture {
   handle(req: IncomingMessage, res: ServerResponse, sent: string): boolean;
 }
 
+const MARKS = /^\/v1\/investigations\/([^/]+)\/suppression-marks$/;
+const MARK = /^\/v1\/investigations\/([^/]+)\/nodes\/([^/]+)\/suppression-mark$/;
 const AT_ROUTE = /^\/v1\/investigations\/([^/]+)\/(expand|expand\/preview|links-among|nodes)$/;
 
 export function expandFixture(options: {
@@ -109,7 +115,9 @@ export function expandFixture(options: {
       };
       const isOntology = path === "/v1/ontology";
       const at = AT_ROUTE.exec(path);
-      if (!isOntology && !at) return false;
+      const marksRoute = MARKS.exec(path);
+      const markRoute = MARK.exec(path);
+      if (!isOntology && !at && !marksRoute && !markRoute) return false;
       const header = String(req.headers["authorization"] ?? "");
       const token = header.startsWith("Bearer ") ? header.slice(7) : "";
       let body: unknown = null;
@@ -120,6 +128,35 @@ export function expandFixture(options: {
       }
       calls.push({ method, path, bearer: token, body });
       const removes = at?.[2] === "nodes";
+      // The suppression mark (GG2g4; `services/api/app.py`): the list names `investigate` and the Viewer gate; a mark and an unmark name
+      // `edit_graph` and the Editor gate; an item the reader may not see, or one not on the case, is 404 `node_not_found`, never 403; the
+      // reason is required, trimmed, at most 1,000 characters (422 otherwise).
+      if (marksRoute || markRoute) {
+        if (marksRoute ? method !== "GET" : method !== "POST" && method !== "DELETE") return send(405, { detail: "Method Not Allowed" });
+        if (token === "") return send(401, { detail: "Not authenticated" });
+        const reader = options.readers.find((r) => r.token === token);
+        if (!reader) return send(401, { detail: "token is missing required claim: subject ('sub')" });
+        const right = marksRoute ? "investigate" : "edit_graph";
+        if (!(reader.rights ?? ["investigate"]).includes(right)) return send(403, { detail: { error: "right_required", right } });
+        const caseId = (marksRoute ?? markRoute)?.[1];
+        if (caseId !== options.caseId || reader.level === undefined) return send(404, NOT_FOUND_CASE);
+        const needed: Level = marksRoute ? "viewer" : "editor";
+        if (RANK[reader.level] < RANK[needed]) return send(403, { detail: `this needs the ${needed} level on the case` });
+        world.marked ??= [];
+        if (marksRoute) return send(200, world.marked.map((node_id) => ({ node_id, investigation_id: caseId, marked_by: "acct-reader", marked_at: "2026-11-29T10:00:00Z", reason: "Seen twice" })));
+        const nodeId = markRoute?.[2] as string;
+        if (world.markGone) return send(404, { error: "node_not_found" });
+        if (method === "DELETE") {
+          const had = world.marked.includes(nodeId);
+          world.marked = world.marked.filter((id) => id !== nodeId);
+          return send(200, { removed: had });
+        }
+        const given = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+        const reason = given["reason"];
+        if (typeof given["investigation_id"] !== "string" || typeof reason !== "string" || reason.trim() === "" || reason.length > 1000) return send(422, { detail: [{ msg: "Value error, a suppression mark needs a reason" }] });
+        world.marked.push(nodeId);
+        return send(200, { node_id: nodeId, investigation_id: caseId, marked_by: "acct-reader", marked_at: "2026-11-29T10:00:00Z", reason: reason.trim() });
+      }
       if (method !== (isOntology ? "GET" : removes ? "DELETE" : "POST")) return send(405, { detail: "Method Not Allowed" });
       if (token === "") return send(401, { detail: "Not authenticated" });
       const reader = options.readers.find((r) => r.token === token);
