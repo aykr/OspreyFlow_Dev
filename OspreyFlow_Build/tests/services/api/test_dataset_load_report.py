@@ -32,6 +32,7 @@ from conduit_common.identity import new_id
 from fastapi.testclient import TestClient
 from services.api.app import app
 from services.api.dataset_loads import (
+    FILES_CHANGED_FOR_OTHERS,
     COUNTS_UNREADABLE,
     COUNTS_WITHHELD,
     HEARTBEAT_BOUND,
@@ -399,7 +400,7 @@ async def test_dl34_the_reports_words_are_the_studios(world: SimpleNamespace) ->
     assert [s["outcome_words"] for s in report["steps"]] == [
         "not run: not deployed",
         "not run: the unit's quota of 2 runs a day is used",
-        "not run: p.csv has changed since Test checked it. Nothing was loaded. Run Test again, then run.",
+        FILES_CHANGED_FOR_OTHERS,  # the files are named to the starter alone (catch-up, 29 November 2026)
         "failed",
     ]
     assert report["where_it_stopped"] == [
@@ -423,3 +424,18 @@ async def test_dl21_a_refusal_names_every_pipeline_it_stopped_directly_or_throug
     ])  # fmt: skip
     report = _get(world, f"/{load.load_id}").json()
     assert report["where_it_stopped"] == ["Suppliers was not run, so these were not run either: Orders, Deliveries."]
+
+
+async def test_a_files_changed_steps_file_names_are_said_to_its_starter_alone(world: SimpleNamespace) -> None:
+    """Catch-up review, 29 November 2026 (rule 3). A step refused because its files changed since Test keeps Run now's words,
+    which name the files. The ledger gives a run's file only to a reader who may view its source; the load's report is read
+    by every reader who sees its pipelines. So the names are the starter's alone (whose clearance the plan checked against
+    the source before the step could reach the file check), and any other reader is told only that the files changed.
+    Red with the stored words passed to every reader."""
+    load = await _put(world, [
+        _step("p-orders", "Orders", "not_run", reason="files_changed",
+              words="supplier_returns_restricted.csv has changed since Test checked it. Nothing was loaded."),
+    ])  # fmt: skip
+    (step,) = _get(world, f"/{load.load_id}").json()["steps"]
+    assert "supplier_returns_restricted" not in repr(step)
+    assert step["outcome_words"] == FILES_CHANGED_FOR_OTHERS

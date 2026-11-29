@@ -339,7 +339,10 @@ screen.
     pipelines it stopped), and each step in the order it ran or was planned: its name in the reader's listing, its version, its outcome
     in words, with the step under way said as running, and in a load that did not finish as "stopped part way". A step's counts are its
     run's, withheld as the ledger withholds them (never drawn as 0) where the run wrote at a marking the reader may not view; a step
-    whose run cannot be read says its counts could not be read. The words are the Studio's words, never recipe or job.
+    whose run cannot be read says its counts could not be read. A step not run because its files changed since Test is said in Run
+    now's words, which name the files, to the load's starter alone; to any other reader it says only "not run: its files have changed
+    since Test checked them. Nothing of it was loaded.", since the ledger gives a run's file only to a reader who may view its source
+    (the catch-up review of 29 November 2026). The words are the Studio's words, never recipe or job.
   - **The page** (slice IS6b3; GOV.UK tree only, its Default twin owed for 0.7.5). On the dataset map, under the order, a section headed
     "Load this dataset" says: "This runs each deployed Pipeline in the order above, one at a time, as you. A Pipeline that fails stops
     the Pipelines that run after it. The rest carry on." It holds one form that needs no script, posting to the map's own path (`/studio/dataset-map`, with

@@ -721,6 +721,12 @@ def counts_of(load: DatasetLoad) -> dict[str, int]:
 
 COUNTS_WITHHELD = "Its counts are withheld: its run wrote rows at a marking you may not view."
 COUNTS_UNREADABLE = "Its counts could not be read from the record of its run."
+#: Catch-up review, 29 November 2026 (rule 3): a step refused because its files changed keeps Run
+#: now's words, which name the files; the ledger gives a run's file only to a reader who may view its
+#: source, so the names are said to the load's starter alone, and to anyone else only this.
+FILES_CHANGED_FOR_OTHERS = (
+    "not run: its files have changed since Test checked them. Nothing of it was loaded."
+)
 
 _STATUS_WORDS = {"running": "Running", "finished": "Finished", "did_not_finish": "Did not finish"}
 
@@ -816,6 +822,7 @@ def report_for(
     labels: Mapping[str, str],
     runs: Mapping[str, RunRead],
     now: datetime,
+    reader_id: str | None = None,
 ) -> DatasetLoadReport:
     """The report of a load the reader may read (`may_read` first): each step by its name in the
     reader's listing (`labels`), in the order it ran or was planned, its outcome in words, and its
@@ -825,6 +832,8 @@ def report_for(
     views: list[DatasetLoadStepView] = []
     for step in load.steps:
         outcome, words = _step_outcome(step, stopped)
+        if step.reason == "files_changed" and reader_id != load.started_by:
+            words = FILES_CHANGED_FOR_OTHERS
         counts, counts_words = None, None
         if step.run_id is not None:
             read = runs.get(step.run_id)

@@ -12796,6 +12796,7 @@ async def read_dataset_load(
         labels={pid: recipe.label for pid, recipe in visible.items()},
         runs=runs,
         now=datetime.now(UTC),
+        reader_id=principal.id,
     )
 
 
