@@ -411,16 +411,23 @@ test.describe("the live graph's selection by keyboard", () => {
     registerCovered("CANVAS_ACTIONS", "space-toggle-ring-membership");
   }));
 
-  for (const [id, key] of [["menu-opens-on-the-context-menu-key", "ContextMenu"], ["menu-opens-on-shift-f10", "Shift+F10"]] as const) {
-    test(`LS2: ${key} opens the focused item's menu on its first entry`, asEditor({ around: {} }, async (page) => {
-      await tabTo(page, canvasOf(page));
-      await page.keyboard.press(key);
-      await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
-      await page.keyboard.press("Escape");
-      await expect(canvasOf(page)).toBeFocused();
-      registerCovered("CANVAS_ACTIONS", id);
-    }));
-  }
+  test("LS2: the ContextMenu key opens the focused item's menu on its first entry", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("ContextMenu");
+    await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(canvasOf(page)).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "menu-opens-on-the-context-menu-key");
+  }));
+
+  test("LS2: Shift+F10 opens the focused item's menu on its first entry", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Shift+F10");
+    await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(canvasOf(page)).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "menu-opens-on-shift-f10");
+  }));
 
   test("LS3: in the menu the arrows, Home and End move through it", asEditor({ around: {} }, async (page) => {
     await tabTo(page, canvasOf(page));
