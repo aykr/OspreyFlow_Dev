@@ -1,12 +1,15 @@
-{#- Admin › Models, read-only (slice AD3o; scenario MO): what the installer declared, the engines (a key's state in words alone, never a
+{#- Admin › Models (slices AD3o, AD3p1 and AD3p2; scenario MO): what the installer declared, the engines (a key's state in words alone, never a
     key), the engines being checked, each job's default engine, usage and the history. Who set a key, made a change or checked an engine
     is left out for 0.7.0. No form and no control on the section's own page: each engine's name links to its page (slice AD3p1), where its
-    key is set or rotated by one password field, never filled and never drawn with a value, and removed after a question of its own. The
-    words are `server/views/adminModelsWords.ts`'s. -#}
+    key is set or rotated by one password field, never filled and never drawn with a value, and removed after a question of its own. An
+    engine is edited by a form drawn from what the Conduit holds (AD3p2); a new engine is chosen from the deployment's list, checked with
+    its key, and added from the check's own page, whose id is only in the hidden fields. Nothing typed is ever drawn back. The words are
+    `server/views/adminModelsWords.ts`'s. -#}
 {% extends "admin/frame.njk" %}
 {% block section %}
 {% if view.kind == "models" %}
-<p>{{ words.lede }}</p>
+{% if view.said %}<div class="notification-banner" role="status"><p>{{ view.said }}</p></div>
+{% endif %}<p>{{ words.lede }}</p>
 <h2>{{ words.declared }}</h2>
 {% for line in view.declared %}<p>{{ line }}</p>
 {% endfor %}<h2>{{ words.engines }}</h2>
@@ -17,7 +20,8 @@
 {% for e in view.engines %}<tr><th scope="row">{% if e.name %}<a href="/admin?section=models&amp;engine={{ e.name | urlencode }}">{{ e.cells[0] }}</a>{% else %}{{ e.cells[0] }}{% endif %}{% if e.address %}<br><span class="caption">{{ e.address }}</span>{% endif %}</th><td>{{ e.cells[1] }}</td><td>{{ e.cells[2] }}</td><td>{{ e.cells[3] }}{% if e.keyNote %} <span class="caption">{{ e.keyNote }}</span>{% endif %}{% if e.notMade %}<br><span role="note">{{ e.notMade }}</span>{% endif %}</td><td>{{ e.cells[4] }}</td></tr>
 {% endfor %}</tbody>
 </table>
-{% if view.checks | length %}<table class="table">
+{% if view.addable %}<p><a href="{{ view.newHref }}">{{ words.addEngine }}</a></p>
+{% endif %}{% if view.checks | length %}<table class="table">
 <caption class="caption">{{ words.checked }}</caption>
 <thead><tr>{% for column in words.checkedColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
 <tbody>
@@ -65,7 +69,79 @@
 </form>
 {% if view.engine.removable %}<p><a href="{{ view.removeHref }}" aria-label="{{ words.removeKeyLabel(view.engine.label) }}">{{ words.removeKey }}</a></p>
 {% endif %}{% else %}<p>{{ words.iamRole }}</p>
+{% endif %}<p><a href="{{ view.keyAction | replace("&action=key", "&edit=1") }}" aria-label="{{ words.editLabel(view.engine.label) }}">{{ words.editEngine }}</a></p>
+<p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>
+{% elif view.kind == "edit" %}
+{% set e = view.engine %}{% if view.error %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul><li>{{ view.error }}</li></ul></div>
+{% endif %}<h2>{{ words.editTitle(e.label) }}</h2>
+<p>{{ words.nameLabel(e.kind) }}: {{ e.name }}</p>
+{% if e.kind != "provider" %}<p>{{ words.kindLabel }}: {{ words.kinds[e.kind] }}</p>
+{% endif %}<form method="post" action="{{ view.editAction }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<div><label for="label">{{ words.labelLabel }}</label>
+<input type="text" id="label" name="label" value="{{ e.form.label }}" spellcheck="false"></div>
+<p class="hint" id="roles-hint">{{ words.rolesHint }}</p>
+{% for job in view.jobs %}<div><label for="role_{{ job.role }}">{{ words.roleLabel(job.label) }}</label>
+<input type="text" id="role_{{ job.role }}" name="role_{{ job.role }}" value="{{ e.form.roles[job.role] or "" }}" spellcheck="false" aria-describedby="roles-hint"></div>
+{% endfor %}{% if e.kind != "bedrock" %}<div><label for="api_base">{{ words.addressLabel(e.kind) }}</label>
+<input type="text" id="api_base" name="api_base" value="{{ e.form.api_base }}" spellcheck="false" inputmode="url"></div>
+{% endif %}{% if e.takesKey %}<div><label for="key">{{ words.editKeyLabel }}</label>
+<input type="password" id="key" name="key" autocomplete="new-password" spellcheck="false" autocapitalize="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other"></div>
+{% endif %}<div><input type="checkbox" id="privacy_contract" name="privacy_contract" value="yes"{% if e.form.privacy_contract %} checked{% endif %}> <label for="privacy_contract">{{ words.contractLabel }}</label></div>
+<div><label for="contract_reference">{{ words.referenceLabel }}</label>
+<input type="text" id="contract_reference" name="contract_reference" value="{{ e.form.contract_reference }}" spellcheck="false"></div>
+<p class="hint">{{ words.editCheckedNote }}</p>
+<button type="submit" class="btn">{{ words.saveEngine }}</button>
+</form>
+<p><a href="{{ view.engineHref }}">{{ words.backToEngine }}</a></p>
+{% elif view.kind == "new" %}
+<h2>{{ words.newTitle }}</h2>
+{% if view.localOnly %}<p>{{ words.localOnly }}</p>
+{% elif view.providers | length == 0 %}<p>{{ words.noProviders }}</p>
+{% else %}<p>{{ words.newLede }}</p>
+<ul>{% for p in view.providers %}<li><a href="{{ view.newHref }}&amp;provider={{ p.id | urlencode }}">{{ p.label }}</a>{% if p.note %} <span class="caption">{{ p.note }}</span>{% endif %}</li>{% endfor %}</ul>
 {% endif %}<p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>
+{% elif view.kind == "new-form" %}
+{% set p = view.entry %}{% if view.error %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul><li>{{ view.error }}</li>{% for m in view.models %}<li>{{ m }}</li>{% endfor %}</ul></div>
+{% endif %}<h2>{{ words.newFormTitle(p.label) }}</h2>
+{% if p.note %}<p>{{ p.note }}</p>
+{% endif %}<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<div><label for="label">{{ words.labelLabel }}</label>
+<input type="text" id="label" name="label" value="{{ p.label }}" spellcheck="false"></div>
+{% if p.addressAsked %}<div><label for="api_base">{{ words.addressAskedLabel }}</label>
+<input type="text" id="api_base" name="api_base" spellcheck="false" inputmode="url"></div>
+{% elif p.address %}<p>{{ words.addressShown(p.address) }}</p>
+<div><label for="api_base">{{ words.addressChangeLabel }}</label>
+<input type="text" id="api_base" name="api_base" spellcheck="false" inputmode="url"></div>
+{% endif %}<p class="hint" id="jobs-hint">{{ words.jobsHint(p.label) }}</p>
+{% for job in p.jobs %}<div><label for="role_{{ job.role }}">{{ words.modelLabel(job.label) }}</label>{% if p.example %} <span class="hint">{{ words.modelExample(p.example) }}</span>{% endif %}
+<input type="text" id="role_{{ job.role }}" name="role_{{ job.role }}" spellcheck="false" aria-describedby="jobs-hint"></div>
+{% endfor %}{% if p.key %}<div><label for="key">{{ words.newKeyLabel(p.kind) }}</label>
+<input type="password" id="key" name="key" autocomplete="new-password" spellcheck="false" autocapitalize="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other"></div>
+{% endif %}<div><input type="checkbox" id="privacy_contract" name="privacy_contract" value="yes"> <label for="privacy_contract">{{ words.contractLabel }}</label></div>
+<div><label for="contract_reference">{{ words.referenceLabel }}</label>
+<input type="text" id="contract_reference" name="contract_reference" spellcheck="false"></div>
+<p class="hint">{{ words.checkNote }}</p>
+<button type="submit" class="btn">{{ words.check }}</button>
+</form>
+<p><a href="{{ view.newHref }}">{{ words.newTitle }}</a></p>
+{% elif view.kind == "checked" %}
+<h2>{{ words.checkPassedTitle }}</h2>
+<div class="notification-banner" role="status"><p>{{ view.words }}</p>{% if view.models | length > 1 %}<ul>{% for m in view.models %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}</div>
+<form method="post" action="{{ view.addAction }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="check" value="{{ view.check }}">
+<button type="submit" class="btn">{{ words.addIt }}</button>
+</form>
+<form method="post" action="{{ view.cancelAction }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="check" value="{{ view.check }}">
+<button type="submit" class="btn">{{ words.cancelIt }}</button>
+</form>
+{% elif view.kind == "message" %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>
 {% elif view.kind == "remove" %}
 <h2>{{ words.removeTitle(view.engine.label) }}</h2>
 <p>{{ words.removeLede(view.engine.label) }}</p>

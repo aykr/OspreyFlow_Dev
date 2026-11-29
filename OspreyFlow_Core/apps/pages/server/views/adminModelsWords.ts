@@ -12,6 +12,9 @@ import { JOB_WORDS, KEY_WORDS, formatNumber, limitsInWords, utcStampOf } from "@
 const JOBS = ["extraction", "vision", "transcription"] as const;
 const ALL_JOBS = [...JOBS, "embedding"] as const;
 
+const engineAdded = (label: string): string => `${label} is added and offered to analysts for cases whose data may leave this deployment.`;
+const checkCancelled = (label: string): string => `${label} was not added; its check and key are removed.`;
+
 export const ADMIN_MODELS_WORDS = {
   title: "Admin: Models",
   lede: "Engines outside this deployment that analysts may choose, each job's default engine, each engine's key and limits, and how much each is used. A key is kept by the model gateway alone: it is never shown again, never sent back and never in the audit log. Every change is recorded there.",
@@ -79,7 +82,117 @@ export const ADMIN_MODELS_WORDS = {
   keyNotKnown: "The Conduit could not be reached, so it is not known whether the key was changed. The key is not kept here: read the engine's key state again before entering it.",
   removeNotKnown: "The Conduit could not be reached, so it is not known whether the key was removed. Read the engine's key state again.",
   backToModels: "Back to Models",
+  // An engine edited, and a new engine checked then added (slice AD3p2): React's words (`Models.tsx`'s `EngineForm`, `AddEngineForm`).
+  editEngine: "Edit the engine",
+  editLabel: (label: string): string => `Edit ${label}`,
+  editTitle: (label: string): string => `Edit ${label}`,
+  nameLabel: (kind: string): string => (kind === "provider" ? "Provider" : "Engine name"),
+  kindLabel: "Kind of engine",
+  kinds: {
+    provider: "A model provider (Gemini, OpenAI, Anthropic, Azure)",
+    gateway: "Your organisation's own AI gateway (OpenAI-compatible)",
+    bedrock: "Amazon Bedrock in London, by the gateway's own IAM role",
+  } as Record<string, string>,
+  labelLabel: "Label analysts see",
+  roleLabel: (job: string): string => `${job}: the provider's model`,
+  rolesHint: "A job left empty uses this deployment's own model.",
+  addressLabel: (kind: string): string => (kind === "gateway" ? "Address of your gateway (https://)" : "Address (https://, where it is not the provider's own)"),
+  editKeyLabel: "Key for the new address (only if you change the address; not shown, never sent back): a key is never sent where it was not entered for",
+  contractLabel: "Under a privacy contract (a data-processing agreement covering this key)",
+  referenceLabel: "The agreement's reference, in words (only under a privacy contract)",
+  editCheckedNote: "A changed model name or address is checked with one small call before it is saved: nothing changes unless it answers.",
+  saveEngine: "Save the engine",
+  backToEngine: "Back to the engine",
+  engineSaved: (label: string, checked: boolean): string => (checked ? `${label} is checked and saved.` : `${label} is saved.`),
+  editNotKnown: "The Conduit could not be reached, so it is not known whether the engine was changed. Read it again before changing it.",
+  addEngine: "Add an engine",
+  newTitle: "Add an engine",
+  newLede: "Choose the provider. Only a provider on this deployment's list can be added; its key and each model are checked before it is added.",
+  noProviders: "There is no provider on this deployment's list to add.",
+  newFormTitle: (label: string): string => `Add ${label}`,
+  addressShown: (address: string): string => `Address: ${address}`,
+  addressAskedLabel: "Address (https://)",
+  addressChangeLabel: "Address of the gateway in front of it (https://), only to change it",
+  jobsHint: (label: string): string => `Type each model's name as ${label} gives it. A job left empty uses this deployment's own model.`,
+  modelLabel: (job: string): string => `${job}: model name`,
+  modelExample: (example: string): string => `For example, ${example}`,
+  newKeyLabel: (kind: string): string => `${kind === "gateway" ? "Token" : "Key"} (sent once to the model gateway, never shown again)`,
+  check: "Check",
+  checkNote: "Check proves the key and each model by one call in the model gateway. Only a passed check can be added, and adding it never sends the key again.",
+  checkPassedTitle: "The check passed",
+  addIt: "Add the engine",
+  cancelIt: "Cancel, and remove its check and key",
+  engineAdded,
+  checkCancelled,
+  checkSaid: (added: boolean, label: string): string => (added ? engineAdded(label) : checkCancelled(label)),
+  checkGone: "This check is no longer held: a check is removed with its key after 15 minutes. Check the key again, then add the engine.",
+  checkNotKnown: "The Conduit could not be reached, so it is not known whether the check ran. A check that passed is listed under Being checked, and is removed with its key after 15 minutes.",
+  addNotKnown: "The Conduit could not be reached, so it is not known whether the engine was added. Read Models again.",
 } as const;
+
+/** A provider of the deployment's list, as the add form draws it (`CatalogueEntry`'s named fields; slice AD3p2). */
+export interface CatalogueView {
+  id: string;
+  label: string;
+  kind: string;
+  address: string | null;
+  addressAsked: boolean;
+  key: boolean;
+  example: string | null;
+  jobs: { role: string; label: string }[];
+  prefix: string;
+  note: string;
+}
+
+/** The deployment's list of providers a new engine may be: `undefined` for a body that is not one. */
+export function catalogueView(body: unknown): CatalogueView[] | undefined {
+  if (!isObject(body)) return undefined;
+  const list = body["providers"] ?? [];
+  if (!Array.isArray(list)) return undefined;
+  const out: CatalogueView[] = [];
+  for (const p of list) {
+    if (!isObject(p) || !isString(p["id"]) || !isString(p["label"]) || !isString(p["kind"]) || !optionalString(p["address"]) || typeof p["address_asked"] !== "boolean") return undefined;
+    if (typeof p["key"] !== "boolean" || !optionalString(p["example"]) || !Array.isArray(p["jobs"]) || !p["jobs"].every(isString) || !isString(p["prefix"]) || !optionalString(p["note"])) return undefined;
+    out.push({
+      id: p["id"],
+      label: p["label"],
+      kind: p["kind"],
+      address: isString(p["address"]) ? p["address"] : null,
+      addressAsked: p["address_asked"],
+      key: p["key"],
+      example: isString(p["example"]) ? p["example"] : null,
+      jobs: (p["jobs"] as string[]).map((role) => ({ role, label: jobName(role) })),
+      prefix: p["prefix"],
+      note: isString(p["note"]) ? p["note"] : "",
+    });
+  }
+  return out;
+}
+
+/** The passed checks the view holds (`HeldCheck`'s id, engine and label), for *Add* and *Cancel*; never who checked. */
+export function heldChecksView(body: unknown): { id: string; engine: string; label: string }[] | undefined {
+  if (!isObject(body)) return undefined;
+  const list = body["checks"] ?? [];
+  if (!Array.isArray(list)) return undefined;
+  const out: { id: string; engine: string; label: string }[] = [];
+  for (const c of list) {
+    if (!isObject(c) || !isString(c["id"]) || !isString(c["engine"]) || !isString(c["label"])) return undefined;
+    out.push({ id: c["id"], engine: c["engine"], label: c["label"] });
+  }
+  return out;
+}
+
+/** A check's answer (`EngineCheckResult`): whether it passed, the check to add, and the Conduit's fixed words, never a typed name. */
+export function checkResultView(body: unknown): { ok: boolean; check: string | null; words: string; models: string[] } | undefined {
+  if (!isObject(body) || typeof body["ok"] !== "boolean" || !optionalString(body["check"]) || !isString(body["words"]) || !Array.isArray(body["models"])) return undefined;
+  const models: string[] = [];
+  for (const m of body["models"]) {
+    if (!isObject(m) || !isString(m["words"])) return undefined;
+    models.push(m["words"]);
+  }
+  return { ok: body["ok"], check: isString(body["check"]) ? body["check"] : null, words: body["words"], models };
+}
+
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isString = (v: unknown): v is string => typeof v === "string";
@@ -182,6 +295,10 @@ export interface EngineView {
   removable: boolean;
   /** Whether a key may be entered at all: not for an engine signed in by the gateway's IAM role. */
   takesKey: boolean;
+  /** The engine's kind (`provider`, `gateway`, `bedrock`), fixed once added (slice AD3p2). */
+  kind: string;
+  /** What the Conduit holds, for the edit form (slice AD3p2): its named fields alone, never anything typed. */
+  form: { label: string; roles: Record<string, string>; api_base: string; privacy_contract: boolean; contract_reference: string };
 }
 
 /**
@@ -195,8 +312,19 @@ export function engineView(body: unknown, name: string): EngineView | null | und
   const raw = ((body as Record<string, unknown>)["engines"] as Record<string, unknown>[]).find((e) => (e["provider"] as Record<string, unknown>)["name"] === name);
   if (row === undefined || raw === undefined) return null;
   const state = raw["key_state"] as keyof typeof KEY_WORDS;
-  const given = (raw["provider"] as Record<string, unknown>)["label"];
+  const p = raw["provider"] as Record<string, unknown>;
+  const given = p["label"];
+  const kind = p["kind"] === "gateway" || p["kind"] === "bedrock" ? p["kind"] : "provider";
+  const held = p["roles"] as Record<string, string>;
   return {
+    kind,
+    form: {
+      label: isString(given) ? given : "",
+      roles: Object.fromEntries(JOBS.filter((j) => isString(held[j])).map((j) => [j, held[j] as string])),
+      api_base: isString(p["api_base"]) ? p["api_base"] : "",
+      privacy_contract: p["privacy_contract"] === true,
+      contract_reference: isString(p["contract_reference"]) ? p["contract_reference"] : "",
+    },
     name,
     label: isString(given) && given !== "" ? given : name,
     state,
@@ -252,3 +380,6 @@ export function historyView(body: unknown): string[][] | undefined {
   }
   return rows;
 }
+
+/** The jobs an engine's form offers, in React's order, each with its words. */
+export const FORM_JOBS = JOBS.map((role) => ({ role, label: jobName(role) }));

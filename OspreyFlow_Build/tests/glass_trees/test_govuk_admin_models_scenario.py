@@ -191,6 +191,9 @@ def section_problems(data: dict[str, Any]) -> list[str]:
         found.append("the Models section has no write: AD3p1 sets, rotates and removes a key")
     # The key rules: no field that could hold a key is read, and no engine is drawn by a generic walk of its properties.
     code = re.sub(r"//.*|/\*[\s\S]*?\*/", "", data["words"])
+    # The one exception (AD3p2): a catalogue entry's `key` is a yes or no, whether that provider signs in by a key (`CatalogueEntry.key:
+    # bool`), read only after it is shown to be a boolean. Any other read of a field named `key` is still refused.
+    code = code.replace('typeof p["key"] !== "boolean"', "").replace('key: p["key"],', "")
     if re.search(r"""\[\s*["'](?:key|api_key|secret|token)["']\s*\]|\.(?:api_key|secret)\b|Object\.(?:entries|keys|values)\(\s*(?:e|p|engine|provider)\s*\)""", code):
         found.append("the words read an engine by a field they do not name (a key, or a walk of its properties)")
     return found

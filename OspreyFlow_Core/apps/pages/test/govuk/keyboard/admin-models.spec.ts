@@ -64,7 +64,7 @@ test.describe("Admin › Models with scripts", () => {
       await page.goto(`${base}/admin?section=models`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Models");
       await expect(page.getByRole("table", { name: "Engines", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "a: Provider Alpha (pr-alpha)", "a: Provider Beta (pr-beta)", "a: Provider Gamma (pr-gamma)", "a: Bedrock London (pr-bedrock)", "a: Back to Home"]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "a: Provider Alpha (pr-alpha)", "a: Provider Beta (pr-beta)", "a: Provider Gamma (pr-gamma)", "a: Bedrock London (pr-bedrock)", "a: Add an engine", "a: Back to Home"]);
       await page.getByRole("link", { name: "Models", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models$`));
@@ -78,7 +78,7 @@ test.describe("Admin › Models with scripts", () => {
       await page.getByRole("link", { name: "Provider Beta (pr-beta)", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models&engine=pr-beta$`));
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "input: ", "button: Set the key", "a: Back to Models", "a: Back to Home"]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Models", "input: ", "button: Set the key", "a: Edit Provider Beta", "a: Back to Models", "a: Back to Home"]);
       await page.locator("#key").focus();
       await page.keyboard.type("sk-test-0000-synthetic");
       // The button itself, by Tab and Enter: Enter in the field alone would submit a one-field form with no button at all.
@@ -95,6 +95,37 @@ test.describe("Admin › Models with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("status")).toContainText("Key removed.");
       await expect(page.getByText("No key", { exact: true })).toHaveCount(1);
+    });
+  });
+
+  test("MO31: by keyboard alone a new engine is checked and added, and an engine edited", async ({ page }) => {
+    await withModels(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=models`);
+      await page.getByRole("link", { name: "Add an engine", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("link", { name: "Provider Epsilon", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models&new=1&provider=pr_epsilon$`));
+      await page.locator("#role_extraction").focus();
+      await page.keyboard.type("epsilon-model-synthetic");
+      await page.locator("#key").focus();
+      await page.keyboard.type("sk-test-0000-synthetic");
+      await page.getByRole("button", { name: "Check", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 2, name: "The check passed", exact: true })).toHaveCount(1);
+      await page.getByRole("button", { name: "Add the engine", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Provider Epsilon is added");
+      await page.goto(`${base}/admin?section=models&engine=pr-beta`);
+      await page.getByRole("link", { name: "Edit Provider Beta", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.locator("#label").focus();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" Two");
+      await page.getByRole("button", { name: "Save the engine", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toContainText("Provider Beta Two is saved.");
     });
   });
 });
