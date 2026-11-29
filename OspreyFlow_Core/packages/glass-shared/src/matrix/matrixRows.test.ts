@@ -9,7 +9,9 @@ import { createWorkingSet } from "../workingset/store";
 import {
   PAGE_SIZE,
   entityRows,
+  entityRowsOf,
   linkRows,
+  linkRowsOf,
   pageContaining,
   pageOf,
   provenanceText,
@@ -214,5 +216,23 @@ describe("ADR-139's strength and rarity columns", () => {
 
   it("sorts by rarity, rarest first", () => {
     expect(sortRows(rows, "rarity", "descending").map((r) => r.id)).toEqual(["l1", "l3", "l2"]);
+  });
+});
+
+// Slice GG2d: the saved view page builds its rows from the view's own lists. One row shape for both, so the lists give the graph's rows.
+describe("rows from lists are the graph's rows", () => {
+  it("gives the same entities and links, in the same order, as the working set's graph of the same nodes and links", () => {
+    const ws = fixture();
+    const nodes = ws.graph.mapNodes((_id, attributes) => attributes.data);
+    const edges = ws.graph.mapEdges((_id, attributes) => attributes.data);
+    expect(entityRowsOf(nodes, edges, nodeLabel)).toEqual(entityRows(ws.graph, nodeLabel));
+    expect(linkRowsOf(nodes, edges, [{ name: "USES", label: "Uses" }], nodeLabel)).toEqual(linkRows(ws.graph, [{ name: "USES", label: "Uses" }], nodeLabel));
+    // A self-linked node counts the link once, as the graph does; a link with an end not held is neither counted nor a row.
+    const self = makeEdge("self", "p1", "p1");
+    const stray = makeEdge("stray", "p1", "missing");
+    expect(entityRowsOf(nodes, [...edges, self, stray], nodeLabel).find((r) => r.id === "p1")?.links).toBe(
+      (entityRows(ws.graph, nodeLabel).find((r) => r.id === "p1")?.links ?? 0) + 1,
+    );
+    expect(linkRowsOf(nodes, [stray], [], nodeLabel)).toEqual([]);
   });
 });

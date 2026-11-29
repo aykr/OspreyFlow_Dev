@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 import type { Express } from "express";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import * as Real from "@ospreyflow/glass-shared";
-import { MATRIX_ACTIONS, defaultLabel, entityRows, linkRows, matrixGraph, namedLabel } from "@ospreyflow/glass-shared";
+import { MATRIX_ACTIONS, defaultLabel, entityRowsOf, linkRowsOf, namedLabel } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -186,6 +186,8 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(files.filter((f) => /from\s+["'][^"']*matrixRows["']/.test(read(workspace, f)))).toEqual([]);
     expect(files.filter((f) => /^\s*(?:export\s+)?function\s+defaultLabel\b/m.test(read(workspace, f)))).toEqual([]);
     expect(read(CORE, "packages", "glass-shared", "src", "matrix", "matrixRows.ts")).toMatch(/export function entityRows\(\s*graph: WorkingSetGraph,\s*label: \(node: Node\) => string/);
+    // The server bundles no graph library: the page's rows come from lists, through the same row shape (the shared package's own test).
+    expect(read(PAGES_DIR, "server", "views", "matrixWords.ts")).not.toMatch(/graphology|matrixGraph/);
     expect(read(CORE, "packages", "glass-shared", "src", "canvas", "defaultLabel.ts")).toMatch(/export function defaultLabel\(node: Node\): string/);
     // The workspace keeps its own label choice, and names its Matrix's rows through it.
     expect(read(workspace, "canvas", "labelChoices.ts")).toMatch(/export \{ defaultLabel \} from "@ospreyflow\/glass-shared";/);
@@ -194,9 +196,8 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     const nameless = { id: "n-1", type: "Person", properties: {}, provenance: { state: "asserted", sources: [], first_seen: "2026-01-01T00:00:00Z" }, handling: { classification: "OFFICIAL", handling_code: "P", originator: "u", owning_unit: "u" }, audit: { created_at: "2026-01-01T00:00:00Z", created_by: "x" } } as never;
     expect(defaultLabel(nameless)).toBe("n-1");
     expect(namedLabel(nameless)).toBeNull();
-    const graph = matrixGraph([nameless], []);
-    expect(entityRows(graph, () => "named").map((r) => r.name)).toEqual(["named"]);
-    expect(linkRows(graph, [], () => "named")).toEqual([]);
+    expect(entityRowsOf([nameless], [], () => "named").map((r) => r.name)).toEqual(["named"]);
+    expect(linkRowsOf([nameless], [], [], () => "named")).toEqual([]);
   });
 
   it("GV18: scripts off, a view of 40 and 60: two tables with spec/02's columns, the name as the row header, provenance in words", async () => {

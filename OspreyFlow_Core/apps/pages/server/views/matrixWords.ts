@@ -4,7 +4,7 @@
  * or a function from the view's own answer (read strictly by `savedViewWords.ts`) and the page's address to what the template draws.
  *
  * Two tables, *Entities* and *Links*, with `spec/02`'s columns. Their rows are the shared package's (`entityRows`, `linkRows`,
- * `sortRows` and `pageOf`, moved from the workspace's Matrix in this slice), over a graph of the view's own answer (`matrixGraph`), so
+ * `sortRows` and `pageOf`, moved from the workspace's Matrix in this slice), built from the view's own lists (`entityRowsOf`, `linkRowsOf`), so
  * the workspace's Matrix and this one name, sort and page a row alike. What an item is called is `labelOf` (the default label, or its
  * type: never its id). Each column's header is a link that sorts the whole set by it, then pages it (rule 2); the caption says how it
  * is sorted and which rows are shown, in the workspace's words. A row's `data-id` is its place in the route's answer (`e<n>`, `l<n>`),
@@ -14,13 +14,13 @@
  * so the figures would change with whatever it holds that minute; the page says so in words, and GG2e2's live Matrix offers it.
  * *Expand* and *Show on the graph* are GG2f1's and GG2e2's.
  */
-import { entityRows, linkRows, matrixGraph, pageOf, provenanceText, sortRows } from "@ospreyflow/glass-shared";
+import { entityRowsOf, linkRowsOf, pageOf, provenanceText, sortRows } from "@ospreyflow/glass-shared";
 import type { EntityRow, LinkRow, SortDirection } from "@ospreyflow/glass-shared";
 
-// A node and a link as the package's own `matrixGraph` takes them: the generated `Node` and `Edge` in the package, the parts the page reads
-// in the compiled service's declaration of it (`server/types/glassShared.d.ts`). Typed by the function, so both fit.
-type GraphNode = Parameters<typeof matrixGraph>[0][number];
-type GraphEdge = Parameters<typeof matrixGraph>[1][number];
+// A node and a link as the package's own `entityRowsOf` takes them: the generated `Node` and `Edge` in the package, the parts the page
+// reads in the compiled service's declaration of it (`server/types/glassShared.d.ts`). Typed by the function, so both fit.
+type GraphNode = Parameters<typeof entityRowsOf>[0][number];
+type GraphEdge = Parameters<typeof entityRowsOf>[1][number];
 
 import type { OpenedRead } from "./savedViewWords.js";
 import { SAVED_VIEW_WORDS } from "./savedViewWords.js";
@@ -139,7 +139,6 @@ export function matrixView(caseId: string, viewId: string, opened: OpenedRead, q
   // The view's own answer as the working set's graph holds one: each element's own fields the rows read, and its label as the page says it.
   const nodes = opened.nodes.map((n) => ({ id: n.id, type: n.type, properties: n.properties, label: n.label, handling: { classification: n.marking }, provenance: { state: n.provenance } }) as unknown as GraphNode);
   const edges = opened.edges.map((e) => ({ id: e.id, type: e.type, source: e.source, target: e.target, handling: { classification: e.marking }, provenance: { state: e.provenance } }) as unknown as GraphEdge);
-  const graph = matrixGraph(nodes, edges);
   const nodePlace = new Map(opened.nodes.map((n, i) => [n.id, i]));
   const edgePlace = new Map(opened.edges.map((e, i) => [e.id, i]));
 
@@ -176,7 +175,7 @@ export function matrixView(caseId: string, viewId: string, opened: OpenedRead, q
 
   const entities = build(
     MATRIX_WORDS.entities,
-    entityRows(graph, label),
+    entityRowsOf(nodes, edges, label),
     ENTITY_COLUMNS,
     query.entities,
     query.sort,
@@ -188,7 +187,7 @@ export function matrixView(caseId: string, viewId: string, opened: OpenedRead, q
   const links = build(
     MATRIX_WORDS.links,
     // Each link by its type's label (`linkTypeName`, ADR-091), with no ontology read: the page asks nothing beyond the view.
-    linkRows(graph, [], label),
+    linkRowsOf(nodes, edges, [], label),
     LINK_COLUMNS,
     query.links,
     query.linksort,

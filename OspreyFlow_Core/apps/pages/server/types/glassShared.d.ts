@@ -89,7 +89,7 @@ export function datasetChoiceLabel(dataset: { id: string; name: string; owning_u
  * For the saved view page's Matrix (`server/views/matrixWords.ts` and `server/views/savedViewWords.ts`; slices GG2b and GG2d): the
  * Matrix's rows (`packages/glass-shared/src/matrix/matrixRows.ts`) and the default label (`packages/glass-shared/src/canvas/defaultLabel.ts`),
  * moved to the package from the workspace. Only the parts the page reads of a node and a link are written here (the generated `Node` and
- * `Edge` would put the schemas' sources into this build's program); the graph is opaque to the page. `test/govuk/view-matrix.test.ts`
+ * `Edge` would put the schemas' sources into this build's program); the page builds its rows from the view's lists, never a graph. `test/govuk/view-matrix.test.ts`
  * holds the row types, the sort, the page, the provenance words and the label to the package's own types.
  */
 export type ProvenanceState = "asserted" | "inferred" | "unresolved";
@@ -109,7 +109,6 @@ export interface MatrixEdge {
   provenance: { state: ProvenanceState };
   handling?: { classification: string } | null;
 }
-export type MatrixGraph = object;
 export interface EntityRow {
   id: string;
   name: string;
@@ -140,9 +139,8 @@ export interface Page<R> {
   last: number;
   total: number;
 }
-export function matrixGraph(nodes: readonly MatrixNode[], edges: readonly MatrixEdge[]): MatrixGraph;
-export function entityRows(graph: MatrixGraph, label: (node: MatrixNode) => string): EntityRow[];
-export function linkRows(graph: MatrixGraph, edgeTypes: readonly { name: string; label?: string | null }[], label: (node: MatrixNode) => string): LinkRow[];
+export function entityRowsOf(nodes: readonly MatrixNode[], edges: readonly MatrixEdge[], label: (node: MatrixNode) => string): EntityRow[];
+export function linkRowsOf(nodes: readonly MatrixNode[], edges: readonly MatrixEdge[], edgeTypes: readonly { name: string; label?: string | null }[], label: (node: MatrixNode) => string): LinkRow[];
 export function sortRows<R extends { id: string }>(rows: readonly R[], key: keyof R & string, direction: SortDirection): R[];
 export function pageOf<R>(rows: readonly R[], page: number, size?: number): Page<R>;
 export function provenanceText(state: ProvenanceState): string;
