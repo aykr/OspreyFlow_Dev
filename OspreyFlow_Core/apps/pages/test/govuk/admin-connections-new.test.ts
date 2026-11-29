@@ -227,7 +227,7 @@ describe("Admin › Connections: naming a connection (the govuk tree)", () => {
     expect(pasted.status).toBe(422);
     expect(pasted.text).not.toContain(FAKE);
     expect(valueOf(pasted.text, "host")).toBe("");
-    expect(textOf(mainOf(pasted.text))).toContain("Host: String should match pattern");
+    expect(textOf(mainOf(pasted.text))).toContain("Host: … is not a host or name this field takes.");
   });
 
   it("CX17: a secret another connection holds is the Conduit's words, never its code", async () => {

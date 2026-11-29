@@ -64,7 +64,7 @@ export interface ConnectionsConduitOptions {
   test_refused?: boolean;
   /** Hosts that are, or resolve to, an address inside the deployment (`refuse_connection_hosts`). */
   inside_hosts?: string[];
-  /** A Conduit that answers a refused body's values back unredacted: NOT the real route, for the page's own redaction only. */
+  /** A Conduit whose validator quotes a refused value and answers it back unredacted: NOT the real route, for the page's own guard only. */
   unredacted?: boolean;
 }
 
@@ -101,7 +101,7 @@ const KIND_KEYS: Record<string, string[]> = {
 const REGION = /^[a-z]{2}(-gov)?-[a-z]+-[0-9]{1,2}$/;
 
 /** Each refusal `ConnectionInput` would make, as `[loc, msg]`, in FastAPI's words; none for a body it takes. */
-function connectionProblems(sent: unknown): [string, string][] {
+function connectionProblems(sent: unknown, quote = false): [string, string][] {
   if (typeof sent !== "object" || sent === null || Array.isArray(sent)) return [["body", "Input should be a valid dictionary"]];
   const b = sent as Record<string, unknown>;
   const out: [string, string][] = [];
@@ -123,7 +123,7 @@ function connectionProblems(sent: unknown): [string, string][] {
       const v = settings[f];
       if (v === undefined || v === null) {
         if (required) out.push([at(f), "Field required"]);
-      } else if (typeof v !== "string" || !re.test(v)) out.push([at(f), `String should match pattern '${re.source}'`]);
+      } else if (typeof v !== "string" || !re.test(v)) out.push([at(f), quote && typeof v === "string" ? `Value error, ${v} is not a host or name this field takes` : `String should match pattern '${re.source}'`]);
     };
     if (sk === "sql") {
       str("host", /^[A-Za-z0-9.-]{1,253}$/);
@@ -222,7 +222,9 @@ export async function connectionsConduit(options: ConnectionsConduitOptions): Pr
     } catch {
       return send(422, { detail: { error: "connection_refused", detail: "0: Invalid JSON" } });
     }
-    const problems = connectionProblems(sent);
+    // With `unredacted`, a validator that quotes what it refused, answered back as sent: NOT the real route (whose messages quote
+    // nothing and which redacts anyway), for the page's own guard alone.
+    const problems = connectionProblems(sent, options.unredacted === true);
     if (problems.length > 0) {
       const words = problems.map(([loc, msg]) => `${loc}: ${msg}`).join("; ");
       return send(422, { detail: { error: "connection_refused", detail: options.unredacted === true ? words : redacted(words, sentValues(sent)) } });
