@@ -69,7 +69,7 @@ cutting.** **Size M.** The gap paper's AD4e (§4). GOV.UK page only, with the Co
    same-origin only: not what the owner's answer says.
 
 5. **The Welcome page's two links, found on the way.** `welcome.accessibility` and `welcome.privacy` already exist as
-   deployment settings (`packages/schemas/deployment.py:1631-1636`, an `http://` or `https://` address, :1640-1645), for
+   deployment settings (`packages/schemas/deployment.py:1633-1638`, an `http://` or `https://` address, :1643-1648), for
    the React workspace's page before sign-in. So a deployment may already name its accessibility statement and privacy
    notice once. (a) **Where Themes' link is unset, the GOV.UK footer uses the Welcome setting if it is an `https://`
    address, then GF1's own page**, and `ospreyflow status` says which is in force; the two settings are not merged in
