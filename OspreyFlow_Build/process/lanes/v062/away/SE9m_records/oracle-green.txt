@@ -1,0 +1,21 @@
+The conformance cases' own check (rule 15: can they go green, and for the reason they claim?).
+
+In a scratch worktree only (~/se9m-scratch, never committed), the registry's analytics factories were replaced by an
+oracle of the fixed Vault: a proxy that, for each read and its principal, builds a fresh DuckDB store holding only the
+events whose own handling and both ends' handlings (the ends declared through `ends=`; an end not declared takes the
+event's own) the principal may read under the uk-le scheme, with a not-known or undefined handling read by no one,
+and asks the real DuckDB adapter. It is decision 2 and 3 of the proposed ADR-010 Amendment 3, applied outside the store.
+
+$ cd ~/se9m-scratch/OspreyFlow_Core && REPO=$HOME/se9m-scratch bash ~/osprey-d246/d246_ns.sh \
+    ~/away-leak/OspreyFlow_Core/.venv/bin/python -m pytest -c ../OspreyFlow_Build/pytest.ini -q -p no:cacheprovider \
+    ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py \
+    -k "hidden_end or test_an_end_whose or empty_answer_for_a_hidden or refusal_is_the_same"
+22 passed, 147 deselected in 163.16s (0:02:43)
+
+So each case is green once the reader is told only what the event and both its ends allow, including each case's
+own check that the cleared reader IS told (so none passes by a store that answers nothing to anyone), and red on
+main's DuckDB adapter (red-conformance-duckdb.txt). The oracle is not the fix: it is a check of the cases.
+
+The rest of the suite on DuckDB, with the registry's new `ends=` seam in place:
+$ ... -k "analytics_duckdb and not (hidden_end or test_an_end_whose or empty_answer_for_a_hidden or refusal_is_the_same)"
+147 passed, 193 deselected in 98.37s
