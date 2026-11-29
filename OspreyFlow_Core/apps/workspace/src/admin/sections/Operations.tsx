@@ -17,16 +17,15 @@ const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
 export function Ageing({ api }: { api: AdminApi }) {
   const [ageing, setAgeing] = useState<OperationsAgeing | null>(null);
-  const [chosen, setChosen] = useState("");
+  // What the administrator typed, once they have: no read replaces it (CO3f). Until then the field is the server's.
+  const [typed, setTyped] = useState<string | null>(null);
+  const chosen = typed ?? String(ageing?.alert_after_days ?? "");
   const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
 
   useEffect(() => {
     operationsAgeing(api)
-      .then((a) => {
-        setAgeing(a);
-        setChosen(String(a.alert_after_days));
-      })
+      .then(setAgeing)
       .catch((e: Error) => setProblem(e.message));
   }, [api]);
 
@@ -63,7 +62,7 @@ export function Ageing({ api }: { api: AdminApi }) {
         <div style={{ display: "flex", gap: "var(--sp-8)", alignItems: "end", flexWrap: "wrap" }}>
           <label style={{ display: "grid", gap: "var(--sp-4)" }}>
             <span>Alert the reviewers and administrators after N days</span>
-            <Input type="number" min={1} max={90} value={chosen} onChange={(e) => setChosen(e.target.value)} />
+            <Input type="number" min={1} max={90} value={chosen} onChange={(e) => setTyped(e.target.value)} />
           </label>
           <Button aria-label="Save when promotions are overdue" onClick={save}>
             Save
