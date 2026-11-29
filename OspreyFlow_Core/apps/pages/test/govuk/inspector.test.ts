@@ -110,11 +110,11 @@ afterEach(async () => {
 });
 
 /** The service, signed in as one reader; `readers` are every reader of the shared fixtures (the second world reuses the first's). */
-async function worlds(options: { readers?: (Partial<InspectorReader> & { level?: InspectorReader["level"] | null })[]; world?: InspectorWorld } = {}): Promise<World[]> {
+async function worlds(options: { readers?: (Omit<Partial<InspectorReader>, "level"> & { level?: InspectorReader["level"] | null })[]; world?: InspectorWorld } = {}): Promise<World[]> {
   const specs = options.readers ?? [{ level: "viewer" }];
   const tokens = specs.map(() => bearer());
   const readers: InspectorReader[] = specs.map((s, i) => ({ token: tokens[i] as string, ...(s.level === null ? {} : { level: s.level ?? "viewer" }), rights: s.rights ?? ["investigate"] }));
-  const caseReaders: Reader[] = readers.map((r) => ({ token: r.token, unit: UNIT, rights: r.rights ?? ["investigate"], levels: r.level ? { [CASE]: r.level } : {} }));
+  const caseReaders: Reader[] = readers.map((r) => ({ token: r.token, unit: UNIT, rights: r.rights ?? ["investigate"], levels: (r.level ? { [CASE]: r.level } : {}) as Reader["levels"] }));
   const conduit = await casesConduit({ readers: caseReaders, cases: CASES, views: [] });
   conduits.push(conduit);
   const fixture = inspectorFixture({ caseId: CASE, readers, world: options.world ?? WORLD });

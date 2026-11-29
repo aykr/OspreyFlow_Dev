@@ -7,7 +7,7 @@ import type { Locator, Page } from "@playwright/test";
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
 import { DEPOT, DEPOT_WORLD } from "./inspectorWorld.js";
-import { CASE, LIVE_PATH, READY, openLive, withLive } from "./liveGraphServer.js";
+import { CASE, LIVE_PATH, READY, edgeOf, nodeOf, openLive, withLive } from "./liveGraphServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -53,6 +53,28 @@ test.describe("the inspector on the live graph", () => {
         await part(page, "contacts").getByRole("button", { name: "Show more" }).click();
         await expect(part(page, "contacts")).toContainText("12 share at least two contacts; all are shown.");
         expect(inspectorCalls.map((c) => c.query)).toEqual([{ edge_type: "OWNS", limit: "10" }, { edge_type: "OWNS", limit: "20" }]);
+      },
+      { snapshots: [DEPOT], inspector: DEPOT_WORLD },
+    );
+  });
+
+  test("IN1 (module, the reader's place): a change on the stream keeps the reader's focus in the panel", async ({ page }) => {
+    await withLive(
+      assets,
+      async ({ base, push }) => {
+        await live(page, base);
+        await page.keyboard.press("Control+Shift+ArrowRight");
+        await page.keyboard.press("Control+Shift+ArrowRight");
+        await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
+        await part(page, "contacts").getByRole("button", { name: "Ask who shares contacts by Owns" }).focus();
+        // An item elsewhere arrives: the panel's words are the same, so nothing in it is drawn again.
+        push({ op: "add", nodes: [nodeOf("far", "Location", { name: "North yard" })], edges: [] });
+        await expect(page.locator("#graph")).toHaveAttribute("data-drawn-items", "5");
+        await expect(part(page, "contacts").getByRole("button", { name: "Ask who shares contacts by Owns" })).toBeFocused();
+        // A link to the supplier arrives: its links are counted again, and focus is found again on the same control.
+        push({ op: "add", nodes: [], edges: [{ ...edgeOf("link-n", "far", "sup"), type: "SEEN_AT" }] });
+        await expect(part(page, "links")).toContainText("Seen at: 2");
+        await expect(part(page, "contacts").getByRole("button", { name: "Ask who shares contacts by Owns" })).toBeFocused();
       },
       { snapshots: [DEPOT], inspector: DEPOT_WORLD },
     );

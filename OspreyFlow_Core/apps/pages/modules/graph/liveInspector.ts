@@ -200,9 +200,23 @@ export function attachInspector(options: InspectorOptions): { select(selected: S
       });
     return nodeInspection({ place, nodeId: current.id, details: current.details, contactTypes: contactTypes(current.details.type, edgeTypes), types: edgeTypes, asks });
   };
+  let drawn = "";
   const draw = (): void => {
     const focusedWords = focusAfter;
-    drawInspection(box, view(), act, folded);
+    const next = view();
+    // A change to the store that leaves the panel's words as they were redraws nothing, so a reader's place in the panel is kept.
+    const said = JSON.stringify(next);
+    if (said === drawn && focusedWords === null) return;
+    drawn = said;
+    // Where the reader is in the panel, found again in the new drawing: the same part, the same kind of control, the same words.
+    const at = box.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const was = at ? { part: at.closest("[data-part]")?.getAttribute("data-part") ?? "", tag: at.tagName, words: at.textContent ?? "" } : null;
+    drawInspection(box, next, act, folded);
+    if (was && focusedWords === null) {
+      const within = was.part ? `[data-part="${was.part}"] ` : "";
+      const same = Array.from(box.querySelectorAll<HTMLElement>(within + was.tag)).find((e) => e.textContent === was.words);
+      (same ?? box.querySelector<HTMLElement>(within + "summary"))?.focus();
+    }
     box.setAttribute("data-inspector-shown", current.kind === "none" ? "" : current.kind);
     if (focusedWords !== null) {
       focusAfter = null;

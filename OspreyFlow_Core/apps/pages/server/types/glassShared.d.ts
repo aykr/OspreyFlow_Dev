@@ -248,7 +248,28 @@ export interface InspectorPlace {
   caseId: string;
   window?: { from: string; to: string };
 }
-export type InspectorHistory = { changes: unknown[]; truncated: boolean };
+export type InspectorSnapshot = {
+  type: string;
+  properties: Record<string, unknown>;
+  interval: { valid_from: string; valid_to: string | null } | null;
+  occurrences: number;
+  // The generated `Handling`, written out as `TrendFigures` is above.
+  handling?: {
+    classification: string;
+    handling_code: string;
+    action_code?: string | null;
+    sanitisation_code?: string | null;
+    originator: string;
+    owning_unit: string;
+    review_date?: string | null;
+    legal_basis?: string | null;
+    [k: string]: unknown;
+  };
+};
+export type InspectorHistory = {
+  changes: { id: string; investigation_id: string; edge_id: string; previous_edge_id: string; changed_by: string; changed_at: string; reason: string; before: InspectorSnapshot; after: InspectorSnapshot }[];
+  truncated: boolean;
+};
 export type InspectorEventPage = { total: number; offset: number; limit: number; events: { event_id: string; edge_type: string; occurred_at: string; properties: Record<string, unknown> }[] };
 export type InspectorNote = { body: string; created_at: string; edited_at: string | null; mine: boolean };
 export type InspectorContacts = { contacts: { node: { type: string; properties: Record<string, unknown> }; shared: number }[]; total: number };
@@ -269,4 +290,4 @@ export function linkInspection(input: {
   notes: InspectorAnswer<InspectorNote[]>;
 }): InspectorView;
 export function nodeInspection(input: { place: InspectorPlace; nodeId: string; asks: readonly { edgeType: string; limit: number; answer: InspectorAnswer<InspectorContacts> }[] }): InspectorView;
-export function eventsNounOfPage(page: { events: { edge_type: string; properties: Record<string, unknown> }[] }): "emails" | "messages" | "events";
+export function eventsNounOfPage(page: InspectorEventPage): "emails" | "messages" | "events";
