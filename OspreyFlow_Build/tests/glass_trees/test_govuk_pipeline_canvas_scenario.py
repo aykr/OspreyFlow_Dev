@@ -1,4 +1,4 @@
-"""Scenario PC: the pipeline canvas drawn by the server on the GOV.UK tree, and its editing (slices IS4g1 and IS4g2a; ADR-140 Amendment 23 points 1, 2 and 9;
+"""Scenario PC: the pipeline canvas drawn by the server on the GOV.UK tree, and its editing (slices IS4g1, IS4g2a and IS4g2b; ADR-140 Amendment 23 points 1, 2 and 9;
 ADR-152 decision 12, "each rebuilt screen's acceptance scenario is written first").
 
 `spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario PC") holds one row per behaviour, and `spec/09_INGEST_STUDIO.md` section 1.5 says
@@ -61,6 +61,9 @@ BRIEF: dict[str, str] = {
     **{f"PC{n}": "pipeline-canvas-edit.test.ts" for n in (14, 15, 16, 17, 18, 19, 20, 21, 24)},
     "PC22": "govuk/keyboard/pipeline-canvas.spec.ts",
     "PC23": "govuk/scripts-off/pipeline-canvas.spec.ts",
+    **{f"PC{n}": "pipeline-canvas-edit.test.ts" for n in range(25, 33)},
+    "PC33": "govuk/keyboard/pipeline-canvas.spec.ts",
+    "PC34": "govuk/scripts-off/pipeline-canvas.spec.ts",
 }
 #: Rows proved by a case whose title is not the row's id: several rows one case (PC8 and PC10), or a ported file.
 UNTITLED = {"PC8", "PC10", "PC13"}
@@ -76,6 +79,10 @@ SPEC_09_SAYS = (
     "as built, IS4g2a",
     "The module sends no request of its own",
     "never a box the person did not name",
+    "The dots",
+    "as built, IS4g2b",
+    "Press one dot, then the other",
+    "never a side guessed",
 )
 
 
@@ -339,6 +346,8 @@ def _sub(key: str, name: str | None, old: str, new: str) -> Any:
         (_sub("module", None, "words.palette;", '"Add something to the pipeline";'), "says words of its own"),
         (_sub("spec_09", None, "never a box the person did not name", "a box near it"), "does not say 'never a box the person did not name'"),
         (lambda d: d.update(spec_08="\n".join(x for x in d["spec_08"].splitlines() if not x.startswith("| PC22 |"))), "spec/08 does not have PC22"),
+        (_sub("tests", "pipeline-canvas-edit.test.ts", '"PC30: ', '"dropped: '), "PC30 names pipeline-canvas-edit.test.ts, which has no test titled PC30"),
+        (_sub("spec_09", None, "never a side guessed", "a side guessed when none is given"), "does not say 'never a side guessed'"),
     ],
 )
 def test_each_planted_fault_is_caught(change: Any, expected: str) -> None:

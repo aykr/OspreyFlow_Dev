@@ -404,7 +404,7 @@ owed for 0.7.5.
 2. **Boxes dragged onto a canvas, left to right** (point 1), the canvas drawn by the server as plain SVG, each box a link, so the
    drawing works with scripts off (point 9). The drawing, read-only: *as built (IS4g1)*, below; boxes dragged on, or added by
    keyboard: *as built (IS4g2a)*, below.
-3. **Boxes joined by their dots, by pointer, and by keyboard: press one dot, then the other** (point 1). *To be built by IS4g2b*;
+3. **Boxes joined by their dots, by pointer, and by keyboard: press one dot, then the other** (point 1). *As built (IS4g2b)*, below;
    the line form that does the same job with scripts off: *as built (IS4c2)*, below.
 4. **The join-two-sources step** (the Join of `schemas/staging.py`, two tables on a declared key). *As built (IS4c2)*, below.
 5. **The staging container is not in the graph** (Amendment 22 item 5): each step is a box, and nothing groups them. *As built
@@ -598,6 +598,19 @@ server, which says what an add or a remove did in the editor's status region ("A
 "Removed Filter.") and names the box to focus, the step just added or opened. The module's words are the server's, written into the
 figure's data. Nothing is saved until *Save the pipeline*, so *Discard changes* brings back anything a gesture did. With scripts off
 there is no palette and the drawing adds no stop: the editor's forms do every action.
+
+**The dots** (*as built, IS4g2b*; Scenario PC, rows PC25 to PC34). In the editor the module draws each box's dots, each a labelled
+SVG button and a tab stop of its own: an output on the right of a source or a step ("Output of Orders"), an input on the left of a
+step ("Input of Depot names"; a Join and a fuzzy match have two, "Left input of …" and "Right input of …"), and an input on each
+target item (into the one table every target reads). A source has no input dot. **Press one dot, then the other**: by pointer,
+drag from one to the other, or press each; by keyboard, Enter on each. The first press holds the dot and the canvas's status says
+so ("Output of Suppliers chosen: now choose an input, or press Escape."); Escape, or the held dot pressed again, lets it go and
+nothing is sent; an input may be pressed first. The second press sends *Join two boxes* (IS4c2's line form) with From, To and the
+input's side, never a side guessed; a drag released anywhere but a dot sends nothing. **A line removed by keyboard**: with a box
+chosen, *L* says each line into it in turn ("Line 1 of 2 into Orders with suppliers, from Orders. …") and Delete removes the line
+said, by its drawer's *Remove this line*. The refusals are the line form's, naming both boxes (a cycle, a line into a source, a
+line into the targets from any box but the one table), and the server says each line joined or removed in the editor's status
+region, the box the line goes into given the focus. With scripts off there are no dots, and *Join two boxes* does the same.
 
 ## 2. Stage 1 — Connect
 
