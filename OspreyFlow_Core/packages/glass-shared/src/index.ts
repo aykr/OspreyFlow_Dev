@@ -359,3 +359,4 @@ export * from "./perf/fixture";
 export * as pipelineEdit from "./ingest/pipelineEdit";
 // The pipeline canvas's layout (slice IS4g1): React's `pipelineLayout`, ported, and the owner's drawing, `canvasLayout`.
 export * as pipelineCanvas from "./ingest/pipelineLayout";
+export * as suggestedMapping from "./ingest/suggestMapping";

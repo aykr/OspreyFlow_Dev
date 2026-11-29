@@ -229,7 +229,9 @@ describe("the Map step's bindings by form (Scenario MF)", () => {
     const page = (await w.get(MAP_ITEM("delivery"))).text;
     const opened = await press(w, page, "mapfield:delivered_at");
     expect(await optionsOf(opened.text, "m_adapter")).toEqual(["", ...TRANSFORMS.map((t) => t.name)]);
-    expect(mapOf(opened.text)).not.toMatch(/<(input|textarea)\b[^>]*name="m_(adapter|transform|part|col\d)"/);
+    // No field the person types takes a transform, an adapter, a part or a column (a suggestion's own hidden fields are checked
+    // when they arrive, as any form's are).
+    expect(mapOf(opened.text).replace(/<input type="hidden"[^>]*>/g, "")).not.toMatch(/<(input|textarea)\b[^>]*name="m_(adapter|transform|part|col\d)"/);
     const fields: Record<string, string> = { ...(await fieldsOf(opened.text, "mapadapter:delivered_at")), m_adapter: "eval(open('x'))" };
     const { _csrf: _ignored, ...rest } = fields;
     const forged = await w.post("/studio/pipelines", rest);

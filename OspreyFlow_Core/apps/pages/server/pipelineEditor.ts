@@ -42,7 +42,7 @@ import type { DrawnStep } from "./views/pipelinesWords.js";
 import { TARGET_WORDS, addTargetItem, addTargetLink, applyItem, chooseLink, lineIntoTargets, modelOf, readTemplate, removeTarget, tableName, templateIn, writesSomething } from "./pipelineTargets.js";
 import type { TargetEdit } from "./pipelineTargets.js";
 import { actionsView } from "./pipelineActions.js";
-import { catalogueOf, columnsOf as mapColumnsOf, mapActionOf, mapCarried, mapViewOf, readUnmapped } from "./mapStep.js";
+import { catalogueOf, columnsOf as mapColumnsOf, handlingOf, mapActionOf, mapCarried, mapViewOf, readUnmapped } from "./mapStep.js";
 import type { MapState, MapView, Template as MapTemplate } from "./mapStep.js";
 import type { ActionsView } from "./pipelineActions.js";
 
@@ -567,6 +567,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     const catalogue = mapState.field !== null ? await catalogueOf(at.conduit) : null;
     const drawn = await mapViewOf(at.conduit, where, { template: kept as unknown as MapTemplate, unmapped, state: mapState, model, columns, catalogue });
     view.map = drawn === "ended" ? null : drawn;
+    if (view.map !== null && action === "maphandling" && view.map.read === "read") view.map.handling = await handlingOf(at.conduit, where, kept as unknown as MapTemplate, mapState);
   }
   // The canvas of the working copy (slice IS4g2a): the open drawer's box chosen and, after a change, given the focus.
   const chosenKey =
@@ -595,7 +596,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
 }
 
 /** The Map step's own actions (slice IS4m1a): `mapStep.ts`'s `mapActionOf` takes each. */
-const MAP_ACTION = /^(map:item:|map:link:|maprow:|mapfield:|mapadapter:|bind:|unbind:|ignore:|unignore:|time$|mapclose$)/;
+const MAP_ACTION = /^(map:item:|map:link:|maprow:|mapfield:|mapadapter:|bind:|unbind:|ignore:|unignore:|time$|mapclose$|maphandling$)/;
 
 /** The link types the domain model allows from each item to each other (slice IS4g2c), as the link form would offer them. */
 function linkTypesOf(template: Parameters<typeof chooseLink>[0], model: Parameters<typeof chooseLink>[3]): Record<string, string[]> {

@@ -610,6 +610,8 @@ function refusedWords(answer: { status: number; json: unknown }): string[] {
   const problems = Array.isArray(said["problems"]) ? said["problems"].filter((p): p is string => typeof p === "string") : [];
   if (problems.length > 0 && (answer.status === 422 || answer.status === 403)) return problems;
   if (answer.status === 409 && said["error"] === "composite_read_only" && typeof said["detail"] === "string") return [said["detail"]];
+  // A refusal whose words are its `detail` (slice IS4m1b: `handling_loosened`, an override looser than the source's marking).
+  if (answer.status === 422 && typeof said["error"] === "string" && typeof said["detail"] === "string") return [said["detail"]];
   if (answer.status === 409 && said["error"] === "studio_recipe_not_a_draft") return [EDIT_WORDS.deployed];
   if (answer.status === 409 && said["error"] === "recipe_not_ready_for_profile") return [EDIT_WORDS.notReady];
   if (answer.status === 403) return [EDIT_WORDS.viewer];

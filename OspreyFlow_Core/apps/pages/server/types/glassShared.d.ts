@@ -172,6 +172,22 @@ export declare namespace pipelineEdit {
   function writesSomething(template: RowTemplate): boolean;
 }
 
+/** The suggested mapping's rule (`packages/glass-shared/src/ingest/suggestMapping.ts`, slice IS4m1b), for `mapStep.ts`. */
+export declare namespace suggestedMapping {
+  const SUGGESTION_THRESHOLD: number;
+  interface SuggestColumn {
+    name: string;
+    matches: { adapter: string; rate: number }[];
+  }
+  interface Suggestion {
+    field: string;
+    column: string;
+    adapter: string;
+    rate: number;
+  }
+  function suggestMapping(fields: readonly string[], columns: readonly SuggestColumn[], taken: ReadonlySet<string>, catalogue: readonly { name: string; arity: number; parts: readonly string[] }[]): Suggestion[];
+}
+
 /** The pipeline canvas's layout (`packages/glass-shared/src/ingest/pipelineLayout.ts`, slice IS4g1), for `views/pipelineCanvasWords.ts`. */
 export declare namespace pipelineCanvas {
   interface LayoutGraph {

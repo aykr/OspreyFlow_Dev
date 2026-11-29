@@ -15,9 +15,17 @@
  * 404) is one sentence for the whole step, with no column's name, value or count and no binding of the stored template, since a
  * binding names columns (rule 4); a read that failed is an alert, never an empty list (rule 2).
  *
+ * **The suggested mapping** (slice IS4m1b; Amendment 23 point 7; O10 (a)): `glass-shared`'s `suggestMapping`, worked out each time
+ * the step is drawn from the profile's recognised patterns, drawn beside each field it fits as "Suggested: contact_number (msisdn,
+ * 98%)" with *Use this suggestion*, a form that binds that one field as the person's own binding would. Nothing is bound until
+ * that one is used, nothing is stored, and there is no "accept all". **Preview handling** asks the Conduit what the item's or
+ * link's handling and provenance resolve to for the current sample row (`POST …/map/handling-preview`), and says them in words.
+ *
  * **Where it writes.** Into the editor's working copy's template and its ignored columns; nothing is sent until *Save the
  * pipeline* (IS4c3's two-part save), whose refusals are the Conduit's (a Document's file, a viewer, a composite case).
  */
+import { suggestedMapping } from "@ospreyflow/glass-shared";
+
 import { ConduitUnreachable, v1 } from "./conduit.js";
 import type { Conduit } from "./conduit.js";
 import type { Model } from "./pipelineTargets.js";
@@ -83,6 +91,15 @@ export const MAP_WORDS = {
   failed: "The source's columns could not be read just now. Try again in a few minutes.",
   adaptersRefused: "The adapters cannot be shown to you here.",
   adaptersFailed: "The adapters could not be read just now. Try again in a few minutes.",
+  // The suggested mapping and the handling preview (slice IS4m1b).
+  suggested: (column: string, adapter: string, rate: number) => `Suggested: ${column} (${adapter}, ${Math.round(rate * 100)}%)`,
+  useSuggestion: "Use this suggestion",
+  useSuggestionFor: (field: string) => ` for ${field}`,
+  previewHandling: "Preview handling",
+  handlingIs: (row: number, what: string, classification: string, code: string, owner: string, state: string) =>
+    `For row ${row + 1} of the sample, this ${what} is marked ${classification}, handling code ${code}, owned by ${owner}; its provenance is ${state}.`,
+  handlingRefused: "The handling cannot be shown to you here.",
+  handlingFailed: "The handling could not be read just now. Try again in a few minutes.",
   notInTemplate: "That item or link is not in the pipeline you are editing.",
 } as const;
 
@@ -242,10 +259,12 @@ export function mapActionOf(
     return Number.isInteger(index) && index >= 0 && index < at.template.edges.length ? keep(null, { target: { kind: "link", index }, row: 0, field: null, adapter: null }) : keep(MAP_WORDS.notInTemplate, null);
   }
   const state = at.state;
-  const isMapAction = /^(maprow:|mapfield:|mapadapter:|bind:|unbind:|ignore:|unignore:)/.test(action) || action === "time" || action === "mapclose";
+  const isMapAction = /^(maprow:|mapfield:|mapadapter:|bind:|unbind:|ignore:|unignore:)/.test(action) || action === "time" || action === "mapclose" || action === "maphandling";
   if (!isMapAction) return null;
   if (state === null) return keep(MAP_WORDS.notInTemplate, null);
   if (action === "mapclose") return keep(null, null);
+  // Preview handling changes nothing: the editor asks it once the step is drawn (`handlingOf`).
+  if (action === "maphandling") return keep(null);
   if (action.startsWith("maprow:")) {
     const n = Number(action.slice(7));
     return keep(null, { ...state, row: Number.isInteger(n) && n >= 0 && n < 10_000 ? n : 0 });
@@ -328,7 +347,19 @@ export interface MapView {
   previous: number | null;
   next: number | null;
   columns: { name: string; recognised: string; value: string; state: string; ignored: boolean; ignoreAction: string; unignoreAction: string; noteName: string; noteLabel: string; ignoreLabel: string; unignoreLabel: string }[];
-  fields: { name: string; kind: string; bound: string; bindAction: string; bindLabel: string; unbindAction: string | null; unbindLabel: string }[] | null;
+  fields: {
+    name: string;
+    kind: string;
+    bound: string;
+    bindAction: string;
+    bindLabel: string;
+    unbindAction: string | null;
+    unbindLabel: string;
+    /** The profile's suggestion for this field, never bound until the person uses it (slice IS4m1b). */
+    suggestion: { words: string; adapter: string; column: string; action: string; label: string } | null;
+  }[] | null;
+  /** What Preview handling said, when it was asked (slice IS4m1b). */
+  handling: string | null;
   editor: {
     field: string;
     heading: string;
@@ -341,6 +372,26 @@ export interface MapView {
     bindAction: string;
   } | null;
   time: { choice: "none" | "column" | null; column: string; options: string[] } | null;
+}
+
+/** Preview handling: what the open item's or link's handling and provenance resolve to for the sample row, in words. */
+export async function handlingOf(conduit: Conduit, where: { caseId: string; pipelineId: string }, template: Template, state: MapState): Promise<string> {
+  const element = state.target.kind === "item" ? template.entities.find((e) => e.ref === (state.target as { ref: string }).ref) : template.edges[state.target.index];
+  const override = element !== undefined && isObject(element["handling"]) ? element["handling"] : null;
+  const provenance = element !== undefined && isObject(element["provenance"]) ? element["provenance"] : null;
+  let answer: { status: number; json: unknown };
+  try {
+    const reply = await conduit({ method: "POST", path: v1("investigations", where.caseId, "ingest", "recipes", where.pipelineId, "map", "handling-preview"), json: { row_index: state.row, handling_override: override, provenance_override: provenance } });
+    answer = { status: reply.status, json: reply.json };
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return MAP_WORDS.handlingFailed;
+    throw error;
+  }
+  if (answer.status === 403 || answer.status === 404) return MAP_WORDS.handlingRefused;
+  const h = isObject(answer.json) && isObject(answer.json["handling"]) ? answer.json["handling"] : null;
+  const p = isObject(answer.json) && isObject(answer.json["provenance"]) ? answer.json["provenance"] : null;
+  if (answer.status !== 200 || h === null || p === null) return MAP_WORDS.handlingFailed;
+  return MAP_WORDS.handlingIs(state.row, state.target.kind === "item" ? "item" : "link", str(h["classification"]), str(h["handling_code"]), str(h["owning_unit"]), str(p["state"]));
 }
 
 /** The profile's columns, as read for the person: their names and the adapters tried on each. */
@@ -379,6 +430,7 @@ export async function mapViewOf(
     fields: null,
     editor: null,
     time: null,
+    handling: null,
   };
   if (at.columns === "ended") return "ended";
   // An item or a link the working copy does not hold (one removed since, or an address naming none): said, and nothing drawn.
@@ -419,6 +471,12 @@ export async function mapViewOf(
     }),
   };
   if (entity !== undefined) {
+    // The suggestions: worked out now from the profile, for the fields not bound, from the columns nobody reads or ignored.
+    const catalogueForSuggestions = Array.isArray(at.catalogue) ? at.catalogue : (await catalogueOf(conduit));
+    const unbound = fieldsOf(at.model, entity.type).filter((f) => boundColumns((entity.properties ?? {})[f.name]).length === 0).map((f) => f.name);
+    const suggestions = Array.isArray(catalogueForSuggestions)
+      ? suggestedMapping.suggestMapping(unbound, at.columns.map((c) => ({ name: c.name, matches: c.matches })), new Set([...reads.keys(), ...ignored.keys()]), catalogueForSuggestions)
+      : [];
     view.fields = fieldsOf(at.model, entity.type).map((f) => {
       const b = (entity.properties ?? {})[f.name];
       const columns = boundColumns(b);
@@ -430,6 +488,7 @@ export async function mapViewOf(
         bindLabel: MAP_WORDS.bindField(f.name),
         unbindAction: columns.length === 0 ? null : `unbind:${f.name}`,
         unbindLabel: MAP_WORDS.unbindField(f.name),
+        suggestion: ((s) => (s === undefined ? null : { words: MAP_WORDS.suggested(s.column, s.adapter, s.rate), adapter: s.adapter, column: s.column, action: `bind:${f.name}`, label: MAP_WORDS.useSuggestion }))(suggestions.find((s) => s.field === f.name)),
       };
     });
     if (state.field !== null) {

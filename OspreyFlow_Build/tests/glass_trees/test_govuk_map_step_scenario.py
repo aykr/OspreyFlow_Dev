@@ -198,6 +198,8 @@ def template_problems(data: dict[str, Any]) -> list[str]:
         found.append("the Map step's template has a script, a handler or a style attribute")
     # Rule 8: a transform, an adapter, a part or a column is chosen from a list, never typed.
     for m in re.finditer(r"<(input|textarea)\b[^>]*>", body):
+        if 'type="hidden"' in m.group(0):
+            continue
         name = re.search(r'name="([^"]+)"', m.group(0))
         if name and re.match(r"m_(adapter|transform|part|col\d*|expression|time_column)", name.group(1)):
             found.append(f"the Map step's template lets {name.group(1)} be typed: rule 8 offers it as a choice")
