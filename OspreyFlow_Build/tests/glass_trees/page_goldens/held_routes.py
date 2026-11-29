@@ -24,7 +24,7 @@ computed over a stand-in it reaches without saying so.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -52,6 +52,8 @@ _LOADER = ["analyst", "data_engineer"]
 _READERS: dict[str, tuple[str, str, list[str], str | None]] = {
     # An Author who may load data: releases and rejects.
     "held-author": ("analyst-held-author", "OFFICIAL", _LOADER, "author"),
+    # The same again, for the withheld world (one reader per world that writes, so each golden file's sequence is its own).
+    "held-author-2": ("analyst-held-author-2", "OFFICIAL", _LOADER, "author"),
     # The same, cleared for SECRET: reads the SECRET row too.
     "held-author-secret": ("analyst-held-secret", "SECRET", _LOADER, "author"),
     # An Author without the loader role (an analyst alone): reads, rejects, and may not release.
@@ -79,24 +81,28 @@ def reject(ids: list[str], reason: str | None) -> Ask:
 
 
 def goldens() -> list[Golden]:
+    page = [ME, CASES, HELD]
     return [
-        # Read, release load A, read, reject load B, read: each read after a write answers what the write left.
-        Golden("held", "held-author", [ME, CASES, HELD, release(RECIPE_A, A_IDS), HELD, reject(B_IDS, REASON), HELD]),
-        Golden("held", "held-author-secret", [ME, CASES, HELD]),
-        # A release whose load wrote at SECRET, by an OFFICIAL Author: the counts are withheld; and one whose source is SECRET: refused.
-        Golden("withheld", "held-author", [ME, CASES, HELD, release(RECIPE_C, C_IDS), HELD, release(RECIPE_D, D_IDS)]),
+        # The page, a release of load A, the page, a rejection of load B, the page: each read after a write answers what the write left.
+        Golden("held", "held-author", [*page, release(RECIPE_A, A_IDS), *page, reject(B_IDS, REASON), *page]),
+        Golden("held", "held-author-secret", page),
+        # A release whose load wrote at SECRET, by an OFFICIAL Author: the counts are withheld; then one whose source is SECRET: refused.
+        Golden("withheld", "held-author-2", [*page, release(RECIPE_C, C_IDS), *page, release(RECIPE_D, D_IDS), *page]),
         # A rejection with no reason: the route's own refusal (the page never sends one; this golden proves the route refuses it too).
         Golden("noreason", "held-author", [reject(B_IDS, None), reject(B_IDS, "  ")]),
-        Golden("held", "held-editor", [ME, CASES, HELD, release(RECIPE_A, A_IDS), reject(B_IDS, REASON)]),
-        Golden("held", "held-author-no-loader", [ME, CASES, HELD, release(RECIPE_A, A_IDS)]),
-        Golden("refused", "held-viewer", [ME, CASES, HELD]),
-        Golden("refused", "held-no-right", [ME, CASES, HELD]),
+        Golden("held", "held-editor", [*page, release(RECIPE_A, A_IDS), *page, reject(B_IDS, REASON), *page]),
+        Golden("held", "held-author-no-loader", [*page, release(RECIPE_A, A_IDS), *page]),
+        Golden("refused", "held-viewer", page),
+        Golden("refused", "held-no-right", page),
     ]
 
 
 # ------------------------------------------------------------------------------------------------ the world
 
 _HELD_AT = datetime(2026, 11, 22, 7, 30, tzinfo=UTC)
+#: Each load's file, by the name the person knows it (the store keeps the server's path), and how long after the first it was held.
+_LOAD_SOURCES = {LOAD_A: ("harbour-payments.csv", 0), LOAD_B: ("harbour-payments-week-2.csv", 45), LOAD_C: ("moorland-cash.csv", 90),
+                 LOAD_D: ("restricted-payments.csv", 120)}  # fmt: skip
 
 
 def _handling(classification: str) -> Any:
@@ -109,10 +115,11 @@ def _rows() -> list[Any]:
     from schemas.domain import HeldRow
 
     def held(id_: str, load: str, recipe: str, index: int, row: dict[str, str], marking: str = "OFFICIAL", **more: Any) -> Any:
+        source, minutes = _LOAD_SOURCES[load]
         return HeldRow(id=id_, investigation_id=CASE, recipe_id=recipe, recipe_version=3, load_id=load,
-                       source="/var/lib/osprey/ingest/uploaded/harbour-payments.csv", row_index=index, row=row,
-                       rule_id="rule-held-structuring", handling=_handling(marking), held_at=_HELD_AT, dataset_id="harbour-extract",
-                       **{"reason": "the rule overran its budget", **more})  # fmt: skip
+                       source=f"/var/lib/osprey/ingest/uploaded/{source}", row_index=index, row=row,
+                       rule_id="rule-held-structuring", handling=_handling(marking), held_at=_HELD_AT + timedelta(minutes=minutes),
+                       dataset_id="harbour-extract", **{"reason": "the rule overran its budget", **more})  # fmt: skip
 
     return [
         held("held-a-1", LOAD_A, RECIPE_A, 11, {"payer": "Jordan Reed", "amount": "9500"}),
