@@ -11,7 +11,7 @@
  *  - a GET that runs the Test (it marks the pipeline verified, which Deploy gates on)          -> VF5
  *  - a refusal's code not in React's sentence                                                  -> VF6
  *  - the Test offered without the right; a refusal drawn with what it refused; two told apart  -> VF7
- *  - the dry run's nodes or edges put into the page                                            -> VF8
+ *  - a node or link id in the page, or a node said in the page's words (the graph's data block aside) -> VF8
  *  - the Test not checked for its anti-forgery token                                           -> VF9
  */
 import { afterEach, describe, expect, it } from "vitest";
@@ -188,10 +188,15 @@ describe("Verify on the GOV.UK tree, as tables (Scenario VF)", () => {
     expect(textOf(placeOf(forgedElsewhere.text))).toBe("Testing this pipeline is not available to you: it needs rights you do not hold, or the dataset is not one of yours.");
   });
 
-  it("VF8: the dry run's nodes and edges are not put into the page: the graph is IS5g2's", async () => {
+  it("VF8: the dry run's nodes and edges reach the page only in the graph module's data block, re-keyed: no id in the page, nothing of a node in its words", async () => {
     const w = await make();
     const html = (await test(w, "r1")).text;
-    for (const leak of ["node-secret-7", "edge-secret-9", "node-secret-8", "Sam Example"]) expect(html).not.toContain(leak);
+    // No node or link id anywhere, the data block included (slice IS5g2 re-keys them).
+    for (const leak of ["node-secret-7", "edge-secret-9", "node-secret-8"]) expect(html).not.toContain(leak);
+    // A node's words are only in the data block, for the canvas; the page's own words say nothing of a node beyond the tables' counts.
+    const block = /<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
+    expect(block).toContain("Sam Example");
+    expect(textOf(html.replace(/<script[\s\S]*?<\/script>/g, ""))).not.toContain("Sam Example");
   });
 
   it("VF9: the Test without its anti-forgery token is refused, and the Conduit is never asked", async () => {
