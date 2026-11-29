@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
+import { FRAME_READ, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { rightName } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
@@ -556,7 +557,7 @@ describe("the People list (the govuk tree)", () => {
       .set("X-CSRF-Token", w.csrf)
       .set("X-Forwarded-For", "203.0.113.7");
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", FRAME_READ]);
     const allowed = new Set(["authorization", "accept", "host", "connection", "user-agent", "accept-language", "accept-encoding", "sec-fetch-mode"]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);

@@ -38,6 +38,7 @@ import { fileURLToPath } from "node:url";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 import { FOOTER_TEXTS } from "../support/footerStops.js";
+import { FRAME_READ, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import { DOMAIN_PACKS, POLE_LABEL } from "@ospreyflow/glass-shared";
 
@@ -415,6 +416,8 @@ const onePostProblems = (made: string[]): string[] => {
 /** The form's stops in the page's order, each said by its label, with the groups they are in. */
 const FORM_STOPS = [
   "Skip to main content",
+  // The frame's places (slice HM2): this reader's rights open the Glass.
+  "The Glass",
   "Sign out",
   SAID.caseName,
   SAID.makeNew,
@@ -660,7 +663,7 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
       const list = await getAs(creator, LIST);
       expect(list.status).toBe(200);
       expect(offeredProblems(list.text, true)).toEqual([]);
-      expect(calls(creator.conduit)).toEqual(["GET /v1/investigations", "GET /v1/me/rights"]);
+      expect(calls(creator.conduit)).toEqual(["GET /v1/investigations", "GET /v1/me/rights", FRAME_READ]);
       // An Author of a case, without the right: no button.
       const other = await world({ levels, rights: ["investigate", "share_case"] });
       const without = await getAs(other, LIST);
@@ -723,7 +726,7 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
     const page = await getAs(w, FORM);
     expect(page.status).toBe(200);
     expect(noDatasetProblems(page.text)).toEqual([]);
-    expect(calls(w.conduit)).toEqual(["GET /v1/me/rights", "GET /v1/datasets"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/me/rights", "GET /v1/datasets", FRAME_READ]);
     const { res } = await submit(w, { type: { [SAID.caseName]: "First of the unit" } });
     expect(res.status).toBe(303);
     const row = datasetOf(DATASETS[1] as UnitDataset);
