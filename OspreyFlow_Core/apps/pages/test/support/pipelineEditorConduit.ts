@@ -584,6 +584,78 @@ function answerExpert(inner: FakeConduit, req: IncomingMessage, body: string, re
   return void send(res, 200, { step: sent.step, problems: step === undefined ? [`the pipeline has no SQL step '${String(sent.step)}'`] : sqlProblems(step) }), true;
 }
 
+// ------------------------------------------------------------------------------------------------ Test, Deploy and Load now (IS4e)
+
+/** Planted answers for the editor's three actions: the run's refusal (`source_above_clearance`, say), by route. */
+const ACTION_FAULTS = new WeakMap<Person, Partial<Record<"verify" | "publish" | "run", { status: number; body: unknown }>>>();
+export function refuseAction(person: Person, faults: Partial<Record<"verify" | "publish" | "run", { status: number; body: unknown }>>): Person {
+  ACTION_FAULTS.set(person, faults);
+  return person;
+}
+
+/** A dry run's report (`VerifyReport`), as the Test page reads it. */
+export const VERIFIED = {
+  rows_read: 10,
+  rows_deduplicated: 0,
+  sample_is_whole_source: false,
+  values_masked: false,
+  entities_by_type: { Organisation: { created: 3, referenced: 2 } },
+  edges_by_type: { SUPPLIES: { created: 4 } },
+  rejections: [],
+  nodes: [],
+  edges: [],
+  would_raise: [],
+  checks_not_judged: [],
+  checks_judged: 0,
+};
+
+/**
+ * `POST …/verify`, `…/publish` and `…/run`, in the real routes' order: the bearer; the route's right (`verify_pipelines`,
+ * `publish_pipelines`, `run_pipelines`); a composite case (409, for Deploy and Run); the case (404; the editor's level, 403 for a
+ * viewer); the pipeline (404 alike); then the route's own: Test refuses a pipeline with no template (422 `recipe_not_mapped`) and
+ * marks the draft verified; Deploy refuses anything but a draft (409) and an unverified draft (409 `studio_recipe_not_verified`),
+ * then deploys it; Run refuses anything but a deployed pipeline (409 `recipe_not_runnable`), then answers a run's report.
+ */
+function answerActions(inner: FakeConduit, req: IncomingMessage, body: string, res: ServerResponse): boolean {
+  const target = new URL(req.url ?? "/", "http://conduit.test");
+  const found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/(verify|publish|run)$/.exec(target.pathname);
+  if (!found || req.method !== "POST") return false;
+  const header = req.headers["authorization"];
+  const person = typeof header === "string" && header.startsWith("Bearer ") ? inner.people.get(header.slice(7)) : undefined;
+  // Only a person this fake keeps pipelines for is answered here; any other is the Studio fake's (IS5e1's and IS5g1's seeds).
+  if (person !== undefined && (person.pipelines ?? []).length === 0) return false;
+  inner.calls.push({ method: "POST", url: req.url ?? "", path: target.pathname, query: target.searchParams, headers: req.headers, rawHeaders: req.rawHeaders, body });
+  if (!person) return void send(res, 401, { detail: "Not authenticated" }), true;
+  const route = found[3] as "verify" | "publish" | "run";
+  const right = route === "verify" ? "verify_pipelines" : route === "publish" ? "publish_pipelines" : "run_pipelines";
+  if (!person.rights.includes(right)) return void send(res, 403, { detail: { error: "right_required", right } }), true;
+  if (route !== "verify" && person.datasetKind === "composite") return void send(res, 409, { error: "composite_read_only", detail: "This case reads a composite dataset, which is read-only: nothing is loaded into it." }), true;
+  const opened = person.cases.find((c) => c.id === decodeURIComponent(found[1] as string));
+  if (!opened || (person.casesDenied ?? []).includes(opened.id)) return void send(res, 404, { error: "investigation_not_found" }), true;
+  if (opened.level === "viewer") return void send(res, 403, { detail: "editor access is needed on this case; this account has viewer" }), true;
+  const id = decodeURIComponent(found[2] as string);
+  const reach = new Set(opened.dataset_ids ?? []);
+  const recipe = (person.pipelines ?? []).find(
+    (r) => r["recipe_id"] === id && (r["owning_unit"] === undefined || r["owning_unit"] === "unit-1") && (r["dataset_id"] == null || reach.has(String(r["dataset_id"]))),
+  );
+  if (recipe === undefined) return void send(res, 404, { error: "studio_recipe_not_found" }), true;
+  const fault = ACTION_FAULTS.get(person)?.[route];
+  if (fault !== undefined) return void send(res, fault.status, fault.body), true;
+  if (route === "verify") {
+    if (recipe["row_template"] == null) return void send(res, 422, { error: "recipe_not_mapped" }), true;
+    recipe["verified_at"] = "2026-11-29T12:00:00Z";
+    return void send(res, 200, VERIFIED), true;
+  }
+  if (route === "publish") {
+    if (recipe["status"] !== "draft") return void send(res, 409, { error: "studio_recipe_not_a_draft" }), true;
+    if (!recipe["verified_at"]) return void send(res, 409, { error: "studio_recipe_not_verified", detail: "Test this pipeline first: a pipeline is deployed once Test has passed." }), true;
+    recipe["status"] = "published";
+    return void send(res, 200, recipe), true;
+  }
+  if (recipe["status"] !== "published") return void send(res, 409, { error: "recipe_not_runnable", detail: `pipeline '${id}' is '${String(recipe["status"])}', not published — only a published pipeline can be run` }), true;
+  return void send(res, 200, { load_id: "load-0001", withheld: false, rows_read: 10, nodes_created: 3, nodes_referenced: 2, edges_created: 4, rows_held: 0, rejections: [], rule_notes: [] }), true;
+}
+
 /**
  * The Studio's fake Conduit with the editor's own routes before it: a front server that answers them, logging each call in the
  * same `calls` as the fake, and passes every other request on to `fakeConduit` unchanged.
@@ -596,7 +668,7 @@ export async function editorConduit(people: Person[]): Promise<FakeConduit> {
     req.on("data", (c: Buffer) => chunks.push(c));
     req.on("end", () => {
       const body = Buffer.concat(chunks);
-      if (answerEditor(inner, req, body.toString("utf8"), res) || answerDefinition(inner, req, body.toString("utf8"), res) || answerEditing(inner, req, body.toString("utf8"), res) || answerTargets(inner, req, body.toString("utf8"), res) || answerExpert(inner, req, body.toString("utf8"), res)) return;
+      if (answerEditor(inner, req, body.toString("utf8"), res) || answerDefinition(inner, req, body.toString("utf8"), res) || answerEditing(inner, req, body.toString("utf8"), res) || answerTargets(inner, req, body.toString("utf8"), res) || answerExpert(inner, req, body.toString("utf8"), res) || answerActions(inner, req, body.toString("utf8"), res)) return;
       const onward = httpRequest(
         { host: upstream.hostname, port: upstream.port, method: req.method, path: req.url, headers: req.headers },
         (answer) => {
