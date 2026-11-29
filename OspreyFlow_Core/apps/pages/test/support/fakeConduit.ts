@@ -51,6 +51,7 @@ import { answerPromotions } from "../govuk/promotionsConduit.js";
 import { answerDrawnMerge } from "../govuk/drawnMergeConduit.js";
 import { answerRemovedLayers } from "../govuk/removedLayersConduit.js";
 import { answerExternal } from "../govuk/externalConduit.js";
+import { answerVerify } from "../govuk/verifyConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -364,6 +365,20 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
         caseId: decodeURIComponent(found[1] as string),
         recipeId: decodeURIComponent(found[2] as string),
         body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    // A pipeline's Test, in the real route's order (slice IS5g1).
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/verify$/.exec(path);
+    if (
+      found &&
+      answerVerify(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
         person,
         has,
         visibleCase,
