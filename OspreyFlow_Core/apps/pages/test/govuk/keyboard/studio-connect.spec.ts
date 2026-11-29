@@ -5,7 +5,7 @@ import { test } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { addsAUnitAndSavesByKeyboard, connectPerson, createsADraftByKeyboard, uploadsAFileByKeyboard } from "../studioConnectWalk.js";
+import { addsAUnitAndSavesByKeyboard, connectPerson, createsADraftByKeyboard, readsTheProfileByKeyboard, uploadsAFileByKeyboard } from "../studioConnectWalk.js";
 import { withStudio } from "../studioServer.js";
 
 let assets: Assets;
@@ -22,4 +22,6 @@ test.describe("Connect on the GOV.UK tree by keyboard", () => {
     withStudio(assets, (base, conduit) => addsAUnitAndSavesByKeyboard(page, base, conduit), connectPerson()));
   test("CN13: a file chosen from the person's computer and uploaded, by keyboard", async ({ page }) =>
     withStudio(assets, (base, conduit) => uploadsAFileByKeyboard(page, base, conduit), connectPerson()));
+  test("CN21: Continue to Profile, the table read, and Back to Connect, by keyboard", async ({ page }) =>
+    withStudio(assets, (base, conduit) => readsTheProfileByKeyboard(page, base, conduit), connectPerson()));
 });

@@ -102,3 +102,16 @@ export async function uploadsAFileByKeyboard(page: Page, base: string, conduit: 
   await expect(page.locator('input[name="source_file"][value="ingest/uploaded/calls_upload.csv"]')).toBeChecked();
   expect(conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/ingest/source-files"))).toHaveLength(1);
 }
+
+/** Profile by keyboard (slice IS5f2): from a ready draft, Continue to Profile, the table read, and Back to Connect. */
+export async function readsTheProfileByKeyboard(page: Page, base: string, conduit: FakeConduit): Promise<void> {
+  seed(conduit);
+  await openStudio(page, base, `${PATH}&pipeline=rcp-calls`);
+  await press(page, "a: Continue to Profile");
+  await expect(page.locator("h2.govuk-heading-l")).toHaveText("Profile — Carrier A calls");
+  const table = page.getByRole("table", { name: "Columns" });
+  await expect(table.getByRole("columnheader")).toHaveText(["Field", "Inferred type", "Nulls / distinct", "Sample values", "Pattern matches"]);
+  await expect(table.getByRole("rowheader")).toHaveText(["caller", "called_at", "duration_s"]);
+  await press(page, "a: Back to Connect");
+  await expect(page).toHaveURL(`${base}${PATH}&pipeline=rcp-calls`);
+}

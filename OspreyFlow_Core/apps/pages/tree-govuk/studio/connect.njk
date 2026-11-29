@@ -80,6 +80,7 @@
 {{ field("connect-legal-basis", "legal_basis", cw.legalBasis, cv.form.legalBasis, cw.legalHint) }}
 <div class="govuk-button-group">{{ gated(cw.save if cv.pipelineId else cw.create, cv.whySave, "connect-save", "op", "save") }}</div>
 {% if cv.notReady %}<p class="govuk-body">{{ cw.notReady }}</p>{% endif %}
+{% if cv.profileHref %}<p class="govuk-body"><a class="govuk-link" href="{{ cv.profileHref }}">{{ cv.continueWord }}</a></p>{% endif %}
 </form>
 {% endif %}
 {% endblock %}

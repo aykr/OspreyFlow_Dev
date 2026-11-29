@@ -4,6 +4,7 @@
  *
  *   GET  /studio/connect?case=<case>                       a new pipeline draft's Connect form
  *   GET  /studio/connect?case=<case>&pipeline=<id>         that draft's own settings, as stored
+ *   GET  …&pipeline=<id>&step=profile                       its source profiled (slice IS5f2, `connectProfile.ts`)
  *   POST /studio/connect                                   `op` save (`POST` a draft, or `PATCH` it), or add-unit (redrawn, nothing sent)
  *   POST /studio/connect?case=…[&pipeline=…]  multipart    a file from the person's computer (round 2, `connectUpload.ts`)
  *
@@ -18,7 +19,7 @@
  * files on the server and, when editing, the draft. The draft, or a case not theirs, refused is one sentence; the file listing refused
  * is said where the files would be. Saving is a post sent whatever the page guesses, of exactly `ConnectDraftInput` as React's
  * `formToInput` builds it, never `deduplicate` (IS5f3's). Its outcome is a banner held in the session for the draft's page, never in the
- * address. *Continue to Profile* waits for its page (IS5f2): until then, a draft not yet ready says React's sentence.
+ * address. *Continue to Profile* is a link offered when the draft is `ready_for_profile` (IS5f2); a draft not ready says React's sentence.
  */
 import type { Request, Response } from "express";
 
@@ -44,6 +45,8 @@ import type { ConnectForm } from "./views/connectWords.js";
 import { refusalWords, whyNot } from "./views/studioWords.js";
 import { formKind } from "./csrf.js";
 import { uploadPost } from "./connectUpload.js";
+import { showProfile } from "./connectProfile.js";
+import { PROFILE_WORDS } from "./views/profileWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 
 declare module "express-session" {
@@ -80,6 +83,9 @@ interface View {
   whyFile: string | null;
   /** Where the upload's own form posts: this page, for this case and draft. */
   uploadAction: string;
+  /** Profile, offered only when the draft is ready for it (slice IS5f2). */
+  profileHref: string | null;
+  continueWord: string;
 }
 
 const plainId = (value: string | undefined): string | null =>
@@ -127,6 +133,8 @@ function bare(kind: View["kind"], problem: string[] | null): View {
     whySave: null,
     whyFile: null,
     uploadAction: "",
+    profileHref: null,
+    continueWord: PROFILE_WORDS.continue,
   };
 }
 
@@ -244,6 +252,7 @@ async function show(
       units,
       columns: HANDLING_BINDABLE.map((part) => ({ part, label: CONNECT_WORDS.columnOf(HANDLING_PART_LABELS[part] as string), value: form.handlingColumns[part] ?? "", id: `connect-column-${part.replace(/_/g, "-")}` })),
       notReady: draft !== null && draft["ready_for_profile"] !== true,
+      profileHref: draft !== null && draft["ready_for_profile"] === true && recipeId !== null ? `${pageHref(caseId, recipeId)}&step=profile` : null,
       whySave: whyNot(frame.rights, SAVE_NEEDS),
       whyFile: whyNot(frame.rights, FILE_NEEDS),
     },
@@ -276,6 +285,10 @@ async function connectGet(req: Request, res: Response): Promise<void> {
   if (asked !== undefined && recipeId === null) {
     // An id the page cannot use is a draft that is not there: the same sentence as the Conduit's for one.
     render(req, res, frame, bare("refused", [refusalWords(404, undefined, CONNECT_WORDS.refusedWhat)]), 404);
+    return;
+  }
+  if (recipeId !== null && one(req.query["step"]) === "profile") {
+    await showProfile(req, res, frame, recipeId, pageHref(frame.caseId, recipeId));
     return;
   }
   await show(req, res, frame, recipeId);
