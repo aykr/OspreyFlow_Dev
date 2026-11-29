@@ -18,6 +18,16 @@
  *    version), and the versions grow;
  *  - `GET /v1/admin/roles/{id}/versions` (`list[CustomRoleVersion]`, oldest first as the store keeps them, each with `changed_by`); a
  *    role it has no versions of is 404 `no_such_role`.
+ *
+ * Slice AD3f2 taught it teams (ADR-112 Amendment 5 decisions 3 to 5), each `PUT` behind `manage_people`, in the routes' order:
+ *  - `PUT /v1/admin/roles/{id}/team` (`make_team_route`): the body as `TeamInput` (`display_name` 1 to 80, `mailbox` `EMAIL_PATTERN`
+ *    and at most 254: 422); the role (404 `no_such_role`); a service account holding the role 409 `service_account`; then the `Team`,
+ *    its members the role's holders;
+ *  - `PUT /v1/admin/teams/{id}/lead` (`TeamLeadInput`, `lead` 1 to 200) and `…/cover` (`TeamCoverInput`: `cover` null or 1 to 200,
+ *    `until` an ISO date or null): the team (404 `no_such_team`); for a cover, `cover_date` (no last day, or one before today, which
+ *    is the fixture's `TODAY`), then `cover_is_lead`; then `_member_of`: a service account 409 `service_account`, a person not holding
+ *    the role 409 `not_a_member`, a disabled one 409 `disabled`; then the `Team`. A lead named who was the cover stops covering;
+ *    `cover: null` ends the cover. The catalogue sends each team's members as `{id, name}`, the name `null` when the person has none.
  */
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
@@ -35,11 +45,32 @@ export interface RolesReader {
   rights: string[];
 }
 
+/** The day the fixture says it is (`_today()`): a cover's last day before it is refused. */
+export const TODAY = "2026-11-29";
+
+export interface TeamWorld {
+  display_name: string;
+  mailbox: string;
+  lead?: string | null;
+  cover?: string | null;
+  cover_until?: string | null;
+}
+
+export interface PersonWorld {
+  id: string;
+  name: string | null;
+  username: string;
+  roles: string[];
+  enabled?: boolean;
+  system_account?: boolean;
+}
+
 export interface CustomRoleWorld {
   id: string;
   name: string;
   rights: string[];
   holders?: number;
+  team?: TeamWorld | null;
   /** Older versions, oldest first, before the current one. */
   history?: { name: string; rights: string[]; at: string }[];
 }
@@ -51,6 +82,8 @@ export interface RolesConduitOptions {
   locks_out?: string[];
   /** `GET /v1/me/rights` answers 500 to a known reader. */
   rights_fail?: boolean;
+  /** The people a team's members, lead and cover are read from (slice AD3f2). */
+  people?: PersonWorld[];
 }
 
 export interface RolesConduit {
@@ -99,6 +132,23 @@ export async function rolesConduit(options: RolesConduitOptions): Promise<RolesC
       answer(req, res, url, call.body);
     });
   });
+  const people = options.people ?? [];
+  const membersOf = (id: string) => people.filter((p) => p.roles.includes(`role:${id}`));
+  const teamOf = (r: (typeof world)[number]) => {
+    const t = r.team;
+    if (!t) return null;
+    const covering = t.cover && t.cover_until && t.cover_until >= TODAY ? t.cover : null;
+    return {
+      role_id: r.id,
+      display_name: t.display_name,
+      mailbox: t.mailbox,
+      lead: t.lead ?? null,
+      cover: t.cover ?? null,
+      cover_until: t.cover_until ?? null,
+      acting_lead: covering ?? t.lead ?? null,
+      members: membersOf(r.id).map((p) => ({ id: p.id, name: p.name })),
+    };
+  };
   const answer = (req: IncomingMessage, res: ServerResponse, url: string, text: string): void => {
     const send = (status: number, body: unknown): void => {
       res.statusCode = status;
@@ -108,7 +158,9 @@ export async function rolesConduit(options: RolesConduitOptions): Promise<RolesC
     const path = url.split("?")[0] ?? url;
     const one = /^\/v1\/admin\/roles\/([^/]+)$/.exec(path);
     const versions = /^\/v1\/admin\/roles\/([^/]+)\/versions$/.exec(path);
-    const served = path === "/v1/me/rights" ? ["GET"] : path === "/v1/admin/roles" ? ["GET", "POST"] : one ? ["PUT"] : versions ? ["GET"] : undefined;
+    const teamPut = /^\/v1\/admin\/roles\/([^/]+)\/team$/.exec(path);
+    const teamPart = /^\/v1\/admin\/teams\/([^/]+)\/(lead|cover)$/.exec(path);
+    const served = path === "/v1/me/rights" ? ["GET"] : path === "/v1/admin/roles" ? ["GET", "POST"] : one || teamPut || teamPart ? ["PUT"] : versions ? ["GET"] : undefined;
     if (!served) return send(404, { detail: "Not Found" });
     if (!served.includes(req.method ?? "")) return send(405, { detail: "Method Not Allowed" });
     const header = req.headers["authorization"];
@@ -119,7 +171,7 @@ export async function rolesConduit(options: RolesConduitOptions): Promise<RolesC
     if (!reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
     const current = (r: (typeof world)[number]) => {
       const v = r.versions[r.versions.length - 1] as (typeof r.versions)[number];
-      return { id: r.id, name: v.name, version: v.version, rights: v.rights, changed_by: CHANGED_BY, changed_at: v.at, holders: r.holders ?? 0, team: null };
+      return { id: r.id, name: v.name, version: v.version, rights: v.rights, changed_by: CHANGED_BY, changed_at: v.at, holders: r.holders ?? 0, team: teamOf(r) };
     };
     if (req.method === "GET" && path === "/v1/admin/roles") return send(200, { built_in: BUILT_IN, custom: world.map(current) });
     if (versions) {
@@ -136,6 +188,60 @@ export async function rolesConduit(options: RolesConduitOptions): Promise<RolesC
     } catch {
       return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0] }] });
     }
+    const refuse = (error: string, message: string, more: Record<string, unknown> = {}): void => send(409, { detail: { error, message, ...more } });
+    if (teamPut) {
+      const display = sent["display_name"];
+      const mailbox = sent["mailbox"];
+      if (typeof display !== "string" || display.length < 1 || display.length > 80) return send(422, { detail: [{ type: "string_too_short", loc: ["body", "display_name"] }] });
+      if (typeof mailbox !== "string" || mailbox.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mailbox)) return send(422, { detail: [{ type: "string_pattern_mismatch", loc: ["body", "mailbox"] }] });
+      const r = world.find((w) => w.id === decodeURIComponent(teamPut[1] as string));
+      if (!r) return send(404, { detail: { error: "no_such_role" } });
+      const robots = membersOf(r.id).filter((p) => p.system_account === true).map((p) => p.username);
+      if (robots.length > 0) return refuse("service_account", `a service account is never a team member, and ${robots.join(", ")} holds this role: take it away first`);
+      r.team = { ...(r.team ?? {}), display_name: display, mailbox };
+      return send(200, teamOf(r));
+    }
+    if (teamPart) {
+      const r = world.find((w) => w.id === decodeURIComponent(teamPart[1] as string));
+      if (teamPart[2] === "lead") {
+        const lead = sent["lead"];
+        if (typeof lead !== "string" || lead.length < 1 || lead.length > 200) return send(422, { detail: [{ type: "missing", loc: ["body", "lead"] }] });
+      } else {
+        const cover = sent["cover"] ?? null;
+        const until = sent["until"] ?? null;
+        if (cover !== null && (typeof cover !== "string" || cover.length < 1 || cover.length > 200)) return send(422, { detail: [{ type: "string_type", loc: ["body", "cover"] }] });
+        if (until !== null && (typeof until !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(until) || Number.isNaN(Date.parse(`${until}T00:00:00Z`)))) return send(422, { detail: [{ type: "date_from_datetime_parsing", loc: ["body", "until"] }] });
+      }
+      if (!r || !r.team) return send(404, { detail: { error: "no_such_team" } });
+      const team = r.team;
+      const memberOf = (account: string): boolean => {
+        const person = people.find((p) => p.id === account);
+        if (person?.system_account === true) return (refuse("service_account", "a service account owns nothing and is never a lead or cover"), false);
+        if (!person || !person.roles.includes(`role:${r.id}`)) return (refuse("not_a_member", "only a member of the team may be its lead or cover"), false);
+        if (person.enabled === false) return (refuse("disabled", `${person.name ?? person.username} is disabled`), false);
+        return true;
+      };
+      if (teamPart[2] === "lead") {
+        const lead = sent["lead"] as string;
+        if (!memberOf(lead)) return;
+        team.lead = lead;
+        if (team.cover === lead) {
+          team.cover = null;
+          team.cover_until = null;
+        }
+        return send(200, teamOf(r));
+      }
+      const cover = (sent["cover"] ?? null) as string | null;
+      const until = (sent["until"] ?? null) as string | null;
+      if (cover !== null) {
+        if (until === null || until < TODAY) return refuse("cover_date", "a cover needs a last day, today or later");
+        if (cover === team.lead) return refuse("cover_is_lead", "the lead cannot cover for themselves");
+        if (!memberOf(cover)) return;
+      }
+      team.cover = cover;
+      team.cover_until = cover === null ? null : until;
+      return send(200, teamOf(r));
+    }
     const missing = ["name", "rights"].filter((f) => !(f in sent));
     if (missing.length > 0) return send(422, { detail: missing.map((f) => ({ type: "missing", loc: ["body", f], msg: "Field required" })) });
     const name = sent["name"];
@@ -144,7 +250,6 @@ export async function rolesConduit(options: RolesConduitOptions): Promise<RolesC
     if (!Array.isArray(rights) || rights.length > 64 || !rights.every((r) => typeof r === "string")) return send(422, { detail: [{ type: "list_type", loc: ["body", "rights"] }] });
     const target = one ? world.find((w) => w.id === decodeURIComponent(one[1] as string)) : undefined;
     if (one && !target) return send(404, { detail: { error: "no_such_role" } });
-    const refuse = (error: string, message: string, more: Record<string, unknown> = {}): void => send(409, { detail: { error, message, ...more } });
     const taken = [...BUILT_IN.map((b) => b.label), ...world.filter((w) => w !== target).map((w) => current(w).name)].map(nameKey);
     if (taken.includes(nameKey(name))) return refuse("name_taken", `a role called ${name.trim()} already exists`);
     if (rights.length === 0) return refuse("no_rights", "a role needs at least one right");

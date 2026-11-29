@@ -4,6 +4,10 @@
  * custom role's versions. The words are the React Roles screen's (`apps/workspace/src/admin/sections/Roles.tsx`) where it has them; a
  * right is said by its name (`rightName`, the Help page's words), never its id. Who changed a role is read and never drawn: it is
  * Admin › Audit's (the drafts' convention 3).
+ *
+ * Slice AD3f2 adds a custom role's own page and its team (ADR-112 Amendment 5 decisions 3 to 5): made a team with a name and a mailbox,
+ * its lead named or handed over, its cover set until a day or ended. A member is said by their name, else "A member without a name",
+ * never by their id (rule 7), which travels in a radio's value only.
  */
 import { ADMINISTRATION_RIGHTS, ROLES, groupsFor, rightName, rightSays } from "@ospreyflow/glass-shared";
 
@@ -42,7 +46,101 @@ export const ADMIN_ROLES_WORDS = {
   unreadable: "The roles could not be read just now. Try again in a few minutes.",
   rightsUnread: "Your own rights could not be read just now, so the form is not drawn. Try again in a few minutes.",
   notDone: "That could not be done just now. Nothing was changed. Try again in a few minutes.",
+  // Teams (slice AD3f2): the React screen's words.
+  teamLink: (name: string): string => `Team for ${name}`,
+  roleTitle: (name: string): string => `Admin: ${name}`,
+  roleSays: (version: string, holders: string): string => `${version}, held by ${holders}.`,
+  team: "Team",
+  teamSays: "A team is this role's holders. It can hold a level in a case and own a dataset; its mailbox is a contact, never a sign-in.",
+  teamName: "Team name",
+  teamMailbox: "Team mailbox",
+  makeTeam: "Make a team",
+  saveTeam: "Save team",
+  madeTeam: "Made a team.",
+  teamSaved: "Team saved.",
+  notATeam: "This role is not a team yet. Make it one to name its lead and its cover.",
+  teamNow: (lead: string, cover: { who: string; until: string } | null, acting: string): string =>
+    `Lead: ${lead}${cover ? `; covering until ${cover.until}: ${cover.who}` : ""}. Acting today: ${acting}.`,
+  nobody: "nobody",
+  noName: "A member without a name",
+  noMembers: "Nobody holds this role yet, so there is nobody to name its lead or cover.",
+  lead: "Lead",
+  nameLead: "Name",
+  handOver: "Hand over",
+  leadSaved: "Lead saved.",
+  cover: "Cover",
+  lastDay: "Last day",
+  lastDayHint: "The last day the cover acts, for example 31 12 2026. After it the lead acts again.",
+  day: "Day",
+  month: "Month",
+  year: "Year",
+  saveCover: "Save cover",
+  endCover: "End cover",
+  coverSaved: "Cover saved.",
+  coverEnded: "Cover ended.",
+  nameMissingTeam: "Enter a team name",
+  nameLongTeam: "Team name must be 80 characters or fewer",
+  mailboxWrong: "Enter the team mailbox as an email address, like team@example.org",
+  leadMissing: "Choose the member to lead the team",
+  coverMissing: "Choose the member to cover",
+  dateWrong: "Enter the cover's last day as a real date, its day, month and year",
 } as const;
+
+/** `TeamInput.mailbox`'s own pattern (`EMAIL_PATTERN`, `packages/schemas/admin.py`). */
+export const MAILBOX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+export interface Team {
+  displayName: string;
+  mailbox: string;
+  lead: string | null;
+  cover: string | null;
+  coverUntil: string | null;
+  actingLead: string | null;
+  members: { id: string; name: string | null }[];
+}
+
+/** A `Team`, read strictly, or `undefined`. */
+function teamOf(t: unknown): Team | null | undefined {
+  if (t === null || t === undefined) return null;
+  if (!isObject(t) || typeof t["display_name"] !== "string" || typeof t["mailbox"] !== "string" || !Array.isArray(t["members"])) return undefined;
+  const opt = (v: unknown): string | null | undefined => (v === null || v === undefined ? null : typeof v === "string" ? v : undefined);
+  const lead = opt(t["lead"]);
+  const cover = opt(t["cover"]);
+  const coverUntil = opt(t["cover_until"]);
+  const actingLead = opt(t["acting_lead"]);
+  if (lead === undefined || cover === undefined || coverUntil === undefined || actingLead === undefined) return undefined;
+  const members: { id: string; name: string | null }[] = [];
+  for (const m of t["members"]) {
+    if (!isObject(m) || typeof m["id"] !== "string") return undefined;
+    const name = opt(m["name"]);
+    if (name === undefined) return undefined;
+    members.push({ id: m["id"], name });
+  }
+  return { displayName: t["display_name"], mailbox: t["mailbox"], lead, cover, coverUntil, actingLead, members };
+}
+
+/** A member's name in words: their name, else "A member without a name"; never their id. */
+export const memberName = (members: Team["members"], id: string | null): string => {
+  if (id === null) return ADMIN_ROLES_WORDS.nobody;
+  const name = members.find((m) => m.id === id)?.name;
+  return name && name.trim() !== "" ? name : ADMIN_ROLES_WORDS.noName;
+};
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** An ISO day as GOV.UK writes a date ("31 December 2026"); what was sent, unchanged, if it is not one. */
+export const dayWords = (iso: string): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1] ?? m[2]} ${m[1]}` : iso;
+};
+
+/** `until-day`, `until-month` and `until-year` as an ISO date, or `undefined` when they are not a real date (the brief's question 1 (a)). */
+export function dateOf(day: string, month: string, year: string): string | undefined {
+  if (!/^\d{1,2}$/.test(day) || !/^\d{1,2}$/.test(month) || !/^\d{4}$/.test(year)) return undefined;
+  const [d, m, y] = [Number(day), Number(month), Number(year)];
+  const at = new Date(Date.UTC(y, m - 1, d));
+  if (at.getUTCFullYear() !== y || at.getUTCMonth() !== m - 1 || at.getUTCDate() !== d) return undefined;
+  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === "string");
@@ -59,6 +157,8 @@ export interface Custom {
   version: number;
   rights: string[];
   holders: number;
+  /** Slice AD3f2: the role's team, or `null` when it is not one. */
+  team: Team | null;
 }
 export interface Catalogue {
   builtIn: BuiltIn[];
@@ -80,7 +180,9 @@ export function catalogueOf(body: unknown): Catalogue | undefined {
     if (!isObject(r) || typeof r["id"] !== "string" || typeof r["name"] !== "string" || !Number.isInteger(r["version"]) || !strings(r["rights"])) return undefined;
     const holders = r["holders"] ?? 0;
     if (!Number.isInteger(holders)) return undefined;
-    custom.push({ id: r["id"], name: r["name"], version: r["version"] as number, rights: r["rights"], holders: holders as number });
+    const team = teamOf(r["team"]);
+    if (team === undefined) return undefined;
+    custom.push({ id: r["id"], name: r["name"], version: r["version"] as number, rights: r["rights"], holders: holders as number, team });
   }
   return { builtIn, custom };
 }
