@@ -1,0 +1,70 @@
+{
+  "answers": [
+    {
+      "body": {
+        "detail": [
+          {
+            "ctx": {
+              "error": {}
+            },
+            "input": {
+              "every": "weekly",
+              "hour": 9
+            },
+            "loc": [
+              "body"
+            ],
+            "msg": "Value error, a weekly schedule names the day of the week it runs on",
+            "type": "value_error"
+          }
+        ]
+      },
+      "json": {
+        "every": "weekly",
+        "hour": 9
+      },
+      "method": "PUT",
+      "path": "/v1/investigations/case-watching/monitors/m-theirs/schedule",
+      "query": {},
+      "status": 422
+    },
+    {
+      "body": {
+        "detail": [
+          {
+            "ctx": {
+              "error": {}
+            },
+            "input": {
+              "every": "daily",
+              "hour": 9,
+              "weekday": 2
+            },
+            "loc": [
+              "body"
+            ],
+            "msg": "Value error, only a weekly schedule names a day of the week",
+            "type": "value_error"
+          }
+        ]
+      },
+      "json": {
+        "every": "daily",
+        "hour": 9,
+        "weekday": 2
+      },
+      "method": "PUT",
+      "path": "/v1/investigations/case-watching/monitors/m-theirs/schedule",
+      "query": {},
+      "status": 422
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-watching": "editor"
+  },
+  "reader": "watch-other",
+  "route": "watches-routes",
+  "world": "shapes",
+  "written_by": "python -m scripts.page_goldens --write watches-routes"
+}

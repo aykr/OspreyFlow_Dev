@@ -41,6 +41,7 @@ from . import (
     report_feed,
     report_route,
     rules_routes,
+    watches_routes,
 )
 from .shapes import Ask, Golden, Happen
 
@@ -60,7 +61,7 @@ ROUTES: dict[str, ModuleType] = {
     for m in (
         report_route, report_feed, me_rights, pack_routes,
         alert_queue_route, case_list_route, alert_address_route, alert_explain_route, me_route, alert_work_route,
-        rules_routes,
+        rules_routes, watches_routes,
     )
 }  # fmt: skip
 
