@@ -23,6 +23,15 @@
         "error": "investigation_not_found"
       },
       "method": "GET",
+      "path": "/v1/investigations/case-watching/hotlists",
+      "query": {},
+      "status": 404
+    },
+    {
+      "body": {
+        "error": "investigation_not_found"
+      },
+      "method": "GET",
       "path": "/v1/investigations/no-such-case/monitors",
       "query": {},
       "status": 404

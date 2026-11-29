@@ -54,6 +54,8 @@ def _path(rest: str, case: str = CASE) -> str:
 
 MONITORS = Ask(path=_path("/monitors"))
 PATTERNS = Ask(path=_path("/patterns"))
+#: RM3b: the page also reads the reader's hotlists.
+HOTLISTS = Ask(path=_path("/hotlists"))
 
 
 def watch(pattern_id: str, case: str = CASE) -> Ask:
@@ -68,7 +70,7 @@ WEEKLY = {"every": "weekly", "hour": 9, "weekday": 2}
 
 
 def goldens() -> list[Golden]:
-    page = [MONITORS, PATTERNS]
+    page = [MONITORS, PATTERNS, HOTLISTS]
     return [
         # The page, a saved pattern watched, the page, a watch's schedule set weekly, the page.
         Golden("watching", "watch-owner", [*page, watch(MIDNIGHT), *page, schedule(WATCHING, WEEKLY), *page]),
@@ -79,8 +81,9 @@ def goldens() -> list[Golden]:
         Golden("refused", "watch-no-place", [*page]),
         Golden("refused", "watch-outsider", [*page, Ask(path=_path("/monitors", "no-such-case"))]),
         Golden("drawn", "watch-drawn", [Ask(path=_path("/monitors", DRAWN_CASE)), Ask(path=_path("/patterns", DRAWN_CASE)),
-                                        watch("pat-drawn", DRAWN_CASE), Ask(path=_path("/monitors", DRAWN_CASE)),
-                                        Ask(path=_path("/patterns", DRAWN_CASE))]),
+                                        Ask(path=_path("/hotlists", DRAWN_CASE)), watch("pat-drawn", DRAWN_CASE),
+                                        Ask(path=_path("/monitors", DRAWN_CASE)), Ask(path=_path("/patterns", DRAWN_CASE)),
+                                        Ask(path=_path("/hotlists", DRAWN_CASE))]),
     ]  # fmt: skip
 
 
@@ -177,6 +180,12 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
     out: dict[str, Any] = {}
     for golden in chosen:
         datasets = _datasets()
-        extra = {get_monitors_store: queue._the(Monitors()), get_patterns_store: queue._the(Patterns()), get_datasets: queue._the(datasets)}
+        from services.api.app import get_hotlists_store, get_monitoring_settings
+        from services.api.config import MonitoringSettings
+
+        from . import hotlists_routes
+
+        extra = {get_monitors_store: queue._the(Monitors()), get_patterns_store: queue._the(Patterns()), get_datasets: queue._the(datasets),
+                 get_hotlists_store: queue._the(hotlists_routes.Hotlists()), get_monitoring_settings: queue._the(MonitoringSettings())}  # fmt: skip
         out.update(queue.answer([golden], monkeypatch, ROUTE_ID, extra=extra))
     return out

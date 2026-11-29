@@ -42,6 +42,17 @@
     },
     {
       "body": {
+        "audience_default": "only_me",
+        "audience_editable": true,
+        "hotlists": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching-drawn/hotlists",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
         "detail": "no rule runs on a drawn dataset until it is merged into another, so none is made, changed or made live in its case",
         "error": "drawn_not_judged"
       },
@@ -90,6 +101,17 @@
       },
       "method": "GET",
       "path": "/v1/investigations/case-watching-drawn/patterns",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "audience_default": "only_me",
+        "audience_editable": true,
+        "hotlists": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching-drawn/hotlists",
       "query": {},
       "status": 200
     }

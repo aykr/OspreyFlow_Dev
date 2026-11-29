@@ -606,7 +606,8 @@ def _the(held: Any) -> Any:
     return provide
 
 
-def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: str, extra: dict[Any, Any] | None = None) -> dict[str, Any]:
+def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: str, extra: dict[Any, Any] | None = None,
+           store: type[Any] | None = None) -> dict[str, Any]:  # fmt: skip
     """Each golden's asks, sent to the app as its reader, over the stand-ins above (shared with the case list's route module). `extra`
     replaces any of them with a route module's own (RM2a1's rules routes: the names it adds, the reader's own hotlists)."""
     from fastapi.testclient import TestClient
@@ -651,7 +652,7 @@ def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: 
             reader = READERS[golden.reader]
             app.dependency_overrides[get_principal] = lambda who=reader.principal: who
             # One store for the whole golden, so a read after a write answers what the write left (RM1d1).
-            app.dependency_overrides[get_alerts_store] = _the(QueueStore())
+            app.dependency_overrides[get_alerts_store] = _the((store or QueueStore)())
             answers = []
             for ask in golden.asks:
                 response = client.request(ask.method, ask.path, params=ask.query, json=ask.json, headers={"Authorization": "Bearer golden"})
