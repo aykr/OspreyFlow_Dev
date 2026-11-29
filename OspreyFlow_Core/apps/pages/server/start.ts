@@ -111,6 +111,7 @@ export async function main(
     ...(assets ? { assets } : {}),
     pages: PAGES,
     tree: config.tree,
+    frame: config.frame,
     ...(codeFlow ? { codeFlow } : {}),
     sessionSecret: config.sessionSecret.reveal(),
     ...(deps.clock ? { clock: deps.clock } : {}),

@@ -45,6 +45,8 @@ import { MemorySessionStore } from "./sessionStore.js";
 import type { SessionStore } from "./sessionStore.js";
 import { SIGNED_OUT_WORDS, isV1Path, rawPathOf, refuseJson } from "./v1.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import type { FrameSettings } from "./config.js";
+import { frameView } from "./frame.js";
 
 export interface AppDeps {
   store: SessionStore;
@@ -102,6 +104,13 @@ export interface AppDeps {
    * `codeFlow`: with none there is no provider to exchange with, and no renewal.
    */
   renewal?: RenewalOptions;
+  /** The frame's names, phase and banner words (`config.frame`, slice GF1): none set when left out. */
+  frame?: FrameSettings;
+  /**
+   * The folder the tree's templates are read from, in place of the tree's own: a test's planted copy of the tree, with one file
+   * changed (rule 15). A deployment never sets it; `start.ts` does not pass it.
+   */
+  treeDir?: string;
 }
 
 /**
@@ -207,7 +216,7 @@ export function createApp(deps: AppDeps): Express {
   // The front proxy terminates TLS and says so in `X-Forwarded-Proto`; `express-session` sends a `Secure`
   // cookie only on a request it believes arrived over TLS. Only a hop on a private address is believed.
   app.set("trust proxy", "loopback, linklocal, uniquelocal");
-  nunjucks.configure([treeFolder(tree), ...(deps.viewDirs ?? [])], { autoescape: true, express: app, noCache: false });
+  nunjucks.configure([deps.treeDir ?? treeFolder(tree), ...(deps.viewDirs ?? [])], { autoescape: true, express: app, noCache: false });
   app.set("view engine", "njk");
   // What the Studio pages (slice IS5a) read from the app: the Conduit's address and limits, the store that holds a staged
   // release folder, the clock and the log. Settings, never a request's own.
@@ -227,7 +236,11 @@ export function createApp(deps: AppDeps): Express {
   if (deps.assets) app.use(ASSETS_PREFIX, assetsHandler(deps.assets.dir));
   // What the layout links to and a page's template names: the stylesheet, and `asset('modules/<name>.ts')` for a script.
   const manifest = deps.assets?.manifest;
+  // The frame's settings (slice GF1), worked out once and the same for every request and every reader: the GOV.UK layout draws
+  // them, so no page module does; the Default tree's layout reads none of them.
+  const frame = frameView(deps.frame);
   app.use((_req, res, next) => {
+    res.locals["frame"] = frame;
     res.locals["stylesheet"] = manifest?.["pages.css"] === undefined ? undefined : assetUrl(manifest, "pages.css");
     res.locals["asset"] = (name: string): string => assetUrl(manifest, name);
     // A page's optional enhancement: its module's address when the build made it, else nothing (the page works without it).
