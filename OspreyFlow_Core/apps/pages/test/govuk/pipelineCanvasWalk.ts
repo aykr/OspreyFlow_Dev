@@ -31,3 +31,74 @@ export async function canvasWalk(page: Page, base: string): Promise<void> {
   await expect(page).toHaveURL(/&item=1#drawer$/);
   await expect(page.getByRole("complementary", { name: "The drawer of Organisation" })).toBeVisible();
 }
+
+const EDIT_PATH = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit`;
+const focusedKey = (page: Page): Promise<string | null> => page.evaluate(() => document.activeElement?.getAttribute("data-key") ?? null);
+
+/** Tab from the top until the drawing's one stop has the focus; its key. */
+async function tabToCanvas(page: Page): Promise<string> {
+  for (let i = 0; i < 80; i += 1) {
+    await page.keyboard.press("Tab");
+    const key = await focusedKey(page);
+    if (key !== null) return key;
+  }
+  throw new Error("the drawing has no tab stop in the editor");
+}
+
+/**
+ * The editor's canvas by keyboard alone (slice IS4g2a; scenario PC22; `CLAUDE.md` rule 13): the arrow keys choose the Join; Tab
+ * back to the palette and Enter adds a Filter reading it, said in the status region, the new box focused; Delete removes it, said;
+ * then Enter on a box opens its drawer.
+ */
+export async function canvasEditWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}${EDIT_PATH}`);
+  // The drawing adds one stop, and the arrow keys move along the boxes from it.
+  let key = await tabToCanvas(page);
+  for (let i = 0; i < 20 && key !== "step:join_suppliers"; i += 1) {
+    await page.keyboard.press("ArrowRight");
+    key = (await focusedKey(page)) ?? "";
+  }
+  expect(key).toBe("step:join_suppliers");
+  // Back to the palette, which says what Enter will do.
+  const filter = page.locator(".pipeline-palette").getByRole("button", { name: "Filter", exact: true });
+  for (let i = 0; i < 80 && !(await filter.evaluate((b) => b === document.activeElement)); i += 1) await page.keyboard.press("Shift+Tab");
+  await expect(filter).toBeFocused();
+  await expect(filter).toHaveAccessibleDescription("Adds a Filter reading Orders with suppliers");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toHaveText("Added a Filter reading Orders with suppliers.");
+  const added = (await focusedKey(page)) ?? "";
+  expect(added).toMatch(/^step:/);
+  expect(added).not.toBe("step:filter_open");
+  // Delete removes the chosen box, by the editor's own Remove.
+  await page.keyboard.press("Delete");
+  await expect(page.getByRole("status")).toHaveText(/^Removed Filter\.$/);
+  expect(await page.locator(`figure.pipeline-canvas [data-key="${added}"]`).count()).toBe(0);
+  // Enter on a box opens its drawer.
+  key = await tabToCanvas(page);
+  for (let i = 0; i < 20 && key !== "step:filter_open"; i += 1) {
+    await page.keyboard.press("ArrowRight");
+    key = (await focusedKey(page)) ?? "";
+  }
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("complementary", { name: "Settings of Open orders" })).toBeVisible();
+}
+
+/**
+ * The editor with scripts off (scenario PC23): no palette and no stop in the drawing, and the editor's own Add form still adds a
+ * step, by keyboard.
+ */
+export async function canvasEditScriptsOffWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}${EDIT_PATH}`);
+  await expect(page.locator("figure.pipeline-canvas")).toBeVisible();
+  expect(await page.locator(".pipeline-palette").count()).toBe(0);
+  expect(await page.locator("figure.pipeline-canvas a:not([tabindex='-1'])").count()).toBe(0);
+  const stops = await tabOrder(page);
+  expect(stops.some((s) => s.startsWith("a: ") && s.includes("Orders with suppliers") && !s.includes("Step"))).toBe(false);
+  await page.getByLabel("What to add").selectOption("step:filter");
+  await page.getByLabel("Reads", { exact: true }).selectOption("join_suppliers");
+  await page.getByRole("button", { name: "Add", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toHaveText("Added a Filter reading Orders with suppliers.");
+}

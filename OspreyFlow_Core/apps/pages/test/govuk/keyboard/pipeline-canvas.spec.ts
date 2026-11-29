@@ -5,7 +5,7 @@ import { test } from "@playwright/test";
 import { startEditorService } from "../../support/pipelineEditorConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { canvasWalk } from "../pipelineCanvasWalk.js";
+import { canvasEditWalk, canvasWalk } from "../pipelineCanvasWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -20,6 +20,14 @@ test.describe("the pipeline canvas, with scripts", () => {
     const s = await startEditorService(assets);
     try {
       await canvasWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+  test("PC22: in the editor, by keyboard alone: Tab to the palette and Enter adds a step, the arrows choose a box, Delete removes it, Enter opens its drawer, each said", async ({ page }) => {
+    const s = await startEditorService(assets);
+    try {
+      await canvasEditWalk(page, s.base);
     } finally {
       await s.stop();
     }

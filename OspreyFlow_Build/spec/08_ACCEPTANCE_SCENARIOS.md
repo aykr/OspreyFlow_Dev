@@ -1074,13 +1074,13 @@ scripts-off case of the GOV.UK tree's folder. Synthetic: a dataset "Supplier del
 | PE66 | The same with scripts switched off. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `govuk/scripts-off/pipeline-editing.spec.ts` | GOV.UK |
 | PE67 | The Conduit refuses a pipeline that writes nothing (a template with no item and no link, or none at all) at Test and at Deploy, 422 `pipeline_writes_nothing` in words, and Test refuses before it marks the draft verified (ADR-152 X10; the owner's O3 (a)). | `spec/06_DECISIONS.md` "A pipeline that writes nothing" | `test_pipeline_writes_nothing.py` | GOV.UK |
 
-## Scenario PC — The pipeline canvas drawn by the server, on the GOV.UK tree (slice IS4g1; IS4g2a, IS4g2b and IS4g2c add their rows in place)
+## Scenario PC — The pipeline canvas drawn by the server, on the GOV.UK tree (slices IS4g1 and IS4g2a; IS4g2b and IS4g2c add their rows in place)
 
 **Status: written first, 29 November 2026** (ADR-152 decision 12; ADR-140 Amendment 23 points 1, 2 and 9). On a pipeline's GOV.UK
 page the pipeline is drawn by the server as plain SVG, left to right, as the owner drew it: its sources and transformations, its
 items and links as the last columns, and the load as the end box, each box a link to its drawer (`09_INGEST_STUDIO.md` §1.5).
 IS4a's list of steps stays beside it as the canvas's twin, and the keyboard's way. A row's test is
-`apps/pages/test/govuk/pipeline-canvas.test.ts`, `packages/glass-shared/src/ingest/pipelineLayout.test.ts`, or the keyboard or
+`apps/pages/test/govuk/pipeline-canvas.test.ts`, `apps/pages/test/govuk/pipeline-canvas-edit.test.ts` (IS4g2a, the editing module under jsdom), `packages/glass-shared/src/ingest/pipelineLayout.test.ts`, or the keyboard or
 scripts-off case of the GOV.UK tree's folder.
 
 | Id | Behaviour | Read from | Test | Tree |
@@ -1098,6 +1098,17 @@ scripts-off case of the GOV.UK tree's folder.
 | PC11 | By keyboard alone: the list's steps are the tab stops in the drawing's order, the drawing adds none, and Enter opens a drawer. | `spec/02_GLASS_FRONTEND.md` "Every canvas action reachable by keyboard." | `govuk/keyboard/pipeline-canvas.spec.ts` | GOV.UK |
 | PC12 | With scripts switched off the drawing shows and a box opens its drawer. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `govuk/scripts-off/pipeline-canvas.spec.ts` | GOV.UK |
 | PC13 | The shared layout gives React's columns for React's own cases, and the owner's columns for the targets. | `apps/workspace/src/ingest/dag/pipelineLayout.ts` "columns by longest path from a" | `pipelineLayout.test.ts` | GOV.UK |
+| PC14 | In the editor, dragging *Filter* from the palette onto the Join's box submits the *Add to the pipeline* form with Filter and *Reads* the Join, and nothing else; the module sends no request of its own; the page comes back with the Filter added, chosen and focused, and the outcome said in the status region. | `spec/06_DECISIONS.md` "A drawn gesture submits the same form, so the" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC15 | With the Join chosen, Enter on the palette's *Filter* submits the same form with the same fields, and the button says what it will do before it is pressed ("Adds a Filter reading Orders with suppliers"). | `spec/06_DECISIONS.md` "A drawn gesture submits the same form, so the" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC16 | Dropped on empty canvas with nothing chosen, *Filter* submits the form with *Reads* empty, and the page's own refusal of a step that reads nothing is said; the step is never joined to a box the person did not name. | `spec/06_DECISIONS.md` "A drawn gesture submits the same form, so the" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC17 | Delete on a chosen source that a step reads submits *Remove* for that source, and *Remove*'s refusal is said in words; the working copy is unchanged. | `spec/06_DECISIONS.md` "A drawn gesture submits the same form, so the" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC18 | A person without `add_ingest_files` has no *Sources* in the palette, as the form has none. | `packages/schemas/rights.py` "ADD_INGEST_FILES" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC19 | A viewer, and anyone on the read-only pipeline page, gets no palette and no module: the page loads no script for the canvas. | `spec/06_DECISIONS.md` "their editing is a plain TypeScript module" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC20 | Access control (rule 4): a drop forged to name a source of another dataset is the form's own refusal, and nothing is added. | `packages/schemas/rights.py` "ADD_INGEST_FILES" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC21 | The palette's groups and items are exactly the *Add to the pipeline* form's, in its order; nothing is only in the palette. | `spec/06_DECISIONS.md` "A drawn gesture submits the same form, so the" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC22 | By keyboard alone, in a browser: Tab to the palette and Enter adds a step; the arrow keys move the choice between the drawing's boxes in the list's order; Enter opens the chosen box's drawer; Delete removes it; each outcome is read in the status region. | `spec/02_GLASS_FRONTEND.md` "Every canvas action reachable by keyboard." | `govuk/keyboard/pipeline-canvas.spec.ts` | GOV.UK |
+| PC23 | With scripts off there is no palette, and the editor's forms still do every action. | `apps/pages/PARITY_EXCEPTIONS.yaml` "scripts-off-drawn-canvas" | `govuk/scripts-off/pipeline-canvas.spec.ts` | GOV.UK |
+| PC24 | The module is loaded from the page's own origin with no inline script, style or handler, as the page's content security policy asks. | `apps/pages/server/headers.ts` "script-src" | `pipeline-canvas-edit.test.ts` | GOV.UK |
 
 ## Scenario MS — The Studio's Model step as a server-rendered page, with the expected version on the draft's save and discard (slice IS2a, Default tree)
 

@@ -96,6 +96,11 @@ export interface WorldOptions {
    * left out.
    */
   conduit?: (people: Person[]) => Promise<FakeConduit>;
+  /**
+   * The built assets' folder and names, when a test reads which module a page loads (slice IS4g2a): none when left out, so a
+   * page draws no module script, as on a service whose assets were never built.
+   */
+  assets?: { dir: string; manifest: Record<string, string> };
 }
 
 export async function world(me: Person = person(), others: Person[] = [], options: WorldOptions = {}): Promise<World> {
@@ -117,6 +122,7 @@ export async function world(me: Person = person(), others: Person[] = [], option
     pages: options.pages ?? PAGES,
     ...(options.tree ? { tree: options.tree } : {}),
     ...(options.viewDirs ? { viewDirs: options.viewDirs } : {}),
+    ...(options.assets ? { assets: options.assets } : {}),
     ...(options.sessionStoreWrites
       ? {
           stagedApart: true,

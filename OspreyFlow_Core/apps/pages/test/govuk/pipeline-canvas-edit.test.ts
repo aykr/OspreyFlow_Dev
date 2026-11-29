@@ -1,0 +1,324 @@
+/// <reference lib="dom" />
+/**
+ * Editing on the pipeline canvas, part 1, on the GOV.UK tree (slice IS4g2a; ADR-140 Amendment 23 points 1 and 9;
+ * `spec/09_INGEST_STUDIO.md` §1.5, items 1 and 2; Scenario PC, rows PC14 to PC21 and PC24).
+ *
+ * In the editor (`&view=edit`) the canvas draws the working copy, and `modules/pipeline-canvas.ts` adds a palette beside it and
+ * the gestures: an item dragged onto the canvas, or Entered from the palette, adds a box; the arrow keys choose a box, Enter opens
+ * its drawer and Delete removes it. **The module sends no request of its own**: each gesture fills the editor's own form and
+ * submits it as a person pressing its button would, so the gate, the rights and the access tests are the forms' (IS4c's). Here
+ * the service runs in Node and the module in a jsdom window of its own, on the page the service drew (jsdom is the workspace's,
+ * hoisted; this package does not declare it); `requestSubmit` is caught, and the fields it would send are posted to the service
+ * as a browser would post them.
+ *
+ * Which test fails if the invariant is broken (rule 12):
+ *  - a request of the module's own, or a drop that adds anything but the form's fields                               -> PC14
+ *  - the keyboard's path posting other fields than the pointer's, or saying nothing before Enter                      -> PC15
+ *  - a step joined to a box the person did not name                                                                   -> PC16
+ *  - Delete acting without the form, or with no refusal said                                                          -> PC17
+ *  - Sources in the palette for a person without the right to add files                                               -> PC18
+ *  - the module loaded for a viewer, or on the read-only page                                                         -> PC19
+ *  - a forged drop added                                                                                              -> PC20
+ *  - an item only in the palette, or one missing from it                                                              -> PC21
+ *  - an inline script, style or handler, or a module from elsewhere                                                   -> PC24
+ */
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { CASE_ID, PIPELINE_ID, editor, editorCase, editorConduit } from "../support/pipelineEditorConduit.js";
+import { ALL_RIGHTS, textOf, world } from "../support/studioWorld.js";
+import type { World } from "../support/studioWorld.js";
+import type { Person } from "../support/fakeConduit.js";
+
+const MODULE_FILE = "pipeline-canvas-0123abcd.js";
+// The names alone are read (which module a page loads); the folder is empty, so no file is served.
+const ASSETS = { dir: mkdtempSync(join(tmpdir(), "ospreyflow-pages-canvas-edit-")), manifest: { "pages.css": "pages-0123abcd.css", "modules/pipeline-canvas.ts": MODULE_FILE } };
+
+const open: World[] = [];
+async function make(me: Person = editor()): Promise<World> {
+  const w = await world(me, [], { tree: "govuk", conduit: editorConduit, assets: ASSETS });
+  open.push(w);
+  return w;
+}
+
+const PIPELINE = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`;
+const EDIT = `${PIPELINE}&view=edit`;
+type Graph = { nodes: { id: string; kind: string; label: string; config?: Record<string, unknown> }[]; edges: { source: string; target: string }[] };
+
+/** What the module asked for: each form it submitted, with the fields a browser would send (the submitter's name and value too). */
+interface Sent {
+  fields: [string, string][];
+}
+let sent: Sent[] = [];
+/** Any request the module made of its own (it must make none). */
+let own: string[] = [];
+
+/** The browser's names the module and these cases use, taken from the page's own jsdom window while it is loaded. */
+const BROWSER = ["window", "document", "navigator", "Node", "Element", "HTMLElement", "SVGElement", "HTMLFormElement", "HTMLButtonElement", "HTMLInputElement", "HTMLSelectElement", "HTMLTextAreaElement", "HTMLOptGroupElement", "Event", "KeyboardEvent", "FocusEvent", "MouseEvent"];
+// jsdom has no types in this package; it is the workspace's own, read by name.
+const JSDOM_NAME = "jsdom";
+type Dom = { window: Window & typeof globalThis };
+
+beforeEach(() => {
+  sent = [];
+  own = [];
+});
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  vi.resetModules();
+  while (open.length > 0) await open.pop()?.stop();
+});
+
+/** The page in a window of its own, and the module run on it, as a browser would run it once the page has loaded. */
+async function load(html: string): Promise<void> {
+  const { JSDOM } = (await import(JSDOM_NAME)) as { JSDOM: new (html: string, options: object) => Dom };
+  const dom = new JSDOM(html.replace(/<script\b[^>]*\bsrc="[^"]*"[^>]*><\/script>/g, ""), { url: "https://pages.example.org/studio/pipelines" });
+  const win = dom.window;
+  for (const name of BROWSER) vi.stubGlobal(name, name === "window" ? win : (win as unknown as Record<string, unknown>)[name]);
+  win.HTMLFormElement.prototype.requestSubmit = function (this: HTMLFormElement, submitter?: HTMLElement | null) {
+    const fields: [string, string][] = [];
+    for (const el of Array.from(this.elements) as (HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement)[]) {
+      if (!el.name || el.disabled) continue;
+      if (el instanceof win.HTMLButtonElement) continue;
+      if (el instanceof win.HTMLInputElement && (el.type === "checkbox" || el.type === "radio") && !el.checked) continue;
+      fields.push([el.name, el.value]);
+    }
+    if (submitter instanceof win.HTMLButtonElement && submitter.name) fields.push([submitter.name, submitter.value]);
+    sent.push({ fields });
+  };
+  win.HTMLFormElement.prototype.submit = function () {
+    own.push("a form submitted without its button");
+  };
+  const refuse = (what: string) => (url: unknown) => {
+    own.push(`${what} ${String(url)}`);
+    return Promise.reject(new Error("the module must send no request of its own"));
+  };
+  vi.stubGlobal("fetch", refuse("fetch"));
+  Object.defineProperty(win, "fetch", { configurable: true, value: refuse("fetch") });
+  class NoXhr {
+    open(method: string, url: string): void {
+      own.push(`xhr ${method} ${url}`);
+    }
+    send(): void {}
+  }
+  vi.stubGlobal("XMLHttpRequest", NoXhr);
+  Object.defineProperty(win, "XMLHttpRequest", { configurable: true, value: NoXhr });
+  Object.defineProperty(win.navigator, "sendBeacon", { configurable: true, value: (url: string) => own.push(`beacon ${url}`) });
+  vi.resetModules();
+  await import("../../modules/pipeline-canvas.js");
+}
+
+const box = (key: string): SVGElement => {
+  const found = document.querySelector<SVGElement>(`figure.pipeline-canvas [data-key="${key}"]`);
+  if (found === null) throw new Error(`no box ${key}`);
+  return found;
+};
+const palette = (): HTMLElement | null => document.querySelector<HTMLElement>(".pipeline-palette");
+const item = (label: string): HTMLButtonElement => {
+  const found = Array.from(document.querySelectorAll<HTMLButtonElement>(".pipeline-palette button[data-add]")).find((b) => b.textContent?.trim() === label);
+  if (found === undefined) throw new Error(`no palette item ${label}`);
+  return found;
+};
+const describedAs = (b: HTMLElement): string =>
+  (b.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => document.getElementById(id)?.textContent?.trim() ?? "")
+    .join(" ")
+    .trim();
+function drag(from: HTMLElement, onto: Element): void {
+  from.dispatchEvent(new Event("dragstart", { bubbles: true }));
+  const over = new Event("dragover", { bubbles: true, cancelable: true });
+  onto.dispatchEvent(over);
+  expect(over.defaultPrevented, "the canvas must take a drop").toBe(true);
+  onto.dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+  from.dispatchEvent(new Event("dragend", { bubbles: true }));
+}
+const key = (on: Element, name: string): void => void on.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+const last = (): Record<string, string> => {
+  const s = sent.at(-1);
+  if (s === undefined) throw new Error("the module submitted no form");
+  return Object.fromEntries(s.fields);
+};
+/** The fields pressing the Add form's own button sends with the given choices, read from the page itself. */
+function addFormSends(choices: Record<string, string>): Record<string, string> {
+  const form = document.getElementById("add-what")?.closest("form") as HTMLFormElement;
+  const out: Record<string, string> = {};
+  for (const el of Array.from(form.elements) as (HTMLInputElement | HTMLSelectElement)[]) {
+    if (!el.name || el instanceof HTMLButtonElement) continue;
+    out[el.name] = el instanceof HTMLSelectElement ? (choices[el.name] ?? "") : el.value;
+  }
+  return { ...out, action: "add" };
+}
+async function post(w: World, fields: Record<string, string>): Promise<{ status: number; text: string }> {
+  const { _csrf: _ignored, ...rest } = fields;
+  const res = await w.post("/studio/pipelines", rest);
+  return { status: res.status, text: res.text };
+}
+const decode = (s: string): string => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const workingOf = (html: string): Graph => JSON.parse(decode(/<input type="hidden" name="working" value="([^"]*)">/.exec(html)?.[1] ?? "null")) as Graph;
+const statusOf = (html: string): string => textOf(/<div class="govuk-inset-text" role="status">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "");
+const alertOf = (html: string): string => textOf(/<div class="govuk-error-summary" role="alert">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
+
+describe("editing on the pipeline canvas: the palette, adding, choosing and removing (Scenario PC)", () => {
+  it("PC14: Filter dragged onto the Join submits the Add form with Filter reading the Join, and nothing of its own; the Filter comes back chosen and focused", async () => {
+    const w = await make();
+    const page = (await w.get(EDIT)).text;
+    await load(page);
+    drag(item("Filter"), box("step:join_suppliers"));
+    expect(own).toEqual([]);
+    expect(sent).toHaveLength(1);
+    expect(last()).toEqual(addFormSends({ add: "step:filter", reads: "join_suppliers" }));
+    // Posted as the browser would post it: the Filter is in the working copy, reading the Join, chosen, and said.
+    const after = await post(w, last());
+    expect(after.status).toBe(200);
+    const added = workingOf(after.text).nodes.filter((n) => n.kind === "filter" && n.id !== "filter_open");
+    expect(added).toHaveLength(1);
+    const id = (added[0] as { id: string }).id;
+    expect(workingOf(after.text).edges).toContainEqual({ source: "join_suppliers", target: id });
+    expect(after.text).toMatch(new RegExp(`<figure class="pipeline-canvas"[^>]*data-focus="step:${id}"`));
+    expect(after.text).toMatch(new RegExp(`class="[^"]*pipeline-canvas__box--chosen[^"]*"[^>]*data-key="step:${id}"`));
+    expect(statusOf(after.text)).toBe("Added a Filter reading Orders with suppliers.");
+    // The module, run on the page that came back, gives the new box the focus.
+    await load(after.text);
+    expect(document.activeElement?.getAttribute("data-key")).toBe(`step:${id}`);
+    expect(own).toEqual([]);
+  });
+
+  it("PC15: with the Join chosen, Enter on Filter sends the same fields, and says so before it is pressed", async () => {
+    const w = await make();
+    await load((await w.get(EDIT)).text);
+    box("step:join_suppliers").dispatchEvent(new FocusEvent("focus"));
+    expect(describedAs(item("Filter"))).toBe("Adds a Filter reading Orders with suppliers");
+    // Enter on a button is its click.
+    item("Filter").click();
+    expect(own).toEqual([]);
+    expect(last()).toEqual(addFormSends({ add: "step:filter", reads: "join_suppliers" }));
+  });
+
+  it("PC16: dropped on empty canvas with nothing chosen, Reads is empty and the page's refusal is said; no box is guessed", async () => {
+    const w = await make();
+    const page = (await w.get(EDIT)).text;
+    await load(page);
+    expect(describedAs(item("Filter"))).toBe("Adds a Filter reading nothing yet: choose a box on the canvas first");
+    drag(item("Filter"), document.querySelector("figure.pipeline-canvas svg") as Element);
+    expect(last()).toEqual(addFormSends({ add: "step:filter", reads: "" }));
+    const after = await post(w, last());
+    expect(after.status).toBe(422);
+    expect(alertOf(after.text)).toContain("Reads: that is not one the Studio offers, so the step was not changed.");
+    expect(workingOf(after.text)).toEqual(workingOf(page));
+  });
+
+  it("PC17: Delete on a source a step reads submits Remove for it, and Remove's refusal is said; nothing changes", async () => {
+    const w = await make();
+    const page = (await w.get(EDIT)).text;
+    await load(page);
+    const orders = box("step:orders");
+    orders.dispatchEvent(new FocusEvent("focus"));
+    key(orders, "Delete");
+    expect(own).toEqual([]);
+    expect(last()["action"]).toBe("remove:orders");
+    // The carried fields are the editor's own (the working copy and what it began from), and no field is invented.
+    const carried = ["_csrf", "case", "pipeline", "working", "base", "changes", "template", "baseTemplate"];
+    expect(Object.keys(last()).sort()).toEqual([...carried, "action"].sort());
+    const after = await post(w, last());
+    expect(after.status).toBe(422);
+    expect(alertOf(after.text)).toContain("Orders cannot be removed while a step reads it: change that step first.");
+    expect(workingOf(after.text)).toEqual(workingOf(page));
+  });
+
+  it("PC17b: the arrow keys move the choice in the list's order, Enter opens the chosen box's drawer by the list's own button", async () => {
+    const w = await make();
+    await load((await w.get(EDIT)).text);
+    const order = Array.from(document.querySelectorAll<HTMLButtonElement>(".pipeline-editor__steps button, .pipeline-editor__targets button")).map((b) => b.value);
+    const drawn = Array.from(document.querySelectorAll<SVGElement>("figure.pipeline-canvas [data-open]"));
+    expect(drawn.length).toBeGreaterThan(5);
+    // One box of the drawing is a tab stop (the chosen one, or the first), and every other is not.
+    expect(drawn.filter((b) => b.getAttribute("tabindex") === "0")).toHaveLength(1);
+    const first = drawn.find((b) => b.getAttribute("tabindex") === "0") as SVGElement;
+    first.dispatchEvent(new FocusEvent("focus"));
+    key(first, "ArrowRight");
+    const next = document.activeElement as Element;
+    const at = (b: Element): number => order.indexOf(b.getAttribute("data-open") ?? "");
+    expect(at(next)).toBeGreaterThan(at(first));
+    expect(order.slice(at(first) + 1, at(next)).every((v) => !drawn.some((b) => b.getAttribute("data-open") === v))).toBe(true);
+    key(next, "ArrowLeft");
+    expect(document.activeElement).toBe(first);
+    key(first, "Enter");
+    expect(last()["action"]).toBe(first.getAttribute("data-open"));
+  });
+
+  it("PC18: a person without the right to add files has no Sources in the palette, as the form has none", async () => {
+    const withRight = await make();
+    await load((await withRight.get(EDIT)).text);
+    expect(Array.from(document.querySelectorAll(".pipeline-palette h3")).map((h) => h.textContent?.trim())).toContain("Sources");
+    const w = await make(editor({ rights: [...ALL_RIGHTS.filter((r) => r !== "add_ingest_files"), "verify_pipelines"] }));
+    await load((await w.get(EDIT)).text);
+    expect(palette()).not.toBeNull();
+    expect(Array.from(document.querySelectorAll(".pipeline-palette h3")).map((h) => h.textContent?.trim())).not.toContain("Sources");
+    expect(document.querySelector(".pipeline-palette button[data-add^='source:']")).toBeNull();
+  });
+
+  it("PC19: a viewer, and the read-only page, load no module and draw no palette", async () => {
+    const w = await make();
+    const script = `<script type="module" src="/assets/pages/${MODULE_FILE}"></script>`;
+    expect((await w.get(EDIT)).text).toContain(script);
+    const readOnly = (await w.get(PIPELINE)).text;
+    expect(readOnly).not.toContain(MODULE_FILE);
+    expect(readOnly).not.toContain("data-editing");
+    const viewer = await make(editor({ cases: [editorCase({ level: "viewer" })] }));
+    const viewed = (await viewer.get(EDIT)).text;
+    expect(viewed).not.toContain(MODULE_FILE);
+    await load(viewed);
+    expect(palette()).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  it("PC20: a drop forged to name a source of another dataset is the form's own refusal, and nothing is added", async () => {
+    const w = await make();
+    const page = (await w.get(EDIT)).text;
+    await load(page);
+    const sources = item("Deliveries");
+    sources.setAttribute("data-add", "source:src-of-another-dataset");
+    drag(sources, box("step:join_suppliers"));
+    // The select takes no value it does not offer, so the forged one is put in as a browser's own tools would.
+    const fields = { ...last(), add: "source:src-of-another-dataset" };
+    const after = await post(w, fields);
+    expect(after.status).toBe(422);
+    expect(alertOf(after.text)).toContain("What to add: that is not one the Studio offers, so the step was not changed.");
+    expect(workingOf(after.text)).toEqual(workingOf(page));
+  });
+
+  it("PC21: the palette's groups and items are exactly the Add form's, in its order", async () => {
+    const w = await make();
+    await load((await w.get(EDIT)).text);
+    const form = Array.from(document.querySelectorAll<HTMLOptGroupElement>("#add-what optgroup")).map((g) => [g.label, Array.from(g.querySelectorAll("option")).map((o) => [o.value, o.textContent?.trim()])]);
+    const drawn = Array.from(document.querySelectorAll<HTMLElement>(".pipeline-palette__group")).map((g) => [
+      g.querySelector("h3")?.textContent?.trim(),
+      Array.from(g.querySelectorAll<HTMLButtonElement>("button[data-add]")).map((b) => [b.getAttribute("data-add"), b.textContent?.trim()]),
+    ]);
+    expect(form.length).toBeGreaterThan(2);
+    expect(drawn).toEqual(form);
+    for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>(".pipeline-palette button[data-add]"))) {
+      expect(b.type).toBe("button");
+      expect(b.getAttribute("draggable")).toBe("true");
+    }
+  });
+
+  it("PC24: no inline script, style or handler; the module is the page's own file, and the policy allows nothing else", async () => {
+    const w = await make();
+    const res = await w.get(EDIT);
+    expect(res.text).not.toMatch(/\son[a-z]+\s*=/i);
+    expect(res.text).not.toMatch(/\sstyle\s*=/i);
+    for (const s of res.text.match(/<script\b[^>]*>[\s\S]*?<\/script>/g) ?? []) {
+      expect(s).toMatch(/^<script type="application\/json"[^>]*>[^<]*<\/script>$|^<script type="module" src="\/assets\/pages\/[^"]+"><\/script>$/);
+    }
+    const csp = String(res.headers["content-security-policy"] ?? "");
+    expect(csp).toMatch(/script-src 'self' 'nonce-[^']+'/);
+    expect(csp).not.toContain("unsafe-inline");
+    // The words the module says are the server's, in the figure's data, never written in the module.
+    expect(res.text).toMatch(/<figure class="pipeline-canvas"[^>]*data-words="/);
+  });
+});
