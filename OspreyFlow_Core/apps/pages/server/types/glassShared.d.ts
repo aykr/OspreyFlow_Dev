@@ -136,4 +136,38 @@ export declare namespace pipelineEdit {
   function stepInputs(node: PipelineNode): string[];
   function withNodeConfig(graph: PipelineGraph, nodeId: string, config: Record<string, unknown>): PipelineGraph;
   function withStepRecord(graph: PipelineGraph, stepId: string, config: Record<string, unknown>, label?: string): PipelineGraph;
+  // The targets (slice IS4c3).
+  interface TemplateItem {
+    ref: string;
+    pole_class: string;
+    type: string;
+    match_on?: string | null;
+    on_match?: "reference" | "reference_only" | "create";
+    [key: string]: unknown;
+  }
+  interface TemplateLink {
+    type: string;
+    from: string;
+    to: string;
+    [key: string]: unknown;
+  }
+  interface RowTemplate {
+    entities: TemplateItem[];
+    edges: TemplateLink[];
+  }
+  interface EdgeTypeShape {
+    name: string;
+    from: readonly string[];
+    to: readonly string[];
+    system?: boolean;
+    basis?: "direct" | "probabilistic" | null;
+  }
+  function linkTypesBetween(edgeTypes: readonly EdgeTypeShape[], fromType: string, toType: string): EdgeTypeShape[];
+  function addItem(template: RowTemplate, type: string, poleClass: string): { template: RowTemplate; ref: string };
+  function addLink(template: RowTemplate, type: string, from: string, to: string): RowTemplate;
+  function renameItem(template: RowTemplate, ref: string, to: string): RowTemplate | null;
+  function withItem(template: RowTemplate, ref: string, fields: Partial<TemplateItem>): RowTemplate;
+  function removeItem(template: RowTemplate, ref: string): RowTemplate;
+  function removeLink(template: RowTemplate, index: number): RowTemplate;
+  function writesSomething(template: RowTemplate): boolean;
 }

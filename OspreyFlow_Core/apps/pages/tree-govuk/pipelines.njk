@@ -10,7 +10,8 @@
 <p>{{ pv.pipeline.facts }}</p>
 {% if pv.savedBanner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="saved-title"><div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="saved-title">{{ ew.link }}</h2></div><div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ pv.savedBanner }}</p></div></div>
 {% endif %}<p><a href="{{ pv.definitionHref }}">{{ dfw.link }}</a>{% if pv.editHref %} · <a href="{{ pv.editHref }}">{{ ew.link }}</a>{% endif %}</p>
-{% if pv.editWords %}<p>{{ pv.editWords }}</p>
+{% if pv.writesNothing %}<div class="govuk-warning-text"><span class="govuk-warning-text__icon" aria-hidden="true">!</span><strong class="govuk-warning-text__text"><span class="govuk-visually-hidden">Warning</span> {{ tw.writesNothing }}</strong></div>
+{% endif %}{% if pv.editWords %}<p>{{ pv.editWords }}</p>
 {% endif %}
 <p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
 {% set drawing = pv.pipeline.drawing %}

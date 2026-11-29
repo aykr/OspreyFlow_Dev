@@ -49,6 +49,7 @@ import { DEFINITION_WORDS, definitionOf, saveDefinition } from "./pipelineDefini
 import { editorPage } from "./pipelineEditor.js";
 import type { EditView } from "./pipelineEditor.js";
 import { EDIT_WORDS } from "./pipelineEditing.js";
+import { TARGET_WORDS, templateIn, writesSomething } from "./pipelineTargets.js";
 import type { DefinitionView } from "./pipelineDefinition.js";
 import { PREVIEW_WORDS, previewOf } from "./pipelinePreview.js";
 import type { PreviewView } from "./pipelinePreview.js";
@@ -227,6 +228,8 @@ interface GovukPipeline {
   editWords: string | null;
   editHref: string | null;
   savedBanner: string | null;
+  /** Whether the pipeline makes no item and no link yet: the finish rule's warning (slice IS4c3). */
+  writesNothing: boolean;
 }
 
 /** Whether the Conduit would let a person at this level save this pipeline: the editor's level or above, and a draft. */
@@ -251,6 +254,7 @@ function draw(res: Response, status: number, view: GovukView, caseId: string | n
     prw: PREVIEW_WORDS,
     dfw: DEFINITION_WORDS,
     ew: EDIT_WORDS,
+    tw: TARGET_WORDS,
     vw: VERIFY_WORDS,
     kl: KEY_LABELS,
     caseId,
@@ -356,6 +360,8 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
     return draw(res, answer.status, view, caseId);
   }
   if (q["saved"] === "1" && q["view"] === undefined) view.savedBanner = EDIT_WORDS.saved;
+  // The finish rule (slice IS4c3; ADR-140 Amendment 23 point 4), said on the pipeline's own page too.
+  view.writesNothing = !writesSomething(templateIn(outcome.body as Record<string, unknown>));
   if (may(level, status)) view.editHref = `${pipelineHref(caseId, pipelineId)}&view=edit#editor`;
   // The definition (slice IS4d): read, or saved and then read again; a refused save keeps what was typed.
   if (q["view"] === "definition" && chosen === null) {
@@ -398,7 +404,7 @@ function govukPipeline(
     current: chosen?.at === "step" && chosen.id === step.id,
   }));
   const made = madeThings(outcome.body, here, chosen ?? null);
-  const view: GovukPipeline = { kind: "pipeline", pipeline: outcome.pipeline, steps, made, drawer: null, notice: null, previewAsked: at.preview, preview: null, definition: null, definitionHref: `${here}&view=definition#definition`, pipelineId: at.pipelineId, backHref: here, editor: null, editWords: null, editHref: null, savedBanner: null };
+  const view: GovukPipeline = { kind: "pipeline", pipeline: outcome.pipeline, steps, made, drawer: null, notice: null, previewAsked: at.preview, preview: null, definition: null, definitionHref: `${here}&view=definition#definition`, pipelineId: at.pipelineId, backHref: here, editor: null, editWords: null, editHref: null, savedBanner: null, writesNothing: false };
   if (chosen === null) return view;
   const stepAnchor = (id: string): string => `step-${steps.find((s) => s.id === id)?.number ?? ""}`;
   const drawer =

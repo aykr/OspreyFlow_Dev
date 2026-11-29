@@ -33,6 +33,8 @@ import { KIND_NAMES } from "./views/datasetMapWords.js";
 import { DERIVE_OPERATIONS, KEY_LABELS, SETTING_LABELS } from "./views/pipelineWords.js";
 import { readPipeline } from "./views/pipelinesWords.js";
 import type { DrawnStep } from "./views/pipelinesWords.js";
+import { TARGET_WORDS, addTargetItem, addTargetLink, applyItem, chooseLink, lineIntoTargets, modelOf, readTemplate, removeTarget, tableName, templateIn, writesSomething } from "./pipelineTargets.js";
+import type { TargetEdit } from "./pipelineTargets.js";
 
 type Graph = { nodes?: { id: string; kind: string; label: string; config?: Record<string, unknown> }[]; edges?: { source: string; target: string }[] };
 
@@ -64,7 +66,27 @@ export interface EditView {
   line: { from: { value: string; label: string }[]; to: { value: string; label: string }[] };
   /** What an edit did that the person should know (a line that replaced what a step read). */
   said: string | null;
+  targets: TargetsView;
   discardHref: string;
+}
+
+/** The targets as the editor draws them (slice IS4c3): each item and link a button to its drawer, and their one table. */
+export interface TargetsView {
+  table: string;
+  writesNothing: boolean;
+  things: { heading: string; kind: string; name: string; action: string }[];
+  types: { group: string; options: { value: string; label: string }[] }[] | null;
+  typesWords: string | null;
+  items: { value: string; label: string }[];
+  /** An item's or a link's drawer, when one is open. */
+  open:
+    | { kind: "item"; ref: string; heading: string; name: string; type: string; poleClass: string; choice: string; matchOn: string; findable: string[] }
+    | { kind: "link"; index: number; heading: string; type: string; from: string; to: string }
+    | null;
+  /** The link chooser, after From and To were chosen. */
+  newLink: { from: string; to: string; fromName: string; toName: string; types: string[] } | null;
+  template: string;
+  baseTemplate: string;
 }
 
 export type EditorAnswer = { kind: "page"; status: number; view: EditView } | { kind: "saved"; location: string } | { kind: "tampered" };
@@ -233,6 +255,13 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   const changes = Number.isInteger(changesIn) && changesIn >= 0 && changesIn < 100_000 ? changesIn : 0;
   const action = posted ? str(form["action"]) : "";
   const where = { caseId: at.caseId, pipelineId: at.pipelineId };
+  // The template, carried beside the graph and re-read as it is (slice IS4c3).
+  const storedTemplate = JSON.stringify(templateIn(at.body));
+  const template = posted ? readTemplate(form["template"] ?? storedTemplate) : readTemplate(storedTemplate);
+  const baseTemplate = posted ? str(form["baseTemplate"]) || storedTemplate : storedTemplate;
+  if (template === undefined || readTemplate(baseTemplate) === undefined) return { kind: "tampered" };
+  const model = await modelOf(at.conduit);
+  let targeted: TargetEdit = { template, changed: false, notice: null, open: null };
 
   const rights = (await rightsOf(at.conduit)) ?? [];
   const sourcesRead = await sourcesOf(at.conduit, at.datasetId, rights);
@@ -242,10 +271,30 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   let problems: string[] = [];
   let lists: OfferedList[] | null = null;
   const openedLookup = (id: string): boolean => (working.nodes ?? []).find((n) => n.id === id)?.kind === "lookup";
+  let savedBase = base;
   if (action === "save") {
-    const said = await savePipeline(at.conduit, where, working, base);
-    if (said === null) return { kind: "saved", location: `${at.here}&saved=1` };
-    problems = said;
+    const said = await savePipeline(at.conduit, where, working, base, { now: template, base: baseTemplate });
+    if (said.kind === "saved") return { kind: "saved", location: `${at.here}&saved=1` };
+    problems = said.kind === "stepsOnly" ? [TARGET_WORDS.stepsSavedOnly, ...said.problems] : said.problems;
+    // The steps are stored now: what the next save is held to is what this one wrote.
+    if (said.kind === "stepsOnly") savedBase = JSON.stringify(working);
+  } else if (action === "add" && typeof form["add"] === "string" && form["add"].startsWith("item:")) {
+    targeted = addTargetItem(template, form["add"].slice(5), model);
+  } else if (action === "add" && form["add"] === "link") {
+    targeted = chooseLink(template, form["link_from"], form["link_to"], model);
+  } else if (action === "addlink") {
+    targeted = addTargetLink(template, form["link_from"], form["link_to"], form["link_type"], model);
+  } else if (action.startsWith("open:item:") || action.startsWith("open:link:")) {
+    const which = action.slice(5);
+    const known = which.startsWith("item:") ? template.entities.some((e) => e.ref === which.slice(5)) : Number(which.slice(5)) < template.edges.length;
+    targeted = known ? { ...targeted, open: which } : { ...targeted, notice: TARGET_WORDS.notInTemplate };
+  } else if (action.startsWith("apply-item:")) {
+    targeted = applyItem(template, action.slice(11), form, model);
+  } else if (action.startsWith("remove-item:") || action.startsWith("remove-link:")) {
+    targeted = removeTarget(template, action.slice(7));
+  } else if (action === "line" && form["to"] === "targets") {
+    const line = lineIntoTargets(working, str(form["from"]));
+    edited = line.refused ? { ...edited, notice: line.words, refused: true } : { ...edited, said: line.words };
   } else if (action === "add") {
     edited = addTo(working, form["add"], form["reads"], sources, form["reads2"]);
   } else if (action === "line") {
@@ -269,7 +318,51 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   const open = edited.open === null ? null : (graph.nodes ?? []).find((n) => n.id === edited.open) ?? null;
   if (open?.kind === "lookup" && lists === null) lists = await offeredOf(at.conduit, at.datasetId);
   const gate = await gateOf(at.conduit, where, edited.graph);
-  const total = changes + (edited.changed ? 1 : 0);
+  const total = changes + (edited.changed ? 1 : 0) + (targeted.changed ? 1 : 0);
+  const kept = targeted.template;
+  const named = (ref: string): string => kept.entities.find((e) => e.ref === ref)?.ref ?? ref;
+  const openTarget = targeted.open;
+  const openItem = openTarget?.startsWith("item:") ? kept.entities.find((e) => e.ref === openTarget.slice(5)) : undefined;
+  const openLink = openTarget?.startsWith("link:") ? kept.edges[Number(openTarget.slice(5))] : undefined;
+  const classes = ["person", "object", "location", "event", "organisation"];
+  const targets: TargetsView = {
+    table: TARGET_WORDS.table(tableName(edited.graph)),
+    writesNothing: !writesSomething(kept),
+    things: [
+      ...kept.entities.map((e, i) => ({ heading: TARGET_WORDS.item(i + 1), kind: TARGET_WORDS.itemKind, name: `${e.type} ${e.ref}`, action: `open:item:${e.ref}` })),
+      ...kept.edges.map((l, i) => ({ heading: TARGET_WORDS.link(i + 1), kind: TARGET_WORDS.linkKind, name: TARGET_WORDS.linkFromTo(l.type, named(l.from), named(l.to)), action: `open:link:${i}` })),
+    ],
+    types:
+      model === null
+        ? null
+        : classes
+            .map((c) => ({ group: c[0]?.toUpperCase() + c.slice(1), options: model.types.filter((t) => t.pole_class.toLowerCase() === c).map((t) => ({ value: `item:${t.name}`, label: t.name })) }))
+            .filter((g) => g.options.length > 0),
+    typesWords: model === null ? TARGET_WORDS.modelUnreadable : null,
+    items: kept.entities.map((e) => ({ value: e.ref, label: `${e.ref} (${e.type})` })),
+    open:
+      openItem !== undefined
+        ? {
+            kind: "item",
+            ref: openItem.ref,
+            heading: EDIT_WORDS.settingsHeading(openItem.ref),
+            name: openItem.ref,
+            type: openItem.type,
+            poleClass: openItem.pole_class,
+            choice: str(openItem.on_match),
+            matchOn: str(openItem.match_on),
+            findable: model?.types.find((t) => t.name === openItem.type)?.findable ?? [],
+          }
+        : openLink !== undefined
+          ? { kind: "link", index: Number(openTarget?.slice(5)), heading: EDIT_WORDS.settingsHeading(openLink.type), type: openLink.type, from: openLink.from, to: openLink.to }
+          : null,
+    newLink:
+      targeted.newLink === undefined
+        ? null
+        : { ...targeted.newLink, fromName: named(targeted.newLink.from), toName: named(targeted.newLink.to) },
+    template: JSON.stringify(kept),
+    baseTemplate,
+  };
 
   const drawn = readPipeline({ ...at.body, pipeline: graph }, at.datasetId, at.pipelineId);
   const steps = drawn === "refused" || drawn === "unreadable" ? [] : (drawn.drawing?.steps ?? []).map((s) => ({ ...s, action: `open:${s.id}` }));
@@ -288,10 +381,10 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     heading: EDIT_WORDS.heading(at.name),
     notSaved: EDIT_WORDS.notSaved(total),
     working: JSON.stringify(edited.graph),
-    base,
+    base: savedBase,
     changes: total,
     gate,
-    notice: edited.notice,
+    notice: edited.notice ?? targeted.notice,
     problems,
     steps,
     add: {
@@ -313,12 +406,17 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
           },
     line: {
       from: boxes.map((n) => ({ value: n.id, label: `${n.label || n.id} (${KIND_NAMES[n.kind] ?? n.kind})` })),
-      to: boxes.filter((n) => n.kind !== "source").map((n) => ({ value: n.id, label: `${n.label || n.id} (${KIND_NAMES[n.kind] ?? n.kind})` })),
+      to: [
+        ...boxes.filter((n) => n.kind !== "source").map((n) => ({ value: n.id, label: `${n.label || n.id} (${KIND_NAMES[n.kind] ?? n.kind})` })),
+        { value: "targets", label: TARGET_WORDS.intoTargets },
+      ],
     },
+    targets,
     said: edited.said ?? null,
     discardHref: at.here,
   };
-  return { kind: "page", status: edited.refused || problems.length > 0 ? 422 : 200, view };
+  const refused = edited.refused || problems.length > 0 || (targeted.notice !== null && !(targeted.newLink !== undefined && targeted.notice === TARGET_WORDS.noLinkType));
+  return { kind: "page", status: refused ? 422 : 200, view };
 }
 
 /** Whether two graphs are one: for the tests and for a caller that compares a copy with what is stored. */

@@ -106,6 +106,7 @@ export const EDIT_WORDS = {
   refused: "This pipeline is no longer one of this dataset's, so it was not saved.",
   notSent: "The pipeline could not be saved just now. Nothing has changed. Try again in a few minutes.",
   ended: PIPELINES_WORDS.ended,
+  notReady: "This pipeline's source is not ready to map yet: choose its source and run its profile first.",
 } as const;
 
 /** The text adapters a key may be normalised with (`knowledge_adapters.derive.text_adapters()`; the scenario test holds the two). */
@@ -507,29 +508,56 @@ export async function rightsOf(conduit: Conduit): Promise<string[] | null> {
 }
 
 /** The save: the stored pipeline read again and held to `base` (O7 (a)), then one PUT of the working copy; `null` when saved. */
-export async function savePipeline(conduit: Conduit, at: { caseId: string; pipelineId: string }, graph: PipelineGraph, base: string): Promise<string[] | null> {
-  const now = await ask(conduit, { path: v1("investigations", at.caseId, "ingest", "recipes", at.pipelineId) });
-  if (now.status === 401) return [EDIT_WORDS.ended];
-  if (now.status === 403 || now.status === 404) return [EDIT_WORDS.refused];
-  if (now.status !== 200 || !isObject(now.json)) return [EDIT_WORDS.notSent];
-  let started: unknown;
-  try {
-    started = JSON.parse(base);
-  } catch {
-    return [EDIT_WORDS.stale];
-  }
-  if (canonical(now.json["pipeline"]) !== canonical(started)) return [EDIT_WORDS.stale];
-  const answer = await ask(conduit, { method: "PUT", path: v1("investigations", at.caseId, "ingest", "recipes", at.pipelineId, "pipeline"), json: graph });
-  if (answer.status === 200) return null;
+/** A refusal of a save, in the Conduit's words, or the page's where it names none. */
+function refusedWords(answer: { status: number; json: unknown }): string[] {
   const said = isObject(answer.json) ? answer.json : {};
   const problems = Array.isArray(said["problems"]) ? said["problems"].filter((p): p is string => typeof p === "string") : [];
   if (problems.length > 0 && (answer.status === 422 || answer.status === 403)) return problems;
   if (answer.status === 409 && said["error"] === "composite_read_only" && typeof said["detail"] === "string") return [said["detail"]];
   if (answer.status === 409 && said["error"] === "studio_recipe_not_a_draft") return [EDIT_WORDS.deployed];
+  if (answer.status === 409 && said["error"] === "recipe_not_ready_for_profile") return [EDIT_WORDS.notReady];
   if (answer.status === 403) return [EDIT_WORDS.viewer];
   if (answer.status === 404) return [EDIT_WORDS.refused];
   if (answer.status === 401) return [EDIT_WORDS.ended];
   return [EDIT_WORDS.notSent];
+}
+
+/** What a save came to: everything saved; nothing (its words); or the steps saved and the items and links not (slice IS4c3). */
+export type Saved = { kind: "saved" } | { kind: "refused"; problems: string[] } | { kind: "stepsOnly"; problems: string[] };
+
+/**
+ * The save: the stored pipeline read again and held to `base`, and its template to `baseTemplate` (O7 (a): neither PUT carries an
+ * expected version, so a change made meanwhile is caught here, not atomically); then one PUT of the graph, and, when the template
+ * changed, one PUT of the template. If the second is refused, the steps are saved and the items and links are not, and the page
+ * says exactly that: it never says both saved.
+ */
+export async function savePipeline(
+  conduit: Conduit,
+  at: { caseId: string; pipelineId: string },
+  graph: PipelineGraph,
+  base: string,
+  template?: { now: unknown; base: string },
+): Promise<Saved> {
+  const recipe = v1("investigations", at.caseId, "ingest", "recipes", at.pipelineId);
+  const now = await ask(conduit, { path: recipe });
+  if (now.status !== 200 || !isObject(now.json)) return { kind: "refused", problems: now.status === 401 ? [EDIT_WORDS.ended] : now.status === 403 || now.status === 404 ? [EDIT_WORDS.refused] : [EDIT_WORDS.notSent] };
+  let started: unknown;
+  let startedTemplate: unknown;
+  try {
+    started = JSON.parse(base);
+    startedTemplate = template === undefined ? undefined : JSON.parse(template.base);
+  } catch {
+    return { kind: "refused", problems: [EDIT_WORDS.stale] };
+  }
+  const storedTemplate = now.json["row_template"] ?? { entities: [], edges: [] };
+  if (canonical(now.json["pipeline"]) !== canonical(started)) return { kind: "refused", problems: [EDIT_WORDS.stale] };
+  if (template !== undefined && canonical(storedTemplate) !== canonical(startedTemplate)) return { kind: "refused", problems: [EDIT_WORDS.stale] };
+  const answer = await ask(conduit, { method: "PUT", path: `${recipe}/pipeline`, json: graph });
+  if (answer.status !== 200) return { kind: "refused", problems: refusedWords(answer) };
+  if (template === undefined || canonical(template.now) === canonical(storedTemplate)) return { kind: "saved" };
+  const unmapped = Array.isArray(now.json["unmapped_fields"]) ? now.json["unmapped_fields"] : [];
+  const second = await ask(conduit, { method: "PUT", path: `${recipe}/row-template`, json: { row_template: template.now, unmapped_fields: unmapped } });
+  return second.status === 200 ? { kind: "saved" } : { kind: "stepsOnly", problems: refusedWords(second) };
 }
 
 /** The filter tests as a select offers them. */

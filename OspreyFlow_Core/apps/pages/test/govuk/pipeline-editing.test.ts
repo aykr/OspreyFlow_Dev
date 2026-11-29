@@ -219,7 +219,8 @@ describe("editing a pipeline by form on the GOV.UK tree (Scenario PE)", () => {
     // With the right: the dataset's sources, by name; the reads are the person's own, of the case's own dataset.
     const holder = await make();
     const offered = (await holder.get(EDIT)).text;
-    expect(optionsOf(offered, "add")).toEqual(["source:src-deliveries", "source:src-suppliers", "step:lookup", "step:filter", "step:derive", "step:dedupe", "step:join", "step:union"]);
+    // (The domain model's items and links follow, since slice IS4c3: `pipeline-targets.test.ts` holds them.)
+    expect(optionsOf(offered, "add").filter((v) => !v.startsWith("item:") && v !== "link")).toEqual(["source:src-deliveries", "source:src-suppliers", "step:lookup", "step:filter", "step:derive", "step:dedupe", "step:join", "step:union"]);
     const reads = holder.conduit.calls.map((c) => c.path).filter((p) => p.startsWith("/v1/datasets/"));
     expect(reads.every((p) => p.startsWith(`/v1/datasets/${editorCase().dataset_ids?.[0]}/`))).toBe(true);
     // A failed sources read is said, never an empty group.
@@ -306,4 +307,13 @@ export const EDIT_STUB_CONFORMS: [
   Conforms<typeof Real.pipelineEdit.withStepRecord, typeof Stub.pipelineEdit.withStepRecord>,
   Conforms<typeof Real.pipelineEdit.STAGING_KIND_NAMES, typeof Stub.pipelineEdit.STAGING_KIND_NAMES>,
   Conforms<typeof Real.pipelineEdit.DERIVE_OPERATIONS, typeof Stub.pipelineEdit.DERIVE_OPERATIONS>,
-] = [true, true, true, true, true, true, true, true, true, true];
+  // Slice IS4c3's target edits.
+  Conforms<typeof Real.pipelineEdit.linkTypesBetween, typeof Stub.pipelineEdit.linkTypesBetween>,
+  Conforms<typeof Real.pipelineEdit.addItem, typeof Stub.pipelineEdit.addItem>,
+  Conforms<typeof Real.pipelineEdit.addLink, typeof Stub.pipelineEdit.addLink>,
+  Conforms<typeof Real.pipelineEdit.renameItem, typeof Stub.pipelineEdit.renameItem>,
+  Conforms<typeof Real.pipelineEdit.withItem, typeof Stub.pipelineEdit.withItem>,
+  Conforms<typeof Real.pipelineEdit.removeItem, typeof Stub.pipelineEdit.removeItem>,
+  Conforms<typeof Real.pipelineEdit.removeLink, typeof Stub.pipelineEdit.removeLink>,
+  Conforms<typeof Real.pipelineEdit.writesSomething, typeof Stub.pipelineEdit.writesSomething>,
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];

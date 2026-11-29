@@ -59,7 +59,7 @@ async function act(w: World, html: string, fields: Record<string, string>): Prom
 const optionsOf = (html: string, name: string): string[] =>
   [...(new RegExp(`<select class="govuk-select" id="[^"]*" name="${name}"[^>]*>([\\s\\S]*?)</select>`).exec(editorOf(html))?.[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => decode(m[1] as string));
 const radiosOf = (html: string, name: string): { value: string; checked: boolean }[] =>
-  [...editorOf(html).matchAll(new RegExp(`<input class="govuk-radios__input" id="[^"]*" name="${name}" type="radio" value="([^"]*)"( checked)?>`, "g"))].map((m) => ({ value: m[1] as string, checked: m[2] !== undefined }));
+  [...editorOf(html).matchAll(new RegExp(`<input class="govuk-radios__input" id="[^"]*" name="${name}" type="radio" value="([^"]*)"( checked)?[^>]*>`, "g"))].map((m) => ({ value: m[1] as string, checked: m[2] !== undefined }));
 const puts = (w: World, path: string) => w.conduit.calls.filter((c) => c.method === "PUT" && c.path === path);
 const storedTemplate = (w: World): unknown => (w.me.pipelines ?? [])[0]?.["row_template"];
 

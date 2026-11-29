@@ -28,6 +28,9 @@ export async function editingWalk(page: Page, base: string): Promise<void> {
   // The second box (for a Join or a Union, slice IS4c2) is left as none for a one-input step.
   await page.keyboard.press("Tab");
   await expect(page.getByRole("combobox", { name: "Right (for a Join or a Union)" })).toBeFocused();
+  // Past the two link selects (for a link between two items, slice IS4c3), to Add.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Add", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -72,7 +75,7 @@ export async function joiningWalk(page: Page, base: string): Promise<void> {
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("combobox", { name: "Right (for a Join or a Union)" })).toHaveValue("suppliers");
-  await page.keyboard.press("Tab");
+  await page.getByRole("button", { name: "Add", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Not saved yet: 1 change")).toBeVisible();
 
