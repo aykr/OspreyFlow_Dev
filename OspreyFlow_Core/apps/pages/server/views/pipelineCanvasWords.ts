@@ -38,6 +38,9 @@ export const CANVAS_WORDS = {
   feeds: (from: string, to: string) => `${from} feeds ${to}.`,
   writesNothing: "This pipeline writes nothing yet.",
   linesHeading: "What each line joins",
+  // An item whose choice is not made yet (slice IS4g2c): the drawing says so, in its box and its title.
+  chooseShort: "Choose its match",
+  choose: "Choose: use it, or create; use it only; create",
 } as const;
 
 /** "a Filter", "an Order total": the noun with its article, for the words that name what is added. */
@@ -62,6 +65,10 @@ export const CANVAS_EDIT_WORDS = {
   letGo: "{dot} let go: nothing was joined.",
   lineOf: "Line {n} of {count} into {box}, from {from}. Press L for the next, Delete to remove it, or Escape.",
   noLines: "No line into {box} can be removed here.",
+  // The items' link dots (slice IS4g2c).
+  dotLink: "Link dot of {box}",
+  heldLink: "{dot} chosen: now choose another item's link dot, or press Escape.",
+  noLinkType: "No ontology edge type connects these two entity types.",
 } as const;
 
 /** The editor's mode of the canvas: whether the person may change expert steps (the drawer offers Remove to a holder alone). */
@@ -73,6 +80,8 @@ export interface CanvasEditing {
   focus: string | null;
   /** Each step's lines as its drawer lists them, by the box each comes from (slice IS4g2b): the lines Remove this line takes. */
   inputs: Record<string, string[]>;
+  /** The link types the domain model allows from one item to another, by `<from ref>|<to ref>` (slice IS4g2c). */
+  linkTypes: Record<string, string[]>;
 }
 
 /** A box's size and the space between columns and rows, in the drawing's own units (one unit a CSS pixel). */
@@ -164,6 +173,8 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
     const kindName = b.kind === "item" ? CANVAS_WORDS.itemKind : b.kind === "link" ? CANVAS_WORDS.linkKind : Object.hasOwn(KIND_NAMES, nodeKind) ? (KIND_NAMES[nodeKind] as string) : nodeKind;
     const label = name(b.key);
     const item = b.kind === "item" ? entities.find((e) => text(e["ref"]) === b.id) : undefined;
+    // An item whose choice is not made yet is drawn saying so: the choice is the person's (Amendment 23 point 5).
+    const unchosen = item !== undefined && !["reference", "reference_only", "create"].includes(text(item["on_match"]));
     const linkAt = b.kind === "link" ? links[Number(b.id) - 1] : undefined;
     const title =
       b.kind === "link" && linkAt !== undefined
@@ -172,7 +183,7 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
           ? `${kindName}: ${label}`
           : b.expert
             ? `${CANVAS_WORDS.expert}, ${kindName}: ${label}`
-            : `${kindName}: ${label}${item !== undefined ? ` (${text(item["ref"])})` : ""}`;
+            : `${kindName}: ${label}${item !== undefined ? ` (${text(item["ref"])})` : ""}${unchosen ? `, ${CANVAS_WORDS.choose}` : ""}`;
     const key = b.kind === "item" ? `item:${entities.findIndex((e) => text(e["ref"]) === b.id) + 1}` : b.key;
     const slug = key.replace(/[^A-Za-z0-9_-]/g, "-");
     const href =
@@ -196,12 +207,12 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
       slug,
       href,
       title,
-      lines: [clip(kindName, 22), clip(label, 22)],
+      lines: [clip(unchosen ? CANVAS_WORDS.chooseShort : kindName, 22), clip(label, 22)],
       x: PAD + shift(b.column, b.kind) * COL_W,
       y: PAD + b.row * ROW_H,
       w: BOX_W,
       h: BOX_H,
-      classes: ["pipeline-canvas__box", `pipeline-canvas__box--${b.kind}`, b.expert ? "pipeline-canvas__box--expert" : "", chosen ? "pipeline-canvas__box--chosen" : ""].filter(Boolean).join(" "),
+      classes: ["pipeline-canvas__box", `pipeline-canvas__box--${b.kind}`, b.expert ? "pipeline-canvas__box--expert" : "", unchosen ? "pipeline-canvas__box--unchosen" : "", chosen ? "pipeline-canvas__box--chosen" : ""].filter(Boolean).join(" "),
       open,
       remove,
       sides: at.edit !== undefined && b.kind === "step" && (nodeKind === "join" || nodeKind === "fuzzy_match"),
@@ -234,6 +245,6 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
     lines,
     said,
     warning,
-    editing: at.edit === undefined ? null : { words: JSON.stringify({ ...CANVAS_EDIT_WORDS, named: at.edit.named }), focus: at.edit.focus },
+    editing: at.edit === undefined ? null : { words: JSON.stringify({ ...CANVAS_EDIT_WORDS, named: at.edit.named, linkTypes: at.edit.linkTypes }), focus: at.edit.focus },
   };
 }

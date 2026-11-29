@@ -1,5 +1,5 @@
-// Editing on the pipeline canvas, parts 1 and 2 (slices IS4g2a and IS4g2b; ADR-140 Amendment 23 points 1 and 9; spec/09 §1.5, items
-// 1 to 3; Scenario PC, rows PC14 to PC34). Loaded in the editor alone (`&view=edit`, drawn only where the Conduit would let the person save). Plain
+// Editing on the pipeline canvas (slices IS4g2a, IS4g2b and IS4g2c; ADR-140 Amendment 23 points 1, 2, 5 and 9; spec/09 §1.5, items
+// 1 to 3, 6 and 7; Scenario PC, rows PC14 to PC44). Loaded in the editor alone (`&view=edit`, drawn only where the Conduit would let the person save). Plain
 // TypeScript, no framework, no inline code.
 //
 //   the palette            drawn beside the canvas from the editor's own Add form, its groups and items in its order
@@ -12,6 +12,9 @@
 //                          from one to the other, or press each) or by keyboard (Enter on each; Escape lets go), and the line form
 //                          joins them (IS4g2b)
 //   L on a box             says each line into it in turn; Delete then removes the line said, by its drawer's Remove this line
+//   an item's link dot     pressed, then another item's: with one link type the domain model allows from the first to the second,
+//                          the link form is sent with it; with several, the link form opens for the person to choose; with none,
+//                          React's sentence is said and nothing is sent (IS4g2c). An item dropped from the palette is IS4g2a's add.
 //
 // **It sends no request of its own.** Each gesture fills the editor's own form and submits it as a person pressing that form's
 // button would (`requestSubmit` with the button as the submitter), so the anti-forgery field, the working copy, the gate, the rights
@@ -37,7 +40,11 @@ interface Words {
   letGo: string;
   lineOf: string;
   noLines: string;
+  dotLink: string;
+  heldLink: string;
+  noLinkType: string;
   named: Record<string, string>;
+  linkTypes?: Record<string, string[]>;
 }
 
 const figure = document.querySelector<HTMLElement>("figure.pipeline-canvas[data-editing]");
@@ -80,6 +87,11 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
     return key.startsWith("step:") ? key.slice(5) : "";
   };
   const offers = (select: HTMLSelectElement, value: string): boolean => value !== "" && Array.from(select.options).some((o) => o.value === value);
+  // An item's own name (its ref), from the list's button that opens it (`open:item:<ref>`).
+  const refOf = (box: SVGElement | null): string => {
+    const open = box?.getAttribute("data-open") ?? "";
+    return open.startsWith("open:item:") ? open.slice(10) : "";
+  };
 
   // The live region the module's own words are said in (a box that cannot be removed here); the page's outcomes are the server's.
   const says = document.createElement("p");
@@ -310,7 +322,7 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
     const SVG = "http://www.w3.org/2000/svg";
     const number = (el: Element | null, name: string): number => Number(el?.getAttribute(name) ?? "0");
     const dots: SVGElement[] = [];
-    function makeDot(box: SVGElement, kind: "out" | "in", label: string, y: number, side?: string): void {
+    function makeDot(box: SVGElement, kind: "out" | "in" | "link", label: string, y: number, side?: string): void {
       const rect = box.querySelector("rect");
       const g = document.createElementNS(SVG, "g") as SVGElement;
       g.setAttribute("class", `pipeline-canvas__dot pipeline-canvas__dot--${kind}`);
@@ -322,7 +334,7 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
       g.setAttribute("data-box", box.getAttribute("data-key") ?? "");
       if (side !== undefined) g.setAttribute("data-side", side);
       const circle = document.createElementNS(SVG, "circle");
-      circle.setAttribute("cx", String(number(rect, "x") + (kind === "out" ? number(rect, "width") : 0)));
+      circle.setAttribute("cx", String(number(rect, "x") + (kind === "in" ? 0 : number(rect, "width"))));
       circle.setAttribute("cy", String(number(rect, "y") + number(rect, "height") * y));
       circle.setAttribute("r", "7");
       g.appendChild(circle);
@@ -339,7 +351,11 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
           makeDot(box, "in", fill(words.dotRight, { box: name }), 2 / 3, "right");
         } else if (offers(lineTo, id)) makeDot(box, "in", fill(words.dotIn, { box: name }), 1 / 2);
         if (offers(lineFrom, id)) makeDot(box, "out", fill(words.dotOut, { box: name }), 1 / 2);
-      } else if (key.startsWith("item:") && offers(lineTo, "targets")) makeDot(box, "in", fill(words.dotIn, { box: name }), 1 / 2);
+      } else if (key.startsWith("item:")) {
+        if (offers(lineTo, "targets")) makeDot(box, "in", fill(words.dotIn, { box: name }), 1 / 2);
+        // Its link dot (IS4g2c), named by the item's own name, as the link form names it.
+        if (words.linkTypes !== undefined) makeDot(box, "link", fill(words.dotLink, { box: refOf(box) }), 1 / 2);
+      }
       box.after(...dots.slice(made));
     }
 
@@ -355,15 +371,58 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
       says.textContent = fill(words.letGo, { dot: label(held) });
       hold(null);
     }
-    /** Press a dot: hold it; or, with one of the other kind held, join the two; the held dot pressed again lets it go. */
+    /**
+     * Press a dot: hold it; or, with one of the other kind held, join the two (a box's output and input), or, with another item's
+     * link dot held, link the two items; the held dot pressed again lets it go.
+     */
     function pressDot(dot: SVGElement): void {
       if (held === dot) return letGo();
-      if (held === null || held.getAttribute("data-dot") === dot.getAttribute("data-dot")) {
+      const kind = dot.getAttribute("data-dot");
+      const heldKind = held?.getAttribute("data-dot");
+      if (held !== null && kind === "link" && heldKind === "link") return linkItems(held, dot);
+      if (held === null || heldKind === kind || kind === "link" || heldKind === "link") {
         hold(dot);
-        says.textContent = fill(dot.getAttribute("data-dot") === "out" ? words.heldOut : words.heldIn, { dot: label(dot) });
+        says.textContent = fill(kind === "link" ? words.heldLink : kind === "out" ? words.heldOut : words.heldIn, { dot: label(dot) });
         return;
       }
       join(held, dot);
+    }
+
+    /**
+     * Two items linked (IS4g2c): with one link type the domain model allows from the first to the second, the link form is sent
+     * with it, as its own Add the link would send it; with several, the Add form is sent with the two items, and the page opens the
+     * link form for the person to choose the type; with none, React's sentence is said and nothing is sent.
+     */
+    function linkItems(a: SVGElement, b: SVGElement): void {
+      hold(null);
+      const from = refOf(boxByKey(a.getAttribute("data-box")) ?? null);
+      const to = refOf(boxByKey(b.getAttribute("data-box")) ?? null);
+      const types = words.linkTypes?.[`${from}|${to}`] ?? [];
+      if (types.length === 0) {
+        says.textContent = words.noLinkType;
+        return;
+      }
+      const linkFrom = addForm.querySelector<HTMLSelectElement>("select[name='link_from']");
+      const linkTo = addForm.querySelector<HTMLSelectElement>("select[name='link_to']");
+      if (linkFrom === null || linkTo === null) return;
+      what.value = "link";
+      (reads as HTMLSelectElement).value = "";
+      (reads2 as HTMLSelectElement).value = "";
+      linkFrom.value = from;
+      linkTo.value = to;
+      if (what.value !== "link" || linkFrom.value !== from || linkTo.value !== to) return;
+      if (types.length > 1) return void addForm.requestSubmit(addButton);
+      const type = document.createElement("input");
+      type.type = "hidden";
+      type.name = "link_type";
+      type.value = types[0] as string;
+      const add = document.createElement("button");
+      add.type = "submit";
+      add.name = "action";
+      add.value = "addlink";
+      add.hidden = true;
+      addForm.append(type, add);
+      addForm.requestSubmit(add);
     }
     /** The line form filled and sent as its own button sends it: From the output's box, To the input's, and the input's side. */
     function join(a: SVGElement, b: SVGElement): void {
@@ -425,7 +484,10 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
       if (from === null) return;
       const target = event.target instanceof Element ? event.target.closest<SVGElement>("[data-dot]") : null;
       // Released on a dot of the other kind, the two are joined; released anywhere else, nothing happens.
-      if (target !== null && target !== from && dots.includes(target) && target.getAttribute("data-dot") !== from.getAttribute("data-dot")) join(from, target);
+      if (target === null || target === from || !dots.includes(target)) return;
+      const [k1, k2] = [from.getAttribute("data-dot"), target.getAttribute("data-dot")];
+      if (k1 === "link" && k2 === "link") linkItems(from, target);
+      else if (k1 !== "link" && k2 !== "link" && k1 !== k2) join(from, target);
     });
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") letGo();

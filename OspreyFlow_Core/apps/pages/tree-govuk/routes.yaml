@@ -30,3 +30,4 @@ routes:
   - /studio/runs/drawn-merge
   - /studio/runs/external
   - /studio/verify
+  - /studio/pipelines/canvas

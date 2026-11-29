@@ -501,7 +501,7 @@ describe("editing on the pipeline canvas: boxes joined by their dots (Scenario P
     for (const d of dots) {
       expect(d.getAttribute("role")).toBe("button");
       expect(d.getAttribute("tabindex")).toBe("0");
-      expect(d.getAttribute("aria-label") ?? "").toMatch(/^(Output|Input|Left input|Right input) of .+$/);
+      expect(d.getAttribute("aria-label") ?? "").toMatch(/^(Output|Input|Left input|Right input|Link dot) of .+$/);
     }
     expect(dot("step:orders", "out").getAttribute("aria-label")).toBe("Output of Orders");
     expect(document.querySelector('[data-dot="in"][data-box="step:orders"]')).toBeNull();

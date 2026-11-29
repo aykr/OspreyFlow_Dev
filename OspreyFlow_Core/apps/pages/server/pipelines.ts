@@ -445,5 +445,27 @@ function govukPipeline(
   return drawer === null ? { ...view, notice: DRAWER_WORDS.notInPipeline } : { ...view, drawer };
 }
 
+/**
+ * The canvas's own address (slice IS4g2c; `FUNCTIONS.yaml` `studio-pipeline-canvas`): two rows may not share a route, and the
+ * canvas is the editor's, so this page reads nothing and sends the person on to the pipeline's editor, where every check is the
+ * editor's own (a viewer is told why there is none). A case or a pipeline that is not one plain name goes to the Pipelines page.
+ */
+function canvasAddress(req: Request, res: Response): void {
+  const q = req.query as Record<string, unknown>;
+  const caseId = identifier(q["case"]);
+  const pipelineId = identifier(q["pipeline"]);
+  if (caseId === undefined) return void res.redirect(303, PAGE.path);
+  if (pipelineId === undefined) return void res.redirect(303, `${PAGE.path}?${new URLSearchParams({ case: caseId }).toString()}`);
+  res.redirect(303, `${pipelineHref(caseId, pipelineId)}&view=edit#editor`);
+}
+export const studioPipelineCanvasGovuk: PageModule = {
+  id: "studio-pipeline-canvas",
+  path: "/studio/pipelines/canvas",
+  methods: ["GET"],
+  trees: ["govuk"],
+  // No place of its own: a place is one page, and this address only sends the person on to the Pipelines place's editor.
+  handler: canvasAddress,
+};
+
 // The GOV.UK tree's page takes the definition's save by POST too (slice IS4d); the Default tree's stays GET alone.
 export const studioPipelinesGovuk: PageModule = { ...PAGE, methods: ["GET", "POST"], formBytes: MAX_FORM_BYTES, trees: ["govuk"], place: { area: "studio", id: "pipelines" }, handler: govukPipelinesGet };

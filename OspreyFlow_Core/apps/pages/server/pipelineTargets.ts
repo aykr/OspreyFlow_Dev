@@ -36,6 +36,10 @@ export const TARGET_WORDS = {
   linkType: "Link type for this link",
   addTheLink: "Add the link",
   noLinkType: "No ontology edge type connects these two entity types.",
+  // Slice IS4g2c: what an item or a link added did, and the save refused while an item's choice is not made.
+  linked: (type: string, from: string, to: string) => `Added the link ${type} from ${from} to ${to}.`,
+  nowWrites: "This pipeline now finishes in an item, so once it is saved it may be tested.",
+  choiceMissing: (ref: string) => `Choose what happens when a record matches ${ref} before saving: use it, or create; use it only; or create.`,
   chooseLinkType: "Choose the link type: the domain model allows these between the two items.",
   table: (name: string) => `Every item and link reads ${name}.`,
   tableOfStep: (label: string) => `the table of ${label}`,

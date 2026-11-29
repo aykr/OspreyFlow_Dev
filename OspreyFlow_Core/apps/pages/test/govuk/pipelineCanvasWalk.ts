@@ -180,7 +180,7 @@ export async function canvasTargetsWalk(page: Page, base: string): Promise<void>
   // Its choice, by keyboard: the radio focused and Space, then Apply.
   await drawer.getByLabel("Create", { exact: true }).focus();
   await page.keyboard.press("Space");
-  await drawer.getByRole("button", { name: "Apply", exact: true }).focus();
+  await drawer.getByRole("button", { name: "Apply step settings", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("figure.pipeline-canvas a[data-key='item:3']")).not.toHaveClass(/pipeline-canvas__box--unchosen/);
   // A link drawn by the two link dots.

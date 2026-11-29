@@ -1,4 +1,4 @@
-"""Scenario PC: the pipeline canvas drawn by the server on the GOV.UK tree, and its editing (slices IS4g1, IS4g2a and IS4g2b; ADR-140 Amendment 23 points 1, 2 and 9;
+"""Scenario PC: the pipeline canvas drawn by the server on the GOV.UK tree, and its editing (slices IS4g1, IS4g2a, IS4g2b and IS4g2c; ADR-140 Amendment 23 points 1, 2 and 9;
 ADR-152 decision 12, "each rebuilt screen's acceptance scenario is written first").
 
 `spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario PC") holds one row per behaviour, and `spec/09_INGEST_STUDIO.md` section 1.5 says
@@ -8,7 +8,8 @@ layout and the canvas's template in step:
 * a scenario with no test, or a test with no scenario -> `test_every_scenario_has_its_test_and_back`
 * a row whose cited words are not in the file it cites -> `test_every_row_cites_words_that_are_in_the_source`
 * section 1.5 not saying what the canvas is -> `test_spec_09_says_what_the_canvas_is`
-* the FUNCTIONS row without Scenario PC, or given a route before the canvas is edited by gesture -> `test_the_function_row_names_pc`
+* the FUNCTIONS row without Scenario PC, or without its own route, unique and in the tree's route list (IS4g2c)
+  -> `test_the_function_row_names_pc`
 * a case of React's layout tests dropped from the port (PC13) -> `test_pc13_the_port_runs_react_s_layout_cases`
 * a keyboard or scripts-off case missing, or one that uses a pointer -> `test_the_keyboard_and_scripts_off_cases`
 * a script, an inline style, a handler, a colour or a tab stop in the canvas's template -> `test_the_canvas_template_is_inert`
@@ -41,6 +42,8 @@ PAGES = CORE / "apps" / "pages"
 SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 SPEC_09 = BUILD / "spec" / "09_INGEST_STUDIO.md"
 ROW = "studio-pipeline-canvas"
+#: The canvas's own route (IS4g2c): the Pipelines page's is `studio-pipelines-place`'s, and two rows may not share one.
+CANVAS_ROUTE = "/studio/pipelines/canvas"
 SECTION = "## Scenario PC"
 TESTS = {
     "pipeline-canvas.test.ts": PAGES / "test" / "govuk" / "pipeline-canvas.test.ts",
@@ -64,6 +67,9 @@ BRIEF: dict[str, str] = {
     **{f"PC{n}": "pipeline-canvas-edit.test.ts" for n in range(25, 33)},
     "PC33": "govuk/keyboard/pipeline-canvas.spec.ts",
     "PC34": "govuk/scripts-off/pipeline-canvas.spec.ts",
+    **{f"PC{n}": "pipeline-canvas-edit.test.ts" for n in range(35, 43)},
+    "PC43": "govuk/keyboard/pipeline-canvas.spec.ts",
+    "PC44": "govuk/scripts-off/pipeline-canvas.spec.ts",
 }
 #: Rows proved by a case whose title is not the row's id: several rows one case (PC8 and PC10), or a ported file.
 UNTITLED = {"PC8", "PC10", "PC13"}
@@ -83,6 +89,10 @@ SPEC_09_SAYS = (
     "as built, IS4g2b",
     "Press one dot, then the other",
     "never a side guessed",
+    "Items and links on the canvas",
+    "as built, IS4g2c",
+    "none is taken for them",
+    "/studio/pipelines/canvas",
 )
 
 
@@ -139,6 +149,7 @@ def inputs() -> dict[str, Any]:
         "react": read(REACT_LAYOUT_TESTS),
         "functions": yaml.safe_load(read(PAGES / "FUNCTIONS.yaml"))["functions"],
         "template": read(TEMPLATE),
+        "routes": read(PAGES / "tree-govuk" / "routes.yaml"),
         "module": read(MODULE),
     }
 
@@ -188,9 +199,15 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         return [f"FUNCTIONS.yaml lacks the {ROW} row"]
     have = {p.strip() for p in row["scenario"].split(",")}
     found = [f"FUNCTIONS row {ROW} does not name {sid}" for sid in sorted(rows_of(data["spec_08"])) if sid not in have]
-    # The canvas is complete once it is edited by gesture (IS4g2a to IS4g2c): until then the route stays empty.
-    if row["route"] != "" or row["status"] != "planned":
-        found.append(f"FUNCTIONS row {ROW} has a route or is not planned: the canvas is not edited by gesture yet")
+    # The canvas is complete on the GOV.UK tree now it is edited by gesture (IS4g2a to IS4g2c): it has a route of its own, which
+    # no other row gives, and the tree lists it. It stays `planned`: the Default tree's twin is owed for 0.7.5.
+    if row["route"] != CANVAS_ROUTE or row["status"] != "planned":
+        found.append(f"FUNCTIONS row {ROW} does not give the route {CANVAS_ROUTE} as planned")
+    sharing = [r["id"] for r in data["functions"] if r["id"] != ROW and r.get("route") == row["route"] and row["route"] != ""]
+    if sharing:
+        found.append(f"FUNCTIONS row {ROW} shares its route with {', '.join(sharing)}")
+    if f"  - {CANVAS_ROUTE}\n" not in data["routes"]:
+        found.append(f"tree-govuk/routes.yaml does not list {CANVAS_ROUTE}")
     if "apps/pages/server/views/pipelineCanvasWords.ts" not in row["where"]:
         found.append(f"FUNCTIONS row {ROW}'s `where` does not name pipelineCanvasWords.ts")
     return found
@@ -340,7 +357,9 @@ def _sub(key: str, name: str | None, old: str, new: str) -> Any:
         (lambda d: d.update(template=d["template"] + '<script>draw()</script>\n'), "has a script"),
         (_sub("walk", None, "tabOrder(page)", "page.title()"), "never reads the tab order"),
         (_sub("tests", "govuk/scripts-off/pipeline-canvas.spec.ts", "javaScriptEnabled: false", "javaScriptEnabled: true"), "never switches scripts off"),
-        (lambda d: next(r for r in d["functions"] if r["id"] == ROW).update(route="/studio/pipelines"), "has a route or is not planned"),
+        (lambda d: next(r for r in d["functions"] if r["id"] == ROW).update(route="/studio/pipelines"), "shares its route with studio-pipelines-place"),
+        (lambda d: next(r for r in d["functions"] if r["id"] == ROW).update(route=""), "does not give the route /studio/pipelines/canvas"),
+        (_sub("routes", None, "  - /studio/pipelines/canvas\n", ""), "does not list /studio/pipelines/canvas"),
         (_sub("module", None, "    addForm.requestSubmit(addButton);", '    void fetch("/studio/pipelines");'), "a request of its own (fetch)"),
         (_sub("module", None, "  says.className", '  says.innerHTML = "<b></b>";\n  says.className'), "markup made from a string"),
         (_sub("module", None, "words.palette;", '"Add something to the pipeline";'), "says words of its own"),

@@ -356,7 +356,11 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   let lists: OfferedList[] | null = null;
   const openedLookup = (id: string): boolean => (working.nodes ?? []).find((n) => n.id === id)?.kind === "lookup";
   let savedBase = base;
-  if (action === "save") {
+  // An item whose choice is not made is never saved with one made for the person (slice IS4g2c): the save is refused in words.
+  const unchosen = template.entities.filter((e) => !["reference", "reference_only", "create"].includes(str((e as { on_match?: unknown }).on_match)));
+  if (action === "save" && unchosen.length > 0) {
+    problems = unchosen.map((e) => TARGET_WORDS.choiceMissing(e.ref));
+  } else if (action === "save") {
     const said = await savePipeline(at.conduit, where, working, base, { now: template, base: baseTemplate });
     if (said.kind === "saved") return { kind: "saved", location: `${at.here}&saved=1` };
     problems = said.kind === "stepsOnly" ? [TARGET_WORDS.stepsSavedOnly, ...said.problems] : said.problems;
@@ -364,11 +368,15 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     if (said.kind === "stepsOnly") savedBase = JSON.stringify(working);
   } else if (action === "add" && typeof form["add"] === "string" && form["add"].startsWith("item:")) {
     targeted = addTargetItem(template, form["add"].slice(5), model);
-    if (targeted.changed) edited = { ...edited, said: EDIT_WORDS.addedAlone(withArticle(form["add"].slice(5))) };
+    if (targeted.changed) {
+      const now = writesSomething(template) ? "" : ` ${TARGET_WORDS.nowWrites}`;
+      edited = { ...edited, said: `${EDIT_WORDS.addedAlone(withArticle(form["add"].slice(5)))}${now}` };
+    }
   } else if (action === "add" && form["add"] === "link") {
     targeted = chooseLink(template, form["link_from"], form["link_to"], model);
   } else if (action === "addlink") {
     targeted = addTargetLink(template, form["link_from"], form["link_to"], form["link_type"], model);
+    if (targeted.changed) edited = { ...edited, said: TARGET_WORDS.linked(str(form["link_type"]), str(form["link_from"]), str(form["link_to"])) };
   } else if (action.startsWith("open:item:") || action.startsWith("open:link:")) {
     const which = action.slice(5);
     const known = which.startsWith("item:") ? template.entities.some((e) => e.ref === which.slice(5)) : Number(which.slice(5)) < template.edges.length;
@@ -548,11 +556,23 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
       here: at.here,
       datasetName: at.datasetName,
       chosen: chosenKey,
-      edit: { expertRight: expert, named: nouns, focus: focusAfter(action, edited, targeted, working as Graph, chosenKey), inputs: inputsOf(edited.graph as Graph) },
+      edit: { expertRight: expert, named: nouns, focus: focusAfter(action, edited, targeted, working as Graph, chosenKey), inputs: inputsOf(edited.graph as Graph), linkTypes: linkTypesOf(kept, model) },
     },
   );
   const refused = edited.refused || problems.length > 0 || (targeted.notice !== null && !(targeted.newLink !== undefined && targeted.notice === TARGET_WORDS.noLinkType));
   return { kind: "page", status: refused ? 422 : 200, view };
+}
+
+/** The link types the domain model allows from each item to each other (slice IS4g2c), as the link form would offer them. */
+function linkTypesOf(template: Parameters<typeof chooseLink>[0], model: Parameters<typeof chooseLink>[3]): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const a of template.entities) {
+    for (const b of template.entities) {
+      if (a.ref === b.ref) continue;
+      out[`${a.ref}|${b.ref}`] = chooseLink(template, a.ref, b.ref, model).newLink?.types ?? [];
+    }
+  }
+  return out;
 }
 
 /** Each step's lines, by the box each comes from, as its drawer lists them: the lines the canvas's L and Delete take. */

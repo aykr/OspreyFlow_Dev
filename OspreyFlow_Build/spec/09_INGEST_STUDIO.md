@@ -400,7 +400,7 @@ owed for 0.7.5.
 **The editor, item by item.**
 
 1. **A palette** of sources, transformations, and the domain model's items and links (Amendment 23 point 1). *As built
-   (IS4g2a)*, below; an item dropped as a target and a link drawn on the canvas: *to be built by IS4g2c*.
+   (IS4g2a)*, below; an item dropped as a target and a link drawn on the canvas: *as built (IS4g2c)*, below.
 2. **Boxes dragged onto a canvas, left to right** (point 1), the canvas drawn by the server as plain SVG, each box a link, so the
    drawing works with scripts off (point 9). The drawing, read-only: *as built (IS4g1)*, below; boxes dragged on, or added by
    keyboard: *as built (IS4g2a)*, below.
@@ -411,10 +411,10 @@ owed for 0.7.5.
    (IS4a)*: the page draws each node the pipeline holds as its own step, and no node stands for the staging steps together.
 6. **Target items**, each with one of three choices, worded "use it, or create" (`reference`), "use it only" (`reference_only`)
    and "create" (`create`), with none chosen for the person (point 5). "Use it only" in the engine: *as built (IS4f)*. Chosen by
-   form: *as built (IS4c3)*; dropped on the canvas: *to be built by IS4g2c*.
+   form: *as built (IS4c3)*; dropped on the canvas: *as built (IS4g2c)*, below.
 7. **Target links**, each joined from two items (point 2): the recipe's one row template, an item a template entity and a link a
-   template edge, drawn as the pipeline's last columns. By form: *as built (IS4c3)*; drawn on the canvas: *to be built by
-   IS4g2c*.
+   template edge, drawn as the pipeline's last columns. By form: *as built (IS4c3)*; drawn on the canvas: *as built
+   (IS4g2c)*, below.
 8. **The rule that a pipeline must finish in at least one target item or link, said in words** (point 4): while it writes
    nothing, the page says so and offers neither Test nor Deploy, and the draft may still be saved. The page's words: *as built (IS4c3)*; the Conduit's own refusal at Test and Deploy (`pipeline_writes_nothing`, row X10): *as built (IS4e)*.
 9. **A preview of up to ten rows at every step**, as a table. *As built (PV1)*: the drawer's Preview, described below; the graph
@@ -611,6 +611,20 @@ chosen, *L* says each line into it in turn ("Line 1 of 2 into Orders with suppli
 said, by its drawer's *Remove this line*. The refusals are the line form's, naming both boxes (a cycle, a line into a source, a
 line into the targets from any box but the one table), and the server says each line joined or removed in the editor's status
 region, the box the line goes into given the focus. With scripts off there are no dots, and *Join two boxes* does the same.
+
+**Items and links on the canvas** (*as built, IS4g2c*; Amendment 23 points 2 and 5; Scenario PC, rows PC35 to PC44). A type of the
+palette's *Domain model* group, dragged onto the canvas or pressed, sends the editor's Add form with that type, and the page comes
+back with the new item's drawer open, **because its choice is still to be made**: until it is, the item is drawn saying "Choose its
+match" (its title: "Choose: use it, or create; use it only; create"), and *Save the pipeline* is refused in words naming the item,
+with nothing sent. Nothing is chosen for the person. Each item has a link dot ("Link dot of org"): pressed, then another item's (by
+keyboard or pointer, Escape to let go), it links the two, from the first to the second, by the link types the domain model allows
+between their types: with **one**, the link form is sent with it; with **several**, the link form opens with its two items set and
+the type for the person to choose, **none is taken for them** (React's Map step takes the first that fits; the pages do not); with
+**none**, React's sentence is said and nothing is sent. The first item or link added to a pipeline that writes nothing takes the
+drawn finish warning away, and the status region says it now finishes in an item. With scripts off there is no palette and no dot,
+and the editor's forms add the item and the link. **The canvas's own address** is `/studio/pipelines/canvas?case=…&pipeline=…`
+(`FUNCTIONS.yaml` `studio-pipeline-canvas`; two rows may not share a route, and the Pipelines page's is
+`studio-pipelines-place`'s): it reads nothing and sends the person on to the pipeline's editor, where every check is the editor's.
 
 ## 2. Stage 1 — Connect
 
