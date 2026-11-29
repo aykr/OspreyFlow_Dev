@@ -61,7 +61,7 @@ export async function chooseAndMapAndMatch(page: Page, base: string): Promise<vo
 export async function tickAMatchAndDryRun(page: Page, base: string, conduit: FakeConduit): Promise<void> {
   await chooseAndMapAndMatch(page, base);
   await expect(page.getByRole("button", { name: "4. Merge" })).toBeDisabled();
-  await tabTo(page, "input: Blue van looks like Blue Transit van (Vehicle): same plate, 87% Suggested, not confirmed");
+  await tabTo(page, "input: Blue van looks like Blue Transit van (Vehicle): same plate, 87% Suggested: a person confirms it later");
   await page.keyboard.press("Space");
   await tabTo(page, "button: Dry run");
   await page.keyboard.press("Enter");

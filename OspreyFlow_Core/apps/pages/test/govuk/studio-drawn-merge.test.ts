@@ -157,7 +157,7 @@ describe("Merge a drawn dataset on the GOV.UK tree (Scenario DW)", () => {
     expect(p).toContain(
       `<input class="govuk-checkboxes__input" id="drawn-merge-match-0" name="match" type="checkbox" value="${JSON.stringify(["el-i1", "n9"]).replace(/"/g, "&quot;")}">`,
     );
-    expect(textOf(p)).toContain("Blue van looks like Blue Transit van (Vehicle): same plate, 87% Suggested, not confirmed");
+    expect(textOf(p)).toContain("Blue van looks like Blue Transit van (Vehicle): same plate, 87% Suggested: a person confirms it later");
     expect(textOf(p)).toContain("Each one you tick is proposed as the same, for a person to confirm later; neither item is changed.");
     expect(textOf(p)).toContain("More looked alike than are listed here; only these may be chosen in this merge.");
     expect(p).not.toMatch(/name="match"[^>]*checked/);

@@ -425,7 +425,7 @@ async function refused(
     onSheet(words ?? refusalWords(reply.status, reply.json, what), reply.status);
     return;
   }
-  onSheet(isMerge ? DRAWN_MERGE_WORDS.unconfirmed : refusalWords(502, undefined, what), 502);
+  onSheet(isMerge ? DRAWN_MERGE_WORDS.mergeUnanswered : refusalWords(502, undefined, what), 502);
 }
 
 export const studioDrawnMerge: PageModule = {

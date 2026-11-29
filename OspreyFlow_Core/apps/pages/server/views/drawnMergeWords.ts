@@ -260,7 +260,7 @@ export const DRAWN_MERGE_WORDS = {
   matchHeading: "2. Match",
   noMatch: (target: string) => `Nothing drawn looks like an item already loaded in ${target} that you may see.`,
   matchLegend: "Each one you tick is proposed as the same, for a person to confirm later; neither item is changed.",
-  suggested: "Suggested, not confirmed",
+  suggested: "Suggested: a person confirms it later",
   moreMatches: "More looked alike than are listed here; only these may be chosen in this merge.",
   whatGoes: "What goes",
   nothingToGo: "Nothing here is waiting to be promoted.",
@@ -282,7 +282,7 @@ export const DRAWN_MERGE_WORDS = {
   unreadable: "The drawing's merge could not be read. Try again in a few minutes.",
   itemGone: "One of the items is no longer there to merge: Map and match again.",
   // A merge the Conduit did not answer may have been written, so it is never said to have changed nothing.
-  unconfirmed: "The merge could not be confirmed: it may have been sent. Analyst promotions show whether it was; do not merge again until they do.",
+  mergeUnanswered: "The merge could not be confirmed: it may have been sent. Analyst promotions show whether it was; do not merge again until they do.",
   bannerTitle: "Success",
   runsLink: "Merge this drawing into a dataset",
 } as const;
