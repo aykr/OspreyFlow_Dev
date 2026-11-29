@@ -74,7 +74,7 @@ functions:
     name: "Studio: screening lists"
     where: "apps/workspace/src/ingest/sources/ScreeningLists.tsx"
     slice: "IS5c"
-    scenario: ""
+    scenario: "SL1, SL2, SL3, SL4, SL5, SL6, SL7, SL8, SL9, SL10, SL11, SL12"
     route: ""
     status: "planned"
   # In FUNCTIONS.yaml with an empty route, not an exception (the owner, 20 November 2026).

@@ -47,6 +47,7 @@ import type { AddressInfo } from "node:net";
 import { answerSources } from "../govuk/studioSourcesConduit.js";
 import { SCHEME, answerGovernance } from "../govuk/sourceGovernanceConduit.js";
 import { answerRegister } from "../govuk/sourceRegisterConduit.js";
+import { answerLists } from "../govuk/screeningConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -372,6 +373,8 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       })
     )
       return;
+    // The screening lists and a dataset's subscriptions to them, in the real routes' order (IS5c1).
+    if (answerLists(res, { method, path, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
     // Registering a source, and the connections and files its steps offer, in the real routes' order (IS5b4).
     if (answerRegister(res, { method, path, body, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
     found = /^\/v1\/datasets\/([^/]+)\/sources((?:\/[^/]+)*)$/.exec(path);
