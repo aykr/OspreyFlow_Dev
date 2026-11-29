@@ -551,6 +551,8 @@ function pl8Problems(id: string): string[] {
 
 /** Every fault in the page's structure and form that a keyboard or a screen reader would meet (SP13). */
 function formProblems(html: string): string[] {
+  // Each hit's Add to the case's graph (GG2f1b) is a form of its own, held by `graph-seed.test.ts`; the search form is held here.
+  html = html.replace(/<form method="post" action="[^"]*" class="search-add">[\s\S]*?<\/form>/g, "");
   const page = strip(html);
   const main = mainOf(html);
   const found: string[] = [];
@@ -1123,6 +1125,20 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
 
   it("SP15: every field of the route's answer is drawn or named as left out; a drawn field changes the page and a left-out one does not", async () => {
     expect(await censusProblems(CENSUS)).toEqual([]);
+  });
+
+  it("SP18: Add to the case's graph is on each hit for an Editor or above, a post with the token and the hit's node; a Viewer has none", async () => {
+    const w = await world();
+    const author = await getAs(w, `${PATH}?case=c-harbour&q=kestrel`);
+    const forms = [...mainOf(author.text).matchAll(/<form method="post" action="([^"]*)" class="search-add">([\s\S]*?)<\/form>/g)];
+    expect(forms.length).toBeGreaterThan(0);
+    for (const form of forms) {
+      expect((form[1] as string).replace(/&amp;/g, "&")).toBe("/cases/search?case=c-harbour&q=kestrel");
+      expect(form[2]).toMatch(/<input type="hidden" name="_csrf" value="[^"]+">/);
+      expect(form[2]).toMatch(/<input type="hidden" name="node" value="[^"]+">/);
+    }
+    const viewer = await getAs(w, `${PATH}?case=c-many&q=berth`);
+    expect(mainOf(viewer.text)).not.toMatch(/class="search-add"/);
   });
 
   it("SP16: the GOV.UK tree serves the page and the Default tree does not; the list names it; the page chooses nothing and its words are British", async () => {

@@ -79,6 +79,16 @@ async function onFirst(page: Page): Promise<void> {
   await expect(page.locator("#live-graph-panel-label")).toHaveText("Hale, Rowan");
 }
 
+// GG2f1b (scenario GW127): an add from a search hit is a server-side post that answers 303 to this page, so the module never sees the
+// add's answer; the node arrives from the stream's frame alone, and is drawn once.
+test("SD1: a node added from a search hit arrives from the stream's frame and is drawn once", run({ around: {} }, async (page, server) => {
+  server.push({ op: "add", nodes: [nodeOf("pier-office", "Site", { name: "Pier office" })], edges: [] });
+  await expect(drawn(page)).toHaveAttribute("data-drawn-items", "7");
+  await page.waitForTimeout(300);
+  await expect(drawn(page)).toHaveAttribute("data-drawn-items", "7");
+  expect(server.writes.filter((w) => w.method === "POST")).toEqual([]);
+}));
+
 test.describe("expanding the live graph", () => {
   test("GW27: Enter on a focused item previews once, then expands it by every type at depth 1; the new items come from the stream", run({ around: { a: { ASSOCIATE_OF: 9, OWNS: 3 } } }, async (page, server) => {
     await onFirst(page);
