@@ -12,7 +12,7 @@
 <input type="hidden" name="person" value="{{ view.person.id }}">
 {% for item in view.plan.items %}<div><label for="to-{{ item.n }}">{{ item.label }}</label>
 {% if item.error %}<p class="error-message" id="to-{{ item.n }}-error">{{ item.error }}</p>
-{% endif %}<select id="to-{{ item.n }}" name="to_{{ item.n }}"><option value="">{{ words.transferChoice }}</option>{% for c in item.choices %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></div>
+{% endif %}<select id="to-{{ item.n }}" name="{{ item.name }}"><option value="">{{ words.transferChoice }}</option>{% for c in item.choices %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></div>
 {% endfor %}{% if view.plan.later %}<p>{{ view.plan.later }}</p>
 {% endif %}<button type="submit" class="btn">{{ view.plan.button }}</button>
 </form>

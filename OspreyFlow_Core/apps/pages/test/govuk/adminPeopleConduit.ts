@@ -237,7 +237,9 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
     // Disable, enable, remove and naming an Author (slice AD3e2): each behind the right, before the routes below.
     const lifecycle = /^\/v1\/admin\/people\/([^/]+?)(?:\/(disable-plan|disable|enable))?$/.exec(path);
     const author = /^\/v1\/admin\/cases\/([^/]+)\/authors\/([^/]+)$/.exec(path);
-    if ((lifecycle && lifecycle[1] !== "rows" && (lifecycle[2] !== undefined || req.method === "DELETE")) || author) {
+    // The rows path is a person's address too for every method but GET: the real router sends a DELETE there to the removal (catch-up of
+    // 29 November 2026; AD3c's AX15).
+    if ((lifecycle && (lifecycle[2] !== undefined || req.method === "DELETE")) || author) {
       const allowed = author ? "PUT" : lifecycle?.[2] === "disable-plan" ? "GET" : lifecycle?.[2] === undefined ? "DELETE" : "POST";
       if (req.method !== allowed) return send(405, { detail: "Method Not Allowed" });
       const header = req.headers["authorization"];
@@ -408,6 +410,9 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
         return send(409, { detail: { error: "recipient_refused", message, items: item ? [item] : [] } });
       }
       if (options.disable_incomplete === true) {
+        // The transfers made stand (`app.py`, "The transfers just made stand"): the person's plan holds nothing left to transfer. A new
+        // object, so a plan shared between tests is never changed (catch-up, 29 November 2026).
+        options.plans = { ...options.plans, [id]: { items: [], not_yet_listed: plan.not_yet_listed ?? [] } };
         return send(502, { detail: { error: "disable_incomplete", message: `every item was transferred (${transfers.length}), and those stand, but the identity provider did not disable the account: provider at idp.internal:8443 refused. Disable them again; there is nothing left to transfer.` } });
       }
       person.enabled = false;
@@ -421,7 +426,8 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
     if (Object.values(options.team_leads ?? {}).some((leads) => leads.includes(id))) {
       return send(409, { detail: { error: "lead_leaves_team", message: "they are the lead or cover of a team: hand the lead over, or end the cover, before removing them" } });
     }
-    if (!person) return send(404, { error: "no_such_person", detail: "no such person" });
+    // Keycloak's store answers a person it cannot find with `IdentityAdminRefused` ("no such person"), which the Conduit sends as 502.
+    if (!person) return send(502, { error: "identity_provider_refused", detail: "no such person" });
     options.people.splice(options.people.indexOf(person), 1);
     return send(200, person);
   };

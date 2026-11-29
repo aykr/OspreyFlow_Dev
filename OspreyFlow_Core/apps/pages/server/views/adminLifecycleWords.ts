@@ -25,6 +25,7 @@ export const ADMIN_LIFECYCLE_WORDS = {
   confirmDisabling: "Confirm disabling",
   cancel: "Cancel",
   chooseFor: (label: string): string => `Choose who takes ${label}.`,
+  notInPlan: "What they answer for has changed since this page was drawn: choose again for each item.",
   disabled: (name: string): string => `${name} is disabled.`,
   enabled: (name: string): string => `${name} is enabled.`,
   removeTitle: (name: string): string => `Admin: Remove ${name}`,
@@ -95,42 +96,50 @@ export function planOf(body: unknown): { items: PlanItem[]; notYetListed: string
 export interface PlanView {
   sentence: string;
   later: string | null;
-  items: { n: number; label: string; choices: { value: string; label: string; selected: boolean }[]; error: string | null }[];
+  items: { n: number; name: string; label: string; choices: { value: string; label: string; selected: boolean }[]; error: string | null }[];
   button: string;
 }
 
 /** The plan's page: one *Transfer to…* per item, offering only those who may take it; `chosen` keeps a refused post's answers. */
-export function planView(person: Person, plan: { items: PlanItem[]; notYetListed: string[] }, candidates: Candidate[], levels: string[], chosen: Record<number, string>, errors: Record<number, string>): PlanView {
+/**
+ * A select's name: the item it is for, by kind and id, never its place in the list (catch-up, 29 November 2026). The plan is read again
+ * when the form is posted, and a plan that changed in between must not give a choice to another item.
+ */
+export const transferField = (item: PlanItem): string => `to:${item.kind}:${item.id}`;
+
+export function planView(person: Person, plan: { items: PlanItem[]; notYetListed: string[] }, candidates: Candidate[], levels: string[], chosen: Record<string, string>, errors: Record<string, string>): PlanView {
   const others = candidates.filter((c) => c.id !== person.id);
   return {
     sentence: plan.items.length ? ADMIN_LIFECYCLE_WORDS.answersFor(person.name, plan.items.length) : ADMIN_LIFECYCLE_WORDS.answersForNothing(person.name),
     later: plan.notYetListed.length ? ADMIN_LIFECYCLE_WORDS.notYetListed(plan.notYetListed) : null,
     items: plan.items.map((item, i) => ({
       n: i + 1,
+      name: transferField(item),
       label: ADMIN_LIFECYCLE_WORDS.transferTo(item.label),
       choices: others
         .filter((c) => item.needs === null || clearsMarking(levels, c.clearance, item.needs))
-        .map((c) => ({ value: c.id, label: `${c.name} (${c.username})`, selected: chosen[i + 1] === c.id })),
-      error: errors[i + 1] ?? null,
+        .map((c) => ({ value: c.id, label: `${c.name} (${c.username})`, selected: chosen[transferField(item)] === c.id })),
+      error: errors[transferField(item)] ?? null,
     })),
     button: plan.items.length ? ADMIN_LIFECYCLE_WORDS.transferAndDisable : ADMIN_LIFECYCLE_WORDS.confirmDisabling,
   };
 }
 
-/** The transfers a post names, item by item (`to_<n>`), or the items left without a recipient. */
-export function transfersOf(body: Record<string, unknown>, items: PlanItem[]): { transfers: { kind: string; id: string; to: string }[]; missing: Record<number, string>; chosen: Record<number, string> } {
+/** The transfers a post names, item by item (each select named by its item, `transferField`), or the items left without a recipient. */
+export function transfersOf(body: Record<string, unknown>, items: PlanItem[]): { transfers: { kind: string; id: string; to: string }[]; missing: Record<string, string>; chosen: Record<string, string> } {
   const transfers: { kind: string; id: string; to: string }[] = [];
-  const missing: Record<number, string> = {};
-  const chosen: Record<number, string> = {};
-  items.forEach((item, i) => {
-    const to = body[`to_${i + 1}`];
+  const missing: Record<string, string> = {};
+  const chosen: Record<string, string> = {};
+  for (const item of items) {
+    const key = transferField(item);
+    const to = body[key];
     if (typeof to === "string" && to.trim() !== "") {
-      chosen[i + 1] = to.trim();
+      chosen[key] = to.trim();
       transfers.push({ kind: item.kind, id: item.id, to: to.trim() });
     } else {
-      missing[i + 1] = ADMIN_LIFECYCLE_WORDS.chooseFor(item.label);
+      missing[key] = ADMIN_LIFECYCLE_WORDS.chooseFor(item.label);
     }
-  });
+  }
   return { transfers, missing, chosen };
 }
 
@@ -149,7 +158,7 @@ export function withoutAuthorOf(body: unknown): { id: string; name: string }[] |
 }
 
 /** A disable's or a removal's refusal, in words: the Conduit's own sentence where React shows it, the page's where it would name a code. */
-export function lifecycleRefusalOf(status: number, body: unknown): string | undefined {
+export function lifecycleRefusalOf(status: number, body: unknown, people: readonly { id: string; name: string }[] = []): string | undefined {
   const detail = isObject(body) ? body["detail"] : undefined;
   if (!isObject(detail)) return undefined;
   const error = detail["error"];
@@ -158,7 +167,15 @@ export function lifecycleRefusalOf(status: number, body: unknown): string | unde
   if (error === "locks_out_administrators") return ADMIN_LIFECYCLE_WORDS.locksOut;
   if (error === "lead_leaves_team") return ADMIN_LIFECYCLE_WORDS.leadLeavesTeam;
   if (status === 502 && error === "disable_incomplete") return ADMIN_LIFECYCLE_WORDS.incomplete;
-  // The transfer's own refusals (`untransferred`, `recipient_refused`, `other_unit`, the withheld refusal): their sentence, as React.
-  if (status === 409 && isText(detail["message"])) return detail["message"].endsWith(".") ? detail["message"] : `${detail["message"]}.`;
+  // A plan that changed since the page was drawn: the Conduit's sentence names items by kind and id, so the page says it in its own words.
+  if (status === 409 && error === "not_in_plan") return ADMIN_LIFECYCLE_WORDS.notInPlan;
+  // The transfer's own refusals (`untransferred`, `recipient_refused`, `other_unit`, the withheld refusal): their sentence, as React, with
+  // each account id the page knows put as the person's name (catch-up, 29 November 2026: `recipient_refused` begins with the recipient's
+  // account id). The longest id first, so that no id is cut by a shorter one inside it.
+  if (status === 409 && isText(detail["message"])) {
+    let words = detail["message"];
+    for (const p of [...people].sort((a, b) => b.id.length - a.id.length)) words = words.split(p.id).join(p.name);
+    return words.endsWith(".") ? words : `${words}.`;
+  }
   return undefined;
 }

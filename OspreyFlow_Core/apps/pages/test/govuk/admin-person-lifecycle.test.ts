@@ -114,7 +114,8 @@ function selects(html: string): { label: string; options: string[] }[] {
     return { label: textOf(new RegExp(`<label for="${id}">([^<]*)</label>`).exec(main)?.[1] ?? ""), options: [...(m[2] as string).matchAll(/<option\b[^>]*>([^<]*)<\/option>/g)].map((o) => o[1] as string) };
   });
 }
-const TRANSFERS = { action: "disable", to_1: "p-morgan", to_2: "p-morgan", to_3: "p-casey" };
+// Each select is named by its item (catch-up, 29 November 2026), never by its place.
+const TRANSFERS = { action: "disable", "to:investigation:case-estuary": "p-morgan", "to:view:view-harbour": "p-morgan", "to:board:board-ferry": "p-casey" };
 
 describe("disable, enable, remove and name an Author (the govuk tree)", () => {
   it("AP38: Disable… on an enabled person's page opens the plan; a person without the right gets the 404 page", async () => {
@@ -179,18 +180,19 @@ describe("disable, enable, remove and name an Author (the govuk tree)", () => {
     const refused = await world({ refused_recipients: ["p-casey"] });
     const r = await post(refused, TRANSFERS);
     expect(r.status).toBe(409);
-    expect(mainOf(r.text)).not.toContain("p-casey");
+    // Visible words: an option's value is an account id by design, and never shown.
+    expect(textOf(mainOf(r.text))).not.toContain("p-casey");
     expect(textOf(mainOf(r.text))).toContain("Casey Test");
     const moved = await world({ not_in_plan: true });
     const m = await post(moved, TRANSFERS);
     expect(m.status).toBe(409);
-    expect(mainOf(m.text)).not.toContain("board-ferry");
+    expect(textOf(mainOf(m.text))).not.toContain("board-ferry");
     expect(textOf(mainOf(m.text))).toContain(ADMIN_LIFECYCLE_WORDS.notInPlan);
   });
 
   it("AP41: a choice left empty is refused on the page, naming the item, and nothing is sent", async () => {
     const w = await world();
-    const sent = await post(w, { ...TRANSFERS, to_2: "" });
+    const sent = await post(w, { ...TRANSFERS, "to:view:view-harbour": "" });
     expect(sent.status).toBe(422);
     expect(textOf(mainOf(sent.text))).toContain(ADMIN_LIFECYCLE_WORDS.chooseFor("Harbour view (view)"));
     expect(writes(w.conduit)).toEqual([]);
@@ -204,7 +206,8 @@ describe("disable, enable, remove and name an Author (the govuk tree)", () => {
     const refused = await world({ refused_recipients: ["p-casey"] });
     const r = await post(refused, TRANSFERS);
     expect(r.status).toBe(409);
-    expect(textOf(mainOf(r.text))).toContain("the person chosen cannot take that item");
+    // The Conduit's own sentence, the recipient by their name (the real one begins with their account id).
+    expect(textOf(mainOf(r.text))).toContain("Ferry board (board): Casey Test is not cleared to the marking it needs; choose someone who is.");
     expect(selects(r.text).length).toBe(3);
     expect(mainOf(r.text)).not.toContain("recipient_refused");
     const incomplete = await world({ disable_incomplete: true });
@@ -212,7 +215,8 @@ describe("disable, enable, remove and name an Author (the govuk tree)", () => {
     expect(i.status).toBe(502);
     expect(textOf(mainOf(i.text))).toContain(ADMIN_LIFECYCLE_WORDS.incomplete);
     expect(i.text).not.toContain("idp.internal");
-    expect(selects(i.text).length).toBe(3);
+    // The transfers made stand (`app.py`: "The transfers just made stand"), so the plan read afresh holds nothing left to transfer.
+    expect(selects(i.text).length).toBe(0);
   });
 
   it("AP43: Enable on a disabled person's page is one POST with no body, then a 303 and a banner", async () => {

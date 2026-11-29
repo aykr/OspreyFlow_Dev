@@ -404,7 +404,9 @@ describe("the fixture Conduit refuses what the real routes refuse", () => {
     // A DELETE on the rows path is not 405 in the real Conduit: Starlette prefers a later full match to an earlier method-only one, so it
     // reaches `DELETE /v1/admin/people/{user_id}` as a person called "rows" (catch-up of 29 November 2026, probed against the real router).
     // That route asks for the right first; on Keycloak a person it cannot find is 502 `identity_provider_refused`, "no such person".
-    const deleteRows = await fetch(`${w.conduit.url}/v1/admin/people/rows`, { ...as, method: "DELETE" });
+    // The removal checks first that someone would still manage people (`leaves_no_people_manager`), so the world holds a manager.
+    const managed = await world({ people: [account({ id: "p-alex", username: "alex.example", name: "Alex Example", roles: ["osprey-admin"] })] });
+    const deleteRows = await fetch(`${managed.conduit.url}/v1/admin/people/rows`, { headers: { authorization: `Bearer ${managed.token}` }, method: "DELETE" });
     expect([deleteRows.status, await deleteRows.json()]).toEqual([502, { error: "identity_provider_refused", detail: "no such person" }]);
     const unprivileged = await world({ rights: [] });
     const asUnprivileged = await fetch(`${unprivileged.conduit.url}/v1/admin/people/rows`, { headers: { authorization: `Bearer ${unprivileged.token}` }, method: "DELETE" });

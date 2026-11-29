@@ -75,7 +75,7 @@ async function write(conduit: Conduit, call: Call): Promise<Reply | undefined> {
 }
 
 /** The plan's page, from fresh reads: the plan and the scheme (for who clears each item), after the list. */
-async function planPage(conduit: Conduit, person: Person, candidates: Candidate[], status: number, chosen: Record<number, string>, errors: Record<number, string>, said?: string): Promise<SectionOutcome> {
+async function planPage(conduit: Conduit, person: Person, candidates: Candidate[], status: number, chosen: Record<string, string>, errors: Record<string, string>, said?: string): Promise<SectionOutcome> {
   const plan = await ask(conduit, v1("admin", "people", person.id, "disable-plan"));
   if (plan?.status === 401) return ended();
   if (plan !== undefined && plan.status === 409) {
@@ -165,10 +165,10 @@ export async function lifecyclePost(req: Request, conduit: Conduit, body: Record
   if (reply === undefined) return notDone(502, person);
   if (reply.status === 401) return ended();
   if (reply.status === 200) return done(req, personHref(id), ADMIN_LIFECYCLE_WORDS.disabled(person.name));
-  const words = lifecycleRefusalOf(reply.status, reply.json);
+  const words = lifecycleRefusalOf(reply.status, reply.json, [person, ...candidates]);
   if (words === undefined) return reply.status === 403 || reply.status === 404 ? { kind: "not-found" } : notDone(502, person);
   // The refusal said, and the plan drawn again from a fresh read: what stands is the Conduit's to say.
-  return planPage(conduit, person, candidates, reply.status, chosen, { 0: words });
+  return planPage(conduit, person, candidates, reply.status, chosen, { "": words });
 }
 
 async function answered(req: Request, reply: Reply | undefined, person: Person, at: string, words: string): Promise<SectionOutcome> {
