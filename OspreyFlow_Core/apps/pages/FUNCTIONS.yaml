@@ -66,16 +66,16 @@ functions:
     name: "Studio: Sources (register, source page, governance)"
     where: "apps/workspace/src/ingest/studio/SourcesTab.tsx, useRegisteredSources.ts, apps/workspace/src/ingest/sources/ except ScreeningLists; uses apps/workspace/src/content/AddFiles.tsx"
     slice: "IS5b"
-    scenario: "B1, B2, B3, B13"
-    route: ""
+    scenario: "B1, B2, B3, B13, SN1, SN2, SN3, SN4, SN5, SN6, SN7, SN8, SN9, SN10, SN11, SN12, SN13, SN14, SN15, SN16, SN17, SN18, SN19, SN20, SN21, SN22, SN23, SN24, SN25, SN26, SN27, SN28, SN29, SN30, SN31, SN32, SN33, SN34, SN35, SN36, SN37, SN38, SN39, SN40, SN41, SN42, SN43, SN44, SN45, SN46"
+    route: "/studio/sources"
     status: "planned"
   # C2 (spec/08) is proposed, not owner-ruled, so it is not a scenario.
   - id: studio-screening-lists
     name: "Studio: screening lists"
     where: "apps/workspace/src/ingest/sources/ScreeningLists.tsx"
     slice: "IS5c"
-    scenario: ""
-    route: ""
+    scenario: "SL1, SL2, SL3, SL4, SL5, SL6, SL7, SL8, SL9, SL10, SL11, SL12, SL13, SL14, SL15, SL16, SL17, SL18, SL19, SL20, SL21, SL22, SL23, SL24, SL25"
+    route: "/studio/screening-lists"
     status: "planned"
   # In FUNCTIONS.yaml with an empty route, not an exception (the owner, 20 November 2026).
   - id: studio-dataset-map
@@ -119,8 +119,8 @@ functions:
     name: "Studio: Connect (with Profile and Deduplicate)"
     where: "apps/workspace/src/ingest/ConnectScreen.tsx, ProfileScreen.tsx, DeduplicateControl.tsx, mounted from dag/NodeDrawer.tsx"
     slice: "IS5f"
-    scenario: "B1, B2, B3"
-    route: ""
+    scenario: "B1, B2, B3, CN1, CN2, CN3, CN4, CN5, CN6, CN7, CN8, CN9, CN10, CN11, CN12, CN13, CN14, CN15, CN16, CN17, CN18, CN19, CN20, CN21, CN22, CN23, CN24, CN25, CN26, CN27, CN28, CN29, CN30, CN31, CN32"
+    route: "/studio/connect"
     status: "planned"
   # C1 (spec/08) is proposed, not owner-ruled.
   - id: studio-verify
@@ -231,7 +231,7 @@ functions:
     name: "Timeline and playback"
     where: "apps/workspace/src/timeline/, apps/workspace/src/playback/"
     slice: "R5"
-    scenario: "A4, A5, A11, B16, B17, B18"
+    scenario: "A4, A5, A11, B16, B17, B18, TL1, TL2, TL3, TL4, TL5, TL6, TL7, TL8, TL9, TL10, TL11, TL12, TL13, TL14, TL15, TL16"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -247,7 +247,7 @@ functions:
     name: "Documents: reader, a node's Messages, adding files"
     where: "apps/workspace/src/reader/, apps/workspace/src/dossier/, apps/workspace/src/content/"
     slice: "R5"
-    scenario: "A6, B6, DR1, DR2, DR3, DR4, DR5, DR6, DR7, DR8, DR9, DR10, DR11, DR12, DR13, DR14, DR15, DR16, DR17, DR18, DR19, DR20"
+    scenario: "A6, B6, DR1, DR2, DR3, DR4, DR5, DR6, DR7, DR8, DR9, DR10, DR11, DR12, DR13, DR14, DR15, DR16, DR17, DR18, DR19, DR20, DR21, DR22, DR23, DR24, DR25, DR26, DR27, DR28, DR29, DR30, DR31, DR32, DR33, DR34, DR35, DR36"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.

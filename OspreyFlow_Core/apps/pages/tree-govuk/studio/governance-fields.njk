@@ -1,0 +1,38 @@
+{#- A source's governance as GOV.UK fields (slice IS5b3; scenario SN23; React's `GovernanceFields.tsx`): the marking (the classification as
+    radios, the handling code, the originator, the owning unit and the units its rows may name), the legal basis and the refresh. One
+    macro, which a source's edit uses and IS5b4's registration will; nothing is posted that it does not show. `form` is the form's values
+    as text, `markings` the classifications offered (at or below the reader's clearance), `codes` the scheme's handling codes, `gw` the
+    words (`server/views/sourceGovernanceWords.ts`). Complete without a script: every refresh field is drawn, and the route reads only
+    those its choice needs. -#}
+{% macro governanceFields(form, markings, codes, gw) %}
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ gw.classification }}</legend>
+<div class="govuk-radios govuk-radios--small">{% for m in markings %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ m.id }}" name="classification" type="radio" value="{{ m.value }}"{% if m.checked %} checked{% endif %}>
+<label class="govuk-label govuk-radios__label" for="{{ m.id }}">{{ m.label }}</label></div>
+{% endfor %}</div></fieldset></div>
+<div class="govuk-form-group"><label class="govuk-label" for="governance-handling-code">{{ gw.handlingCode }}</label>
+<select class="govuk-select" id="governance-handling-code" name="handling_code"><option value="">{{ gw.chooseCode }}</option>{% for c in codes %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></div>
+<div class="govuk-form-group"><label class="govuk-label" for="governance-originator">{{ gw.originator }}</label>
+<input class="govuk-input" id="governance-originator" name="originator" type="text" value="{{ form.originator }}"></div>
+<div class="govuk-form-group"><label class="govuk-label" for="governance-owning-unit">{{ gw.owningUnit }}</label>
+<input class="govuk-input" id="governance-owning-unit" name="owning_unit" type="text" value="{{ form.owning_unit }}"></div>
+<div class="govuk-form-group"><label class="govuk-label" for="governance-units">{{ gw.units }}</label>
+<input class="govuk-input" id="governance-units" name="units" type="text" value="{{ form.units }}"></div>
+<div class="govuk-form-group"><label class="govuk-label" for="governance-legal-basis">{{ gw.legalBasis }}</label>
+<textarea class="govuk-textarea" id="governance-legal-basis" name="legal_basis" rows="3">{{ form.legal_basis }}</textarea></div>
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ gw.refresh }}</legend>
+<div class="govuk-radios govuk-radios--small">
+<div class="govuk-radios__item"><input class="govuk-radios__input" id="governance-refresh-manual" name="refresh_trigger" type="radio" value="manual"{% if form.refresh_trigger != "watch" %} checked{% endif %}>
+<label class="govuk-label govuk-radios__label" for="governance-refresh-manual">{{ gw.byHand }}</label></div>
+<div class="govuk-radios__item"><input class="govuk-radios__input" id="governance-refresh-watch" name="refresh_trigger" type="radio" value="watch"{% if form.refresh_trigger == "watch" %} checked{% endif %}>
+<label class="govuk-label govuk-radios__label" for="governance-refresh-watch">{{ gw.watch }}</label></div>
+</div></fieldset></div>
+<div class="govuk-form-group"><label class="govuk-label" for="governance-pattern">{{ gw.pattern }}</label>
+<input class="govuk-input govuk-input--width-20" id="governance-pattern" name="refresh_pattern" type="text" spellcheck="false" value="{{ form.refresh_pattern }}"></div>
+<div class="govuk-form-group"><label class="govuk-label" for="governance-mode">{{ gw.mode }}</label>
+<select class="govuk-select" id="governance-mode" name="refresh_mode"><option value="snapshot"{% if form.refresh_mode != "incremental" %} selected{% endif %}>{{ gw.snapshot }}</option><option value="incremental"{% if form.refresh_mode == "incremental" %} selected{% endif %}>{{ gw.incremental }}</option></select></div>
+<div class="govuk-form-group"><label class="govuk-label" for="governance-dropped">{{ gw.dropped }}</label>
+<select class="govuk-select" id="governance-dropped" name="refresh_dropped"><option value="keep"{% if form.refresh_dropped != "withdraw" %} selected{% endif %}>{{ gw.keep }}</option><option value="withdraw"{% if form.refresh_dropped == "withdraw" %} selected{% endif %}>{{ gw.withdraw }}</option></select></div>
+<div class="govuk-form-group"><label class="govuk-label" for="governance-watermark">{{ gw.watermark }}</label>
+<input class="govuk-input govuk-input--width-20" id="governance-watermark" name="refresh_watermark" type="text" spellcheck="false" value="{{ form.refresh_watermark }}"></div>
+<p class="govuk-body-s">{{ gw.watchNote }}</p>
+{% endmacro %}

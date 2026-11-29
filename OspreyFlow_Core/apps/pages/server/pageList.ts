@@ -29,12 +29,16 @@ import { modelProposals } from "./modelProposals.js";
 import { publishPage } from "./publish.js";
 import { packTrends } from "./packTrends.js";
 import { studioFrame, studioReleases } from "./studio.js";
+import { studioSources } from "./studioSources.js";
 import { askPage } from "./ask.js";
 import { studioRuns } from "./runs.js";
 import { studioPromotions } from "./promotions.js";
 import { studioDrawnMerge } from "./drawnMerge.js";
 import { studioExternal } from "./external.js";
 import { studioVerify } from "./verify.js";
+import { timelinePage } from "./timeline.js";
+import { screeningLists } from "./screeningLists.js";
+import { studioConnect } from "./studioConnect.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -58,4 +62,8 @@ export const PAGES: readonly PageModule[] = [
   studioDrawnMerge,
   studioExternal,
   studioVerify,
+  studioSources,
+  timelinePage,
+  screeningLists,
+  studioConnect,
 ];

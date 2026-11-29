@@ -171,14 +171,14 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(said.text).not.toContain("studio-proposals-reminder");
   });
 
-  it("SF6: the five places are links in order, the open one marked; on the GOV.UK tree a place goes to its GOV.UK page (Releases, since GS3) and the others to the workspace's Studio", async () => {
+  it("SF6: the five places are links in order, the open one marked; on the GOV.UK tree a place goes to its GOV.UK page (Releases, since GS3; Sources, since IS5b1) and the others to the workspace's Studio", async () => {
     const w = await make();
     const res = await w.get(`/studio?case=${CASE_ID}&name=typed-text`);
     const tabs = tabsOf(res.text);
     expect(tabs.map((t) => t.label)).toEqual(["1 Model", "2 Sources", "3 Pipelines", "4 Runs", "5 Releases"]);
-    // Model, Runs and Releases are GOV.UK pages (slices GS1, IS5d1 and GS3); the other places are not yet, so no tab points at a
-    // `/studio/…` path this tree does not serve.
-    expect(tabs.map((t) => t.href)).toEqual([`/studio/model?case=${CASE_ID}`, WORKSPACE, WORKSPACE, `/studio/runs?case=${CASE_ID}`, `/studio/releases?case=${CASE_ID}`]);
+    // Model, Sources, Runs and Releases are GOV.UK pages (slices GS1, IS5b1, IS5d1 and GS3); Pipelines is not yet, so no tab points
+    // at a `/studio/…` path this tree does not serve.
+    expect(tabs.map((t) => t.href)).toEqual([`/studio/model?case=${CASE_ID}`, `/studio/sources?case=${CASE_ID}`, WORKSPACE, `/studio/runs?case=${CASE_ID}`, `/studio/releases?case=${CASE_ID}`]);
     for (const tab of tabs) {
       expect(tab.attrs).toContain('class="govuk-link"');
       expect(tab.attrs).not.toContain("tabindex");

@@ -43,6 +43,9 @@ SCENARIO_TESTS = [
     "test_govuk_studio_drawn_merge_scenario",
     "test_govuk_studio_external_scenario",
     "test_govuk_studio_verify_scenario",
+    "test_govuk_studio_sources_scenario",
+    "test_govuk_screening_lists_scenario",
+    "test_govuk_studio_connect_scenario",
 ]
 
 #: The page's own path, where its test has no `PATH` (or `ROUTE`) of its own.

@@ -1,0 +1,214 @@
+/**
+ * A source's governance and its default marking, edited by form on the GOV.UK tree's Sources place (slice IS5b3; ADR-140 decision 7,
+ * Amendments 4 and 19, SE2's marking rule; FUNCTIONS row `studio-sources`; scenario SN23 to SN32). Part of `studioSources.ts`'s page:
+ *
+ *   GET  /studio/sources?case=<case>&source=<id>&edit=governance        the governance form, filled as stored
+ *   GET  /studio/sources?case=<case>&source=<id>&edit=default-marking   the default marking's radios
+ *   POST /studio/sources   `action` governance or default-marking       the edit: `PATCH …/governance` or `PUT …/default-marking`
+ *
+ * Every read and write is made as the person and the Conduit authorises each (rules 3 and 4); the rights the words say are the route's,
+ * all of them (the brief's question 2, (a)), and a post is sent whatever the page guesses. The markings offered are the handling
+ * scheme's classifications at or below the reader's own clearance (`GET /v1/me`), with the one the source keeps: this narrows what is
+ * offered, never what is allowed (question 1, (a)); the route judges each, SE2's rule, and its `problems` are said as they come. Nothing is
+ * sent that the form did not show: a governance edit is exactly `SourceGovernanceInput`, a default marking exactly
+ * `{"default_marking": …}`, null to clear it. A race (409 `source_changed`) is said, the form read again as stored, and what the person
+ * entered listed beside it, never sent again by itself.
+ */
+import type { Request, Response } from "express";
+
+import { ConduitUnreachable, v1 } from "./conduit.js";
+import type { Conduit, Reply } from "./conduit.js";
+import { context } from "./studio.js";
+import type { Frame } from "./studio.js";
+import {
+  GOVERNANCE_FIELDS,
+  GOVERNANCE_WORDS,
+  governanceBody,
+  governanceFormFrom,
+  governanceFormOf,
+  missingOf,
+  offeredMarkings,
+} from "./views/sourceGovernanceWords.js";
+import type { GovernanceForm } from "./views/sourceGovernanceWords.js";
+import { readSource } from "./views/sourcePageWords.js";
+import type { SourceDetail } from "./views/sourcePageWords.js";
+import { SOURCES_WORDS } from "./views/studioSourcesWords.js";
+import { refusalWords, whyNot } from "./views/studioWords.js";
+
+export type EditWhat = "governance" | "default-marking";
+const GOVERNANCE_NEEDS = ["edit_pipelines", "add_ingest_files"] as const;
+const DEFAULT_NEEDS = ["publish_pipelines", "add_ingest_files", "edit_pipelines"] as const;
+
+interface EditView {
+  kind: "refused" | "unreadable" | "governance" | "default-marking";
+  problem: string[] | null;
+  sourceId: string;
+  name: string;
+  back: string;
+  form: GovernanceForm | null;
+  markings: { value: string; label: string; checked: boolean; id: string }[];
+  codes: { value: string; label: string; selected: boolean }[];
+  why: string | null;
+  yours: string[];
+}
+
+const sourceHref = (caseId: string, sourceId: string): string => `/studio/sources?${new URLSearchParams({ case: caseId, source: sourceId }).toString()}`;
+
+async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Reply | undefined> {
+  try {
+    return await conduit(call);
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return undefined;
+    throw error;
+  }
+}
+
+function bare(frame: Frame, kind: EditView["kind"], sourceId: string, problem: string[] | null): EditView {
+  return { kind, problem, sourceId, name: "", back: sourceHref(frame.caseId ?? "", sourceId), form: null, markings: [], codes: [], why: null, yours: [] };
+}
+
+function render(req: Request, res: Response, frame: Frame, view: EditView, status = 200): void {
+  res.status(status).render(
+    "studio/source-edit",
+    context(req, frame, { title: view.kind === "default-marking" ? GOVERNANCE_WORDS.defaultTitle : GOVERNANCE_WORDS.governanceTitle, ev: view, gw: GOVERNANCE_WORDS }),
+  );
+}
+
+interface Scheme {
+  classification: string[];
+  codes: [string, string][];
+}
+
+function readScheme(value: unknown): Scheme | undefined {
+  const s = value as { classification?: unknown; handling_codes?: unknown } | undefined;
+  if (!s || !Array.isArray(s.classification) || !s.classification.every((c) => typeof c === "string")) return undefined;
+  const codes = typeof s.handling_codes === "object" && s.handling_codes !== null ? Object.entries(s.handling_codes as Record<string, { label?: unknown }>) : [];
+  return { classification: s.classification as string[], codes: codes.map(([code, h]) => [code, typeof h?.label === "string" ? h.label : code]) };
+}
+
+/** Reads the source, the scheme and the reader's clearance, as the person, and draws the edit's form. */
+export async function showEdit(
+  req: Request,
+  res: Response,
+  frame: Frame,
+  sourceId: string,
+  what: EditWhat,
+  over: { problem?: string[]; status?: number; form?: GovernanceForm; chosen?: string | null; yours?: GovernanceForm } = {},
+): Promise<void> {
+  const conduit = frame.conduit as Conduit;
+  const datasetId = frame.datasetId as string;
+  const [sourceReply, schemeReply, meReply] = await Promise.all([
+    ask(conduit, { path: v1("datasets", datasetId, "sources", sourceId) }),
+    ask(conduit, { path: "/v1/handling-scheme" }),
+    ask(conduit, { path: "/v1/me" }),
+  ]);
+  const refused = sourceReply?.status === 401 || sourceReply?.status === 403 || sourceReply?.status === 404 ? sourceReply.status : null;
+  if (refused !== null) {
+    render(req, res, frame, bare(frame, "refused", sourceId, [refusalWords(refused, undefined, SOURCES_WORDS.refusedWhat)]), refused);
+    return;
+  }
+  const s: SourceDetail | undefined = sourceReply?.status === 200 ? readSource(sourceReply.json) : undefined;
+  const scheme = schemeReply?.status === 200 ? readScheme(schemeReply.json) : undefined;
+  if (s === undefined || scheme === undefined) {
+    render(req, res, frame, bare(frame, "unreadable", sourceId, [s === undefined ? SOURCES_WORDS.unreadable : GOVERNANCE_WORDS.schemeUnreadable]), 502);
+    return;
+  }
+  const clearance = meReply?.status === 200 && typeof (meReply.json as { clearance?: unknown })?.clearance === "string" ? ((meReply.json as { clearance: string }).clearance) : null;
+  const current = typeof s.handling["classification"] === "string" ? (s.handling["classification"] as string) : null;
+  const caseId = frame.caseId as string;
+  const stored = governanceFormOf(s.handling, s.legal_basis, s.refresh as unknown as Record<string, unknown>);
+  const base = { ...bare(frame, what, sourceId, over.problem ?? null), name: s.name, back: sourceHref(caseId, sourceId), yours: over.yours === undefined ? [] : yoursOf(over.yours, stored) };
+  if (what === "governance") {
+    const form = over.form ?? stored;
+    render(
+      req,
+      res,
+      frame,
+      {
+        ...base,
+        form,
+        markings: offeredMarkings(scheme.classification, clearance, current).map((m) => ({ value: m, label: m, checked: m === form.classification, id: `governance-classification-${m.replace(/[^A-Za-z0-9-]/g, "-")}` })),
+        codes: scheme.codes.map(([code, label]) => ({ value: code, label: `${code}: ${label}`, selected: code === form.handling_code })),
+        why: whyNot(frame.rights, GOVERNANCE_NEEDS),
+      },
+      over.status ?? 200,
+    );
+    return;
+  }
+  const chosen = over.chosen !== undefined ? over.chosen : s.default_marking;
+  render(
+    req,
+    res,
+    frame,
+    {
+      ...base,
+      markings: [
+        { value: "", label: GOVERNANCE_WORDS.noDefaultOption, checked: chosen === null || chosen === "", id: "default-marking-none" },
+        ...offeredMarkings(scheme.classification, clearance, s.default_marking).map((m) => ({ value: m, label: m, checked: m === chosen, id: `default-marking-${m.replace(/[^A-Za-z0-9-]/g, "-")}` })),
+      ],
+      why: whyNot(frame.rights, DEFAULT_NEEDS),
+    },
+    over.status ?? 200,
+  );
+}
+
+/** What the person entered that is not as stored now, in words, beside a form read again after a race. */
+function yoursOf(form: GovernanceForm, stored: GovernanceForm): string[] {
+  const w = GOVERNANCE_WORDS;
+  const names: Record<string, string> = {
+    classification: w.classification,
+    handling_code: w.handlingCode,
+    originator: w.originator,
+    owning_unit: w.owningUnit,
+    units: w.units,
+    legal_basis: w.legalBasis,
+  };
+  return GOVERNANCE_FIELDS.filter((k) => names[k] !== undefined && form[k].trim() !== stored[k].trim()).map((k) => `${names[k] as string}: ${form[k]}`);
+}
+
+/** The edit posted: sent as the person whatever the page guesses, and its answer said. */
+export async function editPost(req: Request, res: Response, frame: Frame, sourceId: string, what: EditWhat, fields: Record<string, string>): Promise<void> {
+  const conduit = frame.conduit as Conduit;
+  const datasetId = frame.datasetId as string;
+  const caseId = frame.caseId as string;
+  const base = v1("datasets", datasetId, "sources", sourceId);
+  const form = governanceFormFrom(fields);
+  let reply: Reply | undefined;
+  if (what === "governance") {
+    const missing = missingOf(form);
+    if (missing.length > 0) {
+      await showEdit(req, res, frame, sourceId, what, { problem: [GOVERNANCE_WORDS.stillToGive(missing)], status: 400, form });
+      return;
+    }
+    reply = await ask(conduit, { method: "PATCH", path: `${base}/governance`, json: governanceBody(form) });
+  } else {
+    const chosen = (fields["default_marking"] ?? "").trim();
+    reply = await ask(conduit, { method: "PUT", path: `${base}/default-marking`, json: { default_marking: chosen === "" ? null : chosen } });
+  }
+  const edited = reply?.status === 200 ? (reply.json as { source?: { version?: unknown }; needs_attention?: unknown } | undefined) : undefined;
+  if (edited !== undefined && typeof edited.source?.version === "number") {
+    const flagged = Array.isArray(edited.needs_attention) ? edited.needs_attention.filter((x): x is string => typeof x === "string") : [];
+    req.session.sourceChanged = { datasetId, sourceId, words: GOVERNANCE_WORDS.saved(edited.source.version, flagged) };
+    res.redirect(303, sourceHref(caseId, sourceId));
+    return;
+  }
+  const said = reply?.json as { error?: unknown; problems?: unknown; detail?: unknown } | undefined;
+  const keep = what === "governance" ? { form } : { chosen: (fields["default_marking"] ?? "").trim() || null };
+  if (reply?.status === 401 || reply?.status === 403 || (reply?.status === 404 && typeof said?.error !== "string")) {
+    // The right, the dataset's gate, the role or the source: one sentence, and nothing of the source.
+    render(req, res, frame, bare(frame, "refused", sourceId, [refusalWords(reply.status, undefined, GOVERNANCE_WORDS.changeWhat)]), reply.status);
+    return;
+  }
+  if (reply?.status === 409 && said?.error === "source_changed") {
+    // Read again as stored now; what the person entered is said beside it, never sent again by itself.
+    await showEdit(req, res, frame, sourceId, what, { problem: [GOVERNANCE_WORDS.race], status: 409, ...(what === "governance" ? { yours: form } : {}) });
+    return;
+  }
+  if (reply !== undefined && reply.status >= 400 && reply.status < 500) {
+    const problems = Array.isArray(said?.problems) && said.problems.every((p) => typeof p === "string") ? (said.problems as string[]) : null;
+    const words = problems ?? [typeof said?.detail === "string" && said.detail.trim() !== "" ? said.detail : refusalWords(reply.status, reply.json, GOVERNANCE_WORDS.changeWhat)];
+    await showEdit(req, res, frame, sourceId, what, { problem: words, status: reply.status, ...keep });
+    return;
+  }
+  await showEdit(req, res, frame, sourceId, what, { problem: [refusalWords(502, undefined, GOVERNANCE_WORDS.changeFailed)], status: 502, ...keep });
+}

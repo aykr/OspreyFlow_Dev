@@ -52,6 +52,12 @@ import { answerDrawnMerge } from "../govuk/drawnMergeConduit.js";
 import { answerRemovedLayers } from "../govuk/removedLayersConduit.js";
 import { answerExternal } from "../govuk/externalConduit.js";
 import { answerVerify } from "../govuk/verifyConduit.js";
+import { answerSources } from "../govuk/studioSourcesConduit.js";
+import { SCHEME, answerGovernance } from "../govuk/sourceGovernanceConduit.js";
+import { answerRegister } from "../govuk/sourceRegisterConduit.js";
+import { answerLists } from "../govuk/screeningConduit.js";
+import { answerManage } from "../govuk/screeningManageConduit.js";
+import { answerConnect } from "../govuk/connectConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -107,6 +113,8 @@ export interface Person {
    * dataset's own gate and the rights (`refuse_loading_a_composite`, `services/api/app.py`).
    */
   datasetKind?: "composite" | "drawn";
+  /** The person's clearance as `GET /v1/me` answers it (slice IS5b3); OFFICIAL when not given. */
+  clearance?: string;
 }
 
 /** The words the real Conduit sends with those 409s, as `dataset_scope.py` and `app.py` word them (the composite named: past the gate). */
@@ -322,7 +330,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     const has = (...rights: string[]): boolean => rights.every((r) => person.rights.includes(r));
 
     if (path === "/v1/me" && method === "GET") {
-      return json(res, 200, { id: person.id ?? "analyst-1", clearance: "OFFICIAL", org_unit: "unit-1", roles: person.roles ?? [], receivable_handling_codes: [] });
+      return json(res, 200, { id: person.id ?? "analyst-1", clearance: person.clearance ?? "OFFICIAL", org_unit: "unit-1", roles: person.roles ?? [], receivable_handling_codes: [] });
     }
     if (path === "/v1/me/rights" && method === "GET") return json(res, 200, { rights: [...person.rights].sort() });
     if (path === "/v1/investigations" && method === "GET") return json(res, 200, person.cases);
@@ -488,12 +496,52 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       })
     )
       return;
-    found = /^\/v1\/datasets\/([^/]+)\/sources$/.exec(path);
-    if (found && method === "GET") {
-      if (!has("add_ingest_files")) return json(res, 403, { detail: "Missing right: add_ingest_files" });
-      if (!visibleDataset(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
-      return json(res, 200, person.sources ?? []);
-    }
+    // The handling scheme (any signed-in person), and a source's governance edit and default marking, in the real routes' order (IS5b3).
+    if (path === "/v1/handling-scheme" && method === "GET") return json(res, 200, SCHEME);
+    found = /^\/v1\/datasets\/([^/]+)\/sources\/([^/]+)\/(governance|default-marking)$/.exec(path);
+    if (
+      found &&
+      answerGovernance(res, {
+        method,
+        dataset: decodeURIComponent(found[1] as string),
+        sourceId: decodeURIComponent(found[2] as string),
+        route: found[3] as string,
+        body,
+        person,
+        clearance: person.clearance ?? "OFFICIAL",
+        has,
+        visibleDataset,
+        compositeWords: COMPOSITE_WORDS,
+      })
+    )
+      return;
+    // Connect: the connectors, the case's files on the server, and a pipeline draft's own settings, in the real routes' order (IS5f1).
+    if (answerConnect(res, { method, path, body, query: target.searchParams, person, has, visibleCase: (id) => visibleCase(id) !== undefined && !(person.casesDenied ?? []).includes(id), compositeWords: COMPOSITE_WORDS })) return;
+    // Managing the screening lists, and a dataset's own list rows, in the real routes' order (IS5c2).
+    if (answerManage(res, { method, path, body, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
+    // The screening lists and a dataset's subscriptions to them, in the real routes' order (IS5c1).
+    if (answerLists(res, { method, path, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
+    // Registering a source, and the connections and files its steps offer, in the real routes' order (IS5b4).
+    if (answerRegister(res, { method, path, body, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
+    found = /^\/v1\/datasets\/([^/]+)\/sources((?:\/[^/]+)*)$/.exec(path);
+    // A dataset's sources and one source's reads and refresh, in the real routes' order (slices IS5b1 and IS5b2).
+    if (
+      found &&
+      answerSources(res, {
+        method,
+        rest: found[2] ?? "",
+        dataset: decodeURIComponent(found[1] as string),
+        body,
+        has,
+        visibleDataset,
+        datasetKind: person.datasetKind,
+        compositeWords: COMPOSITE_WORDS,
+        drawnWords: DRAWN_WORDS,
+        principalId: person.id ?? "analyst-1",
+        sources: person.sources,
+      })
+    )
+      return;
     found = /^\/v1\/datasets\/([^/]+)\/release$/.exec(path);
     if (found && method === "GET") {
       const dataset = decodeURIComponent(found[1] as string);

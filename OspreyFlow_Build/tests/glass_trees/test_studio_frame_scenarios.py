@@ -87,7 +87,7 @@ PAGE_TESTS = {
     / "studio-releases.spec.ts",
 }
 
-SECTION = "## Scenario S"
+SECTION = "## Scenario S —"  # its own heading: Scenario SN (IS5b1) and any later "S…" section start with "## Scenario S" too
 ID = re.compile(r"^(SF\d+|SR\d+|SK\d+|SO\d+)$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')((?:SF|SR|SK|SO)\d+): """)
 
@@ -533,7 +533,7 @@ def test_the_words_gate_finds_target_model_in_the_scenarios() -> None:
 def test_a_document_with_no_section_is_one_problem() -> None:
     _, tests, react, functions = planted()
     assert problems("# 08\n", tests, react, functions) == [
-        "spec/08 has no `## Scenario S` section with scenario rows"
+        f"spec/08 has no `{SECTION}` section with scenario rows"
     ]
 
 
