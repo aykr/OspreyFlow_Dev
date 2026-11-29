@@ -49,6 +49,8 @@ import { DEFINITION_WORDS, definitionOf, saveDefinition } from "./pipelineDefini
 import { editorPage } from "./pipelineEditor.js";
 import type { EditView } from "./pipelineEditor.js";
 import { EDIT_WORDS } from "./pipelineEditing.js";
+import { ACTION_WORDS, isAction, runAction } from "./pipelineActions.js";
+import type { Action, ActionOutcome } from "./pipelineActions.js";
 import { TARGET_WORDS, templateIn, writesSomething } from "./pipelineTargets.js";
 import type { DefinitionView } from "./pipelineDefinition.js";
 import { PREVIEW_WORDS, previewOf } from "./pipelinePreview.js";
@@ -80,6 +82,8 @@ const askedIn = (q: Record<string, unknown>): Asked => (q["pipeline"] === undefi
 function postedQuery(req: Request): Record<string, unknown> {
   const body = (req.body ?? {}) as Record<string, unknown>;
   // A form that carries a working copy is the editor's (slice IS4c1); any other is the definition's save (slice IS4d).
+  // A form naming one of the editor's three actions is that action (slice IS4e).
+  if (body["working"] === undefined && isAction(body["action"])) return { case: body["case"], pipeline: body["pipeline"], view: "actions" };
   return { case: body["case"], pipeline: body["pipeline"], view: body["working"] === undefined ? "definition" : "edit" };
 }
 
@@ -230,6 +234,8 @@ interface GovukPipeline {
   savedBanner: string | null;
   /** Whether the pipeline makes no item and no link yet: the finish rule's warning (slice IS4c3). */
   writesNothing: boolean;
+  /** What an action from the editor came to (slice IS4e): Test's report, or the deploy's and the run's words. */
+  actionOutcome: ActionOutcome | null;
 }
 
 /** Whether the Conduit would let a person at this level save this pipeline: the editor's level or above, and a draft. */
@@ -255,6 +261,7 @@ function draw(res: Response, status: number, view: GovukView, caseId: string | n
     dfw: DEFINITION_WORDS,
     ew: EDIT_WORDS,
     tw: TARGET_WORDS,
+    aw: ACTION_WORDS,
     vw: VERIFY_WORDS,
     kl: KEY_LABELS,
     caseId,
@@ -359,6 +366,12 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
     view.editor = answer.view;
     return draw(res, answer.status, view, caseId);
   }
+  // Test, Deploy, or Deploy and run now (slice IS4e): the Test and Deploy pages' own action, its outcome on the pipeline's page.
+  if (posted && q["view"] === "actions") {
+    const outcome = await runAction(conduit, caseId, pipelineId, (req.body as Record<string, unknown>)["action"] as Action);
+    view.actionOutcome = outcome;
+    return draw(res, outcome.kind === "report" ? 200 : outcome.status, view, caseId);
+  }
   if (q["saved"] === "1" && q["view"] === undefined) view.savedBanner = EDIT_WORDS.saved;
   // The finish rule (slice IS4c3; ADR-140 Amendment 23 point 4), said on the pipeline's own page too.
   view.writesNothing = !writesSomething(templateIn(outcome.body as Record<string, unknown>));
@@ -404,7 +417,7 @@ function govukPipeline(
     current: chosen?.at === "step" && chosen.id === step.id,
   }));
   const made = madeThings(outcome.body, here, chosen ?? null);
-  const view: GovukPipeline = { kind: "pipeline", pipeline: outcome.pipeline, steps, made, drawer: null, notice: null, previewAsked: at.preview, preview: null, definition: null, definitionHref: `${here}&view=definition#definition`, pipelineId: at.pipelineId, backHref: here, editor: null, editWords: null, editHref: null, savedBanner: null, writesNothing: false };
+  const view: GovukPipeline = { kind: "pipeline", pipeline: outcome.pipeline, steps, made, drawer: null, notice: null, previewAsked: at.preview, preview: null, definition: null, definitionHref: `${here}&view=definition#definition`, pipelineId: at.pipelineId, backHref: here, editor: null, editWords: null, editHref: null, savedBanner: null, writesNothing: false, actionOutcome: null };
   if (chosen === null) return view;
   const stepAnchor = (id: string): string => `step-${steps.find((s) => s.id === id)?.number ?? ""}`;
   const drawer =

@@ -39,6 +39,8 @@ import { readPipeline } from "./views/pipelinesWords.js";
 import type { DrawnStep } from "./views/pipelinesWords.js";
 import { TARGET_WORDS, addTargetItem, addTargetLink, applyItem, chooseLink, lineIntoTargets, modelOf, readTemplate, removeTarget, tableName, templateIn, writesSomething } from "./pipelineTargets.js";
 import type { TargetEdit } from "./pipelineTargets.js";
+import { actionsView } from "./pipelineActions.js";
+import type { ActionsView } from "./pipelineActions.js";
 
 type Graph = { nodes?: { id: string; kind: string; label: string; config?: Record<string, unknown> }[]; edges?: { source: string; target: string }[] };
 
@@ -88,6 +90,8 @@ export interface EditView {
   /** What an edit did that the person should know (a line that replaced what a step read). */
   said: string | null;
   targets: TargetsView;
+  /** Test, Deploy, and Deploy and run now (slice IS4e): what is offered, by right, over a saved pipeline that writes something. */
+  actions: ActionsView;
   discardHref: string;
 }
 
@@ -504,6 +508,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
       ],
     },
     targets,
+    actions: actionsView(rights, typeof at.body["version"] === "number" ? (at.body["version"] as number) : 0, { changes: total, writesNothing: writesSomething(kept) ? null : TARGET_WORDS.writesNothing }),
     said: edited.said ?? null,
     sqlCheck,
     discardHref: at.here,

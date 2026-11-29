@@ -113,7 +113,9 @@ describe("Test, Load now and Deploy from the GOV.UK editor (Scenario PE, IS4e)",
       w.conduit.calls.splice(0);
       const forged = await press(w, action);
       expect(writes(w).length, right).toBeGreaterThan(0);
-      expect(textOf(forged.text), right).not.toContain("Deployed as");
+      // A person who may deploy but not run is deployed, and the run is refused and said: the deploy stands, as the Deploy page says.
+      if (right === "run_pipelines") expect(textOf(forged.text)).not.toContain("then run");
+      else expect(textOf(forged.text), right).not.toContain("Deployed as");
       expect(textOf(forged.text), right).toMatch(/not available to you|needs rights you do not hold|could not/);
     }
     expect((await make()).me.pipelines?.[0]?.["status"]).toBe("draft");
@@ -135,7 +137,8 @@ describe("Test, Load now and Deploy from the GOV.UK editor (Scenario PE, IS4e)",
     const deployPage = await fromPage.get(`/studio/publish?case=${CASE_ID}&pipeline=${PIPELINE_ID}`);
     fromPage.conduit.calls.splice(0);
     await fromPage.post("/studio/publish", { case: CASE_ID, pipeline: PIPELINE_ID, action: "deploy-run" }, csrfFromPage(deployPage.text));
-    const sent = (w: World) => w.conduit.calls.filter((c) => c.path.startsWith(RECIPE)).map((c) => `${c.method} ${c.path.replace(RECIPE, "")} ${c.body}`);
+    // What the press writes, and its bodies: each page makes its own reads first (the editor its pipeline's, the Deploy page its frame's).
+    const sent = (w: World) => w.conduit.calls.filter((c) => c.method !== "GET" && c.path.startsWith(RECIPE)).map((c) => `${c.method} ${c.path.replace(RECIPE, "")} ${c.body}`);
     expect(sent(fromEditor)).toEqual(sent(fromPage));
     expect(sent(fromEditor)).toEqual(expect.arrayContaining([expect.stringMatching(/^POST \/publish /), expect.stringMatching(/^POST \/run /)]));
   });

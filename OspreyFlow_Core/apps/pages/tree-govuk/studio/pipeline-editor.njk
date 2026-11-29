@@ -14,6 +14,14 @@
 {% endmacro %}
 <section class="pipeline-editor" id="editor" tabindex="-1" aria-labelledby="editor-heading">
 <h2 class="govuk-heading-m" id="editor-heading">{{ ed.heading }}</h2>
+<div class="pipeline-actions" id="actions">
+<h3 class="govuk-heading-s">{{ aw.heading }}</h3>
+<p class="govuk-body">{{ aw.lede }}</p>
+{% if ed.actions.blocked %}<p class="govuk-body">{{ ed.actions.blocked }}</p>
+{% else %}{% for w in ed.actions.words %}<p class="govuk-body">{{ w }}</p>
+{% endfor %}{% if ed.actions.offered.length > 0 %}<div class="govuk-button-group">{% for a in ed.actions.offered %}<form method="post" action="/studio/pipelines" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="pipeline" value="{{ pipelineId }}"><button type="submit" class="govuk-button{% if not loop.first %} govuk-button--secondary{% endif %}" data-module="govuk-button" name="action" value="{{ a.action }}">{{ a.label }}</button></form>{% endfor %}</div>
+{% endif %}{% endif %}</div>
+<!-- actions -->
 <p class="govuk-body">{{ ew.lede }}</p>
 <p class="govuk-body"><strong class="govuk-tag govuk-tag--yellow">{{ ed.notSaved }}</strong></p>
 {% if ed.targets.writesNothing %}<div class="govuk-warning-text"><span class="govuk-warning-text__icon" aria-hidden="true">!</span><strong class="govuk-warning-text__text"><span class="govuk-visually-hidden">Warning</span> {{ tw.writesNothing }}</strong></div>
