@@ -1,0 +1,149 @@
+diff --git a/OspreyFlow_Build/spec/01_DOMAIN_MODEL.md b/OspreyFlow_Build/spec/01_DOMAIN_MODEL.md
+index effdbde97..9b74c7b38 100644
+--- a/OspreyFlow_Build/spec/01_DOMAIN_MODEL.md
++++ b/OspreyFlow_Build/spec/01_DOMAIN_MODEL.md
+@@ -2156,6 +2156,13 @@ clause before aggregating — there is no `raw_sql` escape hatch, deliberately
+ (`00_ARCHITECTURE.md` §2.2): an arbitrary SQL string cannot be access-filtered, the same reason
+ `GraphPort` never accepts free-form Gremlin.
+ 
++An event is read only by a principal who may read its own handling and both its ends' handlings,
++asked in the adapter's own `WHERE` before anything is counted, bucketed, grouped or returned, so no
++read counts, buckets or names an event by an end the reader cannot see (ADR-010 Amendment 3). An end
++whose handling is not known, or is a marking the scheme does not define, is read by no one. A node's
++re-mark changes the copy on every event naming it in the same request; events stored before the
++columns existed are filled at upgrade and read by no one until then.
++
+ ```python
+ class EventRecord(BaseModel):
+     event_id: str
+@@ -2173,6 +2180,8 @@ class EventRecord(BaseModel):
+     investigation_scope: str
+     handling: Handling               # carried per row, so a filtered query never joins back
+                                       # to the graph store to know what it may not show
++    source_handling: Handling | None = None   # ADR-010 Amendment 3: each end's handling, carried
++    target_handling: Handling | None = None   # per row for the same reason; None is not known
+ 
+ class EventFilter(BaseModel):
+     investigation_scope: str         # required — the event tables partition on it
+diff --git a/OspreyFlow_Build/spec/06_DECISIONS.md b/OspreyFlow_Build/spec/06_DECISIONS.md
+index 939c88f06..28039dd19 100644
+--- a/OspreyFlow_Build/spec/06_DECISIONS.md
++++ b/OspreyFlow_Build/spec/06_DECISIONS.md
+@@ -42504,3 +42504,105 @@ matched on a redraw.
+ - `tests/conformance/analytics_port/test_suite.py`:
+   `test_geocode_events_leaves_an_event_below_the_asked_marking_untouched`.
+ - The keyboard suite: the upload step's marking, chosen and sent by keyboard.
++
++### ADR-010, Amendment 3 (29 November 2026) — an analytics event carries the handling of both its ends, and is never counted, bucketed or named by an end the reader cannot see (SE9m)
++
++Status: proposed by slice SE9m from the owner's rulings of 29 November 2026, about 17:00 and 17:05 UTC (`RULINGS.md`: "the fix is in
++the Vault: `EventRecord` carries each end's handling, and both adapters filter on it in their own `WHERE`"). It takes effect on the
++owner's approval line. This record owns handling markings (Amendment 2); it changes `01_DOMAIN_MODEL.md` §9's `EventRecord`, whose
++handling was "carried per row, so a filtered query never joins back to the graph store", and keeps that sentence's reason. For 0.7.1,
++the first patch: 0.7.0's release notes name the leak as a known security issue.
++
++**Context.** Every analytics read applies the event filter and `AccessFilter.predicate`
++(`packages/adapters/analytics_duckdb/access_filter.py`; the ClickHouse adapter's own), which reads only the event's own `handling_*`
++columns. An event takes its link's handling (`services/ingest/engine.py`, the `EventRecord` beside `EdgeWrite`) and carries nothing of
++its source's or target's. A link is read in the graph store only with both its ends (rule 3), but its events are not: an OFFICIAL
++delivery to a SECRET `Location` is counted for an OFFICIAL reader, and `source_id` and `target_id` are bucket keys
++(`_TOP_LEVEL_FIELDS`), so a categorical histogram or a cross-filter dimension names the SECRET node's id with its count. The
++workspace map's hotspot panel shows it as a bar (`HotspotHistogram.tsx`, a `target_id` dimension). `first-seen` returns every end's
++id; on every analytics route `filter.node_ids` and `filter.value_filters` let a caller name a hidden node and see whether the total is
++above zero. The graph store's aggregates, connection strength, a link's event list (`visible_edge`), trends and the Matrix do not leak
++today, each by a check in the Conduit or the graph store; this record puts the check in the analytics store itself, for every read.
++
++**Decision.**
++1. **The record.** `EventRecord` gains `source_handling: Handling | None` and `target_handling: Handling | None`, beside its own
++   `handling`, which is unchanged (still the link's). `None` means not known. Both adapters store them in columns of their own beside
++   the event's (`source_handling_classification`, `source_handling_code`, `source_owning_unit`, `source_originator`, and the same for
++   the target), nullable, so a row written before this record reads as not known.
++2. **Who reads an event.** An event is read by a principal only when its own handling and both its ends' handlings each pass the
++   handling scheme's access rule, the same rule `AccessFilter.predicate` applies today, asked three times in the adapter's own `WHERE`
++   (rule 3), before any count, bucket, group, order or limit, on DuckDB and ClickHouse alike. It holds for every read that takes an
++   `EventFilter`: `histogram`, `cross_filter`, `baseline`, `trend`, `list_events`, `first_seen`, `geo_bins`, `list_sightings`,
++   `event_frequency`, `account_activity`, and the events `geocode_events` returns or writes. A read added later takes the same
++   predicate, from the one place both adapters build it. So an event with a hidden end is neither counted, nor bucketed, nor named,
++   nor returned.
++3. **Fail closed.** An end whose handling is not known (`None`), or whose classification or handling code the scheme does not define,
++   passes for no principal, the most cleared included: the event is read by no one, as an alert with handlings not known is counted for
++   no one (`test_an_alert_with_handlings_not_known_is_counted_for_no_one`). Never the other way.
++4. **The same answer whatever is hidden.** With decision 2 the filter's own predicates (`node_ids`, `value_filters`, `edge_ids`,
++   `event_ids`) are joined to the access predicate by AND inside the one `WHERE`, so a filter that names a hidden end answers exactly as
++   one that names a node that does not exist: the same total, buckets, empty answer, refusal (`TrendLimitExceeded`,
++   `AmountTotalOutOfRange`), status and body. No read asks whether an id exists before it filters. Timing is not measured by any test
++   (an empty answer and a hidden one each run the same statement over the same partition), and this record claims no more than that.
++5. **Where an end's handling comes from.** Each writer of an `EventRecord` sets each end's handling to that end node's handling as
++   the graph store holds it once the writer's own node writes are made: the Studio run (the end node as stored after the run's node
++   write, whether it wrote it or matched a stored one), the seeds, the demo fixtures and the scripts
++   that write events (`scripts/seed_scenarios.py`, `load_client_size.py`, `enron_mail.py`, `packages/demo_fixtures/*`). A writer that
++   cannot know leaves it `None`, and decision 3 hides the event.
++6. **Events already stored (a): a backfill at upgrade, not a read of the ends at query time.** The upgrade adds the columns empty, so
++   by decision 3 every event stored before it is read by no one until it is filled: an upgraded store goes dark, it never leaks. The
++   upgrade then fills both ends of every event from the graph store's nodes, read without a reader (the Vault's own write path, as the
++   search index's rebuild reads them, ADR-150), in batches of node ids, and reports in words how many events it filled and how many it
++   left not known (an end no longer in the graph store stays `None`, read by no one). It can be run again and changes nothing the second
++   time. Its own check joins RL2's upgrade test (item 4). **Why not a read at query time:** it would put a join to the graph store inside
++   every analytics `WHERE`, which §9 rules out for its reason (the analytics store answers alone, at columnar scale); it would need the
++   graph store reachable for every histogram; and the two adapters would each need their own way to reach it.
++7. **A node whose marking changes (b): every event naming it changes in the same request.** Every write that changes a node's stored
++   handling (a re-mark, a load that raises a stored node, a correction's new revision, the re-marking script) updates the end handling
++   of every event naming that node as source or target, in every case, through one new port method,
++   `AnalyticsPort.set_end_handling(node_id, handling)`, before the write reports success. In this order: first the events' copy is set
++   to not known (decision 3: read by no one), then the graph store is written, then the events' copy is set to the new handling. A
++   failure at any step leaves the events read by no one, never by a reader the new marking excludes, and the write fails in words; the
++   upgrade's backfill (decision 6) repairs a store left so. DuckDB runs an `UPDATE`; ClickHouse an `ALTER TABLE events UPDATE` with
++   `mutations_sync = 2`, as its other updates. So a node raised to SECRET stops being counted and named at once, not at the next load.
++   Which writes change a node's handling is enumerated by a test over `GraphPort`'s node-writing methods and their callers (rule 12), so
++   a new one cannot be added without its own propagation.
++8. **The Conduit's routes (e), for the owner's word.** The conductor's recommendation: `source_id` and `target_id` stay allowed as
++   histogram and cross-filter keys, because once the Vault filters (decision 2) its answer is safe for every reader, and the Conduit
++   adds no rule of its own; the page adds none either. If the owner rules otherwise, the refusal is in words, by
++   `AnalyticsFieldRefused`, and is tested.
++9. **An alert's transactions.** An event alert's events' ends are a subset of its `referent_node_ids`, held as an invariant where a
++   finding is made (`rule_evaluation.Finding`), refused otherwise; so a hidden end refuses the whole alert (ADR-039) whatever the
++   analytics store answers. When a correction moves an alert to a referent's new revision (ADR-109 Amendment 12), the alert's
++   explanation names only the current revision of each transaction's end, or refuses the alert: never the superseded id.
++
++**Not changed.** The event's own handling and the link's; the graph store's access filter; the case gate on the analytics routes
++(ADR-084 Amendment 2); which datasets a case reads (an event is held in its case's partition, `investigation_scope`, and this record
++adds no datasets axis to it); trends' and the Matrix's own checks, which stay as a second check.
++
++**Cost.** Eight columns per event in both stores, and two more predicates in every event read. A re-mark of a node with many events is
++a mutation over all of them (on ClickHouse, synchronous and heavy), and during it those events are read by no one. A store upgraded
++from 0.6.x or 0.7.0 shows no events until its backfill has run. Rule evaluation reads events as its deployer, so an event whose end
++the deployer may not read no longer contributes to a finding: the intended consequence, stated so it is not mistaken for a defect.
++
++**Tests that would fail** (rules 1, 4, 12; each red first on both adapters through the same suite, the planted fault at the real call
++site, rule 15). The conformance cases declare an end's handling through the suite's one seam (`AnalyticsAdapterFactory.context(events,
++ends=...)`), so they hold whichever way the adapters store it:
++- `tests/conformance/analytics_port/test_suite.py`: `test_hidden_end_is_not_a_categorical_bucket_on_target_id` (GG5c's case),
++  `test_hidden_end_is_not_a_categorical_bucket_on_source_id`, `test_hidden_end_is_not_a_bucket_of_a_cross_filter_dimension`,
++  `test_hidden_end_is_not_in_first_seen`, `test_an_event_with_a_hidden_end_moves_no_geo_bin`,
++  `test_an_event_with_a_hidden_end_is_no_sighting`, `test_an_event_with_a_hidden_end_moves_nothing_in_any_event_read`,
++  `test_node_ids_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist`,
++  `test_value_filters_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist`,
++  `test_an_end_whose_handling_is_not_known_hides_the_event_from_every_reader`,
++  `test_an_end_whose_marking_the_scheme_does_not_define_hides_the_event_from_every_reader`,
++  `test_the_empty_answer_for_a_hidden_end_is_the_answer_for_a_missing_one` and
++  `test_a_refusal_is_the_same_for_a_hidden_end_as_for_a_missing_one`; after this record's approval,
++  `test_an_event_stored_before_its_ends_handling_is_read_by_no_one_until_the_backfill` (decision 6, events written in 0.6.x's shape)
++  and `test_a_node_raised_to_secret_stops_being_counted_and_named_at_once` (decision 7).
++- `tests/services/api/test_analytics_hidden_end_routes.py`: `test_the_histogram_route_names_no_hidden_end_as_a_bucket`,
++  `test_the_hotspot_panels_request_draws_no_bar_for_a_hidden_location` and
++  `test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one`.
++- `tests/services/api/test_alert_transaction_ends.py`: `test_a_finding_whose_events_have_an_end_outside_its_nodes_is_refused` and
++  `test_a_corrected_end_is_never_named_by_its_superseded_id`.
++- The upgrade's own check (decision 6), in RL2's upgrade test; the enumeration of node-handling writes (decision 7).
+diff --git a/OspreyFlow_Build/spec/ADR_RESERVATIONS.md b/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
+index 08fc929d1..eff2fc434 100644
+--- a/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
++++ b/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
+@@ -135,6 +135,7 @@ Status is `reserved` (the number is held; the lane has not written it) or `writt
+ | ADR-094 Amendment 2 | A Document keeps the legal basis it was uploaded under, in its `handling.legal_basis`, never changed after upload, said only within the case's datasets, and taken by nothing else (the owner's approval of 27 November 2026; slice SE9i) | v062 SE9i | 2026-11-27 | written |
+ | ADR-143 Amendment 8 | A drawn item's source document is told only to a reader who may read it when it is sent, and a drawn item needs a source note; ADR-152 decision 11 row X9 (the owner's rulings of 26 November on GG4b) | v062 GG4b | 2026-11-26 | written |
+ | ADR-152 Amendment 6 | Admin › Themes (AD4, the owner's answers of 29 Nov to the AD4 draft, every question (a)): `administer_system` alone; `appearance.yaml` (600) in a Conduit volume of its own, replacing osprey.yaml's appearance keys whole but `brand` and `govuk_identity`, which stay deployment settings shown in Admin as facts (decision 14's menu loses the switch); the logo's checks; the wider list typed and bounded; `GET /v1/appearance` before sign-in, the presentational keys only; the sign-in page at the next re-render; the general audit; the override said by the operator's command; amends decision 14 and X8 (draft AD4-0; Amendment 5 is PL7f's, proposed and not yet applied) | v062 conductor (draft AD4-0) | 2026-11-29 | reserved |
++| ADR-010 Amendment 3 | An analytics event carries the handling of both its ends, read in the adapter's own WHERE, failing closed where an end's handling is not known; events already stored backfilled at upgrade; a node's re-mark changes its events' copy in the same request; never counted, bucketed or named by an end the reader cannot see (SE9m; the owner's rulings of 29 November 2026) | v062 SE9m (decision record) | 2026-11-29 | written |
+ 
+ ## Baseline
+ 
