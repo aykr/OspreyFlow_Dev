@@ -60,3 +60,45 @@ test.describe("the installation set with scripts (RM4b1)", () => {
     }
   });
 });
+
+test.describe("an influencer written by form with scripts (RM4b2)", () => {
+  test("CNK3: each step by keyboard alone, and Enter on Add this influencer proposes it in a new version", async ({ page }) => {
+    const routes = ["strength-routes"];
+    const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r, n) => [r, `tok-form-keyboard-${n}-${r}`])));
+    const service = await startQueueService(assets, conduit.url, conduit.tokens["set-proposer"] as string);
+    const choose = async (label: string): Promise<void> => {
+      await page.getByLabel(label, { exact: true }).focus();
+      await page.keyboard.press("Space");
+    };
+    const next = async (name = "Next"): Promise<void> => {
+      await page.getByRole("button", { name }).focus();
+      await page.keyboard.press("Enter");
+    };
+    try {
+      await page.goto(`${service.base}/session/sign-in`);
+      await page.goto(`${service.base}/connection-strength?case=case-strength`);
+      await page.getByRole("link", { name: "Add an influencer to a new version" }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByLabel("Label in the legend").focus();
+      await page.keyboard.type("Paid in cash or by card");
+      await choose("A kind of record");
+      await next();
+      await choose("Payment");
+      await next();
+      await choose("method");
+      await next();
+      for (const label of ["cash", "card", "PAID", "KNOWS", "Add a boost before the curve"]) await choose(label);
+      await next();
+      await page.getByLabel("The boost (above 0, at most 2)").focus();
+      await page.keyboard.type("0.4");
+      await page.getByLabel("Why, in words, for the approver").focus();
+      await page.keyboard.type("Card payments weigh more");
+      await next("Add this influencer");
+      await expect(page.getByText("Proposed. It changes nothing until a second person who holds the right approves it.")).toBeVisible();
+      expect(conduit.misses.map((m) => `${m.method} ${m.url}`)).toEqual([]);
+    } finally {
+      await service.stop();
+      await conduit.stop();
+    }
+  });
+});

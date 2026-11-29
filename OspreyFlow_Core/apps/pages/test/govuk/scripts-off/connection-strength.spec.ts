@@ -53,4 +53,32 @@ test.describe("connection strength with scripts switched off", () => {
       await conduit.stop();
     }
   });
+
+  test("CNO3: an influencer added to the case by forms alone (RM4b2)", async ({ page }) => {
+    const routes = ["strength-routes"];
+    const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r, n) => [r, `tok-form-off-${n}-${r}`])));
+    const service = await startQueueService(assets, conduit.url, conduit.tokens["strength-adder"] as string);
+    const next = (name = "Next"): Promise<void> => page.getByRole("button", { name }).press("Enter");
+    try {
+      await page.goto(`${service.base}/session/sign-in`);
+      await page.goto(`${service.base}/connection-strength?case=case-strength`);
+      await page.getByRole("link", { name: "Add an influencer to this case" }).press("Enter");
+      await page.getByLabel("Label in the legend").fill("Paid in cash or by card");
+      await page.getByLabel("A kind of record", { exact: true }).check();
+      await next();
+      await page.getByLabel("Payment", { exact: true }).check();
+      await next();
+      await page.getByLabel("method", { exact: true }).check();
+      await next();
+      for (const label of ["cash", "card", "PAID", "KNOWS", "Add a boost before the curve"]) await page.getByLabel(label, { exact: true }).check();
+      await next();
+      await page.getByLabel("The boost (above 0, at most 2)").fill("0.4");
+      await next("Add this influencer");
+      await expect(page.getByText("This case's influencers are saved.")).toBeVisible();
+      expect(conduit.misses).toEqual([]);
+    } finally {
+      await service.stop();
+      await conduit.stop();
+    }
+  });
 });

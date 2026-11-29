@@ -11,8 +11,8 @@ route list and the page module in step, as `test_govuk_published_scenario.py` do
   the rows sent, and that it works with scripts off                        -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
 * a field named as left out that no generated type has, or a list in the
   page test that is not the scenario's                                    -> `test_every_field_named_as_left_out_is_a_field_of_the_generated_types`
-* the `alert-rules` row without its scenario ids, given a route before the
-  editor's parts make the function whole, or on another slice             -> `test_the_pages_own_row_carries_the_scenario`
+* the `connection-strength` row without its scenario ids, without its route
+  once RM4b2 made the function whole, or on another slice               -> `test_the_pages_own_row_carries_the_scenario`
 * the page's path not in the route list, or listed twice                  -> `test_the_route_list_holds_the_page_once`
 * the page module not the row's, at another path, for another tree,
   answering more than GET, or not in the one table of pages               -> `test_the_page_module_is_its_own_rows_at_its_path`
@@ -47,7 +47,8 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "connection-strength.test.ts"
-PART_TESTS: list[tuple[int, Path]] = [(11, PAGES / "test" / "govuk" / "connection-strength-set.test.ts")]
+PART_TESTS: list[tuple[int, Path]] = [(11, PAGES / "test" / "govuk" / "connection-strength-set.test.ts"),
+                                      (22, PAGES / "test" / "govuk" / "connection-strength-form.test.ts")]
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "connection-strength.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "connection-strength.spec.ts"
 PAGE_MODULE = PAGES / "server" / "strength.ts"
@@ -61,7 +62,7 @@ PAGE_TEST_NAME = "connection-strength.test.ts"
 PATH = "/connection-strength"
 ROW = "connection-strength"
 #: The rows of each part, in order: RM2a1's, then each later part's after them.
-EXPECTED_IDS = [f"CN{n}" for n in range(1, 22)]
+EXPECTED_IDS = [f"CN{n}" for n in range(1, 35)]
 ROW_NAME = "Connection strength: the influencers in force, a case's override and the installation's set"
 ROW_SLICE = "RM1"
 #: The types the census walks.
@@ -218,8 +219,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     ids = [item.strip() for item in row["scenario"].split(",") if item.strip()]
     if ids != list(rows_of(section_of(data["spec_08"]))):
         found.append(f"the {ROW} row's scenario is {row['scenario']!r}, not the section's ids")
-    if row["route"] != "":
-        found.append(f"the {ROW} row has the route {row['route']!r}: the function is not whole until RM4b2, so its route stays empty")
+    if row["route"] != PATH:
+        found.append(f"the {ROW} row has the route {row['route']!r}: RM4b2 made the function whole, so its route is {PATH}")
     if row["name"] != ROW_NAME or row["slice"] != ROW_SLICE or row["status"] != "planned":
         found.append(f"the {ROW} row's name, slice or status has moved")
     if "apps/pages/server/strength.ts" not in row["where"]:
@@ -350,7 +351,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("words a source does not hold", _in_section('`packages/schemas/strength.py` "One influencer (decision 1)"', '`packages/schemas/strength.py` "One influence (decision 1)"'), citation_problems, "does not hold"),
     ("the refusal sentence left out", _in_section("a 404 with the very same page as a path nothing serves", "a refusal"), prose_problems, "the refusal"),
     ("the row without its scenario", _row(scenario=""), function_problems, "scenario"),
-    ("the row routed before the function is whole", _row(route=PATH), function_problems, "stays empty"),
+    ("the row's route emptied once the function is whole", _row(route=""), function_problems, "made the function whole"),
     ("the row on another slice", _row(slice="GR3"), function_problems, "has moved"),
     ("the path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
