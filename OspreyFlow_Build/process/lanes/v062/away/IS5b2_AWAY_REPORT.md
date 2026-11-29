@@ -175,3 +175,31 @@ and React asks none.
    the coded `{"error": "not_found", "detail": "There is no such connection."}`.
 2. `answerSources` against `app.py:12824-12956` and `:13143-13179`: the order, and `NoLoadingAComposite` running after the gate.
 3. `readProfile` never taking `sample_values`.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November). Nothing pushed, nothing
+merged into main.
+
+- **Level with main at `ac0fb1d5e`**, through `away/IS5b1` (level, with its catch-up): `git merge --no-edit away/IS5b1`,
+  merge commit `08c54a146`. **No conflicts.**
+- **Tests and checks**, through `d246_ns.sh` at nice 19 from `~/away-cu-studio`:
+  - GOV.UK source page and Sources list, GOV.UK frame, F1's places: **46 passed** (47 with the new case below).
+  - GOV.UK walks (Sources keyboard and scripts off): **8 passed**.
+  - `npm test --workspace apps/pages` (plain `TMPDIR`): **1374 passed, 1 failed**: CS61 in main's own
+    `case-views.test.ts`, under load. It has passed alone each of the three times it failed in this session's runs.
+  - lint, typecheck (run again after the new case), `no_react_check`, ruff: clean. The brief's 15 pytest files with the SN
+    and MP scenario files: **923 passed**; the SN scenario file again after the new case: 14 passed.
+  - `citation-check` (3460 files), `ui-words-check` and its test (8 passed), `design-check` and `colour_drift_check`,
+    `route-coverage-check` (435, no drift), `test-file-coverage-check` (1325, no drift): all exit 0.
+- **Finding 1, fixed in `e0eb6d8b6` (an acceptance point with no test).** SN18 is "Pause and Resume as disabled buttons with
+  the reason; a forged post refused by the Conduit and said". The suite held Pause alone; Resume's gate was in the template
+  but nothing would notice it gone. New case: a paused refresh, a person without Schedule pipelines; Resume is a real
+  disabled button with the reason as hint text, and a forged resume is sent once, refused (403) and said with nothing of the
+  source. Passed first time (the page was right). Red with Resume drawn live in the real `source.njk` (the reason passed as
+  null): the new case alone failed, 1 of 11; restored, 11 passed.
+- Also looked at, no change needed: SN13 holds the four refusals to one sentence, another dataset's source and one that does
+  not exist byte for byte but for the nonce and token; SN21 walks re-profile, open in a pipeline, pause, resume and refresh;
+  "Pipeline" on screen, `recipe_id` in code only; no folder walk; no fixed port.
+- **Still open (the conductor's, as the report says):** the rights the refresh buttons are gated on, and the "below its own
+  marking" note for IS5b3.
