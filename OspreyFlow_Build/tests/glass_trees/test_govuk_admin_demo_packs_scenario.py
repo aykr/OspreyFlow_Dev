@@ -7,7 +7,7 @@ This file holds the document, the page test, the `admin` function row, the route
 * a row whose cited words are not in the file it cites               -> `test_every_row_cites_words_that_are_in_the_source`
 * a scenario that does not say what the page is, who may see it, that
   it works with scripts off, or that the page runs nothing           -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
-* the `admin` row without DP's ids after AU's, or given a route       -> `test_the_admin_row_carries_the_ids_and_no_route`
+* the `admin` row without DP's ids after AU's, or not at /admin      -> `test_the_admin_row_carries_the_ids_and_no_route`
 * the section not listed, not the React place's, given a write, or
   rebuilding a pack's command                                      -> `test_the_section_is_listed_and_adds_no_rule`
 
@@ -152,8 +152,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     if ids[: len(BEFORE) + len(EXPECTED_IDS)] != BEFORE + EXPECTED_IDS:
         found.append(f"the admin row's scenario is {admin['scenario']!r}, not AP's, AX's, OP's, SY's, MO's, MG's, GD's, AU's, then DP's ids")
-    if admin["route"] != "":
-        found.append(f"the admin row has the route {admin['route']!r}: it stays empty until the last section's part")
+    # Slice AD3g, the last section's part, closed the row: its route is the Admin page's.
+    if admin["route"] != "/admin":
+        found.append(f"the admin row has the route {admin['route']!r}, not /admin: slice AD3g closed it")
     if data["routes"].count("/admin") != 1:
         found.append("the route list does not hold /admin once")
     return found
@@ -232,7 +233,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("runs nothing not said", _replace("spec_08", "**The page runs nothing.**", "The page runs."), prose_problems, "runs nothing"),
     ("words a source does not hold", _replace("spec_08", '"ospreyflow demo add"', '"ospreyflow demo load"'), citation_problems, "does not hold"),
     ("the admin row without DP", _admin(scenario=", ".join(BEFORE)), function_problems, "then DP's ids"),
-    ("the admin row routed", _admin(route="/admin"), function_problems, "stays empty"),
+    ("the admin row left unrouted", _admin(route=""), function_problems, "slice AD3g closed it"),
     ("the section left out of the list", _replace("sections", "  demoPacks,\n", ""), section_problems, "does not hold the Demo packs"),
     ("the section given a write", _replace("module", "  get: demoPacksGet,", "  get: demoPacksGet,\n  post: demoPacksGet,"), section_problems, "has a write"),
     ("the command rebuilt", _replace("words", 'command: p["command"]', 'command: `ospreyflow demo add ${p["id"]}`'), section_problems, "build a pack's command"),

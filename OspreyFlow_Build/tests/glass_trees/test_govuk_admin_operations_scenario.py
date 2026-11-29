@@ -7,7 +7,7 @@ This file holds the document, the page test, the `admin` function row, the route
 * a row whose cited words are not in the file it cites               -> `test_every_row_cites_words_that_are_in_the_source`
 * a scenario that does not say what the page is, who may see it, that
   it works with scripts off, or that the cap at 50 is said          -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
-* the `admin` row without OP's ids after AX's, or given a route       -> `test_the_admin_row_carries_the_ids_and_no_route`
+* the `admin` row without OP's ids after AX's, or not at /admin      -> `test_the_admin_row_carries_the_ids_and_no_route`
 * the section not listed, not the React place's, or the cap's
   sentence not the scenario's                                       -> `test_the_section_is_listed_and_says_the_cap`
 
@@ -152,8 +152,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     if ids[: len(BEFORE) + len(EXPECTED_IDS)] != BEFORE + EXPECTED_IDS:
         found.append(f"the admin row's scenario is {admin['scenario']!r}, not AP's, AX's, then OP's ids")
-    if admin["route"] != "":
-        found.append(f"the admin row has the route {admin['route']!r}: it stays empty until the last section's part")
+    # Slice AD3g, the last section's part, closed the row: its route is the Admin page's.
+    if admin["route"] != "/admin":
+        found.append(f"the admin row has the route {admin['route']!r}, not /admin: slice AD3g closed it")
     if data["routes"].count("/admin") != 1:
         found.append("the route list does not hold /admin once")
     return found
@@ -228,7 +229,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the cap not said", _replace("spec_08", "**the page says so whenever it draws 50**", "**the page shows them**"), prose_problems, "the cap is said"),
     ("words a source does not hold", _replace("spec_08", '`services/api/recipe_runs.py` "limit: int = 50"', '`services/api/recipe_runs.py` "limit: int = 500"'), citation_problems, "does not hold"),
     ("the admin row without OP", _admin(scenario=", ".join(BEFORE)), function_problems, "then OP's ids"),
-    ("the admin row routed", _admin(route="/admin"), function_problems, "stays empty"),
+    ("the admin row left unrouted", _admin(route=""), function_problems, "slice AD3g closed it"),
     ("Operations left out of the list", _replace("sections", "  operations,\n", ""), section_problems, "does not hold Operations"),
     ("Operations offered on another right", _replace("module", 'right: "operate_schedules"', 'right: "administer_system"'), section_problems, "its right"),
     ("the cap's sentence changed", _replace("words", "older runs are not listed here.", "older runs are elsewhere."), section_problems, "cap's sentence"),

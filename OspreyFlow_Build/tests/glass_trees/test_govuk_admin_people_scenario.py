@@ -275,10 +275,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(
             f"the admin row's scenario is {admin['scenario']!r}, not the section's ids {EXPECTED_IDS}"
         )
-    if admin["route"] != "":
-        found.append(
-            f"the admin row has the route {admin['route']!r}: the function is not complete, so its route stays empty"
-        )
+    # Slice AD3g, the last section's part, closed the row: its route is the Admin page's.
+    if admin["route"] != PATH:
+        found.append(f"the admin row has the route {admin['route']!r}, not {PATH}: slice AD3g closed it")
     if admin["status"] != "planned":
         found.append(f"the admin row's status is {admin['status']!r}, not planned")
     if (
@@ -295,9 +294,10 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if help_row is None or help_row["route"] != "/help":
         found.append("the help row's route is not /help")
     routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
-    # slice GR3a's page (`reports-figures`, `/reports`) is the other row with a route; slice RM1a's `/alert-queue` is in the list and no row carries it
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # slice GR3a's page (`reports-figures`, `/reports`) is another row with a route; slice RM1a's `/alert-queue` is in the list and no row
+    # carries it; slice AD3g closed the admin row at `/admin`
+    if routed != ["/admin", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /admin, /help and /reports")
     return found
 
 
@@ -534,10 +534,10 @@ PLANTS: list[
         "scenario",
     ),
     (
-        "the admin row routed while incomplete",
-        _row("admin", route=PATH),
+        "the admin row left unrouted",
+        _row("admin", route=""),
         function_problems,
-        "stays empty",
+        "slice AD3g closed it",
     ),
     (
         "the admin row's where moved",

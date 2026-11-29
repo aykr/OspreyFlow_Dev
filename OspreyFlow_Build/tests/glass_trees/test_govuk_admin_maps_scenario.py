@@ -7,7 +7,7 @@ This file holds the document, the page test, the `admin` function row, the route
 * a row whose cited words are not in the file it cites               -> `test_every_row_cites_words_that_are_in_the_source`
 * a scenario that does not say what the page is, who may see it, that
   it works with scripts off, or that a key's state is words alone    -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
-* the `admin` row without MG's ids after MO's, or given a route       -> `test_the_admin_row_carries_the_ids_and_no_route`
+* the `admin` row without MG's ids after MO's, or not at /admin      -> `test_the_admin_row_carries_the_ids_and_no_route`
 * the section not listed, not the React place's, or its words reading
   a provider by a field they do not name                             -> `test_the_section_is_listed_and_reads_no_key`
 
@@ -171,8 +171,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     if ids[: len(BEFORE) + len(EXPECTED_IDS)] != BEFORE + EXPECTED_IDS:
         found.append(f"the admin row's scenario is {admin['scenario']!r}, not AP's, AX's, OP's, SY's, MO's, then MG's ids")
-    if admin["route"] != "":
-        found.append(f"the admin row has the route {admin['route']!r}: it stays empty until the last section's part")
+    # Slice AD3g, the last section's part, closed the row: its route is the Admin page's.
+    if admin["route"] != "/admin":
+        found.append(f"the admin row has the route {admin['route']!r}, not /admin: slice AD3g closed it")
     if data["routes"].count("/admin") != 1:
         found.append("the route list does not hold /admin once")
     return found
@@ -277,7 +278,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the key's state not said as words", _replace("spec_08", "**where its key is, in words alone**", "its key"), prose_problems, "words alone"),
     ("words a source does not hold", _replace("spec_08", '`packages/glass-shared/src/admin/mapsWords.ts` "Key from the installer\'s settings"', '`packages/glass-shared/src/admin/mapsWords.ts` "Key from the vault"'), citation_problems, "does not hold"),
     ("the admin row without MG", _admin(scenario=", ".join(BEFORE)), function_problems, "then MG's ids"),
-    ("the admin row routed", _admin(route="/admin"), function_problems, "stays empty"),
+    ("the admin row left unrouted", _admin(route=""), function_problems, "slice AD3g closed it"),
     ("Maps left out of the list", _replace("sections", "  maps,\n", ""), section_problems, "does not hold Maps"),
     ("Maps given another right", _replace("module", 'right: "manage_geospatial"', 'right: "administer_system"'), section_problems, "its right"),
     ("a key field read", _replace("words", 'const p = row["provider"];', 'const p = row["provider"];\n    const held = p["credential"];'), section_problems, "do not name"),
