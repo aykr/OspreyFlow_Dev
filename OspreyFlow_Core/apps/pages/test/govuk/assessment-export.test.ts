@@ -153,7 +153,7 @@ function handlingProblems(call: Call | undefined, view: { nodes: Record<string, 
   if (items.length !== sent.length) found.push(`${items.length} items were sent for ${sent.length} in the view`);
   sent.forEach((element, i) => {
     const item = items[i];
-    if (item?.id !== element.id || item.kind !== element.kind) found.push(`item ${i} is ${item?.id} (${item?.kind}), not ${String(element.id)}`);
+    if (item === undefined || item.id !== element.id || item.kind !== element.kind) found.push(`item ${i} is ${item?.id} (${item?.kind}), not ${String(element.id)}`);
     else if (JSON.stringify(item.handling) !== JSON.stringify(element.handling)) found.push(`the handling of ${item.id} is not the view's`);
   });
   return found;

@@ -81,6 +81,45 @@ async function walk(page: Page, base: string): Promise<void> {
   await expect(page.getByRole("rowheader", { name: "Deliveries are logged the same day" })).toBeVisible();
 }
 
+/** The export (slice AE2; AS32): the view chosen by its button, a kind chosen by Space, Enter on Export, and the file downloaded. */
+async function exportByKeyboard(page: Page, base: string, kind: "A subgraph (JSON)" | "The assessment as a report (HTML)", ending: RegExp): Promise<void> {
+  await openAssessment(page, base);
+  await tabTo(page, page.getByRole("button", { name: "Use this view" }));
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(`${base}${ASSESSMENT_PATH}&view=v-orders`);
+  const radio = page.getByRole("radio", { name: kind });
+  await tabTo(page, page.locator("#export-kind-1"));
+  if (kind !== "A subgraph (JSON)") await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await expect(radio).toBeChecked();
+  await tabTo(page, page.getByRole("button", { name: "Export", exact: true }));
+  const download = page.waitForEvent("download");
+  await page.keyboard.press("Enter");
+  expect((await download).suggestedFilename()).toMatch(ending);
+  // The page stays as it was: the export is the file, not a page.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Assessment");
+}
+
+/** The override (AS32): the export blocked for the originator's sign-off, both fields typed, Enter on *Export with override*. */
+async function overrideByKeyboard(page: Page, base: string): Promise<void> {
+  await openAssessment(page, base);
+  await tabTo(page, page.getByRole("button", { name: "Use this view" }));
+  await page.keyboard.press("Enter");
+  await tabTo(page, page.locator("#export-kind-1"));
+  await page.keyboard.press("Space");
+  await tabTo(page, page.getByRole("button", { name: "Export", exact: true }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Order: Order 4471 — consult originator")).toBeVisible();
+  await tabTo(page, page.locator("#export-justification"));
+  await page.keyboard.type("The supplier's own audit needs it");
+  await tabTo(page, page.locator("#export-reference"));
+  await page.keyboard.type("REF-4471");
+  await tabTo(page, page.getByRole("button", { name: "Export with override" }));
+  const download = page.waitForEvent("download");
+  await page.keyboard.press("Enter");
+  expect((await download).suggestedFilename()).toMatch(/^osprey-subgraph-c-supply-.*\.json$/);
+}
+
 test.describe("the assessment page with scripts", () => {
   test("AK1: the view chosen by its button, and a judgement, a gap and an assumption each recorded by keyboard alone", async ({ page }) => {
     await withAssessment(assets, (base) => walk(page, base));
@@ -101,6 +140,17 @@ test.describe("the assessment page with scripts", () => {
       await expect(page.locator("#judgement-statement")).toHaveValue("A judgement with no evidence");
     });
   });
+
+  test("AK4 (AS32): each kind exported by keyboard alone, ending in its download", async ({ page }) => {
+    await withAssessment(assets, async (base) => {
+      await exportByKeyboard(page, base, "A subgraph (JSON)", /^osprey-subgraph-c-supply-.*\.json$/);
+      await exportByKeyboard(page, base, "The assessment as a report (HTML)", /^osprey-report-c-supply-.*\.html$/);
+    });
+  });
+
+  test("AK5 (AS32): an export blocked for the originator's sign-off, sent with the override by keyboard alone", async ({ page }) => {
+    await withAssessment(assets, (base) => overrideByKeyboard(page, base), { consult: ["n-order"] });
+  });
 });
 
 test.describe("the assessment page with scripts off", () => {
@@ -108,5 +158,13 @@ test.describe("the assessment page with scripts off", () => {
 
   test("AK3: with scripts off, the view chosen by its button, and each form recorded by keyboard alone", async ({ page }) => {
     await withAssessment(assets, (base) => walk(page, base));
+  });
+
+  test("AK6 (AS32): with scripts off, each kind exported by keyboard alone, and the override sent", async ({ page }) => {
+    await withAssessment(assets, async (base) => {
+      await exportByKeyboard(page, base, "A subgraph (JSON)", /^osprey-subgraph-c-supply-.*\.json$/);
+      await exportByKeyboard(page, base, "The assessment as a report (HTML)", /^osprey-report-c-supply-.*\.html$/);
+    });
+    await withAssessment(assets, (base) => overrideByKeyboard(page, base), { consult: ["n-order"] });
   });
 });

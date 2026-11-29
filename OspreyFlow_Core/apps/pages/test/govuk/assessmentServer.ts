@@ -16,9 +16,10 @@ import { bearer } from "../support/studioWorld.js";
 const WORLD = assessmentWorld();
 export const ASSESSMENT_PATH = `/cases/assessment?case=${WORLD.case_id}`;
 
-export async function withAssessment(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
+/** The server and its fixture; `consult` names the nodes whose export asks the originator's sign-off (slice AE2). */
+export async function withAssessment(assets: Assets, run: (base: string) => Promise<void>, options: { consult?: string[] } = {}): Promise<void> {
   const token = bearer();
-  const conduit = await assessmentConduit({ readers: [{ token, key: "senior" }] });
+  const conduit = await assessmentConduit({ readers: [{ token, key: "senior" }], ...options });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
     {
