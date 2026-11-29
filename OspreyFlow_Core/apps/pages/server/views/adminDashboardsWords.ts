@@ -15,7 +15,7 @@ export const ADMIN_DASHBOARDS_WORDS = {
     "A dashboard reads the reporting feed as an identity of its own. Register it here; a case's Author then gives its account Viewer on that case, as for a person. It cannot read above your own clearance.",
   caption: "Dashboard identities",
   columns: ["Dashboard", "Account (give this to a case's Author)", "Reads at", "Figures", "Remove"],
-  none: "No dashboard is registered.",
+  noDashboards: "No dashboard is registered.",
   readsAt: (clearance: string | null, unit: string | null): string => `${clearance ?? "—"} · ${unit ?? "—"}`,
   removeLink: (id: string): string => `Remove ${id}`,
   registerLink: "Register a dashboard",
