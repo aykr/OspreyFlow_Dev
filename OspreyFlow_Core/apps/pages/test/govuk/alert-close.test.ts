@@ -171,12 +171,15 @@ describe("closing an alert on its page (the govuk tree)", () => {
   });
 
   it("AL33: after a close with no open alert left in the queue, the 303 is to the queue", async () => {
+    // Catch-up, 29 November 2026: the queue read after the close is the route's own (the harbour case's one alert, closed), never a
+    // `fault`, which stands only for a Conduit that is not the route (RM1b's question 1 (a)).
     const w = await world();
-    const p = await w.as("closer");
-    await p.get(pageUrl("alert-words-2"));
-    // A Conduit that is not the route: the queue read after the close sends no open alert.
-    w.conduit.fault = { path: "/v1/investigations/case-words/alert-queue", body: [] };
-    const res = await p.post({ alert: "alert-words-2", action: "close", ...TRUE_MATCH });
-    expect(res.headers["location"]).toBe("/alert-queue?case=case-words");
+    const p = await w.as("harbour-closer");
+    await p.get(pageUrl("alert-harbour-1"));
+    const res = await p.post({ alert: "alert-harbour-1", action: "close", ...TRUE_MATCH });
+    expect(res.status).toBe(303);
+    expect(res.headers["location"]).toBe("/alert-queue?case=case-harbour");
+    expect(writes(w.conduit.calls)).toEqual([`disposition ${JSON.stringify(TRUE_MATCH)}`]);
+    expect(w.conduit.calls.filter((c) => c.method === "GET").map((c) => c.path).slice(-1)).toEqual(["/v1/investigations/case-harbour/alert-queue"]);
   });
 });

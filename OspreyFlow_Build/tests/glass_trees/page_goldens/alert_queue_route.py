@@ -117,11 +117,14 @@ READERS: dict[str, Reader] = {
     # RM1e's: the desk team's lead, and a member of it who is not its lead.
     "suppressor": _reader("analyst-suppressor", "OFFICIAL", ["analyst", f"role:{TEAM_TWO}"], ["desk"], "editor"),
     "desk-member": _reader("analyst-desk", "OFFICIAL", ["analyst", f"role:{TEAM_TWO}"], ["desk"], "editor"),
+    # Catch-up, 29 November 2026: an Editor of the harbour case, whose one alert closed leaves no open alert in the queue (AL33).
+    "harbour-closer": _reader("analyst-harbour-closer", "OFFICIAL", ["analyst"], ["harbour"], "editor"),
 }
 #: The people a claimed alert is held by, by the name the identity provider gives them (`principal_names`); `who` has none.
 PEOPLE = {"sam": "Sam Example", "analyst-claimer": "Casey Claimer", "analyst-assigner": "Ash Assigner", "analyst-lead": "Lee Lead",
           "analyst-member": "Morgan Member", "analyst-closer": "Cam Closer", "analyst-approver": "Avi Approver",
-          "analyst-suppressor": "Sol Suppressor", "analyst-desk": "Dee Desk"}  # fmt: skip
+          "analyst-suppressor": "Sol Suppressor", "analyst-desk": "Dee Desk",
+          "analyst-harbour-closer": "Hal Harbour"}  # fmt: skip
 #: A case's grants beyond the readers' own levels: Sam holds the words case at Editor, so an alert there may be given to Sam.
 EXTRA_GRANTS = {"case-words": {"sam": "editor"}}
 
@@ -317,6 +320,9 @@ class QueueStore:
                          statuses: Any = None, show: Any = None, older_than_days: Any = None, **_: Any) -> list[Any]:  # fmt: skip
         from services.api.alerts import QueueRow, default_severity
 
+        if show is not None or older_than_days is not None:
+            # Rule 15: the real query applies both (ADR-146 decision 2); answered here unfiltered, a golden would be wrong in silence.
+            raise NotImplementedError("QueueStore.list_queue does not model `show` or `older_than_days`: model them as the real query does")
         rows = []
         for a in self.alerts:
             kind = _kind(a)

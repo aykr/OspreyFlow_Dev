@@ -117,3 +117,47 @@ No security rule was added or loosened.
 3. **`QueueStore.set_queue_triage` against the real `AlertStore.set_queue_triage`.** The scope and state are checked in the one update,
    with the conflict otherwise.
 4. **`_in_scope`'s routed branch.** Members only; the real query also admits the home case's Authors, and no world here has one.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**Owner's questions:** none. **O5, which held this merge through RM1c, is ruled R-O5 (a).**
+
+**Level with main at `ac0fb1d5e`.** I merged `away/RM1c`, which holds main, GR3b1, RM1b and RM1c with their catch-ups.
+The merge was clean: no conflicts.
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| vitest: every page test on the golden Conduit (whose matching this part changed): `alert-work`, `alert`, `alert-queue` and `alert-monitoring` | 168/168 |
+| Playwright `keyboard/alert.spec.ts`, `alert-queue` and `alert-monitoring` | 11/11 |
+| `pytest` on `test_page_goldens.py`, the three alert scenario files, `test_functions_yaml.py`, `test_tree_parity.py`, the two word tests, `test_doc_citations_check.py` and `test_pages_setting.py` | 745 passed |
+| `scripts.page_goldens --check` | all seven routes as they answer now |
+| citation-check | every cited path exists |
+| ui-words-check | exit 0 |
+| design-check | exit 0 |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | no new drift |
+
+**Review against the brief.** All 14 acceptance points have a case:
+- **Cases 1 to 9:** AL16 to AL22.
+- **Cases 10 and 11:** AL23 and AL24.
+- **Case 12:** AL25. It covers both a form the page did not draw and a missing token, each with nothing sent.
+- **Case 13:** AK4 and AK5.
+
+**The stand-in.** `QueueStore.set_queue_triage` matches the real single `UPDATE … WHERE id AND status = ANY(…)` and
+its scope. The only exception is the scope's home-case Authors, and no world here has one: the report's verifier point
+4 says so.
+
+**A person's identifier as a radio's value.** Rule 7 bears on this, so I checked it.
+- It is a principal's id, not a source-system identifier.
+- The route asks for it.
+- `new-case.njk` already puts an internal id (`dataset_id`) in a radio's value.
+
+So it is a recorded build choice, not the owner's question.
+
+**Findings.** None needing a change.
+
+**Still open.** Nothing on this branch.
