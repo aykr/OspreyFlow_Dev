@@ -125,6 +125,7 @@ test("Tab leaves the canvas and reaches the next real focusable element on the p
   // there instead of on `#after-canvas`.
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await expect
     .poll(() => page.evaluate(() => window.__KEYBOARD__?.focused))
@@ -462,6 +463,7 @@ test("an expansion leaves the view and the settled nodes where they were (ADR-06
   expect(cameraBefore!.ratio).toBeLessThan(1);
   const before = await positions();
 
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("ArrowRight"); // focus n1
   await page.keyboard.press("Enter"); // expand it: x1 and x2 arrive beside it
@@ -2986,6 +2988,7 @@ test("F on the canvas, and Fit to view by Enter, bring the whole graph back into
   await page.evaluate(() => window.__CANVAS__?.zoomTo(0.1));
   await expect.poll(ratio).toBeCloseTo(0.1);
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await page.keyboard.press("f");
   await expect.poll(ratio).toBeCloseTo(1);
@@ -3192,6 +3195,7 @@ test("Shift with an arrow key moves the selected node by keyboard, further with 
 }) => {
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   await expect
     .poll(() => page.evaluate(() => window.__KEYBOARD__?.selection))

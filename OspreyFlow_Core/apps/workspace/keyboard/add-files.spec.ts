@@ -87,6 +87,7 @@ test("Add files on the strip adds a file to the case, standing alone", async ({ 
 test("A node's menu adds a file it holds", async ({ page }) => {
   await serve(page);
   await page.goto("/keyboard/harness.html?fixture=emails");
+  await expect(page.getByRole("application", { name: "Network canvas" })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await expect.poll(() => page.evaluate(() => window.__KEYBOARD__?.focused)).toBe("ea");
   await page.keyboard.press("\\"); // the node's menu, as a list

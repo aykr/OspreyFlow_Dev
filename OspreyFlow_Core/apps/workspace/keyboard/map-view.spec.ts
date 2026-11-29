@@ -106,6 +106,7 @@ test("the basemap is switched by keyboard, the hosted one through the tile proxy
 test("a place is found in the case's gazetteer and shown by keyboard", async ({ page }) => {
   await page.goto("/keyboard/map-view-harness.html");
   await expect.poll(async () => (await centre(page))?.lat ?? 0, { timeout: 20_000 }).toBeGreaterThan(51.42);
+  await expect(page.getByRole("searchbox", { name: "Find a place" })).toBeVisible();
   await page.getByRole("searchbox", { name: "Find a place" }).focus();
   await page.keyboard.type("cranf");
   await page.keyboard.press("Enter");

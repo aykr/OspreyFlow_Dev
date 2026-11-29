@@ -6,11 +6,14 @@
 // string is not read as code), and follows a case into the helpers it calls, in its own file or one it
 // imports by a relative path, since a `tabTo(…)` presses Tab as surely as the case itself does.
 //
-// Not counted as a wait: an assertion that a page with nothing drawn on it already passes
-// (`toHaveCount(0)`, `toBeHidden()`, `not.toBeVisible()`, `not.toBeAttached()`).
+// A wait is an awaited locator assertion that needs its element in the page (`isWait`, which lists what
+// counts). Not counted, since a page with nothing drawn on it can pass them: anything of the page itself
+// (`toHaveURL`, `toHaveTitle`, a locator of `html`, `body` or `:root`), `toHaveCount(0)`, `toBeHidden`,
+// `toBeEmpty`, `visible: false`, `attached: false`, an empty list of texts, anything under `.not`, a
+// plain value, and `expect.poll`. A case that rightly polls adds a locator's assertion before its key.
 //
-// What this cannot see: whether the thing waited for is the control about to be reached. That is the
-// spec's author's to choose; the guard only refuses a case that waits for nothing.
+// What this cannot see: whether the thing waited for is the control about to be reached, or something
+// the harness's static HTML holds before React draws (`#root`). That is the spec's author's to choose.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,17 +61,46 @@ const lineOf = (node: ts.Node, source: Source) =>
 const isFunction = (node: ts.Node): node is ts.ArrowFunction | ts.FunctionExpression =>
   ts.isArrowFunction(node) || ts.isFunctionExpression(node);
 
-/** Whether an awaited expression is an `expect` that has something to wait for. */
+/** The locator assertions that cannot pass until their element is in the page. `toHaveCount` is below. */
+const NEEDS_AN_ELEMENT = new Set(
+  [
+    "toBeVisible toBeAttached toBeEnabled toBeDisabled toBeEditable toBeChecked toBeFocused toBeInViewport",
+    "toHaveText toContainText toHaveValue toHaveValues toHaveAttribute toHaveClass toContainClass toHaveCSS",
+    "toHaveId toHaveJSProperty toHaveRole toHaveAccessibleName toHaveAccessibleDescription",
+  ].flatMap((names) => names.split(" ")),
+);
+/** A locator of the page itself, which is there before anything is drawn on it. */
+const THE_PAGE = /\.locator\((["'`])(html|body|:root)\1\)$/;
+
+/** Whether `{ visible: … }` or `{ attached: … }` may turn the assertion round, to pass on nothing. */
+const turnedRound = (argument: ts.Expression) =>
+  ts.isObjectLiteralExpression(argument) &&
+  argument.properties.some(
+    (property) =>
+      /^(visible|attached)$/.test(property.name?.getText() ?? "") &&
+      !(ts.isPropertyAssignment(property) && property.initializer.kind === ts.SyntaxKind.TrueKeyword),
+  );
+
+/**
+ * Whether an awaited expression waits for something to be drawn: `expect(locator).<matcher>(…)` or its
+ * `.soft` form, with a matcher that needs an element. A list of what counts, not of what does not, so
+ * that `.not`, a matcher of the page (`toHaveURL`), of a plain value (`toBe`) and `expect.poll`, whose
+ * subject may be the test's own state, are all refused without being named.
+ */
 function isWait(node: ts.AwaitExpression, source: Source): boolean {
-  let link: ts.Expression = node.expression;
-  const chain = link.getText(source.tree).replace(/\s+/g, "");
-  while (ts.isCallExpression(link) || ts.isPropertyAccessExpression(link)) {
-    if (ts.isCallExpression(link) && /^expect(\.soft|\.poll)?$/.test(calleeOf(link, source))) {
-      return !/\.(toHaveCount\(0[,)]|toBeHidden\(|not\.toBeVisible\(|not\.toBeAttached\()/.test(chain);
-    }
-    link = link.expression;
-  }
-  return false;
+  const asserted = node.expression;
+  if (!ts.isCallExpression(asserted) || !ts.isPropertyAccessExpression(asserted.expression)) return false;
+  const { expression: expected, name } = asserted.expression;
+  if (!ts.isCallExpression(expected) || !/^expect(\.soft)?$/.test(calleeOf(expected, source))) return false;
+  const subject = expected.arguments[0]?.getText(source.tree).replace(/\s+/g, "") ?? "";
+  if (THE_PAGE.test(subject)) return false;
+  const [first] = asserted.arguments;
+  // A count says so only as a number above none, written out.
+  if (name.text === "toHaveCount") return !!first && ts.isNumericLiteral(first) && Number(first.text) > 0;
+  if (!NEEDS_AN_ELEMENT.has(name.text)) return false;
+  // An empty list of texts or classes is what a locator of nothing holds.
+  if (first && ts.isArrayLiteralExpression(first) && first.elements.length === 0) return false;
+  return !asserted.arguments.some(turnedRound);
 }
 
 export function scanner(read: Read) {

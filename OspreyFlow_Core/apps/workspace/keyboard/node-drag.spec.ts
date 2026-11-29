@@ -40,6 +40,7 @@ test("dragging a node moves it, and the camera stays where it was", async ({ pag
 
 test("dragging a selected node moves the whole selection together", async ({ page }) => {
   await page.goto("/keyboard/harness.html");
+  await expect(page.getByRole("application", { name: "Network canvas" })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await expect.poll(() => page.evaluate(() => window.__KEYBOARD__?.selection)).toEqual(["n0"]);
   await page.keyboard.press("ArrowRight");
@@ -111,6 +112,7 @@ test("a node moved by hand stays where it was put when an expansion re-arranges 
 
 test("a right-click on a selection opens its menu without dragging, and the menu can be used (owner, 6 October 2026)", async ({ page }) => {
   await page.goto("/keyboard/harness.html");
+  await expect(page.getByRole("application", { name: "Network canvas" })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   await expect.poll(() => page.evaluate(() => window.__KEYBOARD__?.selection)).toEqual(["n0"]);
   await page.keyboard.press("ArrowRight");
