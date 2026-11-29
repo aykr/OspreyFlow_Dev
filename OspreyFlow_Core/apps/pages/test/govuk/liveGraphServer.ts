@@ -1,0 +1,197 @@
+/**
+ * The pages server started for the GOV.UK tree in front of a fixture Conduit for the live graph page's browser cases (slice GG2e1;
+ * scenario GW): the cases page's fixture (`casesConduit.ts`) answers the HTTP routes (the case's gate, its views), and a fixture stream
+ * answers `/v1/investigations/{id}/stream`, which the page service's real proxy (`server/stream.ts`) opens with the person's bearer.
+ *
+ * **The fixture stream models the Conduit's refusals, not only its grants** (rule 15's second example). As the real Conduit does, it
+ * refuses before accept, which uvicorn answers as a bare HTTP 403 on the handshake: a bearer it does not know, a case the person may not
+ * read, and a principal store that is down (`storeDown`). Once accepted, it answers the client's first frame (`last_acknowledged_seq`) with
+ * the person's own snapshot (`snapshots`, by bearer), and the test pushes frames and closes as the running stream would. Synthetic
+ * throughout (rule 9).
+ */
+import { createServer, request as forward } from "node:http";
+import type { IncomingMessage } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { Duplex } from "node:stream";
+
+import type { BrowserContext, Page } from "@playwright/test";
+import { WebSocketServer } from "ws";
+import type { WebSocket } from "ws";
+
+import type { Assets } from "./helpServer.js";
+import { casesConduit } from "./casesConduit.js";
+import type { Case, View } from "./casesConduit.js";
+import { MemorySessionStore } from "../../server/sessionStore.js";
+import { main } from "../../server/start.js";
+import type { Running } from "../../server/start.js";
+import { generateSecret } from "../support/secret.js";
+import { bearer } from "../support/studioWorld.js";
+
+const UNIT = "keyboard-unit";
+export const CASE = "k-harbour";
+export const LIVE_PATH = `/cases/graph?case=${CASE}`;
+const ORIGIN_HOST = "127.0.0.1";
+
+const at = "2026-01-01T00:00:00Z";
+export const nodeOf = (id: string, type = "Person", properties: Record<string, unknown> = { name: `Item ${id}` }) => ({
+  id,
+  type,
+  properties,
+  provenance: { state: "asserted", sources: [], first_seen: at },
+  handling: { classification: "OFFICIAL", handling_code: "P", originator: "u", owning_unit: "u" },
+  audit: { created_at: at, created_by: "loader" },
+});
+export const edgeOf = (id: string, source: string, target: string) => ({
+  id,
+  type: "KNOWS",
+  source,
+  target,
+  provenance: { state: "asserted", sources: [], first_seen: at },
+  handling: { classification: "OFFICIAL", handling_code: "P", originator: "u", owning_unit: "u" },
+  audit: { created_at: at, created_by: "loader" },
+});
+export const snapshotOf = (seq: number, count: number, prefix = "n") => ({
+  seq,
+  op: "snapshot",
+  withheld: false,
+  nodes: Array.from({ length: count }, (_, i) => nodeOf(`${prefix}${i}`)),
+  edges: Array.from({ length: Math.max(0, count - 1) }, (_, i) => edgeOf(`${prefix}e${i}`, `${prefix}${i}`, `${prefix}${i + 1}`)),
+});
+
+export interface Stream {
+  socket: WebSocket;
+  bearer: string;
+  /** What the client sent, as text. */
+  sent: string[];
+}
+
+export interface LiveServer {
+  base: string;
+  /** Each accepted stream, in order. */
+  streams: Stream[];
+  /** Handshakes refused before accept, as the real Conduit refuses them. */
+  refused: number;
+  /** The principal store is down: every handshake is refused (1013 before accept, a bare 403 on the wire). */
+  storeDown: boolean;
+  /** Each reader's snapshot, by the order they signed in. */
+  tokens: string[];
+  /** Waits until `count` streams have been accepted. */
+  accepted(count: number): Promise<void>;
+}
+
+export async function withLive(
+  assets: Assets,
+  run: (server: LiveServer) => Promise<void>,
+  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean } = {},
+): Promise<void> {
+  const readers = options.readers ?? 1;
+  const tokens = Array.from({ length: readers }, () => bearer());
+  const cases: Case[] = [{ id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } }] as Case[];
+  const http = await casesConduit({
+    readers: tokens.map((token) => ({ token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "viewer" as const } })),
+    cases,
+    views: options.views ?? [{ id: "k-quay", case_id: CASE, name: "Quay sketch", created_by: "acct-reader", created_at: "2026-11-10T09:30:00Z", shared: true, items: [] }],
+  });
+  const snapshots = options.snapshots ?? tokens.map(() => snapshotOf(1, 40));
+  const wss = new WebSocketServer({ noServer: true });
+  const state: LiveServer = {
+    base: "",
+    streams: [],
+    refused: 0,
+    storeDown: false,
+    tokens,
+    accepted: async (count) => {
+      for (let i = 0; i < 200 && state.streams.length < count; i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+      if (state.streams.length < count) throw new Error(`only ${state.streams.length} streams were accepted, not ${count}`);
+    },
+  };
+  const front = createServer((req, res) => {
+    const target = new URL(http.url);
+    const onward = forward({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
+      res.writeHead(answer.statusCode ?? 502, answer.headers);
+      answer.pipe(res);
+    });
+    req.pipe(onward);
+  });
+  front.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    const header = String(req.headers["authorization"] ?? "");
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    const path = (req.url ?? "").split("?")[0];
+    const refuse = state.storeDown || !tokens.includes(token) || path !== `/v1/investigations/${CASE}/stream`;
+    if (refuse) {
+      // As uvicorn answers a close before accept: HTTP 403, empty body, no close code, no reason.
+      state.refused += 1;
+      socket.on("error", () => undefined);
+      socket.end("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      const stream: Stream = { socket: ws, bearer: token, sent: [] };
+      state.streams.push(stream);
+      ws.on("message", (data) => {
+        const text = data.toString("utf8");
+        stream.sent.push(text);
+        // The first frame of a connection asks to sync: the person's own snapshot answers it, as `WorkingSetService.sync` does.
+        if (stream.sent.length === 1 && options.snapshotOnOpen !== false) ws.send(JSON.stringify(snapshots[tokens.indexOf(token)]));
+      });
+    });
+  });
+  await new Promise<void>((resolve) => front.listen(0, ORIGIN_HOST, resolve));
+  const frontUrl = `http://${ORIGIN_HOST}:${(front.address() as AddressInfo).port}`;
+  const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
+  let next = 0;
+  // The page's own origin must be the deployment's (the proxy's `Origin` check): the service listens on a port the test learns only once
+  // it has started, so it is started on a port found free first.
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, ORIGIN_HOST, resolve));
+  const port = (probe.address() as AddressInfo).port;
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  const running: Running | undefined = await main(
+    {
+      OSPREY_PAGES_PORT: String(port),
+      OSPREY_PAGES_SESSION_SECRET: generateSecret(48),
+      OSPREY_PAGES_TREE: "govuk",
+      OSPREY_PAGES_CONDUIT_URL: frontUrl,
+      OSPREY_PAGES_PUBLIC_ORIGIN: `http://${ORIGIN_HOST}:${port}`,
+    },
+    io,
+    {
+      store: new MemorySessionStore(),
+      host: ORIGIN_HOST,
+      assets,
+      identityProvider: {
+        async signIn() {
+          const token = tokens[next % tokens.length] as string;
+          next += 1;
+          return { subject: `sub-live-${next}`, displayName: "Alex Example", accessToken: token, refreshToken: "not-used", idpSessionExpiresAt: Date.now() + 3_600_000 };
+        },
+      },
+    },
+  );
+  if (!running) throw new Error("the pages server did not start");
+  state.base = `http://${ORIGIN_HOST}:${running.port}`;
+  try {
+    await run(state);
+  } finally {
+    for (const client of wss.clients) client.terminate();
+    await running.stop();
+    await new Promise<void>((resolve) => {
+      front.close(() => resolve());
+      front.closeAllConnections();
+    });
+    await http.stop();
+  }
+}
+
+export async function openLive(page: Page, base: string, path = LIVE_PATH): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}${path}`);
+}
+
+/** The graph's ready mark (`modules/graph/index.ts`, `READY_ATTRIBUTE`). */
+export const READY = '#graph[data-graph-state="ready"]';
+
+/** A second reader in a context of their own (their own session cookie). */
+export async function secondReader(context: BrowserContext): Promise<Page> {
+  return context.newPage();
+}

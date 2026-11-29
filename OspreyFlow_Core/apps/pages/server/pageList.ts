@@ -27,6 +27,7 @@ import { studioModel } from "./model.js";
 import { packTrends } from "./packTrends.js";
 import { studioFrame, studioReleases } from "./studio.js";
 import { savedViewPage } from "./savedView.js";
+import { liveGraphPage } from "./liveGraph.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -42,4 +43,5 @@ export const PAGES: readonly PageModule[] = [
   alertQueue,
   documentPage,
   savedViewPage,
+  liveGraphPage,
 ];

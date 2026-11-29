@@ -80,7 +80,6 @@ KNOWN_WITHOUT_SCENARIO = {
     "studio-runs-promotions",
     "studio-runs-drawn-merge",
     "studio-runs-external-orchestration",
-    "working-set",
     "ask-chat",
     "drawing-boards",
     "reports-dashboards",
