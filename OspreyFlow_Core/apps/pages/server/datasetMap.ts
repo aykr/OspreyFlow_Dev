@@ -251,6 +251,8 @@ export const studioDatasetMap: PageModule = {
   id: "studio-dataset-map",
   path: "/studio/dataset-map",
   methods: ["GET", "POST"],
+  // Both trees (slice GS2): one handler, so one set of reads, the one write and its refusals; each tree draws its own template.
+  trees: ["default", "govuk"],
   handler: async (req, res) => {
     if (req.method === "POST") await datasetMapPost(req, res);
     else await datasetMapGet(req, res);

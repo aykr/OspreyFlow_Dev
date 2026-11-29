@@ -20,7 +20,8 @@
 #             with its slice's scenario passing on that tree (I8). A row with a route has a scenario
 #   status    planned | owner to rule | parity exception | built
 #             `built`: the Default tree's page for the function is built and its scenario passes (the owner's ruling of
-#             24 November 2026); its GOV.UK page is a later build, so its route stays empty.
+#             24 November 2026); its GOV.UK page is a later build, so its route stays empty until that page is built
+#             (then it is the page's path, as the dataset map's is since slice GS2).
 #
 # Checked by the developer repository's `tests/glass_trees/test_functions_yaml.py`.
 functions:
@@ -29,14 +30,14 @@ functions:
     where: "apps/workspace/src/ingest/studio/ModelTab.tsx (20, a placeholder: \"thin until phase 5\", :1), packages/glass-shared/src/ingest/studio/packs.ts"
     slice: "IS2"
     scenario: "MS1, MS2, MS3, MS4, MS5, MS6, MS7, MS8, MS9, MS10, MS11, MS12, MS13, MS14, MS15, MS16, MS17, MS18, MS19"
-    route: ""
+    route: "/studio/model"
     status: "planned"
   - id: studio-model-proposals
     name: "Studio: Model step, proposed link types"
     where: "apps/workspace/src/linktypes/ModelProposals.tsx, packages/glass-shared/src/linktypes/modelProposalsApi.ts, mounted apps/workspace/src/ingest/IngestStudio.tsx:20,219 (shares packages/glass-shared/src/linktypes/http.ts 53 and packages/glass-shared/src/linktypes/linkTypesApi.ts 171)"
     slice: "IS2"
-    scenario: "MS1, MS2, MS3, MS4, MS5, MS6, MS7, MS8, MS9, MS10, MS11, MS12, MS13, MS14, MS15, MS16, MS17, MS18, MS19"
-    route: ""
+    scenario: "MP1, MP2, MP3, MP4, MP5, MP6, MP7, MP8, MP9, MP10, MP11, MP12, MP13, MP14, MP15, MP16, MP17"
+    route: "/studio/model/proposals"
     status: "planned"
   # B11 names it by its wording only.
   - id: inspector-define-link-type
@@ -82,7 +83,7 @@ functions:
     where: "does not exist (no file; grep -ri \"dataset map\" apps/workspace/src/ finds only \"dataset maps\" in a ModelTab sentence)"
     slice: "IS3"
     scenario: "DM1, DM2, DM3, DM4, DM5, DM6, DM7, DM8, DM9, DM10, DM11, DM12, DM13, DM14, DM15, DM16, DM17, DM18, DM19, DM20, DM21, DM22, DM23, DM24"
-    route: ""
+    route: "/studio/dataset-map"
     status: "built"
   - id: studio-pipeline-canvas
     name: "Studio: pipeline editor canvas"
@@ -126,7 +127,7 @@ functions:
     name: "Studio: Verify"
     where: "apps/workspace/src/ingest/verify/"
     slice: "IS5g"
-    scenario: "B13"
+    scenario: "B13, VF1, VF2, VF3, VF4, VF5, VF6, VF7, VF8, VF9, VF10, VF11"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row. C1 and C3 (spec/08) are proposed, not owner-ruled.
@@ -134,42 +135,42 @@ functions:
     name: "Studio: Checks"
     where: "apps/workspace/src/ingest/checks/ChecksScreen.tsx"
     slice: "R3 (H)"
-    scenario: ""
-    route: ""
+    scenario: "CH1, CH2, CH3, CH4, CH5, CH6, CH7, CH8, CH9, CH10"
+    route: "/studio/load-rules"
     status: "planned"
   - id: studio-publish
     name: "Studio: Publish and schedule"
     where: "apps/workspace/src/ingest/publish/"
     slice: "IS5e"
-    scenario: "B13"
-    route: ""
+    scenario: "B13, PB1, PB2, PB3, PB4, PB5, PB6, PB7, PB8, PB9, PB10, PB11, PB12, PB13, PB14, PB15, PB16, PB17, PB18, PB19, PB20, PB21, PB22, PB23, PB24, PB25, PB26, PB27, PB28, PB29, PB30"
+    route: "/studio/publish"
     status: "planned"
   - id: studio-runs
     name: "Studio: Runs (grid, revert)"
     where: "apps/workspace/src/ingest/runs/RunsTab.tsx, runsGrid.ts"
     slice: "IS5d"
-    scenario: "B13"
-    route: ""
+    scenario: "B13, RN1, RN2, RN3, RN4, RN5, RN6, RN7, RN8, RN9, RN10, RN11, RN12, RN13, RN14, RN15, RN16, RN17"
+    route: "/studio/runs"
     status: "planned"
   - id: studio-runs-promotions
     name: "Studio: Runs, analyst promotions"
     where: "apps/workspace/src/ingest/runs/promotions.tsx, promotionsApi.ts"
     slice: "IS5d"
-    scenario: ""
-    route: ""
+    scenario: "RP1, RP2, RP3, RP4, RP5, RP6, RP7, RP8, RP9, RP10, RP11, RP12, RP13, RP14, RP15, RP16, RP17, RP18, RP19, RP20, RP21, RP22, RP23"
+    route: "/studio/runs/promotions"
     status: "planned"
   - id: studio-runs-drawn-merge
     name: "Studio: Runs, merge a drawn dataset"
     where: "apps/workspace/src/ingest/runs/drawnMerge.tsx, drawnMergeApi.ts"
     slice: "IS5d"
-    scenario: ""
-    route: ""
+    scenario: "DW1, DW2, DW3, DW4, DW5, DW6, DW7, DW8, DW9, DW10, DW11, DW12, DW13, DW14"
+    route: "/studio/runs/drawn-merge"
     status: "planned"
   - id: studio-runs-external-orchestration
     name: "Studio: Runs, external orchestration"
     where: "apps/workspace/src/ingest/runs/ExternalOrchestration.tsx"
     slice: "IS5d"
-    scenario: ""
+    scenario: "XO1, XO2, XO3, XO4, XO5, XO6, XO7, XO8, XO9, XO10, XO11, XO12"
     route: ""
     status: "planned"
   - id: studio-releases
@@ -177,7 +178,7 @@ functions:
     where: "apps/workspace/src/ingest/releases/"
     slice: "IS5a"
     scenario: "SR1, SR2, SR3, SR4, SR5, SR6, SR7, SR8, SR9, SR10, SR11, SR12, SR13, SR14, SR15, SR16, SK1, SK2, SK3, SK4, SO1, SO2, SO3"
-    route: ""
+    route: "/studio/releases"
     status: "planned"
   # Plain shared code with no screen. A whole-function line in PARITY_EXCEPTIONS.yaml.
   - id: studio-api-helpers
