@@ -127,6 +127,44 @@ export const PACK_ITEMS_WORDS = {
   failed: "The pack could not be changed just now. Open the pack again to see it as it is, then try again.",
 } as const;
 
+/** Publishing, withdrawing and the history (slice GR5b): React's words where React has them (`PacksTab.tsx`: "Publish", "Versions",
+ * "Withdraw", "Show history", "Earlier snapshots"). Who published or withdrew is named as the route sends the name, "someone"
+ * otherwise, never the id (Q2 (a)). */
+export const PACK_PUBLISH_WORDS = {
+  publish: "Publish",
+  publishTitle: "Publish a pack",
+  question: (title: string, version: number): string =>
+    `Publish '${title}' as version ${version}? A published version is frozen: refreshing an item later changes only the working pack.`,
+  publishButton: "Publish",
+  cancel: "Cancel",
+  published: (version: number): string => `Published as version ${version}.`,
+  withheld: "This pack holds items you cannot see, so you cannot publish it. Someone who can see every item must publish it.",
+  empty: "An empty pack has nothing to publish.",
+  versions: "Versions",
+  versionsCaption: "The versions of this pack, oldest first",
+  versionColumns: ["Version", "Published on", "Published by", "Withdrawn"],
+  noVersions: "This pack has not been published.",
+  live: "Not withdrawn",
+  withdrawn: (day: string, who: string, reason: string): string => `Withdrawn on ${day} by ${who}: ${reason}`,
+  someone: "someone",
+  reasonLabel: (version: number): string => `Why version ${version} is withdrawn`,
+  reasonHint: "1 to 500 characters.",
+  withdraw: (version: number): string => `Withdraw version ${version}`,
+  reasonError: "Say why it is withdrawn, in 1 to 500 characters.",
+  already: "That version is already withdrawn.",
+  showHistory: "Show history",
+  earlier: "Earlier snapshots",
+  noEarlier: "No item of this pack has been refreshed yet.",
+  replaced: (day: string): string => `Replaced on ${day}`,
+  editorOnly: "Only an editor of this case can change a pack.",
+  failed: "The pack could not be changed just now. Open the pack again to see it as it is, then try again.",
+} as const;
+
+/** A withdrawal's reason the route accepts (`PackWithdrawal.reason`: 1 to 500), never spaces alone. */
+export const reasonFits = (reason: string): boolean => reason.trim().length > 0 && reason.length <= 500;
+/** The route's refusal of a pack with nothing in it, copied and matched. */
+export const EMPTY_PACK = "an empty pack has nothing to publish";
+
 /** The store's refusal of a note marked above what its author may read, copied and matched, never passed through. */
 export const NOTE_TOO_HIGH = "a note cannot be marked above what its author may read";
 /** A note's words the route accepts (`AddPackItem.text`: at most 4,000), and never spaces alone. */
