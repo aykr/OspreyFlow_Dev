@@ -42435,3 +42435,72 @@ of the Document is given it, and one whose case does not is given null with `sou
 hidden from gets the same answer as for a missing one; a second upload of the same file leaves the first basis in the store and in the
 answer; a finding, an accepted entity, a hand-marked entity, their links and a combined marking hold none; a later revision of the
 Document keeps it; a Document stored without one reads null; the two audit entries are as before.
+
+### ADR-010, Amendment 2 (27 November 2026) — a site plan carries a marking, and a reader below it is never sent the site (SE9j)
+
+Status: proposed by slice SE9j from the owner's ruling of 27 November 2026 (GG5e1's question 3: a Conduit security part, before RL2,
+gives a site a marking). It takes effect on the owner's approval line. The unnumbered amendment of 27 October 2026 is this record's
+first. This record owns handling markings; ADR-143 owns drawn items' markings and is not changed.
+
+**Context.** A site (`services/api/sites.py`) carries no marking, so every reader of its case in its unit is sent its record and its
+image. Its grid is the plan again: `recipes/site_grid.yaml` writes each cell and its polygon at a fixed `OFFICIAL`, with the site's
+id in the cell's `site_ref` and sources, the grid's shape in the cells and the plan's footprint in the polygons. The draw also writes
+`site_cell`, the cell's node id, onto each incident it places, and an incident is read at its own marking. A marking on the site's
+record alone would still send the site to a reader below it.
+
+**Decision.**
+1. **The marking.** A site has one classification of the deployment's handling scheme, kept with its record (`sites.marking`). It has
+   no handling code, action code or sanitisation code. Which units may read a site does not change: its owning unit alone.
+2. **At upload.** `POST .../sites` takes the form field `marking`, required and never assumed (a note's rule, ADR-113 Amendment 1
+   point 3). It is refused in words before the image or the record is stored, asked in this order: not a classification of the scheme,
+   or none given (422 `not_a_marking`); above the uploader's clearance (409 `above_your_clearance`; a clearance the scheme does not
+   know clears none); above the deployment's highest marking (ADR-148 decision 10, 422 `above_the_deployments_highest_marking`: a
+   site plan is an import that carries its own marking); above the case's ceiling (ADR-143 Amendment 2 decision 3, 409
+   `above_the_ceiling`), because its cells are written into what the case reads. The clearance is asked first, so the refusal of a
+   marking above the uploader's clearance does not depend on either ceiling. A refusal names no ceiling above the uploader's clearance
+   (the owner's ruling of 26 November 2026, built by GG4j: they are told the highest marking both under the ceiling and within their
+   clearance). The upload is audited with its marking.
+3. **Fixed.** No route changes or lowers a site's marking.
+4. **Who is sent a site.** `SiteStore.get_authorized`, which every site route reads through, asks the marking in its own `WHERE`
+   beside the owning unit: the site's marking, or for a site with none the reading of decision 7, is one of the classifications at or
+   below the reader's clearance. A clearance the scheme does not know reads no site. A site is never fetched and then compared (rule
+   3; ADR-041). To a reader below the marking, the record, the image, the control points and the grid are answered as for a site that
+   does not exist: 404 `site_not_found`, the same body and the same audit record, to an Editor as to a Viewer, after the case's own
+   level check, as now. The reader is sent no site, no count and no image. A route added later that reads sites, a list of a case's
+   sites included, uses the same clause in its query and sends no total of what it left out.
+5. **What the grid writes.** Each cell `Location` and its polygon (`GeometryRecord`) are marked at the higher of the site's marking
+   and the recipe's own (where the scheme does not define the recipe's word, at the site's). The run's own defaults carry that
+   marking, so no cell is written lower and raised afterwards. The handling code and units stay the recipe's. A polygon of a site
+   marked above the recipe's own has a `geometry_ref` no other site's polygon can have. Today the ref is a hash of the coordinate
+   system and the four corners alone, so two sites with the same corners share it. In the DuckDB adapter, whose partition is keyed by
+   ref and version, a lower reader's draw would then fail on a row they cannot see, which tells them it is there.
+6. **Which incidents are placed.** An incident is geocoded into a cell, with `site_cell` and the `PRESENT_AT` edge, only when its
+   classification is at or above the cell's. `GeocodeRequest.at_least` carries that, and `geocode_events` asks it in its own query in
+   every adapter, the conformance case written first (rule 1). An incident below it is not returned, written or cleared, so what a
+   lower grid recorded on it stands. The edge still carries the incident's handling (owner ruling R10). The draw's answer says nothing
+   of how many incidents were left out. This also holds for a grid at the recipe's own marking: an incident marked below `OFFICIAL`
+   is no longer placed in it, since its reader cannot see the cell.
+7. **Sites stored before this.** The column is added empty. No row is rewritten and no marking is made up. A site with none is read
+   as the marking the shipped recipe gives its cells, `OFFICIAL`, which is what an existing grid already holds in the graph and the
+   geometry store; where the scheme does not define that word, as the scheme's highest. So a reader cleared for `OFFICIAL` keeps it,
+   and a reader below that is no longer sent it. Its `marking` is sent as `null`. No route gives it one: a plan that needs a higher
+   marking is uploaded again, and the old site stays readable as before. A `site_cell` already on an incident is not removed.
+8. **The workspace.** The upload step offers a *Marking* choice, none chosen beforehand, reachable by keyboard (rule 13)
+   (`02_GLASS_FRONTEND.md` §3.5). Every front end that uploads a site plan sends one.
+
+**Not changed.** The case levels and rights of the site routes, the unit rule, who may draw a grid, and how a grid's cells are
+matched on a redraw.
+
+**Tests that would fail** (rules 1, 4, 12; each to be shown red against a planted fault at the real call site, rule 15):
+- `tests/services/api/test_site_marking.py`:
+  `test_each_site_route_answers_a_reader_below_the_marking_as_for_a_missing_site` (the four routes);
+  `test_the_marking_is_asked_in_the_stores_own_query`; `test_every_site_route_reads_its_site_through_the_gate`;
+  `test_an_upload_the_marking_rules_refuse_stores_nothing` (each refusal of decision 2, in its order);
+  `test_a_site_stored_with_no_marking_is_read_as_the_recipes_own`;
+  `test_the_grid_marks_its_cells_and_polygons_at_the_sites_marking`; `test_a_marked_sites_polygons_have_refs_of_their_own`;
+  `test_the_grid_places_no_incident_marked_below_its_cells`.
+- Beside `tests/services/api/test_sites_store.py`, against the real store:
+  `test_a_site_above_the_readers_clearance_is_not_found` and `test_a_site_table_from_before_the_marking_gains_an_empty_column`.
+- `tests/conformance/analytics_port/test_suite.py`:
+  `test_geocode_events_leaves_an_event_below_the_asked_marking_untouched`.
+- The keyboard suite: the upload step's marking, chosen and sent by keyboard.

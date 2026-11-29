@@ -1999,7 +1999,7 @@ def test_a1_a_site_grid_is_placed_and_its_cells_become_location_entities(
     """
     created = analyst.post(
         f"/v1/investigations/{seeded_scope}/sites",
-        data={"label": "A1 — site plan"},
+        data={"label": "A1 — site plan", "marking": "OFFICIAL"},
         files={"image": ("site.png", _synthetic_site_png(2000, 1500), "image/png")},
     )
     assert created.status_code == 201, created.text
@@ -2057,7 +2057,7 @@ def test_a1_redrawing_the_grid_does_not_duplicate_its_cells(
     not silently double the `Location` population of their own investigation."""
     created = analyst.post(
         f"/v1/investigations/{seeded_scope}/sites",
-        data={"label": "A1 — redraw"},
+        data={"label": "A1 — redraw", "marking": "OFFICIAL"},
         files={"image": ("site.png", _synthetic_site_png(1000, 1000), "image/png")},
     )
     assert created.status_code == 201, created.text
@@ -2126,7 +2126,7 @@ def _a_calibrated_site(analyst: httpx.Client, investigation: str) -> str:
     against one holds for the other."""
     created = analyst.post(
         f"/v1/investigations/{investigation}/sites",
-        data={"label": "A1 — calibrated"},
+        data={"label": "A1 — calibrated", "marking": "OFFICIAL"},
         files={"image": ("site.png", _synthetic_site_png(1000, 1000), "image/png")},
     )
     assert created.status_code == 201, created.text
@@ -2251,7 +2251,7 @@ def test_a1_incidents_geocode_into_the_cells_that_contain_them(
     north = max(lat for _, lat in yard_point.values()) + 0.0005
     created = analyst.post(
         f"/v1/investigations/{seeded_scope}/sites",
-        data={"label": "A1 — the yards"},
+        data={"label": "A1 — the yards", "marking": "OFFICIAL"},
         files={"image": ("site.png", _synthetic_site_png(1000, 1000), "image/png")},
     )
     assert created.status_code == 201, created.text

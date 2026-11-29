@@ -103,6 +103,20 @@ class HandlingScheme(BaseModel):
             return False
         return self.classification.index(classification) <= principal_rank
 
+    def cleared_by(self, principal_clearance: str) -> list[str]:
+        """Every classification at or below a clearance, as a query's values: `clears`' rule, for
+        a store that asks it in its own `WHERE`. An unrecognised clearance clears none."""
+        return [c for c in self.classification if self.clears(principal_clearance, c)]
+
+    def at_or_above(self, classification: str) -> list[str]:
+        """Every classification at or above one of the scheme's own. One the scheme does not
+        define is an error, as in `clears`."""
+        if classification not in self.classification:
+            raise HandlingSchemeError(
+                f"classification {classification!r} is not defined in scheme {self.name!r}"
+            )
+        return self.classification[self.classification.index(classification) :]
+
 
 class HandlingDecision(BaseModel):
     """What the export gate and every dissemination decision branch on —

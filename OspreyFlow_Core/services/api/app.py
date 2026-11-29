@@ -132,6 +132,7 @@ from geo.image_dimensions import (
 )
 from geo.wkb import polygon_wkb
 from knowledge_adapters import ARITY, REGISTRY
+from knowledge_adapters.coordinates import site_polygon_ref
 from ontology.errors import OntologyError
 from ontology.handling import HandlingScheme, principal_may_view
 from ontology.influencers import StrengthDefaults, as_the_reader_sees, load_strength_defaults
@@ -1068,7 +1069,14 @@ from .site_images import (
     site_image_storage_config,
     write_site_image,
 )
-from .sites import ControlPointQuad, Site, SiteNotFoundError, SiteStore
+from .sites import (
+    ControlPointQuad,
+    Site,
+    SiteMarkingRefused,
+    SiteNotFoundError,
+    SiteStore,
+    cell_marking,
+)
 from .source_refresh import StoredSourceWatches
 from .sources import (
     InMemorySourceStore,
@@ -1289,7 +1297,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # ADR-141 decision 6: the run quotas every run's start judges (`run_quotas.judge`).
     run_quotas = resources.run_quotas
     history = await InvestigationHistoryStore.connect(config.postgres.dsn)
-    sites = await SiteStore.connect(config.postgres.dsn)
+    sites = await SiteStore.connect(config.postgres.dsn, handling_scheme)
     judgements_store = await JudgementStore.connect(config.postgres.dsn)
     link_notes_store = await LinkNoteStore.connect(config.postgres.dsn)
     # ADR-128 decision 3: each case's brief (its information requirements).
@@ -3093,7 +3101,8 @@ InvestigationAccessManagerDep = Annotated[
 def _authorized_site_at(level: AccessLevel) -> Callable[..., Awaitable[Site]]:
     """Mirrors `_authorized_at` for the site routes. The case is checked first, at `level`, so a
     Viewer cannot change a site and an account with no level cannot tell a site exists;
-    `SiteStore.get_authorized` then collapses "no such site" and "wrong owning_unit" into the same
+    `SiteStore.get_authorized` then collapses "no such site", "wrong owning_unit" and "marked above
+    the reader's clearance" (ADR-010 Amendment 2) into the same
     `SiteNotFoundError`, and the site must belong to the investigation named in the URL, not just
     to the same org unit — a real site id under a *different* investigation is "not found" here
     too."""
@@ -3415,6 +3424,12 @@ async def _history_step_not_found_handler(
 @app.exception_handler(SiteNotFoundError)
 async def _site_not_found_handler(request: Request, exc: SiteNotFoundError) -> JSONResponse:
     return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"error": "site_not_found"})
+
+
+@app.exception_handler(SiteMarkingRefused)
+async def _site_marking_refused_handler(request: Request, exc: SiteMarkingRefused) -> JSONResponse:
+    """A site plan's marking refused in words, before anything was stored (ADR-010 Amendment 2)."""
+    return JSONResponse(status_code=exc.status, content={"error": exc.code, "detail": exc.message})
 
 
 @app.exception_handler(PatternNotFoundError)
@@ -10292,25 +10307,77 @@ class GridRequest(BaseModel):
     cols: int = 10
 
 
+async def _site_upload_marking(
+    marking: str | None,
+    *,
+    request: Request,
+    case_id: str,
+    principal: Principal,
+    scheme: HandlingScheme,
+    boards: Boards,
+) -> str:
+    """The marking a site plan is uploaded with, or the refusal in words (ADR-010 Amendment 2
+    decision 2), asked in this order: a classification of the scheme; within the uploader's
+    clearance; under the deployment's highest; under the case's ceiling, since the grid's cells
+    are written into what the case reads. The clearance is asked first, so each ceiling a refusal
+    names is below a marking the uploader is cleared for."""
+    if marking is None or marking not in scheme.classification:
+        raise SiteMarkingRefused(
+            "not_a_marking",
+            "a site plan needs a marking: choose one of this deployment's classifications",
+            status=422,
+        )
+    if not scheme.clears(principal.clearance, marking):
+        raise SiteMarkingRefused(
+            "above_your_clearance",
+            f"{marking} is above your own clearance, {principal.clearance}",
+        )
+    refuse_above_the_deployment_ceiling(request, marking)
+    ceiling = await boards.ceiling(case_id)
+    if not scheme.clears(ceiling, marking):
+        raise SiteMarkingRefused(
+            "above_the_ceiling",
+            f"{marking} is above this case's ceiling, {ceiling}: no site plan in this case may "
+            f"be marked above {ceiling}",
+        )
+    return marking
+
+
 @app.post(
     "/v1/investigations/{investigation_id}/sites",
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
 )
 async def create_site(
+    request: Request,
     investigation: InvestigationEditorDep,
     principal: PrincipalDep,
     sites: SitesDep,
     audit: AuditDep,
     storage: SiteImageStorageDep,
+    scheme: HandlingSchemeDep,
+    boards: BoardsDep,
     label: Annotated[str, Form()],
     image: Annotated[UploadFile, File()],
+    #: Required. Optional here only so that leaving it out is refused in words (`not_a_marking`).
+    marking: Annotated[str | None, Form()] = None,
 ) -> Site:
     """First `UploadFile` route in the Conduit
     (`services/api/site_images.py`'s own docstring). `image_dimensions`
     raising `UnsupportedImageFormatError` (-> 422, the handler above) is
     what actually validates the upload; nothing here inspects the
-    browser-supplied content-type header, which is never trustworthy."""
+    browser-supplied content-type header, which is never trustworthy.
+
+    The site takes `marking` (ADR-010 Amendment 2), judged before the image or the record is
+    stored."""
+    marked = await _site_upload_marking(
+        marking,
+        request=request,
+        case_id=investigation.id,
+        principal=principal,
+        scheme=scheme,
+        boards=boards,
+    )
     data = await image.read()
     width, height = image_dimensions(data)
     site_id = new_id()
@@ -10322,13 +10389,14 @@ async def create_site(
         image_object_key=object_key_for(site_id),
         image_width_px=width,
         image_height_px=height,
+        marking=marked,
         site_id=site_id,
     )
     await audit.record(
         principal=principal,
         action="create_site",
         investigation_id=investigation.id,
-        resolved_query={"site_id": site.id},
+        resolved_query={"site_id": site.id, "marking": marked},
         result_cardinality=1,
     )
     return site
@@ -10396,6 +10464,7 @@ async def set_site_grid(
     ontology: OntologyDep,
     analytics: AnalyticsDep,
     audit: AuditDep,
+    scheme: HandlingSchemeDep,
     body: GridRequest,
 ) -> Site:
     """Runs the site-grid connector + the existing recipe engine
@@ -10436,7 +10505,13 @@ async def set_site_grid(
     **Round 13cf, owner rulings R9 and R10:** a cell is now a `POLYGON` whose ref its `Location`
     carries, and the route geocodes the investigation's incidents into the cells it draws. The
     comments below have the detail, and `08_ACCEPTANCE_SCENARIOS.md`'s A1 note has the contract.
-    The paragraphs above describe the point-shaped cells of 13cde and are kept as history."""
+    The paragraphs above describe the point-shaped cells of 13cde and are kept as history.
+
+    **The plan's marking (ADR-010 Amendment 2).** The grid is the plan again, so each cell and its
+    polygon are marked at the higher of the site's marking and the recipe's own: the run's own
+    defaults carry it, so no cell is written lower and raised. A cell above the recipe's own has a
+    polygon ref of its site's alone, and only an incident marked at or above the cells is
+    geocoded."""
     if site.control_points is None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -10471,6 +10546,12 @@ async def set_site_grid(
         update={"handling": {**recipe.defaults.handling, **unit_of_site}}
     )
     recipe = recipe.model_copy(update={"defaults": defaults})
+    recipe_marking = str(recipe.defaults.handling["classification"])
+    cells_marked = cell_marking(updated, recipe_marking, scheme)
+    marked_handling = {**recipe.defaults.handling, "classification": cells_marked}
+    recipe = recipe.model_copy(
+        update={"defaults": recipe.defaults.model_copy(update={"handling": marked_handling})}
+    )
     tx = await graph.begin_transaction()
     try:
         report, _events = await run_recipe(
@@ -10514,8 +10595,15 @@ async def set_site_grid(
             )
             for i in range(0, 8, 2)
         ]
+        # A marked site's ref is its own (decision 5). The recipe wrote the shared one on its
+        # new `Location`s, at this same marking, and the move below gives each this one.
+        geometry_ref = (
+            to_polygon_ref(raw, source_crs=source_crs)
+            if cells_marked == recipe_marking
+            else site_polygon_ref(raw, source_crs=source_crs, site_id=updated.id)
+        )
         polygon_by_site_ref[row["site_ref"]] = GeometryRecord(
-            geometry_ref=to_polygon_ref(raw, source_crs=source_crs),
+            geometry_ref=geometry_ref,
             version=_SITE_GRID_GEOMETRY_VERSION,
             kind=GeometryKind.POLYGON,
             source_crs=source_crs,
@@ -10583,10 +10671,14 @@ async def set_site_grid(
     # cell `Location` (the graph half). "Changed" is what keeps a redraw from adding a second
     # occurrence to every edge, since `upsert_edges` sums occurrences on a same-pair write.
     # Incidents arriving after the draw are geocoded by the next redraw, not on ingest (R10).
+    # An incident marked below the cells is not placed (ADR-010 Amendment 2 decision 6):
+    # `site_cell` is read at the incident's marking, so on a lower one it would give a hidden
+    # cell's id. The answer says nothing of how many that was.
     geocoded = await analytics.geocode_events(
         GeocodeRequest(
             filter=EventFilter(investigation_scope=updated.investigation_id),
             cells={ref: node_id for ref, node_id in cell_node_by_ref.items()},
+            at_least=cells_marked,
         ),
         principal,
     )

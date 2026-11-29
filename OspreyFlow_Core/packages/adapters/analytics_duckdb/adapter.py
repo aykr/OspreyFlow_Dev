@@ -99,9 +99,24 @@ def _field_expression(field: str) -> str:
 
 def _row_to_event(row: tuple[object, ...]) -> EventRecord:
     (
-        event_id, edge_id, edge_type, source_id, target_id, occurred_at, duration_s, cell_site,
-        lat, lon, direction, properties, investigation_scope, classification, handling_code,
-        owning_unit, originator, load_id,
+        event_id,
+        edge_id,
+        edge_type,
+        source_id,
+        target_id,
+        occurred_at,
+        duration_s,
+        cell_site,
+        lat,
+        lon,
+        direction,
+        properties,
+        investigation_scope,
+        classification,
+        handling_code,
+        owning_unit,
+        originator,
+        load_id,
     ) = row
     raw = properties
     parsed = json.loads(raw) if isinstance(raw, str) else (raw or {})
@@ -162,6 +177,7 @@ class AnalyticsDuckDBAdapter:
         con.execute("SET TimeZone = 'UTC'")
         self._con = con
         self._access = AccessFilter(handling_scheme)
+        self._scheme = handling_scheme
 
     # --- shared predicate compilation ------------------------------------
 
@@ -551,6 +567,13 @@ class AnalyticsDuckDBAdapter:
         if resolved_version is None:
             return []
         event_pred = self._predicate(req.filter, principal)
+        # ADR-010 Amendment 2: asked beside the access filter, so an event marked below
+        # `at_least` is never read, and so is neither written nor cleared.
+        marked_sql, marked_params = "", list[str]()
+        if req.at_least is not None:
+            marked_params = self._scheme.at_or_above(req.at_least)
+            places = ",".join("?" for _ in marked_params)
+            marked_sql = f" AND handling_classification IN ({places})"
         geometry_access = self._access.predicate(principal)
         refs = sorted(req.cells)
         ref_placeholders = ",".join("?" for _ in refs)
@@ -562,6 +585,7 @@ class AnalyticsDuckDBAdapter:
             "         handling_classification, handling_code, owning_unit, originator, "
             f"         json_extract_string(properties, '$.{prop}') AS previous "
             f"  FROM events WHERE ({event_pred.where}) AND lat IS NOT NULL AND lon IS NOT NULL"
+            f"{marked_sql}"
             "), cell AS ("
             "  SELECT geometry_ref, geometry FROM geometries "
             f"  WHERE kind = ? AND version = ? AND geometry_ref IN ({ref_placeholders}) "
@@ -576,6 +600,7 @@ class AnalyticsDuckDBAdapter:
             "FROM ev LEFT JOIN hit USING (event_id) ORDER BY ev.event_id",
             [
                 *event_pred.params,
+                *marked_params,
                 GeometryKind.POLYGON.value,
                 resolved_version,
                 *refs,
@@ -735,9 +760,7 @@ class AnalyticsDuckDBAdapter:
 
     # --- event_frequency (ADR-133 decision 1, stage (b)) -------------------------------------
 
-    async def event_frequency(
-        self, req: FrequencyRequest, principal: Principal
-    ) -> FrequencyResult:
+    async def event_frequency(self, req: FrequencyRequest, principal: Principal) -> FrequencyResult:
         predicate = self._predicate(req.filter, principal)
         subjects = req.filter.node_ids
         marks = ",".join("?" for _ in subjects)
@@ -769,9 +792,7 @@ class AnalyticsDuckDBAdapter:
         refuse_an_amount_total_out_of_range(*(guard for *_, guard in rows))
         # The first ever: the same filter and access step without the window's start.
         window = req.filter.window
-        unbounded = self._predicate(
-            req.filter.model_copy(update={"window": None}), principal
-        )
+        unbounded = self._predicate(req.filter.model_copy(update={"window": None}), principal)
         upper, upper_params = "", list[object]()
         if window is not None and window.valid_to is not None:
             upper, upper_params = " AND occurred_at <= ?", [window.valid_to]
@@ -804,9 +825,7 @@ class AnalyticsDuckDBAdapter:
 
     # --- account_activity (ADR-133 decision 2, stage (c)) -------------------------------------
 
-    async def account_activity(
-        self, req: ActivityRequest, principal: Principal
-    ) -> ActivityResult:
+    async def account_activity(self, req: ActivityRequest, principal: Principal) -> ActivityResult:
         window = req.filter.window
         assert window is not None and window.valid_from is not None and window.valid_to is not None
         # The filter and the access step without the window, bounded above by the window's end:
@@ -823,8 +842,9 @@ class AnalyticsDuckDBAdapter:
             f"WHERE {unbounded.where} AND occurred_at <= ? AND target_id IN ({marks}) "
             "AND target_id <> source_id"
         )
-        start, baseline_start = window.valid_from, window.valid_from - timedelta(
-            days=req.baseline_days
+        start, baseline_start = (
+            window.valid_from,
+            window.valid_from - timedelta(days=req.baseline_days),
         )
         try:
             rows = self._con.execute(

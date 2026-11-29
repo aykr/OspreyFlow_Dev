@@ -2069,6 +2069,13 @@ wing." A platform that only does street-map geocoding cannot do prison, campus, 
 stadium analysis. Support an uploaded image with two or more control points and a drawn grid,
 and let a `Location` entity be a grid cell.
 
+**A site plan is marked at upload (ADR-010 Amendment 2).** The upload step has a *Marking* choice
+of the deployment's classifications (`GET /v1/handling-scheme`), with none chosen beforehand; the
+image is not sent until one is chosen. The Conduit decides what the uploader may give, and the
+step shows its refusal in words. The choice is reachable and works by keyboard (a case in the
+keyboard suite). Every front end that uploads a site plan does the same. A site the reader is not
+cleared for is shown as a site that does not exist.
+
 **Which tier serves a tier-1/2 local PMTiles source over HTTP — proposed, not settled spec.**
 Neither this section's "Offline tiles"
 row above nor `05_DEPLOYMENT.md` §2.2 names which component actually puts a tier-1/2 local

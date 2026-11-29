@@ -2211,6 +2211,22 @@ that cell, carrying the incident's own handling. No ontology change: `PRESENT_AT
 `Person|Device|Vehicle → Location`, and event `properties` are undeclared by design.
 `08_ACCEPTANCE_SCENARIOS.md`'s A1 note has the full contract.
 
+**A site plan's marking, and what its grid writes (ADR-010 Amendment 2).** A site record
+(`services/api/sites.py`) carries `marking`, one classification of the handling scheme, given at
+upload and never changed; the store holds it in its own `WHERE` (`03_CONDUIT_MIDDLEWARE.md` §3.9).
+The grid is the plan again (its cells give the grid's shape, their polygons its footprint, their
+`site_ref` and sources the site's id), so:
+- each cell `Location` and its polygon's `GeometryRecord` are marked at the higher of the site's
+  marking and the site-grid recipe's own (where the scheme does not define the recipe's word, at
+  the site's), from their first write; their handling code and units are the recipe's, as before;
+- a cell's polygon of a site marked above the recipe's own has a `geometry_ref` that no other
+  site's polygon can have, so it never shares a row of the partition with another site's;
+- `GeocodeRequest.at_least` names a classification: only an event marked at or above it is
+  geocoded. The condition is in `geocode_events`' own query, in every adapter. The grid route
+  asks for its cells' marking. An event below it is not returned, written or cleared, and gains no
+  `PRESENT_AT` edge: `site_cell` is read at the event's marking, so on a lower event it would give
+  a hidden cell's id, and a bucket for it, to a reader who cannot see the cell (rule 3).
+
 **`GeometryRecord`** — the analytics store's geometry reference partition, §7.1's
 `geometry_ref`/`grid_ref` Knowledge Adapters produce the reference a `Location` node points at:
 
