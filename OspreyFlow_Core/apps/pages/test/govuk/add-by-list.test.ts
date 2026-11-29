@@ -95,15 +95,17 @@ describe("add many from a list", () => {
     expect(w.fixture.calls).toEqual([]);
   });
 
-  it("GW55: forty pasted and counted: one call with confirm false, the counts in countSentence's words exactly", async () => {
+  it("GW55: forty-one lines pasted and counted: one call with confirm false, the counts the route's, in countSentence's words exactly", async () => {
     const w = await worldOf({ world: { counts: { found: 38, repeated: 1 } } });
-    const counted = await postAs(w, FORM, [["step", "count"], ["identifiers", FORTY]]);
+    // The last line holds two identifiers the route splits at its space: the page's own split would count 41, the route reads 42.
+    const pasted = `${FORTY}\nx1 x2`;
+    const counted = await postAs(w, FORM, [["step", "count"], ["identifiers", pasted]]);
     expect(counted.status).toBe(303);
     expect(counted.headers["location"]).toBe(`${PATH}?case=${CASE}&counted=1`);
-    expect(adds(w.fixture.calls)).toEqual([{ identifiers: [FORTY], confirm: false, with_links: false }]);
+    expect(adds(w.fixture.calls)).toEqual([{ identifiers: [pasted], confirm: false, with_links: false }]);
     const page = await getAs(w, counted.headers["location"] as string);
-    const said = countSentence({ read: 40, found: 38, matched_nothing: 2, repeated: 1, undecided: 0, records: 38 });
-    expect(said).toBe("40 identifiers read. 38 found. 2 matched nothing you can see. 1 repeated.");
+    const said = countSentence({ read: 42, found: 38, matched_nothing: 4, repeated: 1, undecided: 0, records: 38 });
+    expect(said).toBe("42 identifiers read. 38 found. 4 matched nothing you can see. 1 repeated.");
     expect(mainText(page.text)).toContain(said);
     expect(mainText(page.text)).toContain("Add 38 to the graph");
   });
