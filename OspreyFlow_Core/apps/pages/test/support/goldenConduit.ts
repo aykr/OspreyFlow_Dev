@@ -187,11 +187,26 @@ const reply = (res: ServerResponse, status: number, body: unknown): void => {
   res.end(JSON.stringify(body));
 };
 
+/**
+ * The routes whose goldens are answered **in request order** (slice RM1d1's rule, as the alerts stream built and reviewed it): a golden
+ * whose reader asks the same request more than once is answered in the order the route answered it, the last answer standing after, and
+ * one request's answers across the server's files are one sequence in file order. Its goldens hold several page tests' flows in one file
+ * (a claim, a release, then another alert read, and a refused claim of it), which GR4b's per-file write count would not reach. A server
+ * that serves any of these routes answers every request by that rule; every other server by GR4b's. Joined by the away merge of 29
+ * November 2026, keeping each stream's reviewed rule as it was; one rule for both is a follow-up for the line.
+ */
+const REQUEST_ORDER_ROUTES = new Set(["alert-work-route"]);
+
 /** A server over one route's goldens, or several routes' (a page that reads the figures and the person's rights asks both). */
 export async function goldenConduit(routeIds: string | string[], tokens: Record<string, string>): Promise<GoldenConduit> {
   /** Each request's answers, with the golden file each is from and how many of that file's writes came before it. */
   const answers = new Map<string, { file: string; step: number; answer: Omit<GoldenAnswer, "writtenBy"> }[]>();
   const steps = new Map<string, number>();
+  const ids = typeof routeIds === "string" ? [routeIds] : routeIds;
+  const inRequestOrder = ids.some((id) => REQUEST_ORDER_ROUTES.has(id));
+  /** RM1d1's rule: each request's answers in file order, and how many of them have been served. */
+  const ordered = new Map<string, Omit<GoldenAnswer, "writtenBy">[]>();
+  const served = new Map<string, number>();
   for (const file of (typeof routeIds === "string" ? [routeIds] : routeIds).flatMap(filesOf)) {
     const routeId = file.route;
     if (tokens[file.reader] === undefined) throw new Error(`no bearer for the golden reader ${file.reader} (${routeId}/${file.world}.${file.reader}.json)`);
@@ -201,12 +216,19 @@ export async function goldenConduit(routeIds: string | string[], tokens: Record<
     for (const answer of file.answers) {
       const key = keyOf(file.reader, answer.method, answer.path, answer.query, answer.json === undefined ? "" : canonical(answer.json));
       answers.set(key, [...(answers.get(key) ?? []), { file: name, step, answer }]);
+      ordered.set(key, [...(ordered.get(key) ?? []), answer]);
       if (answer.method !== "GET") step += 1;
     }
   }
   /** The answer recorded at the point its file's world is now at (of two files that answer it there, the last read); a write moves
    * its file's world on by one. */
   const answerFor = (key: string): Omit<GoldenAnswer, "writtenBy"> | undefined => {
+    if (inRequestOrder) {
+      const sequence = ordered.get(key);
+      const at = served.get(key) ?? 0;
+      served.set(key, at + 1);
+      return sequence?.[Math.min(at, sequence.length - 1)];
+    }
     const now = (answers.get(key) ?? []).filter((entry) => steps.get(entry.file) === entry.step);
     const chosen = now[now.length - 1];
     if (chosen === undefined) return undefined;
