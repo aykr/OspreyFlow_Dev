@@ -927,3 +927,47 @@ def test_the_set_check_fails_for_a_store_that_lets_the_proposer_approve(monkeypa
     monkeypatch.setattr(strength_routes, "_store", forgetful)
     planted = {**page_goldens.on_disk(STRENGTH), **page_goldens.compute(STRENGTH, only={"set.set-manager.json"})}
     assert any("approves their own version" in p for p in set_problems(planted))
+
+
+# ------------------------------------------------------------------------------------------------ an influencer written by form (slice RM4b2)
+#
+# * a new version taken while one is already waiting (ADR-139 decision 3: one waiting at a time), or the listing the form offers datasets
+#   from naming a dataset of a case the reader does not hold (rule 3) -> `test_the_form_goldens_refuse_and_offer_as_they_must`
+#   (red at their real call sites: the store's `propose` given no version waiting; the listing given a case the reader does not hold)
+
+
+def form_problems(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+    waiting = [a for a in json.loads(answers["set.set-proposer-2.json"])["answers"] if a["method"] == "POST"]
+    if not waiting or waiting[0]["status"] != 409 or "influencer_change_refused" not in json.dumps(waiting[0]["body"]):
+        found.append("a new version is taken while one is waiting")
+    listing = [a for a in json.loads(answers["propose.set-proposer-3.json"])["answers"] if a["path"] == "/v1/investigations"]
+    if not listing or "ledger-extract" in json.dumps(listing[0]["body"]) or "harbour-extract" not in json.dumps(listing[0]["body"]):
+        found.append("the listing names a dataset of a case the reader does not hold")
+    return found
+
+
+def test_the_form_goldens_refuse_and_offer_as_they_must() -> None:
+    assert form_problems(page_goldens.on_disk(STRENGTH)) == []
+
+
+def test_the_form_check_fails_for_a_store_that_takes_a_second_waiting_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the waiting version gone from the store the route reaches, so its `propose` takes a second."""
+    real = strength_routes._store
+
+    def unwaiting(with_installation: bool, world: str = "") -> Any:
+        store = real(with_installation, world)
+        store.versions = [v for v in store.versions if v.status != "pending"]
+        return store
+
+    monkeypatch.setattr(strength_routes, "_store", unwaiting)
+    planted = {**page_goldens.on_disk(STRENGTH), **page_goldens.compute(STRENGTH, only={"set.set-proposer-2.json"})}
+    assert any("taken while one is waiting" in p for p in form_problems(planted))
+
+
+def test_the_form_check_fails_for_a_listing_of_a_case_the_reader_does_not_hold(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the reader given the older case too, so the real listing route names its ledger extract."""
+    monkeypatch.setitem(strength_routes._READERS, "set-proposer-3",
+                        ("analyst-set-proposer-3", ["analyst"], {strength_routes.CASE: "viewer", strength_routes.REFUSED_CASE: "viewer"}))  # fmt: skip
+    planted = {**page_goldens.on_disk(STRENGTH), **page_goldens.compute(STRENGTH, only={"propose.set-proposer-3.json"})}
+    assert any("does not hold" in p for p in form_problems(planted))
