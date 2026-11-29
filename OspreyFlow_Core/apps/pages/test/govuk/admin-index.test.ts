@@ -66,7 +66,7 @@ interface World {
   csrf: string;
 }
 
-interface WorldOptions extends Partial<Omit<AdminConduitOptions, "readers" | "people">> {
+interface WorldOptions extends Partial<Omit<AdminConduitOptions, "readers">> {
   rights?: string[];
 }
 
