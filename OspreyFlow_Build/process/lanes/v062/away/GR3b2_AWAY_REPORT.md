@@ -88,3 +88,42 @@ Both of the brief's questions are (a); neither is of the owner's kind.
 2. The `team` world's claimed alerts (`assignee` and status `claimed`), and the `colleague` reader's "Mine" of 3.
 3. `CustomersGraph`: it asks for the reader, and its count is the deployment's, not the case's.
 4. The keyboard spec's change, which goes beyond the brief's named files. Without it the fixture could not be deleted.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**Owner's questions:** none.
+
+**Level with main at `ac0fb1d5e`.** I merged `away/GR3b1`, which now holds main and GR3b1's catch-up. The merge was
+clean: no conflicts.
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| vitest `test/govuk/alert-monitoring.test.ts` | 126/126 |
+| Playwright `keyboard/alert-monitoring` | 2/2 |
+| `pytest` on `test_page_goldens.py`, `test_govuk_alert_monitoring_scenario.py`, `test_functions_yaml.py` and `test_doc_citations_check.py` (ports 9) | 108 passed |
+| `python -m scripts.page_goldens --check` | `report-route: as the route answers now` |
+| citation-check | every cited path exists |
+| ui-words-check | 8 passed |
+| design-check | 31 passed |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | no new drift |
+
+**Review against the brief.**
+- **Acceptance.** All seven acceptance points have a case. The leak pair (case 3) was planted with one golden for both
+  readers.
+- **The fixture.** `fakeReportConduit.ts` is gone. Nothing that came in from main imports it: the
+  hand-written-figures case is green on the merged tree.
+- **Citations.** No spec or doc cites the deleted file: citation-check is green.
+- **The scan row.** `scan_rows/GR3b2.tsv` covers the widened walk (every `.ts` under `apps/pages/test/`) and says it
+  replaces GR3b1's row.
+- **The scenario sentence.** AM's sentence is still inside AM (:823).
+- **Beyond the brief.** The keyboard spec change goes beyond the brief's named files. It is needed: that spec was the
+  fixture's third importer.
+
+**Findings.** None needing a change.
+
+**Still open.** Only the row's scan row, which lands with the row.
