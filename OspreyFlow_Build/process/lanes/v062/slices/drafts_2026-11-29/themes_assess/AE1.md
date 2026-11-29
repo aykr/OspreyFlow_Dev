@@ -16,7 +16,7 @@ and AE1b (the forms, AS10 on)**, as the gap paper allowed ("AE1 may split into r
 ## What
 
 A reader of a case opens **`/cases/assessment?case=<id>`** (the query form the owner ruled for case pages: GR1a question 1
-(a); `apps/pages/server/cases.ts:12-14`). A new page module `server/assessment.ts` (id `assessment-export`, path
+(a); `apps/pages/server/cases.ts:18`). A new page module `server/assessment.ts` (id `assessment-export`, path
 `/cases/assessment`, methods `GET` and `POST`, `trees: ["govuk"]`), its template `tree-govuk/assessment.njk`, its words
 `server/views/assessmentWords.ts`, and a link to it from the case's page (GR1a's, one line in its links list).
 
