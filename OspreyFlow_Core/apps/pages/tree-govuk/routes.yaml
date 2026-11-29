@@ -9,7 +9,7 @@
 # adds its path at the end, on a line of its own, and edits no other line. Nothing here counts the pages.
 routes:
   - /help
-  - /admin/people
+  - /admin
   - /reports
   - /packs/trends
   - /cases

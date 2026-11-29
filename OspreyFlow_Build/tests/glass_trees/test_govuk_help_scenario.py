@@ -398,7 +398,8 @@ def _drop(key: str, row_id: str) -> Callable[[dict[str, Any]], None]:
 PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], list[str]], str]] = [
     ("a scenario row removed", _without_row("HP4"), scenario_problems, "no scenario HP4"),
     ("a page test case with no scenario row", _without_row("HP9"), scenario_problems, "titled HP9"),
-    ("a row run on the other tree", _replace("spec_08", "| GOV.UK |", "| Default |"), scenario_problems, "GOV.UK tree's"),
+    # Within this scenario's section: a scenario above it (AX, slice AD3c) has rows on the GOV.UK tree too.
+    ("a row run on the other tree", lambda d: d.update(spec_08=d["spec_08"][: d["spec_08"].find(SECTION)] + d["spec_08"][d["spec_08"].find(SECTION) :].replace("| GOV.UK |", "| Default |", 1)), scenario_problems, "GOV.UK tree's"),
     ("the session sentence left out", _replace("spec_08", "needs no sign-in beyond the session", "needs a session"), scenario_problems, "beyond the session"),
     ("words a source does not hold", _replace("spec_08", 'roles.ts` "Roles, teams and Authors"', 'roles.ts` "Roles, teams and Writers"'), citation_problems, "does not hold"),
     ("the switch left out of spec/02", _replace("spec_02", "OSPREY_PAGES_TREE", "THE_TREE_SETTING"), spec_02_problems, "OSPREY_PAGES_TREE"),

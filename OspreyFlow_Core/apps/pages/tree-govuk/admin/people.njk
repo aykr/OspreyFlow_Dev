@@ -1,0 +1,88 @@
+{#- Admin › People (slice AD3a; scenarios AP and AX): the people the Conduit lists, read-only, drawn on the server and complete without a script.
+    A table with a caption, column headers (th, scope col) and a row header for each person (th, scope row); a person's roles and
+    state are lists of words. Nothing here is a form, a button or a control, and nothing counts: the page draws what it is given.
+    The words are `server/views/adminPeopleWords.ts`'s. The two links are the page's only actions: Help, which says what each role
+    and right lets a person do, and the way back. Since slice AD3c it is the People section of the Admin page, drawn inside the Admin frame
+    (`admin/frame.njk`), which draws the heading and the side navigation. -#}
+{% extends "admin/frame.njk" %}
+{% block section %}
+{% if said %}<div class="notification-banner" role="status"><p>{{ said }}</p></div>
+{% endif %}{% if noAuthor %}<div class="warning-text" role="note">
+<p>{{ noAuthor.sentence }}</p>
+{% for c in noAuthor.cases %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="author">
+<input type="hidden" name="case" value="{{ c.id }}">
+<label for="author-{{ loop.index }}">{{ lifecycleWords.authorFor(c.name) }}</label>
+<select id="author-{{ loop.index }}" name="account"><option value="">{{ lifecycleWords.authorChoice }}</option>{% for p in noAuthor.choices %}<option value="{{ p.id }}">{{ p.name }} ({{ p.username }})</option>{% endfor %}</select>
+<button type="submit" class="btn">{{ lifecycleWords.nameAnAuthor(c.name) }}</button>
+</form>
+{% endfor %}</div>
+{% endif %}{% if signIn %}{% for words in signIn.unread %}<p role="alert">{{ words }}</p>
+{% endfor %}{% endif %}{% if signIn and signIn.arrivals %}<section aria-labelledby="arrivals">
+<h2 id="arrivals">{{ signInWords.arrivals }}</h2>
+<p>{{ signInWords.arrivalsSays }}</p>
+<table class="table">
+<caption class="caption">{{ signInWords.arrivals }}</caption>
+<thead><tr>{% for column in signInWords.arrivalColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for a in signIn.arrivals %}<tr><th scope="row">{{ a.name }}</th><td>{{ a.lastRefused }}</td><td>{{ a.attempts }}</td><td><form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="join-ask">
+<input type="hidden" name="subject" value="{{ a.subject }}">
+<label for="join-{{ loop.index }}">{{ signInWords.joinTo }}</label>
+<select id="join-{{ loop.index }}" name="person"><option value="">{{ signInWords.choose }}</option>{% for p in signIn.people %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}</select>
+<button type="submit" class="btn">{{ signInWords.join }}</button>
+</form></td></tr>
+{% endfor %}</tbody>
+</table>
+</section>
+{% endif %}{% if signIn and signIn.guests %}<section aria-labelledby="guests">
+<h2 id="guests">{{ signInWords.guests }}</h2>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="guests">
+<p>{{ signInWords.guestsSays }}</p>
+<div><input type="checkbox" id="admitted" name="admitted" value="yes"{% if signIn.guests.admitted %} checked{% endif %}> <label for="admitted">{{ signInWords.admitGuests }}</label></div>
+<button type="submit" class="btn">{{ signInWords.save }}</button>
+</form>
+</section>
+{% endif %}{% if signIn and signIn.addByObjectId %}<section aria-labelledby="add-by-object-id">
+<h2 id="add-by-object-id">{{ signInWords.addByObjectId }}</h2>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="add">
+<label for="object_id">{{ signInWords.objectId }}</label>
+<p class="hint" id="object_id-hint">{{ signInWords.objectIdHint }}</p>
+<input type="text" id="object_id" name="object_id" aria-describedby="object_id-hint" autocomplete="off" spellcheck="false">
+<button type="submit" class="btn">{{ signInWords.add }}</button>
+</form>
+</section>
+{% endif %}{% if view.kind == "table" %}
+<p>{{ words.lede }}</p>
+{% if invite %}<p><a href="{{ invite.href }}">{{ invite.words }}</a></p>
+{% endif %}
+<table class="table">
+<caption class="caption">{{ words.caption }}</caption>
+<thead>
+<tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody>
+{% for person in view.rows %}<tr><th scope="row">{% if person.id %}<a href="/admin?section=people&amp;person={{ person.id | urlencode }}">{{ person.name }}</a>{% else %}{{ person.name }}{% endif %}</th><td><ul>{% for role in person.roles %}<li>{{ role }}</li>{% endfor %}</ul></td><td><ul>{% for state in person.state %}<li>{{ state }}</li>{% endfor %}</ul></td>
+</tr>
+{% endfor %}</tbody>
+</table>
+{% elif view.kind == "empty" %}
+<p>{{ words.lede }}</p>
+{% if invite %}<p><a href="{{ invite.href }}">{{ invite.words }}</a></p>
+{% endif %}
+<p>{{ words.empty }}</p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/help">{{ words.help }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

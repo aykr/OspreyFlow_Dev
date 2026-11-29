@@ -21,6 +21,9 @@
 //                             the sizes, the panel order and the side panel's mode, kept in this browser: the plain
 //                             halves (the React hooks over them stay in the workspace's files of the same names); the
 //                             store that holds them with the fold and the ten panel actions, and its attach point
+//   admin/personWords        `removalWords` and `clearsMarking`, a person's account in words (slice AD3e2)
+//   admin/roleOffer          the role-offer rule: `ROLES`, `rightsOf`, `withheldRights`, `withheldWords` (slice AD3d)
+//   admin/roleGroups         the rights grouped by the places they work in: `RIGHT_GROUPS`, `groupsFor` (slice AD3f1)
 //   admin/inviter             what an inviter may give: the types and `givableLevels`, `givableCodes` (the context and
 //                             `useInviter` stay in the workspace)
 //   ingest/api, ingest/sources/api, ingest/releases/releasesApi
@@ -30,6 +33,7 @@
 //                             (PL4 slice D2: each calls `fetch` and takes the bearer token as an argument; `admin/api`
 //                             stays in the workspace for now, because it takes its words about a refusal from
 //                             `help/roles`, which reads a record the workspace holds)
+//   marking/highestMarking   the marking order's `highestMarking` and `screenMarking`, out of the React strip's file (slice F2)
 //   export/withheldSentence, export/api, alerts/api, alerts/names, alerts/closingReasons, patterns/api,
 //   models/modelDeadline, reports/api, caseHttp, dashboards, trendsApi, packsApi, packText
 //                             the Conduit clients of the export, the alert queue and rules, the patterns and the reports,
@@ -108,6 +112,9 @@ export * from "./layout/sidePanelState";
 export * from "./layout/panelFrameStore";
 export * from "./layout/panelFrameAttach";
 export * from "./admin/inviter";
+export * from "./admin/roleOffer";
+export * from "./admin/roleGroups";
+export * from "./admin/personWords";
 export * from "./ingest/api";
 export * from "./ingest/sources/api";
 export * from "./ingest/releases/releasesApi";
@@ -115,6 +122,7 @@ export * from "./admin/sections/MapsApi";
 export * from "./admin/sections/ModelsApi";
 export * from "./admin/updateNotice";
 export * from "./export/withheldSentence";
+export * from "./marking/highestMarking";
 export * from "./export/api";
 export * from "./models/modelDeadline";
 export * from "./alerts/names";
