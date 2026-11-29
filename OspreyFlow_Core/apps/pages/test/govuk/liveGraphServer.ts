@@ -54,6 +54,12 @@ export const edgeOf = (id: string, source: string, target: string) => ({
   handling: { classification: "OFFICIAL", handling_code: "P", originator: "u", owning_unit: "u" },
   audit: { created_at: at, created_by: "loader" },
 });
+/** An item drawn on a board (ADR-143 decision 4): `provenance.drawn` set, `board_id` as this reader is sent it (empty for anyone but its
+ * author, `handling.py`'s `withhold_board_id`). */
+export const drawnNodeOf = (id: string, type: string, properties: Record<string, unknown>, boardId = "") => {
+  const node = nodeOf(id, type, properties);
+  return { ...node, provenance: { ...node.provenance, drawn: { provenance_class: "analyst_drawn", item_id: `di-${id}`, asserted_by: "acct-drawer", board_id: boardId, case_id: CASE, label: String(properties["name"] ?? id), grading: { scheme: "5x5x5", parts: ["B", "2", "1"] } } } };
+};
 export const snapshotOf = (seq: number, count: number, prefix = "n") => ({
   seq,
   op: "snapshot",
@@ -158,7 +164,7 @@ export async function withLive(
       return;
     }
     // The working-set routes are the expansion fixture's (GG2f1a); every other path is the cases fixture's.
-    if (/^\/v1\/(ontology$|investigations\/[^/]+\/(expand|expand\/preview|links-among)$)/.test(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
+    if (/^\/v1\/(ontology$|investigations\/[^/]+\/(expand|expand\/preview|links-among|nodes)$)/.test(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
       const chunks: Buffer[] = [];
       req.on("data", (chunk: Buffer) => chunks.push(chunk));
       req.on("end", () => void writes.handle(req, res, Buffer.concat(chunks).toString("utf8")));

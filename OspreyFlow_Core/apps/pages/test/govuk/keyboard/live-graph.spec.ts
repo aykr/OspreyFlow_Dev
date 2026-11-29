@@ -507,6 +507,74 @@ test.describe("the live graph's selection by keyboard", () => {
   }));
 });
 
+// Arranging's keyboard cases (slice GG2g2; scenario GW81): each id this part offers, proved end to end by keys alone, as an Editor.
+test.describe("arranging the live graph by keyboard", () => {
+  const placeOf = async (page: Page): Promise<string> => ((await canvasOf(page).getAttribute("data-layout")) ?? "").split(";")[0] ?? "";
+  test("LA1: Shift and an arrow key move the selection", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    const before = await placeOf(page);
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect.poll(() => placeOf(page)).not.toBe(before);
+    registerCovered("CANVAS_ACTIONS", "move-the-selection-with-shift-and-arrows");
+  }));
+
+  test("LA2: the Layout menu, reached by Tab, arranges by the arrow keys", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    const menu = page.getByRole("combobox", { name: "Layout" });
+    await tabTo(page, menu);
+    await page.keyboard.press("ArrowDown");
+    await expect(canvasOf(page)).not.toHaveAttribute("data-layout-mode", "organic");
+    registerCovered("CANVAS_ACTIONS", "layout-menu-chooses-layout");
+  }));
+
+  test("LA3: the Layout menu chooses the force-directed tree by keys", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    const menu = page.getByRole("combobox", { name: "Layout" });
+    await tabTo(page, menu);
+    for (let i = 0; i < 8 && (await canvasOf(page).getAttribute("data-layout-mode")) !== "tree"; i += 1) await page.keyboard.press("ArrowDown");
+    await expect(canvasOf(page)).toHaveAttribute("data-layout-mode", "tree");
+    registerCovered("CANVAS_ACTIONS", "layout-menu-chooses-force-directed-tree");
+  }));
+
+  test("LA4: Show previous positions, once a layout has moved items, toggles by Enter", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await tabTo(page, page.getByRole("combobox", { name: "Layout" }));
+    await page.keyboard.press("ArrowDown");
+    const previous = page.getByRole("button", { name: "Show previous positions" });
+    await tabTo(page, previous);
+    await page.keyboard.press("Enter");
+    await expect(previous).toHaveAttribute("aria-pressed", "true");
+    registerCovered("CANVAS_ACTIONS", "show-previous-positions-by-keyboard");
+  }));
+
+  test("LA5: Grid toggles by Enter", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    const grid = page.getByRole("button", { name: "Grid" });
+    await tabTo(page, grid);
+    await page.keyboard.press("Enter");
+    await expect(grid).toHaveAttribute("aria-pressed", "false");
+    registerCovered("CANVAS_ACTIONS", "grid-toggles-by-keyboard");
+  }));
+
+  test("LA6: Delete with items selected and no link reached removes them", asEditor({ around: {} }, async (page, _base, writes) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Delete");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "5");
+    expect(writes.filter((w) => w.path.endsWith("/nodes")).map((w) => w.body)).toEqual([{ node_ids: ["a"] }]);
+    registerCovered("CANVAS_ACTIONS", "delete-removes-selected-nodes");
+  }));
+
+  test("LA7: Clear the graph by Tab and Enter, asked first, Clear all by Enter", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await tabTo(page, page.getByRole("button", { name: "Clear the graph" }));
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Clear all 6" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "0");
+    registerCovered("CANVAS_ACTIONS", "clear-view-by-keyboard");
+  }));
+});
+
 test("LK14: every action the live page offers was proved by a case above", () => {
   assertAllCovered("CANVAS_ACTIONS", OFFERED_LIVE_ACTIONS);
   assertAllCovered("MATRIX_ACTIONS", OFFERED_LIVE_MATRIX_ACTIONS);

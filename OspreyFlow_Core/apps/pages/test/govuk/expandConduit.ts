@@ -13,6 +13,7 @@
  *    dropped, not refused**, as the plain models drop it; every body is recorded so a case asserts it exactly;
  *  - the cap: an expansion past `cap` (default 50,000) is 409 with the exact `LimitExceeded` body, and nothing is sent on the stream;
  *    a preview past it says `would_breach` in the same shape; `links-among` past its cap is the same 409 of `edges`, none added.
+ * `DELETE …/nodes` (GG2g2) is Editor too: a body without a list `node_ids` is 422; done, the remove frame goes out first.
  * A successful write sends its delta on every open stream first (as `publish_delta` does), then answers `ExpansionOutcome` (the delta,
  * `links_among`, no `clusters`) or `LinksAmongOutcome`. Synthetic throughout (rule 9).
  */
@@ -76,7 +77,7 @@ export interface ExpandFixture {
   handle(req: IncomingMessage, res: ServerResponse, sent: string): boolean;
 }
 
-const AT_ROUTE = /^\/v1\/investigations\/([^/]+)\/(expand|expand\/preview|links-among)$/;
+const AT_ROUTE = /^\/v1\/investigations\/([^/]+)\/(expand|expand\/preview|links-among|nodes)$/;
 
 export function expandFixture(options: {
   caseId: string;
@@ -118,7 +119,8 @@ export function expandFixture(options: {
         body = sent;
       }
       calls.push({ method, path, bearer: token, body });
-      if (method !== (isOntology ? "GET" : "POST")) return send(405, { detail: "Method Not Allowed" });
+      const removes = at?.[2] === "nodes";
+      if (method !== (isOntology ? "GET" : removes ? "DELETE" : "POST")) return send(405, { detail: "Method Not Allowed" });
       if (token === "") return send(401, { detail: "Not authenticated" });
       const reader = options.readers.find((r) => r.token === token);
       if (!reader) return send(401, { detail: "token is missing required claim: subject ('sub')" });
@@ -129,6 +131,12 @@ export function expandFixture(options: {
       const needed: Level = route === "expand/preview" ? "viewer" : "editor";
       if (RANK[reader.level] < RANK[needed]) return send(403, { detail: `this needs the ${needed} level on the case` });
       const asked = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : undefined;
+      // `DELETE …/nodes` (GG2g2): `RemoveNodesRequest`, Editor; out of the working set (never the Vault), the remove frame sent first.
+      if (route === "nodes") {
+        if (!asked || !isList(asked["node_ids"])) return send(422, { detail: [{ msg: "Field required" }] });
+        options.push({ op: "remove", node_ids: asked["node_ids"], edge_ids: [] });
+        return send(200, { seq: 0 });
+      }
       if (route === "links-among") {
         if (!asked || !(asked["node_ids"] === undefined || asked["node_ids"] === null || isList(asked["node_ids"]))) return send(422, { detail: [{ msg: "Input should be a valid list" }] });
         const among = world.linksAmong ?? { added: 0 };
