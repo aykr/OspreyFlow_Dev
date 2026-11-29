@@ -15,7 +15,9 @@ import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
 
 /** The index's stops for a holder of the rights to manage people and to administer the system: the coming sections are words, no stop. */
-const INDEX_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: People and roles", "a: Roles", "a: Back to Home"];
+// Roles (slice AD3f1), then Datasets and Connections (Data, slices AD3h and AD3k1), then System (Running, slice AD3n), the Grading scheme
+// (Policies, slice AD3u) and Demo packs (slice AD3w), as React orders the groups.
+const INDEX_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: People and roles", "a: Roles", "a: Datasets", "a: Connections", "a: System", "a: Grading scheme", "a: Demo packs", "a: Back to Home"];
 
 let assets: Assets;
 test.beforeAll(async () => {

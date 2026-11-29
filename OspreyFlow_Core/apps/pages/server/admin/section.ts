@@ -61,9 +61,9 @@ export interface ComingSection {
 }
 
 /** One read, as the person: the reply, or `undefined` when the Conduit could not be reached. */
-export async function ask(conduit: Conduit, path: string): Promise<Reply | undefined> {
+export async function ask(conduit: Conduit, path: string, query?: Record<string, string | number>): Promise<Reply | undefined> {
   try {
-    return await conduit({ path });
+    return await conduit(query === undefined ? { path } : { path, query });
   } catch (error) {
     if (error instanceof ConduitUnreachable) return undefined;
     throw error;

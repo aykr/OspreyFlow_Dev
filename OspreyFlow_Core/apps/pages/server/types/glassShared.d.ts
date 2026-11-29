@@ -211,3 +211,166 @@ export interface ConnectionFields {
 export const EMPTY_CONNECTION_FIELDS: ConnectionFields;
 export function connectionBody(kind: ConnectionKind, name: string, datasets: string[], f: ConnectionFields): { kind?: string; name: string; datasets?: string[]; settings?: unknown };
 export function notYet(kind: ConnectionKind, name: string, datasets: string[], f: ConnectionFields): string | null;
+
+/*
+ * Admin › Operations' words (slice AD3l): `packages/glass-shared/src/admin/operationsWords.ts`, the run ledger's words moved out of the
+ * React `admin/Schedules.tsx` and `admin/OperationsFigures.tsx`. `ScheduleRunView` is the fields of the generated type the words read.
+ * `test/govuk/admin-operations.test.ts` holds each to the package's own type.
+ */
+export interface ScheduleRunView {
+  run_id: string;
+  trigger: "manual" | "schedule" | "watch" | "release" | "source_refresh" | "external";
+  slot?: string | null;
+  started_at: string;
+  finished_at?: string | null;
+  outcome: "running" | "succeeded" | "failed" | "refused" | "blocked" | "skipped" | "missed";
+  run_as: string;
+  withheld?: boolean;
+  rows_read?: number | null;
+  nodes_created?: number | null;
+  nodes_referenced?: number | null;
+  edges_created?: number | null;
+  rows_rejected?: number | null;
+  rows_held?: number | null;
+  load_id?: string | null;
+  failure?: string | null;
+  file?: string | null;
+  metering?: {
+    wall_ms: number;
+    rows_read: number;
+    rows_staged?: number | null;
+    parquet_bytes?: number | null;
+    object_store_bytes?: number | null;
+    graph_writes: number;
+    [k: string]: unknown;
+  } | null;
+  [k: string]: unknown;
+}
+export const OPERATIONS_WORDS: {
+  readonly withheld: string;
+  readonly withheldNote: string;
+  readonly noRuns: string;
+  readonly noExternal: string;
+  readonly noQuota: string;
+  readonly quotaRight: string;
+};
+export const TRIGGER_WORDS: Record<string, string>;
+export const COUNTS_WITHHELD_REASON: string;
+export function runInWords(run: ScheduleRunView): string;
+export function triggerInWords(run: ScheduleRunView): string;
+
+/*
+ * Admin › System's words (slice AD3n): `packages/glass-shared/src/admin/systemWords.ts`, moved out of the React
+ * `admin/sections/System.tsx`, and the update notice's words (`admin/updateNotice.ts`). The three shapes are the generated types' fields.
+ * `test/govuk/admin-system.test.ts` holds each to the package's own type.
+ */
+export interface EngineStatus {
+  name: string;
+  label: string;
+  models: { [k: string]: string };
+  default_for: string[];
+  key_present: boolean;
+  privacy_contract?: boolean;
+  contract_reference?: string | null;
+  [k: string]: unknown;
+}
+export interface ConvertedViews {
+  views?: number;
+  cases?: number;
+  problem?: string | null;
+  [k: string]: unknown;
+}
+export interface UpdateNotice {
+  current: string;
+  checked_at: string;
+  latest: string | null;
+  update_available: boolean;
+  notes: string | null;
+  url: string | null;
+  problem: string | null;
+  [k: string]: unknown;
+}
+export type OwnersMayBeValue = "people_and_teams" | "people_only" | "teams_only";
+export const OWNERS_MAY_BE: { value: OwnersMayBeValue; label: string }[];
+export function contractWords(engine: EngineStatus): string;
+export function convertedWords(c: ConvertedViews): string[];
+export function updateWords(
+  version: string | null | undefined,
+  update: UpdateNotice | null | undefined,
+): { tone: "available" | "plain" | "problem"; headline: string; detail: string };
+
+/*
+ * Admin › Models' words (slice AD3o): `packages/glass-shared/src/admin/modelsWords.ts`, moved out of the React
+ * `admin/sections/Models.tsx` and `models/ModelsUsage.tsx`. `test/govuk/admin-models.test.ts` holds each to the package's own type.
+ */
+export const KEY_WORDS: Record<"set" | "none" | "lost" | "iam_role", string>;
+export const JOB_WORDS: Record<string, string>;
+export function limitsInWords(
+  limits:
+    | {
+        requests_per_minute?: number | null;
+        tokens_per_minute?: number | null;
+        budget_tokens?: number | null;
+        budget_period?: "day" | "month" | null;
+      }
+    | undefined,
+): string;
+
+/*
+ * Admin › Maps' words (slice AD3r): `packages/glass-shared/src/admin/mapsWords.ts`, moved out of the React `admin/sections/Maps.tsx`.
+ * `test/govuk/admin-maps.test.ts` holds each to the package's own type.
+ */
+export const MAP_KEY_WORDS: Record<"set" | "env" | "none", string>;
+export const MAP_TIER_WORDS: Record<number, string>;
+export const MAP_SCHEDULES: { hours: 0 | 6 | 24 | 168; label: string }[];
+
+/*
+ * Admin › Grading scheme's words (slice AD3u): `packages/glass-shared/src/admin/gradingWords.ts`, moved out of the React
+ * `admin/sections/GradingScheme.tsx`. `test/govuk/admin-grading.test.ts` holds each to the package's own type.
+ */
+export const GRADING_COMMAND: string;
+export const GRADING_PARTS: { key: "source" | "intelligence" | "handling"; label: string }[];
+
+/*
+ * Admin › Audit's words and query (slice AD3v): `packages/glass-shared/src/admin/auditWords.ts`, moved out of the React
+ * `admin/sections/Audit.tsx`. `test/govuk/admin-audit.test.ts` holds each to the package's own type.
+ */
+export interface AuditQuery {
+  held_in: "case_and_admin" | "rules" | "models";
+  kind?: string;
+  who?: string;
+  case?: string;
+  dataset?: string;
+  since?: string;
+  until?: string;
+  offset?: number;
+  limit?: number;
+}
+export interface AuditForm {
+  held_in: AuditQuery["held_in"];
+  kind: string;
+  who: string;
+  case: string;
+  dataset: string;
+  since: string;
+  until: string;
+}
+export interface AuditEntryShape {
+  recorded_at: string;
+  who: string;
+  action: string;
+  kind: "assertions" | "loads_and_promotions" | "types" | "people_and_roles" | "datasets" | "rules" | "models" | "reads_and_other";
+  held_in: "case_and_admin" | "rules" | "models";
+  investigation_id?: string | null;
+  case_name?: string | null;
+  detail?: Record<string, unknown> | null;
+  words_withheld?: boolean;
+  result_cardinality?: number | null;
+}
+export const AUDIT_RECORDS: { value: AuditQuery["held_in"]; label: string }[];
+export const AUDIT_KINDS: { value: string; label: string }[];
+export const AUDIT_KIND_LABEL: Record<AuditEntryShape["kind"], string>;
+export const AUDIT_PAGE: number;
+export function actionWords(action: string): string;
+export function entryWords(entry: AuditEntryShape): string;
+export function auditQueryOf(form: AuditForm, offset: number): AuditQuery;

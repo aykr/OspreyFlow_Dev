@@ -7,16 +7,13 @@ import { useEffect, useState } from "react";
 
 import type { GradingSchemeAnswer } from "../../../../../packages/schemas/generated";
 import { Button } from "../../design/primitives";
+import { GRADING_COMMAND, GRADING_PARTS } from "@ospreyflow/glass-shared";
 import type { AdminApi } from "@ospreyflow/glass-shared";
 
-/** The dry run, always first: the change itself is refused without its token (Amendment 6, 2). */
-export const GRADING_COMMAND = "ospreyflow grading change --to <scheme> --mapping <file> --dry-run";
-
-const PARTS: { key: "source" | "intelligence" | "handling"; label: string }[] = [
-  { key: "source", label: "Source" },
-  { key: "intelligence", label: "Intelligence" },
-  { key: "handling", label: "Handling" },
-];
+// The change command and the scheme's parts: the shared package's words, imported (slice AD3u moved them there); the command is
+// re-exported for this section's own test.
+export { GRADING_COMMAND };
+const PARTS = GRADING_PARTS;
 
 export async function readGradingScheme(api: AdminApi): Promise<GradingSchemeAnswer> {
   const response = await fetch(`${api.apiBaseUrl}/v1/grading-scheme`, { headers: { Authorization: `Bearer ${api.bearerToken}` } });

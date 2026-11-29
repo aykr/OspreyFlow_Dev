@@ -190,7 +190,7 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         return ["the admin row is missing"]
     ids = [i.strip() for i in admin["scenario"].split(",") if i.strip()]
     found: list[str] = []
-    # AP's ids, then AX's; the later sections' scenarios follow (Roles' AR since slice AD3f1, held in step by its own test).
+    # AP's ids, then AX's; each later section's scenario follows (Roles' AR since slice AD3f1, AD3l's OP on), each held in step by its own test.
     if ids[: len(AP_IDS) + len(EXPECTED_IDS)] != AP_IDS + EXPECTED_IDS:
         found.append(f"the admin row's scenario is {admin['scenario']!r}, not AP's ids then AX's")
     if admin["route"] != "":
