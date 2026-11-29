@@ -44,19 +44,19 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 GOVUK_TESTS = PAGES / "test" / "govuk"
 #: The page tests that prove DS's rows, each named in its rows' page-test cell.
-PAGE_TESTS = ["admin-datasets.test.ts"]
+PAGE_TESTS = ["admin-datasets.test.ts", "admin-dataset-owners.test.ts"]
 KEYBOARD_TEST = GOVUK_TESTS / "keyboard" / "admin-datasets.spec.ts"
 SCRIPTS_OFF_TEST = GOVUK_TESTS / "scripts-off" / "admin-datasets.spec.ts"
 SECTIONS = PAGES / "server" / "admin" / "sections.ts"
 
 SECTION = "## Scenario DS —"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(DS\d+): """)
-#: DS1 to DS11 (slice AD3h).
-EXPECTED_IDS = [f"DS{n}" for n in range(1, 12)]
+#: DS1 to DS11 (slice AD3h), then DS12 to DS21 (slice AD3i, a dataset's owners).
+EXPECTED_IDS = [f"DS{n}" for n in range(1, 22)]
 #: The `admin` row's ids before DS's: AP1 to AP64, AX1 to AX15, then AR1 to AR22.
 BEFORE = [f"AP{n}" for n in range(1, 65)] + [f"AX{n}" for n in range(1, 16)] + [f"AR{n}" for n in range(1, 23)]
 #: The keyboard and scripts-off cases each form needs (rule 13): words in a DS11 case's title.
-WALKED = ("Save egress", "promotion policy")
+WALKED = ("Save egress", "promotion policy", "Change owner")
 
 
 def read(path: Path) -> str:
@@ -185,10 +185,10 @@ def section_problems(data: dict[str, Any]) -> list[str]:
     if 'import { datasets } from "./datasets.js";' not in data["sections"] or not re.search(r"^  datasets,$", data["sections"], re.MULTILINE):
         found.append("Datasets is not listed in server/admin/sections.ts")
     for name, text in (("keyboard", data["keyboard"]), ("scripts-off", data["scripts_off"])):
-        titles = re.findall(r"""\btest\(\s*"(DS11: [^"]+)\"""", text)
+        titles = re.findall(r"""\btest\(\s*"(DS(?:11|21): [^"]+)\"""", text)
         for action in WALKED:
             if not any(action in t for t in titles):
-                found.append(f"the {name} spec has no DS11 case for {action}")
+                found.append(f"the {name} spec has no keyboard case for {action}")
     return found
 
 
@@ -278,8 +278,10 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the admin row with DS before AR", _admin_scenario(", ".join([*BEFORE[:79], *EXPECTED_IDS, *BEFORE[79:]])), function_problems, "then DS's"),
     ("the scenario moved before AR", _moved_before_ar, place_problems, "not directly after"),
     ("Datasets not listed", _replace("sections", "  datasets,\n", ""), section_problems, "not listed"),
-    ("the keyboard spec without its policy case", _replace("keyboard", "DS11: Save the promotion policy by keyboard", "Save the promotion policy by keyboard"), section_problems, "keyboard spec has no DS11 case for promotion policy"),
-    ("the scripts-off spec without its egress case", _replace("scripts_off", "DS11: Save egress by keyboard", "Save egress by keyboard"), section_problems, "scripts-off spec has no DS11 case for Save egress"),
+    ("the keyboard spec without its policy case", _replace("keyboard", "DS11: Save the promotion policy by keyboard", "Save the promotion policy by keyboard"), section_problems, "keyboard spec has no keyboard case for promotion policy"),
+    ("an owners' case retitled", _replace("page_test", 'it("DS15: ', 'it("DS55: '), scenario_problems, "no page test case titled DS15"),
+    ("the keyboard spec without its owners case", _replace("keyboard", "DS21: Change owner by keyboard", "Change owner by keyboard"), section_problems, "keyboard spec has no keyboard case for Change owner"),
+    ("the scripts-off spec without its egress case", _replace("scripts_off", "DS11: Save egress by keyboard", "Save egress by keyboard"), section_problems, "scripts-off spec has no keyboard case for Save egress"),
 ]
 
 
