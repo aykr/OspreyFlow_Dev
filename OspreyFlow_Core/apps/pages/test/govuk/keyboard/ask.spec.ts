@@ -51,7 +51,8 @@ test.describe("the Ask & Chat page with scripts", () => {
   test("AK3: Tab to the question, type it, Enter on Check what will be read, then Enter on Ask: the answer is in the conversation", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      for (let i = 0; i < 3; i += 1) await page.keyboard.press("Tab");
+      // The skip link, the sign-out and the pending proposal's two review buttons (slice GA1c), then the field.
+      for (let i = 0; i < 5; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
       await page.keyboard.type(ASKED);
       await page.keyboard.press("Tab");
@@ -69,6 +70,20 @@ test.describe("the Ask & Chat page with scripts", () => {
       await expect(page.getByRole("heading", { level: 2, name: ASKED })).toBeVisible();
       await expect(page.getByText("The lease ledger names Harbour Holdings as the tenant of unit seven from March [S-1].")).toBeVisible();
       await expect(page.getByText("proposed by the model, not yet reviewed").last()).toBeVisible();
+    });
+  });
+
+  // Slice GA1c (scenario AC44; rule 13): a review by Tab and Enter alone.
+  test("AK4: Tab to Accept as inferred on the pending proposal, Enter: the conversation at that answer says accepted, inferred", async ({ page }) => {
+    await withAsk(assets, async (base) => {
+      await openAsk(page, base);
+      for (let i = 0; i < 3; i += 1) await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Accept as inferred Person · MERCER, Dana · 82%" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-2`);
+      await expect(page.getByRole("status")).toHaveText("Accepted, inferred: the proposal is in the case, marked as the model's, until a person confirms it.");
+      await expect(page.getByText("accepted, inferred", { exact: true })).toHaveCount(2);
+      await expect(page.getByRole("button", { name: /Accept as inferred/ })).toHaveCount(0);
     });
   });
 });

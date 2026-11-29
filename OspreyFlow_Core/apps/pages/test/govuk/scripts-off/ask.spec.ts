@@ -57,4 +57,16 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
       await expect(page.getByText("The lease ledger names Harbour Holdings as the tenant of unit seven from March [S-1].")).toBeVisible();
     });
   });
+
+  // Slice GA1c (scenario AC44; invariant I4): with no script, Reject does its job.
+  test("AO4: with no script, Reject on the pending proposal returns to its answer, which says rejected and has no buttons", async ({ page }) => {
+    await withAsk(assets, async (base) => {
+      await openAsk(page, base);
+      await page.getByRole("button", { name: "Reject Person · MERCER, Dana · 82%" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-2`);
+      await expect(page.getByRole("status")).toHaveText("Rejected: nothing was added to the case.");
+      await expect(page.getByRole("button", { name: /^Reject/ })).toHaveCount(0);
+    });
+  });
 });

@@ -206,7 +206,7 @@ function formProblems(html: string, offered: boolean): string[] {
 
 /** The stops of the Editor's page, in order (AC30). */
 // The world's one pending proposal carries its two review buttons (slice GA1c), before the question's form.
-const EDITOR_STOPS = ["#main", "Sign out", "Accept as inferred: Person · MERCER, Dana · 82%", "Reject: Person · MERCER, Dana · 82%", "textarea:question", W.check, W.ask, `/cases?case=${CASE}`, "/"];
+const EDITOR_STOPS = ["#main", "Sign out", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%", "textarea:question", W.check, W.ask, `/cases?case=${CASE}`, "/"];
 const stopProblems = (html: string): string[] => {
   const made = focusable(html).map((s) => s.href ?? s.text);
   return JSON.stringify(made) === JSON.stringify(EDITOR_STOPS) ? [] : [`the page's stops are ${JSON.stringify(made)}, not ${JSON.stringify(EDITOR_STOPS)}`];

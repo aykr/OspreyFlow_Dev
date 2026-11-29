@@ -147,8 +147,8 @@ function reviewForms(html: string): ReviewForm[] {
 function formsProblems(html: string, want: { candidate: string; answer: string; named: string }[]): string[] {
   const made = reviewForms(html);
   const expected = want.flatMap((w) => [
-    { action: "accept", candidate: w.candidate, answer: w.answer, button: `${W.accept}: ${w.named}`, csrf: true, address: undefined },
-    { action: "reject", candidate: w.candidate, answer: w.answer, button: `${W.reject}: ${w.named}`, csrf: true, address: undefined },
+    { action: "accept", candidate: w.candidate, answer: w.answer, button: `${W.accept} ${w.named}`, csrf: true, address: undefined },
+    { action: "reject", candidate: w.candidate, answer: w.answer, button: `${W.reject} ${w.named}`, csrf: true, address: undefined },
   ]);
   return JSON.stringify(made) === JSON.stringify(expected) ? [] : [`the review forms are ${JSON.stringify(made)}, not ${JSON.stringify(expected)}`];
 }
@@ -361,7 +361,7 @@ describe("reviewing a model's proposal on a case's GOV.UK Ask & Chat page, scrip
     const stops = [...strip(page.text).matchAll(/<(a|button|textarea)\b([^>]*)>([\s\S]*?)<\/\1>/g)]
       .filter((m) => attr(m[2] as string, "tabindex") !== "-1" && !(m[1] === "a" && attr(m[2] as string, "href") === undefined))
       .map((m) => (m[1] === "textarea" ? "textarea" : unescape(textOf(m[3] as string)).replace(/\s+:/g, ":")));
-    expect(stops).toEqual(["Skip to main content", "Sign out", `${W.accept}: ${NAMED}`, `${W.reject}: ${NAMED}`, "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home"]);
+    expect(stops).toEqual(["Skip to main content", "Sign out", `${W.accept} ${NAMED}`, `${W.reject} ${NAMED}`, "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home"]);
     // The plant: a review button out of the tab order.
     const out = planted(page.text, 'value="accept">', 'value="accept" tabindex="-1">');
     expect([...strip(out).matchAll(/<button\b([^>]*)>/g)].filter((m) => attr(m[1] as string, "tabindex") !== "-1")).toHaveLength(4);

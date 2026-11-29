@@ -24,7 +24,7 @@ export const ASK_PATH = `/cases/ask?case=${WORLD.case_id}`;
 /** The page's stops for the senior reader, an Editor who may ask (slice GA1b), in its own order: the skip link, the layout's sign-out,
  * the question's field and its two buttons, the way back to the case, the way back to Home. */
 // The world's one pending proposal carries its two review buttons (slice GA1c), before the question's form.
-export const ASK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Accept as inferred: Person · MERCER, Dana · 82%", "button: Reject: Person · MERCER, Dana · 82%", "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home"];
+export const ASK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Accept as inferred Person · MERCER, Dana · 82%", "button: Reject Person · MERCER, Dana · 82%", "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home"];
 
 /** A question asked in the specs (synthetic), and what the fixture's will-read says of it (slice GA1b). */
 export const ASKED = "Who rented the unit in March?";
@@ -35,7 +35,8 @@ export const WILL_READ = "Will read: 2 matches found in the case: 1 document who
 async function oneConduit(conversation: string, rest: string): Promise<{ url: string; stop(): Promise<void> }> {
   const server = createServer((req, res) => {
     const url = req.url ?? "/";
-    const target = /\/questions(\/will-read)?(\?|$)|^\/v1\/me\/rights(\?|$)/.test(url) ? conversation : rest;
+    // The conversation, asking, will-read and a proposal's review (slice GA1c) are the ask fixture's, and so are the rights.
+    const target = /\/questions(\/will-read|\/candidates\/[^/?]+\/(accept|reject))?(\?|$)|^\/v1\/me\/rights(\?|$)/.test(url) ? conversation : rest;
     const headers: Record<string, string> = {};
     for (const name of ["authorization", "content-type"]) {
       const value = req.headers[name];

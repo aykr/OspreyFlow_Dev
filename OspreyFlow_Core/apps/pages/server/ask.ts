@@ -8,6 +8,14 @@
  *   POST /cases/ask?case=<id>    the question's form (slice GA1b), `action` `check` or `ask`: one call of the Conduit each, over the
  *                                whole case. *Check what will be read* is `POST .../questions/will-read`, which asks no model, and the
  *                                page again with what it would read; *Ask* is `POST .../questions`, waited for, then a `303` to the page
+ *   POST /cases/ask?case=<id>    a proposal's review (slice GA1c), `action` `accept` or `reject`, with `candidate` (a hidden field) and
+ *                                `answer` (its answer's position): one `POST .../questions/candidates/{id}/accept` or `/reject`, then a
+ *                                `303` to `#answer-<n>`, said once from the session. A reader who holds `extract_files` at Editor or
+ *                                Author is offered the two buttons on each pending proposal; accepted reads "accepted, inferred", never
+ *                                confirmed (rule 5). Reviewed meanwhile (the route's 409) is said in words and the conversation read
+ *                                again; the route's 403 is "You cannot review the model's proposals in this case"; its 404 (another
+ *                                unit's candidate, or none) the page of a path nothing serves; no answer a 502 that says the review may
+ *                                or may not have been made
  *
  * The address is the cases page's query form (`cases.ts`; the owner's ruling of 26 November 2026), not `/cases/{case_id}/ask`: a
  * page's path is a plain path and one page is one row in a tree (`pages.ts`, decision 6). The form has no address of its own: it posts
