@@ -41,7 +41,8 @@ export const ADMIN_OPERATIONS_WORDS = {
   refusedFor: (count: number, reason: string): string => `${formatNumber(count)} refused: ${reason}`,
   pausedFor: (label: string, reason: string | null | undefined): string => `${label} is paused${reason ? `: ${reason}` : "."}`,
   external: "External triggers",
-  externalColumns: ["Started", "Pipeline", "Service identity", "Ran as", "Outcome", "Time"],
+  // No "Ran as": the Conduit names a run's owner there, and who made it is left out for 0.7.0 (RULINGS.md; the drafts' convention 3).
+  externalColumns: ["Started", "Pipeline", "Service identity", "Outcome", "Time"],
   noExternal: OPERATIONS_WORDS.noExternal,
   alerts: "Budget alerts",
   alert: (day: string, words: string): string => `${formatDay(day)}: ${words}.`,
@@ -197,6 +198,9 @@ export function rollupView(body: unknown): RollupView | undefined {
   }
   const s = body["scheduler"];
   if (![s["running_now"], s["skipped"], s["missed"]].every(isNumber)) return undefined;
+  // Every part looped over is a list first: a part that is not one is a body the page cannot draw (502), never a thrown loop.
+  const lists = [s["refused"], s["paused"], body["external"], body["alerts"], body["quotas"]];
+  if (!lists.every((l) => l === undefined || l === null || Array.isArray(l))) return undefined;
   const refused: string[] = [];
   for (const r of (s["refused"] ?? []) as unknown[]) {
     if (!isObject(r) || !isNumber(r["count"]) || !isString(r["reason"])) return undefined;
@@ -211,10 +215,10 @@ export function rollupView(body: unknown): RollupView | undefined {
   if (!Array.isArray(s["refused"] ?? []) || !Array.isArray(s["paused"] ?? [])) return undefined;
   const external: string[][] = [];
   for (const t of (body["external"] ?? []) as unknown[]) {
-    if (!isObject(t) || !isString(t["started_at"]) || !isString(t["pipeline_label"]) || !isString(t["service_identity"]) || !isString(t["ran_as_name"]) || !isString(t["outcome"])) {
+    if (!isObject(t) || !isString(t["started_at"]) || !isString(t["pipeline_label"]) || !isString(t["service_identity"]) || !isString(t["outcome"])) {
       return undefined;
     }
-    external.push([utcStampOf(t["started_at"]), t["pipeline_label"], t["service_identity"], t["ran_as_name"], t["outcome"], seconds(t["wall_ms"])]);
+    external.push([utcStampOf(t["started_at"]), t["pipeline_label"], t["service_identity"], t["outcome"], seconds(t["wall_ms"])]);
   }
   const alerts: string[] = [];
   for (const a of (body["alerts"] ?? []) as unknown[]) {

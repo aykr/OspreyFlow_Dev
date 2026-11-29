@@ -41,3 +41,13 @@ Binding: process/CLAUDE.md rules 3, 4, 12 and 15; British English.
 - Ruff.
 
 The live store tests run in the merge's live step. **Before your final report, run by hand the cheap checks the conductor will run again before the merge.**
+
+## Round 2: the /authors route (the owner's send-back line, 29 November 2026; RULINGS.md, item 2)
+
+Your round 1 listed `GET /v1/admin/datasets/{dataset_id}/authors` (`admin_dataset_authors_route`, `app.py` about :21604) as asking no unit. **It is the same fault, and the owner folds it into this part: do it here, once.**
+- It uses your `_admin_dataset_of_own_unit` helper before anything is read.
+- Another unit's dataset is "no such dataset", in the same status and body as a missing one, and no author's name is in the answer.
+- **Red first, at the real call site (rule 15):** a case for `/authors` in your acceptance file, red on your round-1 tip (another unit's authors listed) and green after.
+- The helper-swap plant shows this route's test red too.
+- Move `/authors` out of `OTHER_ROUTES`.
+- Change nothing else. It is a security rule, so it is never accepted narrower.

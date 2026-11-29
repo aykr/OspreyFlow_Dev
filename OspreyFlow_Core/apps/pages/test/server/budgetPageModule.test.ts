@@ -1,0 +1,193 @@
+/**
+ * Slice GG2a: what the budget page's module (`modules/graph/index.ts`) promises about the moments its figures stop at, held
+ * on every run of the pages' tests. The perf spec (`test/perf/graph.spec.ts`) has its own target and a browser; this runs the
+ * real module, the real graphology and the shared package's real fixture, with the animation frames stepped by hand:
+ *
+ *   * the readiness signal (the attribute and the mark, where every first-frame figure ends) comes only after a frame drawn
+ *     after mount *and* the animation frame that follows it;
+ *   * `expand` (the 500-node figure) resolves only after a frame that draws the expansion and the animation frame after it;
+ *   * every one of the expansion's links is in the drawn graph, each from a new node to one already there. The module skips a
+ *     link whose end is missing without a word, so nothing else would say that a smaller expansion had been timed.
+ *
+ * It also holds what Sigma is told: the five settings of the workspace canvas's own that add or take away drawing work, in
+ * `options.settings`, where Sigma 4 reads them. A setting left out changes what every figure measures, and nothing else says so.
+ *
+ * Sigma needs WebGL, so a stand-in takes its place, doing only what Sigma 4.0.6 does that these promises rest on (read in its
+ * `dist/sigma.esm.js`): the constructor draws at once, before anyone can be listening; a node or link added to the graph
+ * schedules a render for the next frame; `scheduleRender` asks for one frame however often it is called; `render` cancels a
+ * scheduled one and emits `afterRender` when it has drawn. The real renderer's side is the perf spec's readiness case.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { generateExpansion, generateFixture } from "@ospreyflow/glass-shared";
+
+import { mountGraph, READY_ATTRIBUTE, READY_MARK, READY_VALUE } from "../../modules/graph/index.js";
+
+/** What happened, in order: each draw with the size of the graph drawn, each half of the readiness signal, and the options
+ * each renderer was made with. */
+const seen = vi.hoisted(() => ({ draws: [] as { order: number; size: number }[], signals: [] as string[], options: [] as unknown[] }));
+
+vi.mock("sigma", async () => {
+  const { EventEmitter } = await import("node:events");
+  interface Drawable {
+    order: number;
+    size: number;
+    on(event: "nodeAdded" | "edgeAdded", listener: () => void): void;
+  }
+  class SigmaStandIn extends EventEmitter {
+    private renderFrame: number | null = null;
+    constructor(
+      private readonly graph: Drawable,
+      _container: unknown,
+      options: unknown,
+    ) {
+      super();
+      seen.options.push(options);
+      graph.on("nodeAdded", () => this.scheduleRender());
+      graph.on("edgeAdded", () => this.scheduleRender());
+      this.render();
+    }
+    render(): void {
+      if (this.renderFrame !== null) cancelAnimationFrame(this.renderFrame);
+      this.renderFrame = null;
+      seen.draws.push({ order: this.graph.order, size: this.graph.size });
+      this.emit("afterRender");
+    }
+    scheduleRender(): void {
+      this.renderFrame ??= requestAnimationFrame(() => this.render());
+    }
+    kill(): void {
+      this.removeAllListeners();
+    }
+  }
+  return { default: SigmaStandIn };
+});
+
+/** The frame callbacks waiting for the next frame, by their handle. */
+const waiting = new Map<number, (time: number) => void>();
+let handle = 0;
+
+/** Lets every promise that can settle do so. */
+function settled(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+/**
+ * One animation frame, as a browser runs it: the callbacks asked for before it began, in the order asked, one that another
+ * cancels left out, the promises settled after each; a callback asked for during the frame waits for the next.
+ */
+async function frame(): Promise<void> {
+  for (const id of [...waiting.keys()]) {
+    const callback = waiting.get(id);
+    if (!callback) continue;
+    waiting.delete(id);
+    callback(0);
+    await settled();
+  }
+}
+
+/** The container as far as the module touches it. */
+function container(): HTMLElement {
+  return {
+    setAttribute: (name: string, value: string) => void seen.signals.push(`attribute ${name}=${value}`),
+    removeAttribute: () => undefined,
+  } as unknown as HTMLElement;
+}
+
+const READY_SIGNALS = [`mark ${READY_MARK}`, `attribute ${READY_ATTRIBUTE}=${READY_VALUE}`];
+
+beforeEach(() => {
+  seen.draws.length = 0;
+  seen.signals.length = 0;
+  seen.options.length = 0;
+  waiting.clear();
+  vi.stubGlobal("requestAnimationFrame", (callback: (time: number) => void) => {
+    waiting.set(++handle, callback);
+    return handle;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => void waiting.delete(id));
+  vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "" }));
+  vi.spyOn(performance, "mark").mockImplementation((name: string) => {
+    seen.signals.push(`mark ${name}`);
+    return undefined as unknown as PerformanceMark;
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("the budget page's Sigma settings", () => {
+  it("are the workspace canvas's five that change the drawing work, given where Sigma 4 reads them", () => {
+    mountGraph(container(), generateFixture(100, 200));
+
+    // `GlassCanvas.tsx`'s own values. `toEqual` on the whole third argument: one left out, or given at the top level, fails.
+    expect(seen.options).toEqual([
+      {
+        settings: {
+          hideEdgesOnMove: true,
+          renderLabels: true,
+          renderEdgeLabels: true,
+          enableEdgeEvents: true,
+          labelRenderedSizeThreshold: 0,
+        },
+      },
+    ]);
+  });
+});
+
+describe("the budget page's readiness signal", () => {
+  it("comes only after a frame drawn after mount and the animation frame that follows it", async () => {
+    mountGraph(container(), generateFixture(100, 200));
+    await settled();
+    // The constructor's own draw has happened, and it is not enough: nothing has been shown.
+    expect(seen.draws).toEqual([{ order: 100, size: 200 }]);
+    expect(seen.signals).toEqual([]);
+
+    await frame();
+    // A frame has been drawn after mount; the browser has not yet had a frame to show it.
+    expect(seen.draws).toHaveLength(2);
+    expect(seen.signals).toEqual([]);
+
+    await frame();
+    expect(seen.signals).toEqual(READY_SIGNALS);
+  });
+});
+
+describe("the budget page's expansion", () => {
+  it("draws all 500 of its links, each from a new node to one already in the graph", () => {
+    const { graph, expand } = mountGraph(container(), generateFixture(1_000, 2_000));
+    const before = { nodes: new Set(graph.nodes()), order: graph.order, size: graph.size };
+    const links = new Set(graph.edges());
+
+    // The links are added before `expand` first waits; the case below holds what it waits for.
+    void expand(generateExpansion(500, 1_000));
+
+    expect(graph.order - before.order).toBe(500);
+    expect(graph.size - before.size).toBe(500);
+    const added = graph.edges().filter((edge) => !links.has(edge));
+    const ends = added.map((edge) => graph.extremities(edge));
+    expect(ends.filter(([a, b]) => before.nodes.has(a) === before.nodes.has(b))).toEqual([]);
+    expect(new Set(ends.flat().filter((node) => !before.nodes.has(node))).size).toBe(500);
+  });
+
+  it("is timed to a frame that draws it and the animation frame that follows", async () => {
+    const mounted = mountGraph(container(), generateFixture(1_000, 2_000));
+    await frame();
+    await frame();
+    seen.draws.length = 0;
+
+    let milliseconds: number | undefined;
+    void mounted.expand(generateExpansion(500, 1_000)).then((ms) => (milliseconds = ms));
+    await settled();
+    expect(milliseconds).toBeUndefined();
+
+    await frame();
+    expect(seen.draws).toEqual([{ order: 1_500, size: 2_500 }]);
+    expect(milliseconds).toBeUndefined();
+
+    await frame();
+    expect(milliseconds).toBeGreaterThanOrEqual(0);
+  });
+});
