@@ -77,6 +77,8 @@
 <p>{{ words.noRequirements }}</p>
 {% endif %}
 {% endif %}
+{% if view.changeBrief %}<p><a href="{{ view.changeBrief }}">{{ words.changeBrief }}</a></p>
+{% endif %}
 <h2 id="history">{{ words.history }}</h2>
 {% if view.history.kind == "none" %}
 <p>{{ words.noHistory }}</p>

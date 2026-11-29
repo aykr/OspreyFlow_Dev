@@ -78,6 +78,7 @@
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
+import { briefGet, briefPost, isBriefPost } from "./caseBrief.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
@@ -493,6 +494,8 @@ async function casesPost(req: Request, res: Response): Promise<void> {
   if (Object.keys(req.query).length > 0) return notFound(res);
   const body: unknown = req.body;
   if (typeof body === "object" && body !== null && (body as Record<string, unknown>)["action"] === "datasets") return datasetsPost(req, res, body as Record<string, unknown>);
+  // The brief's forms (slice GR1g1): `caseBrief.ts`'s.
+  if (isBriefPost(body)) return briefPost(req, res);
   await viewsPost(req, res);
 }
 
@@ -501,8 +504,9 @@ async function casesGet(req: Request, res: Response): Promise<void> {
   const wanted = req.query["case"];
   const deleting = req.query["delete"];
   const settings = req.query["settings"];
+  const brief = req.query["brief"];
   // `new=1`, named once and alone, is the New case form; any other `new` is a page that is not there, and nothing is asked.
-  if (asked !== undefined) return asked === "1" && wanted === undefined && deleting === undefined && settings === undefined ? newCaseGet(req, res) : notFound(res);
+  if (asked !== undefined) return asked === "1" && wanted === undefined && deleting === undefined && settings === undefined && brief === undefined ? newCaseGet(req, res) : notFound(res);
   const oneCase = wanted !== undefined;
   // A case named once, as a plain value: anything else is a page that is not there, and nothing is asked.
   // `.`, `..` and a value holding a slash are refused too: `v1` encodes each segment, but a dot segment is one the address's own parser
@@ -513,6 +517,11 @@ async function casesGet(req: Request, res: Response): Promise<void> {
   if (deleting !== undefined && (!oneCase || !plain(deleting))) return notFound(res);
   // `settings=1`, named once, within a case and with nothing else asked of it, is the case's settings page (slice GR1f1).
   if (settings !== undefined && (settings !== "1" || !oneCase || deleting !== undefined)) return notFound(res);
+  // `brief=1`, named once, within a case and beside no other page of it, is the brief's page (slice GR1g1): `caseBrief.ts` checks the rest
+  // of its address (`change` or `remove`, a requirement's own page) and draws it. A `change` or `remove` without it is not there.
+  if (brief !== undefined && (brief !== "1" || !oneCase || deleting !== undefined || settings !== undefined)) return notFound(res);
+  if (brief === undefined && (req.query["change"] !== undefined || req.query["remove"] !== undefined)) return notFound(res);
+  if (brief === "1" && plain(wanted)) return briefGet(req, res, wanted);
   const title = oneCase ? CASES_WORDS.about : CASES_WORDS.listTitle;
   const unreadable = (status = 502): void => void res.status(status).render("cases", context(title, { kind: oneCase ? "unreadable-case" : "unreadable-list" }));
   const conduit = await conduitAs(req, unreadable);
