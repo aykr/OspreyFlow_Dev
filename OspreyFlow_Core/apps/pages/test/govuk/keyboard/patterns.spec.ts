@@ -84,7 +84,7 @@ test.describe("the query builder with scripts", () => {
       await page.goto(page.url());
       await addPart(page, "P");
       await expect(parts(page)).toHaveText(["a"]);
-      await expect(page.locator("#pattern-parts dd").first()).toHaveText("a Person");
+      await expect(page.locator("#pattern-parts dd.govuk-summary-list__value").first()).toHaveText("a Person");
       registerCovered("QUERY_BUILDER_ACTIONS", "palette-add-variable-node");
     });
   });
@@ -93,7 +93,7 @@ test.describe("the query builder with scripts", () => {
     await withPatterns(assets, async (base) => {
       await openBuilder(page, base);
       await findAndPin(page, "Northgate depot desk");
-      await expect(page.locator("#pattern-parts dd").first()).toHaveText("the Endpoint “Northgate depot desk”, pinned");
+      await expect(page.locator("#pattern-parts dd.govuk-summary-list__value").first()).toHaveText("the Endpoint “Northgate depot desk”, pinned");
       registerCovered("QUERY_BUILDER_ACTIONS", "pin-node-from-search");
     });
   });
@@ -132,10 +132,10 @@ test.describe("the query builder with scripts", () => {
       await page.keyboard.press("Tab");
       await page.keyboard.type("open");
       await page.keyboard.press("Enter");
-      await expect(page.locator("#pattern-parts dd").first()).toHaveText("an Order, where status is “open”");
+      await expect(page.locator("#pattern-parts dd.govuk-summary-list__value").first()).toHaveText("an Order, where status is “open”");
       registerCovered("QUERY_BUILDER_ACTIONS", "add-condition-to-pattern-node");
       await press(page, page.getByRole("button", { name: "Remove the condition on status of part a" }));
-      await expect(page.locator("#pattern-parts dd").first()).toHaveText("an Order");
+      await expect(page.locator("#pattern-parts dd.govuk-summary-list__value").first()).toHaveText("an Order");
       registerCovered("QUERY_BUILDER_ACTIONS", "remove-condition-from-pattern-node");
     });
   });
@@ -168,7 +168,7 @@ test.describe("the query builder with scripts", () => {
       registerCovered("QUERY_BUILDER_ACTIONS", "save-pattern");
       await page.goto(`${base}/cases/patterns?case=c-northgate`);
       await press(page, page.getByRole("link", { name: "Load Common contacts" }));
-      await expect(page.locator("#pattern-parts dd").nth(1)).toHaveText("the Endpoint “Harbour supplies desk”, pinned");
+      await expect(page.locator("#pattern-parts dd.govuk-summary-list__value").nth(1)).toHaveText("the Endpoint “Harbour supplies desk”, pinned");
       registerCovered("QUERY_BUILDER_ACTIONS", "load-saved-pattern");
     });
   });

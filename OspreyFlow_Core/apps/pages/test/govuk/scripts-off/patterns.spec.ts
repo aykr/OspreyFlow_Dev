@@ -61,7 +61,7 @@ test.describe("the query builder with scripts switched off", () => {
         await page.keyboard.press("Tab");
         await page.keyboard.press("Enter");
       }
-      await expect(page.locator("#pattern-parts dd").filter({ hasText: /pinned|Endpoint/ })).toHaveCount(3);
+      await expect(page.locator("#pattern-parts dd.govuk-summary-list__value").filter({ hasText: /pinned|Endpoint/ })).toHaveCount(3);
       await expect(page.locator("#pattern-links dt")).toHaveText(["a to c", "b to c"]);
       await press(page, page.getByRole("button", { name: "Count the matches" }));
       await expect(page.locator("#pattern-count")).toHaveText("About 4 items");
