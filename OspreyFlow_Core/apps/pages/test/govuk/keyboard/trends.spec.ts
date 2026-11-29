@@ -73,3 +73,49 @@ test.describe("Trends with scripts", () => {
     });
   });
 });
+
+test.describe("a trend built with scripts (GR4d2)", () => {
+  test("TK4: the title typed, Events and two event types chosen by keyboard, and Enter on Next shows what every chosen type declares", async ({ page }) => {
+    await withService("trend-builder", async (s, conduit) => {
+      await page.goto(`${s.base}/session/sign-in`);
+      await page.goto(`${s.base}${PAGE}`);
+      await page.getByRole("link", { name: "New trend" }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByLabel("Title").focus();
+      await page.keyboard.type("Meetings and calls");
+      for (const label of ["Events", "Met", "Called"]) {
+        await page.getByLabel(label, { exact: true }).focus();
+        await page.keyboard.press("Space");
+      }
+      await page.getByRole("button", { name: "Next" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { name: "How to count it" })).toBeVisible();
+      await expect(page.getByLabel("duration", { exact: true })).toBeVisible();
+      expect(conduit.misses.map((m) => `${m.method} ${m.url}`)).toEqual([]);
+    });
+  });
+
+  test("TK5: split by event type chosen with Space, and Enter on Preview draws the figures", async ({ page }) => {
+    await withService("trend-builder", async (s, conduit) => {
+      await page.goto(`${s.base}/session/sign-in`);
+      await page.goto(`${s.base}${PAGE}&new=1&next=1&title=Meetings+and+calls&source=events&types=MET&types=CALLED&weeks=8`);
+      await page.getByLabel("Event type", { exact: true }).focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Preview" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("table")).toBeVisible();
+      expect(conduit.misses.map((m) => `${m.method} ${m.url}`)).toEqual([]);
+    });
+  });
+
+  test("TK6: Enter on Save trend saves it and opens it", async ({ page }) => {
+    await withService("trend-saver", async (s, conduit) => {
+      await page.goto(`${s.base}/session/sign-in`);
+      await page.goto(`${s.base}${PAGE}&new=1&next=1&title=Meetings+by+week&source=events&types=MET&weeks=8`);
+      await page.getByRole("button", { name: "Save trend" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Meetings by week");
+      expect(conduit.misses.map((m) => `${m.method} ${m.url}`)).toEqual([]);
+    });
+  });
+});

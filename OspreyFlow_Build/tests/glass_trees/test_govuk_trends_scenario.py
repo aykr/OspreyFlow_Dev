@@ -12,8 +12,8 @@ route list and the page module in step, as `test_govuk_published_scenario.py` do
 * a field of `TrendDefinition`, `TrendFigures` or `TrendResult` the
   scenario neither names as drawn nor as left out, or names and no
   generated type has                                                       -> `test_every_field_named_as_left_out_is_a_field_of_the_generated_types`
-* the `reports-trends` row without its scenario ids, given a route before
-  GR4d2 makes the function whole, or on another slice                     -> `test_the_pages_own_row_carries_the_scenario`
+* the `reports-trends` row without its scenario ids, without its route once
+  GR4d2 made the function whole, or on another slice                       -> `test_the_pages_own_row_carries_the_scenario`
 * the page's path not in the route list, or listed twice                  -> `test_the_route_list_holds_the_page_once`
 * the page module not the row's, at another path, for another tree,
   answering more than GET and POST, or not in the one table of pages      -> `test_the_page_module_is_its_own_rows_at_its_path`
@@ -47,7 +47,7 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "trends.test.ts"
-PART_TESTS: list[tuple[int, Path]] = []
+PART_TESTS: list[tuple[int, Path]] = [(17, PAGES / "test" / "govuk" / "trends-build.test.ts")]
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "trends.spec.ts"
 PAGE_MODULE = PAGES / "server" / "trends.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
@@ -60,7 +60,7 @@ PAGE_TEST_NAME = "trends.test.ts"
 PATH = "/reports/trends"
 ROW = "reports-trends"
 #: The rows of each part, in order: RM2a1's, then each later part's after them.
-EXPECTED_IDS = [f"TB{n}" for n in range(1, 17)]
+EXPECTED_IDS = [f"TB{n}" for n in range(1, 33)]
 ROW_NAME = "Reports: trends, built, previewed, saved, read and deleted"
 ROW_SLICE = "GR4"
 #: The types the census walks, each in its own generated file.
@@ -238,8 +238,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     ids = [item.strip() for item in row["scenario"].split(",") if item.strip()]
     if ids != list(rows_of(section_of(data["spec_08"]))):
         found.append(f"the {ROW} row's scenario is {row['scenario']!r}, not the section's ids")
-    if row["route"] != "":
-        found.append(f"the {ROW} row has the route {row['route']!r}: the function is not whole until GR4d2, so its route stays empty")
+    if row["route"] != PATH:
+        found.append(f"the {ROW} row has the route {row['route']!r}: GR4d2 made the function whole, so its route is {PATH}")
     if row["name"] != ROW_NAME or row["slice"] != ROW_SLICE or row["status"] != "planned":
         found.append(f"the {ROW} row's name, slice or status has moved")
     if "apps/pages/server/trends.ts" not in row["where"]:
@@ -372,7 +372,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a field neither drawn nor left out", _in_section("`TrendDefinition.created_by`, ", ""), census_problems, "TrendDefinition.created_by is neither"),
     ("a field named that no type has", _in_section("`TrendDefinition.created_by`", "`TrendDefinition.made_by`"), census_problems, "no field of the generated types"),
     ("the row without its scenario", _row(scenario=""), function_problems, "scenario"),
-    ("the row routed before the function is whole", _row(route=PATH), function_problems, "stays empty"),
+    ("the row's route emptied once the function is whole", _row(route=""), function_problems, "made the function whole"),
     ("the row on another slice", _row(slice="GR3"), function_problems, "has moved"),
     ("the path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
