@@ -689,6 +689,20 @@ sample, this item is marked OFFICIAL-SENSITIVE, handling code H1, owned by unit-
 is one sentence. An override looser than the source's marking is the Conduit's refusal at the save, in its words
 (`handling_loosened`). Setting a per-element override by form is not built: it needs the handling scheme's own reads.
 
+**The row template, drawn** (*as built, IS4m2a*; Amendment 23 point 9; Scenario MF, rows MF19 to MF27). With scripts on, the Map
+step gains a region, "What one row becomes", above its forms: the template's items and links for the current sample row, drawn by
+the graph module's page entry (`apps/pages/modules/graph/map-template.page.ts`, Sigma through `mountGraph`, the one bundle the
+drawing gate lets import Sigma) from the page's data block (`server/mapStep.ts`'s `drawnData`). **The block holds what the forms
+show and nothing else**: each item's type, class and bound fields' values for this row, as the Conduit sent them (masked as sent),
+each link, and each SAME_AS a fuzzy match of the working copy writes between two of its items, drawn as inferred. Each item is a
+node coloured by its class's channel and labelled by its class, name and type; each link an arrow labelled by its type; an
+inferred link is in the muted colour and its label says it is inferred. The drawing is one tab stop; the arrow keys move between
+its elements, each said in the region's live text; Enter on one, or a click, sends the Map step's own action for it, so its
+fields open in the forms (there is no second editor). ◂ ▸ redraw it for the row read. With scripts off the region says "The drawing
+needs scripts; the forms below do the same job." A Map step whose reads are refused writes no data block. **Shapes by class
+(circle, diamond, hexagon, pin) and dashed inferred links are not drawn**: they need Sigma's node and edge programs of `@sigma/*`,
+which the drawing gate does not allow (`DRAWING_MODULES`); the class is the node's colour and its label's first word instead.
+
 ## 2. Stage 1 — Connect
 
 Connectors are **profiles**, following the same pattern as map providers (ADR-016): a validated

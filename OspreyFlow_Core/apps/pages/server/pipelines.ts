@@ -47,7 +47,7 @@ import { PIPELINES_PATH, PIPELINES_WORDS, isListed, pipelineHref, pipelineLinks,
 import type { DrawnPipeline, DrawnStep, PipelineLink } from "./views/pipelinesWords.js";
 import { DEFINITION_WORDS, definitionOf, saveDefinition } from "./pipelineDefinition.js";
 import { editorPage } from "./pipelineEditor.js";
-import { MAP_WORDS, mapAsked } from "./mapStep.js";
+import { MAP_WORDS, drawnData, mapAsked } from "./mapStep.js";
 import type { EditView } from "./pipelineEditor.js";
 import { EDIT_WORDS } from "./pipelineEditing.js";
 import { ACTION_WORDS, isAction, runAction } from "./pipelineActions.js";
@@ -269,6 +269,8 @@ function draw(res: Response, status: number, view: GovukView, caseId: string | n
     aw: ACTION_WORDS,
     cw: CANVAS_WORDS,
     mw: MAP_WORDS,
+    // The Map step's drawn row template (slice IS4m2a): its data block, when the step is open and read.
+    mapData: view.kind === "pipeline" && view.editor?.map?.drawn ? drawnData(view.editor.map.drawn) : null,
     vw: VERIFY_WORDS,
     kl: KEY_LABELS,
     caseId,

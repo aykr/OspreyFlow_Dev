@@ -116,9 +116,9 @@ functions:
   # B1 indirectly; B13 by the walk through the Studio.
   - id: studio-map-step
     name: "Studio: Map step (row template, field bindings, its own Sigma instance; the only dragging in the Studio)"
-    where: "apps/workspace/src/ingest/map/ (MapEditor, MapScreen, MapCanvas :1–4, ElementInspector, FieldBindingEditor, SourceFieldsPanel, …); pages: apps/pages/server/mapStep.ts and tree-govuk/studio/map-step.njk (the bindings by form in the GOV.UK editor: IS4m1a; the suggested mapping, from packages/glass-shared/src/ingest/suggestMapping.ts, and Preview handling: IS4m1b)"
+    where: "apps/workspace/src/ingest/map/ (MapEditor, MapScreen, MapCanvas :1–4, ElementInspector, FieldBindingEditor, SourceFieldsPanel, …); pages: apps/pages/server/mapStep.ts and tree-govuk/studio/map-step.njk (the bindings by form in the GOV.UK editor: IS4m1a; the suggested mapping, from packages/glass-shared/src/ingest/suggestMapping.ts, and Preview handling: IS4m1b); the row template drawn with the graph module: apps/pages/modules/graph/map-template.page.ts (IS4m2a)"
     slice: "IS4"
-    scenario: "B1, B13, MF1, MF2, MF3, MF4, MF5, MF6, MF7, MF8, MF9, MF10, MF11, MF12, MF13, MF14, MF15, MF16, MF17, MF18"
+    scenario: "B1, B13, MF1, MF2, MF3, MF4, MF5, MF6, MF7, MF8, MF9, MF10, MF11, MF12, MF13, MF14, MF15, MF16, MF17, MF18, MF19, MF20, MF21, MF22, MF23, MF24, MF25, MF26, MF27"
     route: ""
     status: "planned"
   - id: studio-connect

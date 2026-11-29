@@ -100,6 +100,13 @@ export const MAP_WORDS = {
     `For row ${row + 1} of the sample, this ${what} is marked ${classification}, handling code ${code}, owned by ${owner}; its provenance is ${state}.`,
   handlingRefused: "The handling cannot be shown to you here.",
   handlingFailed: "The handling could not be read just now. Try again in a few minutes.",
+  // The row template drawn (slice IS4m2a).
+  drawnHeading: "What one row becomes",
+  needsScripts: "The drawing needs scripts; the forms below do the same job.",
+  canvasLabel: (row: number) => `What row ${row + 1} of the sample becomes, drawn: each item and link of the template. The arrow keys move between them; Enter opens one's fields.`,
+  inferred: "inferred",
+  elementSaid: (label: string, values: string) => (values === "" ? `${label}.` : `${label}. ${values}.`),
+  valueSaid: (field: string, value: string) => `${field}: ${value}`,
   notInTemplate: "That item or link is not in the pipeline you are editing.",
 } as const;
 
@@ -360,6 +367,8 @@ export interface MapView {
   }[] | null;
   /** What Preview handling said, when it was asked (slice IS4m1b). */
   handling: string | null;
+  /** The row template for the drawing (slice IS4m2a): what the forms show, for the current row, and nothing else; `null` unread. */
+  drawn: DrawnTemplate | null;
   editor: {
     field: string;
     heading: string;
@@ -373,6 +382,44 @@ export interface MapView {
   } | null;
   time: { choice: "none" | "column" | null; column: string; options: string[] } | null;
 }
+
+/** The row template as the drawing takes it (slice IS4m2a): items, links, and only the values the forms show for this row. */
+export interface DrawnTemplate {
+  page: "map-template";
+  row: number;
+  items: { id: string; ref: string; type: string; class: string; values: { field: string; value: string }[]; inferred: boolean; action: string; label: string; said: string }[];
+  links: { id: string; from: string; to: string; type: string; inferred: boolean; action: string | null; label: string; said: string }[];
+}
+
+/**
+ * The drawing's data: each item (its type, its class, and each bound field's value in this row, the value the columns table shows,
+ * as the Conduit sent it), each link, and each SAME_AS a fuzzy match of the working copy writes between two of its items, inferred.
+ * Each element's action is the Map step's own, so the drawing opens nothing the forms do not.
+ */
+function drawnOf(template: Template, graph: { nodes?: { id: string; kind: string; config?: Record<string, unknown> }[] } | null, values: Record<string, unknown>, row: number): DrawnTemplate {
+  const valueOf = (b: unknown): string => boundColumns(b).map((c) => str(values[c])).join(" ");
+  const items = template.entities.map((e) => {
+    const bound = Object.entries(e.properties ?? {}).filter(([, b]) => boundColumns(b).length > 0).map(([field, b]) => ({ field, value: valueOf(b) }));
+    const label = `${str(e["pole_class"])} ${e.ref}: ${e.type}`;
+    return { id: `item:${e.ref}`, ref: e.ref, type: e.type, class: str(e["pole_class"]), values: bound, inferred: false, action: `map:item:${e.ref}`, label, said: MAP_WORDS.elementSaid(label, bound.map((v) => MAP_WORDS.valueSaid(v.field, v.value)).join("; ")) };
+  });
+  const refs = new Set(template.entities.map((e) => e.ref));
+  const links: DrawnTemplate["links"] = template.edges.map((l, i) => {
+    const from = str((l as { from?: unknown }).from);
+    const label = `${l.type}: ${from} to ${l.to}`;
+    return { id: `link:${i}`, from: `item:${from}`, to: `item:${l.to}`, type: l.type, inferred: false, action: `map:link:${i}`, label, said: MAP_WORDS.elementSaid(label, "") };
+  });
+  for (const n of graph?.nodes ?? []) {
+    const same = n.kind === "fuzzy_match" && isObject(n.config?.["same_as"]) ? (n.config?.["same_as"] as Record<string, unknown>) : null;
+    if (same === null || !refs.has(str(same["left"])) || !refs.has(str(same["right"]))) continue;
+    const label = `SAME_AS (${MAP_WORDS.inferred}): ${str(same["left"])} to ${str(same["right"])}`;
+    links.push({ id: `sameas:${n.id}`, from: `item:${str(same["left"])}`, to: `item:${str(same["right"])}`, type: "SAME_AS", inferred: true, action: null, label, said: MAP_WORDS.elementSaid(label, "") });
+  }
+  return { page: "map-template", row, items, links };
+}
+
+/** The drawing's data block (decision 1), written so no `<` can end the element. */
+export const drawnData = (drawn: DrawnTemplate): string => JSON.stringify(drawn).replace(/</g, "\\u003c");
 
 /** Preview handling: what the open item's or link's handling and provenance resolve to for the sample row, in words. */
 export async function handlingOf(conduit: Conduit, where: { caseId: string; pipelineId: string }, template: Template, state: MapState): Promise<string> {
@@ -409,7 +456,16 @@ export async function columnsOf(conduit: Conduit, where: { caseId: string; pipel
 export async function mapViewOf(
   conduit: Conduit,
   where: { caseId: string; pipelineId: string },
-  at: { template: Template; unmapped: Unmapped[]; state: MapState; model: Model | null; columns: Column[] | "refused" | "failed" | "ended"; catalogue: Transform[] | "refused" | "failed" | null },
+  at: {
+    template: Template;
+    unmapped: Unmapped[];
+    state: MapState;
+    model: Model | null;
+    columns: Column[] | "refused" | "failed" | "ended";
+    catalogue: Transform[] | "refused" | "failed" | null;
+    /** The working copy's graph (slice IS4m2a): a fuzzy match's SAME_AS is drawn from it. */
+    graph?: { nodes?: { id: string; kind: string; config?: Record<string, unknown> }[] } | null;
+  },
 ): Promise<MapView | "ended"> {
   const { state } = at;
   const entity = state.target.kind === "item" ? at.template.entities.find((e) => e.ref === (state.target as { ref: string }).ref) : undefined;
@@ -431,6 +487,7 @@ export async function mapViewOf(
     editor: null,
     time: null,
     handling: null,
+    drawn: null,
   };
   if (at.columns === "ended") return "ended";
   // An item or a link the working copy does not hold (one removed since, or an address naming none): said, and nothing drawn.
@@ -516,6 +573,7 @@ export async function mapViewOf(
       };
     }
   }
+  view.drawn = drawnOf(at.template, at.graph ?? null, values, state.row);
   if (link !== undefined) {
     const at0 = isObject(link.temporal) && isObject(link.temporal["at"]) ? str(link.temporal["at"]["field"]) : "";
     view.time = { choice: link.temporal === undefined || link.temporal === null ? null : "column", column: at0, options: columnNames };

@@ -21,7 +21,13 @@
 <h3 class="govuk-heading-m" id="map-heading">{{ mv.heading }}</h3>
 {% if mv.read == "refused" %}<p class="govuk-body">{{ mv.words }}</p>
 {% elif mv.read == "failed" %}<p class="govuk-body" role="alert">{{ mv.words }}</p>
-{% else %}<p class="govuk-body">{{ mw.lede }}</p>
+{% else %}{% if mv.drawn %}<div class="map-template" role="region" aria-labelledby="map-template-heading">
+<h4 class="govuk-heading-s" id="map-template-heading">{{ mw.drawnHeading }}</h4>
+<p class="govuk-body map-template__fallback">{{ mw.needsScripts }}</p>
+<div class="map-template__canvas" id="map-template-canvas" aria-label="{{ mw.canvasLabel(mv.row) }}" aria-describedby="map-template-said"></div>
+<p class="govuk-body map-template__said" id="map-template-said" aria-live="polite"></p>
+</div>
+{% endif %}<p class="govuk-body">{{ mw.lede }}</p>
 <p class="govuk-body govuk-!-font-weight-bold">{{ mv.unmappedLine }}</p>
 <h4 class="govuk-heading-s">{{ mw.columnsHeading }}</h4>
 <p class="govuk-body">{{ mv.rowLabel }}</p>

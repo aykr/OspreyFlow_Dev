@@ -70,5 +70,7 @@
 {% if caseId %}<p><a href="{{ pagePath }}">{{ pw.allCases }}</a></p>
 {% endif %}<p><a href="/">{{ pw.back }}</a></p>
 {% endblock %}
+{#- The Map step's drawn row template's data (slice IS4m2a): `studio/map-template-data.njk`. -#}
+{% block page_data %}{% include "studio/map-template-data.njk" %}{% endblock %}
 {#- The canvas's editing module (slice IS4g2a), in the editor alone: `studio/pipeline-canvas-module.njk`. -#}
 {% block scripts %}{% include "studio/pipeline-canvas-module.njk" %}{% endblock %}

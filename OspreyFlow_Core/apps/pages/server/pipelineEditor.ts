@@ -565,7 +565,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   if (mapState !== null && !/^(save|add|addlink|line|unline:|remove|open:|apply)/.test(action)) {
     const columns = await mapColumnsOf(at.conduit, where);
     const catalogue = mapState.field !== null ? await catalogueOf(at.conduit) : null;
-    const drawn = await mapViewOf(at.conduit, where, { template: kept as unknown as MapTemplate, unmapped, state: mapState, model, columns, catalogue });
+    const drawn = await mapViewOf(at.conduit, where, { template: kept as unknown as MapTemplate, unmapped, state: mapState, model, columns, catalogue, graph });
     view.map = drawn === "ended" ? null : drawn;
     if (view.map !== null && action === "maphandling" && view.map.read === "read") view.map.handling = await handlingOf(at.conduit, where, kept as unknown as MapTemplate, mapState);
   }

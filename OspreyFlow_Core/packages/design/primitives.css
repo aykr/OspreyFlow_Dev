@@ -1036,3 +1036,6 @@
 .dataset-map-drawing__kind { fill: var(--text-secondary); font-size: var(--fs-12); }
 .dataset-map-drawing__name { fill: var(--text-primary); font-size: var(--fs-13); }
 .dataset-map-drawing__head { color: var(--border-strong); }
+/* The Map step's row template, drawn by the graph module (slice IS4m2a): the canvas's height, and its focus. */
+.map-template__canvas { position: relative; height: 280px; border: 1px solid var(--border); background: var(--surface-raised); }
+.map-template__canvas:focus { outline: 3px solid var(--focus); outline-offset: 0; }

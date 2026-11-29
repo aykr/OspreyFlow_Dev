@@ -1,0 +1,4 @@
+{#- The pipeline page's data block (ADR-152 decision 1), included by `pipelines.njk`: the Map step's drawn row template when the step
+    is open and read (slice IS4m2a, `server/mapStep.ts`'s `drawnData`, escaped so no `<` can end the element), else the layout's
+    own. It is data, not code: nothing here needs a script to run. -#}
+{% if mapData %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ mapData | safe }}</script>{% else %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{"page":"{{ page }}"}</script>{% endif %}
