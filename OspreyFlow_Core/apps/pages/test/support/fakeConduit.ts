@@ -50,6 +50,7 @@ import { answerPreview, answerSchedule } from "../govuk/scheduleConduit.js";
 import { answerPromotions } from "../govuk/promotionsConduit.js";
 import { answerDrawnMerge } from "../govuk/drawnMergeConduit.js";
 import { answerRemovedLayers } from "../govuk/removedLayersConduit.js";
+import { answerExternal } from "../govuk/externalConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -362,6 +363,22 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
         method,
         caseId: decodeURIComponent(found[1] as string),
         recipeId: decodeURIComponent(found[2] as string),
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    // A deployed pipeline's external orchestration and its dataset's quota, in the real routes' order (slice IS5d5).
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/(owned-externally|quota)$/.exec(path);
+    if (
+      found &&
+      answerExternal(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        route: found[3] as string,
         body,
         person,
         has,

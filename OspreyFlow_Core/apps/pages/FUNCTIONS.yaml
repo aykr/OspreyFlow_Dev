@@ -170,7 +170,7 @@ functions:
     name: "Studio: Runs, external orchestration"
     where: "apps/workspace/src/ingest/runs/ExternalOrchestration.tsx"
     slice: "IS5d"
-    scenario: ""
+    scenario: "XO1, XO2, XO3, XO4, XO5, XO6, XO7, XO8, XO9, XO10, XO11, XO12"
     route: ""
     status: "planned"
   - id: studio-releases
