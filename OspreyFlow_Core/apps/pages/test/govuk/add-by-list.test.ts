@@ -131,11 +131,13 @@ describe("add many from a list", () => {
     expect(ADD_WORDS.tooMany(5001)).toBe("You pasted 5,001 identifiers; at most 5,000 can be added at once. Nothing was added.");
   });
 
-  it("GW57: 5,001 identifiers cannot reach the page's own check today: the page's 16 kB form reader refuses them first (413), and nothing is sent or kept (the owner's question in the slice's report)", async () => {
+  it("GW57: 5,001 identifiers reach the page's own check, which refuses them with the figure, and nothing is sent or kept", async () => {
     const w = await worldOf();
-    // 5,001 one-letter identifiers, one to a line, are 20 kB once the form encodes them: past `app.ts`'s 16 kB form reader.
+    // 5,001 one-letter identifiers, one to a line, are 20 kB once the form encodes them: under `app.ts`'s form reader since GA1b
+    // made it 32 kB (it was 16 kB, which refused them first with a bare 413; DOC1 catch-up, 29 November 2026).
     const res = await postAs(w, FORM, [["step", "count"], ["identifiers", Array.from({ length: 5001 }, () => "x").join("\n")]]);
-    expect(res.status).toBe(413);
+    expect(res.status).toBe(422);
+    expect(mainText(res.text)).toContain("You pasted 5,001 identifiers; at most 5,000 can be added at once. Nothing was added.");
     expect(w.fixture.calls).toEqual([]);
     expect((await postAs(w, FORM, [["step", "add"]])).status).toBe(404);
   });
