@@ -5,7 +5,7 @@
 // `.click()`. The service is started in the case for the `govuk` tree against fixtures that refuse what the real routes refuse.
 import { expect, test } from "@playwright/test";
 
-import { ASK_TAB_ORDER, CASE_PATH, openAsk, withAsk } from "../askServer.js";
+import { ASKED, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, WILL_READ, openAsk, withAsk } from "../askServer.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 
@@ -22,7 +22,8 @@ test.describe("the Ask & Chat page with scripts", () => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ask & Chat");
-      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
+      // Five questions, then the question's form's own heading (slice GA1b).
+      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(6);
       expect(await tabOrder(page)).toEqual(ASK_TAB_ORDER);
     });
   });
@@ -43,6 +44,31 @@ test.describe("the Ask & Chat page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+    });
+  });
+
+  // Slice GA1b (scenario AC30; rule 13): both buttons reached by Tab and pressed by Enter; the ask completes.
+  test("AK3: Tab to the question, type it, Enter on Check what will be read, then Enter on Ask: the answer is in the conversation", async ({ page }) => {
+    await withAsk(assets, async (base) => {
+      await openAsk(page, base);
+      for (let i = 0; i < 3; i += 1) await page.keyboard.press("Tab");
+      await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
+      await page.keyboard.type(ASKED);
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Check what will be read" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText(WILL_READ)).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Your question" })).toHaveValue(ASKED);
+      // From the field, the next stop after the check is Ask.
+      await page.getByRole("textbox", { name: "Your question" }).focus();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Ask", exact: true })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${ASK_PATH}`);
+      await expect(page.getByRole("heading", { level: 2, name: ASKED })).toBeVisible();
+      await expect(page.getByText("The lease ledger names Harbour Holdings as the tenant of unit seven from March [S-1].")).toBeVisible();
+      await expect(page.getByText("proposed by the model, not yet reviewed").last()).toBeVisible();
     });
   });
 });

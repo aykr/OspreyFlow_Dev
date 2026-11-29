@@ -37,6 +37,8 @@ import {
   manifestSentence,
   type ExportMark,
   type ExportResult,
+  artefactFilename,
+  type ArtefactKind,
 } from "@ospreyflow/glass-shared";
 import { buildReportArtefact } from "./reportExport";
 import { buildSubgraphArtefact, serialiseSubgraphArtefact } from "./subgraphExport";
@@ -57,7 +59,6 @@ export interface ExportPanelProps {
   onExportChartImage?: (mark: ExportMark) => Promise<Blob>;
 }
 
-type ArtefactKind = "chart" | "subgraph" | "report";
 
 function itemLabel(graph: Graph, id: string, kind: "node" | "edge"): string {
   if (kind === "node") {
@@ -101,14 +102,6 @@ function blockedListLabel(item: BlockedItem): string {
         ? "evidence not verifiable"
         : "access denied";
   return `${item.label} — ${reasonLabel}`;
-}
-
-/** The downloadable file's own name — one per shape, timestamped so repeat exports of the same
- * investigation do not collide in a Downloads folder. */
-function artefactFilename(kind: ArtefactKind, mark: ExportMark): string {
-  const extension = kind === "chart" ? "png" : kind === "subgraph" ? "json" : "html";
-  const stamp = mark.exported_at.replace(/[:.]/g, "-");
-  return `osprey-${kind}-${mark.investigation_id}-${stamp}.${extension}`;
 }
 
 export function ExportPanel({

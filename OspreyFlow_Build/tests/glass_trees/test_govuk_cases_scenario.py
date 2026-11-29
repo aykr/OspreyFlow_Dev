@@ -9,6 +9,12 @@ screens, the Conduit's own routes and the ADR's text, and the page test (`apps/p
 **Slice GR1d, the saved views** (the owner's rulings of 26 and 28 November 2026 on GR1d's draft: every proposal (a)): rows CS45 to
 CS61, whose page test is `apps/pages/test/govuk/case-views.test.ts`.
 
+**Slice GR1f1, a case's settings and access, read-only** (the owner's standing (a) on GR1f1's draft, and his answer to its question 8):
+rows CS62 to CS73, whose page test is `apps/pages/test/govuk/case-settings.test.ts`.
+
+**Slice GR1f3, changing what a case reads** (the owner's standing (a) on GR1f3's draft): rows CS74 to CS85, whose page test is
+`apps/pages/test/govuk/case-datasets-change.test.ts`.
+
 **Slice GR1b, New case** (the owner's rulings of 26 November 2026 on GR1b's draft: every proposal (a)): rows CS27 to CS44, whose
 page test is `apps/pages/test/govuk/cases-new.test.ts`.
 
@@ -20,9 +26,13 @@ This file holds the document, the page test, the `cases-and-views` row, the rout
 * a row whose cited words are not in the file it cites               -> `test_every_row_cites_words_that_are_in_the_source`
 * a scenario that does not say what the page shows, who may see it,
   that it works with scripts off, or what it leaves out             -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
-* the row without its scenario ids or its journeys, given a route
-  while the function is incomplete                                   -> `test_the_cases_row_carries_the_scenario_and_no_route`
-* the page's path not in the route list, or listed twice             -> `test_the_route_list_holds_the_page_once`
+* the row without its scenario ids or its journeys, or without its
+  route `/cases` once GR1e2 completes it; the `case-history` row not
+  GR1e2's, its ids not CS111 to CS122, or routed before I8           -> `test_the_cases_row_carries_the_scenario_and_its_route`
+* either page's path not in the route list, or listed twice          -> `test_the_route_list_holds_the_page_once`
+* the history page's module (slice GR1e2, rows CS111 to CS122) not the
+  `case-history` row's, at `/cases/history`, the GOV.UK tree's alone,
+  GET and POST, or not in the one table of pages                     -> `test_the_page_module_is_the_cases_rows_at_its_path`
 * the page module not the row's, at the path, for the GOV.UK tree
   alone, answering GET and POST, or not in the one table of pages   -> `test_the_page_module_is_the_cases_rows_at_its_path`
 * a field of the route's models neither drawn by the page nor named
@@ -35,6 +45,12 @@ This file holds the document, the page test, the `cases-and-views` row, the rout
   does not send, or one it sends that the route has not              -> `test_the_new_case_census_is_the_models_fields`
 * the page's untitled name not the route's default, its refusal's
   code not the handler's, or its right not the route's               -> `test_the_new_case_speaks_the_routes_own_words`
+* the settings page (slice GR1f1, rows CS62 to CS73): a field of `AccessView` or `Dataset` neither drawn nor named as left out, the
+  census sentence not the words module's, or the domains' sentence written again in the workspace rather than imported
+                                                                     -> `test_the_settings_census_is_the_models_fields`,
+                                                                        `test_the_domains_sentence_is_written_once`
+* changing what a case reads (slice GR1f3, rows CS74 to CS85): a field of `CaseDatasetsRequest` the page does not send, or one it
+  sends that the model has not, or the scenario's sentence apart from both  -> `test_the_datasets_change_sends_the_models_fields`
 * the saved views (slice GR1d, rows CS45 to CS61): a field of `CaseView` or `ViewFilter` neither drawn, used nor named as left out, a
   field of `CaseViewInput` or `ViewFilter` neither sent nor named as never sent, or the census sentence not the words module's
                                                                      -> `test_the_saved_views_census_is_the_models_fields`
@@ -52,7 +68,11 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/pages/test/govuk/casesConduit.ts`, `services/api/{app,investigations,case_brief,history,history_labels}.py`,
 `packages/glass-shared/src/investigation/cases.ts`, `packages/glass-shared/src/help/roles.ts`,
 `apps/workspace/src/investigation/CaseBrief.tsx`, `apps/workspace/src/history/HistoryPanel.tsx`,
-`packages/schemas/case_views.py`, `apps/pages/server/views/caseViewsWords.ts`, `apps/pages/test/govuk/case-views.test.ts` (slice GR1d).
+`packages/schemas/case_views.py`, `apps/pages/server/views/caseViewsWords.ts`, `apps/pages/test/govuk/case-views.test.ts` (slice GR1d),
+`apps/pages/server/views/caseSettingsWords.ts`, `apps/pages/test/govuk/case-settings.test.ts`,
+`apps/workspace/src/investigation/CaseDomains.tsx` (slice GR1f1), `apps/pages/test/govuk/case-datasets-change.test.ts` (slice GR1f3),
+`apps/pages/server/caseHistory.ts`, `apps/pages/test/govuk/case-history.test.ts`, `apps/pages/test/govuk/keyboard/case-history.spec.ts`,
+`apps/pages/test/govuk/scripts-off/case-history.spec.ts` (slice GR1e2).
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,
 which finds nothing in them.
@@ -98,6 +118,18 @@ HISTORY = CORE / "services" / "api" / "history.py"
 HISTORY_LABELS = CORE / "services" / "api" / "history_labels.py"
 FIXTURE = PAGES / "test" / "govuk" / "casesConduit.ts"
 DOMAIN = CORE / "packages" / "schemas" / "domain.py"
+SETTINGS_TEST = PAGES / "test" / "govuk" / "case-settings.test.ts"
+CHANGE_TEST = PAGES / "test" / "govuk" / "case-datasets-change.test.ts"
+BRIEF_TEST = PAGES / "test" / "govuk" / "case-brief.test.ts"
+ATTACH_TEST = PAGES / "test" / "govuk" / "case-brief-attach.test.ts"
+BRIEF_KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "case-brief.spec.ts"
+BRIEF_SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "case-brief.spec.ts"
+HISTORY_TEST = PAGES / "test" / "govuk" / "case-history.test.ts"
+HISTORY_KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "case-history.spec.ts"
+HISTORY_SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "case-history.spec.ts"
+HISTORY_MODULE = PAGES / "server" / "caseHistory.ts"
+SETTINGS_WORDS = PAGES / "server" / "views" / "caseSettingsWords.ts"
+CASE_DOMAINS = CORE / "apps" / "workspace" / "src" / "investigation" / "CaseDomains.tsx"
 
 #: Each closed field's allowed values: the page's list (in `casesWords.ts`) and where the model's own are defined (an enum's members'
 #: values, or a `Literal` alias), so a value added to a model fails here and never reaches a reader's page as "could not be read".
@@ -119,7 +151,22 @@ READ_IDS = [f"CS{n}" for n in range(1, 27)]
 NEW_IDS = [f"CS{n}" for n in range(27, 45)]
 #: The saved views' rows (slice GR1d), proved by their own page test.
 VIEWS_IDS = [f"CS{n}" for n in range(45, 62)]
-EXPECTED_IDS = READ_IDS + NEW_IDS + VIEWS_IDS
+SETTINGS_IDS = [f"CS{n}" for n in range(62, 74)]
+CHANGE_IDS = [f"CS{n}" for n in range(74, 86)]
+#: Changing the brief (slice GR1g1), proved by its own page test.
+BRIEF_IDS = [f"CS{n}" for n in range(86, 101)]
+#: A requirement's attachments (slice GR1g2), proved by their own page test.
+ATTACH_IDS = [f"CS{n}" for n in range(101, 111)]
+# Slice GR1e2: restoring a step, on the history's own page (`/cases/history`, the `case-history` row).
+HISTORY_IDS = [f"CS{n}" for n in range(111, 123)]
+EXPECTED_IDS = READ_IDS + NEW_IDS + VIEWS_IDS + SETTINGS_IDS + CHANGE_IDS + BRIEF_IDS + ATTACH_IDS + HISTORY_IDS
+SETTINGS_TEST_NAME = "case-settings.test.ts"
+CHANGE_TEST_NAME = "case-datasets-change.test.ts"
+BRIEF_TEST_NAME = "case-brief.test.ts"
+ATTACH_TEST_NAME = "case-brief-attach.test.ts"
+HISTORY_TEST_NAME = "case-history.test.ts"
+HISTORY_ROW = "case-history"
+HISTORY_PATH = "/cases/history"
 VIEWS_TEST_NAME = "case-views.test.ts"
 LEFT_OUT = "**Left out, by field name.**"
 NEW_LEFT_OUT = "**Left out of the new case form, by field name.**"
@@ -196,6 +243,30 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the views' reads per render": ("CS59",),
     "the views by keyboard and with scripts off": ("CS60",),
     "each views check red with one thing changed": ("CS61",),
+    "the Author's grants: by name, else by id, a team as a team, the unit-wide level": ("CS62",),
+    "an Editor sent no grants sees no one else, whoever rendered before": ("CS63",),
+    "the access read's 403: the list's level, never a failure": ("CS64",),
+    "the datasets by name and id, a composite said": ("CS65",),
+    "no dataset sent: none shown": ("CS66",),
+    "the domain models and the shared sentence, no form": ("CS67",),
+    "the settings page's refusals: the case's gate first": ("CS68",),
+    "the settings page's four reads, once each and in order": ("CS69",),
+    "the settings page's strict reader": ("CS70",),
+    "the settings census": ("CS71",),
+    "the settings page by keyboard and with scripts off": ("CS72",),
+    "each settings check red with one thing changed": ("CS73",),
+    "a change of what the case reads: one PUT of one id, a 303, the route's name in the banner": ("CS74",),
+    "the radios by datasetLabel, in the route's order, the current one checked": ("CS75",),
+    "no choice or two: said, nothing sent": ("CS76",),
+    "the home case's 409 in the page's words": ("CS77",),
+    "the dataset refusal and any other in the page's words": ("CS78",),
+    "the domain models never offered, never sent": ("CS79",),
+    "the form offered to the Author holding share_case alone": ("CS80",),
+    "the anti-forgery token on the change": ("CS81",),
+    "the fixture refusing as the datasets route does": ("CS82",),
+    "the settings page's reads with the change offered": ("CS83",),
+    "the change by keyboard and with scripts off": ("CS84",),
+    "each change check red with one thing changed": ("CS85",),
 }
 
 
@@ -312,6 +383,18 @@ def inputs() -> dict[str, Any]:
         "rights": read(RIGHTS),
         "shared_cases": read(SHARED_CASES),
         "views_test": read(VIEWS_TEST) if VIEWS_TEST.is_file() else "",
+        "settings_test": read(SETTINGS_TEST) if SETTINGS_TEST.is_file() else "",
+        "change_test": read(CHANGE_TEST) if CHANGE_TEST.is_file() else "",
+        "brief_test": read(BRIEF_TEST),
+        "attach_test": read(ATTACH_TEST),
+        "brief_keyboard": read(BRIEF_KEYBOARD_TEST),
+        "brief_scripts_off": read(BRIEF_SCRIPTS_OFF_TEST),
+        "history_test": read(HISTORY_TEST),
+        "history_keyboard": read(HISTORY_KEYBOARD_TEST),
+        "history_scripts_off": read(HISTORY_SCRIPTS_OFF_TEST),
+        "history_module": read(HISTORY_MODULE),
+        "settings_words": read(SETTINGS_WORDS) if SETTINGS_WORDS.is_file() else "",
+        "case_domains": read(CASE_DOMAINS),
         "views_words": read(VIEWS_WORDS) if VIEWS_WORDS.is_file() else "",
         "view_models": read(CASE_VIEWS),
         "page_module": read(PAGE_MODULE),
@@ -346,7 +429,23 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the cases page is the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        wanted = NEW_PAGE_TEST_NAME if row_id in NEW_IDS else VIEWS_TEST_NAME if row_id in VIEWS_IDS else PAGE_TEST_NAME
+        wanted = (
+            NEW_PAGE_TEST_NAME
+            if row_id in NEW_IDS
+            else VIEWS_TEST_NAME
+            if row_id in VIEWS_IDS
+            else SETTINGS_TEST_NAME
+            if row_id in SETTINGS_IDS
+            else CHANGE_TEST_NAME
+            if row_id in CHANGE_IDS
+            else BRIEF_TEST_NAME
+            if row_id in BRIEF_IDS
+            else ATTACH_TEST_NAME
+            if row_id in ATTACH_IDS
+            else HISTORY_TEST_NAME
+            if row_id in HISTORY_IDS
+            else PAGE_TEST_NAME
+        )
         if wanted not in page_test:
             found.append(f"{row_id} names no page test: {wanted}")
     if list(rows) != EXPECTED_IDS:
@@ -359,6 +458,11 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         ("page_test", PAGE_TEST_NAME, READ_IDS),
         ("new_page_test", NEW_PAGE_TEST_NAME, NEW_IDS),
         ("views_test", VIEWS_TEST_NAME, VIEWS_IDS),
+        ("settings_test", SETTINGS_TEST_NAME, SETTINGS_IDS),
+        ("change_test", CHANGE_TEST_NAME, CHANGE_IDS),
+        ("brief_test", BRIEF_TEST_NAME, BRIEF_IDS),
+        ("attach_test", ATTACH_TEST_NAME, ATTACH_IDS),
+        ("history_test", HISTORY_TEST_NAME, HISTORY_IDS),
     ):
         named_in_test = set(TITLE.findall(data[key]))
         for row_id in sorted((set(rows) & set(ids)) - named_in_test):
@@ -366,7 +470,25 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in sorted(named_in_test - (set(rows) & set(ids))):
             found.append(f"{file} has a case titled {row_id}, which is no scenario of its own")
     # New case's walk by keyboard and with scripts off, each in a case that names its scenario (rule 13).
-    for key, row_id, file in (("keyboard", "CS40", "keyboard/cases.spec.ts"), ("scripts_off", "CS41", "scripts-off/cases.spec.ts")):
+    for key, row_id, file in (
+        ("keyboard", "CS40", "keyboard/cases.spec.ts"),
+        ("scripts_off", "CS41", "scripts-off/cases.spec.ts"),
+        # The settings page's link, followed by keyboard with scripts on and off (slice GR1f1, rule 13).
+        ("keyboard", "CS72", "keyboard/cases.spec.ts"),
+        ("scripts_off", "CS72", "scripts-off/cases.spec.ts"),
+        # Changing what a case reads, by keyboard with scripts on and off (slice GR1f3, rule 13).
+        ("keyboard", "CS84", "keyboard/cases.spec.ts"),
+        ("scripts_off", "CS84", "scripts-off/cases.spec.ts"),
+        # Changing the brief, by keyboard with scripts on and off (slice GR1g1, rule 13).
+        ("brief_keyboard", "CS99", "keyboard/case-brief.spec.ts"),
+        ("brief_scripts_off", "CS98", "scripts-off/case-brief.spec.ts"),
+        # A requirement's attachments, by keyboard with scripts on and off (slice GR1g2, rule 13).
+        ("brief_keyboard", "CS110", "keyboard/case-brief.spec.ts"),
+        ("brief_scripts_off", "CS110", "scripts-off/case-brief.spec.ts"),
+        # Restoring a step, by keyboard with scripts on and off (slice GR1e2, rule 13).
+        ("history_keyboard", "CS121", "keyboard/case-history.spec.ts"),
+        ("history_scripts_off", "CS121", "scripts-off/case-history.spec.ts"),
+    ):
         if not re.search(rf'\btest\("[^"\n]*\b{row_id}\b', data[key]):
             found.append(f"{file} has no case naming {row_id}")
     return found
@@ -407,6 +529,23 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("no entity types", "so the form offers the date window alone and says so"),
         ("who made a view", "who made a view is never shown"),
         ("that a converted or merged view's id is never drawn", "**the page never draws either id**"),
+        ("the settings page", "**A case's settings and access (slice GR1f1).**"),
+        ("that the settings page reads before it writes", "**The settings page reads before it writes.**"),
+        ("changing what a case reads", "**Changing what a case reads (slice GR1f3).**"),
+        ("who may change what a case reads", "**Who may change what a case reads.**"),
+        ("the change's one call", "**The form sends exactly one `PUT /v1/investigations/{id}/datasets`"),
+        ("who is offered the change", "**to the case's Author who holds the right to share cases**"),
+        ("the datasets change's census", "**The datasets change's census, by field name.**"),
+        ("who may see the settings page", "**Who may see the settings page.**"),
+        ("the settings census", "**The settings census, by field name.**"),
+        ("that a 403 of the access read is no failure", "the refusal is never said as a failure"),
+        ("that the access history is left out", "The access history is left out"),
+        ("restoring a step", "**Restoring a step of the history (slice GR1e2).**"),
+        ("the history's own page", "**The history's own page is `/cases/history?case=<id>`**"),
+        ("who is offered Restore", "**For a reader at the Editor level or above, each step the route sends as `restorable` has a *Restore* link**"),
+        ("the restore's one call", "**one `POST /v1/investigations/{id}/history/{step}` with no body**"),
+        ("who may restore", "**Who may restore.**"),
+        ("the history page's census", "**The history page's census, by field name.**"),
     ):
         if text not in section:
             found.append(f"the scenario does not say {label}: {text!r}")
@@ -435,16 +574,26 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     ids = [item.strip() for item in row["scenario"].split(",") if item.strip()]
     if ids != JOURNEYS + EXPECTED_IDS or ids[len(JOURNEYS) :] != list(rows_of(section_of(data["spec_08"]))):
         found.append(f"the {ROW} row's scenario is {row['scenario']!r}, not its journeys and the section's ids")
-    if row["route"] != "":
-        found.append(f"the {ROW} row has the route {row['route']!r}: the function is not complete, so its route stays empty")
+    # Slice GR1e2, the row's last part, writes its route (its draft: "it writes `/cases` as that row's route").
+    if row["route"] != PATH:
+        found.append(f"the {ROW} row has the route {row['route']!r}, not {PATH}: slice GR1e2 completes the function")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
     if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
         found.append(f"the {ROW} row's name or where has moved: only its scenario is this slice's to fill")
     routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
-    # The alert monitoring figures' row (`reports-figures`, slice GR3a) carries its route; the cases row, incomplete, does not.
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # The alert monitoring figures' row (`reports-figures`, slice GR3a) carries its route, and the cases row since GR1e2.
+    if routed != ["/cases", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /cases, /help and /reports")
+    # The history's own page is a row of its own (one id is one page in a tree), whose route stays empty until I8.
+    history = rows.get(HISTORY_ROW)
+    if history is None:
+        return [*found, f"the {HISTORY_ROW} row is missing"]
+    history_ids = [item.strip() for item in history["scenario"].split(",") if item.strip()]
+    if history_ids != HISTORY_IDS:
+        found.append(f"the {HISTORY_ROW} row's scenario is {history['scenario']!r}, not {', '.join(HISTORY_IDS)}")
+    if history["route"] != "" or history["status"] != "planned" or history["slice"] != "GR1e2":
+        found.append(f"the {HISTORY_ROW} row is not GR1e2's, planned, with its route empty until I8")
     return found
 
 
@@ -453,8 +602,9 @@ def route_problems(data: dict[str, Any]) -> list[str]:
     # checked in one place, `apps/pages/test/govuk/help.test.ts` (HP9), from the files themselves, so a page added to the tree
     # edits no other page's test (`test_route_pins.py`).
     found: list[str] = []
-    if data["routes"].count(PATH) != 1:
-        found.append(f"the route list {data['routes']!r} holds {PATH} {data['routes'].count(PATH)} times, not once")
+    for path in (PATH, HISTORY_PATH):
+        if data["routes"].count(path) != 1:
+            found.append(f"the route list {data['routes']!r} holds {path} {data['routes'].count(path)} times, not once")
     if len(set(data["routes"])) != len(data["routes"]):
         found.append("the route list names a path twice")
     return found
@@ -473,6 +623,18 @@ def module_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"the page module does not name {label}: {needle!r}")
     if not re.search(r"\bcasesPage\b", data["page_list"]):
         found.append("the one table of pages (pageList.ts) does not hold the cases page")
+    # The history's own page (slice GR1e2): its row's id, its path, the GOV.UK tree alone, GET and POST alone, in the table.
+    for label, needle in (
+        ("its id", f'id: "{HISTORY_ROW}"'),
+        ("its path", f'path: "{HISTORY_PATH}"'),
+        ("the GOV.UK tree alone", 'trees: ["govuk"]'),
+        ("GET and POST alone", 'methods: ["GET", "POST"]'),
+    ):
+        if needle not in data["history_module"]:
+            found.append(f"the history page's module does not name {label}: {needle!r}")
+    # In the list itself, not only imported: an import with no entry in `PAGES` serves nothing.
+    if not re.search(r"PAGES[^=]*=\s*\[[^\]]*\bcaseHistoryPage\b", data["page_list"]):
+        found.append("the one table of pages (pageList.ts) does not hold the history page")
     return found
 
 
@@ -738,6 +900,99 @@ def route_word_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+#: The models the settings page reads (slice GR1f1), and the file each is defined in.
+SETTINGS_MODELS: dict[str, Path] = {"AccessView": APP, "Dataset": DATASETS}
+SETTINGS_SENTENCE = "**The settings census, by field name.**"
+
+
+def settings_sentence(section: str) -> dict[str, dict[str, list[str]]]:
+    """`{model: {"drawn" | "left out": [field, ...]}}` from the scenario's settings census paragraph."""
+    para = next((p for p in section.split("\n\n") if p.startswith(SETTINGS_SENTENCE)), "")
+    out: dict[str, dict[str, list[str]]] = {}
+    for m in re.finditer(r"Read, of `(\w+)`: (.*?)(?=Read, of `|$)", para, flags=re.DOTALL):
+        clauses: dict[str, list[str]] = {}
+        for clause in re.sub(r"\([^)]*\)", "", m.group(2)).split(";"):
+            head = re.match(r"\s*(drawn|left out)\b(.*)", clause, flags=re.DOTALL)
+            if head:
+                clauses[head.group(1)] = re.findall(r"`(\w+)`", head.group(2))
+        out[m.group(1)] = clauses
+    return out
+
+
+def settings_census_problems(data: dict[str, Any]) -> list[str]:
+    """`SETTINGS_CENSUS` in `caseSettingsWords.ts` against `AccessView` (app.py) and `Dataset` (datasets.py), and the scenario's
+    settings census sentence against both."""
+    if not data["settings_words"]:
+        return ["the settings page's words module (caseSettingsWords.ts) is not a file"]
+    block = re.search(r"export const SETTINGS_CENSUS = \{(.*?)\n\} as const;", data["settings_words"], flags=re.DOTALL)
+    census = {m.group(1): (names(m.group(2)), names(m.group(3))) for m in CENSUS_LINE.finditer(block.group(1) if block else "")}
+    sentence = settings_sentence(section_of(data["spec_08"]))
+    found: list[str] = []
+    for model, source in (("AccessView", data["app"]), ("Dataset", data["datasets"])):
+        parsed = model_fields(source, model)
+        if parsed is None:
+            found.append(f"the model {model} is not in its source")
+            continue
+        fields, excluded = parsed
+        if excluded:
+            found.append(f"{model} has fields never on the wire ({sorted(excluded)}), which the page's reader would require")
+        if model not in census:
+            found.append(f"the settings census has no line for {model}")
+            continue
+        drawn, left = census[model]
+        for field in sorted(set(fields) - set(drawn) - set(left)):
+            found.append(f"{model}.{field} is neither drawn by the settings page nor named as left out")
+        for field in sorted((set(drawn) | set(left)) - set(fields)):
+            found.append(f"the settings census names {model}.{field}, which the model does not have")
+        for field in sorted(set(drawn) & set(left)):
+            found.append(f"the settings census has {model}.{field} both drawn and left out")
+        said = sentence.get(model)
+        if said is None:
+            found.append(f"the scenario's settings census does not say what of {model} is drawn")
+        elif sorted(said.get("drawn", [])) != sorted(drawn) or sorted(said.get("left out", [])) != sorted(left):
+            found.append(f"the scenario's settings census of {model} is {said}, the page's is drawn {drawn}, left {left}")
+    for model in sorted(set(sentence) - set(SETTINGS_MODELS)):
+        found.append(f"the scenario's settings census names {model}, which the settings page does not read")
+    return found
+
+
+FROM_THE_DATASET_WORDS = "These come from the dataset's domain model, and change there, in the Ingest Studio."
+
+
+def shared_sentence_problems(data: dict[str, Any]) -> list[str]:
+    """The domains' sentence is the shared package's, written once (slice GR1f1): the React panel and the settings page import it."""
+    found: list[str] = []
+    if f'export const FROM_THE_DATASET = "{FROM_THE_DATASET_WORDS}"' not in data["shared_cases"]:
+        found.append("the shared package does not define FROM_THE_DATASET")
+    if FROM_THE_DATASET_WORDS in data["case_domains"]:
+        found.append("CaseDomains.tsx writes the domains' sentence again rather than importing it")
+    if not re.search(r"import \{[^}]*\bFROM_THE_DATASET\b[^}]*\} from \"@ospreyflow/glass-shared\"", data["case_domains"]):
+        found.append("CaseDomains.tsx does not import FROM_THE_DATASET from the shared package")
+    if FROM_THE_DATASET_WORDS in data["settings_words"]:
+        found.append("caseSettingsWords.ts writes the domains' sentence again rather than importing it")
+    return found
+
+
+CHANGE_SENTENCE = "**The datasets change's census, by field name.**"
+
+
+def change_census_problems(data: dict[str, Any]) -> list[str]:
+    """What the datasets change sends (`DATASETS_CHANGE_FIELDS` in `caseSettingsWords.ts`) is exactly `CaseDatasetsRequest`'s fields,
+    and the scenario's sentence names the same (slice GR1f3)."""
+    found: list[str] = []
+    sent = re.search(r"export const DATASETS_CHANGE_FIELDS = \[([^\]]*)\]", data["settings_words"])
+    body = model_fields(data["datasets"], "CaseDatasetsRequest")
+    if sent is None or body is None:
+        return ["the page's DATASETS_CHANGE_FIELDS or the route's CaseDatasetsRequest is missing"]
+    if sorted(names(sent.group(1))) != sorted(body[0]):
+        found.append(f"the change sends {names(sent.group(1))}, but CaseDatasetsRequest holds {body[0]}")
+    para = next((p for p in section_of(data["spec_08"]).split("\n\n") if p.startswith(CHANGE_SENTENCE)), "")
+    said = re.search(r"Sent, of `CaseDatasetsRequest`: (.*?)(?:\.|$)", re.sub(r"\([^)]*\)", "", para))
+    if said is None or sorted(re.findall(r"`(\w+)`", said.group(1))) != sorted(body[0]):
+        found.append(f"the scenario's datasets change census does not name exactly {body[0]}")
+    return found
+
+
 CHECKS = (
     scenario_problems,
     prose_problems,
@@ -751,6 +1006,9 @@ CHECKS = (
     new_case_census_problems,
     route_word_problems,
     views_census_problems,
+    settings_census_problems,
+    shared_sentence_problems,
+    change_census_problems,
 )
 
 
@@ -780,7 +1038,7 @@ def test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off() -> None:
     assert prose_problems(inputs()) == []
 
 
-def test_the_cases_row_carries_the_scenario_and_no_route() -> None:
+def test_the_cases_row_carries_the_scenario_and_its_route() -> None:
     assert function_problems(inputs()) == []
 
 
@@ -814,6 +1072,18 @@ def test_the_new_case_speaks_the_routes_own_words() -> None:
 
 def test_the_saved_views_census_is_the_models_fields() -> None:
     assert views_census_problems(inputs()) == []
+
+
+def test_the_settings_census_is_the_models_fields() -> None:
+    assert settings_census_problems(inputs()) == []
+
+
+def test_the_domains_sentence_is_written_once() -> None:
+    assert shared_sentence_problems(inputs()) == []
+
+
+def test_the_datasets_change_sends_the_models_fields() -> None:
+    assert change_census_problems(inputs()) == []
 
 
 # ---------------------------------------------------------------------------------------------------- planted faults (rule 15)
@@ -969,7 +1239,21 @@ async def create_investigation(''',
     ),
     ("the row without its scenario", _row(ROW, scenario="A7, B14, B21"), function_problems, "scenario"),
     ("the row without its journeys", _row(ROW, scenario=", ".join(EXPECTED_IDS)), function_problems, "scenario"),
-    ("the row routed while incomplete", _row(ROW, route=PATH), function_problems, "stays empty"),
+    ("the cases row's route left empty", _row(ROW, route=""), function_problems, "completes the function"),
+    ("the history row given a route before I8", _row(HISTORY_ROW, route=HISTORY_PATH), function_problems, "route empty until I8"),
+    ("the history row missing a row's id", _row(HISTORY_ROW, scenario=", ".join(HISTORY_IDS[:-1])), function_problems, "case-history row's scenario"),
+    ("a history row removed", _without_row("CS117"), scenario_problems, "no scenario"),
+    ("a history page test case with no row", _without_row("CS122"), scenario_problems, "titled CS122"),
+    (
+        "the history's keyboard walk naming no scenario",
+        lambda d: d.update(history_keyboard=d["history_keyboard"].replace("CS121", "CS12")),
+        scenario_problems,
+        "keyboard/case-history.spec.ts has no case naming CS121",
+    ),
+    ("the history path left out of the list", lambda d: d["routes"].remove(HISTORY_PATH), route_problems, "/cases/history"),
+    ("the history page under another row", _replace("history_module", f'id: "{HISTORY_ROW}"', f'id: "{ROW}"'), module_problems, "history page's module does not name its id"),
+    ("the history page not in the table", _replace("page_list", "  caseHistoryPage,\n", ""), module_problems, "does not hold the history page"),
+    ("the restore's one call left out", _in_section("**one `POST /v1/investigations/{id}/history/{step}` with no body**", "a `POST`"), prose_problems, "the restore's one call"),
     ("the row's where moved", _row(ROW, where="apps/workspace/src/investigation/"), function_problems, "has moved"),
     ("the page's path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the cases path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
@@ -1143,6 +1427,110 @@ PLANTS += [
         census_problems,
         "HistoryStepSummary.size is neither drawn",
     ),
+]
+
+
+PLANTS += [
+    # The settings page (slice GR1f1): its rows, its census and the shared sentence, each check shown red.
+    ("a settings row removed", _without_row("CS65"), scenario_problems, "no scenario CS65"),
+    (
+        "a settings case retitled so its page test names no CS62",
+        _replace("settings_test", 'it("CS62: ', 'it("CS620: '),
+        scenario_problems,
+        "CS62 names case-settings.test.ts but no case of it is titled CS62",
+    ),
+    (
+        "the settings page's keyboard walk naming no scenario",
+        lambda d: d.update(keyboard=d["keyboard"].replace("CS72", "CS12")),
+        scenario_problems,
+        "keyboard/cases.spec.ts has no case naming CS72",
+    ),
+    (
+        "the settings page's scripts-off walk naming no scenario",
+        lambda d: d.update(scripts_off=d["scripts_off"].replace("CS72", "CS13")),
+        scenario_problems,
+        "scripts-off/cases.spec.ts has no case naming CS72",
+    ),
+    ("the reads-first sentence left out", _in_section("**The settings page reads before it writes.**", "It is read."), prose_problems, "reads before it writes"),
+    (
+        "a field added to the access answer",
+        _replace("app", "    names: dict[str, str] | None = None\n", "    names: dict[str, str] | None = None\n    teams: dict[str, str] | None = None\n"),
+        settings_census_problems,
+        "AccessView.teams is neither drawn",
+    ),
+    (
+        "a field added to the dataset",
+        _replace("datasets", '    egress: DatasetEgress = "none"\n', '    egress: DatasetEgress = "none"\n    pinned: bool = False\n'),
+        settings_census_problems,
+        "Dataset.pinned is neither drawn",
+    ),
+    (
+        "a drawn access field moved to left out in the module alone",
+        _replace("settings_words", 'drawn: ["unit_level", "grants", "names"], left: ["your_level"]', 'drawn: ["unit_level", "grants"], left: ["your_level", "names"]'),
+        settings_census_problems,
+        "the scenario's settings census of AccessView",
+    ),
+    (
+        "a left-out dataset field dropped from the settings sentence",
+        _in_section("`promotion_policy` (the Admin area's settings", "the policy (the Admin area's settings"),
+        settings_census_problems,
+        "the scenario's settings census of Dataset",
+    ),
+    (
+        "the domains' sentence written again in the workspace",
+        _replace("case_domains", "export function CaseDomains", f'export const AGAIN = "{FROM_THE_DATASET_WORDS}";\nexport function CaseDomains'),
+        shared_sentence_problems,
+        "writes the domains' sentence again",
+    ),
+    (
+        "the domains' sentence no longer the shared package's",
+        _replace("shared_cases", "export const FROM_THE_DATASET = ", "const FROM_THE_DATASET = "),
+        shared_sentence_problems,
+        "does not define FROM_THE_DATASET",
+    ),
+]
+
+
+PLANTS += [
+    # Changing what a case reads (slice GR1f3): its rows, its walks and what it sends, each check shown red.
+    ("a change row removed", _without_row("CS77"), scenario_problems, "no scenario CS77"),
+    (
+        "a change case retitled so its page test names no CS74",
+        _replace("change_test", 'it("CS74: ', 'it("CS740: '),
+        scenario_problems,
+        "CS74 names case-datasets-change.test.ts but no case of it is titled CS74",
+    ),
+    (
+        "the change's keyboard walk naming no scenario",
+        lambda d: d.update(keyboard=d["keyboard"].replace("CS84", "CS12")),
+        scenario_problems,
+        "keyboard/cases.spec.ts has no case naming CS84",
+    ),
+    (
+        "the change's scripts-off walk naming no scenario",
+        lambda d: d.update(scripts_off=d["scripts_off"].replace("CS84", "CS13")),
+        scenario_problems,
+        "scripts-off/cases.spec.ts has no case naming CS84",
+    ),
+    (
+        "a field added to the change's body",
+        _replace("datasets", "    dataset_ids: list[str] = Field(min_length=1, max_length=100)\n", "    dataset_ids: list[str] = Field(min_length=1, max_length=100)\n    reason: str | None = None\n"),
+        change_census_problems,
+        "CaseDatasetsRequest holds",
+    ),
+    (
+        "the page sending a field the model has not",
+        _replace("settings_words", 'export const DATASETS_CHANGE_FIELDS = ["dataset_ids"]', 'export const DATASETS_CHANGE_FIELDS = ["dataset_ids", "domains"]'),
+        change_census_problems,
+        "the change sends",
+    ),
+    (
+        "the change's census sentence naming another field",
+        _in_section("Sent, of `CaseDatasetsRequest`: `dataset_ids`", "Sent, of `CaseDatasetsRequest`: `dataset_id`"),
+        change_census_problems,
+        "does not name exactly",
+    ),
+    ("the change's one-call rule left out", _in_section("**The form sends exactly one `PUT /v1/investigations/{id}/datasets`", "The form sends a `PUT"), prose_problems, "the change's one call"),
 ]
 
 

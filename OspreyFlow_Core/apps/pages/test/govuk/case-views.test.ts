@@ -415,12 +415,17 @@ const boardsProblems = (html: string, caseId: string): string[] => {
 const STOPS = [
   "#main",
   "Sign out",
-  // The page's contents (slice GR1e, the saved views among them) and the drawing boards link with the case's facts (slice GG4a).
+  // The page's contents (slice GR1e, the saved views among them), the drawing boards and timeline links with the case's facts
+  // (slices GG4a and GG3c), its settings (GR1f1) and the assessment's (slice AE1).
   "#about",
   "#brief",
   "#history",
   "#saved-views",
   boardsHrefOf("c-harbour"),
+  "/cases/timeline?case=c-harbour",
+  // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
+  `${pageOf("c-harbour")}&settings=1`,
+  "/cases/assessment?case=c-harbour",
   viewHrefOf("c-harbour", "v-night"),
   "Share with the case: Night berths",
   askingOf("c-harbour", "v-night"),
@@ -451,7 +456,8 @@ const stopsProblems = (html: string): string[] => {
 /** The calls one render of a case's page must make, and no others. */
 const caseCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
-  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/history`, "GET /v1/investigations", `GET /v1/investigations/${e}/views`, "GET /v1/me"];
+  // The last is whether "Add a file" is offered (slice GG3e).
+  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/history`, "GET /v1/investigations", `GET /v1/investigations/${e}/views`, "GET /v1/me", "GET /v1/me/rights"];
 };
 const askingCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
@@ -924,6 +930,10 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "#history",
       "#saved-views",
       boardsHrefOf("c-harbour"),
+      "/cases/timeline?case=c-harbour",
+      // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
+      `${pageOf("c-harbour")}&settings=1`,
+      "/cases/assessment?case=c-harbour",
       viewHrefOf("c-harbour", "v-night"),
       "Share with the case: Night berths",
       askingOf("c-harbour", "v-night"),

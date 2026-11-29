@@ -1,0 +1,121 @@
+/**
+ * The live graph page's words and the views it is drawn from (slice GG2e1; ADR-152 decisions 1, 5 and 6; FUNCTIONS row `working-set`;
+ * scenario GW). Nothing here is a call: a word, or a function from what the Conduit answered to what the template draws.
+ *
+ * The page reads two answers, each in part and strictly: the case (`Investigation`: its `id`, which must be the one asked for, and its
+ * `name`, the heading) and the case's saved views (`CaseView`, read against the cases page's own field list, `VIEWS_REQUIRED`, so a field
+ * the model adds or drops is the cases page's census's to name). Each view is a link to GG2b's page, by name; its id is only in the link's
+ * query (rule 7). A body that is not the route's is "could not be read" (rule 2), never an empty list.
+ */
+import { VIEWS_REQUIRED, viewHref } from "./caseViewsWords.js";
+import { SAVED_VIEW_WORDS } from "./savedViewWords.js";
+
+export const LIVE_WORDS = {
+  title: (name: string): string => `Live graph: ${name}`,
+  lede: "The case's working set as it stands now. A change made anywhere, here or in the workspace, appears here without reloading the page.",
+  needsScripts: "The live graph needs scripts switched on. Each of this case's saved views can be read as tables, on its own page:",
+  viewsCaption: "Saved views of this case",
+  noViews: "This case has no saved views.",
+  canvasLabel: "The case's live graph",
+  connecting: "Opening the live graph…",
+  // GG2e2: the read-only actions, the legend and the live Matrix.
+  canvasHelp:
+    "Tab to the graph to start at its first item. Arrow keys follow a link; L steps through the focused item's links; Ctrl and an arrow key moves within the selection; Ctrl, Shift and an arrow key walks every item. Plus and minus zoom, and F fits the graph to the view.",
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  fit: "Fit to view",
+  legend: "Legend",
+  moveLegend: "Move the legend",
+  panelTitle: "Selected item",
+  panelItem: "Item",
+  panelType: "Type",
+  nothingSelected: "None selected",
+  matrix: "Matrix",
+  matrixKeys:
+    "Each table is a grid: Tab reaches it once. The arrow keys move between cells; Home and End go to the ends of a row, and with Ctrl to the first and last cell; Page Down and Page Up turn the page; Enter selects a row on the graph too, and Space adds it to the selection or takes it out; Show puts the graph's focus on that item.",
+  sortStrength: "Sort links by connection strength",
+  sortRarity: "Sort links by rarity",
+  // GG2f1a: the expansion's one control drawn by the server (the menu and the prompts are the module's, `modules/graph/liveExpand.ts`).
+  showLinksAmong: "Show links among the view",
+  // GG2g1: the selection bar, hidden links, and saving the selection as a view (the module's words are `modules/graph/liveSelection.ts`).
+  selection: "Selection",
+  showHidden: "Show hidden links",
+  saveTitle: "Save as a view",
+  saveName: "Name of the view",
+  save: "Save the view",
+  cancel: "Cancel",
+  // GG2g2: arranging and clearing (the module's words are `modules/graph/liveArrange.ts`).
+  arrange: "Arrange",
+  layout: "Layout",
+  grid: "Grid",
+  previousPositions: "Show previous positions",
+  previousList: "Previous positions",
+  clearGraph: "Clear the graph",
+  // GG2g3: groups (the module's words are `modules/graph/liveGroups.ts`).
+  // GG2g4: the suppression mark's reason box and a drawn item in the panel (the module's words are `modules/graph/liveMarks.ts`).
+  markTitle: "Mark this record for suppression (hides nothing yet)",
+  markReason: "Why should it be suppressed? (required, kept with the mark)",
+  markSend: "Mark for suppression",
+  panelDrawn: "Drawn",
+  groupsTitle: "Groups",
+  groupsList: "Groups",
+  communities: "Communities",
+  collapseAll: "Collapse all",
+  expandAll: "Expand all",
+  bubblesBy: "Bubbles by",
+  byType: "Entity type",
+  byCommunity: "Community",
+  bubbles: "Bubbles",
+  clearSays: "This takes them off the case's graph for everyone in the case. Nothing is deleted from the data.",
+  unreadable: "This case could not be read just now. Nothing is shown. Try again in a few minutes.",
+  toCase: "Back to this case",
+  // GR1e2: the way to the case's history page, where a step is restored (`server/caseHistory.ts`).
+  history: "History and restore",
+  back: "Back to Home",
+} as const;
+
+/** The words the graph module reads from the page's data block (decision 1: a module's words come from the page). */
+export const LIVE_MODULE_WORDS = {
+  canvasLabel: LIVE_WORDS.canvasLabel,
+  connecting: LIVE_WORDS.connecting,
+  ended: "Your session has ended, so the live graph has stopped. Sign in again to carry on.",
+  retrying: "The live graph could not be reached. Trying once more…",
+  unreachable: "The live graph could not be reached. Try again in a few minutes, or read the case's saved views below.",
+  tooLargeTitle: SAVED_VIEW_WORDS.tooLargeTitle,
+  /** The canvas's figure (`ViewOverCapDialog.tsx`'s `figure`), and that nothing was drawn in part. */
+  kinds: { nodes: "nodes", edges: "links" },
+  nothingChanged: "Nothing on the graph has changed.",
+  options: {
+    save_as_view: SAVED_VIEW_WORDS.optionWords.save_as_view,
+    filter: SAVED_VIEW_WORDS.optionWords.filter,
+    promote_to_batch: SAVED_VIEW_WORDS.optionWords.promote_to_batch,
+  },
+  noName: "with no name",
+} as const;
+
+type Json = Record<string, unknown>;
+const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
+const isFilled = (value: unknown): value is string => typeof value === "string" && value.length > 0;
+
+/** The case's name, when the body is the case asked for (`Investigation`); `undefined` when it is not. */
+export function caseNameOf(caseId: string, body: unknown): string | undefined {
+  if (!isObject(body) || body["id"] !== caseId || !isFilled(body["name"])) return undefined;
+  return body["name"];
+}
+
+export interface ViewLink {
+  href: string;
+  name: string;
+}
+
+/** The case's saved views as links, in the route's order; `undefined` when the body is not the route's list for this case. */
+export function viewLinksOf(caseId: string, body: unknown): ViewLink[] | undefined {
+  if (!Array.isArray(body)) return undefined;
+  const links: ViewLink[] = [];
+  for (const row of body as unknown[]) {
+    if (!isObject(row) || !VIEWS_REQUIRED.every((field) => field in row) || !Object.keys(row).every((key) => VIEWS_REQUIRED.includes(key))) return undefined;
+    if (!isFilled(row["id"]) || row["case_id"] !== caseId || !isFilled(row["name"])) return undefined;
+    links.push({ href: viewHref(caseId, row["id"]), name: row["name"] });
+  }
+  return links;
+}

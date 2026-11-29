@@ -83,6 +83,8 @@ export function utcStampOf(iso: string): string;
 // New case (slice GR1b): the untitled name the page sends in the route's place, and how a dataset is offered in a choice (its name
 // alone; a composite says how many it joins). `test/govuk/cases-new.test.ts` holds both to the package's own types.
 export const UNTITLED_CASE = "Untitled case";
+export function datasetLabel(id: string, name: string): string;
+export const FROM_THE_DATASET: string;
 export function datasetChoiceLabel(dataset: { id: string; name: string; owning_unit: string; kind?: "source" | "composite"; members?: string[] }): string;
 
 /*
@@ -104,3 +106,139 @@ export interface EmailCandidate {
 }
 export function candidateLabel(candidate: EmailCandidate): string;
 export function candidateSource(candidate: EmailCandidate): string;
+
+/*
+ * For the assessment page's export (`server/views/assessmentExport.ts`; slice AE2): the React panel's own builders of the subgraph's and
+ * the report's files and its file name, moved unchanged to `packages/glass-shared/src/export/`, and the route's mark and manifest as the
+ * package types them. `test/govuk/assessment-export.test.ts` holds each declaration to the package's own type.
+ */
+export interface ExportMark {
+  osprey_mark: "OspreyFlow";
+  investigation_id: string;
+  exported_at: string;
+  resolution_threshold: number;
+  handling_level: string;
+}
+export interface ExportManifest {
+  policy: "disclose" | "omit";
+  withheld: boolean | null;
+}
+export interface ElementSnapshot {
+  id: string;
+  data?: Record<string, unknown>;
+}
+export interface SubgraphArtefact {
+  mark: ExportMark;
+  manifest: ExportManifest;
+  nodes: Array<{ id: string; [key: string]: unknown }>;
+  edges: Array<{ id: string; [key: string]: unknown }>;
+}
+export function buildSubgraphArtefact(nodes: readonly ElementSnapshot[], edges: readonly ElementSnapshot[], mark: ExportMark, manifest: ExportManifest): SubgraphArtefact;
+export function serialiseSubgraphArtefact(artefact: SubgraphArtefact): string;
+export type ArtefactKind = "chart" | "subgraph" | "report";
+export function artefactFilename(kind: ArtefactKind, mark: Pick<ExportMark, "exported_at" | "investigation_id">): string;
+export interface ReportArtefactInput {
+  judgements: never[];
+  gaps: never[];
+  assumptions: never[];
+  yardstick: { name: string; bands: { label: string; lower: number; upper: number }[] };
+  mark: ExportMark;
+  manifest: ExportManifest;
+  caseName?: string;
+  citationLabel?: (id: string) => string;
+}
+export function buildReportArtefact(input: ReportArtefactInput): string;
+
+/*
+ * For the timeline page (`server/timeline.ts` and `server/views/timelineWords.ts`; slice GG3c): where a case's events are when it holds
+ * none, as the fixed words and each case named (`packages/glass-shared/src/analytics/eventsElsewhere.ts`). The route's `CaseEvents` is
+ * written out here, not imported, as `TrendFigures` above is. `test/govuk/timeline.test.ts` holds both to the package's own types.
+ */
+export type EventsElsewhereParts = { lead: string; cases: { investigation_id: string; name: string; after: string }[] };
+export function eventsElsewhereParts(found: { has_events: boolean; held_by?: { investigation_id: string; name?: string | null }[] } | null): EventsElsewhereParts | null;
+
+/** The Ask page's question (slice GA1b; `server/views/askWords.ts`): the Glass's own bound on a call that waits for a model, and its
+ * words when no answer came in it (`packages/glass-shared/src/models/modelDeadline.ts`). `test/govuk/ask-post.test.ts` holds each to
+ * the package's own type. */
+export const MODEL_DEADLINE_MS: number;
+export const MODEL_DEADLINE_WORDS: string;
+
+/*
+ * For the saved view page's Matrix (`server/views/matrixWords.ts` and `server/views/savedViewWords.ts`; slices GG2b and GG2d): the
+ * Matrix's rows (`packages/glass-shared/src/matrix/matrixRows.ts`) and the default label (`packages/glass-shared/src/canvas/defaultLabel.ts`),
+ * moved to the package from the workspace. Only the parts the page reads of a node and a link are written here (the generated `Node` and
+ * `Edge` would put the schemas' sources into this build's program); the page builds its rows from the view's lists, never a graph. `test/govuk/view-matrix.test.ts`
+ * holds the row types, the sort, the page, the provenance words and the label to the package's own types.
+ */
+export type ProvenanceState = "asserted" | "inferred" | "unresolved";
+export type SortDirection = "ascending" | "descending";
+export interface MatrixNode {
+  id: string;
+  type: string;
+  properties?: { [k: string]: unknown };
+  provenance: { state: ProvenanceState };
+  handling?: { classification: string } | null;
+}
+export interface MatrixEdge {
+  id: string;
+  type: string;
+  source: string;
+  target: string;
+  provenance: { state: ProvenanceState };
+  handling?: { classification: string } | null;
+}
+export interface EntityRow {
+  id: string;
+  name: string;
+  type: string;
+  marking: string | null;
+  provenance: ProvenanceState;
+  links: number;
+  dimmed: boolean;
+}
+export interface LinkRow {
+  id: string;
+  type: string;
+  from: string;
+  fromId: string;
+  to: string;
+  toId: string;
+  marking: string | null;
+  provenance: ProvenanceState;
+  dimmed: boolean;
+  strength: number | null;
+  rarity: number | null;
+}
+export interface Page<R> {
+  rows: R[];
+  page: number;
+  pages: number;
+  first: number;
+  last: number;
+  total: number;
+}
+export function entityRowsOf(nodes: readonly MatrixNode[], edges: readonly MatrixEdge[], label: (node: MatrixNode) => string): EntityRow[];
+export function linkRowsOf(nodes: readonly MatrixNode[], edges: readonly MatrixEdge[], edgeTypes: readonly { name: string; label?: string | null }[], label: (node: MatrixNode) => string): LinkRow[];
+export function sortRows<R extends { id: string }>(rows: readonly R[], key: keyof R & string, direction: SortDirection): R[];
+export function pageOf<R>(rows: readonly R[], page: number, size?: number): Page<R>;
+export function provenanceText(state: ProvenanceState): string;
+export function namedLabel(node: { type: string; properties?: { [k: string]: unknown } }): string | null;
+
+/** The cap's one sentence and the add-by-list counts (`packages/glass-shared/src/canvas/capSentence.ts`, slice GG2f1a;
+ * `search/addFromListApi.ts`), for the batch and add-by-list pages' words (`server/views/batchWords.ts`, slice GG2f2), bundled with the
+ * package as `helpWords.ts` is. `test/govuk/batch-expansion.test.ts` holds these to the package's own types. */
+export interface CapFigure {
+  cap_kind?: string;
+  cap: number;
+  would_be: number;
+}
+export function capSentence(refused: CapFigure): string;
+export interface IdentifierCounts {
+  read: number;
+  found: number;
+  matched_nothing: number;
+  repeated: number;
+  undecided?: number;
+  records?: number;
+}
+export function countSentence(counts: IdentifierCounts): string;

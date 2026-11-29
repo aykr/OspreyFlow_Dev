@@ -1,0 +1,86 @@
+{#- A document's findings (slice GG3f2; scenario DR's rows DR50 to DR62), drawn on the server and complete without a script. The findings
+    are a table in the order the route sent them, each by its name and its type, its state in words, and, for an Editor holding the right,
+    its own *Accept as inferred* and *Reject* forms; *Quick scan* and *Deep read* are two forms above; *Accept all* carries, in hidden
+    fields, exactly the ids of the findings this page drew as pending. Every form posts to the reader page's own address with this
+    session's anti-forgery token. The words are `server/views/documentFindingsWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% macro hidden(csrf, action) %}<input type="hidden" name="_csrf" value="{{ csrf }}">
+<input type="hidden" name="action" value="{{ action }}">
+{% endmacro %}
+{% block content %}
+{% if said %}
+<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="findings-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="findings-banner-title">{{ words.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ said }}</p>{% if refused %}<p>{{ words.refusedItems }}</p><ul>{% for r in refused %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}</div>
+</div>
+{% endif %}
+{% if problem %}
+<div class="govuk-error-summary">
+<div role="alert">
+<h2 class="govuk-error-summary__title">{{ words.errorTitle }}</h2>
+<div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list"><li><a href="#findings">{{ problem }}</a></li></ul></div>
+</div>
+</div>
+{% endif %}
+<h1>{{ words.title }}</h1>
+{% if view.named %}<p>{{ view.named }}</p>{% endif %}
+{% if view.kind == "findings" %}
+<p>{{ words.lede }}</p>
+<p>{{ words.rule5 }}</p>
+{% if view.act %}
+<h2>{{ words.scanHeading }}</h2>
+<form method="post" action="{{ formAction }}" novalidate>
+{{ hidden(csrfToken, "findings-quick") }}<p id="quick-hint" class="govuk-hint">{{ words.quickHint }}</p>
+<button type="submit" class="btn" aria-describedby="quick-hint">{{ words.quick }}</button>
+</form>
+<form method="post" action="{{ formAction }}" novalidate>
+{{ hidden(csrfToken, "findings-deep") }}<p id="deep-hint" class="govuk-hint">{{ words.deepHint }}</p>
+<button type="submit" class="btn" aria-describedby="deep-hint">{{ words.deep }}</button>
+</form>
+{% endif %}
+<h2 id="findings">{{ words.caption }}</h2>
+{% if view.rows.length %}
+<table class="table">
+<caption class="caption">{{ words.caption }}</caption>
+<thead>
+<tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for r in view.rows %}<tr><th scope="row">{{ r.label }}</th><td>{{ r.state }}</td><td>{% if view.act and r.pending %}<form method="post" action="{{ formAction }}" novalidate>
+{{ hidden(csrfToken, "findings-accept") }}<input type="hidden" name="candidate" value="{{ r.id }}">
+<button type="submit" class="btn">{{ words.accept }}<span class="visually-hidden">: {{ r.label }}</span></button>
+</form>
+<form method="post" action="{{ formAction }}" novalidate>
+{{ hidden(csrfToken, "findings-reject") }}<input type="hidden" name="candidate" value="{{ r.id }}">
+<button type="submit" class="btn">{{ words.reject }}<span class="visually-hidden">: {{ r.label }}</span></button>
+</form>{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% if view.act and view.acceptAll %}
+<form method="post" action="{{ formAction }}" novalidate>
+{{ hidden(csrfToken, "findings-accept-all") }}{% for id in view.pending %}<input type="hidden" name="candidate" value="{{ id }}">
+{% endfor %}<button type="submit" class="btn btn--primary">{{ view.acceptAll }}</button>
+</form>
+{% endif %}
+{% else %}
+<p>{{ words.noFindings }}</p>
+{% endif %}
+{% elif view.kind == "cannot-see" %}
+<p role="alert">{{ words.cannotSee }}</p>
+{% elif view.kind == "cannot-act" %}
+<p role="alert">{{ words.cannotAct }}</p>
+{% elif view.kind == "rights-unread" %}
+<p role="alert">{{ words.rightsUnread }}</p>
+{% elif view.kind == "list-unread" %}
+<p role="alert">{{ words.listUnread }}</p>
+{% elif view.kind == "failed" %}
+<p role="alert">{{ words.failed }}</p>
+{% elif view.kind == "deadline" %}
+<p role="alert">{{ deadlineWords }}</p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="{{ documentHref }}">{{ words.toDocument }}</a></p>
+{% endblock %}

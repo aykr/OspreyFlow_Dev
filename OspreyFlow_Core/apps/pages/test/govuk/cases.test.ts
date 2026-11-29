@@ -429,6 +429,8 @@ const caseCalls = (id: string): string[] => [
   "GET /v1/investigations",
   `GET /v1/investigations/${encodeURIComponent(id)}/views`,
   "GET /v1/me",
+  // Whether "Add a file" is offered (slice GG3e).
+  "GET /v1/me/rights",
 ];
 const callProblems = (made: string[], want: string[]): string[] => (JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page asked ${JSON.stringify(made)}, not ${JSON.stringify(want)}`]);
 
@@ -787,8 +789,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     expect(structureProblems(withoutViews(one.text))).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
     expect(hrefs(list.text)).toEqual(["#main", "Sign out", ...MINE.map(pageOf), "/"]);
-    expect(hrefs(withoutViews(one.text))).toEqual(["#main", "Sign out", ...CONTENTS, "/cases/boards?case=c-harbour", PATH, "/"]);
-    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(2)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.toCases, CASES_WORDS.back]);
+    expect(hrefs(withoutViews(one.text))).toEqual(["#main", "Sign out", ...CONTENTS, "/cases/boards?case=c-harbour", "/cases/timeline?case=c-harbour", "/cases?case=c-harbour&settings=1", "/cases/assessment?case=c-harbour", "/cases?case=c-harbour&brief=1", PATH, "/"]);
+    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(2)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.timeline, CASES_WORDS.settings, CASES_WORDS.assessment, CASES_WORDS.changeBrief, CASES_WORDS.toCases, CASES_WORDS.back]);
     expect(headings(mainOf(withoutViews(one.text))).map((h) => h.level)).toEqual([1, 2, 2, 2, 3, 3, 2]);
     // The cut takes the views' part alone: the page without it is still the page, and the cut is not empty.
     expect(withoutViews(one.text)).not.toBe(one.text);
@@ -951,7 +953,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
       expect(await ask("/v1/investigations/c-harbour/brief", { method: "POST", ...as })).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
       expect(await ask("/v1/investigations/c-harbour/brief", { method: "PUT" })).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
       // A route the real Conduit serves under a case and the fixture does not model: never a 404 the real router would not give.
-      expect((await ask("/v1/investigations/c-harbour/datasets", as)).status).toBe(500);
+      // (`/datasets` and `/access` are modelled since slice GR1f1: `case-settings.test.ts` CS73 holds them to the real routes.)
+      expect((await ask("/v1/investigations/c-harbour/tab", as)).status).toBe(500);
       expect(await ask("/v1/investigation", as)).toEqual({ status: 404, body: { detail: "Not Found" } });
       for (const id of ["c-unshared", "c-elsewhere", "c-no-such-case"]) expect(await ask(`/v1/investigations/${id}`, as), id).toEqual({ status: 404, body: NOT_FOUND_CASE });
       // The brief's right is checked before the case's gate, as the route-level dependency runs first.
@@ -1315,7 +1318,8 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
       const as2 = { headers: { Authorization: `Bearer ${w2.reader.token}` } };
       for (const id of ["c-unshared", "c-elsewhere", "c-no-such-case"]) expect(await ask(w2.conduit.url, `/v1/investigations/${id}/history`, as2), id).toEqual({ status: 404, body: NOT_FOUND_CASE });
       expect((await ask(w2.conduit.url, "/v1/investigations/c-ferry/history/h-x", { method: "POST", ...as2 })).status).toBe(403); // a Viewer: a restore needs Editor
-      expect((await ask(w2.conduit.url, "/v1/investigations/c-toll/history/h-toll", { method: "POST", ...as2 })).status).toBe(500); // an Editor: not modelled
+      // An Editor: the restore, modelled since slice GR1e2 (`case-history.test.ts`, CS122, has its refusals).
+      expect(await ask(w2.conduit.url, "/v1/investigations/c-toll/history/h-toll", { method: "POST", ...as2 })).toEqual({ status: 200, body: { seq: 2, op: "snapshot", nodes: [], edges: [], withheld: null } });
       const sent = (await ask(w2.conduit.url, H, as2)).body as Record<string, unknown>[];
       expect(sent.map((s) => [s["label"], s["restorable"]])).toEqual([["Seeded", true], ["Expanded", true], ["Edited the brief", false], ["Changed", true], ["Showed links among the view", true]]);
       expect(sent.map((s) => Object.keys(s).sort())).toEqual(sent.map(() => ["created_at", "id", "label", "restorable"]));

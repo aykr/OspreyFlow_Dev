@@ -17,3 +17,10 @@ routes:
   - /alert-queue
   - /cases/ask
   - /cases/document
+  - /cases/assessment
+  - /cases/timeline
+  - /cases/views
+  - /cases/graph
+  - /cases/graph/batch
+  - /cases/graph/add
+  - /cases/history
