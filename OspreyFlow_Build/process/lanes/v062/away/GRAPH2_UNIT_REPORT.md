@@ -41,7 +41,20 @@ All are run from `OspreyFlow_Core`, with `REPO=<worktree> nice -n 19 bash ~/ospr
 
 ## Results on the merged tree
 
-RESULTS_PLACEHOLDER
+- **Page-service vitest:** 1446 passed, 7 failed, all environmental and none this unit's. Five are 5 s timeouts under load (AQ1, CS61,
+  GV3, GV19, and AC9 once); each passes alone or on a quiet machine. Two are the asset traversal probes, which are red only inside d246
+  (see the backlog). After the fixes, `saved-view`, `view-matrix`, `view-over-cap` and `live-labels` give 43 passed.
+- **The GOV.UK browser suite, the whole of `test:govuk`:** 254 passed, after fix 4 (seven were red before it).
+  `keyboard/playwright.config.ts`: 21 passed.
+- **`test:csp`:** Chromium 36 passed. WebKit 36 failed at `browserType.launch` (1 ms each), because WebKit cannot start on this
+  server; GRAPH1's report keeps the same for the Mac.
+- **`test:perf`:** 4 passed, 3 failed. The failures are `graph.spec.ts` first frame (48 s against a 30 s gate, on the Default
+  tree, which this unit does not touch), GW12 and GV10. They ran at nice 19 on SwiftShader, under no lease. This is **not a
+  measurement** (rule 14). As on GRAPH1, the perf specs are for the Mac under a lease.
+- **`tests/glass_trees` and SE9l's three API files:** 1985 passed, 6 failed. All six are GRAPH1's known reds: the five glass-shared
+  guards (Q-GRAPH1-4), and the Sigma window, which stays red until WS4b. The design gates after fix 3 give 288 passed.
+- **The rest:** `npm run typecheck` passes, and so does `npm run build --workspace apps/pages`. glass-shared: 536 passed. The
+  workspace's touched folders and its keyboard registry test: 766 passed.
 
 ## Fixed
 

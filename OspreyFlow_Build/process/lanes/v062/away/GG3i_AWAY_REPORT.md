@@ -137,3 +137,8 @@ spine `catchup/graph` (`4f9e3c677`) and every GRAPH2 tip merged in: `away/GG3i` 
 - Fixed: two merge conflicts, each resolved by keeping both sides. In `live-graph.page.ts`, the spine's group refresh and GG3i's
   lit and playback refresh. In `glassShared.d.ts`, GG2f3's `viewBody` and GG3c's `eventsElsewhereParts`. In spec/08 the GG2h2
   conflict kept the merged side, whose paragraph already holds all of GG2h2's.
+- After the first pass, two more fixes were made on the merged tree. In `7afe98ea5`, the GOV.UK tree's Matrix no longer covers the
+  live page and takes every pointer event; it now uses the `.matrix-view--in-flow` modifier. In `5e5c5f77e`, seven spine browser
+  cases ("nothing is written") now leave out the first-seen read that GG3h and GG3i make on the first draw. After both, the whole of
+  `test:govuk` gives 254 passed. `test:csp` passes on Chromium; WebKit cannot launch here. `test:perf` was not measurable here
+  (no lease, nice 19). See `GRAPH2_UNIT_REPORT.md`.
