@@ -15,6 +15,8 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
 import { generateSecret } from "../support/secret.js";
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { bearer } from "../support/studioWorld.js";
 
 const WORLD = askWorld();
@@ -22,7 +24,7 @@ export const CASE_PATH = `/cases?case=${WORLD.case_id}`;
 export const ASK_PATH = `/cases/ask?case=${WORLD.case_id}`;
 
 /** The page's stops, in its own order: the skip link, the layout's sign-out, the way back to the case, the way back to Home. */
-export const ASK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Back to the case", "a: Back to Home"];
+export const ASK_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 /** One address over the two fixtures: the conversation's route to one, everything else to the other, headers and body as sent. */
 async function oneConduit(conversation: string, rest: string): Promise<{ url: string; stop(): Promise<void> }> {
