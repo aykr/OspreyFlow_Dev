@@ -32,15 +32,22 @@ const PATH = /^\/([^/]+)\/([^/]+)\.pbf$/;
  */
 const FONT_LISTS = [new URL("../fonts.json", import.meta.url), new URL("../../../packages/design/fonts.json", import.meta.url)];
 
-/** The families `fonts.json` lists for the role `map-glyphs`: the fontstacks a map style may name. None when the list is not there. */
+/**
+ * The families `fonts.json` lists for the role `map-glyphs`: the fontstacks a map style may name. With no list, or a list that
+ * names none, this throws in words, and a service given a glyph folder does not start: an empty list would answer every glyph 404
+ * with nothing said, and no map would be drawn in the listed font.
+ */
 export function mapGlyphFontstacks(files: readonly URL[] = FONT_LISTS): string[] {
-  for (const url of files) {
-    const file = fileURLToPath(url);
-    if (!existsSync(file)) continue;
-    const list = JSON.parse(readFileSync(file, "utf8")) as { fonts?: Array<{ family?: unknown; role?: unknown }> };
-    return (list.fonts ?? []).filter((entry) => entry.role === "map-glyphs" && typeof entry.family === "string").map((entry) => entry.family as string);
+  const file = files.map((url) => fileURLToPath(url)).find((path) => existsSync(path));
+  if (file === undefined) {
+    throw new Error("the map's glyph route cannot start: no font list (fonts.json) was found beside the service; the build writes it (scripts/build.mjs)");
   }
-  return [];
+  const list = JSON.parse(readFileSync(file, "utf8")) as { fonts?: Array<{ family?: unknown; role?: unknown }> };
+  const families = (list.fonts ?? []).filter((entry) => entry.role === "map-glyphs" && typeof entry.family === "string").map((entry) => entry.family as string);
+  if (families.length === 0) {
+    throw new Error("the map's glyph route cannot start: the font list names no font for the role map-glyphs (packages/design/fonts.json)");
+  }
+  return families;
 }
 
 /** The handler for everything under `/assets/pages/glyphs`, mounted with `app.use(GLYPHS_PREFIX, ...)` ahead of the assets'. */
