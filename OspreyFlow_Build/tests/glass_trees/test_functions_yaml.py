@@ -71,7 +71,7 @@ SCRIPTS_OFF_REQUIRED = ("scripts-off-resize", "scripts-off-reorder", "scripts-of
 SCRIPTS_OFF_CLASS = (*SCRIPTS_OFF_REQUIRED, "scripts-off-live-working-set")
 
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-EXPECTED_FUNCTIONS = 52  # GR5a1 added reports-packs, GR6a1 reports-published (one row is one page)
+EXPECTED_FUNCTIONS = 53  # GR5a1 added reports-packs, GR6a1 reports-published, RM1c alert-detail (one row is one page)
 
 # Functions with no spec/08 scenario today (ADR-152 decision 12: each gets one before its page is built).
 # The list may only shrink: a new function with none fails the test. A slice that writes a scenario removes
@@ -308,7 +308,7 @@ def test_a_whole_function_row_removed_leaves_its_exception_naming_nothing() -> N
     functions_doc["functions"] = [row for row in functions_doc["functions"] if row["id"] != "app-shell"]
     problems = check(functions_doc, exceptions_doc)
     assert any("exception app-shell names no function" in problem for problem in problems)
-    assert any("not the 52 of the inventory" in problem for problem in problems)
+    assert any("not the 53 of the inventory" in problem for problem in problems)
 
 
 def test_a_duplicate_id_is_caught() -> None:

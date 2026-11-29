@@ -18,3 +18,4 @@ routes:
   - /cases/document
   - /packs
   - /reports/published
+  - /alerts

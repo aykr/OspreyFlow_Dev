@@ -1,0 +1,62 @@
+{
+  "answers": [
+    {
+      "body": {
+        "clearance": "SECRET",
+        "id": "engineer",
+        "org_unit": "unit-1",
+        "receivable_handling_codes": [],
+        "roles": [
+          "data_engineer"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "rights": [
+          "accept_types",
+          "add_ingest_files",
+          "create_case",
+          "decide_held_rows",
+          "deploy_rules",
+          "edit_pipelines",
+          "edit_target_model",
+          "investigate",
+          "load_screening_lists",
+          "merge_datasets",
+          "operate_schedules",
+          "propose_link_type",
+          "publish_pipelines",
+          "read_alert_queue",
+          "read_data_feeds",
+          "read_held_rows",
+          "read_reports",
+          "read_rule_audit",
+          "revert_loads",
+          "review_promotions",
+          "run_analysis",
+          "run_pipelines",
+          "schedule_pipelines",
+          "share_case",
+          "verify_pipelines"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "SECRET",
+  "levels": {
+    "case-wing": "viewer"
+  },
+  "reader": "counts-only",
+  "route": "me-route",
+  "world": "me",
+  "written_by": "python -m scripts.page_goldens --write me-route"
+}

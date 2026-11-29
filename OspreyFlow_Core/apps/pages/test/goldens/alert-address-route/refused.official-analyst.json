@@ -1,0 +1,34 @@
+{
+  "answers": [
+    {
+      "body": {
+        "error": "alert_not_found"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-wing-restricted",
+      "query": {},
+      "status": 404
+    },
+    {
+      "body": {
+        "error": "alert_not_found"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-that-is-not-there",
+      "query": {},
+      "status": 404
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case with / and ?": "viewer",
+    "case-many": "viewer",
+    "case-quiet": "viewer",
+    "case-wing": "viewer",
+    "case-words": "viewer"
+  },
+  "reader": "official-analyst",
+  "route": "alert-address-route",
+  "world": "refused",
+  "written_by": "python -m scripts.page_goldens --write alert-address-route"
+}

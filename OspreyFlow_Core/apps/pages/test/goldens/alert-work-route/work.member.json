@@ -1,0 +1,584 @@
+{
+  "answers": [
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-21T15:00:00Z",
+            "dataset_id": "dataset-of-wing",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-wing-team",
+            "investigation_id": "case-wing",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": "team-wing",
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Payments split across the team's accounts by n-jordan"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "Payments split across the team's accounts by Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-wing"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-wing-team",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-21T15:00:00Z",
+          "dataset_id": "dataset-of-wing",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-wing-team",
+          "investigation_id": "case-wing",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": "team-wing",
+          "rule_id": "typology:structuring",
+          "severity": null,
+          "status": "open",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "structuring",
+          "window": null,
+          "words": "Payments split across the team's accounts by n-jordan"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": false,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "Payments split across the team's accounts by Jordan Reed",
+        "suppressed": false,
+        "team": "team-wing",
+        "team_name": "Wing team",
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-wing/alert-queue/alert-wing-team",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-21T15:00:00Z",
+            "dataset_id": "dataset-of-wing",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-wing-team",
+            "investigation_id": "case-wing",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": "team-wing",
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Payments split across the team's accounts by n-jordan"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "Payments split across the team's accounts by Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-wing"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-wing-team",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": "Only the team's lead, or its cover, gives one of the team's alerts to a member.",
+        "error": "assignment_refused"
+      },
+      "json": {
+        "assignee": "analyst-lead"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-wing/alert-queue/alert-wing-team/assign",
+      "query": {},
+      "status": 422
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-21T15:00:00Z",
+            "dataset_id": "dataset-of-wing",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-wing-team",
+            "investigation_id": "case-wing",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": "team-wing",
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Payments split across the team's accounts by n-jordan"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "Payments split across the team's accounts by Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-wing"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-wing-team",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-21T15:00:00Z",
+          "dataset_id": "dataset-of-wing",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-wing-team",
+          "investigation_id": "case-wing",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": "team-wing",
+          "rule_id": "typology:structuring",
+          "severity": null,
+          "status": "open",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "structuring",
+          "window": null,
+          "words": "Payments split across the team's accounts by n-jordan"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": false,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "Payments split across the team's accounts by Jordan Reed",
+        "suppressed": false,
+        "team": "team-wing",
+        "team_name": "Wing team",
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-wing/alert-queue/alert-wing-team",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-wing": "editor"
+  },
+  "reader": "member",
+  "route": "alert-work-route",
+  "world": "work",
+  "written_by": "python -m scripts.page_goldens --write alert-work-route"
+}

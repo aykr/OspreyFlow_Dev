@@ -1,0 +1,2067 @@
+{
+  "answers": [
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-21T10:00:00Z",
+            "dataset_id": "dataset-of-desk",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-desk-1",
+            "investigation_id": "case-desk",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": "team-desk",
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Payments split across the desk's accounts by n-jordan"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "Payments split across the desk's accounts by Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-desk"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-desk-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-21T10:00:00Z",
+          "dataset_id": "dataset-of-desk",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-desk-1",
+          "investigation_id": "case-desk",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": "team-desk",
+          "rule_id": "typology:structuring",
+          "severity": null,
+          "status": "open",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "structuring",
+          "window": null,
+          "words": "Payments split across the desk's accounts by n-jordan"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": true,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "Payments split across the desk's accounts by Jordan Reed",
+        "suppressed": false,
+        "team": "team-desk",
+        "team_name": "Desk team",
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-desk/alert-queue/alert-desk-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "display_name": "Wing team",
+          "lead": false,
+          "member_count": 0,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-wing"
+        },
+        {
+          "display_name": "Desk team",
+          "lead": true,
+          "member_count": 2,
+          "member_names": {
+            "analyst-desk": "Dee Desk",
+            "analyst-suppressor": "Sol Suppressor"
+          },
+          "members": [
+            "analyst-desk",
+            "analyst-suppressor"
+          ],
+          "role_id": "team-desk"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-desk/alert-teams",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-21T10:00:00Z",
+            "dataset_id": "dataset-of-desk",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-desk-1",
+            "investigation_id": "case-desk",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": "team-desk",
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Payments split across the desk's accounts by n-jordan"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "Payments split across the desk's accounts by Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-desk"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-desk-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": "A suppression ends today or later.",
+        "error": "suppress_refused"
+      },
+      "json": {
+        "reason": "Waiting for the bank",
+        "until": "2026-11-22"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-desk/alert-queue/alert-desk-1/suppress",
+      "query": {},
+      "status": 422
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-21T10:00:00Z",
+            "dataset_id": "dataset-of-desk",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-desk-1",
+            "investigation_id": "case-desk",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": "team-desk",
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Payments split across the desk's accounts by n-jordan"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "Payments split across the desk's accounts by Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-desk"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-desk-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-21T10:00:00Z",
+          "dataset_id": "dataset-of-desk",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-desk-1",
+          "investigation_id": "case-desk",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": "team-desk",
+          "rule_id": "typology:structuring",
+          "severity": null,
+          "status": "open",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "structuring",
+          "window": null,
+          "words": "Payments split across the desk's accounts by n-jordan"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": true,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "Payments split across the desk's accounts by Jordan Reed",
+        "suppressed": false,
+        "team": "team-desk",
+        "team_name": "Desk team",
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-desk/alert-queue/alert-desk-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "display_name": "Wing team",
+          "lead": false,
+          "member_count": 0,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-wing"
+        },
+        {
+          "display_name": "Desk team",
+          "lead": true,
+          "member_count": 2,
+          "member_names": {
+            "analyst-desk": "Dee Desk",
+            "analyst-suppressor": "Sol Suppressor"
+          },
+          "members": [
+            "analyst-desk",
+            "analyst-suppressor"
+          ],
+          "role_id": "team-desk"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-desk/alert-teams",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-21T10:00:00Z",
+            "dataset_id": "dataset-of-desk",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-desk-1",
+            "investigation_id": "case-desk",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": "team-desk",
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Payments split across the desk's accounts by n-jordan"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "Payments split across the desk's accounts by Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-desk"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-desk-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": "A suppression ends at most 90 days ahead.",
+        "error": "suppress_refused"
+      },
+      "json": {
+        "reason": "Waiting for the bank",
+        "until": "2027-02-22"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-desk/alert-queue/alert-desk-1/suppress",
+      "query": {},
+      "status": 422
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-21T10:00:00Z",
+            "dataset_id": "dataset-of-desk",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-desk-1",
+            "investigation_id": "case-desk",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": "team-desk",
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Payments split across the desk's accounts by n-jordan"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "Payments split across the desk's accounts by Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-desk"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-desk-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-21T10:00:00Z",
+          "dataset_id": "dataset-of-desk",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-desk-1",
+          "investigation_id": "case-desk",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": "team-desk",
+          "rule_id": "typology:structuring",
+          "severity": null,
+          "status": "open",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "structuring",
+          "window": null,
+          "words": "Payments split across the desk's accounts by n-jordan"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": true,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "Payments split across the desk's accounts by Jordan Reed",
+        "suppressed": false,
+        "team": "team-desk",
+        "team_name": "Desk team",
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-desk/alert-queue/alert-desk-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "display_name": "Wing team",
+          "lead": false,
+          "member_count": 0,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-wing"
+        },
+        {
+          "display_name": "Desk team",
+          "lead": true,
+          "member_count": 2,
+          "member_names": {
+            "analyst-desk": "Dee Desk",
+            "analyst-suppressor": "Sol Suppressor"
+          },
+          "members": [
+            "analyst-desk",
+            "analyst-suppressor"
+          ],
+          "role_id": "team-desk"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-desk/alert-teams",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-21T10:00:00Z",
+            "dataset_id": "dataset-of-desk",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-desk-1",
+            "investigation_id": "case-desk",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": "team-desk",
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Payments split across the desk's accounts by n-jordan"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "Payments split across the desk's accounts by Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-desk"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-desk-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert_node_id": null,
+        "assignee": null,
+        "citations": [],
+        "close_proposed_at": null,
+        "close_proposed_by": null,
+        "created_at": "2026-11-21T10:00:00Z",
+        "dataset_id": "dataset-of-desk",
+        "decided_at": null,
+        "decided_by": null,
+        "disposition": null,
+        "disposition_reason": null,
+        "edge_ids": [],
+        "event_ids": [],
+        "id": "alert-desk-1",
+        "investigation_id": "case-desk",
+        "mode": "full",
+        "owner_id": "deployer",
+        "referent_node_ids": [
+          "n-jordan"
+        ],
+        "routed_team": "team-desk",
+        "rule_id": "typology:structuring",
+        "severity": null,
+        "status": "open",
+        "suppress_reason": "Waiting for the bank",
+        "suppressed_by": "analyst-suppressor",
+        "suppressed_until": "2026-12-07",
+        "team": null,
+        "trigger": null,
+        "typology": "structuring",
+        "window": null,
+        "words": "Payments split across the desk's accounts by n-jordan"
+      },
+      "json": {
+        "reason": "Waiting for the bank",
+        "until": "2026-12-07"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-desk/alert-queue/alert-desk-1/suppress",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-21T10:00:00Z",
+            "dataset_id": "dataset-of-desk",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-desk-1",
+            "investigation_id": "case-desk",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": "team-desk",
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": "Waiting for the bank",
+            "suppressed_by": "analyst-suppressor",
+            "suppressed_until": "2026-12-07",
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Payments split across the desk's accounts by n-jordan"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "Payments split across the desk's accounts by Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-desk"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-desk-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-21T10:00:00Z",
+          "dataset_id": "dataset-of-desk",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-desk-1",
+          "investigation_id": "case-desk",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": "team-desk",
+          "rule_id": "typology:structuring",
+          "severity": null,
+          "status": "open",
+          "suppress_reason": "Waiting for the bank",
+          "suppressed_by": "analyst-suppressor",
+          "suppressed_until": "2026-12-07",
+          "team": null,
+          "trigger": null,
+          "typology": "structuring",
+          "window": null,
+          "words": "Payments split across the desk's accounts by n-jordan"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": true,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "Payments split across the desk's accounts by Jordan Reed",
+        "suppressed": true,
+        "team": "team-desk",
+        "team_name": "Desk team",
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-desk/alert-queue/alert-desk-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "display_name": "Wing team",
+          "lead": false,
+          "member_count": 0,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-wing"
+        },
+        {
+          "display_name": "Desk team",
+          "lead": true,
+          "member_count": 2,
+          "member_names": {
+            "analyst-desk": "Dee Desk",
+            "analyst-suppressor": "Sol Suppressor"
+          },
+          "members": [
+            "analyst-desk",
+            "analyst-suppressor"
+          ],
+          "role_id": "team-desk"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-desk/alert-teams",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T10:00:00Z",
+            "dataset_id": "dataset-of-desk",
+            "decided_at": "2026-11-21T10:00:00Z",
+            "decided_by": "sam",
+            "disposition": "false_positive",
+            "disposition_reason": "Not ours",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-desk-closed",
+            "investigation_id": "case-desk",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": "team-desk",
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "closed",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "A closed one of the desk's"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "A closed one of the desk's",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-desk"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-desk-closed",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-20T10:00:00Z",
+          "dataset_id": "dataset-of-desk",
+          "decided_at": "2026-11-21T10:00:00Z",
+          "decided_by": "sam",
+          "disposition": "false_positive",
+          "disposition_reason": "Not ours",
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-desk-closed",
+          "investigation_id": "case-desk",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": "team-desk",
+          "rule_id": "typology:structuring",
+          "severity": null,
+          "status": "closed",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "structuring",
+          "window": null,
+          "words": "A closed one of the desk's"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": true,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "A closed one of the desk's",
+        "suppressed": false,
+        "team": "team-desk",
+        "team_name": "Desk team",
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-desk/alert-queue/alert-desk-closed",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "display_name": "Wing team",
+          "lead": false,
+          "member_count": 0,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-wing"
+        },
+        {
+          "display_name": "Desk team",
+          "lead": true,
+          "member_count": 2,
+          "member_names": {
+            "analyst-desk": "Dee Desk",
+            "analyst-suppressor": "Sol Suppressor"
+          },
+          "members": [
+            "analyst-desk",
+            "analyst-suppressor"
+          ],
+          "role_id": "team-desk"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-desk/alert-teams",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T10:00:00Z",
+            "dataset_id": "dataset-of-desk",
+            "decided_at": "2026-11-21T10:00:00Z",
+            "decided_by": "sam",
+            "disposition": "false_positive",
+            "disposition_reason": "Not ours",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-desk-closed",
+            "investigation_id": "case-desk",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": "team-desk",
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "closed",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "A closed one of the desk's"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "A closed one of the desk's",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-desk"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-desk-closed",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "error": "alert_moved_on"
+      },
+      "json": {
+        "reason": "Waiting for the bank",
+        "until": "2026-12-07"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-desk/alert-queue/alert-desk-closed/suppress",
+      "query": {},
+      "status": 409
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T10:00:00Z",
+            "dataset_id": "dataset-of-desk",
+            "decided_at": "2026-11-21T10:00:00Z",
+            "decided_by": "sam",
+            "disposition": "false_positive",
+            "disposition_reason": "Not ours",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-desk-closed",
+            "investigation_id": "case-desk",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": "team-desk",
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "closed",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "A closed one of the desk's"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "A closed one of the desk's",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-desk"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-desk-closed",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-20T10:00:00Z",
+          "dataset_id": "dataset-of-desk",
+          "decided_at": "2026-11-21T10:00:00Z",
+          "decided_by": "sam",
+          "disposition": "false_positive",
+          "disposition_reason": "Not ours",
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-desk-closed",
+          "investigation_id": "case-desk",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": "team-desk",
+          "rule_id": "typology:structuring",
+          "severity": null,
+          "status": "closed",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "structuring",
+          "window": null,
+          "words": "A closed one of the desk's"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": true,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "A closed one of the desk's",
+        "suppressed": false,
+        "team": "team-desk",
+        "team_name": "Desk team",
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-desk/alert-queue/alert-desk-closed",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "display_name": "Wing team",
+          "lead": false,
+          "member_count": 0,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-wing"
+        },
+        {
+          "display_name": "Desk team",
+          "lead": true,
+          "member_count": 2,
+          "member_names": {
+            "analyst-desk": "Dee Desk",
+            "analyst-suppressor": "Sol Suppressor"
+          },
+          "members": [
+            "analyst-desk",
+            "analyst-suppressor"
+          ],
+          "role_id": "team-desk"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-desk/alert-teams",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-desk": "editor"
+  },
+  "reader": "suppressor",
+  "route": "alert-work-route",
+  "world": "suppress",
+  "written_by": "python -m scripts.page_goldens --write alert-work-route"
+}

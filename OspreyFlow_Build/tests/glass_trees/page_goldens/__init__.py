@@ -29,7 +29,18 @@ from typing import Any
 
 import pytest
 
-from . import me_rights, pack_routes, report_feed, report_route
+from . import (
+    alert_address_route,
+    alert_explain_route,
+    alert_queue_route,
+    alert_work_route,
+    case_list_route,
+    me_rights,
+    me_route,
+    pack_routes,
+    report_feed,
+    report_route,
+)
 from .shapes import Ask, Golden, Happen
 
 BUILD = Path(__file__).resolve().parents[3]
@@ -43,7 +54,13 @@ WRITE_COMMAND = "python -m scripts.page_goldens --write"
 __all__ = ["FIXED_NOW", "GOLDENS", "ROUTES", "Ask", "Golden", "Happen", "NoConnectionError", "compute", "documents", "drift",
            "names", "on_disk", "render", "unregistered", "write"]
 
-ROUTES: dict[str, ModuleType] = {m.ROUTE_ID: m for m in (report_route, report_feed, me_rights, pack_routes)}
+ROUTES: dict[str, ModuleType] = {
+    m.ROUTE_ID: m
+    for m in (
+        report_route, report_feed, me_rights, pack_routes,
+        alert_queue_route, case_list_route, alert_address_route, alert_explain_route, me_route, alert_work_route,
+    )
+}  # fmt: skip
 
 
 class NoConnectionError(RuntimeError):

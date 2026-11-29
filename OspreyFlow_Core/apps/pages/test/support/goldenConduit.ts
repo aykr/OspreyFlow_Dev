@@ -33,12 +33,22 @@
  * answered, and answers a request only with an answer recorded after exactly that many writes. A read after a write is answered with
  * the route's own read after it, and a read the route was never asked at that point is a miss.
  *
+ * One server may serve several routes' goldens (`goldenConduit(["alert-queue-route", "case-list-route"], …)`, slice RM1b): a page that
+ * reads two routes is answered by each route's own goldens, keyed by reader, method, path and query as before. A golden whose reader
+ * asks the same request again after a write (a read, a write, the read again: RM1d1) is answered with the route's own read after that
+ * write, by the per-file sequence above (the two streams' rules, GR4b's and RM1d1's, are one rule since the away merge of 29 November).
+ *
+ * **`fault`: a Conduit that is not the route** (slice RM1b; the brief's question 1 (a)). While set, a known reader's request whose path
+ * matches is answered with its `status` and `body` instead: a 5xx, a body the route never sends, or a row the page must refuse. It
+ * models a dependency that misbehaves, so no golden is ever one (no real route produces it), and a test that sets it says so in its
+ * own words. It never answers an unknown bearer (still 401) and is recorded in `calls` like any request.
+ *
  * Each golden names a reader (`official-editor`, ...), never a bearer: the test gives each reader a bearer of its own, so a golden
  * file holds no token, and a page that sent one person's token for another is answered as that other person or not at all.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
-import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -49,11 +59,18 @@ export type GoldenReader = "official-editor" | "secret-editor" | "official-viewe
 
 export interface Seen {
   method: string;
+  /** The request's own target, as sent (path and query). */
+  url: string;
   path: string;
   query: URLSearchParams;
   authorization: string | undefined;
   /** The body as sent (text; empty when none was). */
   body: string;
+  /** The request's body as JSON, for a write (RM1d1); undefined for none, the text where it is not JSON. */
+  json: unknown;
+  /** Every header the request carried (RM1b: a page test proves nothing the browser sent reaches the Conduit). */
+  headers: IncomingHttpHeaders;
+  rawHeaders: string[];
 }
 
 /** One answer of the route, as the golden holds it. */
@@ -72,6 +89,16 @@ export interface GoldenAnswer {
   writtenBy: string;
 }
 
+/** A Conduit that is not the route: what the next requests to a path are answered with, until it is cleared. */
+export interface Fault {
+  /** The path (exactly), or a pattern of it. */
+  path: string | RegExp;
+  /** The status: 200 when only a body is given. */
+  status?: number;
+  /** The body, as it is: `{"detail": "Internal Server Error"}` when only a status is given. */
+  body?: unknown;
+}
+
 export interface GoldenConduit {
   url: string;
   /** Each golden reader's bearer, as given. */
@@ -85,6 +112,8 @@ export interface GoldenConduit {
   /** A plant: the next request a golden answers (of `method`, when one is named) is answered with this status and raw body instead
    * (then cleared). */
   next: { status: number; body: string; method?: string } | undefined;
+  /** A plant (RM1b): see `Fault`. */
+  fault: Fault | undefined;
   stop(): Promise<void>;
 }
 
@@ -137,12 +166,20 @@ function filesOf(routeId: string): GoldenFile[] {
     });
 }
 
-/** One golden answer, by route, world, reader and query (`weeks=12`): for a test that reads what the route said, never through the page. */
-export function goldenOf(routeId: string, world: string, reader: string, query: string): GoldenAnswer {
+/**
+ * One golden answer, by route, world, reader and query (`weeks=12`), and by path where one golden asks more than one (RM1b): for a test
+ * that reads what the route said, never through the page.
+ */
+export function goldenOf(routeId: string, world: string, reader: string, query: string, path?: string): GoldenAnswer {
   const file = filesOf(routeId).find((f) => f.world === world && f.reader === reader);
-  const answer = file?.answers.find((a) => queryKey(a.query) === queryKey(new URLSearchParams(query)));
+  const answer = file?.answers.find((a) => queryKey(a.query) === queryKey(new URLSearchParams(query)) && (path === undefined || a.path === path));
   if (!file || !answer) throw new Error(`no golden for ${routeId} ${world}.${reader} ?${query}: write it with python -m scripts.page_goldens --write ${routeId}`);
   return { ...answer, writtenBy: file.written_by };
+}
+
+/** Every reader the routes' goldens name (RM1d2): a test gives each a bearer of its own, so a new world's reader needs no edit of it. */
+export function goldenReaders(routeIds: string[]): string[] {
+  return [...new Set(routeIds.flatMap((routeId) => filesOf(routeId).map((file) => file.reader)))].sort();
 }
 
 const reply = (res: ServerResponse, status: number, body: unknown): void => {
@@ -184,6 +221,7 @@ export async function goldenConduit(routeIds: string | string[], tokens: Record<
     misses: [],
     failing: new Set(),
     next: undefined,
+    fault: undefined,
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
 
@@ -191,7 +229,16 @@ export async function goldenConduit(routeIds: string | string[], tokens: Record<
     const target = new URL(req.url ?? "/", "http://conduit.test");
     const method = req.method ?? "GET";
     const header = req.headers["authorization"];
-    const seen: Seen = { method, path: target.pathname, query: target.searchParams, authorization: header, body: text };
+    let json: unknown;
+    try {
+      json = text === "" ? undefined : (JSON.parse(text) as unknown);
+    } catch {
+      json = text;
+    }
+    const seen: Seen = {
+      method, url: req.url ?? "/", path: target.pathname, query: target.searchParams, authorization: header, body: text, json,
+      headers: req.headers, rawHeaders: req.rawHeaders,
+    };
     const reported = method === "POST" && target.pathname === "/v1/session-events";
     if (!reported) conduit.calls.push(seen);
     const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
@@ -201,6 +248,10 @@ export async function goldenConduit(routeIds: string | string[], tokens: Record<
       res.writeHead(204);
       res.end();
       return;
+    }
+    const fault = conduit.fault;
+    if (fault && (typeof fault.path === "string" ? fault.path === target.pathname : fault.path.test(target.pathname))) {
+      return reply(res, fault.status ?? 200, fault.body === undefined && fault.status !== undefined ? { detail: "Internal Server Error" } : fault.body);
     }
     for (const fragment of conduit.failing) {
       if (target.pathname.includes(fragment)) return reply(res, 500, { detail: "Internal Server Error" });

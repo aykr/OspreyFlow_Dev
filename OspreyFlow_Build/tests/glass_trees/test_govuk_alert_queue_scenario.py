@@ -20,6 +20,8 @@ thing a source can be held to: nothing in it filters, counts or draws what an al
 * what the scenario says of the row's route disagreeing with the row -> `test_the_scenario_says_what_the_row_has_for_a_route`
 * a page source that filters or counts rows after the Conduit sent
   them, or names what an alert rests on                              -> `test_the_page_source_filters_nothing_and_draws_no_evidence`
+* a queue row or a case written by hand in the page's tests, not the
+  real route's golden (slice RM1b; the owner's GR3b ruling (a))      -> `test_the_queue_page_reads_no_hand_written_rows`
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path, and plants every fault in an
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
@@ -28,7 +30,7 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/pages/tree-govuk/{routes.yaml,alert-queue.njk}`, `apps/pages/test/govuk/{alert-queue.test.ts,help.test.ts}`,
 `apps/pages/test/govuk/keyboard/alert-queue.spec.ts`, `apps/pages/server/{alertQueue,pageList,pages}.ts`,
 `apps/pages/server/views/alertQueueWords.ts`, `apps/workspace/src/alerts/AlertQueue.tsx`, `services/api/app.py`,
-`apps/pages/server/conduit.ts`.
+`apps/pages/server/conduit.ts`, `apps/pages/test/govuk/{alertQueueServer,alertQueueConduit}.ts` (RM1b: the second must not be there).
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,
 which finds nothing in them; a source plant takes the shape the code really has (a `.filter(` over the rows, a `|length` in the template).
@@ -94,6 +96,22 @@ EVIDENCE_FIELDS = ("referent_node_ids", "citations", "edge_ids", "event_ids", "a
 SOURCE_FILES = ("server/alertQueue.ts", "server/views/alertQueueWords.ts")
 
 
+#: The queue page's own test files (RM1b): each reads the real routes' goldens through `test/support/goldenConduit.ts`, and none
+#: writes a row, an alert or a case of its own. `alertQueueConduit.ts`, the hand-written fixture RM1a wrote, is gone.
+FIXTURE_FILES = {
+    "test/govuk/alert-queue.test.ts": PAGE_TEST,
+    "test/govuk/keyboard/alert-queue.spec.ts": KEYBOARD_TEST,
+    "test/govuk/alertQueueServer.ts": PAGES / "test" / "govuk" / "alertQueueServer.ts",
+}
+HAND_WRITTEN_FIXTURE = PAGES / "test" / "govuk" / "alertQueueConduit.ts"
+#: A key of `Alert`, `QueuedAlert` or `CaseRow` written as an object literal's key, or a call that makes a row or a case: what a
+#: hand-written answer looks like in TypeScript. A golden is JSON beside the tests, read by the golden Conduit, never written here.
+ROW_LITERAL = re.compile(
+    r"\b(?:referent_node_ids|alert_node_id|rule_id|owner_id|edge_ids|event_ids|assignee_name|dataset_ids|created_by)\s*:"
+    r"|\b(?:aRow|aCase|aReader|queueConduit)\(|alertQueueConduit"
+)
+
+
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8") if path.is_file() else ""
 
@@ -154,6 +172,8 @@ def inputs() -> dict[str, Any]:
         "template": read(TEMPLATE),
         "sources": {name: read(path) for name, path in PAGE_SOURCES.items()},
         "keyboard_test": read(KEYBOARD_TEST),
+        "fixtures": {name: read(path) for name, path in FIXTURE_FILES.items()},
+        "hand_written_fixture": read(HAND_WRITTEN_FIXTURE),
     }
 
 
@@ -240,8 +260,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     for r in data["functions"]:
         if r.get("route") and r["route"] not in data["routes"]:
             found.append(f"the row {r['id']} has the route {r['route']!r}, which is not in the route list (I8)")
-    if len(data["functions"]) != 52:
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 52 (GR5a1 added reports-packs, GR6a1 reports-published): this slice adds none")
+    if len(data["functions"]) != 53:
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 53 (GR5a1 added reports-packs, GR6a1 reports-published, RM1c alert-detail): this slice adds none")
     return found
 
 
@@ -339,6 +359,24 @@ def keyboard_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+def fixture_problems(data: dict[str, Any]) -> list[str]:
+    """The queue page's tests read the real routes' answers (RM1b): no hand-written row, alert or case is left in them."""
+    found: list[str] = []
+    if data["hand_written_fixture"]:
+        found.append("test/govuk/alertQueueConduit.ts is still there: its hand-written rows are what the goldens replace")
+    for name, text in data["fixtures"].items():
+        if not text:
+            found.append(f"{name} is not a file")
+            continue
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(("*", "/*", "//")))
+        for m in ROW_LITERAL.finditer(code):
+            found.append(f"{name} writes a row of its own ({m.group(0).strip()}): a page test reads the route's golden")
+    for name in ("test/govuk/alert-queue.test.ts", "test/govuk/keyboard/alert-queue.spec.ts"):
+        if "goldenConduit" not in data["fixtures"].get(name, ""):
+            found.append(f"{name} does not read the goldens (test/support/goldenConduit.ts)")
+    return found
+
+
 CHECKS = (
     scenario_problems,
     citation_problems,
@@ -347,6 +385,7 @@ CHECKS = (
     route_problems,
     source_problems,
     keyboard_problems,
+    fixture_problems,
 )
 
 
@@ -408,6 +447,12 @@ def test_the_page_source_filters_nothing_and_draws_no_evidence() -> None:
 
 def test_the_tab_order_is_proved_in_the_trees_keyboard_folder() -> None:
     assert keyboard_problems(inputs()) == []
+
+
+def test_the_queue_page_reads_no_hand_written_rows() -> None:
+    """RM1b: every case of the queue page's tests reads what the real queue route and the real case list wrote (`page_goldens`'
+    `alert-queue-route` and `case-list-route`), so a page test cannot agree with an answer the route never gives (rule 15)."""
+    assert fixture_problems(inputs()) == []
 
 
 # ---------------------------------------------------------------------------------------------------- planted faults (rule 15)
@@ -528,6 +573,15 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a source that is not there", lambda d: d["sources"].update({QUEUE: ""}), source_problems, "is not a file"),
     ("a keyboard case that uses the pointer", _replace("keyboard_test", "tabOrder", "tabOrder(); await page.getByRole('link').click()"), keyboard_problems, "pointer"),
     ("a keyboard case that does not read the tab order", lambda d: d.update({"keyboard_test": "// nothing"}), keyboard_problems, "tab order"),
+    (
+        "a hand-written row kept in the page test",
+        _append("fixtures", "test/govuk/alert-queue.test.ts", 'const kept = { alert: { id: "a-1", rule_id: "typology:r" }, summary: "x" };'),
+        fixture_problems,
+        "writes a row of its own (rule_id:)",
+    ),
+    ("a hand-written case kept in the keyboard case", _append("fixtures", "test/govuk/keyboard/alert-queue.spec.ts", 'const mine = aCase({ name: "x" });'), fixture_problems, "aCase("),
+    ("the hand-written fixture put back", lambda d: d.update({"hand_written_fixture": "export function aRow() {}"}), fixture_problems, "still there"),
+    ("the page test off the goldens", _in("fixtures", "test/govuk/alert-queue.test.ts", "goldenConduit", "fakeConduit"), fixture_problems, "does not read the goldens"),
 ]
 
 
