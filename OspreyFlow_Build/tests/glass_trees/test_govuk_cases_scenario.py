@@ -114,6 +114,9 @@ FIXTURE = PAGES / "test" / "govuk" / "casesConduit.ts"
 DOMAIN = CORE / "packages" / "schemas" / "domain.py"
 SETTINGS_TEST = PAGES / "test" / "govuk" / "case-settings.test.ts"
 CHANGE_TEST = PAGES / "test" / "govuk" / "case-datasets-change.test.ts"
+BRIEF_TEST = PAGES / "test" / "govuk" / "case-brief.test.ts"
+BRIEF_KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "case-brief.spec.ts"
+BRIEF_SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "case-brief.spec.ts"
 SETTINGS_WORDS = PAGES / "server" / "views" / "caseSettingsWords.ts"
 CASE_DOMAINS = CORE / "apps" / "workspace" / "src" / "investigation" / "CaseDomains.tsx"
 
@@ -139,9 +142,12 @@ NEW_IDS = [f"CS{n}" for n in range(27, 45)]
 VIEWS_IDS = [f"CS{n}" for n in range(45, 62)]
 SETTINGS_IDS = [f"CS{n}" for n in range(62, 74)]
 CHANGE_IDS = [f"CS{n}" for n in range(74, 86)]
-EXPECTED_IDS = READ_IDS + NEW_IDS + VIEWS_IDS + SETTINGS_IDS + CHANGE_IDS
+#: Changing the brief (slice GR1g1), proved by its own page test.
+BRIEF_IDS = [f"CS{n}" for n in range(86, 101)]
+EXPECTED_IDS = READ_IDS + NEW_IDS + VIEWS_IDS + SETTINGS_IDS + CHANGE_IDS + BRIEF_IDS
 SETTINGS_TEST_NAME = "case-settings.test.ts"
 CHANGE_TEST_NAME = "case-datasets-change.test.ts"
+BRIEF_TEST_NAME = "case-brief.test.ts"
 VIEWS_TEST_NAME = "case-views.test.ts"
 LEFT_OUT = "**Left out, by field name.**"
 NEW_LEFT_OUT = "**Left out of the new case form, by field name.**"
@@ -360,6 +366,9 @@ def inputs() -> dict[str, Any]:
         "views_test": read(VIEWS_TEST) if VIEWS_TEST.is_file() else "",
         "settings_test": read(SETTINGS_TEST) if SETTINGS_TEST.is_file() else "",
         "change_test": read(CHANGE_TEST) if CHANGE_TEST.is_file() else "",
+        "brief_test": read(BRIEF_TEST),
+        "brief_keyboard": read(BRIEF_KEYBOARD_TEST),
+        "brief_scripts_off": read(BRIEF_SCRIPTS_OFF_TEST),
         "settings_words": read(SETTINGS_WORDS) if SETTINGS_WORDS.is_file() else "",
         "case_domains": read(CASE_DOMAINS),
         "views_words": read(VIEWS_WORDS) if VIEWS_WORDS.is_file() else "",
@@ -405,6 +414,8 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             if row_id in SETTINGS_IDS
             else CHANGE_TEST_NAME
             if row_id in CHANGE_IDS
+            else BRIEF_TEST_NAME
+            if row_id in BRIEF_IDS
             else PAGE_TEST_NAME
         )
         if wanted not in page_test:
@@ -421,6 +432,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         ("views_test", VIEWS_TEST_NAME, VIEWS_IDS),
         ("settings_test", SETTINGS_TEST_NAME, SETTINGS_IDS),
         ("change_test", CHANGE_TEST_NAME, CHANGE_IDS),
+        ("brief_test", BRIEF_TEST_NAME, BRIEF_IDS),
     ):
         named_in_test = set(TITLE.findall(data[key]))
         for row_id in sorted((set(rows) & set(ids)) - named_in_test):
@@ -437,6 +449,9 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         # Changing what a case reads, by keyboard with scripts on and off (slice GR1f3, rule 13).
         ("keyboard", "CS84", "keyboard/cases.spec.ts"),
         ("scripts_off", "CS84", "scripts-off/cases.spec.ts"),
+        # Changing the brief, by keyboard with scripts on and off (slice GR1g1, rule 13).
+        ("brief_keyboard", "CS99", "keyboard/case-brief.spec.ts"),
+        ("brief_scripts_off", "CS98", "scripts-off/case-brief.spec.ts"),
     ):
         if not re.search(rf'\btest\("[^"\n]*\b{row_id}\b', data[key]):
             found.append(f"{file} has no case naming {row_id}")
