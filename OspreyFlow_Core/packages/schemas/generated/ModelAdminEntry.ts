@@ -15,7 +15,8 @@ export type Action =
   | "limits_changed"
   | "engine_checked"
   | "engine_check_cancelled"
-  | "engine_check_expired";
+  | "engine_check_expired"
+  | "engine_token_removed";
 export type Engine = string | null;
 export type Outcome = string;
 

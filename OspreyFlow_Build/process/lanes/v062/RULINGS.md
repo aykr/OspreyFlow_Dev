@@ -3,6 +3,101 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 21:12 UTC: STU1's refreeze; GRAPH1's guards (the owner, in chat)
+
+1. **STU1: the builder's (a).** `places.test.ts` P1, P2 and P7 are refrozen to match main: the Pipelines tab opens `/studio/pipelines`, as IS4a made it.
+   - The owner's `refreeze` and `clear-stop` lines are in `resume.tsv`, dated 2026-11-29.
+   - **For STU1's builder, this binds its round:** change those three expected values in `places.test.ts`, and nothing else.
+   - STU1 carries on, then STU2, MOD1, LOAD1 and ADM2 behind it, without waiting for the owner.
+2. **GRAPH1, Q-GRAPH1-4: (a).** The owner confirms GG2g question 5 (a) as his: `communities.ts` and `graphology-communities-louvain` stay in glass-shared. **This replaces file 013 item 3 of 22 November on this point only.**
+   - **The test-only change:** the four manifest guards list Louvain at the range glass-shared declares, and `STAYS` drops `canvas/communities.ts`.
+   - GRAPH1 is cut (`slices/GRAPH1.md`, after WS4b) and goes to its light seat and proof.
+3. **The parity line (Q-GRAPH1-3): the owner applies it as written, (a),** after GRAPH1 lands; the spine merges without it, since nothing fails while it is absent.
+   - **The file:** `OspreyFlow_Build/process/lanes/v062/slices/drafts_2026-11-28/GG2e1_PARITY_LINE.diff`, sha256 `a89bb71e2e147df2b1a9179cd5b8290ea0a7523a02bc0d8a071f696aa4f0b357`.
+   - It applies on main today.
+4. **The `ci-release` budget hook (`409652f4`):** the owner tried it at 21:10 while the lock was busy, so nothing changed. It stays on the morning list.
+5. **Rule as before:** nothing is held for hardening or access findings. Those go to the 0.7.1 backlog.
+
+## 29 November 2026, about 20:55 UTC: the night so far (the conductor's record, for the owner's morning)
+
+- **STU1 is stopped on its own checks** (`places.test.ts` P1, P2 and P7). The test is frozen and expects the Default Pipelines tab to open the workspace; main's PP13 and Default SF6 (IS4a) expect `/studio/pipelines`.
+  - **The builder's (a):** refreeze `places.test.ts` P1, P2 and P7 to match main. The code already does this. **For STU1's builder, this binds its next round.**
+  - **It needs the owner's `refreeze` and `clear-stop` lines.** STU2, MOD1, LOAD1 and ADM2 wait for STU1.
+- **GRAPH1** (`catchup/graph`, the spine) is complete but holds on Q-GRAPH1-4: five of main's guards are red. GG2g3 moved `communities.ts` and Louvain into glass-shared, against the owner's file 013 (22 November). The fix (a) is test-only, after his word. The parity line Q-GRAPH1-3 is his to apply too.
+- **RUL** waits for the Reports unit on `catchup/reports`, which has no unit report yet.
+- **MAP1** is not cut: its report reads "TESTS RUNNING".
+- **WS4b's only red** in its alone-merge was `MatrixView.budget.test` (2,754 ms against 2,500), so it waits for CO3n, by the owner's word, and then merges.
+- **Cut for the night, round 1 merging each away branch:** GA1U (GA1b, GA1c and GA1d, on `away/GA1d`), SE9l, and GG5b1.
+
+## 29 November 2026, about 19:45 UTC: the timed budget tests become a release check (the owner, in chat)
+
+In the owner's words: "mark it passed since it ran on a busy mac and move to release ready."
+1. **A red on `MatrixView.budget.test` alone, on a loaded Mac, is not a failure of the part being merged.**
+2. **The timed budget tests leave the per-merge proof** and become a release check, run on a quiet machine on the release commit.
+   - The test-only part is CO3n, merged first and alone.
+   - The `ci-release` hook is a diff for the owner in the morning, staged by file name.
+   - It is RL2 item 3c.
+   - **The same weakness, treated the same way in CO3n:** `communityLinks.budget.test.ts` and `settledAnchor.budget.test.ts` (the latter read 1,535 ms against 1,000 ms on a loaded server, 14 November).
+3. **If WS4b's alone-merge goes red on that test again, it is not rerun.** It waits for CO3n, then merges.
+4. **No builder or light seat starts while a proof is in its tests, until CO3n has landed.**
+
+## 29 November 2026, about 19:30 UTC: security findings go to the 0.7.1 backlog too; STU2 and STU3 (the owner, in chat)
+
+- **On findings that someone can see or change what they should not,** in the owner's words: "All to the 0.7.1 backlog." So **the one rule** covers them too: a part or unit is held only for what stops 0.7.0 installing, starting or upgrading, or doing its job. Every other finding, security and access included, becomes a 0.7.1 backlog row and the part merges, with no round. **Access and security findings are also named in 0.7.0's release notes as known issues** (RL2 item 5b). This replaces this morning's "fixed before merge" handling.
+- **STU2 and STU3** (`catchup/studio3`, level with `7a256e32`, `away/STU2_UNIT_REPORT.md`) are cut as one row, `STU2`: one branch, one light seat, one proof. STU3 carries GG3c and GG3e, which are in no other unit, on the conductor's ruling. It waits for STU1. Its questions and open findings are BACKLOG rows 64 to 70; rows 65 to 67 are known security issues for the release notes.
+- *(The owner's message was cut off at point 4, after "IS5b4's marking check (its Q2) and IS5f1's upload order (its Q4) are 0.7.1 rows A8 and"; the rest is asked for again.)*
+
+## 29 November 2026, about 19:20 UTC: speed; hardening to the backlog; the night (the owner, in chat)
+
+In the owner's words: "For the reviews and blockers, unless something prevents the install from going forward, can you make sure all hardening comments etc go into backlog and the build keeps moving forward. Speed is urgent now." And: "I have lost a lot of time over last week over non-essential steps."
+
+**Until 0.7.0 is cut:**
+1. **A part or unit is held only for what stops 0.7.0** installing, starting or upgrading, or stops the part doing the job it is for: a red proof, a page that does not work, data lost or corrupted.
+2. **Everything else a verifier or a server reviewer finds becomes a backlog row for 0.7.1, and the part merges, with no round:** hardening, a stricter check, a check not yet shown red, a gap in a test, wording, tidying. This replaces the "fixed before merge" handling of unproven checks in the 09:50 ruling.
+3. **The light verifier seat's brief is one question: does this unit break anything?** It reports what would stop a merge, and lists the rest for the backlog in one block.
+4. **Hardening rounds already running:** IS4a's and CO3c's had finished and merged (19:22), and WS4b's was minutes from its verdict. So none is stopped, and no accept line is needed.
+5. **One kind is still told to the adviser,** in one line each, without holding the queue: a finding that someone can today see or change what they must not.
+
+**The night** (the owner is away until morning):
+- A server-reviewed unit goes straight to the light seat and its proof, without waiting for him. **The order:** the graph, then the Studio, then rules. A ready unit never waits behind one that is not.
+- **Keep the Mac's proof slot full all night.** If the verified queue runs out, cut the next reviewed unit; do not wait.
+- **A red that is the machine's** (load, network, a flake): one rerun, then carry on with the rest.
+- **Nothing that needs his hand** (a diff to apply, a push by him) is started: those are listed for the morning.
+- More reviews start by themselves on the server as tonight's four finish.
+- **The conductor's note:** if a light seat returns findings on a unit at its first round, the line merges it only on the owner's accept line, since his standing line covers round 3 or later and gaps in a test only. Such a unit waits for the morning, and nothing waits behind it.
+
+## 29 November 2026, about 18:20 UTC: the light verifier seat for a server-reviewed unit (the owner, in chat)
+
+- **After the owner's accept decision on a server-reviewed unit, one Mac verifier seat runs, with a narrow brief:** check the unit against its unit report and briefs, and report nothing the server's review already settled.
+  - **A pass** merges the unit.
+  - **Findings** are taken by the owner's accept line.
+- **No line change before the release.**
+- **Also recorded:**
+  - GG3h and GG3i are released under the known issue, and the alert pages are released.
+  - SE9m's brief reaches origin with CO3m's push.
+  - The owner is pushing `base-PL8b`, `base-GG3a` and `base-GG4e1`.
+
+## 29 November 2026, 18:00 to 18:15 UTC: no Tuesday target; the merge order; server review sessions; server-reviewed units (the owner, in chat)
+
+1. **There is no Tuesday target:** no install point on 1 December. The aim is the 0.7.0 release alone.
+2. **The merge order,** after CO3m and the parts already verified (AD1c, WS4b, CO3c, CO3f, GG3a, IS4a, GG5b1, SE9l, PL8b, GG4e1):
+   1. **the graph:** WS4b, then the spine as one unit;
+   2. **the Studio:** STU1, then the remaining Studio pages, the model, the whole-dataset load, and the pipeline editor as it is reviewed;
+   3. **then rules and alerts.**
+
+   Admin, Reports, Cases, Boards, Ask and the rest follow as they are ready. **A ready unit never waits behind one that is not.**
+3. **Review sessions started on the server at 18:13,** each by a session that did not build the work, on `catchup/` branches as this morning's were:
+   - `catchup/graph` (GRAPH1: GG2b, GG2d, GG2e1, GG2e2, GG2f1a, GG2f2, GG2g1 to GG2g4);
+   - `catchup/studio3` (the sixteen remaining Studio pages, on `catchup/studio`);
+   - `catchup/model` (IS4f, IS2b, IS2c1, IS2c2), with `catchup/load` (IS6b1 to IS6b3);
+   - `catchup/rules` (the sixteen rules parts, on `catchup/reports`).
+
+   Each adds a "Catch-up, 29 November 2026" section to each part's report, and writes a `<UNIT>_UNIT_REPORT.md` with the split, the union acceptance, open findings and the owner's questions.
+4. **A server-reviewed unit merges on the owner's accept line, with no pass by the Mac's verifier.** This replaces the workaround of one Mac verifier seat per unit.
+   - When a unit report is committed, the conductor cuts the unit's row, tells the adviser, and gives the exact printf for the owner's accept line. The adviser reads the report and puts its open findings to the owner, who then adds the line. The unit goes to its pre-flight and its proof.
+   - **No Mac verifier starts on a server-reviewed unit.**
+   - **The conductor's check:** the line's accept cannot do this as it stands. `merge_slice.py` (about :725-737) refuses an acceptance with no verifier findings record for that exact tip: "the owner accepts only what a verifier saw". `resume.py accept` likewise needs a verifier's findings for the tip and a stop at the rounds limit. The conductor's answer to the owner gives the smallest route.
+
 ## 29 November 2026, about 17:15 UTC: WS4b and CO3c, a load red, rerun (the night rule; for both builders, this binds their round)
 
 The train of WS4b, CO3c and CO3g was refused because `MatrixView.budget.test.tsx` (budget 2,500 ms) took 4,967 ms and 10,854 ms in WS4b's and CO3c's checks, at a load of 72 on 12 cores. Neither part changes a Matrix file. CO3g merged alone (`28979a5d`).

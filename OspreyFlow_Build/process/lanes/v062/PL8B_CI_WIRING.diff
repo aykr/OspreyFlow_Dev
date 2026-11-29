@@ -1,0 +1,20 @@
+--- a/OspreyFlow_Core/apps/pages/keyboard/ci-wiring.patch
++++ b/OspreyFlow_Core/apps/pages/keyboard/ci-wiring.patch
+@@ -1,6 +1,6 @@
+ --- a/.github/workflows/ci.yml
+ +++ b/.github/workflows/ci.yml
+-@@ -1296,6 +1296,21 @@
++@@ -1296,6 +1296,24 @@
+        - run: npx playwright test --config map-verify/playwright.config.ts -g "contrast floor"
+          working-directory: OspreyFlow_Core/apps/workspace
+ 
+@@ -8,6 +8,9 @@
+ +  # against the real pages server started inside each case (a free port, the in-memory store, a fake Conduit, the assets built
+ +  # to a scratch folder), so it needs no Valkey, no stack and no Python. The same Releases flows run with scripts and with
+ +  # scripts switched off (`apps/pages/keyboard/studio-releases.spec.ts`). A separate job, as the workspace's and the harness's are.
+++  # Slice PL8b: the same run takes the pages' panel frame (`apps/pages/keyboard/panel-frames.spec.ts`): each of the ten panel
+++  # actions in both trees, with scripts and with scripts switched off, and the frame-scroll case. `npm run test:keyboard` runs
+++  # every spec in `apps/pages/keyboard/`, so the step below names it without a line of its own.
+ +  pages-keyboard:
+ +    runs-on: ubuntu-latest
+ +    steps:

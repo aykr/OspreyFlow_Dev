@@ -15,6 +15,7 @@ import type { AdminDataset, Connection, ConnectionInput } from "../../../../../p
 import { Button } from "../../design/primitives/Button";
 import { Input } from "../../design/primitives/Input";
 import { Select } from "../../design/primitives/Select";
+import { KEPT_WORDS, noLongerOffered, useSeenNames, WithdrawnWords } from "../withdrawn";
 import {
   addConnection,
   type AdminApi,
@@ -171,12 +172,16 @@ export function Connections({ api }: { api: AdminApi }) {
     listAdminConnections(api)
       .then(setConnections)
       .catch((e: Error) => setProblem(e.message));
+    // A later read that fails keeps the datasets already read (CO3f): what is ticked stays on the screen.
     listDatasets(api)
       .then((all) => setDatasets(all.filter((d) => d.kind !== "composite")))
-      .catch(() => setDatasets([]));
+      .catch(() => undefined);
   }, [api]);
 
   const names = useMemo(() => new Map(datasets.map((d) => [d.id, d.name])), [datasets]);
+  // A ticked dataset a later read no longer offers stays, ticked and marked, so what is sent is on the screen (CO3f).
+  const datasetName = useSeenNames(datasets.map((d) => ({ value: d.id, label: d.name })));
+  const withdrawn = bound.filter((id) => !names.has(id));
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) => setFields((f) => ({ ...f, [key]: value }));
   const blocked = notYet(kind, name, bound, fields);
 
@@ -298,8 +303,11 @@ export function Connections({ api }: { api: AdminApi }) {
         {kind !== "files" && (
           <fieldset style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: "var(--sp-4)" }}>
             <legend className="label">Datasets whose sources may read through it</legend>
-            {datasets.length === 0 && <span className="caption">No dataset to bind it to yet.</span>}
-            {datasets.map((d) => (
+            {datasets.length === 0 && withdrawn.length === 0 && <span className="caption">No dataset to bind it to yet.</span>}
+            {[
+              ...datasets.map((d) => ({ id: d.id, name: d.name })),
+              ...withdrawn.map((id) => ({ id, name: noLongerOffered(datasetName(id)) })),
+            ].map((d) => (
               <label key={d.id} style={{ display: "flex", gap: "var(--sp-8)", alignItems: "center" }}>
                 <input
                   type="checkbox"
@@ -309,6 +317,11 @@ export function Connections({ api }: { api: AdminApi }) {
                 {d.name}
               </label>
             ))}
+            {withdrawn.length > 0 && (
+              <WithdrawnWords>
+                {`${withdrawn.map(datasetName).join(", ")} ${withdrawn.length === 1 ? "is" : "are"} no longer offered. ${KEPT_WORDS}`}
+              </WithdrawnWords>
+            )}
           </fieldset>
         )}
         {kind === "sql" && (

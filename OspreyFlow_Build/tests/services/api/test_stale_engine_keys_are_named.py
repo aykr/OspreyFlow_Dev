@@ -1,7 +1,8 @@
-"""*Admin › Models*: an engine's access token on the gateway outlives the engine on four routes,
-and the specification and the test that holds removal say so, naming each (the owner, 21 November
-2026, AD1a's option (c), carried by AD1b; the fourth route added on the owner's ruling of 23
-November, option A).
+"""*Admin › Models*: an engine's access token on the gateway outlives the engine on three routes,
+and a fourth, **closed by AD1c**, and the specification and the test that holds removal say so,
+naming each (the owner, 21 November 2026, AD1a's option (c), carried by AD1b; the fourth route
+added on the owner's ruling of 23 November, option A, and closed by AD1c, which that ruling put
+before any release).
 
 **What was false.** ADR-135 Amendment 14 point 9, and the docstring of
 `test_model_key_paths.py::test_an_engine_s_removal_clears_its_virtual_key_n4`, said an engine's
@@ -11,9 +12,11 @@ virtual key derived under the current master key and tagged with the engine's na
 engine leaves the record any other way, and the text now names four: the deployment switched to
 local-only, a models file restored, a re-render that drops an engine, and an Add whose record cannot
 be saved is undone (the token was put on the gateway before the record was saved, and the undo
-withdraws the entries and not the token; the 15-minute sweep removes only a check's own key). AD1c
-closes that last route; this slice builds no clearing route. The token reaches
-no model unless an engine of the same name is added again. The note of intent covers the
+withdraws the entries and not the token; the 15-minute sweep removes only a check's own key). **AD1c
+closed that last route**: the undo now removes the token too (`CLOSED` below: still named, driven,
+and asserted *not* to leave a token), and `test_add_failed_save_removes_the_token.py` holds the
+fix. The other three leave it and this slice builds no clearing route for them. A token left
+reaches no model unless an engine of the same name is added again. The note of intent covers the
 credential, which is another thing; a changed master key (open row N6) has no route and stays named
 beside them. **No clearing route is built (the owner's ruling).**
 
@@ -23,9 +26,11 @@ beside them. **No clearing route is built (the owner's ruling).**
    stand-in gateway holds an engine's derived virtual key; the engine leaves the record by each
    route, driven the way the code does it (the start-up path, which runs `_reconcile`; never an
    internal helper called alone): the deployment switched to local-only, a models file restored
-   without it, a re-render that drops a declared engine, an Add whose record cannot be saved (the
-   file refuses the write, as a full disk does). After each, the engine is no longer served
-   and its token is **still** on the stand-in. The stand-in models the real gateway's refusals, not
+   without it, a re-render that drops a declared engine. After each, the engine is no longer
+   served and its token is **still** on the stand-in. The fourth route, an Add whose record cannot
+   be saved (the file refuses the write, as a full disk does), is **closed**
+   (`test_a_closed_route_leaves_no_token_and_the_engine_is_gone`): the engine is no longer served
+   and its token is **not** on the stand-in. The stand-in models the real gateway's refusals, not
    only its grants (`test_the_stand_in_refuses_what_the_real_gateway_refuses`: a delete of a key it
    does not hold is a 404, a delete its database does not take a 500, a call with a deleted key a
    401), so a token cannot seem removed because a stand-in accepts anything.
@@ -35,8 +40,9 @@ beside them. **No clearing route is built (the owner's ruling).**
    (`test_the_words_name_exactly_the_routes_that_leave_a_token`).
    The specification and the sibling test's docstring are read; each must say the engine's access
    token is **not** removed when the engine leaves the record any other way, and list exactly the
-   routes of the first half (a route in the registry that the text does not name is red; so is a
-   route the text names that no driver leaves). No text in the specification, either administration
+   routes of the first half, the closed one included (`NAMED`; a route in the registry that the
+   text does not name is red; so is a route the text names that no driver drives). No text in
+   the specification, either administration
    guide or the sibling test may say that no key or access token outlives its record without naming
    each of the four. The plants (rule 15) are at the shape the text takes: the false sentence put
    back (`test_the_false_sentence_put_back_is_red`), a route in the registry and not named
@@ -44,7 +50,9 @@ beside them. **No clearing route is built (the owner's ruling).**
    phrase the text lacks), each of the four cases taken out (`test_a_case_taken_out_is_red`), and a
    route the text names that no driver shows (`test_a_route_named_that_no_driver_shows_is_red`,
    each in turn). The text also says the 15-minute sweep does not remove the fourth route's token;
-   that is driven (`test_the_sweep_does_not_remove_an_unsaved_adds_token`).
+   that stays true because the closed route leaves none for it to remove, and the sweep still
+   removes the check's own key
+   (`test_the_sweep_removes_the_check_and_an_unsaved_add_left_no_token`).
 
 **The keys.** Every key is made at run time (the owner's rules): none is written in this file. After
 every route nothing the test provokes (the log, the audit, the models file, the view, the routes,
@@ -57,9 +65,11 @@ planted in one is seen (`test_a_key_in_an_answer_is_seen`).
 
 - an engine's removal deletes its derived key:
   `test_model_key_paths.py::test_an_engine_s_removal_clears_its_virtual_key_n4`;
-- the other four routes leave it: `test_each_route_leaves_the_token_and_the_engine_is_gone`, and
+- the other three routes leave it: `test_each_route_leaves_the_token_and_the_engine_is_gone`, and
   it reaches no model until the engine is added again:
   `test_a_left_token_reaches_no_model_until_the_engine_is_added_again`;
+- the fourth route no longer leaves it: `test_a_closed_route_leaves_no_token_and_the_engine_is_gone`
+  here, and `test_add_failed_save_removes_the_token.py` for the fix;
 - the text names exactly those routes: `test_the_words_name_exactly_the_routes_that_leave_a_token`.
 
 **Walks.** The words are read from four named files (the specification's decision log, the two
@@ -332,12 +342,16 @@ async def unsaved_add(site: Site) -> str:
     return "gemini"
 
 
+#: The routes that still leave a token.
 ROUTES = (
     Route("when the deployment is switched to local-only", local_only),
     Route("when a models file is restored", restored),
     Route("when a re-render drops an engine", re_rendered, answers=False),
-    Route("when an Add whose record cannot be saved is undone", unsaved_add),
 )
+#: Named by the text and **closed by AD1c**: driven, and asserted not to leave a token.
+CLOSED = (Route("when an Add whose record cannot be saved is undone", unsaved_add),)
+#: What the text names: the three that leave a token and the one closed.
+NAMED = (*ROUTES, *CLOSED)
 
 
 def made(site: Site, name: str) -> None:
@@ -349,6 +363,12 @@ def made(site: Site, name: str) -> None:
 
 def engine_is_gone(site: Site, name: str) -> bool:
     return not any(i.startswith(f"osprey-{name}-") for i in site.entries())
+
+
+def token_made_for(site: Site, name: str) -> str:
+    """The token the master key derives for `name`, whether or not the gateway holds it now (for
+    the secrets a route must never show)."""
+    return engine_key(site.master, name)
 
 
 def token_left(site: Site, name: str) -> bool:
@@ -369,6 +389,19 @@ async def test_each_route_leaves_the_token_and_the_engine_is_gone(site: Site, ro
         f"{route.phrase}: the engine's access token is not on the gateway, so the text that names "
         "this route as leaving it is wrong"
     )
+
+
+@pytest.mark.parametrize("route", CLOSED, ids=lambda r: r.phrase)
+async def test_a_closed_route_leaves_no_token_and_the_engine_is_gone(
+    site: Site, route: Route
+) -> None:
+    """AD1c: still a named route, driven the way the screen drives it, and now the undo removes
+    the token it put on the gateway (the fix's own proof is
+    `test_add_failed_save_removes_the_token.py`)."""
+    name = await route.leave(site)
+    assert engine_is_gone(site, name), f"{route.phrase}: the engine still has entries"
+    assert not token_left(site, name), f"{route.phrase}: the engine's access token is left"
+    assert site.tokens(name) == []
 
 
 @pytest.mark.parametrize("route", ROUTES, ids=lambda r: r.phrase)
@@ -464,13 +497,13 @@ async def test_a_clearing_route_would_turn_this_red(
     assert not token_left(site, name), "the first half did not see the clearing reconcile's removal"
 
 
-@pytest.mark.parametrize("route", ROUTES, ids=lambda r: r.phrase)
+@pytest.mark.parametrize("route", NAMED, ids=lambda r: r.phrase)
 async def test_no_route_puts_a_key_in_a_log_an_answer_or_the_audit(
     site: Site, route: Route, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
     name = await route.leave(site)
-    [token] = site.tokens(name)
+    token = token_made_for(site, name)  # held on three routes; on the closed one, derived
     watcher = site.process()
     await watcher.start()
     await finished(watcher)
@@ -503,7 +536,7 @@ async def test_a_key_in_an_answer_is_seen(
     check's answer are read, so a secret in either turns the test red. Each of the four is planted
     in turn in the refusal's words, as `ModelAdminRefused` carries them."""
     name = await unsaved_add(site)
-    [token] = site.tokens(name)
+    token = token_made_for(site, name)
     watcher = site.process()
     await watcher.start()
     await finished(watcher)
@@ -556,7 +589,7 @@ def problems_in(
     routes: tuple[Route, ...], spec: str, sibling: str, guides: tuple[tuple[str, str], ...]
 ) -> list[str]:
     """Every way the words differ from the routes the first half found."""
-    found = {r.phrase for r in routes}
+    found = {r.phrase for r in routes}  # every route the text must name, the closed one too
     problems: list[str] = []
     for where, text in (("the specification", spec), ("the sibling test's docstring", sibling)):
         named = routes_named(text)
@@ -571,7 +604,8 @@ def problems_in(
             for phrase in sorted(found - set(named))
         ]
         problems += [
-            f"{where}: names a route no driver shows leaving a token: {phrase}"
+            f"{where}: names a route no driver drives (no driver shows it leaving a token or "
+            f"closed): {phrase}"
             for phrase in sorted(set(named) - found)
         ]
         if not re.search(r"\bN6\b", plain(text)):
@@ -608,7 +642,7 @@ def the_false_sentence_put_back(text: str) -> str:
 
 def test_the_words_name_exactly_the_routes_that_leave_a_token() -> None:
     spec, sibling, guides = words_as_they_are()
-    assert problems_in(ROUTES, spec, sibling, guides) == []
+    assert problems_in(NAMED, spec, sibling, guides) == []
 
 
 def test_the_specification_still_names_the_one_route_with_no_clearing_at_all() -> None:
@@ -620,10 +654,10 @@ def test_the_specification_still_names_the_one_route_with_no_clearing_at_all() -
 def test_the_false_sentence_put_back_is_red() -> None:
     """Plant 1: the old sentence back, in the specification and then in the docstring."""
     spec, sibling, guides = words_as_they_are()
-    problems = problems_in(ROUTES, the_false_sentence_put_back(spec), sibling, guides)
+    problems = problems_in(NAMED, the_false_sentence_put_back(spec), sibling, guides)
     assert any("the specification" in p and "does not say" in p for p in problems), problems
     assert any("the specification: says 'no key outlives its record'" in p for p in problems)
-    problems = problems_in(ROUTES, spec, the_false_sentence_put_back(sibling), guides)
+    problems = problems_in(NAMED, spec, the_false_sentence_put_back(sibling), guides)
     assert any("docstring" in p and "does not say" in p for p in problems), problems
     assert any("the sibling test: says 'no key outlives its record'" in p for p in problems)
 
@@ -634,7 +668,7 @@ def test_the_false_sentence_put_back_is_red() -> None:
 def test_the_false_sentence_in_a_guide_is_red(claim: str) -> None:
     spec, sibling, guides = words_as_they_are()
     guide = ("an administration guide", f"Removing an engine ends its key, so {claim}.")
-    problems = problems_in(ROUTES, spec, sibling, (*guides, guide))
+    problems = problems_in(NAMED, spec, sibling, (*guides, guide))
     assert problems and all("an administration guide" in p for p in problems), problems
 
 
@@ -644,21 +678,21 @@ def test_the_claim_with_the_four_cases_beside_it_is_not_red() -> None:
     spec, sibling, guides = words_as_they_are()
     beside = (
         "a guide",
-        f"Removal ends its key, {FALSE} except " + "; ".join(r.phrase for r in ROUTES),
+        f"Removal ends its key, {FALSE} except " + "; ".join(r.phrase for r in NAMED),
     )
-    assert problems_in(ROUTES, spec, sibling, (*guides, beside)) == []
+    assert problems_in(NAMED, spec, sibling, (*guides, beside)) == []
 
 
-@pytest.mark.parametrize("dropped", [r.phrase for r in ROUTES])
+@pytest.mark.parametrize("dropped", [r.phrase for r in NAMED])
 def test_a_route_named_that_no_driver_shows_is_red(dropped: str) -> None:
     """The other direction, for each route in turn: the text names a route the registry no longer
     shows leaving a token."""
     spec, sibling, guides = words_as_they_are()
-    problems = problems_in(tuple(r for r in ROUTES if r.phrase != dropped), spec, sibling, guides)
+    problems = problems_in(tuple(r for r in NAMED if r.phrase != dropped), spec, sibling, guides)
     assert any(dropped in p and "no driver" in p for p in problems), problems
 
 
-@pytest.mark.parametrize("taken", [r.phrase for r in ROUTES])
+@pytest.mark.parametrize("taken", [r.phrase for r in NAMED])
 def test_a_case_taken_out_is_red(taken: str) -> None:
     """Plant 3: one of the four cases removed from the text, in the specification and then in the
     docstring; each is red for that case, naming it."""
@@ -669,7 +703,7 @@ def test_a_case_taken_out_is_red(taken: str) -> None:
         assert taken in words, f"the plant: {where} names '{taken}'"
         cut = cut_from.sub("", words, count=1)
         planted = (cut, sibling) if text is spec else (spec, cut)
-        problems = problems_in(ROUTES, planted[0], planted[1], guides)
+        problems = problems_in(NAMED, planted[0], planted[1], guides)
         assert any(where in p and taken in p and "not named" in p for p in problems), problems
 
 
@@ -689,19 +723,20 @@ async def test_the_unnamed_plant_does_leave_a_token(site: Site) -> None:
 def test_a_route_not_named_is_red() -> None:
     """Plant 2: a route in the registry (the stand-in leaves its token), not in the text."""
     spec, sibling, guides = words_as_they_are()
-    problems = problems_in((*ROUTES, UNNAMED), spec, sibling, guides)
+    problems = problems_in((*NAMED, UNNAMED), spec, sibling, guides)
     assert any(UNNAMED.phrase in p and "not named" in p for p in problems if "specification" in p)
     assert any(UNNAMED.phrase in p and "not named" in p for p in problems if "docstring" in p)
 
 
-async def test_the_sweep_does_not_remove_an_unsaved_adds_token(site: Site) -> None:
-    """The text says the 15-minute sweep removes only a check's own key, so it does not remove the
-    token of an Add that could not be saved. Driven, with each step asserted so the test cannot pass
-    on an empty record: the refused Add leaves its check held and the check's credential on the
-    gateway; the check lapses and the sweep removes both (and says so in the audit); and the
-    engine's token is still on the gateway."""
+async def test_the_sweep_removes_the_check_and_an_unsaved_add_left_no_token(site: Site) -> None:
+    """The text says the 15-minute sweep removes only a check's own key. AD1c's fix leaves it no
+    engine token to remove after an Add that could not be saved, so the sweep's work is the
+    check's. Driven, with each step asserted so the test cannot pass on an empty record: the refused
+    Add leaves its check held and the check's credential on the gateway, and **no** engine token;
+    the check lapses and the sweep removes the check and its credential (and says so in the audit);
+    and still no engine token is on the gateway."""
     name = await unsaved_add(site)
-    assert token_left(site, name)
+    assert not token_left(site, name)
     holder = site.process()
     await holder.start()
     # The plant: before the sweep, the record holds the check and the gateway holds its credential
@@ -722,4 +757,4 @@ async def test_the_sweep_does_not_remove_an_unsaved_adds_token(site: Site) -> No
         "the sweep removed the lapsed check's credential"
     )
     assert any(e.action == "engine_check_expired" and e.engine == name for e in site.audit.entries)
-    assert token_left(site, name), "the sweep removed the engine's token, so the text is wrong"
+    assert not token_left(site, name), "an engine token is on the gateway after the sweep"

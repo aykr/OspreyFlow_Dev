@@ -46,6 +46,7 @@ import { PLACE_NAME, placesFor } from "../../shell/places";
 import { LEVELS_TIP_ID, RoleAndLevelTips, grantWords, roleTip, roleTipId } from "../tips";
 import { Button, Input, Select } from "../../design/primitives";
 import { useInviter } from "../inviter";
+import { KEPT_WORDS, noLongerOffered, useSeenNames, WithdrawnWords } from "../withdrawn";
 
 const utc = (iso: string) => `${iso.slice(0, 16).replace("T", " ")} UTC`;
 
@@ -225,19 +226,22 @@ function CodeChoices({
   chosen,
   onChange,
   label,
+  kept = [],
 }: {
   codes: string[];
   chosen: Set<string>;
   onChange: (next: Set<string>) => void;
   label: (code: string) => string;
+  /** Chosen codes no longer offered: each still shown, ticked and marked, since it is still sent (CO3f). */
+  kept?: string[];
 }) {
   return (
     <span style={{ display: "inline-flex", gap: "var(--sp-8)" }}>
-      {codes.map((code) => (
+      {[...codes, ...kept].map((code) => (
         <label key={code} className="label" style={{ display: "inline-flex", gap: "var(--sp-4)", alignItems: "center" }}>
           <input
             type="checkbox"
-            aria-label={label(code)}
+            aria-label={kept.includes(code) ? noLongerOffered(label(code)) : label(code)}
             checked={chosen.has(code)}
             onChange={(e) => {
               const next = new Set(chosen);
@@ -246,7 +250,7 @@ function CodeChoices({
               onChange(next);
             }}
           />
-          {code}
+          {kept.includes(code) ? noLongerOffered(code) : code}
         </label>
       ))}
     </span>
@@ -272,10 +276,16 @@ function AccessEditor({
   fields?: readonly AccessField[];
 }) {
   const sets = (f: AccessField) => fields.includes(f);
-  const [clearance, setClearance] = useState(person.clearance ?? scheme.levels[0] ?? "");
+  const [picked, setClearance] = useState(person.clearance ?? "");
+  const clearance = picked || (scheme.levels[0] ?? "");
   const [unit, setUnit] = useState(person.org_unit ?? "");
   const [codes, setCodes] = useState(new Set(person.receivable_handling_codes ?? []));
   const [said, setSaid] = useState<string | null>(null);
+  // A level or code chosen here that the scheme, once read, does not have stays on the screen and is said (CO3f).
+  const schemeKnown = scheme.levels.length > 0;
+  const levelWithdrawn = schemeKnown && sets("clearance") && clearance !== "" && !scheme.levels.includes(clearance);
+  const keptCodes = schemeKnown && sets("handling_codes") ? [...codes].filter((c) => !scheme.codes.includes(c)) : [];
+  const notInScheme = [...(levelWithdrawn ? [clearance] : []), ...keptCodes.map((c) => `handling code ${c}`)];
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--sp-12)", alignItems: "center" }}>
       {sets("clearance") ? (
@@ -283,6 +293,7 @@ function AccessEditor({
           {scheme.levels.map((l) => (
             <option key={l} value={l}>{l}</option>
           ))}
+          {levelWithdrawn && <option value={clearance}>{noLongerOffered(clearance)}</option>}
         </Select>
       ) : (
         <span className="label">Clearance {person.clearance ?? "none"}, from Entra ID</span>
@@ -293,7 +304,7 @@ function AccessEditor({
         <span className="label">Unit {person.org_unit ?? "none"}, from Entra ID</span>
       )}
       {sets("handling_codes") ? (
-        <CodeChoices codes={scheme.codes} chosen={codes} onChange={setCodes} label={(c) => `Handling code ${c} for ${person.username}`} />
+        <CodeChoices codes={scheme.codes} kept={keptCodes} chosen={codes} onChange={setCodes} label={(c) => `Handling code ${c} for ${person.username}`} />
       ) : (
         <span className="label">Handling codes {(person.receivable_handling_codes ?? []).join(", ") || "none"}, from Entra ID</span>
       )}
@@ -317,6 +328,11 @@ function AccessEditor({
         Save access
       </Button>
       {said && <span role="status" className="label">{said}</span>}
+      {notInScheme.length > 0 && (
+        <WithdrawnWords>
+          {`${notInScheme.join(" and ")} ${notInScheme.length === 1 ? "is" : "are"} no longer in this deployment's handling scheme. ${KEPT_WORDS}`}
+        </WithdrawnWords>
+      )}
     </div>
   );
 }
@@ -411,6 +427,7 @@ function DisablePanel({
   const who = person.username;
   const others = people.filter((p) => p.id !== person.id && p.enabled && !p.system_account);
   const key = (kind: string, id: string) => `${kind}:${id}`;
+  const personName = useSeenNames(people.map((p) => ({ value: p.id, label: `${p.name} (${p.username})` })));
   return (
     <div role="group" aria-label={`Disable ${who}`} style={{ display: "grid", gap: "var(--sp-8)", border: "1px solid var(--line)", padding: "var(--sp-8)" }}>
       {problem && (
@@ -433,27 +450,38 @@ function DisablePanel({
               ? `${who} answers for ${plan.items.length} ${plan.items.length === 1 ? "thing" : "things"}. Choose who takes each one: nothing is deleted, and every transfer is audited.`
               : `${who} answers for nothing listed here.`}
           </p>
-          {plan.items.map((item) => (
-            <label key={key(item.kind, item.id)} className="label" style={{ display: "grid", gap: "var(--sp-4)" }}>
-              {item.label}
-              <Select
-                aria-label={`Transfer to, for ${item.label}`}
-                value={to[key(item.kind, item.id)] ?? ""}
-                onChange={(e) => setTo({ ...to, [key(item.kind, item.id)]: e.target.value })}
-              >
-                <option value="">Transfer to…</option>
-                {/* ADR-145 Amendment 9: only someone cleared to what the item needs is offered;
-                    the Conduit refuses anyone else in the same words, naming nothing. */}
-                {others
-                  .filter((p) => !item.needs_clearance || clearsMarking(levels, p.clearance, item.needs_clearance))
-                  .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {`${p.name} (${p.username})`}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          ))}
+          {plan.items.map((item) => {
+            // ADR-145 Amendment 9: only someone cleared to what the item needs is offered; the Conduit refuses
+            // anyone else in the same words, naming nothing. A choice a later read no longer offers is kept (CO3f).
+            const offered = others.filter(
+              (p) => !item.needs_clearance || clearsMarking(levels, p.clearance, item.needs_clearance),
+            );
+            const chosen = to[key(item.kind, item.id)] ?? "";
+            const withdrawn = chosen !== "" && !offered.some((p) => p.id === chosen);
+            return (
+              <div key={key(item.kind, item.id)} style={{ display: "grid", gap: "var(--sp-4)" }}>
+                <label className="label" style={{ display: "grid", gap: "var(--sp-4)" }}>
+                  {item.label}
+                  <Select
+                    aria-label={`Transfer to, for ${item.label}`}
+                    value={chosen}
+                    onChange={(e) => setTo({ ...to, [key(item.kind, item.id)]: e.target.value })}
+                  >
+                    <option value="">Transfer to…</option>
+                    {offered.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {`${p.name} (${p.username})`}
+                      </option>
+                    ))}
+                    {withdrawn && <option value={chosen}>{noLongerOffered(personName(chosen))}</option>}
+                  </Select>
+                </label>
+                {withdrawn && (
+                  <WithdrawnWords>{`${personName(chosen)} is no longer offered for ${item.label}. ${KEPT_WORDS}`}</WithdrawnWords>
+                )}
+              </div>
+            );
+          })}
           {withheld === null ? (
             <p role="note" aria-label={`Items of ${who} you may not see`} style={{ margin: 0 }}>
               {`Could not check whether ${who} owns items you may not see. If they do, the disable is refused once the transfers you choose here are made.`}
@@ -524,9 +552,11 @@ function PersonRow({
   administratorSets?: readonly AccessField[];
 }) {
   const customIds = new Set(ctx.custom.map((c) => `role:${c.id}`));
-  const [chosen, setChosen] = useState(
-    new Set((person.roles ?? []).filter((r) => ROLE_IDS.has(r) || customIds.has(r))),
-  );
+  // Only the boxes the administrator has changed are held here; every other box shows what the person holds as last
+  // read (CO3f). So a custom role read after the person is ticked when it lands, and Save never takes it away.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const offered = [...ROLES.map((r) => r.id), ...customIds];
+  const chosen = new Set(offered.filter((id) => toggled[id] ?? (person.roles ?? []).includes(id)));
   const [said, setSaid] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -542,7 +572,6 @@ function PersonRow({
   const reasonId = (role: string) => `withheld-${person.id}-${role}`;
   const presetRoles = [...[...chosen].filter((r) => !ROLE_IDS.has(r)), ...SUPER_USER];
   const presetWithheld = withheldRights([...presetRoles, ...others], held, ctx);
-  const offered = [...ROLES.map((r) => r.id), ...customIds];
   const changed = offered.some((id) => chosen.has(id) !== (person.roles ?? []).includes(id));
   const levels = ctx.rows?.rows.find((r) => r.id === person.id)?.levels ?? [];
   const status = !person.enabled ? "Disabled" : person.must_set_password ? "Invited — must set a password" : null;
@@ -600,10 +629,7 @@ function PersonRow({
               checked={chosen.has(role.id)}
               onChange={(e) => {
                 if (withheld(role.id).length) return;
-                const next = new Set(chosen);
-                if (e.target.checked) next.add(role.id);
-                else next.delete(role.id);
-                setChosen(next);
+                setToggled({ ...toggled, [role.id]: e.target.checked });
               }}
             />
             {withheld(role.id).length > 0 && (
@@ -626,10 +652,7 @@ function PersonRow({
                 checked={chosen.has(`role:${c.id}`)}
                 onChange={(e) => {
                   if (withheld(`role:${c.id}`).length) return;
-                  const next = new Set(chosen);
-                  if (e.target.checked) next.add(`role:${c.id}`);
-                  else next.delete(`role:${c.id}`);
-                  setChosen(next);
+                  setToggled({ ...toggled, [`role:${c.id}`]: e.target.checked });
                 }}
               />{" "}
               {c.team ? `${c.name} (team)` : c.name}
@@ -675,7 +698,8 @@ function PersonRow({
                 style={presetWithheld.length ? NOT_OFFERED_STYLE : undefined}
                 onClick={() => {
                   if (presetWithheld.length) return;
-                  setChosen(new Set(presetRoles));
+                  // The built-in boxes become the preset's; custom roles stay as they are.
+                  setToggled({ ...toggled, ...Object.fromEntries([...ROLE_IDS].map((id) => [id, SUPER_USER.includes(id)])) });
                 }}
               >
                 Super user
@@ -796,6 +820,9 @@ function ArrivalRow({
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const chosen = eligible.find((p) => p.id === target);
+  // An account a later list no longer offers stays chosen on the screen and is said; Join is not offered for it (CO3f).
+  const personName = useSeenNames(people.map((p) => ({ value: p.id, label: `${p.name} (${p.username})` })));
+  const withdrawn = target !== "" && !chosen;
   return (
     <tr>
       <td>
@@ -812,6 +839,7 @@ function ArrivalRow({
               {eligible.map((p) => (
                 <option key={p.id} value={p.id}>{`${p.name} (${p.username})`}</option>
               ))}
+              {withdrawn && <option value={target}>{noLongerOffered(personName(target))}</option>}
             </Select>
             <Button
               aria-label={`Join ${them}`}
@@ -822,6 +850,9 @@ function ArrivalRow({
               Join
             </Button>
           </div>
+          {withdrawn && (
+            <WithdrawnWords>{`${personName(target)} is no longer offered to join. Choose another account to join.`}</WithdrawnWords>
+          )}
           {confirming && chosen && (
             <div
               role="group"
@@ -959,9 +990,15 @@ export const GUEST_WORDS = "Guest: homed outside this organisation's Entra ID; s
 function GuestsForm({ api, administratorSets }: { api: AdminApi; administratorSets: readonly AccessField[] }) {
   const [admitted, setAdmitted] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The changes answered so far. A read asked before a change was answered, and answered after it, is late and is
+  // dropped, so the box never goes back over what the administrator has saved (CO3f).
+  const changed = useRef(0);
   useEffect(() => {
+    const asked = changed.current;
     void guestSignIn(api)
-      .then((g) => setAdmitted(g.admitted))
+      .then((g) => {
+        if (asked === changed.current) setAdmitted(g.admitted);
+      })
       .catch((e: Error) => setProblem(e.message));
   }, [api]);
   return (
@@ -980,6 +1017,7 @@ function GuestsForm({ api, administratorSets }: { api: AdminApi; administratorSe
             const next = e.target.checked;
             void setGuestSignIn(api, next)
               .then((g) => {
+                changed.current += 1;
                 setProblem(null);
                 setAdmitted(g.admitted);
               })
@@ -1029,6 +1067,10 @@ function AddByObjectIdForm({ api, onAdded }: { api: AdminApi; onAdded: (p: Perso
   );
 }
 
+/** AD2 draws a fresh form when what it was drawn from changes; this says so (CO3f). */
+export const REDRAWN_WORDS =
+  "What you can give has changed, so this form was cleared. Check every field again before you invite.";
+
 /** The invite form is drawn only when everything it reads has loaded (AD2; one loader in AD5): the inviter's own details,
  * the handling scheme, the roles' catalogue (which decides the role boxes offered), how people sign in (which decides
  * whether this form is drawn at all, or Entra's instead; one that cannot be read is Keycloak's, as before) and the giver's own rights. Until then it says it is reading; for each read that could
@@ -1051,11 +1093,17 @@ function InviteGate({
   onInvited: (d: SignInDelivery) => void;
 }) {
   const giverKnown = Boolean(rest.ctx.giver);
+  // What the drawn form was drawn from, and whether it has been drawn afresh since: a form cleared by a later read is
+  // said to have been, never cleared silently (CO3f).
+  const drawnFrom = useRef<string | null>(null);
+  const redrawn = useRef(false);
   if (read.state === "ready" && schemeRead.state === "ready" && roles === "ready" && signIn === "ready" && giverKnown) {
     const { inviter } = read;
     const { scheme } = schemeRead;
     const key = [inviter.clearance, inviter.codes.join(","), scheme.levels.join(","), scheme.codes.join(",")].join("|");
-    return <InviteForm key={key} inviter={inviter} scheme={scheme} {...rest} />;
+    if (drawnFrom.current !== null && drawnFrom.current !== key) redrawn.current = true;
+    drawnFrom.current = key;
+    return <InviteForm key={key} redrawn={redrawn.current} inviter={inviter} scheme={scheme} {...rest} />;
   }
   const unavailable = [
     read.state === "unavailable" ? "Your own clearance and handling codes could not be read" : null,
@@ -1089,12 +1137,15 @@ function InviteForm({
   inviter,
   ctx,
   onInvited,
+  redrawn,
 }: {
   api: AdminApi;
   scheme: Scheme;
   inviter: Inviter;
   ctx: Context;
   onInvited: (d: SignInDelivery) => void;
+  /** Drawn afresh because what the inviter can give changed (AD2). */
+  redrawn: boolean;
 }) {
   const [username, setUsername] = useState("");
   const [first, setFirst] = useState("");
@@ -1149,6 +1200,7 @@ function InviteForm({
       style={{ display: "grid", gap: "var(--sp-8)", maxWidth: 520, border: "1px solid var(--border-subtle)", padding: "var(--sp-12)" }}
     >
       <h2 className="value" style={{ margin: 0 }}>Invite a person</h2>
+      {redrawn && <WithdrawnWords>{REDRAWN_WORDS}</WithdrawnWords>}
       <p className="label" style={{ margin: 0 }}>
         They are signed in by an emailed link when this deployment has a mail server and you give an address; otherwise you
         are shown a one-time code to give them in person. Nobody can be given more than you hold.
@@ -1267,6 +1319,7 @@ function WithoutAuthor({
 }) {
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [said, setSaid] = useState<string | null>(null);
+  const personName = useSeenNames(people.map((p) => ({ value: p.id, label: `${p.name} (${p.username})` })));
   if (!rows.without_author.length) return null;
   const candidates = people.filter((p) => p.enabled && !p.system_account);
   return (
@@ -1274,37 +1327,44 @@ function WithoutAuthor({
       <p style={{ margin: 0 }}>
         {`${rows.without_author.length === 1 ? "A case" : `${rows.without_author.length} cases`} of your unit ${rows.without_author.length === 1 ? "has" : "have"} no Author: nobody can share ${rows.without_author.length === 1 ? "it" : "them"}, or answer for ${rows.without_author.length === 1 ? "it" : "them"}.`}
       </p>
-      {rows.without_author.map((c) => (
-        <div key={c.investigation_id} style={{ display: "flex", flexWrap: "wrap", gap: "var(--sp-8)", alignItems: "end" }}>
-          <span className="admin-case__name" data-case-name>{c.name}</span>
-          <Select
-            aria-label={`Author for ${c.name}`}
-            value={chosen[c.investigation_id] ?? ""}
-            onChange={(e) => setChosen({ ...chosen, [c.investigation_id]: e.target.value })}
-          >
-            <option value="">Choose a person</option>
-            {candidates.map((p) => (
-              <option key={p.id} value={p.id}>
-                {`${p.name} (${p.username})`}
-              </option>
-            ))}
-          </Select>
-          <Button
-            aria-label={`Name an Author of ${c.name}`}
-            disabled={!chosen[c.investigation_id]}
-            onClick={() =>
-              void nameAnAuthor(api, c.investigation_id, chosen[c.investigation_id] ?? "")
-                .then(() => {
-                  setSaid(`${people.find((p) => p.id === chosen[c.investigation_id])?.name ?? "They"} is now an Author of ${c.name}.`);
-                  onNamed();
-                })
-                .catch((e: Error) => setSaid(e.message))
-            }
-          >
-            Name an Author
-          </Button>
-        </div>
-      ))}
+      {rows.without_author.map((c) => {
+        // A person chosen here whom a later list no longer offers stays chosen and is said (CO3f).
+        const picked = chosen[c.investigation_id] ?? "";
+        const withdrawn = picked !== "" && !candidates.some((p) => p.id === picked);
+        return (
+          <div key={c.investigation_id} style={{ display: "flex", flexWrap: "wrap", gap: "var(--sp-8)", alignItems: "end" }}>
+            <span className="admin-case__name" data-case-name>{c.name}</span>
+            <Select
+              aria-label={`Author for ${c.name}`}
+              value={picked}
+              onChange={(e) => setChosen({ ...chosen, [c.investigation_id]: e.target.value })}
+            >
+              <option value="">Choose a person</option>
+              {candidates.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {`${p.name} (${p.username})`}
+                </option>
+              ))}
+              {withdrawn && <option value={picked}>{noLongerOffered(personName(picked))}</option>}
+            </Select>
+            <Button
+              aria-label={`Name an Author of ${c.name}`}
+              disabled={!picked}
+              onClick={() =>
+                void nameAnAuthor(api, c.investigation_id, picked)
+                  .then(() => {
+                    setSaid(`${people.find((p) => p.id === picked)?.name ?? "They"} is now an Author of ${c.name}.`);
+                    onNamed();
+                  })
+                  .catch((e: Error) => setSaid(e.message))
+              }
+            >
+              Name an Author
+            </Button>
+            {withdrawn && <WithdrawnWords>{`${personName(picked)} is no longer offered for ${c.name}. ${KEPT_WORDS}`}</WithdrawnWords>}
+          </div>
+        );
+      })}
       {said && (
         <p role="status" className="label" style={{ margin: 0 }}>
           {said}
@@ -1360,7 +1420,12 @@ export function People({ api, rights = null }: { api: AdminApi; rights?: Readonl
       .catch(() => undefined);
   };
   useEffect(() => {
-    listPeople(api).then(setPeople).catch((e: Error) => setProblem(e.message));
+    listPeople(api)
+      .then((found) => {
+        setPeople(found);
+        setProblem(null);
+      })
+      .catch((e: Error) => setProblem(e.message));
     listArrivals(api).then(setArrivals).catch((e: Error) => setArrivalsProblem(e.message));
     signInKind(api)
       .then((k) => {
@@ -1381,8 +1446,8 @@ export function People({ api, rights = null }: { api: AdminApi; rights?: Readonl
     readContext();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api.apiBaseUrl, api.bearerToken]);
-  if (problem) return <p role="alert">{problem}</p>;
-  if (!people) return <p className="label">Reading the people…</p>;
+  // A later read that fails is said above what was already read, which stays with what is typed in it (CO3f).
+  if (!people) return problem ? <p role="alert">{problem}</p> : <p className="label">Reading the people…</p>;
   const saved = (p: PersonAccount) => setPeople((current) => (current ?? []).map((x) => (x.id === p.id ? p : x)));
   return (
     <>
@@ -1390,6 +1455,7 @@ export function People({ api, rights = null }: { api: AdminApi; rights?: Readonl
         A role grants what a person may do, never what they may see: that stays their clearance and the cases they are given.
         Other grants (single rights, older roles) are kept as they are.
       </p>
+      {problem && <p role="alert">{problem}</p>}
       {entra && (
         <p className="label" style={{ margin: 0 }}>
           {entraPeopleWords(administratorSets)}

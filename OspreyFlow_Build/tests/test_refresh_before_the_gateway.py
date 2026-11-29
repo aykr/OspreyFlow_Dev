@@ -177,7 +177,9 @@ def test_no_gateway_is_no_refusal_on_its_account(deployment: Path) -> None:
 def _after_the_gateway_database(deployment: Path) -> None:
     """The v0.4.12 deployment as `ospreyflow apply` leaves it past Amendment 2, but before the
     Conduit's settings mounts: today's gateway and its database, the Conduit's key for it, and the
-    three secrets held; still v0.4.12's api mounts and top-level volumes."""
+    three secrets held; still v0.4.12's api mounts and top-level volumes. **It holds no password for
+    the token reader** (ADR-135 Amendment 15): no deployment made before that role does, and refresh
+    never mints a secret (ADR-114 Amendment 39), so this state is exactly what a real 0.6.1 holds."""
     today = yaml.safe_load(render(OspreyConfig(), allow_unpinned=True).artefacts["compose.yaml"])
     document = _compose(deployment)
     for name in ("litellm", "litellm-db"):
@@ -192,6 +194,64 @@ def _after_the_gateway_database(deployment: Path) -> None:
             "OSPREY_LITELLM_SALT_SECRET=held-salt\n"
             "OSPREY_LITELLM_DB_PASSWORD=held-db\n"
         )
+
+
+def _held(folder: Path) -> dict[str, str]:
+    lines = (folder / "deployment.env").read_text(encoding="utf-8").splitlines()
+    return dict(line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
+
+
+READER = "OSPREY_LITELLM_TOKENS_READ_PASSWORD"
+
+
+def test_the_pre_slice_deployment_holds_no_reader_password_as_a_real_one_does(
+    deployment: Path,
+) -> None:
+    """Rule 15, the fixture's own guard: a deployment made before the read-only role never held its
+    password, so neither does the fixture that stands for one (found by the round-7 verifier: the
+    line had been added to it, and the refusal below was hidden)."""
+    _after_the_gateway_database(deployment)
+    assert READER not in _held(deployment)
+    assert "held-reader" not in (deployment / "deployment.env").read_text(encoding="utf-8")
+
+
+def test_an_upgrade_of_a_deployment_that_holds_no_reader_password_is_not_refused(
+    deployment: Path,
+) -> None:
+    """The row of AD1c round 8. `ospreyflow update` and `start --build` run this pass: a 0.6.1
+    deployment (the owner's own) holds no password for the token reader, refresh never mints one,
+    and the render must not make it required, or every existing deployment's upgrade is refused
+    until an `apply`. The pass is green, nothing is minted, and the step's variable is optional."""
+    _after_the_gateway_database(deployment)
+    refresh.files_up_to_date(_checkout(deployment))  # never RefreshFailed
+    assert refresh._unset_required(deployment) == []
+    assert READER not in _held(deployment)  # refresh minted nothing (Amendment 39)
+    step = _compose(deployment)["services"]["litellm-db"]["environment"]
+    assert step[READER].startswith("${" + READER + ":-"), step[READER]
+
+
+def test_the_conduit_of_that_deployment_says_in_words_that_it_cannot_read_the_tokens(
+    deployment: Path,
+) -> None:
+    """The graceful state the upgrade leaves: no password, so no reader, and the sweep says in its
+    own fixed words to run `ospreyflow apply` (nothing is removed, no key is read)."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from services.api.gateway_tokens import NOT_SET_UP_WORDS, PostgresGatewayTokens
+    from services.api.model_admin import ModelAdmin
+
+    _after_the_gateway_database(deployment)
+    refresh.files_up_to_date(_checkout(deployment))
+    environment = _held(deployment)
+    assert READER not in environment
+    reader = PostgresGatewayTokens.from_env(environment)
+    assert reader is None
+    unread, found = asyncio.run(
+        ModelAdmin._read_engine_tokens(SimpleNamespace(_gateway_tokens=reader))  # type: ignore[arg-type]  # noqa: SLF001
+    )
+    assert unread == NOT_SET_UP_WORDS and found == []
+    assert "ospreyflow apply" in unread
 
 
 def test_a_required_secret_the_deployment_does_not_hold_is_refused_and_nothing_changes(

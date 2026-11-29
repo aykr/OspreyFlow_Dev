@@ -35,6 +35,9 @@ ModelAdminAction = Literal[
     "engine_checked",
     "engine_check_cancelled",
     "engine_check_expired",
+    # AD1c: an access token left on the gateway by an engine the record does not hold, removed by
+    # `python -m services.api.model_keys clear-orphans` (by derivation: no key is read or listed).
+    "engine_token_removed",
 ]
 ConnectionOutcome = Literal[
     "ok",

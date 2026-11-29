@@ -130,14 +130,18 @@ def _named(args: Any) -> str:
 def guarded_popen(
     popen: type[subprocess.Popen[Any]], switch: Path, shim_dir: Path | None = None
 ) -> type[subprocess.Popen[Any]]:
-    """`popen`, refusing a docker call with a skip in words while `switch` exists: all but the one
-    command `is_the_caddy_validation` names, which is handed the real docker."""
+    """`popen`, refusing a docker call with a skip in words while `switch` exists: all but the two
+    commands `is_the_caddy_validation` and `is_the_verifier_check` name, which are handed the real
+    docker."""
 
     class Guarded(popen):  # type: ignore[valid-type, misc]
         def __init__(self, args: Any, *rest: Any, **kwargs: Any) -> None:
             if switch.exists() and starts_docker(args):
                 asking = os.environ.get("PYTEST_CURRENT_TEST", "")
-                if rest or not is_the_caddy_validation(args, kwargs, asking):
+                if rest or not (
+                    is_the_caddy_validation(args, kwargs, asking)
+                    or is_the_verifier_check(args, kwargs, asking)
+                ):
                     pytest.skip(why(switch, _named(args)), allow_module_level=True)
                 real = the_real_docker(shim_dir)
                 if real:
@@ -215,6 +219,70 @@ def is_the_caddy_validation(args: Any, kwargs: dict[str, Any], asking: str) -> b
         if flag != "-v" or rest != "ro" or not _a_folder_under_the_temporary_one(host):
             return False
     return args[-4:] == [CADDY_IMAGE, "sh", "-c", CADDY_SCRIPT]
+
+
+# --- The second exempt command (the owner's ruling of 25 November 2026, about 13:40 UTC) -------------
+#
+# **Exempt: exactly one more command, and nothing else.** Slice AD1c's test of the token reader's
+# verifier (`tests/harness/test_gateway_token_reader_role.py`, `test_the_verifier_command_runs_in_the_
+# pinned_image`) runs the `litellm-db` step's own verifier command once in the pinned `postgres` image:
+# every other real-database case runs the step with the host's `sh`, `perl` and `psql`, so none of them
+# would fail if the image's Perl could not make the verifier (the step then leaves the reader with no
+# password and exits 0, and `clear-orphans` can never read on a real deployment). It is matched on its
+# whole shape, as `subprocess.run` hands it to `Popen`, and on the test asking:
+#
+#     docker run --rm --network none -e OSPREY_LITELLM_TOKENS_READ_PASSWORD=<a throwaway password>
+#         postgres:16.4@sha256:<the registry's digest> sh -c <harness.render.verifier_check_script()>
+#
+# **with no mount at all** (it needs none), no other flag, no other variable. Any difference is refused
+# as before: another image, tag or digest, no `--rm`, a network, a mount, another variable or none
+# valued, another script or program, a shell, an environment, another executable, another test asking
+# (the Caddy test included), and every other docker command. The one exempt call is handed the real
+# docker, found on the `PATH` without the refusing shims' folders, exactly as the Caddy command is.
+#
+# **It moves to the server's container checks when 52 is live, and the exemption comes out** (the
+# owner: do not wait for the server's checks, patch 52's server half being installed only that night;
+# use D234's pattern). The script is not copied here: it is the render's own text, read when the call
+# is matched, so that the test can never run a script the step does not.
+VERIFIER_TEST = "tests/harness/test_gateway_token_reader_role.py"
+#: The pinned `postgres` tag (`harness.render.POSTGRES_IMAGE`) and the registry's own index digest for
+#: it, read with `docker buildx imagetools inspect postgres:16.4` on 25 November 2026. The committed
+#: reference render's digests are stand-ins (made from the reference's text), so there is no digest of
+#: the render's own to take; a test holds the tag equal to the render's.
+VERIFIER_IMAGE = (
+    "postgres:16.4@sha256:e62fbf9d3e2b49816a32c400ed2dba83e3b361e6833e624024309c35d334b412"
+)
+VERIFIER_VARIABLE = "OSPREY_LITELLM_TOKENS_READ_PASSWORD"
+#: What a throwaway password is made of (`secrets.token_urlsafe`): nothing a shell would read.
+_THROWAWAY_PASSWORD = re.compile(r"[A-Za-z0-9_-]{8,64}")
+
+
+def _the_verifier_script() -> str | None:
+    """The render's own verifier command as a container's shell runs it; `None` if it cannot be read
+    (the command is then refused, as any other would be)."""
+    try:
+        from harness.render import verifier_check_script
+    except Exception:  # noqa: BLE001 - whatever stops the import, the call is refused
+        return None
+    return verifier_check_script()
+
+
+def is_the_verifier_check(args: Any, kwargs: dict[str, Any], asking: str) -> bool:
+    """Whether this `Popen` call is the verifier test's one command, asked by that test."""
+    if asking.partition("::")[0] != VERIFIER_TEST:
+        return False
+    if kwargs.get("shell") or kwargs.get("env") is not None or kwargs.get("executable"):
+        return False
+    if not isinstance(args, list) or not all(isinstance(word, str) for word in args):
+        return False
+    head = ["docker", "run", "--rm", "--network", "none", "-e"]
+    if len(args) != len(head) + 5 or args[: len(head)] != head:
+        return False
+    name, equals, value = args[len(head)].partition("=")
+    if name != VERIFIER_VARIABLE or not equals or not _THROWAWAY_PASSWORD.fullmatch(value):
+        return False
+    script = _the_verifier_script()
+    return script is not None and args[-4:] == [VERIFIER_IMAGE, "sh", "-c", script]
 
 
 def _a_refusing_shims_folder(folder: str, shim_dir: Path | None) -> bool:
