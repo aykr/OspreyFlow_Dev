@@ -197,8 +197,25 @@ functions:
   - id: working-set
     name: "Working set, delta stream, cap refusal, batch expansion (\"large sets\")"
     where: "apps/workspace/src/workingset/ (store and deltaClient: 713 plain; BatchExpansion, ViewOverCap: 675 React); apps/workspace/src/canvas/CapRefusalPrompt.tsx, LargeExpansionPrompt.tsx"
-    slice: "GG2"
-    scenario: ""
+    slice: "GG2e1"
+    scenario: "GW1, GW2, GW3, GW4, GW5, GW6, GW7, GW8, GW9, GW10, GW11, GW12, GW13, GW14, GW15, GW16, GW17, GW18, GW19, GW20, GW21, GW22, GW23, GW24, GW25, GW26, GW27, GW28, GW29, GW30, GW31, GW32, GW33, GW34, GW35, GW36, GW37, GW38, GW39, GW40, GW41, GW63, GW64, GW65, GW66, GW67, GW68, GW69, GW70, GW71, GW72, GW73, GW74, GW75, GW76, GW77, GW78, GW79, GW80, GW81, GW82, GW83, GW84, GW85, GW86, GW87, GW88, GW89, GW90, GW91, GW92, GW93, GW94, GW95, GW96, GW97, GW98"
+    route: ""
+    status: "planned"
+  # Slice GG2f2: the cap's third choice, a batch expansion started, followed and opened at /cases/graph/batch?case=…&job=…, a row of its
+  # own as GR4a's board page got one (one id is one page in a tree). Its route stays empty until I8.
+  - id: working-set-batch
+    name: "A batch expansion, started from the cap's refusal, followed and opened"
+    where: "apps/workspace/src/workingset/BatchExpansion.tsx; GOV.UK page apps/pages/server/batchExpansion.ts"
+    slice: "GG2f2"
+    scenario: "GW42, GW43, GW44, GW45, GW46, GW47, GW48, GW49, GW50, GW51, GW52, GW53, GW60, GW61, GW62"
+    route: ""
+    status: "planned"
+  # Slice GG2f2: adding many to the case's graph from a pasted list, counted first, at /cases/graph/add?case=…. Its route stays empty until I8.
+  - id: working-set-add
+    name: "Add many to the graph from a list of identifiers"
+    where: "apps/workspace/src/search/AddFromList.tsx; GOV.UK page apps/pages/server/addByList.ts"
+    slice: "GG2f2"
+    scenario: "GW54, GW55, GW56, GW57, GW58, GW59"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -207,6 +224,16 @@ functions:
     where: "apps/workspace/src/investigation/, apps/workspace/src/views/, apps/workspace/src/history/"
     slice: "R4 (list), R5"
     scenario: "A7, B14, B21, CS1, CS2, CS3, CS4, CS5, CS6, CS7, CS8, CS9, CS10, CS11, CS12, CS13, CS14, CS15, CS16, CS17, CS18, CS19, CS20, CS21, CS22, CS23, CS24, CS25, CS26, CS27, CS28, CS29, CS30, CS31, CS32, CS33, CS34, CS35, CS36, CS37, CS38, CS39, CS40, CS41, CS42, CS43, CS44, CS45, CS46, CS47, CS48, CS49, CS50, CS51, CS52, CS53, CS54, CS55, CS56, CS57, CS58, CS59, CS60, CS61"
+    route: ""
+    status: "planned"
+  # Slice GG2b: one saved view of a case, opened read-only at /cases/views?case=…&view=…, drawn by the graph module with its graph as paged
+  # tables. A row of its own because `cases-and-views` is the case page's (`server/cases.ts`) and one id is one page in a tree. Its route
+  # stays empty until I8.
+  - id: saved-view
+    name: "A saved view, drawn read-only, and its graph as tables"
+    where: "apps/workspace/src/views/ (a saved view, opened on the canvas); GOV.UK page apps/pages/server/savedView.ts"
+    slice: "GG2b"
+    scenario: "GV1, GV2, GV3, GV4, GV5, GV6, GV7, GV8, GV9, GV10, GV11, GV12, GV13, GV14, GV15, GV16"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -264,12 +291,13 @@ functions:
     scenario: "BD1, BD2, BD3, BD4, BD5, BD6, BD7, BD8, BD9, BD10, BD11, BD12, BD13, BD14, BD15, BD16, BD17, BD18, BD19, BD20, BD21, BD22, BD23, BD24, BD25, BD26, BD27, BD28, BD29, BD30, BD31"
     route: ""
     status: "planned"
-  # The plan has not yet named a build for this row. C5 (spec/08) is proposed, not owner-ruled; the Matrix has none.
+  # Slice GG2d (the owner, 26 November 2026: "The Matrix is GG2d's"): the Matrix on the saved view page, Scenario GV's rows GV17 to GV28.
+  # C5 (spec/08) is proposed, not owner-ruled. Ownership has no page yet (GG4h gives it a row of its own); the route stays empty.
   - id: matrix-ownership
     name: "Matrix and Ownership views"
     where: "apps/workspace/src/matrix/, apps/workspace/src/ownership/"
-    slice: "R6"
-    scenario: ""
+    slice: "GG2d"
+    scenario: "GV17, GV18, GV19, GV20, GV21, GV22, GV23, GV24, GV25, GV26, GV27, GV28"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -392,9 +420,9 @@ functions:
     status: "planned"
   - id: map-and-site-plans
     name: "Map and site plans (heat layer, hotspot histogram, boundary filter, gazetteers, site calibration)"
-    where: "apps/workspace/src/map/, apps/workspace/src/site/"
-    slice: "GG5"
-    scenario: "A1, A2, A3, B17"
+    where: "apps/workspace/src/map/, apps/workspace/src/site/; GOV.UK page apps/pages/server/caseMap.ts (a saved view's places on a case map)"
+    slice: "GG5, GG5b2, GG5d1"
+    scenario: "A1, A2, A3, B17, MP20, MP21, MP22, MP23, MP24, MP25, MP26, MP27, MP28, MP29, MP30, MP31, MP32, MP33, MP34, MP35, MP36, MP37, MP38, MP39, MP40, MP41, MP42, MP43, MP44, MP45, MP46, MP47, MP48"
     route: ""
     status: "planned"
   - id: sign-in-session

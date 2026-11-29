@@ -1,0 +1,12 @@
+# First pass
+GREEN (plant not caught): GW82 Louvain run on the main thread: 1 passed (4.0s)
+GREEN (plant not caught): GW83 another group folded: 1 passed (4.3s)
+RED: GW84 Collapse all folding only the first: Error: expect(locator).toHaveAttribute(expected) failed / 1 failed
+RED: GW85 the worker built as a blob: URL: Error: expect(locator).toHaveCount(expected) failed / 1 failed
+RED: GW86 the worker fed more than this reader's graph: Error: expect(locator).toHaveCount(expected) failed / 1 failed
+RED: GW87 bubbles by community ignored: Error: expect(locator).toHaveText(expected) failed / 1 failed
+RED: GW89 LG3's proof removed: 1 failed / 48 passed (55.1s)
+
+# The two not caught, after the fix (GW82: the worker now counts what it answered, which the case reads; GW83: the case checks which group folded)
+RED: GW82 Louvain run on the main thread: 1 failed
+RED: GW83 another group folded: Error: expect(locator).toHaveText(expected) failed / 1 failed
