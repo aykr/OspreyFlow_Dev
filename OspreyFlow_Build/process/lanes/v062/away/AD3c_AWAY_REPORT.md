@@ -111,7 +111,7 @@ November. Nothing pushed, merged into main or rebased. **No finding of the owner
   `TMPDIR`). Two were load: DR11 (the same closed-address case, `document.test.ts`, not this part's) and CS61 (a 5 s
   timeout); each passed three of three when run again. They are the same kind as BD26 and CS38 in the earlier reports;
 - lint, typecheck, `no_react_check`, ruff: clean. pytest, the row's 13 files (with `test_ui_words_check.py`,
-  `test_copy_says_no_client.py` and `harness/test_pages_setting.py`, which the first report did not show): 808 passed;
+  `test_copy_says_no_client.py` and `tests/harness/test_pages_setting.py`, which the first report did not show): 808 passed;
 - keyboard, `playwright … keyboard/admin-`: 5 passed (AX14 ×2, AK1 to AK3);
 - `make citation-check`, `ui-words-check`, `design-check`, `route-coverage-check`, `test-file-coverage-check`: all exit 0.
 
