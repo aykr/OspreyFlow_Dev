@@ -1,12 +1,13 @@
-// The GOV.UK tree's cases page with scripts switched off (slices GR1a and GR1e; ADR-152 decision 6 and invariant I4; `CLAUDE.md` rule 13;
-// scenario CS13 and CS25): the same pages, the same stops in the same order, and each link still does what it says, because the page needs no script.
-// `../keyboard/cases.spec.ts` is the same walk with scripts on. New case (slice GR1b; scenario CS41): every field is shown and the form
-// posts with no script.
+// The GOV.UK tree's cases page with scripts switched off (slices GR1a, GR1e and GR1d; ADR-152 decision 6 and invariant I4; `CLAUDE.md`
+// rule 13; scenario CS13, CS25 and CS60): the same pages, the same stops in the same order, and each link and form still does what it
+// says, because the page needs no script. `../keyboard/cases.spec.ts` is the same walk with scripts on. New case (slice GR1b; scenario
+// CS41): every field is shown and the form posts with no script. The saved views (slice GR1d): a view is saved, shared and deleted by
+// plain forms.
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { CASE_TAB_ORDER, LIST_TAB_ORDER, openCases, withCases } from "../casesServer.js";
+import { ASKING_TAB_ORDER, CASE_TAB_ORDER, LIST_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, openCases, withCases } from "../casesServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -26,7 +27,9 @@ test.describe("the cases page with scripts switched off", () => {
       await openCases(page, base, "/cases?case=k-harbour");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
       await expect(page.getByText("A saved trend")).toBeVisible();
-      expect(await tabOrder(page)).toEqual(CASE_TAB_ORDER);
+      expect(await caseTabOrder(page)).toEqual(VIEWS_TAB_ORDER);
+      await openCases(page, base, "/cases?case=k-harbour&delete=kv-night");
+      expect(await caseTabOrder(page)).toEqual(ASKING_TAB_ORDER);
     });
   });
 
@@ -56,10 +59,13 @@ test.describe("the cases page with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#history$`));
       await expect(page.locator(":target")).toHaveText("History");
+      await page.getByRole("link", { name: "Saved views", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(":target")).toHaveText("Saved views");
       await expect(page.getByRole("table", { name: "Changes to this case, in the order the case records them" }).getByRole("rowheader")).toHaveText(["Seeded", "Edited the brief"]);
       await openCases(page, base, "/cases?case=k-ferry");
       await expect(page.getByText("Nothing has changed in this case yet.")).toBeVisible();
-      expect(await tabOrder(page)).toEqual(CASE_TAB_ORDER);
+      expect(await caseTabOrder(page)).toEqual(CASE_TAB_ORDER);
     });
   });
 
@@ -84,5 +90,40 @@ test.describe("the cases page with scripts switched off", () => {
       },
       "creator",
     );
+  });
+
+  test("CO5 (CS60): with no script a view is saved, shared and deleted by its forms, each saying what was done", async ({ page }) => {
+    await withCases(assets, async (base) => {
+      await openCases(page, base, "/cases?case=k-harbour");
+      await page.getByRole("textbox", { name: "Name" }).focus();
+      await page.keyboard.type("Spring arrivals");
+      for (const typed of ["1", "3", "2026"]) {
+        await page.keyboard.press("Tab");
+        await page.keyboard.type(typed);
+      }
+      await page.getByRole("button", { name: "Save the view" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toHaveText("Your view was saved. Only you can see it until you share it with the case.");
+      await page.getByRole("button", { name: /^Share with the case ?: Spring arrivals$/ }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toHaveText("Your view is now shared with the case.");
+      await page.getByRole("link", { name: "Delete Spring arrivals" }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Delete the view" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status")).toHaveText("Your view was deleted. Nothing else was deleted with it.");
+      await expect(page.getByRole("table", { name: "Saved views in this case" }).getByRole("rowheader")).toHaveText(["Night berths", "Shared manifests"]);
+      // A window that ends before it starts is said with no script, against the end date.
+      await page.getByRole("textbox", { name: "Name" }).focus();
+      await page.keyboard.type("Backwards");
+      for (const typed of ["2", "3", "2026", "1", "3", "2026"]) {
+        await page.keyboard.press("Tab");
+        await page.keyboard.type(typed);
+      }
+      await page.getByRole("button", { name: "Save the view" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert").getByRole("link", { name: "The end date must be the same as or after the start date" })).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Backwards");
+    });
   });
 });

@@ -598,3 +598,34 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 ### New row 49 (27 November 2026, the owner's ruling at about 13:45 UTC: SE9j question 4 (b), a Vault part after 0.7.0)
 
 **Lower incidents placed in a marked grid again.** With SE9j (question 4 (a)), an incident marked below its grid cell is not geocoded into it, and scenario A1 is narrowed to say so. After 0.7.0, a Vault security part gives `site_cell` its own marking in both analytics adapters (`analytics_duckdb` and `analytics_clickhouse`), so an incident below its cell can be placed again without telling its reader the cell is there. Its conformance case is written first (rule 1). A1's narrowing is then taken back.
+
+### New rows 50 and 51 (28 November 2026, WS4a's two accepted gaps in a test: round 3 on the standing line, tip `bf2fee695b`)
+
+- **50.** `apps/workspace/keyboard/canvas-compare.spec.ts`, case 3 (ADR-119's community links, the `communities` scene), has never been shown red in the comparison itself. The only red on record came from a wait that the spec later removed. The plant must be run again at the real call site (rule 15, second paragraph).
+- **51.** `apps/workspace/keyboard/canvasCompare.ts`: `CEILING`'s comment says the ceiling (share 0.0005) is below the smallest share any planted fault gave in its own scene. No test or record shows each plant's share against it. A test, or the run's record, must show each one.
+
+### New row 52 (28 November 2026, GG3a's accepted gap in a test: round 6 on the standing line, tip `bd669de089`)
+
+- **52.** `apps/pages/test/govuk/search.test.ts`, Scenario SP6: a refused search (422) shows "the same words beside the field". No test checks the inline message beside a field, or its `aria-invalid` and `aria-describedby` link. If the page stopped passing the refusal's lines to the form, or the template stopped writing the inline messages, every test would stay green.
+
+### New row 53 (28 November 2026, the owner's ruling at about 17:10 UTC: GG4d's Q4 approved as built)
+
+- **53.** A board's drawn item can name its source document by form. GG4d offers the source note alone, because no route lists a case's documents for a picker. It needs that list (or GG3's document pages) first; then a later part offers the choice, with its access-control test (rule 4).
+
+### New row 54 (28 November 2026, CO3g's accepted gap in a test: round 3 on the standing line, tip `b9abf3ea94`)
+
+- **54.** `OspreyFlow_Build/tests/golden/release_evidence.py`, RL2's release-evidence command: every case calls the coroutine `record()` directly, and nothing runs `main()` as `RL2.md` documents it. Three things are untested:
+  - the argparse wiring (`--model` limited to `EXTRACTION_MODELS`; `--ollama-url` and `--out` required);
+  - a refusal printing why and writing nothing (exit 1);
+  - the documented invocation from `OspreyFlow_Core`.
+  It must be covered before RL2 runs the command on the server.
+
+### New rows 55 to 57 (28 November 2026, the owner's answers to the drafting indexes, about 18:45 UTC)
+
+- **55. Map keys kept as model keys are kept** (A-O-A8 (b), late). `services/api/map_admin.py` holds map keys in plain text in `map-keys.yaml`, in the Conduit's settings folder (about :160-165 and :204-214), while model keys live only in the gateway. A part after the pages, before the release if time allows.
+- **56. A schedule's runs, past 50** (A-O-A5 (a)). `recipe_runs.for_recipe(limit=50)` and its route send no `more` (`services/api/recipe_runs.py:1120-1129`, `app.py:19376`): rule 2, today in React too. A Conduit part adds a `more` flag or paging. Meanwhile the GOV.UK page says "The latest runs are shown, up to 50; older runs are not listed here."
+- **57. The accessibility and cookies statements, public?** (O-F1). They are behind sign-in for 0.7.0. The owner is asking the client whether they must be public. If so, an unauthenticated route, which changes `pages.ts`' rule.
+
+### New row 58 (28 November 2026, WS4b's accepted gap in a test: round 3 on the standing line, tip `aa02a46e58`)
+
+- **58.** `apps/workspace/src/canvas/GlassCanvas.tsx`, Q5 (D282): a finished icon texture refreshes the nodes a share per frame. That is held only by tests against stand-ins, never against the real `@sigma/node-image` 4 layer or the canvas's own call site. Planting `primitives: GLASS_PRIMITIVES` in place of `glassPrimitivesFor(() => currentSigma)`, or the real layer no longer reaching Sigma through `lifecycle(context).requestRefresh`, fails no committed test. The code would then fall back to Sigma's full refresh in one task: the 5.9 s long frame Q5 removed. A test at the real call site is owed before RL2.
