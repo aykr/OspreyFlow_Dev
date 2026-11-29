@@ -745,15 +745,15 @@ def test_a_forbidden_word_in_the_govuk_template_is_caught() -> None:
 
 
 def test_the_govuk_walks_press_every_step() -> None:
-    """Rule 13 (slice GS1): on the GOV.UK tree a pin is typed, Save draft and Discard draft are pressed by Enter, a stale save
-    is refused, and the help opens, with scripts and without."""
+    """Rule 13 (slice GS1): on the GOV.UK tree a pin is typed, Save draft, Discard draft and Open a draft are pressed by Enter
+    (the shared walk reaches Open a draft by Tab: catch-up, 29 November 2026), a stale save is refused, and the help opens,
+    with scripts and without."""
     for path in GOVUK_WALKS:
         text = read(path)
         for needle in ("withStudio(", "saveThenDiscard(", "staleSave(", "modelTabOrder(", "seedModel("):
             assert needle in text, f"{path.name} never says {needle!r}"
     assert "javaScriptEnabled: false" in read(GOVUK_WALKS[1])
-    assert '"Open a draft"' in read(GOVUK_WALKS[1])
     assert "#studio-help" in read(GOVUK_WALKS[0])
     walk = read(PAGES / "test" / "govuk" / "studioModelWalk.ts")
-    for needle in ('keyboard.press("Enter")', '"button: Save draft"', '"button: Discard draft"'):
+    for needle in ('keyboard.press("Enter")', '"button: Save draft"', '"button: Discard draft"', '"button: Open a draft"'):
         assert needle in walk, needle
