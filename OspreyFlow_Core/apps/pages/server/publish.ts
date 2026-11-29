@@ -107,6 +107,8 @@ interface PageView {
   why: { deploy: string | null; deployRun: string | null; run: string | null; reopen: string | null };
   schedule: ScheduleView | null;
   back: string;
+  /** The draft's Test (slice IS5g1). */
+  test: string;
   /** The form's address, said by the module so the words and template need not. */
   action: string;
 }
@@ -141,6 +143,7 @@ function bare(frame: Frame, kind: PageView["kind"], problem: string | null = nul
     why: { deploy: null, deployRun: null, run: null, reopen: null },
     schedule: null,
     back: listHref(frame.caseId ?? ""),
+    test: "",
     action: PATH,
   };
 }
@@ -243,6 +246,7 @@ async function showPipeline(
       ...bare(frame, "pipeline", over.problem ?? null),
       banner,
       pipelineId: pipeline,
+      test: `/studio/verify?${new URLSearchParams({ case: frame.caseId, pipeline }).toString()}`,
       draft: d,
       status: statusLabel(d.status),
       why: {

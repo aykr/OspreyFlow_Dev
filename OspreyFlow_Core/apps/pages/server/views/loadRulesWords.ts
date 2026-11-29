@@ -57,6 +57,8 @@ export const LOAD_RULES_WORDS = {
   pending: " · waiting for a second person's approval: it does not run yet",
   save: "Save the load rules",
   saved: (n: number) => `Saved: ${n} rule(s) attached to this pipeline. Run Test to see the alerts its sample would raise.`,
+  // The Test it names (slice IS5g1).
+  testLink: "Test this pipeline",
   bannerTitle: "Success",
   choose: "Choose a pipeline to see which rules judge its loads.",
   noPipelines: "No pipeline loads into this dataset yet.",

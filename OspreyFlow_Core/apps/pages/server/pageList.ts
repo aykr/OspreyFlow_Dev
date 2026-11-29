@@ -34,6 +34,7 @@ import { studioRuns } from "./runs.js";
 import { studioPromotions } from "./promotions.js";
 import { studioDrawnMerge } from "./drawnMerge.js";
 import { studioExternal } from "./external.js";
+import { studioVerify } from "./verify.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -56,4 +57,5 @@ export const PAGES: readonly PageModule[] = [
   studioPromotions,
   studioDrawnMerge,
   studioExternal,
+  studioVerify,
 ];

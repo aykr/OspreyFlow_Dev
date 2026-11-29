@@ -41,6 +41,7 @@
 {{ gated(dw.deployAndRun, dv.why.deployRun, "deploy-run", "action", "deploy-run") }}
 </div>
 </form>
+<p class="govuk-body"><a class="govuk-link" href="{{ dv.test }}">{{ dw.testLink }}</a></p>
 {% elif d.status == "published" %}<p class="govuk-body">{{ dw.runReads }}</p>
 <form method="post" action="{{ dv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">

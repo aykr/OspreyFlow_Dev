@@ -28,3 +28,4 @@ routes:
   - /studio/runs/promotions
   - /studio/runs/drawn-merge
   - /studio/runs/external
+  - /studio/verify

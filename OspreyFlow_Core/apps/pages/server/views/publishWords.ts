@@ -57,6 +57,8 @@ export const DEPLOY_WORDS = {
   // Reopen for editing (slice IS5e3). The store supersedes the deployed version and makes a draft one version ahead holding no
   // schedule (`studio_recipes.py` `create_new_version`), so the banner says so: never that the deployed version keeps running.
   reopen: "Reopen for editing",
+  // The draft's Test (slice IS5g1), which Deploy waits for.
+  testLink: "Test this pipeline",
   reopened: (version: number) => [
     `v${version} is open for editing.`,
     `v${version - 1} is no longer deployed, so it does not run, by hand or on a schedule, until a version is deployed again.`,

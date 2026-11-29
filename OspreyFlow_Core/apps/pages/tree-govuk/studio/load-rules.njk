@@ -23,6 +23,7 @@
 <div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="load-rules-banner-title">{{ lw.bannerTitle }}</h2></div>
 <div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ lv.banner }}</p></div>
 </div>
+<p class="govuk-body"><a class="govuk-link" href="/studio/verify?case={{ f.caseId | urlencode }}&amp;pipeline={{ lv.pipelineId | urlencode }}">{{ lw.testLink }}</a></p>
 {% endif %}
 <p class="govuk-body"><a class="govuk-link" href="{{ lv.back }}">{{ lw.back }}</a></p>
 <h2 class="govuk-heading-l">{{ lw.heading }}{% if lv.pipelineName %} <span class="govuk-caption-m">{{ lv.pipelineName }}</span>{% endif %}</h2>
