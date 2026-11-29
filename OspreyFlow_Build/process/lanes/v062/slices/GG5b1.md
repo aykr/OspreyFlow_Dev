@@ -80,6 +80,10 @@ GOV.UK only. No page and no route: the proof is GG5a's fixture page in `apps/pag
 - **`spec/02_GLASS_FRONTEND.md:2072-2101`** describes the local-source route and the glyphs as "proposed, not settled
   spec". This part writes the page service's half (the forwarder's ranges, the glyph path) into it (rule 11).
 
+## Round 1 (the owner's night rule, 29 November 2026): merge `away/GG5b1` first
+
+**Your first step: merge the local branch `away/GG5b1` into your branch.** It is in the main checkout; the away round built this part, and its report is `process/lanes/v062/away/GG5b1_AWAY_REPORT.md` on that branch. Read it whole. Then merge main in, keeping both sides. **Build nothing it already holds.** The steps below are the brief it was built to. Every question and finding goes to the 0.7.1 backlog, under the owner's rule of 19:20 UTC. Stop only for what stops 0.7.0 installing or the part doing its job.
+
 ## Round 1's steps
 
 1. Write Scenario MP's first rows in `spec/08` and the acceptance test files first. Show them red on main:

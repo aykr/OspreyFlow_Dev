@@ -117,8 +117,8 @@
     },
     {
       "path": "terraform/secrets.tf",
-      "sha256": "d35d3c3a1583ec735bb345979b555ee8af93d1ee6cc465119f8ad322c9bf2fb2",
-      "size": 1770
+      "sha256": "fe156e86a1d817b58881ab0f7d7ee54a062ef71b47187fbd49820badb21d1b9a",
+      "size": 2028
     },
     {
       "path": "terraform/variables.tf",
@@ -127,8 +127,8 @@
     },
     {
       "path": "values.yaml",
-      "sha256": "999df793451ef2d7d1818a0b2f989fd8135022792ec8eca9fff0bdf52b857c77",
-      "size": 39868
+      "sha256": "3d8e3bddc0876e22821590f2bbdb03f247810e40015a1c7b9596b1e4bbef8b14",
+      "size": 45736
     },
     {
       "path": "versions.lock",

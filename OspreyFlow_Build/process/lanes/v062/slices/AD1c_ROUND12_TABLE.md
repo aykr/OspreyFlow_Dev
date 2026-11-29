@@ -17,3 +17,9 @@ Rows 1 and 2 are done (`32cf0d78`, `cd820609`). The red stop is the scans leg al
 - **After the owner's clear-stop line: take main in (`git merge main`), and only that.** Resolve any conflict in the two files you touched, keeping both sides.
 - Then rerun your frozen checks and the scans.
 - Change nothing else. Rows 1 and 2 stand as committed.
+
+## Take main in again: CO3m's lock fix (the conductor, 29 November about 18:35; rule 5, no round spent)
+
+CO3m merged (`7a256e32`). It rewrote `services/api/model_admin.py`'s models-file lock: no thread waits in `flock`, a 30-second limit, and the sweep skips a pass. Your branch conflicts with it in that file.
+- **Merge main into your branch, and only that.** Keep both sides: CO3m's lock code as it is on main, and your clear-orphans and failed-Add code. Where your code takes the models-file lock, it uses CO3m's lock as main now has it.
+- Change nothing else. Rerun your frozen checks, and CO3m's acceptance (`tests/services/api/test_model_admin_lock_cannot_hang.py`) on the merged tree.

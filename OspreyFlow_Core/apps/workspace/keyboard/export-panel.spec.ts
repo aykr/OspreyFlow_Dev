@@ -53,6 +53,7 @@ test("submitting a subgraph export succeeds and shows the mark, reachable by key
   });
 
   await page.goto("/keyboard/export-panel-harness.html");
+  await expect(page.getByRole("button", { name: "Export", exact: true })).toBeVisible();
   await tabToButtonNamed(page, "Export");
   await page.keyboard.press("Enter");
 
@@ -102,6 +103,7 @@ test("a blocked export is overridden with justification and originator reference
   });
 
   await page.goto("/keyboard/export-panel-harness.html");
+  await expect(page.getByRole("button", { name: "Export", exact: true })).toBeVisible();
   await tabToButtonNamed(page, "Export");
   await page.keyboard.press("Enter");
 
@@ -150,6 +152,7 @@ test("a successful export triggers a real file download, reachable by keyboard a
   // no Tab/keyboard interaction with the `Select` itself is needed for this case, the same
   // native-control exemption this registry's own docstring already establishes.
   const downloadPromise = page.waitForEvent("download");
+  await expect(page.getByRole("button", { name: "Export", exact: true })).toBeVisible();
   await tabToButtonNamed(page, "Export");
   await page.keyboard.press("Enter");
 

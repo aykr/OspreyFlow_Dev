@@ -12,13 +12,13 @@
     },
     {
       "path": "compose.yaml",
-      "sha256": "df0e48cc47535a2871004bf7d7e5d306981825ba44d097d26020797e1d53c4be",
-      "size": 15246
+      "sha256": "0cd536e584364ea602bf8a57a4bd410c9351a658aa5d38d3833d6b55d9360a7d",
+      "size": 23553
     },
     {
       "path": "deployment.env",
-      "sha256": "954b103fd5030865e0f58bb1cd932f176aa8142e2f58f703adb3221f7cb46f3d",
-      "size": 2996
+      "sha256": "8574d8c0e6d075300e3557fb55cf3da67a8566110365b4e3e52d2649c887271e",
+      "size": 3042
     },
     {
       "path": "glass.json",

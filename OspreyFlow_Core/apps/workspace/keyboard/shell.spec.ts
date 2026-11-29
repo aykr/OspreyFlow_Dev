@@ -14,6 +14,7 @@ declare global {
 
 test("/ outside a text field moves focus to search", async ({ page }) => {
   await page.goto("/keyboard/top-bar-harness.html");
+  await expect(page.getByRole("combobox", { name: /Search entities/ })).toBeVisible();
   await page.locator("body").focus();
   await page.keyboard.press("/");
   await expect(page.getByRole("combobox", { name: /Search entities/ })).toBeFocused();
@@ -24,6 +25,7 @@ test("/ outside a text field moves focus to search", async ({ page }) => {
 test("add many from a list is opened from the search box, counted and cancelled, by keyboard", async ({ page }) => {
   // The harness's own `fetch` answers the count and records what was sent (a route would not see it).
   await page.goto("/keyboard/top-bar-harness.html");
+  await expect(page.getByRole("button", { name: "Add many from a list" })).toBeVisible();
   await page.getByRole("button", { name: "Add many from a list" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("group", { name: "Add many from a list" })).toBeVisible();
@@ -50,6 +52,7 @@ test("add many from a list, added from the search box by keyboard, puts the node
   await page.goto("/keyboard/top-bar-harness.html?canvas=1");
   const canvasNodes = () => page.evaluate(() => window.__TOPBAR_CANVAS__!.count());
   expect(await canvasNodes()).toBe(0);
+  await expect(page.getByRole("button", { name: "Add many from a list" })).toBeVisible();
   await page.getByRole("button", { name: "Add many from a list" }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("textbox", { name: /identifiers/i }).focus();
@@ -94,6 +97,7 @@ test("each rail entry is reached and pressed by keyboard", async ({ page }) => {
   // and History; Cases, Dashboards and Explore Details left it. Monitoring is a place of its own (ADR-146 decision 2).
   const rail = page.getByRole("navigation", { name: "Workspace" });
   for (const name of ["Explore", "Ask & Chat", "History"]) {
+    await expect(rail.getByRole("button", { name, exact: true })).toBeVisible();
     await rail.getByRole("button", { name, exact: true }).focus();
     await page.keyboard.press("Enter");
   }
@@ -107,6 +111,7 @@ test("each rail entry is reached and pressed by keyboard", async ({ page }) => {
 test("each rail panel is opened and closed by keyboard, the view kept and focus returned to its opener", async ({ page }) => {
   await page.goto("/keyboard/places-harness.html?rights=investigate,ask_model");
   const rail = page.getByRole("navigation", { name: "Workspace" });
+  await expect(page.getByRole("group", { name: "View" }).getByRole("button", { name: "Map", exact: true })).toBeVisible();
   await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Map", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText("glass, map, on case kestrel")).toBeVisible();
@@ -140,6 +145,7 @@ test("each rail panel is opened and closed by keyboard, the view kept and focus 
 test("Ask & Chat opens as a drawer beside the view by keyboard, and its Close or the rail closes it", async ({ page }) => {
   await page.goto("/keyboard/places-harness.html?rights=investigate,ask_model");
   const rail = page.getByRole("navigation", { name: "Workspace" });
+  await expect(page.getByRole("group", { name: "View" }).getByRole("button", { name: "Map", exact: true })).toBeVisible();
   await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Map", exact: true }).focus();
   await page.keyboard.press("Enter");
   const view = page.getByText("glass, map, on case kestrel");
@@ -195,6 +201,7 @@ test("Escape from inside the Ask & Chat drawer closes it, focus on the opener; t
   await page.goto("/keyboard/places-harness.html?rights=investigate,ask_model");
   const opener = page.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name: "Ask & Chat", exact: true });
   const drawer = page.getByRole("dialog", { name: "Ask & Chat" });
+  await expect(opener).toBeVisible();
   await opener.focus();
   await page.keyboard.press("Enter");
   await expect(drawer.getByRole("heading", { name: "Ask & Chat" })).toBeFocused();
@@ -220,6 +227,7 @@ test("Escape from inside the Ask & Chat drawer closes it, focus on the opener; t
 // focus on the opener, and a view chosen leaves the page (App's `viewChosen`, by the same hook).
 test("Expand turns the Ask & Chat drawer into the page by keyboard, and Back to the view closes it", async ({ page }) => {
   await page.goto("/keyboard/places-harness.html?rights=investigate,ask_model");
+  await expect(page.getByRole("group", { name: "View" }).getByRole("button", { name: "Map", exact: true })).toBeVisible();
   await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Map", exact: true }).focus();
   await page.keyboard.press("Enter");
   const opener = page.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name: "Ask & Chat", exact: true });
@@ -270,6 +278,7 @@ test("Show as a drawer returns the Ask & Chat page to the drawer by keyboard, fo
   const opener = page.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name: "Ask & Chat", exact: true });
   const drawer = page.getByRole("dialog", { name: "Ask & Chat" });
   const askPage = page.getByRole("region", { name: "Ask & Chat" });
+  await expect(opener).toBeVisible();
   await opener.focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
@@ -328,6 +337,7 @@ test("the column opens with the Inspector only, and each folded panel opens with
 test("the rail shows its names, and hides them again, by keyboard", async ({ page }) => {
   await page.goto("/keyboard/top-bar-harness.html");
   const rail = page.getByRole("navigation", { name: "Workspace" });
+  await expect(rail.getByRole("button", { name: "Show names" })).toBeVisible();
   await rail.getByRole("button", { name: "Show names" }).focus();
   await page.keyboard.press("Enter");
   await expect(rail.getByText("Explore", { exact: true })).toBeVisible();
@@ -345,6 +355,7 @@ test("the rail's Help opens and closes the keys panel by keyboard, as ? and Esc 
   await page.goto("/keyboard/top-bar-harness.html");
   const help = page.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name: "Help" });
   const panel = page.getByRole("dialog", { name: "Welcome back" });
+  await expect(help).toBeVisible();
   await help.focus();
   await page.keyboard.press("Enter");
   await expect(panel).toBeVisible();
@@ -438,6 +449,7 @@ async function chooseCase(page: import("@playwright/test").Page, name: string): 
 // ADR-145 decision 2 (rule 13): the banner's cross-link, there and back, keeping the case and the view.
 test("the banner's cross-link goes to the Studio and back to the same case and view by keyboard", async ({ page }) => {
   await page.goto("/keyboard/places-harness.html?rights=investigate,edit_pipelines");
+  await expect(page.getByRole("button", { name: "Map", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Map", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText("glass, map, on case kestrel")).toBeVisible();
@@ -460,6 +472,7 @@ test("the banner's cross-link goes to the Studio and back to the same case and v
 test("from Messages, the cross-link and a case change in the Studio come Back to the view before it", async ({ page }) => {
   await page.goto("/keyboard/places-harness.html?rights=investigate,edit_pipelines");
   for (const name of ["Map", "Messages"]) {
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
     await page.getByRole("button", { name, exact: true }).focus();
     await page.keyboard.press("Enter");
   }
@@ -502,6 +515,7 @@ test("the case menu's All cases opens the Cases panel by keyboard, and focus ret
   await page.goto("/keyboard/places-harness.html?rights=investigate,read_alert_queue,triage_alerts");
   const region = page.getByRole("region", { name: "You are in the Glass" });
   const menuButton = region.getByRole("button", { name: /^Case: Kestrel/ });
+  await expect(menuButton).toBeVisible();
   await menuButton.focus();
   await page.keyboard.press("Enter");
   const all = page.getByRole("button", { name: "All cases", exact: true });
@@ -547,6 +561,7 @@ test("an alert on Home, focused, is opened at its address by Enter", async ({ pa
   await page.route("**/*/v1/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.goto("/keyboard/start-harness.html?figures=1&rights=investigate,triage_alerts,read_alert_queue");
   const row = page.getByRole("region", { name: "Needs your attention" }).getByRole("button", { name: /KYC screening alert/ });
+  await expect(row).toBeVisible();
   await row.focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => page.evaluate(() => window.__START__)).toEqual({ opened: null, alert: "al-14" });
@@ -577,6 +592,7 @@ test("Rules and Monitoring's card opens by its key, and a case is chosen for it 
 test("Home's cards are the places the rights open, each reached by Tab and opened by keyboard", async ({ page }) => {
   await page.route("**/*/v1/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.goto("/keyboard/start-harness.html?rights=investigate,edit_pipelines");
+  await expect(page.getByRole("button", { name: /^Open The Glass/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Admin" })).toHaveCount(0);
   const reached: string[] = [];
   for (let i = 0; i < 40 && reached.length < 2; i++) {
@@ -598,6 +614,7 @@ for (const brand of ["ospreyflow", "govuk"] as const) {
   test(`${brand}: the skip link is the first Tab stop, visible on focus, and Enter moves focus to the main content`, async ({ page }) => {
     await page.goto("/keyboard/shell-harness.html?brand=" + brand);
     await page.getByRole("link", { name: "Skip to main content" }).waitFor({ state: "attached" });
+    await expect(page.getByRole("link", { name: "Skip to main content" })).toBeVisible();
     await page.keyboard.press("Tab");
     const focused = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;
@@ -715,6 +732,7 @@ for (const [where, query, crown] of [["off gov.uk", "", 0], ["on gov.uk", "&host
 test("govuk: the header, the Glass and the footer are reached by Tab in that order", async ({ page }) => {
   await page.goto("/keyboard/shell-harness.html?brand=govuk");
   await page.getByRole("link", { name: "Skip to main content" }).waitFor({ state: "attached" });
+  await expect(page.getByRole("link", { name: "Skip to main content" })).toBeVisible();
   const names: string[] = [];
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press("Tab");
@@ -901,6 +919,7 @@ for (const [brand, theme] of [["ospreyflow", "dark"], ["ospreyflow", "light"], [
     await page.setViewportSize({ width: 1680, height: 900 });
     await page.goto(`/keyboard/top-bar-harness.html?reports=1&brand=${brand}`);
     await page.evaluate((chosen) => document.documentElement.setAttribute("data-theme", chosen), theme);
+    await expect(page.getByRole("group", { name: "View" }).getByRole("button", { name: "Reports" })).toBeVisible();
     await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Reports" }).focus();
     await page.keyboard.press("Tab");
     const link = page.getByRole("link", { name: "Build a report (opens in new tab)" });

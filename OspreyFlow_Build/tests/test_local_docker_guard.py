@@ -15,10 +15,13 @@ stand-in was started" is what an unguarded run looks like.
 from __future__ import annotations
 
 import os
+import re
+import secrets
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -376,9 +379,12 @@ CADDY_INNER = {
 }
 
 
-def _caddy_suite(tmp_path: Path) -> tuple[Path, dict[str, str], Path]:
-    """An inner suite holding the Caddy test's file name, under the switch, with a stand-in `docker`
-    as the only real one: (the suite, the environment, the file the stand-in records into)."""
+def _caddy_suite(
+    tmp_path: Path, files: dict[str, str] | None = None
+) -> tuple[Path, dict[str, str], Path]:
+    """An inner suite holding the Caddy test's file name (or `files`), under the switch, with a
+    stand-in `docker` as the only real one: (the suite, the environment, the file the stand-in
+    records into)."""
     lease = tmp_path / "lease"
     lease.mkdir()
     (lease / "no-local-stacks").touch()
@@ -398,7 +404,8 @@ def _caddy_suite(tmp_path: Path) -> tuple[Path, dict[str, str], Path]:
     (suite / "pytest.ini").write_text(
         f"[pytest]\npythonpath = {BUILD} {core} {core}/packages {core}/cli\n", encoding="utf-8"
     )
-    for name, body in CADDY_INNER.items():
+    for name, body in (CADDY_INNER if files is None else files).items():
+        (suite / name).parent.mkdir(parents=True, exist_ok=True)
         (suite / name).write_text(body, encoding="utf-8")
     env = {
         **os.environ,
@@ -489,3 +496,411 @@ def test_a_refusing_shim_left_by_a_parent_session_is_never_handed_out(tmp_path: 
         assert found is None or "osprey-no-docker-" not in found, found
     finally:
         os.environ["PATH"] = old
+
+
+# --- The second exempt command: the token reader's verifier, run in the pinned image (AD1c round 10) --
+#
+# `tests/harness/test_gateway_token_reader_role.py` runs the `litellm-db` step's own verifier command
+# (`harness.render.verifier_check_script`) once in the pinned `postgres` image, and checks what it
+# prints against a verifier recomputed in Python. Every other real-database case runs that step with the
+# host's `sh`, `perl` and `psql`, so none of them would fail if the image's Perl could not make the
+# verifier (the step then leaves the reader with no password and exits 0, and `clear-orphans` can never
+# read on a real deployment). The owner (25 November 2026, about 13:40 UTC): do not wait for the server's
+# container checks (patch 52's server half is installed only that night), use D234's pattern. So, as for
+# the Caddy command, exactly one command, matched on its whole shape and on the test asking:
+#
+#     docker run --rm --network none -e OSPREY_LITELLM_TOKENS_READ_PASSWORD=<a throwaway password>
+#         postgres:16.4@sha256:<the digest> sh -c <harness.render.verifier_check_script()>
+#
+# with no mount at all (it needs none). The planted second commands below are each refused, and each is
+# shown let through by a widened match (rule 15), so the refusal is the shape's and not a coincidence.
+
+VERIFIER_TEST = "tests/harness/test_gateway_token_reader_role.py"
+VERIFIER_ASKING = f"{VERIFIER_TEST}::test_the_verifier_command_runs_in_the_pinned_image (call)"
+PASSWORD = "Abcdefgh12345678_-xyz"
+
+
+def verifier_script() -> str:
+    from harness.render import verifier_check_script
+
+    return verifier_check_script()
+
+
+def verifier_command(password: str = PASSWORD) -> list[str]:
+    """The command as the test's `subprocess.run` hands it over (the same words)."""
+    return [
+        "docker", "run", "--rm", "--network", "none",
+        "-e", f"{local_docker_guard.VERIFIER_VARIABLE}={password}",
+        local_docker_guard.VERIFIER_IMAGE, "sh", "-c", verifier_script(),
+    ]  # fmt: skip
+
+
+def test_the_verifier_command_is_exempt_for_its_one_test() -> None:
+    assert local_docker_guard.is_the_verifier_check(verifier_command(), {}, VERIFIER_ASKING)
+    assert local_docker_guard.is_the_verifier_check(
+        verifier_command(secrets.token_urlsafe(16)),
+        {"capture_output": True, "text": True},
+        f"{VERIFIER_TEST}::test_x (setup)",
+    )
+
+
+def _any_run(args: list[str]) -> bool:
+    return args[:5] == ["docker", "run", "--rm", "--network", "none"]
+
+
+def _the_image_in_a_run(args: list[str]) -> bool:
+    return args[:2] == ["docker", "run"] and local_docker_guard.VERIFIER_IMAGE in args
+
+
+def _the_args_alone(args: list[str]) -> bool:
+    return args == verifier_command()
+
+
+def _any_docker(args: object) -> bool:
+    return starts_docker(args)
+
+
+def _verifier_refused() -> list[tuple[str, Any, dict[str, object], str, Any]]:
+    good = verifier_command()
+    image = local_docker_guard.VERIFIER_IMAGE
+    tag, _, digest = image.partition("@")
+    variable = local_docker_guard.VERIFIER_VARIABLE
+    sock = "/var/run/docker.sock"
+    swapped = digest[:-1] + ("0" if digest[-1] != "0" else "1")
+    # (name, the args the wrapper receives, Popen's keyword arguments, the test asking, the widened
+    # match that lets it through)
+    return [
+        ("another image", _with(good, image, "alpine"), {}, VERIFIER_ASKING, _any_run),
+        ("the same tag with no digest", _with(good, image, tag), {}, VERIFIER_ASKING, _any_run),
+        ("the latest tag", _with(good, image, "postgres:latest"), {}, VERIFIER_ASKING, _any_run),
+        ("another tag", _with(good, image, "postgres:16.5"), {}, VERIFIER_ASKING, _any_run),
+        (
+            "another tag by the same digest",
+            _with(good, image, f"postgres:16.5@{digest}"),
+            {},
+            VERIFIER_ASKING,
+            _any_run,
+        ),
+        (
+            "another digest",
+            _with(good, image, f"{tag}@{swapped}"),
+            {},
+            VERIFIER_ASKING,
+            _any_run,
+        ),
+        ("no --rm", _with(good, "--rm"), {}, VERIFIER_ASKING, _the_image_in_a_run),
+        ("the network host", _with(good, "none", "host"), {}, VERIFIER_ASKING, _the_image_in_a_run),
+        (
+            "the network bridge",
+            _with(good, "none", "bridge"),
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        ("no network named", [*good[:3], *good[5:]], {}, VERIFIER_ASKING, _the_image_in_a_run),
+        (
+            "the network written as one word",
+            [*good[:3], "--network=host", *good[5:]],
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "a mount",
+            _with(good, "-e", "-v", f"{tempfile.gettempdir()}/x:/data:ro", "-e"),
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "the docker socket as a mount",
+            _with(good, "-e", "-v", f"{sock}:/s:ro", "-e"),
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "a mount written --mount",
+            _with(good, "-e", "--mount", "type=bind,src=/,dst=/h", "-e"),
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "a second variable",
+            _with(good, "-e", "-e", "OTHER=1", "-e"),
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "another variable's name",
+            _with(good, f"{variable}={PASSWORD}", f"OTHER={PASSWORD}"),
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "the variable with no value (taken from the caller's environment)",
+            _with(good, f"{variable}={PASSWORD}", variable),
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "the variable with an empty value",
+            _with(good, f"{variable}={PASSWORD}", f"{variable}="),
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "a value that is not a password's characters",
+            _with(good, f"{variable}={PASSWORD}", f"{variable}=$(id)"),
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "an env file",
+            _with(good, "-e", "--env-file", "/etc/passwd", "-e"),
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "a published port",
+            _with(good, "--rm", "--rm", "-p", "80:80"),
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "a privileged container",
+            _with(good, "--rm", "--rm", "--privileged"),
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "another entrypoint",
+            _with(good, "--rm", "--rm", "--entrypoint", "/bin/sh"),
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "another script",
+            [*good[:-1], "rm -rf /"],
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "the script with a line added",
+            [*good[:-1], good[-1] + "cat /etc/passwd\n"],
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "another program",
+            [*good[:-3], "perl", "-e", "print 1"],
+            {},
+            VERIFIER_ASKING,
+            _the_image_in_a_run,
+        ),
+        (
+            "another docker command",
+            ["docker", "image", "inspect", image],
+            {},
+            VERIFIER_ASKING,
+            _any_docker,
+        ),
+        (
+            "the Caddy command",
+            caddy_command(),
+            {},
+            VERIFIER_ASKING,
+            _any_docker,
+        ),
+        (
+            "docker by a full path",
+            ["/usr/local/bin/docker", *good[1:]],
+            {},
+            VERIFIER_ASKING,
+            _any_docker,
+        ),
+        ("a command string", " ".join(good), {}, VERIFIER_ASKING, _any_docker),
+        ("through a shell", ["sh", "-c", " ".join(good)], {}, VERIFIER_ASKING, _any_docker),
+        ("with a shell", good, {"shell": True}, VERIFIER_ASKING, _the_args_alone),
+        (
+            "with an environment",
+            good,
+            {"env": {"DOCKER_HOST": "tcp://elsewhere:2375"}},
+            VERIFIER_ASKING,
+            _the_args_alone,
+        ),
+        (
+            "with another executable",
+            good,
+            {"executable": "/bin/sh"},
+            VERIFIER_ASKING,
+            _the_args_alone,
+        ),
+        (
+            "the Caddy test asking",
+            good,
+            {},
+            f"{local_docker_guard.CADDY_TEST}::test_x (call)",
+            _the_args_alone,
+        ),
+        (
+            "another test asking",
+            good,
+            {},
+            "tests/harness/test_other.py::test_x (call)",
+            _the_args_alone,
+        ),
+        (
+            "a test of the same name elsewhere",
+            good,
+            {},
+            f"other/{VERIFIER_TEST}::test_x (call)",
+            _the_args_alone,
+        ),
+        (
+            "a file that only starts with the name",
+            good,
+            {},
+            f"{VERIFIER_TEST}.bak::test_x (call)",
+            _the_args_alone,
+        ),
+        ("collection (no test running)", good, {}, "", _the_args_alone),
+        (
+            "this test file asking",
+            good,
+            {},
+            "tests/test_local_docker_guard.py::test_x (call)",
+            _the_args_alone,
+        ),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "args", "kwargs", "asking", "widened"),
+    _verifier_refused(),
+    ids=[r[0] for r in _verifier_refused()],
+)
+def test_a_second_command_is_refused_beside_the_verifiers_exemption_and_a_widened_match_lets_it_through(
+    name: str, args: Any, kwargs: dict[str, object], asking: str, widened: Any
+) -> None:
+    """Refused by the exemption as written (the shape, whole), and let through by the widened match
+    that names the shape's one part the plant changes (rule 15): the refusal is that part's."""
+    assert not local_docker_guard.is_the_verifier_check(args, kwargs, asking), name
+    assert widened(args), f"{name}: the widened match does not let it through, so it proves nothing"
+
+
+def test_the_two_exemptions_do_not_let_each_others_command_through() -> None:
+    assert not local_docker_guard.is_the_caddy_validation(verifier_command(), {}, VERIFIER_ASKING)
+    assert not local_docker_guard.is_the_caddy_validation(
+        verifier_command(), {}, f"{CADDY_TEST}::test_x (call)"
+    )
+    assert not local_docker_guard.is_the_verifier_check(caddy_command(), {}, ASKING)
+
+
+def test_the_verifier_image_is_the_pinned_one_and_the_script_is_the_steps_own() -> None:
+    """The guard names the image by the pinned tag and its registry digest; the test runs the same
+    constant. If `POSTGRES_IMAGE`'s tag moves and the exemption does not, the one command is refused:
+    fail here, in words, first. (The digest is the registry's own index digest for the tag, read with
+    `docker buildx imagetools inspect postgres:16.4` on 25 November 2026; the committed reference
+    render's digests are stand-ins made from the reference's text, so it cannot be compared with.)"""
+    from harness.render import POSTGRES_IMAGE
+
+    tag, _, digest = local_docker_guard.VERIFIER_IMAGE.partition("@")
+    assert tag == POSTGRES_IMAGE, (
+        "harness.render.POSTGRES_IMAGE changed: move tests/local_docker_guard.py's VERIFIER_IMAGE "
+        "with it (the owner's exemption names the pinned image)"
+    )
+    assert re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
+    assert "perl" in verifier_script() and "Digest::SHA" in verifier_script()
+
+
+def test_the_verifiers_exemption_says_it_comes_out_when_52_is_live() -> None:
+    text = (BUILD / "tests" / "local_docker_guard.py").read_text(encoding="utf-8")
+    assert "when 52 is live" in text and "exemption comes out" in text
+
+
+VERIFIER_INNER = {
+    VERIFIER_TEST: (
+        "import subprocess\n"
+        "from harness.render import verifier_check_script\n"
+        "from tests.local_docker_guard import VERIFIER_IMAGE, VERIFIER_VARIABLE\n"
+        "def cmd(network='none', extra=(), image=VERIFIER_IMAGE):\n"
+        "    return ['docker', 'run', '--rm', '--network', network, *extra,\n"
+        f"            '-e', VERIFIER_VARIABLE + '={PASSWORD}',\n"
+        "            image, 'sh', '-c', verifier_check_script()]\n"
+        "def test_the_exempt_command():\n"
+        "    done = subprocess.run(cmd(), capture_output=True, text=True, check=False)\n"
+        "    assert done.returncode == 0, done.stderr\n"
+        "def test_a_network():\n"
+        "    subprocess.run(cmd(network='host'), check=False)\n"
+        "def test_a_mount():\n"
+        "    subprocess.run(cmd(extra=['-v', '/tmp:/x:ro']), check=False)\n"
+        "def test_another_image():\n"
+        "    subprocess.run(cmd(image='alpine'), check=False)\n"
+        "def test_another_command():\n"
+        "    subprocess.run(['docker', 'image', 'inspect', VERIFIER_IMAGE], check=False)\n"
+    ),
+    "tests/harness/test_other.py": (
+        "import subprocess\n"
+        "from harness.render import verifier_check_script\n"
+        "from tests.local_docker_guard import VERIFIER_IMAGE, VERIFIER_VARIABLE\n"
+        "def test_the_same_command_from_another_test():\n"
+        "    subprocess.run(['docker', 'run', '--rm', '--network', 'none',\n"
+        f"                    '-e', VERIFIER_VARIABLE + '={PASSWORD}',\n"
+        "                    VERIFIER_IMAGE, 'sh', '-c', verifier_check_script()], check=False)\n"
+    ),
+}
+
+
+def test_the_verifier_command_reaches_the_real_docker_and_every_other_stays_refused(
+    tmp_path: Path,
+) -> None:
+    """End to end, through `subprocess.run` and the session's own wrapper: the verifier test's one
+    command starts the docker found on the real path (the stand-in records it), and the others,
+    including the same command from another test, are skipped in words and start nothing."""
+    suite, env, ran = _caddy_suite(tmp_path, VERIFIER_INNER)
+    out = _run_inner(suite, env)
+    assert "1 passed, 5 skipped" in out, out
+    # The stand-in writes its arguments with `echo`, and the script has many lines: one call is one
+    # text that starts with `run`, and holds the one `run --rm` there is.
+    started = ran.read_text(encoding="utf-8") if ran.exists() else ""
+    assert started.startswith("run --rm --network none -e ") and started.count("run --rm") == 1, (
+        started
+    )
+    assert local_docker_guard.VERIFIER_IMAGE in started, started
+
+
+def test_the_verifier_command_holds_under_the_merge_gates_own_run(tmp_path: Path) -> None:
+    """As the merge gate runs the suite (`-n`, `--dist loadgroup`, a temporary root of its own): the
+    one command still reaches the real docker once, and the others are still refused."""
+    suite, env, ran = _caddy_suite(tmp_path, VERIFIER_INNER)
+    temproot = tmp_path / "suite-pytest"
+    temproot.mkdir()
+    out = _run_inner(
+        suite,
+        {**env, "PYTEST_DEBUG_TEMPROOT": str(temproot)},
+        "-c",
+        str(suite / "pytest.ini"),
+        "-n",
+        "2",
+        "--dist",
+        "loadgroup",
+    )
+    assert "1 passed, 5 skipped" in out, out
+    started = ran.read_text(encoding="utf-8") if ran.exists() else ""
+    assert started.startswith("run --rm --network none -e ") and started.count("run --rm") == 1, (
+        started,
+        out,
+    )

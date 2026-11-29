@@ -486,6 +486,7 @@ def render_cluster(
         GATEWAY_DB_PASSWORD,
         GATEWAY_MASTER,
         GATEWAY_SALT,
+        GATEWAY_TOKENS_READ_PASSWORD,
         UnpinnedImagesError,
         _render_versions_lock,
         compose_services,
@@ -605,6 +606,8 @@ def render_cluster(
         {"name": GATEWAY_DB_PASSWORD, "value": ""},
     ]
     master_blank = {"name": GATEWAY_MASTER, "value": ""}
+    # ADR-135 Amendment 15: the read-only role's password reaches the Conduit alone.
+    reader_blank = {"name": GATEWAY_TOKENS_READ_PASSWORD, "value": ""}
     for workload in [*workloads, *jobs]:
         # The gateway reads no Secret whole (no `envFrom`): each key it reads is named, and an
         # IAM-role engine's is not among them (`model_key_variables`), so it needs no blank.
@@ -613,7 +616,7 @@ def render_cluster(
             hidden = [
                 *blanks,
                 *gateway_blanks,
-                *([master_blank] if workload["name"] != "api" else []),
+                *([master_blank, reader_blank] if workload["name"] != "api" else []),
                 *(connection_blanks if workload["name"] != "api" else []),
             ]
             workload["env"] = [

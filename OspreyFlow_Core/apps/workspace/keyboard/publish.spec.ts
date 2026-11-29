@@ -38,6 +38,7 @@ async function serve(page: Page): Promise<{ method: string; path: string; body: 
 }
 
 async function press(page: Page, name: string) {
+  await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   await page.getByRole("button", { name, exact: true }).focus();
   await page.keyboard.press("Enter");
 }

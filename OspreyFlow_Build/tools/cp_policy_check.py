@@ -290,8 +290,13 @@ NAMED_SECRET_ALLOWED: dict[str, frozenset[str]] = {
                            "OSPREY_KEYCLOAK_DB_PASSWORD"}),
     # The engines' keys are not listed: this deployment's keyed engines' alone (`_engine_keys`),
     # the single `models.provider`'s (`OSPREY_MODEL_PROVIDER_KEY`) only when it is keyed.
+    # `OSPREY_LITELLM_TOKENS_READ_PASSWORD` is the read-only token role's: the pod holds it for its
+    # one-shot `litellm-db` init step alone, which creates the role and computes its SCRAM verifier
+    # (ADR-135 Amendment 15 d.4, `spec/06_DECISIONS.md`; the owner's ruling of 29 November 2026,
+    # as `keycloak-db`'s is). This check judges by pod, so it cannot tell the init step from the
+    # gateway container: `test_the_reader_password_reaches_the_init_step_alone` does, per container.
     "litellm": frozenset({"OSPREY_LITELLM_DB_PASSWORD", "OSPREY_LITELLM_MASTER_SECRET",
-                          "OSPREY_LITELLM_SALT_SECRET"}),
+                          "OSPREY_LITELLM_SALT_SECRET", "OSPREY_LITELLM_TOKENS_READ_PASSWORD"}),
     "superset": frozenset({"SUPERSET_SECRET_KEY", "SUPERSET_OIDC_CLIENT_SECRET",
                            "SUPERSET_GUEST_TOKEN_SECRET", "SUPERSET_EMBEDDER_PASSWORD",
                            "REPORT_MART_READER_PASSWORD"}),

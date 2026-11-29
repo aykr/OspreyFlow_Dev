@@ -95,6 +95,7 @@ async function serveChecks(page: Page): Promise<Sent[]> {
 }
 
 async function press(page: Page, target: Locator) {
+  await expect(target).toBeVisible();
   await target.focus();
   await page.keyboard.press("Enter");
 }

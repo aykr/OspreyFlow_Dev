@@ -1234,3 +1234,197 @@ def test_a_rule_s_negative_or_account_selector_is_refused(
     policy = _calico(docs, "default.ospreyflow-egress-api")
     policy["spec"]["egress"][0]["destination"].update(ends)
     assert {rule for rule, _ in _found(docs, registry)} == {"unreadable-selector"}
+
+
+# ---- the read-only token role's password: the init step alone (ADR-135 Amendment 15 d.4) --------
+
+READER_KEY = "OSPREY_LITELLM_TOKENS_READ_PASSWORD"
+SECRET = "ospreyflow-secrets"
+#: Every profile's render (`make cp-policy-check` judges all five), not only the three above.
+EVERY_PROFILE = sorted(p.stem for p in FIXTURES.glob("*.yaml"))
+INIT_STEP = ("initContainers", "litellm-db")
+
+
+@pytest.fixture(scope="module", params=EVERY_PROFILE)
+def gateway_render(request: pytest.FixtureRequest) -> tuple[dict[str, Any], str]:
+    """A profile's values (to plant into, in the shape the render emits), and its name."""
+    values, _ = render_values(FIXTURES / f"{request.param}.yaml")
+    return yaml.safe_load(values), request.param
+
+
+def _gateway_pod(docs: list[dict[str, Any]]) -> dict[str, Any]:
+    gateway = next(
+        d for d in docs if d["kind"] == "Deployment" and d["metadata"]["name"] == "litellm"
+    )
+    spec = pod_spec(gateway)
+    assert spec is not None
+    return spec
+
+
+def _holders(spec: dict[str, Any]) -> list[tuple[str, str]]:
+    """The containers of the gateway's pod given `READER_KEY`, as (kind, name), however they are
+    given it: a `secretKeyRef`, `envFrom` the whole Secret, or a mount of a `secret` or `projected`
+    volume that carries the key. `tools.cp_policy_check` judges by pod and cannot tell these
+    containers apart; this does."""
+    carrying: set[str] = set()
+    for volume in spec.get("volumes") or []:
+        sources = [volume.get("secret") or {}]
+        sources += [
+            (s.get("secret") or {}) for s in (volume.get("projected") or {}).get("sources") or []
+        ]
+        for source in sources:
+            held = source.get("secretName") or source.get("name")
+            items = source.get("items")
+            if held == SECRET and (not items or READER_KEY in [i["key"] for i in items]):
+                carrying.add(volume["name"])
+    found: list[tuple[str, str]] = []
+    for kind in ("initContainers", "containers", "ephemeralContainers"):
+        for container in spec.get(kind) or []:
+            by_key = any(
+                ((e.get("valueFrom") or {}).get("secretKeyRef") or {}).get("name") == SECRET
+                and e["valueFrom"]["secretKeyRef"].get("key") == READER_KEY
+                for e in container.get("env") or []
+            )
+            by_whole = any(
+                (f.get("secretRef") or {}).get("name") == SECRET
+                for f in container.get("envFrom") or []
+            )
+            by_mount = any(m["name"] in carrying for m in container.get("volumeMounts") or [])
+            if by_key or by_whole or by_mount:
+                found.append((kind, container["name"]))
+    return found
+
+
+def _held(values: dict[str, Any]) -> list[tuple[str, str]]:
+    return _holders(_gateway_pod(helm_template(yaml.safe_dump(values))))
+
+
+def test_the_reader_password_reaches_the_init_step_alone(
+    gateway_render: tuple[dict[str, Any], str],
+) -> None:
+    """In every profile's Helm output only the init container `litellm-db` of `Deployment/litellm`
+    is given the read-only role's password: not the gateway container, not another container in the
+    pod, by key, by `envFrom` or by a mounted secret. And the init step is given it (without it the
+    role has no password, and the Conduit cannot read the tokens)."""
+    values, name = gateway_render
+    assert _held(values) == [INIT_STEP], name
+
+
+def test_the_gateway_container_given_the_reader_password_is_named(
+    gateway_render: tuple[dict[str, Any], str],
+) -> None:
+    """Plant 1, the render's own shape: the gateway workload's env names the key (`secret:`), as
+    `harness.cluster` emits it from a compose service that named it. Named by its container."""
+    values, name = gateway_render
+    values = copy.deepcopy(values)
+    _workload(values, "litellm")["env"].append({"name": READER_KEY, "secret": READER_KEY})
+    assert _held(values) == [INIT_STEP, ("containers", "litellm")], name
+
+
+def test_the_gateway_container_reading_the_whole_secret_is_named(
+    gateway_render: tuple[dict[str, Any], str],
+) -> None:
+    """Plant 2: the gateway workload reads our Secret whole (`envFrom`), which carries the key."""
+    values, name = gateway_render
+    values = copy.deepcopy(values)
+    _workload(values, "litellm")["envFrom"] = True
+    assert ("containers", "litellm") in _held(values), name
+
+
+def test_a_second_container_given_the_reader_password_is_named(
+    gateway_render: tuple[dict[str, Any], str],
+) -> None:
+    """Plant 3, in Helm's own output (the shape a template edit would emit): a sidecar in the
+    gateway's pod given the key by `secretKeyRef`, and another that mounts a projected volume of
+    the Secret. Each is named; the init step stays listed."""
+    values, name = gateway_render
+    docs = helm_template(yaml.safe_dump(values))
+    spec = _gateway_pod(docs)
+    image = spec["containers"][0]["image"]
+    ref = {"name": SECRET, "key": READER_KEY}
+    spec["containers"] += [
+        {
+            "name": "sidecar",
+            "image": image,
+            "env": [{"name": "X", "valueFrom": {"secretKeyRef": ref}}],
+        },
+        {
+            "name": "mounting",
+            "image": image,
+            "volumeMounts": [{"name": "all-of-it", "mountPath": "/s"}],
+        },
+    ]
+    spec["volumes"] = [
+        *(spec.get("volumes") or []),
+        {"name": "all-of-it", "projected": {"sources": [{"secret": {"name": SECRET}}]}},
+    ]
+    assert _holders(spec) == [INIT_STEP, ("containers", "sidecar"), ("containers", "mounting")], (
+        name
+    )
+
+
+def test_an_init_step_without_the_reader_password_is_seen(
+    gateway_render: tuple[dict[str, Any], str],
+) -> None:
+    """Plant 4: the init step's own line gone (the key given to nobody), so the role is made with
+    no password. Seen as an empty list, not as a pass."""
+    values, name = gateway_render
+    values = copy.deepcopy(values)
+    gateway = _workload(values, "litellm")
+    init = next(c for c in gateway["initContainers"] if c["name"] == "litellm-db")
+    init["env"] = [e for e in init["env"] if e["name"] != READER_KEY]
+    assert _held(values) == [], name
+
+
+# The same rule one step earlier, in the values the render emits (what Helm then templates): pure,
+# so it runs where Docker and Helm do not (this Mac); the tests above run on the server.
+
+
+def _given(container: dict[str, Any]) -> bool:
+    """A workload or init container the render gives `READER_KEY`: it names the key by `secret`, or
+    reads our Secret whole (`envFrom`, unless `noSecret`) with no blank for the key after it."""
+    env = container.get("env") or []
+    if any(e.get("secret") == READER_KEY for e in env):
+        return True
+    blanked = any(e["name"] == READER_KEY and e.get("value") == "" for e in env)
+    return bool(container.get("envFrom")) and not container.get("noSecret") and not blanked
+
+
+def _value_holders(values: dict[str, Any]) -> list[tuple[str, str]]:
+    gateway = _workload(values, "litellm")
+    found = [
+        ("initContainers", c["name"]) for c in gateway.get("initContainers") or [] if _given(c)
+    ]
+    return [*found, *([("containers", "litellm")] if _given(gateway) else [])]
+
+
+def test_the_render_gives_the_reader_password_to_the_init_step_alone(
+    gateway_render: tuple[dict[str, Any], str],
+) -> None:
+    values, name = gateway_render
+    assert _value_holders(values) == [INIT_STEP], name
+
+
+def test_the_render_s_gateway_given_the_reader_password_is_named(
+    gateway_render: tuple[dict[str, Any], str],
+) -> None:
+    """Plant 1 at the render's shape: `secret:` on the gateway workload, as `harness.cluster` emits
+    it. Plant 2: `envFrom` on it. Each names the container `litellm`."""
+    values, name = gateway_render
+    named = copy.deepcopy(values)
+    _workload(named, "litellm")["env"].append({"name": READER_KEY, "secret": READER_KEY})
+    assert _value_holders(named) == [INIT_STEP, ("containers", "litellm")], name
+    whole = copy.deepcopy(values)
+    _workload(whole, "litellm")["envFrom"] = True
+    assert _value_holders(whole) == [INIT_STEP, ("containers", "litellm")], name
+
+
+def test_the_render_s_init_step_without_the_reader_password_is_seen(
+    gateway_render: tuple[dict[str, Any], str],
+) -> None:
+    values, name = gateway_render
+    values = copy.deepcopy(values)
+    gateway = _workload(values, "litellm")
+    init = next(c for c in gateway["initContainers"] if c["name"] == "litellm-db")
+    init["env"] = [e for e in init["env"] if e["name"] != READER_KEY]
+    assert _value_holders(values) == [], name

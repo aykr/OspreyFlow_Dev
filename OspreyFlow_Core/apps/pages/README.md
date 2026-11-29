@@ -92,7 +92,15 @@ Needs-you reminder, the five places as links); a page fills its `place` block. T
   It reads the case's recipe registry as the person and draws only the rows of the open dataset; every reason it cannot draw the table
   (a right not held, a case or dataset that is not the person's, a dataset that does not exist) is one sentence. It has no column for
   the order pipelines run in: that is slice IS6's, drawn only once the order is stored (`spec/09_INGEST_STUDIO.md` section 1.2,
-  `spec/08_ACCEPTANCE_SCENARIOS.md` Scenario DM). Nothing links to it yet: the frame's places are IS5a's, and the Pipelines place is IS4's.
+  `spec/08_ACCEPTANCE_SCENARIOS.md` Scenario DM). Nothing links to it yet.
+- **The Pipelines page** (slice IS4a) is `/studio/pipelines?case=<case>[&pipeline=<pipeline>]`, in **both trees**, read-only: the
+  pipelines that load the dataset, and one pipeline's steps in order, left to right, with each join drawn in plain SVG and said in
+  words (no script, no graph library). The frame's **3 Pipelines** place links to it; the page links to the Studio in the workspace,
+  where a pipeline is still made and edited. On the GOV.UK tree, which has no Studio frame yet, it stands on its own and lists the
+  person's cases when none is asked. `server/pipelines.ts` (both trees' pages), `server/views/pipelinesWords.ts`,
+  `tree-default/studio/pipelines.njk`, `tree-govuk/pipelines.njk`; a step's column is 12rem in the drawing and in
+  `packages/design/primitives.css`, held in step by `test/default/pipelines.test.ts` (`spec/09_INGEST_STUDIO.md` section 1.4,
+  `spec/08_ACCEPTANCE_SCENARIOS.md` Scenario PP).
 - **The keyboard runner** is `apps/pages/keyboard/` (`npm run test:keyboard --workspace apps/pages`): Playwright against this
   service started in the test with a fake Conduit, with scripts and without. `@playwright/test` is a dev dependency of this
   workspace at the same version as the others'. The root `tsconfig.json` compiles the cases (`npm run typecheck`), and the job that

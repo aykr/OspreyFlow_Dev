@@ -114,7 +114,8 @@ def norm(text: str) -> str:
 
 def section_of(spec: str) -> str:
     """Scenario S's text, to the next `## ` heading; empty when there is no such section."""
-    start = spec.find(SECTION)
+    # With its trailing space: "## Scenario SP" (the GOV.UK search page, slice GG3a) stands before this section.
+    start = spec.find(f"{SECTION} ")
     if start < 0:
         return ""
     section = spec[start:]

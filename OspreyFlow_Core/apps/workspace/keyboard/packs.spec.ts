@@ -12,6 +12,7 @@ const PUBLISHED = { ...PACK, versions: [LIVE_VERSION] };
 
 /** Reaches a tab the way a keyboard user does: from the first tab, with Tab, then Enter. */
 async function openTab(page: Page, stepsFromFigures: number) {
+  await expect(page.getByRole("tab", { name: "Figures" })).toBeVisible();
   await page.getByRole("tab", { name: "Figures" }).focus();
   for (let i = 0; i < stepsFromFigures; i++) await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");

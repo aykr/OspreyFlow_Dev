@@ -76,6 +76,7 @@ async function tabTo(page: Page, name: RegExp, max = 10) {
 
 test("Enter on a Document on the canvas opens it to read, not to expand", async ({ page }) => {
   await page.goto("/keyboard/harness.html?fixture=emails");
+  await expect(page.getByRole("application", { name: "Network canvas" })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   for (let i = 0; i < 6; i++) {
     if ((await page.evaluate(() => window.__KEYBOARD__?.focused)) === "email:ev-1") break;
@@ -89,6 +90,7 @@ test("Enter on a Document on the canvas opens it to read, not to expand", async 
 
 test("A Document's own menu offers Read full screen, which opens it to read", async ({ page }) => {
   await page.goto("/keyboard/harness.html?fixture=emails");
+  await expect(page.getByRole("application", { name: "Network canvas" })).toBeVisible();
   await page.getByRole("application", { name: "Network canvas" }).focus();
   for (let i = 0; i < 6; i++) {
     if ((await page.evaluate(() => window.__KEYBOARD__?.focused)) === "email:ev-1") break;

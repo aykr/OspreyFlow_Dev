@@ -25,6 +25,7 @@ async function press(page: Page, name: string | RegExp): Promise<void> {
 async function openByEnter(page: Page, query: string): Promise<void> {
   await page.goto(`/keyboard/search-results-harness.html${query}`);
   const box = page.getByRole("combobox", { name: "Search entities, identifiers, documents" });
+  await expect(box).toBeVisible();
   await box.focus();
   await page.keyboard.type("Kestrel");
   await page.keyboard.press("Enter");
@@ -139,6 +140,7 @@ for (const [brand, theme] of [["ospreyflow", "dark"], ["ospreyflow", "light"], [
 test("a suggestion moved to with the arrow keys is chosen by Enter, and no results page opens", async ({ page }) => {
   await page.goto("/keyboard/search-results-harness.html");
   const box = page.getByRole("combobox", { name: "Search entities, identifiers, documents" });
+  await expect(box).toBeVisible();
   await box.focus();
   await page.keyboard.type("Kestrel");
   await expect(page.getByRole("option").first()).toBeVisible();
@@ -151,6 +153,7 @@ test("a suggestion moved to with the arrow keys is chosen by Enter, and no resul
 test("a pasted query longer than the search takes is kept whole in the box, and the refusal names the limit (rule 2)", async ({ page }) => {
   await page.goto("/keyboard/search-results-harness.html");
   const box = page.getByRole("combobox", { name: "Search entities, identifiers, documents" });
+  await expect(box).toBeVisible();
   await box.focus();
   const long = "Kestrel ".repeat(26).trim(); // 207 characters
   await page.keyboard.insertText(long);
@@ -218,6 +221,7 @@ for (const [brand, theme] of [["ospreyflow", "dark"], ["ospreyflow", "light"], [
 // closed, as the page takes the view's place; focus on the page's heading.
 test("a search while a document is read over the view shows the results at once, the reader closed, focus on their heading", async ({ page }) => {
   await page.goto("/keyboard/search-results-harness.html");
+  await expect(page.getByRole("button", { name: "Read a document from the graph" })).toBeVisible();
   await page.getByRole("button", { name: "Read a document from the graph" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Reading: a document from the graph" })).toBeVisible();
@@ -292,6 +296,7 @@ test("with the drawer open, a document read from the view does not take focus in
 test("Ask & Chat opened while a document is read over the view shows at once, the reader closed, focus on its heading", async ({ page }) => {
   // The rail opens the drawer (ADR-145 Amendment 20); it is hidden while a document is read, so the reader closes.
   await page.goto("/keyboard/search-results-harness.html");
+  await expect(page.getByRole("button", { name: "Read a document from the graph" })).toBeVisible();
   await page.getByRole("button", { name: "Read a document from the graph" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Reading: a document from the graph" })).toBeVisible();
@@ -305,6 +310,7 @@ test("Ask & Chat opened while a document is read over the view shows at once, th
 test("Ask & Chat pressed while a document read from an answer is open shows its page in one press, the reader closed, focus on its heading", async ({ page }) => {
   // Case's re-check of 8153cae: the hidden page is not shown, so the opener is not expanded and one press shows it.
   await page.goto("/keyboard/search-results-harness.html?ask=1");
+  await expect(page.getByRole("button", { name: "Read a document from an answer" })).toBeVisible();
   await page.getByRole("button", { name: "Read a document from an answer" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Reading: a document from an answer" })).toBeVisible();

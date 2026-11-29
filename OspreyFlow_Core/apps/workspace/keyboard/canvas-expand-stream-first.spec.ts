@@ -18,6 +18,7 @@ test("nodes the stream drew first are still the expansion's own: no 'Nothing new
   });
   await page.goto("/keyboard/harness.html");
   const canvas = page.getByRole("application", { name: "Network canvas" });
+  await expect(canvas).toBeVisible();
   await canvas.focus();
   const answered = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith("/expand"));
   await page.keyboard.press("Enter");

@@ -80,6 +80,7 @@ export const POLE_LABEL: string;
 export function domainLabels(domains: readonly DomainPack[]): string;
 export function caseLabel(entry: { name: string; created_at: string }): string;
 export function utcStampOf(iso: string): string;
+
 // New case (slice GR1b): the untitled name the page sends in the route's place, and how a dataset is offered in a choice (its name
 // alone; a composite says how many it joins). `test/govuk/cases-new.test.ts` holds both to the package's own types.
 export const UNTITLED_CASE = "Untitled case";
@@ -104,3 +105,9 @@ export interface EmailCandidate {
 }
 export function candidateLabel(candidate: EmailCandidate): string;
 export function candidateSource(candidate: EmailCandidate): string;
+
+/*
+ * For the search page's words (`server/views/searchWords.ts`; slice GG3a): an alert is named by its typology's words,
+ * `packages/glass-shared/src/alerts/names.ts`'s. `test/govuk/search.test.ts` holds it to the package's own type.
+ */
+export const TYPOLOGY_LABELS: Record<string, string>;

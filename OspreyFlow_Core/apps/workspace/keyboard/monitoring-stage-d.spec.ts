@@ -111,6 +111,7 @@ async function serve(page: Page, alerts: Record<string, unknown>[] = []): Promis
 }
 
 async function press(page: Page, target: Locator) {
+  await expect(target).toBeVisible();
   await target.focus();
   await page.keyboard.press("Enter");
 }

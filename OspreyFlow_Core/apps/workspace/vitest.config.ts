@@ -40,13 +40,14 @@ export default defineConfig({
     // `make test` excludes its live-infra files; `npm run test:integration`
     // runs it explicitly, from `make test-all`/CI's `conformance` job.
     // `*.budget.test.{ts,tsx}` holds every timed case under `src/`: §5's first-frame budget
-    // (`02_GLASS_FRONTEND.md` §5, a CI gate by rule 10) and the unit limits beside it. They run
-    // alone: `npm test` runs them second, by `vitest.budget.config.ts`, one file at a time. Inside
-    // this run the Matrix budget shared the CPU with 369 other files and read 3245–3428 ms where it
-    // reads ~1240 ms alone (13 November 2026, CI run 43426503300 and this Mac), and settledAnchors
-    // read 1535 ms against its 1000 (14 November 2026, `make test` on a loaded server): measures of
-    // the neighbours, not of the code. `src/testing/budgetRun.test.ts` fails if a budget file is in
-    // neither run, or a timed case is left in an ordinary test file.
+    // (`02_GLASS_FRONTEND.md` §5) and the unit limits beside it. They run alone, and not as part of
+    // `npm test`: `npm run test:budget` runs them, by `vitest.budget.config.ts`, one file at a time,
+    // as a release check on a quiet machine (the owner, 29 November 2026). Inside this run the Matrix
+    // budget shared the CPU with 369 other files and read 3245–3428 ms where it reads ~1240 ms alone
+    // (13 November 2026, CI run 43426503300 and this Mac), and settledAnchors read 1535 ms against
+    // its 1000 (14 November 2026, `make test` on a loaded server): measures of the neighbours, not
+    // of the code. `src/testing/budgetRun.test.ts` fails if a budget file is in neither run, or a
+    // timed case is left in an ordinary test file.
     exclude: ["**/node_modules/**", "**/*.integration.test.ts", BUDGET_TESTS],
   },
 });

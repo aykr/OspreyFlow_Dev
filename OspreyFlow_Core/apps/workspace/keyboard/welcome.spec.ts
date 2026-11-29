@@ -14,6 +14,7 @@ test("? opens the panel, never while typing; a step restores by keyboard; Close 
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ seq: 41, nodes: [], edges: [] }) }),
   );
   await page.goto("/keyboard/welcome-harness.html");
+  await expect(page.getByRole("textbox", { name: "A text field" })).toBeVisible();
   await page.getByRole("textbox", { name: "A text field" }).focus();
   await page.keyboard.type("?");
   await expect(page.getByRole("dialog", { name: "Welcome back" })).toHaveCount(0);
