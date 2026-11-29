@@ -38,6 +38,7 @@ SCENARIO_TESTS = [
     "test_govuk_model_proposals_scenario",
     "test_govuk_studio_load_rules_scenario",
     "test_govuk_studio_publish_scenario",
+    "test_govuk_studio_runs_scenario",
 ]
 
 #: The page's own path, where its test has no `PATH` (or `ROUTE`) of its own.
