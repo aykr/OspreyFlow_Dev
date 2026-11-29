@@ -211,3 +211,81 @@ The commands run from `OspreyFlow_Core` through `REPO=/home/ospreyflow_build/awa
   particular, the real `source-files` listing gives absolute container paths, and the page keeps them server-side by file
   name.
 - **Two files of one name in the listing** (one placed by an operator, one uploaded): the page takes the first.
+
+## Catch-up, 29 November 2026
+
+A review session, alone, on branch `catchup/model` (worktree `~/away-rv-model`), on the owner's word of 29 November 2026.
+**Level with `origin/main` at `7a256e323`.** The branch merged `catchup/studio`, then `away/IS2c2`, which holds IS4f, IS2b,
+IS2c1 and IS2c2 and the first Studio unit through `away/IS5e1`. It then merged `origin/main` again, when main moved during the
+session. No merge had a conflict.
+
+**Tests run for the unit.** All through `~/osprey-d246/d246_ns.sh` at nice 19, from `OspreyFlow_Core`, with
+`REPO=~/away-rv-model`.
+- **pytest** (`-n 6 --dist loadgroup`) over the unit's Conduit files (`test_model_versions_route`, `test_target_models_store`,
+  `test_list_connector_store`, `test_reference_list_create_route`, `test_route_rights`, IS4f's files and checks) and all of
+  `tests/glass_trees`.
+  - 2012 passed, 32 failed, 28 errors.
+  - Every failure but one is a store connection refused.
+  - The one assertion is finding C1, below.
+- **`npm test --workspace apps/pages`:** 1452 passed, 3 failed and 1 expected fail (the 1456 tests).
+  - The three failures are `case-views.test.ts` CS61 (a 5 s timeout), `assetsTraversal.test.ts` and `foundation.test.ts`'s
+    traversal probes.
+  - They fail the same way on a clean checkout of `origin/main` with the same `node_modules`, so they are main's or this
+    machine's, not this unit's.
+- **`playwright test --config test/govuk/playwright.config.ts keyboard/model-make-live.spec.ts scripts-off/model-make-live.spec.ts`:**
+  8 passed.
+- **The page tests after the merge with `7a256e323`**: `model-make-live`, `model-versions`, `model-reference-lists` and
+  `model-step` (the brief's acceptance files).
+- **The five Makefile checks** (`citation-check`, `ui-words-check`, `design-check`, `route-coverage-check`,
+  `test-file-coverage-check`): green after C1 and IS4f's wiring fix.
+- `schemas_check`: 639 types match.
+- `ruff check .`: clean.
+
+**C1, kind 1, shared by IS2c1 and IS2c2: FIXED.** `packages/glass-shared/src/shell/placesByRole.json` was never regenerated
+for the new Conduit routes:
+- `read_dataset_model_versions` (IS2c1);
+- `create_dataset_reference_list` and `read_dataset_reference_lists` (IS2c2).
+
+`test_place_routes.py::test_the_record_of_places_by_role_is_the_routes` was red, and so was
+`test_glass_shared_admin_clients.py`'s check on it. I regenerated it with the generator's own switch,
+`OSPREY_WRITE_PLACES_BY_ROLE=1`. The diff is those three names under `right:edit_target_model`'s `answered_hidden` and nothing
+else (`d855745e4`).
+
+**Event ends and analytics:** none. Nothing in IS2b, IS2c1 or IS2c2 draws, counts or groups by an event's end, or reads
+cross-filter, histogram or first-seen. The impact groups pipelines by the types they write.
+
+**IS2c2's own findings.**
+1. **Kind 1: FIXED.** C1 above: `create_dataset_reference_list` and `read_dataset_reference_lists` were missing from the
+   places record.
+2. **Kind 2: FIXED** (`de42a48f0`). *Give it rows* checked the list id with `/^[A-Za-z0-9._:-]{1,200}$/`, which lets `.` and
+   `..` through.
+   - `v1()` encodes each segment, but `encodeURIComponent("..")` is `..`, and `new URL()` in `conduit.ts` then collapses
+     `reference-lists/../import` to `/v1/datasets/{id}/import`.
+   - No such route exists today, so this was harm-free.
+   - It is now refused with a 400 before any call. The new case is in `model-reference-lists.test.ts`: red first (the call
+     reached the fake, 404), then green.
+   - `v1()` itself still passes dot segments for every caller in the pages service. That is a backlog row for the page
+     service, not this part's.
+3. **Kind 1: OPEN.** A list that the live model names but that has no rows yet, and was not created through IS2c2, never
+   appears. `read_dataset_reference_lists` (`app.py`, "if list_id in kept or list_id in created") has no name or key
+   column for it, since the model holds list ids only. So it gets no *Give it rows* form, though the brief puts that form
+   "on each list". No test seeds such a list.
+4. **Kind 1: OPEN.** *Give it rows* names a file by its name alone, and the first match wins (`model.ts`, `listRowsPost`).
+   - `GET …/source-files` also lists the ingest root's and `uploaded/`'s own files, which ADR-099 Amendment 3 offers to
+     every case.
+   - So a shared `depots.csv` shadows the dataset's own `uploaded/<ds>/depots.csv`.
+   - The fake lists only the dataset's own files, so no test can show this (rule 15).
+   - The fix depends on question M2 in `MOD1_UNIT_REPORT.md`.
+5. **Kind 3, backlog:**
+   - The create route has no composite case.
+   - Brief case 3's "a Lookup … in a Test" is tested by calling `dataset_reference_lists` directly. All six real call sites
+     do pass `lists=list_store`.
+   - Plausible, not tested: a release now packs rows of lists created without a Make live (`studio_release.py` reads
+     `dataset_reference_lists`), but the `dataset_own_lists` record does not travel with it.
+   - `test_reference_list_create_route.py` reuses main's `estabs.csv`/"establishments" fixture, where the INDEX asks for
+     suppliers, orders, deliveries and depots. These are test words, not on screen.
+   - The live Postgres cases were not run (no stores here).
+6. **Kind 4, the owner's** (in `MOD1_UNIT_REPORT.md`):
+   - M1: the new table `dataset_own_lists` needs his word (D225 item 6). RULINGS.md records none.
+   - M2: do the shared ingest files count as "the dataset's own" under O9 (a)?
+   - M3: the new `GET /v1/datasets/{id}/reference-lists`, which is outside the brief.
