@@ -270,6 +270,21 @@ describe("one source's page on the GOV.UK tree (Scenario SN, IS5b2)", () => {
     expect(summaryOf(refused.text)).toBe(COMPOSITE_WORDS);
   });
 
+  it("SN18: without the right to schedule pipelines, Resume on a paused refresh is disabled with the reason, and a resume posted all the same is sent and refused", async () => {
+    // Catch-up, 29 November 2026: the brief's SN18 names Pause and Resume; the case above holds Pause alone.
+    const paused = [seed(source({ id: "src-watch", name: "Watched calls", location: "ingest/calls_watch.csv", refresh: { ...WATCH, paused: true, paused_reason: "Supplier is late" } }), {})];
+    const w = await make(person({ rights: ALL_RIGHTS, sources: paused }));
+    const res = await w.get(page("src-watch"));
+    expect(placeOf(res.text)).toMatch(
+      /<button type="submit" class="govuk-button" name="action" value="resume" disabled aria-describedby="why-resume">Resume the refresh<\/button>\s*<p id="why-resume" class="govuk-hint" data-why-not>You need Schedule pipelines\. Ask an administrator to give it to you\.<\/p>/,
+    );
+    const forged = await act(w, { source: "src-watch", action: "resume" });
+    expect(sourceCalls(w, "POST").map((c) => c.path)).toEqual([`/v1/datasets/${DATASET}/sources/src-watch/refresh/resume`]);
+    expect(forged.status).toBe(403);
+    expect(textOf(placeOf(forged.text))).toBe(REFUSED_REFRESH);
+    for (const word of ["Watched calls", "Missing right", "schedule_pipelines"]) expect(forged.text).not.toContain(word);
+  });
+
   it("SN19: a refresh form without its anti-forgery token is refused, and the Conduit is never asked", async () => {
     const w = await make();
     for (const action of ["read", "pause", "resume"]) {
