@@ -15,6 +15,7 @@ PLANTS = [
   ("CS118", "apps/pages/server/caseHistory.ts", '  if (reply.status === 409 && typeof reply.json === "object" && reply.json !== null && (reply.json as Record<string, unknown>)["error"] === "limit_exceeded") {', '  if (false) {', "the cap's refusal read as any other 409"),
   ("CS118", "apps/pages/server/views/caseHistoryWords.ts", "  return steps;\n}", "  return steps.length > 0 ? steps : [];\n}", "(control: a no-op change, expected to stay green)"),
   ("CS118", "apps/pages/server/caseHistory.ts", "    if (reply === undefined || reply.status !== 200) return unreadable(res, caseId);", "    if (reply === undefined || reply.status !== 200) { bodies.push([]); continue; }", "a failed read drawn as an empty history"),
+  ("CS118", "apps/pages/server/caseHistory.ts", "return reply.status === 403 || reply.status === 404 ? notFound(res) : failed();", "return notFound(res);", "an unknown 409 hidden as the 404 page"),
   ("CS119", "apps/pages/tree-govuk/case-history.njk", "<th scope=\"row\">{{ row.label }}</th>", "<th scope=\"row\">{{ row.label }} ({{ row.restoreHref }})</th>", "an id in the page's words"),
   ("CS120", "apps/pages/tree-govuk/live-graph.njk", '<p><a href="{{ view.history }}">{{ words.history }}</a></p>\n', "", "the live page's link left out"),
   ("CS121", "apps/pages/tree-govuk/case-history-ask.njk", '<button type="submit" class="btn">', '<button type="button" class="btn" onclick="this.form.submit()">', "the button made a script's"),

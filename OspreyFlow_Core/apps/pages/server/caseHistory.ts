@@ -172,7 +172,9 @@ async function historyPost(req: Request, res: Response): Promise<void> {
   }
   if (!refused(reply)) return failed();
   const said = refusalOf(reply.status, reply.json);
-  if (said === "not-found") return notFound(res);
+  // The case's refusals (and the right's) are a 403 or a 404: the page of a path nothing serves. Any other refusal the page does not know
+  // (a 409 of another kind) is said as a restore not done, never hidden as a page that is not there.
+  if (said === "not-found") return reply.status === 403 || reply.status === 404 ? notFound(res) : failed();
   refusal(res, caseId, said);
 }
 

@@ -370,6 +370,11 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
     // Planted: the cap's refusal read as any other 409 (the 404 page), which says nothing of it.
     expect(refusalProblems({ status: 404, text: unknownPage.text }, unknownPage)).toEqual([]);
     expect(mainText(unknownPage.text)).not.toContain(HISTORY_WORDS.tooLarge(1240, "nodes", 500));
+    // A refusal the page does not know (a 409 of another kind) is a restore not done, never the 404 page.
+    const other = await world({ restore_answer: { status: 409, body: { error: "original_layer_read_only", detail: "x" } } });
+    const otherRes = await postAs(other, restoring(EDITED, "h-seed"));
+    expect(otherRes.status).toBe(502);
+    expect(mainText(otherRes.text)).toContain(HISTORY_WORDS.failed);
     // The Conduit not there at all.
     const gone = await world({ conduitUrl: "http://127.0.0.1:9" });
     expect((await getAs(gone, listOf(EDITED))).status).toBe(502);
