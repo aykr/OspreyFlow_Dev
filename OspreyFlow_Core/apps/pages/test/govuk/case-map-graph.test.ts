@@ -143,17 +143,19 @@ describe("the graph over the case map (scenario MP)", () => {
   });
 
   it("MP83: the allow-list reads a scoped import's first two segments: the layer is let in to the map module, @sigma/node-image is not", async () => {
-    expect(DRAWING_MODULES.map).toEqual(["maplibre-gl", "sigma", "@sigma/layer-maplibre"]);
-    expect(drawingAllowed("@sigma/layer-maplibre", DRAWING_MODULES.map)).toBe(true);
-    expect(drawingAllowed("@sigma/node-image", DRAWING_MODULES.map)).toBe(false);
-    expect(drawingAllowed("sigma/rendering", DRAWING_MODULES.map)).toBe(true);
-    expect(drawingAllowed("maplibre-gl", DRAWING_MODULES.graph)).toBe(false);
+    const MAP = DRAWING_MODULES["map"] ?? [];
+    const GRAPH = DRAWING_MODULES["graph"] ?? [];
+    expect(DRAWING_MODULES["map"]).toEqual(["maplibre-gl", "sigma", "@sigma/layer-maplibre"]);
+    expect(drawingAllowed("@sigma/layer-maplibre", MAP)).toBe(true);
+    expect(drawingAllowed("@sigma/node-image", MAP)).toBe(false);
+    expect(drawingAllowed("sigma/rendering", MAP)).toBe(true);
+    expect(drawingAllowed("maplibre-gl", GRAPH)).toBe(false);
     // The layer's own dependency is the layer's: let in when the layer imports it, refused from anywhere else.
     const layerFile = join(PAGES_DIR, "node_modules", "@sigma", "layer-maplibre", "dist", "sigma-layer-maplibre.esm.js");
-    expect(bundledBy(layerFile, "@sigma/utils", DRAWING_MODULES.map)).toBe("@sigma/layer-maplibre");
-    expect(bundledBy(layerFile, "@sigma/node-image", DRAWING_MODULES.map)).toBeUndefined();
-    expect(bundledBy(layerFile, "@sigma/utils", DRAWING_MODULES.graph)).toBeUndefined();
-    expect(bundledBy(join(PAGES_DIR, "modules", "map", "case-map.page.ts"), "@sigma/utils", DRAWING_MODULES.map)).toBeUndefined();
+    expect(bundledBy(layerFile, "@sigma/utils", MAP)).toBe("@sigma/layer-maplibre");
+    expect(bundledBy(layerFile, "@sigma/node-image", MAP)).toBeUndefined();
+    expect(bundledBy(layerFile, "@sigma/utils", GRAPH)).toBeUndefined();
+    expect(bundledBy(join(PAGES_DIR, "modules", "map", "case-map.page.ts"), "@sigma/utils", MAP)).toBeUndefined();
     // The real build, with a planted page entry in a scratch copy of the map module that imports @sigma/node-image: refused in words.
     const scratch = mkdtempSync(join(PAGES_DIR, "node_modules", ".cache", "map-plant-"));
     try {
