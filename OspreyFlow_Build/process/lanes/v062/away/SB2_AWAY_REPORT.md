@@ -110,3 +110,10 @@ Nothing was pushed, merged into main or rebased. Logs: `~/osprey-d246/gframe/SB2
 ## Questions
 
 None.
+
+## Found after this report (fixed on this branch)
+
+`OspreyFlow_Build/tests/glass_trees/test_studio_frame_scenarios.py` found its section by the prefix `"## Scenario S"`, which since
+this part matched `"## Scenario SB"` first, and every case of that file failed. The file was not in this part's fuller run. Fixed on
+this branch by the full heading `"## Scenario S —"` (commit "the Studio frame's scenario test finds its own section"), found by
+SB1's wider run, which is green with it.
