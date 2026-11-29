@@ -8,7 +8,7 @@ updated, and the owed live run `ab01b9cef8e064d2` found it as
 A stale call in a test nothing runs is invisible until the live run.
 
 **What this proves, without the stack.** It reads `test_pid_seed_live.py` as syntax (`ast`; it
-imports and runs nothing of it), finds every call to a `seed_pid` coroutine made with keywords, and
+imports and runs nothing of it), finds every call to a `seed_pid` coroutine, with or without keywords, and
 checks each against `inspect.signature` of the real function: every required keyword-only argument
 is given, and no keyword is unknown to it.
 
@@ -17,7 +17,8 @@ walked. (The real signatures come from importing the seed module, which opens no
 
 **Shown red** (CLAUDE.md rule 15): on main the real-file case named `:416` and `source_location`.
 The plants below take the real call's shape: the first call's own `source_location=` line removed
-from the file's real text, and an unknown keyword added to a real call.
+from the file's real text, `, run=run` removed from a real `run_stages` call (leaving it no keyword
+at all), and an unknown keyword added to a real call.
 """
 
 from __future__ import annotations
@@ -50,13 +51,13 @@ def _seed_pid_calls(tree: ast.AST) -> list[tuple[ast.Call, str]]:
 
 def find_mismatches(source: str, module: ModuleType = seed_pid) -> list[str]:
     """One message per call that does not fit the real signature: `:<line>`, the function, and the
-    missing or unknown keyword. Only coroutine functions of `module` called with at least one
-    keyword are judged; a call with a `**` splat is judged for unknown keywords only, since what the
-    splat carries cannot be read."""
+    missing or unknown keyword. Every call to a coroutine function of `module` is judged, a call with
+    no keyword at all included (that is the call that lacks every required one); a call with a `**`
+    splat is judged for unknown keywords only, since what the splat carries cannot be read."""
     problems: list[str] = []
     for call, name in _seed_pid_calls(ast.parse(source)):
         function = getattr(module, name, None)
-        if function is None or not inspect.iscoroutinefunction(function) or not call.keywords:
+        if function is None or not inspect.iscoroutinefunction(function):
             continue
         parameters = inspect.signature(function).parameters
         takes_any = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values())
@@ -113,7 +114,7 @@ def test_the_guard_reads_the_live_tests_calls_and_not_nothing() -> None:
     judged = [
         name
         for call, name in _seed_pid_calls(ast.parse(_live_source()))
-        if call.keywords and inspect.iscoroutinefunction(getattr(seed_pid, name, None))
+        if inspect.iscoroutinefunction(getattr(seed_pid, name, None))
     ]
     assert PUBLISH in judged and "run_stages" in judged, "the keyword-taking coroutines are judged"
     assert REQUIRED in inspect.signature(seed_pid.publish_reports_fallback).parameters
@@ -141,6 +142,31 @@ def test_the_guard_names_an_unknown_keyword_on_a_real_call() -> None:
     problems = find_mismatches("".join(lines))
     assert any("'source_loc'" in p and f":{first.lineno}:" in p for p in problems), problems
     assert any(repr(REQUIRED) in p and f":{first.lineno}:" in p for p in problems), problems
+
+
+def test_the_guard_names_a_run_stages_call_that_has_lost_its_only_keyword() -> None:
+    """The plant at the real shape: the real file's third `run_stages` call, `, run=run` removed, so
+    the call carries no keyword at all and `run`, required and keyword-only, is missing."""
+    source = _live_source()
+    calls = [c for c, name in _seed_pid_calls(ast.parse(source)) if name == "run_stages"]
+    assert len(calls) >= 2 and all(len(c.keywords) == 1 for c in calls), "the real shape"
+    target = calls[1]
+    lines = source.splitlines(keepends=True)
+    assert lines[target.lineno - 1].count(", run=run") == 1, "on one line, as a trailing keyword"
+    lines[target.lineno - 1] = lines[target.lineno - 1].replace(", run=run", "", 1)
+    planted = "".join(lines)
+    assert not any(
+        k.arg
+        for c, n in _seed_pid_calls(ast.parse(planted))
+        if n == "run_stages" and c.lineno == target.lineno
+        for k in c.keywords
+    ), "the plant has no keyword"
+    problems = find_mismatches(planted)
+    assert any(
+        p.startswith(f":{target.lineno}:") and "run_stages" in p and repr("run") in p
+        for p in problems
+    ), problems
+    assert find_mismatches(source) == [], "and only the plant is named"
 
 
 def test_a_coroutine_other_than_the_fallback_is_judged_too() -> None:
