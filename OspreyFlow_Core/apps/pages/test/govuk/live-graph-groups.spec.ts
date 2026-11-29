@@ -96,6 +96,18 @@ test.describe("groups on the live graph", () => {
     await expect(canvasOf(page)).toHaveAttribute("data-hidden-items", "0");
   }));
 
+  test("GW83: a folded group whose stand-in the stream takes away keeps a stand-in and counts only what is left (GRAPH1 review)", run(async (page, server) => {
+    await findGroups(page);
+    await canvasOf(page).focus();
+    await page.keyboard.press("g");
+    await expect(canvasOf(page)).toHaveAttribute("data-hidden-items", "2");
+    // North quay (c) has the most links in the group, so it stands in for it; the stream takes it away.
+    server.push({ op: "remove", node_ids: ["c"], edge_ids: ["bc", "ca", "cd"] });
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "5");
+    await expect(canvasOf(page)).toHaveAttribute("data-hidden-items", "1");
+    await expect(groups(page).first().getByRole("button")).toHaveText(/^Open Group of 2 nodes/);
+  }));
+
   test("GW84: each group's fold button, and Collapse all and Expand all, by keyboard", run(async (page) => {
     await findGroups(page);
     const fold = groups(page).nth(1).getByRole("button", { name: /^Fold / });

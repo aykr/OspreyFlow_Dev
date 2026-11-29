@@ -778,6 +778,12 @@ function start(): void {
     redraw();
     expansion.changed();
     markDrawn();
+    // The groups follow the store (GRAPH1 review): an item the stream takes away leaves its group, so a folded group keeps a stand-in that
+    // is on the canvas and counts only what is left; a group left with nothing goes.
+    if (communities) {
+      communities = communities.map((c) => ({ ...c, members: c.members.filter((id) => store.hasNode(id)) })).filter((c) => c.members.length > 0);
+      applyFolds();
+    }
     // The selection and the bar follow the store (an item taken out leaves the selection: GG2g2).
     show();
   };
