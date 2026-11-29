@@ -102,3 +102,81 @@ Each is a small, mechanical join.
 ## Questions
 
 None new. O-A1 is answered (a) and built as (a). No security finding beyond what the brief names.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (worktree `~/away-cu-admin`), on the owner's word of 29
+November. Nothing pushed, merged into main or rebased.
+
+**For the owner (not decided here).** The brief says: "Every finding that names an access rule, a credential or a
+security rule is the owner's". These were found and recorded; none was changed.
+
+1. **AP15 cannot fail for the fault it names.** It never checks that the invitation's `POST` reached the Conduit. A page
+   that refused on its own would still pass. This was measured: a page-side rights check was planted before the post,
+   and **AP15 stayed green** (`AD3d-plants.log`). The test it needs: assert that the calls equal
+   `["POST /v1/admin/people"]`, then see the same plant go red.
+2. **The list's new read, `GET /v1/admin/sign-in`, has no case of its own** (rule 4).
+   - Nothing tests its refusal, which should be the 404 page.
+   - Nothing tests its failure, which should withhold the link. The fixture's `sign_in_answer` option is used by no test.
+   - On the form, a sign-in kind that cannot be read draws the People list's own "could not be read" words. That is
+     untested too.
+   - AP21 does not cover a failed `/v1/me/rights` or sign-in kind, which the brief's question 4 and case 10 name.
+3. **Some named faults could not be shown red.**
+   - AP21's fault, "a form drawn with an empty clearance list", was planted by dropping the `unread` check. That plant
+     does not change behaviour, because each empty read also leaves its value null. So AP21 stands unproven either way.
+   - AP24 compares the page with `glass-shared`'s own `withheldRights`. A second, identical copy of the rule in
+     `apps/pages` would pass, so AP24 cannot fail for its named fault.
+4. **The fixture accepts invitations the real route refuses** (rule 15). These are:
+   - names over 60 characters (`admin.py`);
+   - any `right:<x>` or `role:<x>`. The real route refuses an unknown right, and a missing custom role with a 422 whose
+     detail is a string; the page would draw that as a 502.
+   - The identity provider's own refusal (a 502 `identity_provider_refused`) is not modelled, though the brief's step 4
+     names it.
+5. **O-A1 (a) is followed.** The code is shown only on the `POST`'s own 200 page, and AP17 checks the session store, the
+   log, the address and the next page. This was shown red by a plant that holds the code in the session for a 303. The
+   owner ruled A-O-A1 (a) (RULINGS.md, 28 November, about 18:45 UTC); the first report says "answered (a)" without
+   citing it.
+
+**Level with main at `ac0fb1d5e`**, through `away/AD3c`. One conflict, in the People fixture, resolved keeping both
+meanings: AD3d's reads that take the principal alone, and AD3c's catch-up, under which a DELETE on a person's address,
+the rows path included, reaches the removal. AP12 to AP24 still sit inside AP's table, after AP11.
+
+**Tests and checks**, through `d246_ns.sh` (nice 19); logs in `~/osprey-d246/cu-admin/AD3d-*.log`:
+- acceptance (`admin-people-invite`, `admin-people`, `admin-index`): 46 passed;
+- `npm test --workspace apps/pages`: 1283 passed, 3 failed. Two are the known traversal probes. The third is CS61, the
+  5 s timeout under load seen in AD3c's and AD3l's runs, which passes alone and is not an Admin file;
+- lint, typecheck, `no_react_check`, ruff: clean;
+- workspace unit run: 4005 passed (the role-offer rule moved to `glass-shared`);
+- pytest: 878 passed;
+- keyboard and scripts off: 10 passed;
+- the five checks: all exit 0.
+
+**Findings and fixes (not the owner's kind)**
+
+1. **The brief's case 13 named `scripts-off/admin-people.spec.ts`, and it was not written.** It is now written, as the
+   keyboard walk with `javaScriptEnabled: false`: the list's stops and links, and the invitation posting and drawing its
+   code page. It is named in AP23's row (`7df88cf6c`). It was shown red by an Invite button made script-only.
+2. **AP's prose said the page "reads nothing else"** but the people and the roles. It now names the sign-in kind and the
+   form's reads (`7df88cf6c`).
+3. **The planted faults, on record (rule 15).** The harness (`~/osprey-d246/cu-admin/plant.py`, `plants-AD3d.json`)
+   planted each fault and restored the files. **6 went red, each for its stated reason:**
+   - AP12: the invite offered on Entra ID;
+   - AP14: the rights read used to decide;
+   - AP16: a form field sent beyond `InviteInput`;
+   - AP17: the code held in the session for a 303;
+   - AP20: a refused field drawn as the 502 page;
+   - AP22: `/admin` left outside the anti-forgery check.
+
+   With the scripts-off plant, that is 7 red. AP15 and AP21 stayed green: items 1 and 3 above.
+
+**Still open (the conductor's)**
+- **The keyboard case AP23 reaches most fields by `.focus()`, not by Tab.** Its named fault, "the button out of the tab
+  order", would stay green, and the handling codes are never visited.
+- **The invite's words and template are outside AP6's and AP9's scans.** Those scans cover British English and the "no
+  copy of `roles.ts`" check, and they read only `people.ts`, `adminPeopleWords.ts` and `people.njk`.
+- **The refusal words are retyped from `glass-shared`'s `api.ts`, not shared.** `beyond_your_rights` uses a sentence of
+  the page's own.
+- **The template uses bare classes** (`error-summary`, `panel`, `btn`) where `boards.njk` uses `govuk-*`. ADR-145
+  decision 13's "GOV.UK forms with an error summary" should be confirmed.
+- **AP's heading still says "read-only".** The People scenario test checks for those words in the section, so changing
+  the heading is left to the conductor.
