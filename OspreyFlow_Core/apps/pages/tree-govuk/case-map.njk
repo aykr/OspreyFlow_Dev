@@ -1,0 +1,64 @@
+{#- A saved view's places on a case map, read-only (slice GG5b2; scenario MP's case-map rows), drawn on the server and complete without a
+    script: the places as a table, with a caption, column headers (th, scope col) and a row header for each place, in the route's order,
+    each place's position in words. With scripts on, the map module (`modules/map/case-map.page.ts`) shows the map region, which stays
+    hidden without it, and draws the same places over the basemap. The keyboard reaches the skip link ("Skip to the table of places"),
+    the map's zoom buttons, the map and the ways on, in that order. No form; nothing writes. The words are
+    `server/views/caseMapWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if view.kind == "map" %}
+<h1>{{ words.title(view.name) }}</h1>
+<p><a href="#places-heading">{{ words.skip }}</a></p>
+<p>{{ words.lede }}</p>
+<div class="case-map" id="case-map" hidden>
+<div class="case-map__zoom" role="group" aria-label="Zoom">
+<button type="button" class="btn" data-action="zoom-in">{{ words.zoomIn }}</button>
+<button type="button" class="btn" data-action="zoom-out">{{ words.zoomOut }}</button>
+</div>
+<p class="case-map__status" id="case-map-status">{{ words.drawing }}</p>
+<div class="case-map__map" id="map" role="region" aria-label="{{ words.mapLabel }}"></div>
+</div>
+<section class="case-map__places" aria-labelledby="places-heading">
+<h2 id="places-heading" tabindex="-1">{{ words.tableHeading }}</h2>
+{% if view.places.length %}<table class="table govuk-table" id="case-map-places">
+<caption class="caption govuk-table__caption">{{ view.caption }}</caption>
+<thead>
+<tr><th scope="col" class="govuk-table__header">{{ words.headers.name }}</th><th scope="col" class="govuk-table__header">{{ words.headers.type }}</th><th scope="col" class="govuk-table__header">{{ words.headers.where }}</th></tr>
+</thead>
+<tbody>
+{% for p in view.places %}<tr><th scope="row" class="govuk-table__header">{{ p.name }}</th><td class="govuk-table__cell">{{ p.type }}</td><td class="govuk-table__cell">{{ p.where }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}<p>{{ words.noPlaces }}</p>
+{% endif %}</section>
+<p><a href="{{ view.toView }}">{{ words.toView }}</a></p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "too-large" %}
+<h1>{{ viewWords.tooLargeTitle }}</h1>
+<p>{{ view.says }}</p>
+<h2>{{ viewWords.whatYouCanDo }}</h2>
+<ul>
+{% for option in view.options %}<li>{{ option }}</li>
+{% endfor %}</ul>
+<p>{{ viewWords.noPageYet }}</p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "cannot-place" %}
+<h1>{{ words.cannotPlaceTitle }}</h1>
+<p>{{ words.cannotPlace }}</p>
+<p><a href="{{ view.toView }}">{{ words.toView }}</a></p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.unreadable }}</h1>
+<div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<h1>{{ words.unreadable }}</h1>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}
+{% block page_data %}{% if draws %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block scripts %}{% if draws %}{% set map = assetIfBuilt('modules/map/case-map.page.ts') %}{% if map %}<script type="module" src="{{ map }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}{% endblock %}

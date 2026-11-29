@@ -26,6 +26,11 @@ import { help } from "./help.js";
 import { studioModel } from "./model.js";
 import { packTrends } from "./packTrends.js";
 import { studioFrame, studioReleases } from "./studio.js";
+import { savedViewPage } from "./savedView.js";
+import { liveGraphPage } from "./liveGraph.js";
+import { batchExpansionPage } from "./batchExpansion.js";
+import { addByListPage } from "./addByList.js";
+import { caseMapPage } from "./caseMap.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -40,4 +45,9 @@ export const PAGES: readonly PageModule[] = [
   boardsPage,
   alertQueue,
   documentPage,
+  savedViewPage,
+  liveGraphPage,
+  batchExpansionPage,
+  addByListPage,
+  caseMapPage,
 ];

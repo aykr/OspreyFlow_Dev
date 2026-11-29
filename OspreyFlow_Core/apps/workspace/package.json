@@ -31,7 +31,6 @@
     "echarts": "^6.1.0",
     "govuk-frontend": "6.6.0",
     "graphology": "^0.26.0",
-    "graphology-communities-louvain": "^2.0.2",
     "graphology-metrics": "^2.4.2",
     "graphology-types": "^0.24.8",
     "immer": "^11.1.21",

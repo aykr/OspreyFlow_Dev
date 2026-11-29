@@ -1,0 +1,20 @@
+PAGES
+     × TS6: no answer or a 5xx is 'could not be read', with no part of a chart or table; a 401 says to sign in again 126ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed | 59 passed (60)
+      Tests  1 failed | 1264 passed (1265)
+SHARED
+      Tests  492 passed (492)
+WORKSPACE
+      Tests  3991 passed (3991)
+      Tests  3 passed (3)
+GATES
+0
+0
+PASS (320 resolved packages, 308 source files, 114 modules reached, 0 bundle files)
+PASS
+1085 passed, 2 warnings in 166.43s (0:02:46)
+All checks passed!
+      Tests  20 passed (20)
+  27 passed (24.6s)
+  1 passed (2.5s)
