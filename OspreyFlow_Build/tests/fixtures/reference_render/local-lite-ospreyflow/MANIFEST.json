@@ -12,8 +12,8 @@
     },
     {
       "path": "compose.yaml",
-      "sha256": "a1c495b24dd65c8cb47adfae8b10f1adbb1dd2cd35b09010a5b6af24ecac15f4",
-      "size": 15319
+      "sha256": "f72bbe91ac38dadaf31b2ddb7de82ba462c674af3b2d5795d88396cf538d88e4",
+      "size": 15488
     },
     {
       "path": "deployment.env",

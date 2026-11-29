@@ -26,6 +26,7 @@ services:
     environment:
       OSPREY_RECIPE_REPO_ROOT: /var/lib/osprey/data/recipes
       OSPREY_MAP_SETTINGS_DIR: /run/osprey/map-settings
+      OSPREY_APPEARANCE_SETTINGS_DIR: /run/osprey/appearance-settings
       LITELLM_HOST: litellm
       LITELLM_PORT: '4000'
       LITELLM_API_KEY: ${OSPREY_LITELLM_MASTER_SECRET:?set in the env file}
@@ -45,6 +46,7 @@ services:
     - /var/lib/osprey/tiles:/data/tiles:ro
     - /var/lib/osprey/tiles/built:/data/tiles/built
     - map-settings:/run/osprey/map-settings
+    - appearance-settings:/run/osprey/appearance-settings
     - model-settings:/run/osprey/model-settings
     depends_on:
       keycloak:
@@ -445,6 +447,8 @@ volumes:
   ollama-models:
     driver: local
   map-settings:
+    driver: local
+  appearance-settings:
     driver: local
   whisper-models:
     driver: local

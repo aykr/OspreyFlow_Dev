@@ -181,6 +181,8 @@ workloads:
     value: /var/lib/osprey/data/recipes
   - name: OSPREY_MAP_SETTINGS_DIR
     value: /run/osprey/map-settings
+  - name: OSPREY_APPEARANCE_SETTINGS_DIR
+    value: /run/osprey/appearance-settings
   - name: LITELLM_HOST
     value: litellm
   - name: LITELLM_PORT
@@ -229,6 +231,9 @@ workloads:
     readOnly: false
   - subPath: map-settings
     mountPath: /run/osprey/map-settings
+    readOnly: false
+  - subPath: appearance-settings
+    mountPath: /run/osprey/appearance-settings
     readOnly: false
   - subPath: model-settings
     mountPath: /run/osprey/model-settings
