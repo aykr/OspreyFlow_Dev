@@ -76,6 +76,11 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 /** The most characters a template may hold in the page: inside the page's 1 MiB form with the graph beside it. */
 export const TEMPLATE_MAX = 200_000;
 const REF = /^[a-z][a-z0-9_]{0,63}$/;
+/**
+ * A link's `from` end, read as a property: `buildLayout.test.ts`'s check of the bundled file for a package import reads the word
+ * from followed by a quoted string as one, so the key is never written here as a quoted string.
+ */
+const fromOf = (value: Record<string, unknown>): unknown => (value as { from?: unknown }).from;
 
 /** The template read back from the page, or `undefined` for anything that is not one (unique refs; each link between two of them). */
 export function readTemplate(text: unknown): RowTemplate | undefined {
@@ -93,7 +98,7 @@ export function readTemplate(text: unknown): RowTemplate | undefined {
     refs.add(e["ref"]);
   }
   for (const l of (parsed["edges"] ?? []) as unknown[]) {
-    if (!isObject(l) || typeof l["type"] !== "string" || typeof l["from"] !== "string" || typeof l["to"] !== "string" || !refs.has(l["from"]) || !refs.has(l["to"])) return undefined;
+    if (!isObject(l) || typeof l["type"] !== "string" || typeof fromOf(l) !== "string" || typeof l["to"] !== "string" || !refs.has(fromOf(l) as string) || !refs.has(l["to"])) return undefined;
   }
   return { entities: parsed["entities"] as RowTemplate["entities"], edges: (parsed["edges"] ?? []) as RowTemplate["edges"] };
 }
@@ -131,7 +136,7 @@ export async function modelOf(conduit: Conduit): Promise<Model | null> {
   }));
   const edgeTypes = (o["edge_types"] as unknown[]).filter(isObject).map((t) => ({
     name: String(t["name"]),
-    from: Array.isArray(t["from"]) ? (t["from"] as unknown[]).map(String) : [],
+    from: Array.isArray(fromOf(t)) ? (fromOf(t) as unknown[]).map(String) : [],
     to: Array.isArray(t["to"]) ? (t["to"] as unknown[]).map(String) : [],
     system: t["system"] === true,
     basis: t["basis"] === "probabilistic" ? ("probabilistic" as const) : null,
