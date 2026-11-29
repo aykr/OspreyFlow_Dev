@@ -76,6 +76,5 @@
 {% if caseId %}<p><a href="{{ pagePath }}">{{ pw.allCases }}</a></p>
 {% endif %}<p><a href="/">{{ pw.back }}</a></p>
 {% endblock %}
-{#- The canvas's editing (slice IS4g2a): loaded only in the editor, which is drawn only where the Conduit would let the person save.
-    A file the build made, from this origin; never inline code. -#}
-{% block scripts %}{% if pv.editor %}{% set editing = assetIfBuilt('modules/pipeline-canvas.ts') %}{% if editing %}<script type="module" src="{{ editing }}"></script>{% endif %}{% endif %}{% endblock %}
+{#- The canvas's editing module (slice IS4g2a), in the editor alone: `studio/pipeline-canvas-module.njk`. -#}
+{% block scripts %}{% include "studio/pipeline-canvas-module.njk" %}{% endblock %}

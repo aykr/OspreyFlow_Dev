@@ -28,7 +28,7 @@ interface Words {
 }
 
 const figure = document.querySelector<HTMLElement>("figure.pipeline-canvas[data-editing]");
-const what = document.querySelector<HTMLSelectElement>("#add-what");
+const what = document.getElementById("add-what") as HTMLSelectElement | null;
 const addForm = what?.form ?? null;
 
 function wordsOf(holder: HTMLElement): Words | null {

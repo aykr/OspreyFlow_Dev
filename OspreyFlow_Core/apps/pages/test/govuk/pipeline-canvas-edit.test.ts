@@ -253,6 +253,26 @@ describe("editing on the pipeline canvas: the palette, adding, choosing and remo
     expect(document.activeElement).toBe(first);
     key(first, "Enter");
     expect(last()["action"]).toBe(first.getAttribute("data-open"));
+    // Every box's link goes to an entry of the editor's list (the end box to the load's), never to nowhere.
+    for (const b of Array.from(document.querySelectorAll<SVGElement>("figure.pipeline-canvas [data-key]"))) {
+      const href = b.getAttribute("href") ?? "";
+      expect(href, b.getAttribute("data-key") ?? "").toMatch(/^#edit-/);
+      expect(document.getElementById(href.slice(1)), href).not.toBeNull();
+    }
+  });
+
+  it("PC14b: only an add moves the focus: a drawer opened, or settings applied, keep the person's place", async () => {
+    const w = await make();
+    await load((await w.get(EDIT)).text);
+    const filter = box("step:filter_open");
+    filter.dispatchEvent(new FocusEvent("focus"));
+    key(filter, "Enter");
+    const opened = await post(w, last());
+    expect(opened.status).toBe(200);
+    expect(opened.text).toContain('aria-label="Settings of Open orders"');
+    expect(opened.text).not.toContain("data-focus=");
+    // The opened box is still the chosen one, outlined.
+    expect(opened.text).toMatch(/class="[^"]*pipeline-canvas__box--chosen[^"]*"[^>]*data-key="step:filter_open"/);
   });
 
   it("PC18: a person without the right to add files has no Sources in the palette, as the form has none", async () => {

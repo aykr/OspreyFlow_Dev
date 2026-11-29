@@ -542,10 +542,22 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   for (const g of targets.types ?? []) for (const o of g.options) nouns[o.value] = withArticle(o.label);
   view.canvas = canvasOf(
     { ...at.body, pipeline: graph, row_template: kept },
-    { here: at.here, datasetName: at.datasetName, chosen: chosenKey, edit: { expertRight: expert, named: nouns, focus: posted ? chosenKey : null } },
+    { here: at.here, datasetName: at.datasetName, chosen: chosenKey, edit: { expertRight: expert, named: nouns, focus: focusAfter(action, edited, targeted, working as Graph, chosenKey) } },
   );
   const refused = edited.refused || problems.length > 0 || (targeted.notice !== null && !(targeted.newLink !== undefined && targeted.notice === TARGET_WORDS.noLinkType));
   return { kind: "page", status: refused ? 422 : 200, view };
+}
+
+/**
+ * The box to focus once the page is drawn again: the one an add just made (the step, its drawer open; or the source, whose
+ * drawer is not; or the item), and none after any other action, so that a person working in a drawer keeps their place.
+ */
+function focusAfter(action: string, edited: Edited, targeted: TargetEdit, before: Graph, chosen: string | null): string | null {
+  if (action !== "add" || !(edited.changed || targeted.changed)) return null;
+  if (chosen !== null) return chosen;
+  const had = new Set((before.nodes ?? []).map((n) => n.id));
+  const source = ((edited.graph as Graph).nodes ?? []).find((n) => !had.has(n.id) && n.kind === "source");
+  return source === undefined ? null : `step:${source.id}`;
 }
 
 /** What an add did, in words: "Added a Filter reading Orders with suppliers.", or "Added the source Deliveries." */

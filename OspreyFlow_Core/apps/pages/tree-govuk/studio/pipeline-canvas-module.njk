@@ -1,0 +1,4 @@
+{#- The canvas's editing module (slice IS4g2a), included by `pipelines.njk`'s scripts block. Drawn in the editor alone, which is drawn
+    only where the Conduit would let the person save; so the read-only page, and a viewer, load no script (Scenario PC, PC19). A
+    file the build made, from this origin; never inline code. -#}
+{% if pv.editor %}{% set editing = assetIfBuilt('modules/pipeline-canvas.ts') %}{% if editing %}<script type="module" src="{{ editing }}"></script>{% endif %}{% endif %}

@@ -161,7 +161,7 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
     const slug = key.replace(/[^A-Za-z0-9_-]/g, "-");
     const href =
       at.edit !== undefined
-        ? `#edit-${slug}`
+        ? `#edit-${b.kind === "end" ? `step-${b.id.replace(/[^A-Za-z0-9_-]/g, "-")}` : slug}`
         : b.kind === "step" || b.kind === "end"
           ? `${at.here}&step=${encodeURIComponent(b.id)}#drawer`
           : b.kind === "item"
