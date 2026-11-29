@@ -145,3 +145,50 @@ None of the three files imports anything this part touched.
    to write a 500.
 4. **The scan-map row** (`scan_rows/GR3b1.tsv`) must land with the row, or `slice-line-check`'s walker test refuses the
    merge.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**Owner's questions:** none.
+
+**Level with main at `ac0fb1d5e`.** I merged `origin/main` into this branch (`c4587a30a`). The merge was clean: no
+conflicts.
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| `pytest` on `test_page_goldens.py`, `test_govuk_alert_monitoring_scenario.py`, `test_functions_yaml.py` and `test_doc_citations_check.py` (ports 9) | 81 passed |
+| `python -m scripts.page_goldens --check` | `report-route: as the route answers now`, exit 0 |
+| `npm test --workspace apps/pages` | 1,239 of 1,243 passed; 4 failed (below) |
+| `npm run lint`, `npm run typecheck` | both exit 0 |
+| `make citation-check` | every cited path exists |
+| `make ui-words-check` | 8 passed |
+| `make design-check` | 31 passed, 2 skipped |
+| `make route-coverage-check` | 435 routes, no new drift |
+| `make test-file-coverage-check` | 1,324 files, no new drift |
+
+**The 4 reds in the pages suite.** None is in a file this part touches.
+- Three are red on `main` itself at `ac0fb1d5e`. I ran the whole pages suite on main as a baseline (3 failed, 1,235
+  passed):
+  - `case-views.test.ts` CS61;
+  - `assetsTraversal.test.ts`, the naive-route probe;
+  - `foundation.test.ts`, the traversal probe.
+- The fourth, `boards-write.test.ts` BD26, is the flaky case this report already names.
+
+**Review against the brief.**
+- **Acceptance.** Every one of the 11 acceptance points has a case.
+- **The leak plants.** Both patch the stand-ins the route really calls, `report_route.seen_by` and `held_seen_by`, and
+  the leak check runs on what `compute` answers.
+- **Ports.** The golden Conduit listens on a free port, not a fixed one.
+- **The scan row.** It is proposed in `scan_rows/GR3b1.tsv`, in `scan_map.tsv`'s columns.
+- **The scenario sentence.** It is still inside AM, at `spec/08_ACCEPTANCE_SCENARIOS.md:823`, between AP (:791) and TS
+  (:849).
+- **The Makefile diff.** `GR3b1_MAKEFILE.diff` still passes `git apply --check` on the merged tree.
+
+**Findings.** None needing a change.
+
+**Still open:**
+- The scan row and the Makefile diff land with the row (the conductor and the owner).
+- The cases still on `fakeReportConduit.ts` are GR3b2's.
