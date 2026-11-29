@@ -1063,3 +1063,118 @@ def test_a_held_refusal_hand_written_is_found() -> None:
             answer["body"] = {"detail": "author access is needed on this case; this account has author"}
     planted = {**disk, name: page_goldens.render(edited)}
     assert any("run pipelines" in p for p in held_refusal_problems(planted))
+
+
+# ------------------------------------------------------------------------------------------------ a rule's frame and draft (slice RM2b1)
+#
+# * a draft golden that is not what its routes answer now                                       -> `test_the_draft_goldens_are_what_the_routes_answer_now`
+# * a drawn or another case's dataset offered, a team's members told to a reader who does not
+#   lead it, or another case's draft read through this case (rule 4)                              -> `test_each_draft_reader_is_offered_only_what_they_may_use`
+#   (each red at its real call site: the dataset store's case datasets, `InMemoryDatasetStore.chosen_of_case`; the
+#   rule store's reach, `rule_store.MemoryRules.get_listed`)
+# * the in-memory store not refusing what the real store refuses (rule 15: the dataset changed)  -> `test_the_draft_refusals_are_the_routes_own`
+
+from tests.glass_trees.page_goldens import rule_draft_routes  # noqa: E402
+
+DRAFTS = rule_draft_routes.ROUTE_ID
+_DRAFT_PATH = f"/v1/investigations/{rule_draft_routes.CASE}/rules"
+
+
+def test_the_draft_goldens_are_what_the_routes_answer_now() -> None:
+    now, disk = page_goldens.compute(DRAFTS), page_goldens.on_disk(DRAFTS)
+    assert page_goldens.drift(DRAFTS, now, disk) == [], f"the goldens have drifted: run `python -m scripts.page_goldens --write {DRAFTS}`"
+    assert set(now) == set(disk) and len(disk) >= 9
+
+
+def draft_leaks(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+    drafting = json.loads(answers["drafting.draft-author.json"])["answers"]
+    offered = next(a["body"] for a in drafting if a["path"] == f"{_DRAFT_PATH}/datasets")
+    if {o["id"] for o in offered} != {rule_draft_routes.HARBOUR, rule_draft_routes.HARBOUR_TWO}:
+        found.append(f"the datasets offered are {sorted(o['id'] for o in offered)}, not the case's own sources")
+    teams = next(a["body"] for a in drafting if a["path"].endswith("/alert-teams"))
+    if any(t["members"] for t in teams):
+        found.append("a team's members are told to a reader who does not lead it")
+    reading = json.loads(answers["reading.draft-reader.json"])["answers"]
+    elsewhere = next(a for a in reading if a["path"] == f"{_DRAFT_PATH}/{rule_draft_routes.ELSEWHERE}/draft")
+    if elsewhere["status"] != 404:
+        found.append("another case's draft is read through this case")
+    return found
+
+
+def test_each_draft_reader_is_offered_only_what_they_may_use() -> None:
+    assert draft_leaks(page_goldens.on_disk(DRAFTS)) == []
+    assert draft_leaks(page_goldens.compute(DRAFTS, only={"drafting.draft-author.json", "reading.draft-reader.json"})) == []
+
+
+@pytest.mark.parametrize("plant", ["every dataset is the case's", "rules read across cases"])
+def test_the_draft_leak_check_fails_for_each_store_that_forgets_the_case(plant: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: each stand-in's own scoping removed, at the call site the route reaches."""
+    from services.api.datasets import InMemoryDatasetStore
+
+    from tests.glass_trees.page_goldens import rule_store
+
+    if plant == "every dataset is the case's":
+        async def every(self: Any, investigation_id: str) -> list[Any]:
+            return list(self.datasets.values()) if hasattr(self, "datasets") else []
+
+        real = InMemoryDatasetStore.chosen_of_case
+
+        async def all_of_them(self: Any, investigation_id: str) -> list[Any]:
+            mine = await real(self, investigation_id)
+            others = [d for c in self.cases if c != investigation_id for d in await real(self, c)]
+            return [*mine, *others]
+
+        monkeypatch.setattr(InMemoryDatasetStore, "chosen_of_case", all_of_them)
+        expected = "not the case's own sources"
+    else:
+        async def any_case(self: Any, rule_id: str, investigation_id: str, principal: Any) -> Any:
+            from services.api.typology_rules import TypologyRuleNotFoundError
+
+            kept = self.kept.get(rule_id)
+            if kept is None:
+                raise TypologyRuleNotFoundError(rule_id)
+            return kept.rule
+
+        monkeypatch.setattr(rule_store.MemoryRules, "get_listed", any_case)
+        expected = "another case's draft"
+    planted = page_goldens.compute(DRAFTS, only={"drafting.draft-author.json", "reading.draft-reader.json"})
+    assert any(expected in m for m in draft_leaks(planted)), draft_leaks(planted)
+
+
+def draft_refusal_problems(answers: dict[str, str]) -> list[str]:
+    expected = {
+        ("refused-required.draft-author.json", f"{_DRAFT_PATH}/drafts"): (422, "dataset_required"),
+        ("refused-scope.draft-author.json", f"{_DRAFT_PATH}/drafts"): (422, "sentence_refused"),
+        ("refused-team.draft-author.json", f"{_DRAFT_PATH}/drafts"): (409, "unknown_team"),
+        ("refused-drawn.draft-author.json", f"{_DRAFT_PATH}/drafts"): (404, "dataset_not_found"),
+        ("refused-fixed.draft-author.json", f"{_DRAFT_PATH}/{rule_draft_routes.SEEDED}/draft"): (409, "rule_dataset_fixed"),
+        ("refused.draft-viewer.json", f"{_DRAFT_PATH}/datasets"): (403, "author access is needed"),
+        ("refused.draft-no-right.json", f"{_DRAFT_PATH}/drafts"): (403, "author_rules"),
+    }
+    found: list[str] = []
+    for (name, path), (status, words) in expected.items():
+        got = _answer(answers, name, path)
+        if got[0] != status or words not in json.dumps(got[1]):
+            found.append(f"{name} {path}: {got!r} is not the route's own {status} ({words})")
+    return found
+
+
+def test_the_draft_refusals_are_the_routes_own() -> None:
+    assert draft_refusal_problems(page_goldens.on_disk(DRAFTS)) == []
+
+
+def test_the_draft_refusal_check_fails_for_a_store_that_forgets_a_rules_dataset(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the in-memory store answering a rule with whatever dataset is asked of it (a store that forgets what was saved): the route
+    and the store then let a changed dataset through, and the check says the refusal is not the route's."""
+    from tests.glass_trees.page_goldens import rule_store
+
+    real = rule_store.MemoryRules.get_listed
+
+    async def forgetful(self: Any, rule_id: str, investigation_id: str, principal: Any) -> Any:
+        rule = await real(self, rule_id, investigation_id, principal)
+        return rule.model_copy(update={"dataset_id": rule_draft_routes.HARBOUR_TWO})
+
+    monkeypatch.setattr(rule_store.MemoryRules, "get_listed", forgetful)
+    planted = {**page_goldens.on_disk(DRAFTS), **page_goldens.compute(DRAFTS, only={"refused-fixed.draft-author.json"})}
+    assert any("rule_dataset_fixed" in p for p in draft_refusal_problems(planted))

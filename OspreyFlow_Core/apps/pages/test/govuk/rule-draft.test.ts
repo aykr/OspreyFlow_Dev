@@ -81,7 +81,7 @@ interface Visit {
 
 const goldens: GoldenConduit[] = [];
 afterEach(async () => {
-  const misses = goldens.flatMap((g) => g.misses.map((seen) => `${seen.method} ${seen.url}`));
+  const misses = goldens.flatMap((g) => g.misses.map((seen) => `${seen.method} ${seen.url} ${seen.body}`));
   while (goldens.length > 0) await goldens.pop()?.stop();
   expect(misses, "asked of the golden Conduit and answered by no golden").toEqual([]);
 });
@@ -188,8 +188,9 @@ describe("a rule's frame and its draft on the GOV.UK rules page", () => {
       for (const raw of ["unknown_team", "sentence_refused", "There is no such team: choose", "is converted per dataset"]) expect(page.text, raw).not.toContain(raw);
     }
     // The routes' own answers for the bodies the page never sends (their goldens): no dataset, a drawn one, a dataset changed.
-    expect(goldenOf(ROUTE, "refused", "draft-author", "", DRAFTS).status).toBe(422);
-    expect(goldenOf(ROUTE, "refused", "draft-author", "", `${RULES}/rule-seeded/draft`).status).toBe(409);
+    expect(goldenOf(ROUTE, "refused-required", "draft-author", "", DRAFTS).status).toBe(422);
+    expect(goldenOf(ROUTE, "refused-drawn", "draft-author", "", DRAFTS).status).toBe(404);
+    expect(goldenOf(ROUTE, "refused-fixed", "draft-author", "", `${RULES}/rule-seeded/draft`).status).toBe(409);
     // No dataset chosen: the unknown path's page, and nothing is sent.
     const bare = await v.post(NEW_PAGE, { ...FRAME, dataset: "" });
     expect(bare.status).toBe(404);
@@ -215,7 +216,7 @@ describe("a rule's frame and its draft on the GOV.UK rules page", () => {
   });
 
   it("RU46: access control, the draft read: another case's draft, or one that is not there, is the unknown path's page, and nothing more is asked", async () => {
-    const v = await visit();
+    const v = await visit("draft-reader");
     const unknown = sameFor(v.csrf, (await v.get("/nothing-is-served-here")).text);
     for (const id of ["rule-elsewhere", "rule-none"]) {
       const before = v.conduit.calls.length;
@@ -226,7 +227,11 @@ describe("a rule's frame and its draft on the GOV.UK rules page", () => {
       expect(v.conduit.calls.slice(before).map((c) => c.url), id).toEqual([RULES]);
     }
     // The route answers both alike when asked straight (their goldens).
-    expect(goldenOf(ROUTE, "refused", "draft-author", "", `${RULES}/rule-elsewhere/draft`)).toEqual(goldenOf(ROUTE, "refused", "draft-author", "", `${RULES}/rule-none/draft`));
+    const straight = (id: string): unknown => {
+      const g = goldenOf(ROUTE, "reading", "draft-reader", "", `${RULES}/${id}/draft`);
+      return [g.status, g.body];
+    };
+    expect(straight("rule-elsewhere")).toEqual(straight("rule-none"));
   });
 
   it("RU47: access control, the writes: below an Author, or without author_rules, no form; posted by hand, the page's sentence, and nothing saved", async () => {

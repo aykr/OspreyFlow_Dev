@@ -1,0 +1,37 @@
+{
+  "answers": [
+    {
+      "body": {
+        "code": "unknown_team",
+        "message": "There is no such team: choose one of the teams listed."
+      },
+      "json": {
+        "dataset_id": "ds-harbour",
+        "name": "Payments to new payees",
+        "sentence": {
+          "conditions": [],
+          "on_hit": "load",
+          "runs": "post_commit",
+          "scope": "this_case",
+          "severity": "medium",
+          "subject": "Person",
+          "team": "team",
+          "team_id": "team-gone"
+        }
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-drafting/rules/drafts",
+      "query": {},
+      "status": 409
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-drafting": "author",
+    "case-drafting-elsewhere": "author"
+  },
+  "reader": "draft-author",
+  "route": "rule-draft-routes",
+  "world": "refused-team",
+  "written_by": "python -m scripts.page_goldens --write rule-draft-routes"
+}

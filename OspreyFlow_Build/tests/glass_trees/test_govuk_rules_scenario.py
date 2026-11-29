@@ -22,7 +22,7 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
 `OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md` and the files its rows cite, and under `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`,
 `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/rules.test.ts`, `apps/pages/test/govuk/keyboard/rules.spec.ts`,
-`apps/pages/test/govuk/scripts-off/rules.spec.ts`, `apps/pages/test/govuk/rule.test.ts` (RM2a2), `apps/pages/test/govuk/held-rows.test.ts` (RM6), `apps/pages/server/{rules,pageList}.ts`
+`apps/pages/test/govuk/scripts-off/rules.spec.ts`, `apps/pages/test/govuk/rule.test.ts` (RM2a2), `apps/pages/test/govuk/held-rows.test.ts` (RM6), `apps/pages/test/govuk/rule-draft.test.ts` (RM2b1), `apps/pages/server/{rules,pageList}.ts`
 and `packages/schemas/generated/{AlertSource,SuppressedAlert,ScreeningListsOverview,TypologyRule,RuleVersion,RuleScheduleView,RuleRun,
 RuleAuditPage,RuleAuditEntry,HeldRow}.ts`.
 
@@ -49,7 +49,8 @@ FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "rules.test.ts"
 #: Each later part's page test and the first row it writes (RM2a2: one rule's page and Changes, from RU14).
-PART_TESTS: list[tuple[int, Path]] = [(14, PAGES / "test" / "govuk" / "rule.test.ts"), (27, PAGES / "test" / "govuk" / "held-rows.test.ts")]
+PART_TESTS: list[tuple[int, Path]] = [(14, PAGES / "test" / "govuk" / "rule.test.ts"), (27, PAGES / "test" / "govuk" / "held-rows.test.ts"),
+                                     (39, PAGES / "test" / "govuk" / "rule-draft.test.ts")]
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "rules.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "rules.spec.ts"
 PAGE_MODULE = PAGES / "server" / "rules.ts"
@@ -63,7 +64,7 @@ PAGE_TEST_NAME = "rules.test.ts"
 PATH = "/rules"
 ROW = "alert-rules"
 #: The rows of each part, in order: RM2a1's, then each later part's after them.
-EXPECTED_IDS = [f"RU{n}" for n in range(1, 39)]
+EXPECTED_IDS = [f"RU{n}" for n in range(1, 50)]
 ROW_NAME = "Rules and Monitoring: what raises alerts, the rules, their editor, tests, changes and screening lists"
 ROW_SLICE = "RM1"
 #: The types the census walks.

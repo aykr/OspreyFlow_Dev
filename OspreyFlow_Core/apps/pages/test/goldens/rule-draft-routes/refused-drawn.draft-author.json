@@ -1,0 +1,41 @@
+{
+  "answers": [
+    {
+      "body": {
+        "detail": "There is no such dataset.",
+        "error": "dataset_not_found"
+      },
+      "json": {
+        "dataset_id": "ds-drawn",
+        "name": "Payments to new payees",
+        "sentence": {
+          "conditions": [],
+          "on_hit": "load",
+          "runs": "schedule",
+          "schedule": {
+            "every": "daily",
+            "hour": 7
+          },
+          "scope": "this_case",
+          "severity": "medium",
+          "subject": "Person",
+          "team": "team",
+          "team_id": "team-wing"
+        }
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-drafting/rules/drafts",
+      "query": {},
+      "status": 404
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-drafting": "author",
+    "case-drafting-elsewhere": "author"
+  },
+  "reader": "draft-author",
+  "route": "rule-draft-routes",
+  "world": "refused-drawn",
+  "written_by": "python -m scripts.page_goldens --write rule-draft-routes"
+}

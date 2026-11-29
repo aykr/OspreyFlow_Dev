@@ -1,0 +1,242 @@
+/**
+ * A new rule's frame, and its draft saved and reopened, on the Rules and Monitoring page of the GOV.UK tree (slice RM2b1; ADR-146
+ * decisions 3 and 8; ADR-133 decision 1; ADR-152 decisions 5, 6, 7 and 12; FUNCTIONS row `alert-rules`; scenario RU from RU39):
+ *
+ *   GET  /rules?case={case}&new=1                  the dataset, chosen first (a GET form)
+ *   GET  /rules?case={case}&new=1&dataset={id}     the frame: name, subject, severity, who its alerts reach, how it runs, its scope
+ *   POST /rules?case={case}&new=1                  saved as a draft (`POST …/rules/drafts`), then a 303 to the draft
+ *   GET  /rules?case={case}&draft={rule id}        the draft reopened, its dataset fixed
+ *   POST /rules?case={case}&draft={rule id}        saved again (`PUT …/rules/{id}/draft`), then a 303 back to it
+ *
+ * Reads, as the person: the datasets a rule may be declared on (`GET …/rules/datasets`, which needs `author_rules`, the place and an
+ * Author's level: any refusal of it is the unknown path's page, so a person who may not write a rule is drawn no form), the teams its
+ * alerts may go to with each one's member count, said beside each team before anything is saved (ADR-146 decision 3; a count of people,
+ * never of data), and for a draft the rules list (its dataset, which is never a choice) and its draft. **The page adds no access rule**: a
+ * dataset or team is offered only as the routes offer it, and a save is the route's to refuse. The frame's own checks (a name, an hour for
+ * a schedule, a day for a weekly one, a hold only before commit) are said in an error summary before anything is sent; a refusal of the
+ * save is the page's own sentence, matched on the route's code. The anti-forgery token is the service's (`csrf.ts`), never sent on.
+ */
+import type { Request, Response } from "express";
+
+import { SessionEnded } from "./accessToken.js";
+import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
+import type { Call, Conduit, Reply } from "./conduit.js";
+import type { ForwardSettings } from "./config.js";
+import { identifier } from "./plainName.js";
+import { NOT_FOUND } from "./views/notFoundWords.js";
+import {
+  DRAFT_WORDS,
+  EMPTY_FRAME,
+  EVERY,
+  ON_HIT,
+  RUNS,
+  SCOPES,
+  SEVERITIES,
+  WEEKDAYS,
+  bodyOf,
+  frameErrors,
+  frameOf,
+  framePosted,
+  problemOf,
+  readOffers,
+  readTeams,
+} from "./views/ruleDraftWords.js";
+import type { Frame, Offer, TeamOffer } from "./views/ruleDraftWords.js";
+import { RULES_PATH, rulesHref } from "./views/rulesWords.js";
+import { refusalWords } from "./views/studioWords.js";
+
+interface Settings {
+  forward: ForwardSettings | undefined;
+  log: (message: string) => void;
+}
+
+const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
+const base = (caseId: string): string => `${RULES_PATH}?case=${encodeURIComponent(caseId)}`;
+export const newRuleHref = (caseId: string, dataset?: string): string => `${base(caseId)}&new=1${dataset ? `&dataset=${encodeURIComponent(dataset)}` : ""}`;
+export const draftHref = (caseId: string, ruleId: string): string => `${base(caseId)}&draft=${encodeURIComponent(ruleId)}`;
+
+function draw(res: Response, status: number, view: Record<string, unknown>): void {
+  res.status(status).render("rule-draft", { title: typeof view["title"] === "string" ? view["title"] : DRAFT_WORDS.newTitle, page: "rules", words: DRAFT_WORDS, view });
+}
+
+function unreadable(res: Response, settings: Settings, message: string = DRAFT_WORDS.unreadable): void {
+  settings.log("pages: rules: a rule's frame could not be read or saved (502)");
+  draw(res, 502, { kind: "unreadable", message });
+}
+
+async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
+  try {
+    return await conduit(call);
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return undefined;
+    throw error;
+  }
+}
+
+async function open(req: Request, res: Response, settings: Settings): Promise<Conduit | undefined> {
+  const auth = req.session.auth;
+  if (!auth || !settings.forward) {
+    unreadable(res, settings);
+    return undefined;
+  }
+  try {
+    return await conduitFor(settings.forward, auth, settings.log);
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    unreadable(res, settings);
+    return undefined;
+  }
+}
+
+/** A read the page draws from, as the person: its JSON, or `undefined` once the page's own answer is sent. */
+async function readOrAnswer(conduit: Conduit, path: string, res: Response, settings: Settings): Promise<unknown> {
+  const reply = await ask(conduit, { path });
+  if (reply === undefined || reply.status >= 500) return void unreadable(res, settings);
+  if (reply.status === 401) return void draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
+  if (reply.status >= 400) return void notFound(res);
+  if (reply.status !== 200) return void unreadable(res, settings);
+  return reply.json ?? null;
+}
+
+/** The offers and teams the form is drawn from, or `undefined` once the page's own answer is sent. */
+async function readForm(conduit: Conduit, caseId: string, res: Response, settings: Settings): Promise<{ offers: Offer[]; teams: TeamOffer[] } | undefined> {
+  const offersBody = await readOrAnswer(conduit, v1("investigations", caseId, "rules", "datasets"), res, settings);
+  if (offersBody === undefined) return undefined;
+  const teamsBody = await readOrAnswer(conduit, v1("investigations", caseId, "alert-teams"), res, settings);
+  if (teamsBody === undefined) return undefined;
+  const offers = readOffers(offersBody);
+  const teams = readTeams(teamsBody);
+  if (offers === undefined || teams === undefined) return void unreadable(res, settings);
+  return { offers, teams };
+}
+
+/** The radio groups, each with its choices and which is chosen. */
+function groupsOf(frame: Frame, offer: Offer, teams: TeamOffer[]): Record<string, unknown> {
+  const radios = (list: readonly { value: string; label: string; hint?: string }[], chosen: string) =>
+    list.map((o) => ({ ...o, checked: o.value === chosen }));
+  return {
+    subject: radios(offer.subjects.map((s) => ({ value: s, label: s })), frame.subject),
+    severity: radios(SEVERITIES, frame.severity),
+    team: radios(
+      [{ value: "case", label: DRAFT_WORDS.caseTeam }, ...teams.map((t) => ({ value: `team:${t.id}`, label: t.name, hint: DRAFT_WORDS.teamReach(t.count, t.name) }))],
+      frame.team,
+    ),
+    runs: radios(RUNS, frame.runs),
+    onHit: radios(ON_HIT, frame.onHit),
+    scope: radios(SCOPES, frame.scope),
+    every: radios(EVERY, frame.every),
+    hours: Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: `${String(h).padStart(2, "0")}:00`, selected: String(h) === frame.hour })),
+    weekdays: WEEKDAYS.map((d, i) => ({ value: String(i + 1), label: d, selected: String(i + 1) === frame.weekday })),
+  };
+}
+
+function drawFrame(res: Response, status: number, caseId: string, action: string, offer: Offer, teams: TeamOffer[], frame: Frame, more: Record<string, unknown>): void {
+  draw(res, status, { kind: "frame", caseId, action, offer, frame, groups: groupsOf(frame, offer, teams), back: rulesHref(caseId), ...more });
+}
+
+const problemWords = (req: Request): string | undefined =>
+  typeof req.query["problem"] === "string" ? DRAFT_WORDS.problems[req.query["problem"]] : undefined;
+
+/** `GET /rules?case=…&new=1[&dataset=…]`. */
+export async function newRuleGet(req: Request, res: Response, caseId: string): Promise<void> {
+  const settings = req.app.locals["studio"] as Settings;
+  const asked = req.query["dataset"];
+  const datasetId = asked === undefined || asked === "" ? undefined : identifier(asked);
+  if (asked !== undefined && asked !== "" && datasetId === undefined) return notFound(res);
+  const conduit = await open(req, res, settings);
+  if (conduit === undefined) return;
+  const form = await readForm(conduit, caseId, res, settings);
+  if (form === undefined) return;
+  if (datasetId === undefined) {
+    return draw(res, 200, {
+      kind: "choose", caseId, action: RULES_PATH, back: rulesHref(caseId),
+      offers: form.offers.map((o) => ({ value: o.id, label: o.name, hint: o.secondPerson ? DRAFT_WORDS.secondPerson : undefined })),
+    });
+  }
+  const offer = form.offers.find((o) => o.id === datasetId);
+  if (offer === undefined) return notFound(res);
+  drawFrame(res, 200, caseId, newRuleHref(caseId), offer, form.teams, { ...EMPTY_FRAME, subject: offer.subjects[0] ?? "" }, { problem: problemWords(req), isNew: true });
+}
+
+/** The draft as its route sends it, with its rule's dataset from the list; `undefined` once the page's own answer is sent. */
+async function readDraft(conduit: Conduit, caseId: string, ruleId: string, res: Response, settings: Settings): Promise<{ datasetId: string; frame: Frame } | undefined> {
+  const rules = await readOrAnswer(conduit, v1("investigations", caseId, "rules"), res, settings);
+  if (rules === undefined) return undefined;
+  if (!Array.isArray(rules)) return void unreadable(res, settings);
+  const rule = (rules as unknown[]).find((r) => typeof r === "object" && r !== null && (r as Record<string, unknown>)["id"] === ruleId) as Record<string, unknown> | undefined;
+  if (rule === undefined || typeof rule["dataset_id"] !== "string") return void notFound(res);
+  const version = await readOrAnswer(conduit, v1("investigations", caseId, "rules", ruleId, "draft"), res, settings);
+  if (version === undefined) return undefined;
+  const frame = frameOf(version);
+  if (frame === undefined) return void notFound(res);
+  return { datasetId: rule["dataset_id"], frame };
+}
+
+/** `GET /rules?case=…&draft=…`. */
+export async function draftGet(req: Request, res: Response, caseId: string): Promise<void> {
+  const settings = req.app.locals["studio"] as Settings;
+  const ruleId = identifier(req.query["draft"]);
+  if (ruleId === undefined) return notFound(res);
+  const conduit = await open(req, res, settings);
+  if (conduit === undefined) return;
+  const draft = await readDraft(conduit, caseId, ruleId, res, settings);
+  if (draft === undefined) return;
+  const form = await readForm(conduit, caseId, res, settings);
+  if (form === undefined) return;
+  const offer = form.offers.find((o) => o.id === draft.datasetId);
+  if (offer === undefined) return notFound(res);
+  drawFrame(res, 200, caseId, draftHref(caseId, ruleId), offer, form.teams, draft.frame, {
+    title: DRAFT_WORDS.draftTitle(draft.frame.name),
+    said: req.query["done"] === "saved" ? DRAFT_WORDS.saved : undefined,
+    problem: problemWords(req),
+  });
+}
+
+/** `POST /rules?case=…&new=1` and `POST /rules?case=…&draft=…`: the frame's own checks, then the save. */
+export async function framePost(req: Request, res: Response, caseId: string): Promise<void> {
+  const settings = req.app.locals["studio"] as Settings;
+  const ruleId = req.query["draft"] === undefined ? undefined : identifier(req.query["draft"]);
+  if (req.query["draft"] !== undefined && ruleId === undefined) return notFound(res);
+  const posted = typeof req.body === "object" && req.body !== null ? (req.body as Record<string, unknown>)["dataset"] : undefined;
+  const frame = framePosted(req.body);
+  const conduit = await open(req, res, settings);
+  if (conduit === undefined) return;
+  // The dataset: a new rule's as chosen; a draft's always the rule's own, whatever is posted (it is never changed).
+  let datasetId: string | undefined;
+  if (ruleId === undefined) {
+    datasetId = identifier(posted);
+    if (datasetId === undefined) return notFound(res);
+  } else {
+    const draft = await readDraft(conduit, caseId, ruleId, res, settings);
+    if (draft === undefined) return;
+    datasetId = draft.datasetId;
+  }
+  const back = ruleId === undefined ? newRuleHref(caseId, datasetId) : draftHref(caseId, ruleId);
+  // The subjects to check the posted one against are the dataset's as the route offers them; a person it offers none is refused there.
+  const offersReply = await ask(conduit, { path: v1("investigations", caseId, "rules", "datasets") });
+  const offers = offersReply?.status === 200 ? readOffers(offersReply.json) : undefined;
+  const offer = offers?.find((o) => o.id === datasetId);
+  const errors = frameErrors(frame, offer?.subjects ?? [frame.subject]);
+  if (errors === undefined) return notFound(res);
+  if (Object.keys(errors).length > 0 && offer !== undefined) {
+    const teamsReply = await ask(conduit, { path: v1("investigations", caseId, "alert-teams") });
+    const teams = (teamsReply?.status === 200 ? readTeams(teamsReply.json) : undefined) ?? [];
+    return drawFrame(res, 400, caseId, back, offer, teams, frame, { errors, isNew: ruleId === undefined });
+  }
+  const body = bodyOf(frame, datasetId);
+  const sent = await ask(conduit, ruleId === undefined
+    ? { method: "POST", path: v1("investigations", caseId, "rules", "drafts"), json: body }
+    : { method: "PUT", path: v1("investigations", caseId, "rules", ruleId, "draft"), json: body });
+  if (sent === undefined || sent.status >= 500) return unreadable(res, settings, DRAFT_WORDS.notSaved);
+  if (sent.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
+  if (sent.status === 200 || sent.status === 201) {
+    const id = typeof sent.json === "object" && sent.json !== null ? identifier((sent.json as Record<string, unknown>)["id"]) : undefined;
+    if (id === undefined) return unreadable(res, settings, DRAFT_WORDS.notSaved);
+    return res.redirect(303, `${draftHref(caseId, id)}&done=saved`);
+  }
+  if (sent.status === 403) return draw(res, 403, { kind: "refused", message: DRAFT_WORDS.level, back: rulesHref(caseId) });
+  const problem = problemOf(sent.status, sent.json);
+  if (problem !== undefined) return res.redirect(303, `${back}&problem=${problem}`);
+  if (sent.status >= 400 && sent.status < 500) return notFound(res);
+  return unreadable(res, settings, DRAFT_WORDS.notSaved);
+}

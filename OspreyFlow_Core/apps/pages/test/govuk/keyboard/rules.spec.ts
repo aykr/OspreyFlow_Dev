@@ -197,3 +197,37 @@ test.describe("held rows with scripts (RM6)", () => {
     );
   });
 });
+
+test.describe("a rule's frame with scripts (RM2b1)", () => {
+  test("RUK7: the dataset chosen and the frame filled by keyboard alone, each group by its arrow keys, and Enter on Save saves the draft", async ({ page }) => {
+    await withService(
+      async ({ base }) => {
+        await page.goto(`${base}/session/sign-in`);
+        await page.goto(`${base}/rules?case=case-drafting&new=1`);
+        await page.getByLabel("Harbour payments (synthetic)", { exact: true }).focus();
+        await page.keyboard.press("Space");
+        await page.getByRole("button", { name: "Continue" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/new=1&dataset=ds-harbour$/);
+        await page.getByLabel("Rule name", { exact: true }).focus();
+        await page.keyboard.type("Payments to new payees");
+        // Tab from the name enters each radio group at its chosen item; an arrow key moves the choice within it.
+        await page.keyboard.press("Tab");
+        expect(await page.evaluate(() => (document.activeElement as HTMLInputElement).name)).toBe("subject");
+        await page.getByLabel("Wing team", { exact: true }).focus();
+        await page.keyboard.press("Space");
+        await page.getByLabel("On a schedule", { exact: true }).focus();
+        await page.keyboard.press("Space");
+        await page.getByLabel("At", { exact: true }).focus();
+        for (let i = 0; i < 8; i += 1) await page.keyboard.press("ArrowDown");
+        await expect(page.getByLabel("At", { exact: true })).toHaveValue("7");
+        await page.getByRole("button", { name: "Save as a draft" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/draft=rule-drafted-1&done=saved$/);
+        await expect(page.getByText("Saved as a draft. A draft never runs.")).toBeVisible();
+      },
+      "draft-author",
+      ["rule-draft-routes"],
+    );
+  });
+});

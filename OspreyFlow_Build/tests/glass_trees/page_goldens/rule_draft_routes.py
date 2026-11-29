@@ -45,6 +45,8 @@ ELSEWHERE = "rule-elsewhere"
 _AUTHOR_ROLES = ["analyst", "rule_author"]
 _READERS: dict[str, tuple[str, list[str], dict[str, str]]] = {
     "draft-author": ("analyst-draft-author", _AUTHOR_ROLES, {CASE: "author", OTHER_CASE: "author"}),
+    # The same Author again, for the reads before any save (one reader per world, so no two files answer one read at one step).
+    "draft-reader": ("analyst-draft-reader", _AUTHOR_ROLES, {CASE: "author", OTHER_CASE: "author"}),
     "draft-viewer": ("analyst-draft-viewer", _AUTHOR_ROLES, {CASE: "viewer"}),
     # An Author without `author_rules` (an analyst alone).
     "draft-no-right": ("analyst-draft-no-right", ["analyst"], {CASE: "author"}),
@@ -93,15 +95,14 @@ def goldens() -> list[Golden]:
     return [
         # The form, the save, the draft opened, saved again with its severity changed, opened again.
         Golden("drafting", "draft-author", [*form, save(FIRST), *opened, save_again(NEW, SECOND), *opened]),
-        # Each refusal the page matches, as the route answers it.
-        Golden("refused", "draft-author", [
-            save({**FIRST, "dataset_id": None}),
-            save({**FIRST, "sentence": sentence(scope="deployment")}),
-            save({**FIRST, "sentence": sentence(team="team", team_id="team-gone")}),
-            save({**FIRST, "dataset_id": DRAWN}),
-            save_again(SEEDED, {**FIRST, "dataset_id": HARBOUR_TWO}),
-            draft(ELSEWHERE), draft("rule-none"), draft(ELSEWHERE, OTHER_CASE),
-        ]),
+        # The rules list and a draft read before anything is saved (the draft page's first reads), and each refusal the page matches,
+        # each a world of its own (a refused save is a write, so each golden file's sequence is its own).
+        Golden("reading", "draft-reader", [RULES, draft(SEEDED), draft(ELSEWHERE), draft("rule-none"), draft(ELSEWHERE, OTHER_CASE)]),
+        Golden("refused-required", "draft-author", [save({**FIRST, "dataset_id": None})]),
+        Golden("refused-scope", "draft-author", [save({**FIRST, "sentence": sentence(scope="deployment")})]),
+        Golden("refused-team", "draft-author", [save({**FIRST, "sentence": sentence(team="team", team_id="team-gone")})]),
+        Golden("refused-drawn", "draft-author", [save({**FIRST, "dataset_id": DRAWN})]),
+        Golden("refused-fixed", "draft-author", [save_again(SEEDED, {**FIRST, "dataset_id": HARBOUR_TWO})]),
         Golden("refused", "draft-viewer", [DATASETS, TEAMS, save(FIRST), draft(SEEDED)]),
         Golden("refused", "draft-no-right", [DATASETS, save(FIRST)]),
     ]  # fmt: skip

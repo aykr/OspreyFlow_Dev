@@ -29,6 +29,7 @@ import { FILTERED, RULES_PATH, RULES_WORDS, filtered, readLists, readSources, ru
 import type { FilterKey } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { heldGet, heldPost } from "./heldRows.js";
+import { draftGet, framePost, newRuleGet } from "./ruleDraft.js";
 import { changesGet, ruleGet, ruleHref } from "./rule.js";
 
 interface Settings {
@@ -75,6 +76,12 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
   if (req.query["held"] !== undefined) {
     if (req.query["held"] !== "1") return notFound(res);
     return req.method === "POST" ? heldPost(req, res, caseId) : heldGet(req, res, caseId);
+  }
+  // RM2b1: a new rule's frame, and its draft, each of which saves.
+  if (req.query["new"] !== undefined || req.query["draft"] !== undefined) {
+    if (req.query["new"] !== undefined && req.query["new"] !== "1") return notFound(res);
+    if (req.method === "POST") return framePost(req, res, caseId);
+    return req.query["draft"] !== undefined ? draftGet(req, res, caseId) : newRuleGet(req, res, caseId);
   }
   if (req.method !== "GET") return notFound(res);
   // RM2a2: one rule, its file, or the case's Changes, on the same page.

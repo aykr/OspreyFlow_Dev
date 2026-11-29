@@ -81,4 +81,26 @@ test.describe("what raises alerts with scripts switched off", () => {
       await conduit.stop();
     }
   });
+
+  test("RUO4: a rule's frame is a plain form without a script: the dataset chosen by a GET form, the frame saved by a POST (RM2b1)", async ({ page }) => {
+    const routes = ["rule-draft-routes"];
+    const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r, n) => [r, `tok-draft-off-${n}-${r}`])));
+    const service = await startQueueService(assets, conduit.url, conduit.tokens["draft-author"] as string);
+    try {
+      await page.goto(`${service.base}/session/sign-in`);
+      await page.goto(`${service.base}/rules?case=case-drafting&new=1`);
+      await page.getByLabel("Harbour payments (synthetic)", { exact: true }).check();
+      await page.getByRole("button", { name: "Continue" }).press("Enter");
+      await page.getByLabel("Rule name", { exact: true }).fill("Payments to new payees");
+      await page.getByLabel("Wing team", { exact: true }).check();
+      await page.getByLabel("On a schedule", { exact: true }).check();
+      await page.getByLabel("At", { exact: true }).selectOption("7");
+      await page.getByRole("button", { name: "Save as a draft" }).press("Enter");
+      await expect(page.getByText("Saved as a draft. A draft never runs.")).toBeVisible();
+      expect(conduit.misses).toEqual([]);
+    } finally {
+      await service.stop();
+      await conduit.stop();
+    }
+  });
 });
