@@ -1,0 +1,68 @@
+{#- Admin › People › a person (slice AD3e1; scenario AP, rows AP25 to AP37): who they are, then two plain GOV.UK forms posted to the
+    section's own address, each with the anti-forgery token first and the person's id in a hidden field (never in the page's text): their
+    roles (each built-in and custom role, the other grants kept and said, the Super user preset, a role the giver cannot give disabled with
+    its own sentence) and their access (on Entra ID only the values the deployment sets; with none, no form). An error summary and each
+    error on its form, the answers kept. No script. The words are `server/views/adminPersonWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% block section %}
+{% if view.kind == "person" %}
+{% if view.said %}<div class="notification-banner" role="status"><p>{{ view.said }}</p></div>
+{% endif %}{% if view.errors | length %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul>{% for e in view.errors %}<li>{% if e.field == "form" %}{{ e.words }}{% else %}<a href="#{{ e.field }}">{{ e.words }}</a>{% endif %}</li>{% endfor %}</ul></div>
+{% endif %}<p>{{ words.signInName(view.person.username) }}</p>
+<p>{{ words.clearanceNow(view.person.clearance) }}</p>
+<p>{{ words.unitNow(view.person.org_unit) }}</p>
+<ul>{% for s in view.person.state %}<li>{{ s }}</li>{% endfor %}</ul>
+{% if view.lifecycle.disableHref %}<p><a href="{{ view.lifecycle.disableHref }}">{{ view.lifecycle.words.disableLink }}</a></p>
+{% endif %}{% if view.lifecycle.enable %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="enable">
+<input type="hidden" name="person" value="{{ view.person.id }}">
+<button type="submit" class="btn">{{ view.lifecycle.words.enable }}</button>
+</form>
+{% endif %}{% if view.lifecycle.resetHref %}<p><a href="{{ view.lifecycle.resetHref }}">{{ view.lifecycle.resetWords }}</a></p>
+{% endif %}{% if view.lifecycle.removeHref %}<p><a href="{{ view.lifecycle.removeHref }}">{{ view.lifecycle.words.removeLink }}</a></p>
+{% endif %}<h2>{{ words.roles }}</h2>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="roles">
+<input type="hidden" name="person" value="{{ view.person.id }}">
+<fieldset id="roles">
+<legend>{{ words.roles }}</legend>
+{% if view.form == "roles" and view.errorOn.roles %}<p class="error-message" id="roles-error">{{ view.errorOn.roles }}</p>
+{% endif %}{% for r in view.rolesForm.boxes %}<div><input type="checkbox" id="role-{{ loop.index }}" name="roles" value="{{ r.value }}"{% if r.checked %} checked{% endif %}{% if r.withheld %} disabled aria-describedby="role-{{ loop.index }}-withheld"{% endif %}> <label for="role-{{ loop.index }}">{{ r.label }}</label>{% if r.withheld %} <span class="hint" id="role-{{ loop.index }}-withheld">{{ r.withheld }}</span>{% endif %}</div>
+{% endfor %}<div><input type="checkbox" id="super-user" name="super_user" value="1"{% if view.rolesForm.preset.checked %} checked{% endif %}{% if view.rolesForm.preset.withheld %} disabled aria-describedby="super-user-withheld"{% endif %}> <label for="super-user">{{ view.rolesForm.preset.label }}</label>{% if view.rolesForm.preset.withheld %} <span class="hint" id="super-user-withheld">{{ view.rolesForm.preset.withheld }}</span>{% endif %}</div>
+</fieldset>
+{% if view.rolesForm.others | length %}<p>{{ words.otherGrants }}</p>
+<ul>{% for o in view.rolesForm.others %}<li>{{ o }}</li>{% endfor %}</ul>
+{% endif %}<button type="submit" class="btn">{{ words.saveRoles }}</button>
+</form>
+{% if view.accessForm %}<h2>{{ words.access }}</h2>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="access">
+<input type="hidden" name="person" value="{{ view.person.id }}">
+{% if "clearance" in view.accessForm.fields %}<fieldset id="clearance">
+<legend>{{ words.clearance }}</legend>
+{% if view.form == "access" and view.errorOn.clearance %}<p class="error-message" id="clearance-error">{{ view.errorOn.clearance }}</p>
+{% endif %}{% for l in view.accessForm.levels %}<div><input type="radio" id="clearance-{{ loop.index }}" name="clearance" value="{{ l.value }}"{% if l.checked %} checked{% endif %}> <label for="clearance-{{ loop.index }}">{{ l.value }}</label></div>
+{% endfor %}</fieldset>
+{% endif %}{% if "org_unit" in view.accessForm.fields %}<div><label for="org_unit">{{ words.unit }}</label>
+{% if view.form == "access" and view.errorOn.org_unit %}<p class="error-message" id="org_unit-error">{{ view.errorOn.org_unit }}</p>
+{% endif %}<input type="text" id="org_unit" name="org_unit" value="{{ view.accessForm.unit }}" autocomplete="off"></div>
+{% endif %}{% if "handling_codes" in view.accessForm.fields %}<fieldset id="codes">
+<legend>{{ words.codes }}</legend>
+{% if view.form == "access" and view.errorOn.codes %}<p class="error-message" id="codes-error">{{ view.errorOn.codes }}</p>
+{% endif %}{% for c in view.accessForm.codes %}<div><input type="checkbox" id="code-{{ loop.index }}" name="receivable_handling_codes" value="{{ c.value }}"{% if c.checked %} checked{% endif %}> <label for="code-{{ loop.index }}">{{ c.value }}</label></div>
+{% else %}<p>{{ words.noCodes }}</p>
+{% endfor %}</fieldset>
+{% endif %}<button type="submit" class="btn">{{ words.saveAccess }}</button>
+</form>
+{% endif %}<p><a href="{{ peopleHref }}">{{ words.backToPeople }}</a></p>
+{% elif view.kind == "message" %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ peopleHref }}">{{ words.backToPeople }}</a></p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+<p><a href="{{ peopleHref }}">{{ words.backToPeople }}</a></p>
+{% endif %}
+{% endblock %}

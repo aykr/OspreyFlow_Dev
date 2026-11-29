@@ -1,0 +1,10 @@
+{#- The Admin index (slice AD3c; scenario AX): the side navigation alone, with the way back. The words are
+    `server/views/adminWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% block section %}
+{% if view.kind == "index" %}<p>{{ adminWords.lede }}</p>
+{% elif view.kind == "ended" %}<p role="alert">{{ ended }}</p>
+{% else %}<p role="alert">{{ adminWords.navUnreadable }}</p>
+{% endif %}
+<p><a href="/">{{ adminWords.back }}</a></p>
+{% endblock %}

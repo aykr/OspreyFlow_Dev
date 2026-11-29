@@ -1,0 +1,33 @@
+{#- Admin › People › a person › Disable or Remove (slice AD3e2; scenario AP, rows AP38 to AP50): the plan, one *Transfer to…* per item,
+    offering only those who may take it, posted with the anti-forgery token first; the removal's words with *Remove the account* and *Keep
+    it*; or a refusal in words. No script. The words are `server/views/adminLifecycleWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% block section %}
+{% if view.kind == "plan" %}
+{% if view.errors | length %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul>{% for e in view.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}<p>{{ view.plan.sentence }}</p>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="disable">
+<input type="hidden" name="person" value="{{ view.person.id }}">
+{% for item in view.plan.items %}<div><label for="to-{{ item.n }}">{{ item.label }}</label>
+{% if item.error %}<p class="error-message" id="to-{{ item.n }}-error">{{ item.error }}</p>
+{% endif %}<select id="to-{{ item.n }}" name="{{ item.name }}"><option value="">{{ words.transferChoice }}</option>{% for c in item.choices %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></div>
+{% endfor %}{% if view.plan.later %}<p>{{ view.plan.later }}</p>
+{% endif %}<button type="submit" class="btn">{{ view.plan.button }}</button>
+</form>
+<p><a href="{{ personHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "remove" %}
+<p>{{ view.sentence }}</p>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="remove">
+<input type="hidden" name="person" value="{{ view.person.id }}">
+<button type="submit" class="btn btn--warning">{{ words.removeAccount }}</button>
+</form>
+<p><a href="{{ personHref }}">{{ words.keepIt }}</a></p>
+{% else %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ peopleHref }}">{{ words.backToPeople }}</a></p>
+{% endif %}
+{% endblock %}
