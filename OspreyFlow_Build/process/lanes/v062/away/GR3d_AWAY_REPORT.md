@@ -104,3 +104,71 @@ Both are (a); neither is the owner's.
 2. The filter decides nothing about access: the route is asked as before, and `groupsOf` reads only rows sent. AM19
    proves an OFFICIAL reader is never offered the SECRET-only group.
 3. The links to `/alerts?alert=…`, and **the merge order after RM1c**.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**Owner's questions:** none. **O1 is ruled R-O1 (a)** and **O5 is ruled R-O5 (a)**. The top of this report says
+GR3d's merge waits for RM1c: this branch now holds RM1c, as its chain says.
+
+**Level with main at `ac0fb1d5e`.** This branch was cut from a copy of GR3c's commits, with other hashes, without GR3c's
+addendum, and held none of RM1c. I merged `away/GR3c`, then `away/RM1c` (both now hold main and their catch-ups), then
+`away/GR3c` again after its last fix.
+
+**Conflicts, all from the RM1c merge,** where the Reports and Alerts streams met for the first time:
+- **`page_goldens/alert_queue_route.py` was written by both streams.**
+  - RM1b's module is the queue page's (route id `alert-queue-route`), and it keeps the name, because the alert modules
+    import it.
+  - **This part's module moves to `page_goldens/figures_queue_route.py`.** Its route id `alert-queue` and its goldens
+    folder are unchanged.
+  - Both are registered.
+- **`page_goldens/__init__.py`:** every route of both streams is registered.
+- **`goldenConduit.ts`:** GR3b2's `failing` and `next` plants and RM1b's `fault` are all kept, and the header now
+  names all three.
+- **`test_page_goldens.py`:** both streams' sections are kept.
+- **`test_govuk_alert_queue_scenario.py`:** GR3c's catch-up route check together with RM1c's count of 51.
+  `test_tree_parity.py`: 51 rows.
+- **After the merge:** every golden is as the routes answer now (8 routes), and AM1 to AM22 are contiguous in AM. AL
+  sits between B and "Cross-cutting assertions".
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| `pytest tests/glass_trees/` (whole folder), `test_pages_setting.py`, the citation test and the two word tests | **1 failed**, 2,413 passed, 24 skipped. The one: finding 1 |
+| The same failing check and the seven scenario files, after the fix | 380 passed |
+| vitest `reports-figures-filter`, `reports-figures-more`, `alert-monitoring`, `alert`, `alert-queue` and `server/foundation` | 231 of 232 passed |
+| Playwright `keyboard/` and `scripts-off/` (every spec) | **2 failed** (finding 2), then 57/57 |
+| `npm run lint`, `npm run typecheck` | both exit 0 |
+| citation-check | every cited path exists |
+| ui-words-check | exit 0 |
+| design-check | exit 0 |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | no new drift |
+
+The one vitest red is `foundation.test.ts`'s traversal probe, which is red on main itself.
+
+**What this run showed for GR3c.** The six narrowed route checks from GR3c's catch-up pass here with `/reports`
+written back: the whole `glass_trees` folder ran green apart from finding 1. So the claim in GR3c's catch-up holds.
+
+**Findings and fixes.**
+
+1. **My GR3c catch-up broke the old-path check.** Its four new plants routed a row to `/reports/dashboards`, which
+   `test_glass_shared_report_clients.py` reads as a path the glass-shared move retired.
+   - **Fixed on GR3c** (the plants route to `/dashboards`) and merged here.
+2. **AK5 and AK6 were red once RM1c was in.** Following a newest alert, or the way back, now reaches RM1c's real alert
+   page. That page reads the alert's address as the person, which this figures world has no golden for: one miss each.
+   - **Fixed:** the spec expects exactly that one read of that one alert. That proves the link was followed to the page
+     that reads it.
+   - The alert page's own drawing is proven over its own goldens.
+
+**Reviewed and found right:**
+- RM1c's *See the trend* sends `rule=typology:<typology>`. That is this page's `groupKey(label, typology)` for a
+  typology group, so the two streams agree on the form.
+- All 13 acceptance points have a case in `reports-figures-filter.test.ts`, keyboard AK4 to AK6, or the scenario file.
+
+**Still open (for the line, not decided here):**
+- **No test follows *See the trend* end to end,** from an alert's page into the filtered figures with its way back.
+  Each half is tested alone. An end-to-end case needs one golden world shared by the alert routes and the report route
+  (both use `case-wing`, but their readers differ). This is a candidate for RM1g or a small follow-up part.

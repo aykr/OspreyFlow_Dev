@@ -111,3 +111,86 @@ All four are (a); none is the owner's.
 3. `report_route.py`'s `WorldGraph`, `PoleCounts` and the per-golden `get_graph`/`get_explore` overrides. Each asks for
    the reader. `customers_seen_by` and `POLE_COUNTS` by clearance are the I15 stand-ins.
 4. The O1 (a) edits in three tests, to undo under (b).
+
+## Addendum (written later the same evening, while building GR6b): five more tests pin the row's route, and are red on this branch
+
+**This branch is red in `make test`; the report above said it was green.** The row's pytest list is green, and so is
+`test_govuk_help_scenario.py`. But O1 (a)'s empty route breaks five other page scenario tests, which are outside that
+list. Running all of `tests/glass_trees/` on GR6b found them:
+- `test_govuk_admin_people_scenario.py`, `test_govuk_boards_scenario.py`, `test_govuk_cases_scenario.py` and
+  `test_govuk_document_scenario.py` each assert that the rows with a route are exactly `["/help", "/reports"]`.
+- `test_govuk_pack_trends_scenario.py` asserts that too, and also asserts that `reports-figures` has the route
+  `/reports`.
+- On this branch only `/help` is routed (checked against this branch's `FUNCTIONS.yaml`), so all five are red.
+
+GR3d writes the route back, and those five are green on `away/GR3d` without change. **So under O1 (a), merge GR3c and
+GR3d as one train, or not at all.** Under (b), nothing here is needed.
+
+To close this on GR3c alone, add `/reports`-less pins in those five files. They would only be undone by GR3d, which the
+branches cannot carry without a merge. That is why I did not do it here.
+
+## Catch-up, 29 November 2026
+
+A catch-up and self-review session on the server's build account (the owner's word of 29 November 2026).
+
+**Owner's questions:** none new. O1 is now ruled: R-O1 (a) (`RULINGS.md`, "Scope and closing rows"). So the empty
+`reports-figures` route stands.
+
+**Level with main at `ac0fb1d5e`.** I merged `away/GR3b2`, which holds main, GR3b1 and GR3b2 with their catch-ups. The
+merge was clean: no conflicts.
+
+**Tests and checks.** All run through `~/osprey-d246/d246_ns.sh` at nice 19, with `REPO=~/away-cu-reports`.
+
+| Run | Result |
+| --- | --- |
+| **Before the fixes:** `pytest tests/glass_trees/` (whole folder) | **42 failed**, 1,759 passed, in six files (below). The same six files on `main` gave 301 passed |
+| **After:** those six files plus `test_govuk_alert_monitoring_scenario.py` | 340 passed |
+| vitest `reports-figures-more.test.ts` and `alert-monitoring.test.ts` | 171/171, including the new case |
+| Playwright `keyboard/alert-monitoring` | 3/3 |
+| The brief's pytest list, plus `test_govuk_help_scenario.py` | 799 passed |
+| `python -m scripts.page_goldens --check` | `me-rights`, `report-feed` and `report-route` all as the routes answer now |
+| citation-check | every cited path exists |
+| ui-words-check | 8 passed |
+| design-check | 31 passed |
+| route-coverage-check | no new drift |
+| test-file-coverage-check | no new drift |
+
+**Findings and fixes.**
+
+1. **The branch was red in `make test`.** This report's own addendum names it. There were 42 failures, not the 5 the
+   addendum counted.
+   - **Cause.** Six other scenarios' function checks pinned the whole route list as exactly `/help` and `/reports`. The
+     line's rule is that a test checks its own path once and never the whole route list. The six files are
+     `admin_people`, `boards`, `cases`, `document` and `pack_trends`, plus `alert_queue`, which the addendum did not
+     name.
+   - **Fixed in `938411c53`.** Each check now leaves the `reports-figures` row out, because that row's route is
+     scenario AM's to pin at each stage. Each still requires that no row but Help's is routed.
+   - `pack_trends` had a plant "GR3a's row without its route". That is the ruled state now, so it is replaced by "a second
+     row given a route".
+   - Four files had a whole-list check with no plant at all (rule 15). Each now has that plant.
+   - **So GR3c is green alone,** and **the "merge GR3c and GR3d as one train" condition in the addendum above is no longer
+     needed.** The same checks pass with `/reports` written back: I checked this on GR3d after merging it.
+2. **AM16's refusal was checked by its words, not as the page.** Scenario AM16 says a refused download is "AM6's one
+   404 page". AM16's cases checked only that the page held AM6's sentence; AM6 itself compares the pages byte for byte.
+   - **Fixed in `c5329a44e`.** A new case holds every refused download to the figures page's own 404, byte for byte
+     except for the session's token and the nonce. It covers three refusals: no `read_report_feed`, no level, and a
+     missing case.
+   - **Red first, at the real call site:** `sendCsv`'s refusal was rendered with one more sentence ("You cannot download
+     its figures."). That passed every earlier case and failed this one. After restoring, 21/21.
+
+3. **My own fix 1 broke another check, found on GR3d.** The four new plants routed `reports-dashboards` to
+   `/reports/dashboards`. `test_glass_shared_report_clients.py::test_no_tracked_file_names_an_old_path` reads that as a
+   path the glass-shared move retired, so it was red in 4 places. Running the whole `glass_trees` folder on GR3d found it.
+   - **Fixed:** the plants route to `/dashboards`. That check and the four files give 277 passed.
+   - The earlier "340 passed" ran only the six files and AM, not this check.
+
+**Reviewed and found right:**
+- AM12 to AM17 sit after AM11 and before "What each is read from".
+- No new test walks a folder.
+- No port is fixed.
+- The places read `/v1/me/rights` as the person, with a plant for a place drawn from the case's level.
+
+**Still open:**
+- If the line had already planned GR3c and GR3d as one train, it may now take them separately.
+- The six edited scenario files belong to other rows (AD3, GG4, GR1, GR4a and RM1a). Each edit is one function and one
+  plant line, so a conflict with a branch in flight is small.

@@ -46,7 +46,7 @@ const TAB_ORDER = [
   "a: Back to Home",
 ];
 
-async function withPage(run: (base: string) => Promise<void>): Promise<void> {
+async function withPage(run: (base: string) => Promise<void>, alertOpened?: string): Promise<void> {
   const token = `kbd-${generateSecret(24)}`;
   // Every reader the route's goldens name is given a bearer; the page signs in as the official editor.
   const others = ["secret-editor", "official-viewer", "colleague", "no-right", "outsider", "analyst", "data-engineer"].map((r) => [r, `kbd-${generateSecret(24)}`]);
@@ -79,8 +79,11 @@ async function withPage(run: (base: string) => Promise<void>): Promise<void> {
     await running.stop();
     await conduit.stop();
   }
-  // A page that asked for something the route was never asked would be a keyboard case over nothing.
-  expect(conduit.misses.map((m) => `${m.method} ${m.path}?${m.query.toString()}`)).toEqual([]);
+  // A page that asked for something the route was never asked would be a keyboard case over nothing. Catch-up, 29 November 2026: once
+  // RM1c's alert page is in the service, a link followed to it is answered by that page, whose first read is the alert's address as
+  // the person; this figures world holds no golden of it (the alert page is proven over its own, `alert.test.ts`), so that one read,
+  // of that one alert, is the one expected miss, and it proves the link was followed to the page that reads it.
+  expect(conduit.misses.map((m) => `${m.method} ${m.path}?${m.query.toString()}`)).toEqual(alertOpened ? [`GET /v1/alerts/${alertOpened}?`] : []);
 }
 
 test.describe("the alert monitoring page with scripts", () => {
@@ -129,7 +132,7 @@ test.describe("the alert monitoring page with scripts", () => {
       await page.getByRole("link", { name: "Structuring: Synthetic alert number 1" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp("/alerts\\?alert=a-1$"));
-    });
+    }, "a-1");
   });
 
   test("AK6: Enter on the way back follows it to the alert the page was opened from", async ({ page }) => {
@@ -139,7 +142,7 @@ test.describe("the alert monitoring page with scripts", () => {
       await page.getByRole("link", { name: "← Back to the alert" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp("/alerts\\?alert=a-14$"));
-    });
+    }, "a-14");
   });
 
   test("AK3: Enter on the download link downloads the route's CSV, named for the period shown", async ({ page }) => {

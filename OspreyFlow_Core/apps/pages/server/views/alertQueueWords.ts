@@ -51,7 +51,7 @@ export const ALERT_QUEUE_WORDS = {
 
 /** The five kinds the route sends; a typology alert is named by its typology (below), the other four by `kinds`. */
 const KIND_NAMES = ["typology", "hotlist", "monitor", "analyst", "drawn_watch"] as const;
-type Kind = (typeof KIND_NAMES)[number];
+export type Kind = (typeof KIND_NAMES)[number];
 
 /**
  * A copy of `TYPOLOGY_LABELS` in `packages/glass-shared/src/alerts/names.ts`, which the React queue names a typology alert by
@@ -80,9 +80,11 @@ export function typologyWords(typology: string | null | undefined): string {
 
 type State = keyof typeof ALERT_QUEUE_WORDS.states;
 
-/** One row as the page draws it: five cells, each already words. */
+/** One row as the page draws it: five cells, each already words, and the address of the alert's own page (slice RM1c). */
 export interface QueueRow {
   alert: string;
+  /** `/alerts?alert=<the alert's id>`: the one place the alert's id is written, inside its own link (rule 7). */
+  href: string;
   kind: string;
   state: string;
   when: string;
@@ -98,7 +100,7 @@ const DATASET_RULE = "analyst:dataset:";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const two = (n: number): string => String(n).padStart(2, "0");
 
-function isKind(value: unknown): value is Kind {
+export function isKind(value: unknown): value is Kind {
   return typeof value === "string" && (KIND_NAMES as readonly string[]).includes(value);
 }
 
@@ -109,7 +111,7 @@ function isState(value: unknown): value is State {
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** `24 November 2026, 09:15 UTC` and the same moment for a `datetime` attribute; undefined for text that is not a time. */
-function whenOf(value: unknown): { words: string; iso: string } | undefined {
+export function whenOf(value: unknown): { words: string; iso: string } | undefined {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return undefined;
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return undefined;
@@ -120,7 +122,7 @@ function whenOf(value: unknown): { words: string; iso: string } | undefined {
 }
 
 /** The Kind cell: the React queue's `alertTitle`. */
-function kindWords(kind: Kind, typology: unknown, rule: unknown): string {
+export function kindWords(kind: Kind, typology: unknown, rule: unknown): string {
   if (kind === "typology") return typologyWords(typology as string | null);
   if (kind === "analyst") return (rule as string).startsWith(DATASET_RULE) ? ALERT_QUEUE_WORDS.datasetAlert : ALERT_QUEUE_WORDS.kinds.analyst;
   return ALERT_QUEUE_WORDS.kinds[kind];
@@ -143,9 +145,12 @@ function rowOf(item: unknown): QueueRow | undefined {
   const rule = alert["rule_id"];
   if (kind === "typology" && typology !== null && typeof typology !== "string") return undefined;
   if (kind === "analyst" && typeof rule !== "string") return undefined;
+  const id = alert["id"];
+  if (typeof id !== "string" || id === "") return undefined;
   const base = state === "claimed" && holder !== null && holder !== "" ? `${ALERT_QUEUE_WORDS.claimedBy} ${holder}` : ALERT_QUEUE_WORDS.states[state];
   return {
     alert: summary,
+    href: alertHref(id),
     kind: kindWords(kind, typology, rule),
     state: suppressed ? `${base}, ${ALERT_QUEUE_WORDS.suppressed}` : base,
     when: when.words,
@@ -183,6 +188,11 @@ export function nameOfCase(cases: { id: string; name: string }[] | undefined, id
 }
 
 export const QUEUE_PATH = "/alert-queue";
+/** An alert's own page (slice RM1c): `/alerts?alert=<id>`, the id one encoded piece. */
+export const ALERT_PATH = "/alerts";
+export function alertHref(id: string): string {
+  return `${ALERT_PATH}?alert=${encodeURIComponent(id)}`;
+}
 
 /** A link to a case's queue: the case's id as one encoded piece. */
 export function caseLinks(cases: { id: string; name: string }[]): CaseLink[] {

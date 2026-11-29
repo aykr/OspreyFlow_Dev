@@ -17,3 +17,4 @@ routes:
   - /alert-queue
   - /cases/document
   - /reports/data-feeds
+  - /alerts

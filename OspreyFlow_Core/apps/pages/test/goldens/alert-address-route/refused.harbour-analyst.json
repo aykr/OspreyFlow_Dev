@@ -1,0 +1,21 @@
+{
+  "answers": [
+    {
+      "body": {
+        "error": "alert_not_found"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-wing-3",
+      "query": {},
+      "status": 404
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-harbour": "viewer"
+  },
+  "reader": "harbour-analyst",
+  "route": "alert-address-route",
+  "world": "refused",
+  "written_by": "python -m scripts.page_goldens --write alert-address-route"
+}

@@ -52,6 +52,7 @@ afterEach(async () => {
 interface Visit {
   conduit: GoldenConduit;
   token: string;
+  csrf: string;
   get(path: string): ReturnType<ReturnType<typeof request>["get"]>;
 }
 
@@ -77,7 +78,7 @@ async function visit(reader: GoldenReader, options: { conduit?: GoldenConduit; p
     log: () => undefined,
   });
   const signed = await signIn(app);
-  return { conduit, token, get: (path) => request(app).get(path).set("Cookie", signed.cookie) };
+  return { conduit, token, csrf: signed.csrf, get: (path) => request(app).get(path).set("Cookie", signed.cookie) };
 }
 
 // ------------------------------------------------------------------------------------------------ reading a page
@@ -316,6 +317,25 @@ describe("the CSV download (the govuk tree)", () => {
       expect(res.status).toBe(404);
       expect(words(res.text)).toContain("This case is not one you can open.");
       expect(res.text).not.toContain(MISSING);
+    }
+  });
+
+  it("AM16: every refused download is the figures page's own 404, byte for byte but for the session's token and the nonce (rule 4, AM6)", async () => {
+    // Catch-up, 29 November 2026: AM16 held the refusals to the 404 page's words; AM6 holds the figures page's refusals to one page.
+    const asEditor = await visit("official-editor");
+    const asAnalyst = await visit("analyst", { conduit: asEditor.conduit });
+    const asOutsider = await visit("outsider", { conduit: asEditor.conduit });
+    const sameFor = (html: string, csrf: string): string => html.split(csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
+    const theOne404 = await asEditor.get(`/reports?case=${MISSING}`);
+    expect(theOne404.status).toBe(404);
+    const refused = [
+      { who: asAnalyst, res: await asAnalyst.get(`/reports?case=${MAIN}&weeks=12&format=csv`) },
+      { who: asOutsider, res: await asOutsider.get(`/reports?case=${MAIN}&weeks=12&format=csv`) },
+      { who: asEditor, res: await asEditor.get(`/reports?case=${MISSING}&weeks=12&format=csv`) },
+    ];
+    for (const { who, res } of refused) {
+      expect(res.status).toBe(404);
+      expect(sameFor(res.text, who.csrf)).toBe(sameFor(theOne404.text, asEditor.csrf));
     }
   });
 

@@ -416,3 +416,213 @@ def test_a_bound_patched_smaller_is_drift(disk: dict[str, str], monkeypatch: pyt
     only = {"past-the-bound.secret-editor.json"}
     problems = page_goldens.drift(ROUTE, page_goldens.compute(ROUTE, only=only), {k: disk[k] for k in only})
     assert any("cap" in p for p in problems), problems
+
+
+# ------------------------------------------------------------------------------------------------ the alert queue's routes (slice RM1b)
+#
+# The queue page's goldens: `alert-queue-route` (`GET /v1/investigations/{id}/alert-queue`) and `case-list-route`
+# (`GET /v1/investigations`), the same machinery and the same checks, over the worlds of `page_goldens/alert_queue_route.py`.
+#
+# * a queue golden that is not what the route answers now (edited by hand)                 -> `test_the_queue_goldens_are_what_the_routes_answer_now`
+# * the OFFICIAL reader's queue naming or counting the alert only the SECRET reader may see -> `test_the_official_readers_queue_holds_only_what_they_may_see`
+#   (red with the graph's stand-in reading one identity for every reader, at its real call site: `alert_queue_route.readable`)
+# * a refusal golden hand-written, or not the route's own                                  -> `test_the_queue_refusals_are_the_routes_own`
+# * a query the route refuses with no golden of its 422                                     -> `test_the_queue_refusals_are_the_routes_own`
+
+from tests.glass_trees.page_goldens import alert_queue_route, case_list_route  # noqa: E402
+
+QUEUE_ROUTES = (alert_queue_route.ROUTE_ID, case_list_route.ROUTE_ID)
+
+
+@pytest.fixture(scope="module")
+def queue_now() -> dict[str, dict[str, str]]:
+    return {route: page_goldens.compute(route) for route in QUEUE_ROUTES}
+
+
+@pytest.mark.parametrize("route", QUEUE_ROUTES)
+def test_the_queue_goldens_are_what_the_routes_answer_now(route: str, queue_now: dict[str, dict[str, str]]) -> None:
+    disk = page_goldens.on_disk(route)
+    assert page_goldens.drift(route, queue_now[route], disk) == [], f"the goldens have drifted: run `python -m scripts.page_goldens --write {route}`"
+    assert set(queue_now[route]) == set(disk) and len(disk) >= 6
+
+
+def test_the_queue_drift_check_fails_for_a_row_edited_by_hand(queue_now: dict[str, dict[str, str]]) -> None:
+    route, name = alert_queue_route.ROUTE_ID, "wing.official-analyst.json"
+    disk = page_goldens.on_disk(route)
+    edited = json.loads(disk[name])
+    edited["answers"][0]["body"][0]["summary"] = "A finding written by hand"
+    problems = page_goldens.drift(route, queue_now[route], {**disk, name: page_goldens.render(edited)})
+    assert any(name in p and "summary" in p for p in problems), problems
+
+
+def queue_leaks(official: list[Any]) -> list[str]:
+    """Every way the OFFICIAL reader's `wing` queue shows the alert only the SECRET reader may see: its row, its id, its words, or
+    the entity it rests on named."""
+    found: list[str] = []
+    text = json.dumps(official)
+    if any(row["alert"]["id"] == alert_queue_route.HIDDEN_ALERT for row in official):
+        found.append("the official reader's queue holds the alert only the secret reader may see")
+    for marker in (alert_queue_route.HIDDEN_ALERT, "Restricted Holdings", "n-restricted", "circular_flow"):
+        if marker in text:
+            found.append(f"the official reader's queue carries {marker}")
+    return found
+
+
+def _queue_body(answers: dict[str, str], name: str, at: int = 0) -> Any:
+    return json.loads(answers[name])["answers"][at]["body"]
+
+
+def test_the_official_readers_queue_holds_only_what_they_may_see(
+    queue_now: dict[str, dict[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rule 4 for the queue's read (AQ7): the alert whose evidence needs SECRET is neither listed nor counted for the OFFICIAL
+    reader, and the SECRET reader is sent it. And the OFFICIAL reader's answer is byte for byte the answer of a world where the
+    alert never existed: nothing in it (a gap, an order, a count) says it is there."""
+    route = alert_queue_route.ROUTE_ID
+    for answers in (queue_now[route], page_goldens.on_disk(route)):
+        official = _queue_body(answers, "wing.official-analyst.json")
+        secret = _queue_body(answers, "wing.secret-analyst.json")
+        assert queue_leaks(official) == []
+        assert alert_queue_route.HIDDEN_ALERT in [row["alert"]["id"] for row in secret]
+        assert "Restricted Holdings" in json.dumps(secret), "the secret reader's row names the entity by its name"
+    everything = alert_queue_route.everything
+    monkeypatch.setattr(alert_queue_route, "everything", lambda: [a for a in everything() if a.id != alert_queue_route.HIDDEN_ALERT])
+    never = page_goldens.compute(route, only={"wing.official-analyst.json"})
+    assert never["wing.official-analyst.json"] == queue_now[route]["wing.official-analyst.json"]
+
+
+def test_the_queue_leak_check_fails_for_one_identity_read_for_every_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the graph and analytics stand-ins read as one identity cleared for everything, whoever asks."""
+    monkeypatch.setattr(alert_queue_route, "readable", lambda element_id, reader: True)
+    planted = page_goldens.compute(alert_queue_route.ROUTE_ID, only={"wing.official-analyst.json"})
+    leaks = queue_leaks(_queue_body(planted, "wing.official-analyst.json"))
+    assert any("holds the alert" in m for m in leaks) and any("Restricted Holdings" in m for m in leaks), leaks
+
+
+def queue_refusal_problems(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+
+    def one(name: str, path: str, query: dict[str, str] | None = None) -> tuple[int, Any]:
+        for a in json.loads(answers[name])["answers"]:
+            if a["path"] == path and a["query"] == (query or {}):
+                return a["status"], a["body"]
+        return 0, None
+
+    wing = "/v1/investigations/case-wing/alert-queue"
+    expected = {
+        ("refused.no-right.json", wing): (403, {"detail": {"error": "right_required", "right": "read_alert_queue"}}),
+        ("refused.counts-only.json", wing): (403, {"detail": {"error": "queue_rows_not_offered", "place": "rules",
+                                                              "counts": "alert-queue/counts"}}),  # fmt: skip
+        ("refused.harbour-analyst.json", wing): (404, {"error": "investigation_not_found"}),
+        ("refused.official-analyst.json", "/v1/investigations/no-such-case/alert-queue"): (404, {"error": "investigation_not_found"}),
+        ("refused.official-analyst.json", "/v1/investigations/case-harbour/alert-queue"): (404, {"error": "investigation_not_found"}),
+    }
+    for (name, path), want in expected.items():
+        if one(name, path) != want:
+            found.append(f"{name} {path}: {one(name, path)!r} is not the route's own refusal {want!r}")
+    for parameter, value in alert_queue_route.REFUSED_QUERIES.items():
+        status, body = one("refused.official-analyst.json", wing, {parameter: value})
+        if status != 422 or body["detail"][0]["loc"][:2] != ["query", parameter]:
+            found.append(f"{parameter}={value} is not FastAPI's own 422 naming the query's {parameter} ({status})")
+    return found
+
+
+def test_the_queue_refusals_are_the_routes_own(queue_now: dict[str, dict[str, str]]) -> None:
+    route = alert_queue_route.ROUTE_ID
+    assert queue_refusal_problems(queue_now[route]) == []
+    assert queue_refusal_problems(page_goldens.on_disk(route)) == []
+
+
+def test_a_queue_refusal_hand_written_is_found(queue_now: dict[str, dict[str, str]]) -> None:
+    """Rule 15: the rows' refusal hand-written as the right's (the shape a fixture that knew one 403 would leave)."""
+    route, name = alert_queue_route.ROUTE_ID, "refused.counts-only.json"
+    disk = page_goldens.on_disk(route)
+    edited = json.loads(disk[name])
+    edited["answers"][0]["body"] = {"detail": {"error": "right_required", "right": "read_alert_queue"}}
+    planted = {**disk, name: page_goldens.render(edited)}
+    assert any(name in p for p in queue_refusal_problems(planted))
+    assert any(name in p for p in page_goldens.drift(route, queue_now[route], planted))
+
+
+def test_the_case_list_lists_only_the_cases_the_reader_holds(queue_now: dict[str, dict[str, str]]) -> None:
+    """Rule 4 for the case list the page reads: each reader's own cases, and nobody's an empty list."""
+    route = case_list_route.ROUTE_ID
+    for answers in (queue_now[route], page_goldens.on_disk(route)):
+        listed = {name.split(".")[1]: [c["id"] for c in _queue_body(answers, name)] for name in answers}
+        for reader, ids in listed.items():
+            assert sorted(ids) == sorted(alert_queue_route.READERS[reader].levels), (reader, ids)
+        assert listed["nobody"] == [] and listed["harbour-analyst"] == ["case-harbour"]
+
+
+@pytest.mark.parametrize("asked", [{"show": "mine"}, {"show": "team"}, {"show": "unassigned"}, {"show": "all"}, {"older_than_days": 30}])
+def test_the_queue_stand_in_refuses_a_filter_it_does_not_model(asked: dict[str, Any]) -> None:
+    """Rule 15 (catch-up, 29 November 2026): the real `AlertStore.list_queue` applies `show` and `older_than_days` in its query; the
+    stand-in does not model them, so a world that asks either must fail loudly, never be answered as if nothing were filtered (the
+    shape RM1f's filters would send)."""
+    import asyncio
+
+    store = alert_queue_route.QueueStore()
+    principal = alert_queue_route.READERS["official-analyst"].principal
+    with pytest.raises(NotImplementedError, match="list_queue"):
+        asyncio.run(store.list_queue(alert_queue_route.CASES["wing"][0], principal, **asked))
+
+
+# ------------------------------------------------------------------------------------------------ an alert's own routes (slice RM1c)
+#
+# * an alert golden that is not what its route answers now                                  -> `test_the_alert_goldens_are_what_the_routes_answer_now`
+# * a hidden alert answered differently from a missing one (status, body), for its address  -> `test_a_hidden_alert_is_answered_as_a_missing_one`
+#   (red with the evidence read as one identity for every reader, at `alert_queue_route.readable`)
+# * the hotlist's entry sent to anyone but its owner                                         -> `test_the_hotlist_entry_is_sent_to_its_owner_alone`
+
+from tests.glass_trees.page_goldens import alert_address_route, alert_explain_route  # noqa: E402
+
+ALERT_ROUTES = (alert_address_route.ROUTE_ID, alert_explain_route.ROUTE_ID)
+
+
+@pytest.mark.parametrize("route", ALERT_ROUTES)
+def test_the_alert_goldens_are_what_the_routes_answer_now(route: str) -> None:
+    now, disk = page_goldens.compute(route), page_goldens.on_disk(route)
+    assert page_goldens.drift(route, now, disk) == [], f"the goldens have drifted: run `python -m scripts.page_goldens --write {route}`"
+    assert set(now) == set(disk) and disk
+
+
+def _answer(answers: dict[str, str], name: str, path: str) -> tuple[int, Any]:
+    found = [a for a in json.loads(answers[name])["answers"] if a["path"] == path]
+    return (found[0]["status"], found[0]["body"]) if found else (0, None)
+
+
+def address_leaks(answers: dict[str, str]) -> list[str]:
+    hidden = _answer(answers, "refused.official-analyst.json", f"/v1/alerts/{alert_queue_route.HIDDEN_ALERT}")
+    missing = _answer(answers, "refused.official-analyst.json", f"/v1/alerts/{alert_address_route.MISSING}")
+    found = [] if hidden == missing == (404, {"error": "alert_not_found"}) else [f"the hidden alert is {hidden!r}, the missing one {missing!r}"]
+    other = _answer(answers, "refused.harbour-analyst.json", f"/v1/alerts/{alert_address_route.CLAIMED}")
+    if other != missing:
+        found.append(f"another case's alert is {other!r}, not the missing one's answer")
+    return found
+
+
+def test_a_hidden_alert_is_answered_as_a_missing_one() -> None:
+    route = alert_address_route.ROUTE_ID
+    assert address_leaks(page_goldens.on_disk(route)) == []
+    assert address_leaks(page_goldens.compute(route, only={"refused.official-analyst.json", "refused.harbour-analyst.json"})) == []
+
+
+def test_the_address_leak_check_fails_for_one_identity_read_for_every_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(alert_queue_route, "readable", lambda element_id, reader: True)
+    planted = page_goldens.compute(alert_address_route.ROUTE_ID, only={"refused.official-analyst.json", "refused.harbour-analyst.json"})
+    assert any("hidden alert" in m for m in address_leaks(planted))
+
+
+def test_the_hotlist_entry_is_sent_to_its_owner_alone() -> None:
+    disk = page_goldens.on_disk(alert_explain_route.ROUTE_ID)
+    path = f"/v1/investigations/case-wing/alert-queue/{alert_address_route.HOTLIST}"
+    assert _answer(disk, "alerts.official-analyst.json", path)[1]["hotlist"]["identifier"] == "07700 900123"
+    assert _answer(disk, "alerts.secret-analyst.json", path)[1]["hotlist"] is None
+
+
+def test_the_hotlist_check_fails_for_a_store_that_does_not_ask_the_owner(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the hotlist stand-in answering any reader, at its real call site (`Hotlists.get_authorized`)."""
+    monkeypatch.setitem(alert_queue_route.HOTLISTS, "h-wing", ("analyst-secret", "07700 900123"))
+    planted = page_goldens.compute(alert_explain_route.ROUTE_ID, only={"alerts.secret-analyst.json"})
+    path = f"/v1/investigations/case-wing/alert-queue/{alert_address_route.HOTLIST}"
+    assert _answer(planted, "alerts.secret-analyst.json", path)[1]["hotlist"] is not None

@@ -23,6 +23,7 @@ import { dataFeeds } from "./dataFeeds.js";
 import { documentPage } from "./document.js";
 import { studioDatasetMap } from "./datasetMap.js";
 import { alertQueue } from "./alertQueue.js";
+import { alertPage } from "./alert.js";
 import { help } from "./help.js";
 import { studioModel } from "./model.js";
 import { packTrends } from "./packTrends.js";
@@ -42,4 +43,5 @@ export const PAGES: readonly PageModule[] = [
   alertQueue,
   documentPage,
   dataFeeds,
+  alertPage,
 ];
