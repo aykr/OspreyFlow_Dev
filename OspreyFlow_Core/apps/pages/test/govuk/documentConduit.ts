@@ -48,6 +48,16 @@
  * not at those places **in the text this reader is sent** (`view.text[start:end]`, code points) 422 `designation_refused`. A marking
  * kept is recorded (`designations`), drawn as a new asserted span, and answered `DesignationResult`. A document may hold a different
  * text for a reader cleared below a level (`textBelow`), as the route's own read of it for them would.
+ *
+ * **A document's findings** (slice GG3f2), each in the real route's order after the bearer: `GET …/ingest/candidates?document_id=…`
+ * (`extract_files`: 403 naming it; then any level: 404; the reader's own findings of that document, a finding above their clearance left
+ * out); `POST …/documents/{document}/extract` (`extract_files`; Editor: 404 the case, 403 below; the Document: 404; the body
+ * `ExtractDocumentRequest`, `using` one of `recogniser` or `model`, 422 otherwise, `recogniser` when no body; then the document's scan for
+ * that engine added as pending findings, answered `DocumentExtractionResult`); `POST …/candidates/{id}/accept` and `…/reject` (the same
+ * right, gate and Document; a finding not of this document, or one the reader may not see, 404 `extraction_candidate_not_found`; one not
+ * pending 409 `candidate_not_pending`; accepted as an inferred node, or rejected with nothing written); `POST …/candidates/accept`
+ * (`BulkAcceptRequest`, `candidate_ids` a list: each id accepted, or refused in the route's own words per item). The findings are kept per
+ * fixture, never on the caller's document. A test can hold the model's extract unanswered (`extract_silent`).
  */
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -98,6 +108,9 @@ export interface Doc {
   has_file: boolean;
   /** The held file: absent with `has_file` true, the file is missing from the store (the route's 404). */
   file?: { bytes: Buffer; type: string };
+  /** Its findings so far, and what each engine's scan adds (slice GG3f2). */
+  findings?: Finding[];
+  scan?: { recogniser: Finding[]; model: Finding[] };
   /** The text a reader cleared below `clearance` is sent in place of `text` (slice GG3f1: the places are each reader's own). */
   textBelow?: { clearance: number; text: string };
 }
@@ -145,10 +158,21 @@ export interface DocumentConduitOptions {
   upload_answer?: Canned;
   /** The upload is never answered: the call is held open with no byte back. */
   upload_silent?: boolean;
+  /** The model's extract is never answered (slice GG3f2: the page's own bound must end the wait). */
+  extract_silent?: boolean;
   /** The designations route's answer once its right, gate and body passed (slice GG3f1), in place of its own check. */
   designate_answer?: Canned;
   /** Answers each of the add form's reads with this, in place of its own. */
   reads_answer?: Partial<Record<"rights" | "me" | "scheme" | "list", Canned>>;
+}
+
+/** A finding of a document (slice GG3f2): its words, its type, its state, and the marking a reader must clear to see it. */
+export interface Finding {
+  id: string;
+  entity_type: string;
+  name: string;
+  status: "pending" | "accepted" | "rejected";
+  marking?: number;
 }
 
 /** A marking the designations route kept: its document and the body it was sent. */
@@ -215,12 +239,20 @@ export const readerViewOf = (d: Doc, reader: Pick<Reader, "clearance">, added: r
 });
 
 const ROUTE = /^\/v1\/investigations\/([^/]+)\/documents\/([^/]+)\/(reader|file)$/;
+const FINDINGS = /^\/v1\/investigations\/([^/]+)\/documents\/([^/]+)\/(extract|candidates\/accept|candidates\/([^/]+)\/(accept|reject))$/;
 const DESIGNATIONS = /^\/v1\/investigations\/([^/]+)\/documents\/([^/]+)\/designations$/;
 
 export async function documentConduit(options: DocumentConduitOptions): Promise<DocumentConduit> {
   const calls: Call[] = [];
   const uploads: Upload[] = [];
   const designations: Marked[] = [];
+  /** Each document's findings, copied on first use, so a document shared between fixtures is never changed (slice GG3f2). */
+  const findingsOf = new Map<string, Finding[]>();
+  const findings = (d: Doc): Finding[] => {
+    if (!findingsOf.has(d.id)) findingsOf.set(d.id, (d.findings ?? []).map((f) => ({ ...f })));
+    return findingsOf.get(d.id) as Finding[];
+  };
+  let scanned = 0;
   /** The spans this conduit's markings drew, by document: kept here, so a document shared between fixtures is never changed. */
   const drawn = new Map<string, Span[]>();
   let marked = 0;
@@ -349,6 +381,9 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
           .map((c) => ({ id: c.id, name: `Case ${c.id}`, created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", domains: [], tab_hidden: false, datasets: [], dataset_ids: [], level: reader.levels[c.id] })),
       );
     }
+    const listing = /^\/v1\/investigations\/([^/]+)\/ingest\/candidates$/.exec(path);
+    const finding = FINDINGS.exec(path);
+    if (listing || finding) return findingsRoute(req, res, method, url, text);
     const designating = DESIGNATIONS.exec(path);
     if (designating) return designate(req, res, method, decodeURIComponent(designating[1] as string), decodeURIComponent(designating[2] as string), text);
     // The router answers first, as FastAPI's does.
@@ -386,6 +421,83 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
     if (options.reader_answer) return send(options.reader_answer.status, options.reader_answer.body);
     send(200, readerViewOf(doc, reader, drawn.get(doc.id)));
   };
+  /** A finding as the route sends it (`ExtractionCandidateRecord`), with every field. */
+  const wireFinding = (d: Doc, f: Finding): Record<string, unknown> => ({
+    id: f.id, document_id: d.id, entity_type: f.entity_type, properties: { name: f.name }, confidence: 0.8, model: "recogniser-1", locator: "char span 0-1",
+    excerpt_hash: "", handling: { classification: scheme[f.marking ?? 0] }, status: f.status, owning_unit: UNIT_OF(d), created_by: "acct-scanner", created_at: "2026-11-02T09:00:00Z",
+    reviewed_by: f.status === "pending" ? null : "acct-reviewer", reviewed_at: f.status === "pending" ? null : "2026-11-03T09:00:00Z", node_id: f.status === "accepted" ? `n-${f.id}` : null, dataset_id: null, view_id: null,
+  });
+  const UNIT_OF = (d: Doc): string => options.cases.find((c) => c.id === d.case_id)?.owning_unit ?? "";
+
+  /** The findings' routes, in their order (the module's comment). */
+  const findingsRoute = (req: IncomingMessage, res: ServerResponse, method: string, url: string, text: string): void => {
+    const path = url.split("?")[0] ?? "";
+    const listing = /^\/v1\/investigations\/([^/]+)\/ingest\/candidates$/.exec(path);
+    const match = FINDINGS.exec(path);
+    if (listing ? method !== "GET" : method !== "POST") return json(res, 405, { detail: "Method Not Allowed" });
+    const reader = bearerOf(req, res);
+    if (!reader) return;
+    if (!reader.rights.includes("extract_files")) return json(res, 403, EXTRACT_REFUSAL);
+    const caseId = decodeURIComponent((listing ?? match)?.[1] as string);
+    const found = options.cases.find((c) => c.id === caseId);
+    const level = found && found.owning_unit === reader.unit ? reader.levels[found.id] : undefined;
+    if (!found || level === undefined) return json(res, 404, NOT_FOUND_CASE);
+    const sees = (f: Finding): boolean => (f.marking ?? 0) <= reader.clearance;
+    if (listing) {
+      const documentId = new URLSearchParams(url.split("?")[1] ?? "").get("document_id");
+      if (documentId === null) return json(res, 422, { detail: [{ type: "missing", loc: ["query", "document_id"], msg: "Field required" }] });
+      const d = options.documents.find((x) => x.case_id === caseId && x.id === documentId);
+      return json(res, 200, d === undefined ? [] : findings(d).filter(sees).map((f) => wireFinding(d, f)));
+    }
+    if (level === "viewer") return json(res, 403, { detail: LEVEL_TOO_LOW });
+    const documentId = decodeURIComponent(match?.[2] as string);
+    const d = options.documents.find((x) => x.case_id === caseId && x.id === documentId);
+    if (!d || (d.marking ?? 0) > reader.clearance || (d.type ?? "Document") !== "Document") return json(res, 404, NOT_FOUND_DOCUMENT);
+    let body: Record<string, unknown> | undefined;
+    try {
+      body = text === "" ? undefined : (JSON.parse(text) as Record<string, unknown>);
+    } catch {
+      return json(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+    }
+    const what = match?.[3] as string;
+    if (what === "extract") {
+      const using = body?.["using"] ?? "recogniser";
+      if (using !== "recogniser" && using !== "model") return json(res, 422, { detail: [{ type: "literal_error", loc: ["body", "using"], msg: "Input should be 'recogniser' or 'model'" }] });
+      if (using === "model" && options.extract_silent === true) return;
+      const added = (d.scan?.[using] ?? []).map((f) => ({ ...f, id: `${f.id}-${(scanned += 1)}`, status: "pending" as const }));
+      findings(d).push(...added);
+      return json(res, 200, { document_id: d.id, text: d.text, candidates: added.filter(sees).map((f) => wireFinding(d, f)) });
+    }
+    if (what === "candidates/accept") {
+      const ids = body?.["candidate_ids"];
+      if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) return json(res, 422, { detail: [{ type: "list_type", loc: ["body", "candidate_ids"], msg: "Input should be a valid list" }] });
+      const accepted: unknown[] = [];
+      const refusals: unknown[] = [];
+      for (const id of ids as string[]) {
+        const mine = findings(d).find((f) => f.id === id);
+        const elsewhere = options.documents.some((x) => x !== d && findings(x).some((f) => f.id === id));
+        if (mine === undefined && elsewhere) refusals.push({ candidate_id: id, words: "not a finding of this document" });
+        else if (mine === undefined || !sees(mine)) refusals.push({ candidate_id: id, words: "no such pending finding, or not one this principal may act on" });
+        else if (mine.status !== "pending") refusals.push({ candidate_id: id, words: "already decided; a finding is accepted or rejected once" });
+        else {
+          mine.status = "accepted";
+          accepted.push({ node_id: `n-${id}`, delta: { op: "add", nodes: [], edges: [] } });
+        }
+      }
+      return json(res, 200, { accepted, refusals });
+    }
+    const id = decodeURIComponent(match?.[4] as string);
+    const target = findings(d).find((f) => f.id === id);
+    if (target === undefined || !sees(target)) return json(res, 404, { error: "extraction_candidate_not_found" });
+    if (target.status !== "pending") return json(res, 409, { error: "candidate_not_pending" });
+    if (match?.[5] === "accept") {
+      target.status = "accepted";
+      return json(res, 200, { node_id: `n-${id}`, delta: { op: "add", nodes: [], edges: [] } });
+    }
+    target.status = "rejected";
+    json(res, 200, { status: "rejected" });
+  };
+
   /** `POST …/documents/{document}/designations`, in the route's order (the module's comment). */
   const designate = (req: IncomingMessage, res: ServerResponse, method: string, caseId: string, documentId: string, text: string): void => {
     if (method !== "POST") return json(res, 405, { detail: "Method Not Allowed" });

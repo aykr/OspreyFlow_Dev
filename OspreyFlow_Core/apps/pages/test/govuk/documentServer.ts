@@ -64,13 +64,13 @@ export const KEYBOARD_DOCUMENTS: Doc[] = [
 
 /** The stops of a document's page: the skip link, the layout's sign-out, the way back to the case, the way back to Home. */
 // A document with text links to the page that marks words in it (slice GG3f1), before the way back.
-export const DOCUMENT_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Mark words as an entity", "a: Back to the case", "a: Back to Home"];
+export const DOCUMENT_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home"];
 /** A kept text's page has the file's link before the ways back. */
 /** A picture with no text: nothing to mark, so no link to mark words (slice GG3f1). */
-export const PHOTO_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Back to the case", "a: Back to Home"];
-export const KEPT_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Open the document's file", "a: Mark words as an entity", "a: Back to the case", "a: Back to Home"];
+export const PHOTO_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Findings from this document", "a: Back to the case", "a: Back to Home"];
+export const KEPT_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Open the document's file", "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home"];
 /** A film's page has one stop more, the film's own controls, before the ways back. */
-export const FILM_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "video: A film from the document", "a: Back to the case", "a: Back to Home"];
+export const FILM_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "video: A film from the document", "a: Findings from this document", "a: Back to the case", "a: Back to Home"];
 
 export async function withDocuments(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();

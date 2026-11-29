@@ -888,18 +888,20 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
     const back = `/cases?case=${CASE}`;
     // The way to mark words in a document with text (slice GG3f1), before the way back.
     const mark = (id: string): string => `${pageOf(CASE, id)}&mark=1`;
+    // And to every document's findings (slice GG3f2).
+    const found = (id: string): string => `${pageOf(CASE, id)}&findings=1`;
     for (const d of [LEDGER, OVERLAP, EMAIL, PHOTO, FILM, KEPT, UNTITLED, MARKUP]) {
       const res = await getAs(w, pageOf(CASE, d.id));
       expect(structureProblems(res.text), d.id).toEqual([]);
       expect(scriptsOffProblems(res.text), d.id).toEqual([]);
       expect(res.text).toMatch(/<script type="application\/json" id="page-data"[^>]*>\{"page":"document"\}<\/script>/);
     }
-    expect(stops((await getAs(w, pageOf(CASE, LEDGER.id))).text)).toEqual(["#main", "button: Sign out", mark(LEDGER.id), back, "/"]);
-    expect(stops((await getAs(w, pageOf(CASE, PHOTO.id))).text)).toEqual(["#main", "button: Sign out", back, "/"]);
-    expect(stops((await getAs(w, pageOf(CASE, FILM.id))).text)).toEqual(["#main", "button: Sign out", `video: ${DOCUMENT_WORDS.film}`, back, "/"]);
-    expect(stops((await getAs(w, pageOf(CASE, KEPT.id))).text)).toEqual(["#main", "button: Sign out", fileOf(CASE, KEPT.id), mark(KEPT.id), back, "/"]);
+    expect(stops((await getAs(w, pageOf(CASE, LEDGER.id))).text)).toEqual(["#main", "button: Sign out", mark(LEDGER.id), found(LEDGER.id), back, "/"]);
+    expect(stops((await getAs(w, pageOf(CASE, PHOTO.id))).text)).toEqual(["#main", "button: Sign out", found(PHOTO.id), back, "/"]);
+    expect(stops((await getAs(w, pageOf(CASE, FILM.id))).text)).toEqual(["#main", "button: Sign out", `video: ${DOCUMENT_WORDS.film}`, found(FILM.id), back, "/"]);
+    expect(stops((await getAs(w, pageOf(CASE, KEPT.id))).text)).toEqual(["#main", "button: Sign out", fileOf(CASE, KEPT.id), mark(KEPT.id), found(KEPT.id), back, "/"]);
     const ledger = (await getAs(w, pageOf(CASE, LEDGER.id))).text;
-    expect(focusable(ledger).map((s) => s.text).slice(2)).toEqual(["Mark words as an entity", DOCUMENT_WORDS.toCase, DOCUMENT_WORDS.back]);
+    expect(focusable(ledger).map((s) => s.text).slice(2)).toEqual(["Mark words as an entity", "Findings from this document", DOCUMENT_WORDS.toCase, DOCUMENT_WORDS.back]);
     expect(headings(mainOf(ledger)).map((h) => h.level)).toEqual([1, 2, 2]);
   });
 

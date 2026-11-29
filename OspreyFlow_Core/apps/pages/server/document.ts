@@ -60,6 +60,8 @@ import type { PageModule } from "./pages.js";
 import { ADD_WORDS, DOCUMENT_WORDS, addFormView, addedId, caseHref, documentHref, documentView, fieldProblems, levelAdds, markingsOffered, mayAddFiles, refusalOf } from "./views/documentWords.js";
 import type { AddProblem } from "./views/documentWords.js";
 import { markGet, markPost } from "./documentDesignate.js";
+import { findingsGet, findingsHref, findingsPost, isFindingsPost } from "./documentFindings.js";
+import { FINDINGS_WORDS } from "./views/documentFindingsWords.js";
 import { MARK_WORDS } from "./views/documentMarkWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { refusalWords } from "./views/studioWords.js";
@@ -102,6 +104,8 @@ async function documentGet(req: Request, res: Response): Promise<void> {
   if (req.query["add"] !== undefined) return addGet(req, res);
   // Marking words as an entity (slice GG3f1): its own page, in the reader's address.
   if (req.query["mark"] !== undefined) return markGet(req, res);
+  // A document's findings (slice GG3f2): its own page, in the reader's address.
+  if (req.query["findings"] !== undefined) return findingsGet(req, res);
   const caseId = req.query["case"];
   const documentId = req.query["document"];
   if (!plain(caseId) || !plain(documentId)) return notFound(res);
@@ -134,7 +138,8 @@ async function documentGet(req: Request, res: Response): Promise<void> {
   if (marked !== undefined) delete req.session.documentMarked;
   const notice = added ? ADD_WORDS.added : marked !== undefined ? MARK_WORDS.marked(marked.type) : undefined;
   // The way to mark words in it (slice GG3f1): an offer, for a document with text; the mark page says who may.
-  const marking = { markHref: `${documentHref(caseId, documentId)}&mark=1`, markLink: MARK_WORDS.link };
+  // And its findings (slice GG3f2): an offer to every reader; the findings page says who may see them.
+  const marking = { markHref: `${documentHref(caseId, documentId)}&mark=1`, markLink: MARK_WORDS.link, findingsHref: findingsHref(caseId, documentId), findingsLink: FINDINGS_WORDS.link };
   res.render("document", context(view.title, view, notice === undefined ? marking : { ...marking, notice }));
 }
 
@@ -360,7 +365,7 @@ async function addPost(req: Request, res: Response): Promise<void> {
 
 async function documentPost(req: Request, res: Response): Promise<void> {
   // A url-encoded post is a mark form's (slice GG3f1), its token checked by `csrf.ts` before this; a file's post is multipart.
-  if (formKind(req.headers["content-type"]) === "urlencoded") return markPost(req, res);
+  if (formKind(req.headers["content-type"]) === "urlencoded") return isFindingsPost(req.body) ? findingsPost(req, res) : markPost(req, res);
   await addPost(req, res);
 }
 
