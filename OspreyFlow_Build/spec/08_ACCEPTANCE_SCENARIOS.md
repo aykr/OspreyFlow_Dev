@@ -1074,7 +1074,7 @@ scripts-off case of the GOV.UK tree's folder. Synthetic: a dataset "Supplier del
 | PE66 | The same with scripts switched off. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `govuk/scripts-off/pipeline-editing.spec.ts` | GOV.UK |
 | PE67 | The Conduit refuses a pipeline that writes nothing (a template with no item and no link, or none at all) at Test and at Deploy, 422 `pipeline_writes_nothing` in words, and Test refuses before it marks the draft verified (ADR-152 X10; the owner's O3 (a)). | `spec/06_DECISIONS.md` "A pipeline that writes nothing" | `test_pipeline_writes_nothing.py` | GOV.UK |
 
-## Scenario PC — The pipeline canvas drawn by the server, on the GOV.UK tree (slices IS4g1 and IS4g2a; IS4g2b and IS4g2c add their rows in place)
+## Scenario PC — The pipeline canvas drawn by the server, on the GOV.UK tree (slices IS4g1, IS4g2a and IS4g2b; IS4g2c adds its rows in place)
 
 **Status: written first, 29 November 2026** (ADR-152 decision 12; ADR-140 Amendment 23 points 1, 2 and 9). On a pipeline's GOV.UK
 page the pipeline is drawn by the server as plain SVG, left to right, as the owner drew it: its sources and transformations, its
@@ -1109,6 +1109,16 @@ scripts-off case of the GOV.UK tree's folder.
 | PC22 | By keyboard alone, in a browser: Tab to the palette and Enter adds a step; the arrow keys move the choice between the drawing's boxes in the list's order; Enter opens the chosen box's drawer; Delete removes it; each outcome is read in the status region. | `spec/02_GLASS_FRONTEND.md` "Every canvas action reachable by keyboard." | `govuk/keyboard/pipeline-canvas.spec.ts` | GOV.UK |
 | PC23 | With scripts off there is no palette, and the editor's forms still do every action. | `apps/pages/PARITY_EXCEPTIONS.yaml` "scripts-off-drawn-canvas" | `govuk/scripts-off/pipeline-canvas.spec.ts` | GOV.UK |
 | PC24 | The module is loaded from the page's own origin with no inline script, style or handler, as the page's content security policy asks. | `apps/pages/server/headers.ts` "script-src" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC25 | In the editor, dragging from the output dot of Suppliers to the right input dot of the Join submits *Join two boxes* with From Suppliers, To the Join and the right side, and nothing of the module's own. | `spec/06_DECISIONS.md` "boxes joined by their dots, by pointer and by keyboard (press one dot, then the other)" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC26 | By keyboard: Enter on the Filter's output dot holds it, and the canvas's status region says so; Enter on an item's input dot then submits the same form, From the Filter, To the domain model's items. | `spec/06_DECISIONS.md` "boxes joined by their dots, by pointer and by keyboard (press one dot, then the other)" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC27 | Enter on a dot, then Escape: nothing is sent, the dot is let go and that is said. | `spec/06_DECISIONS.md` "boxes joined by their dots, by pointer and by keyboard (press one dot, then the other)" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC28 | An input dot pressed first, then an output dot, makes the same line as the other way round. | `spec/06_DECISIONS.md` "boxes joined by their dots, by pointer and by keyboard (press one dot, then the other)" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC29 | A line that would make a cycle is the form's refusal, in words naming both boxes, and nothing changes. | `spec/06_DECISIONS.md` "A drawn gesture submits the same form, so the" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC30 | By keyboard, with a box chosen, *L* says each line into it in turn, and Delete removes the line said, by its drawer's *Remove this line*; the other lines stay. | `spec/06_DECISIONS.md` "A drawn gesture submits the same form, so the" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC31 | Every dot is a labelled button naming its box and its side ("Output of Orders", "Right input of Orders with suppliers"); a source has no input dot, and a Join two. | `spec/06_DECISIONS.md` "boxes joined by their dots, by pointer and by keyboard (press one dot, then the other)" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC32 | Access control (rule 4): a line forged to a box of another pipeline is the form's refusal, and nothing changes. | `spec/06_DECISIONS.md` "A drawn gesture submits the same form, so the" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC33 | By keyboard alone, in a browser: every dot is reached by Tab; a line is joined by pressing one dot then the other, and removed with *L* and Delete, each outcome said. | `spec/02_GLASS_FRONTEND.md` "Every canvas action reachable by keyboard." | `govuk/keyboard/pipeline-canvas.spec.ts` | GOV.UK |
+| PC34 | With scripts off there are no dots, and *Join two boxes* still joins two boxes. | `apps/pages/PARITY_EXCEPTIONS.yaml` "scripts-off-drawn-canvas" | `govuk/scripts-off/pipeline-canvas.spec.ts` | GOV.UK |
 
 ## Scenario MS — The Studio's Model step as a server-rendered page, with the expected version on the draft's save and discard (slice IS2a, Default tree)
 

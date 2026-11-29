@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /**
- * Editing on the pipeline canvas, part 1, on the GOV.UK tree (slice IS4g2a; ADR-140 Amendment 23 points 1 and 9;
+ * Editing on the pipeline canvas, parts 1 and 2, on the GOV.UK tree (slices IS4g2a and IS4g2b, its dots and lines; ADR-140 Amendment 23 points 1 and 9;
  * `spec/09_INGEST_STUDIO.md` §1.5, items 1 and 2; Scenario PC, rows PC14 to PC21 and PC24).
  *
  * In the editor (`&view=edit`) the canvas draws the working copy, and `modules/pipeline-canvas.ts` adds a palette beside it and
@@ -21,6 +21,14 @@
  *  - a forged drop added                                                                                              -> PC20
  *  - an item only in the palette, or one missing from it                                                              -> PC21
  *  - an inline script, style or handler, or a module from elsewhere                                                   -> PC24
+ *  - a side guessed, or a line sent by the module itself                                                              -> PC25
+ *  - the second press acting with nothing held                                                                       -> PC26
+ *  - Escape leaving the dot held                                                                                     -> PC27
+ *  - only one order of presses accepted                                                                              -> PC28
+ *  - a cycle's refusal swallowed                                                                                     -> PC29
+ *  - the wrong line removed                                                                                          -> PC30
+ *  - an unlabelled dot, or a source with an input                                                                    -> PC31
+ *  - a forged line taken                                                                                             -> PC32
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -350,5 +358,160 @@ describe("editing on the pipeline canvas: the palette, adding, choosing and remo
     expect(csp).not.toContain("unsafe-inline");
     // The words the module says are the server's, in the figure's data, never written in the module.
     expect(res.text).toMatch(/<figure class="pipeline-canvas"[^>]*data-words="/);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ the dots (slice IS4g2b)
+
+/** A box's dot: its output, its input, or a Join's left or right input. */
+const dot = (key: string, kind: "out" | "in", side?: "left" | "right"): Element => {
+  const found = document.querySelector(`figure.pipeline-canvas [data-dot="${kind}"][data-box="${key}"]${side === undefined ? "" : `[data-side="${side}"]`}`);
+  if (found === null) throw new Error(`no ${kind} dot${side === undefined ? "" : ` (${side})`} on ${key}`);
+  return found;
+};
+const press = (on: Element, name = "Enter"): void => key(on, name);
+/** What the module said in the canvas's own status region. */
+const canvasSaid = (): string => document.querySelector("figure.pipeline-canvas [role='status']")?.textContent?.trim() ?? "";
+/** The fields pressing the line form's own button sends with the given choices, read from the page itself. */
+function lineFormSends(choices: { from: string; to: string; side: string }): Record<string, string> {
+  const form = document.getElementById("line-from")?.closest("form") as HTMLFormElement;
+  const out: Record<string, string> = {};
+  for (const el of Array.from(form.elements) as (HTMLInputElement | HTMLSelectElement)[]) {
+    if (!el.name || el instanceof HTMLButtonElement) continue;
+    out[el.name] = el instanceof HTMLSelectElement ? ((choices as Record<string, string>)[el.name] ?? "") : el.value;
+  }
+  return { ...out, action: "line" };
+}
+const configOf = (html: string, id: string): Record<string, unknown> => workingOf(html).nodes.find((n) => n.id === id)?.config ?? {};
+
+describe("editing on the pipeline canvas: boxes joined by their dots (Scenario PC)", { timeout: 30_000 }, () => {
+  it("PC25: dragged from the output of Suppliers to the right input of the Join, the line form is sent with From, To and the side", async () => {
+    const w = await make();
+    await load((await w.get(EDIT)).text);
+    const from = dot("step:suppliers", "out");
+    const to = dot("step:join_suppliers", "in", "right");
+    from.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    document.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 40, clientY: 40 }));
+    to.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+    expect(own).toEqual([]);
+    expect(sent).toHaveLength(1);
+    expect(last()).toEqual(lineFormSends({ from: "suppliers", to: "join_suppliers", side: "right" }));
+    const after = await post(w, last());
+    expect(after.status).toBe(200);
+    expect(configOf(after.text, "join_suppliers")["right"]).toBe("suppliers");
+    // Released anywhere but a dot, nothing is sent.
+    from.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    document.querySelector("figure.pipeline-canvas svg")?.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+    expect(sent).toHaveLength(1);
+  });
+
+  it("PC26: by keyboard, Enter on the Filter's output holds it and says so; Enter on an item's input sends the line form into the items", async () => {
+    const w = await make();
+    await load((await w.get(EDIT)).text);
+    const out = dot("step:filter_open", "out");
+    press(out);
+    expect(sent).toEqual([]);
+    expect(out.getAttribute("aria-pressed")).toBe("true");
+    expect(canvasSaid()).toBe("Output of Open orders chosen: now choose an input, or press Escape.");
+    press(dot("item:1", "in"));
+    expect(own).toEqual([]);
+    expect(last()).toEqual(lineFormSends({ from: "filter_open", to: "targets", side: "" }));
+  });
+
+  it("PC27: Enter on a dot, then Escape: nothing is sent, and the dot is let go and said", async () => {
+    const w = await make();
+    await load((await w.get(EDIT)).text);
+    const out = dot("step:orders", "out");
+    press(out);
+    press(out, "Escape");
+    expect(sent).toEqual([]);
+    expect(out.getAttribute("aria-pressed")).toBe("false");
+    expect(canvasSaid()).toBe("Output of Orders let go: nothing was joined.");
+    // A dot let go joins nothing when the next is pressed: it is held afresh.
+    press(dot("step:lookup_depot", "in"));
+    expect(sent).toEqual([]);
+    // And the held dot pressed again lets it go.
+    press(dot("step:lookup_depot", "in"));
+    expect(sent).toEqual([]);
+    expect(canvasSaid()).toBe("Input of Depot names let go: nothing was joined.");
+  });
+
+  it("PC28: an input pressed first, then an output, makes the same line", async () => {
+    const w = await make();
+    await load((await w.get(EDIT)).text);
+    press(dot("step:lookup_depot", "in"));
+    expect(canvasSaid()).toBe("Input of Depot names chosen: now choose an output, or press Escape.");
+    press(dot("step:orders", "out"));
+    expect(last()).toEqual(lineFormSends({ from: "orders", to: "lookup_depot", side: "" }));
+  });
+
+  it("PC29: a line that would make a cycle is the form's refusal naming both boxes, and nothing changes", async () => {
+    const w = await make();
+    const page = (await w.get(EDIT)).text;
+    await load(page);
+    press(dot("step:dedupe_orders", "out"));
+    press(dot("step:filter_open", "in"));
+    expect(last()).toEqual(lineFormSends({ from: "dedupe_orders", to: "filter_open", side: "" }));
+    const after = await post(w, last());
+    expect(after.status).toBe(422);
+    expect(alertOf(after.text)).toContain("A line from One row an order to Open orders is refused: One row an order already reads Open orders, so the line would make a cycle.");
+    expect(workingOf(after.text)).toEqual(workingOf(page));
+  });
+
+  it("PC30: with the Join chosen, L says each line into it in turn, and Delete removes the line said", async () => {
+    const w = await make();
+    await load((await w.get(EDIT)).text);
+    const join = box("step:join_suppliers");
+    join.dispatchEvent(new FocusEvent("focus"));
+    press(join, "l");
+    expect(canvasSaid()).toBe("Line 1 of 2 into Orders with suppliers, from Orders. Press L for the next, Delete to remove it, or Escape.");
+    press(join, "l");
+    expect(canvasSaid()).toBe("Line 2 of 2 into Orders with suppliers, from Suppliers. Press L for the next, Delete to remove it, or Escape.");
+    press(join, "Delete");
+    expect(own).toEqual([]);
+    expect(last()["action"]).toBe("unline:join_suppliers:suppliers");
+    const after = await post(w, last());
+    expect(after.status).toBe(200);
+    expect(configOf(after.text, "join_suppliers")["right"]).toBe("");
+    expect(configOf(after.text, "join_suppliers")["left"]).toBe("orders");
+    expect(statusOf(after.text)).toBe("Removed the line from Suppliers to Orders with suppliers.");
+    // Escape stops the listing: Delete then removes the box, as before.
+    await load(after.text);
+    const filter = box("step:filter_open");
+    filter.dispatchEvent(new FocusEvent("focus"));
+    press(filter, "l");
+    press(filter, "Escape");
+    press(filter, "Delete");
+    expect(last()["action"]).toBe("remove:filter_open");
+  });
+
+  it("PC31: every dot is a labelled button naming its box and side; a source has no input, a Join two", async () => {
+    const w = await make();
+    await load((await w.get(EDIT)).text);
+    const dots = Array.from(document.querySelectorAll("figure.pipeline-canvas [data-dot]"));
+    expect(dots.length).toBeGreaterThan(10);
+    for (const d of dots) {
+      expect(d.getAttribute("role")).toBe("button");
+      expect(d.getAttribute("tabindex")).toBe("0");
+      expect(d.getAttribute("aria-label") ?? "").toMatch(/^(Output|Input|Left input|Right input) of .+$/);
+    }
+    expect(dot("step:orders", "out").getAttribute("aria-label")).toBe("Output of Orders");
+    expect(document.querySelector('[data-dot="in"][data-box="step:orders"]')).toBeNull();
+    expect(dot("step:join_suppliers", "in", "left").getAttribute("aria-label")).toBe("Left input of Orders with suppliers");
+    expect(dot("step:join_suppliers", "in", "right").getAttribute("aria-label")).toBe("Right input of Orders with suppliers");
+    expect(document.querySelectorAll('[data-dot="in"][data-box="step:join_suppliers"]')).toHaveLength(2);
+    expect(document.querySelectorAll('[data-dot="in"][data-box="step:union_all"]')).toHaveLength(1);
+  });
+
+  it("PC32: a line forged to a box of another pipeline is the form's refusal, and nothing changes", async () => {
+    const w = await make();
+    const page = (await w.get(EDIT)).text;
+    await load(page);
+    press(dot("step:orders", "out"));
+    press(dot("step:lookup_depot", "in"));
+    const after = await post(w, { ...last(), to: "derive_of_another_pipeline" });
+    expect(after.status).toBe(422);
+    expect(alertOf(after.text)).toContain("That box is not in this pipeline.");
+    expect(workingOf(after.text)).toEqual(workingOf(page));
   });
 });

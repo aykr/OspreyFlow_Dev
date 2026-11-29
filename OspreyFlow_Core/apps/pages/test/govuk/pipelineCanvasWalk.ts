@@ -102,3 +102,50 @@ export async function canvasEditScriptsOffWalk(page: Page, base: string): Promis
   await page.keyboard.press("Enter");
   await expect(page.locator("#editor").getByRole("status")).toHaveText("Added a Filter reading Orders with suppliers.");
 }
+
+/** Tab forward until the focused element's accessible label is `label`. */
+async function tabTo(page: Page, label: string): Promise<void> {
+  for (let i = 0; i < 200; i += 1) {
+    await page.keyboard.press("Tab");
+    if ((await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "")) === label) return;
+  }
+  throw new Error(`no tab stop labelled ${label}`);
+}
+
+/**
+ * The editor's dots by keyboard alone (slice IS4g2b; scenario PC33; `CLAUDE.md` rule 13): every dot is a tab stop; Enter on the
+ * output of Suppliers, then on the input of Depot names, joins them, said; then, with Depot names chosen, L says its line and
+ * Delete removes it, said.
+ */
+export async function canvasDotsWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}${EDIT_PATH}`);
+  const dots = page.locator("figure.pipeline-canvas [data-dot]");
+  expect(await dots.count()).toBeGreaterThan(10);
+  expect(await page.locator("figure.pipeline-canvas [data-dot]:not([tabindex='0'])").count()).toBe(0);
+  await tabTo(page, "Output of Suppliers");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("figure.pipeline-canvas").getByRole("status")).toHaveText("Output of Suppliers chosen: now choose an input, or press Escape.");
+  await tabTo(page, "Input of Depot names");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#editor").getByRole("status")).toHaveText("Depot names read Open orders; it now reads Suppliers.");
+  // The box the line went into has the focus; L says its line, and Delete removes it.
+  expect(await focusedKey(page)).toBe("step:lookup_depot");
+  await page.keyboard.press("l");
+  await expect(page.locator("figure.pipeline-canvas").getByRole("status")).toHaveText("Line 1 of 1 into Depot names, from Suppliers. Press L for the next, Delete to remove it, or Escape.");
+  await page.keyboard.press("Delete");
+  await expect(page.locator("#editor").getByRole("status")).toHaveText("Removed the line from Suppliers to Depot names.");
+}
+
+/** The editor with scripts off (scenario PC34): no dots, and Join two boxes still joins two boxes, by keyboard. */
+export async function canvasDotsScriptsOffWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}${EDIT_PATH}`);
+  await expect(page.locator("figure.pipeline-canvas")).toBeVisible();
+  expect(await page.locator("figure.pipeline-canvas [data-dot]").count()).toBe(0);
+  await page.getByLabel("From", { exact: true }).selectOption("suppliers");
+  await page.getByLabel("To", { exact: true }).selectOption("lookup_depot");
+  await page.getByRole("button", { name: "Add the line", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#editor").getByRole("status")).toHaveText("Depot names read Open orders; it now reads Suppliers.");
+}

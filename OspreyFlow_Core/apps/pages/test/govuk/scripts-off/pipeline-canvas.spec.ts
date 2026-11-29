@@ -6,7 +6,7 @@ import { test } from "@playwright/test";
 import { startEditorService } from "../../support/pipelineEditorConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { canvasEditScriptsOffWalk, canvasWalk } from "../pipelineCanvasWalk.js";
+import { canvasDotsScriptsOffWalk, canvasEditScriptsOffWalk, canvasWalk } from "../pipelineCanvasWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -30,6 +30,14 @@ test.describe("the pipeline canvas, with scripts switched off", () => {
     const s = await startEditorService(assets);
     try {
       await canvasEditScriptsOffWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+  test("PC34: in the editor with scripts off there are no dots, and Join two boxes still joins two boxes", async ({ page }) => {
+    const s = await startEditorService(assets);
+    try {
+      await canvasDotsScriptsOffWalk(page, s.base);
     } finally {
       await s.stop();
     }
