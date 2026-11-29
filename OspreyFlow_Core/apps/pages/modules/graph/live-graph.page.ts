@@ -1020,14 +1020,53 @@ function start(): void {
     });
   };
 
+  // ------------------------------------------------------------------------------------------ the case past the cap (GG2f3)
+  const overCap = (() => {
+    const box = byId("live-graph-over-cap");
+    const typesBox = byId("live-graph-over-cap-types");
+    const kind = byId<HTMLInputElement>("live-graph-over-cap-kind");
+    const fill = (): void => {
+      // The ontology's types (its read above, as the person), never the case's contents.
+      if (!typesBox || entityTypes.length === 0) return;
+      typesBox.replaceChildren(
+        ...entityTypes.map((t, i) => {
+          const item = el("div");
+          item.className = "govuk-checkboxes__item";
+          const box = el("input");
+          box.type = "checkbox";
+          box.className = "govuk-checkboxes__input";
+          box.name = "type";
+          box.value = t.name;
+          box.id = `live-graph-over-cap-type-${i}`;
+          const label = el("label", t.name);
+          label.className = "govuk-label govuk-checkboxes__label";
+          label.htmlFor = box.id;
+          item.append(box, label);
+          return item;
+        }),
+      );
+    };
+    box?.querySelector('button[data-action="try-again"]')?.addEventListener("click", () => live.tryAgain());
+    return {
+      show(on: boolean, capKind: string): void {
+        if (!box) return;
+        if (on && box.hidden) fill();
+        box.hidden = !on;
+        if (kind) kind.value = capKind;
+      },
+    };
+  })();
+
   const live = startLive({
     // The browser's socket has what the client reads (`onopen`, `onmessage`, `onclose` with its code and reason, `send`, `close`); its
     // handlers' event types are the DOM's own, wider than the shared package's `SocketLike` names, hence the cast.
     createSocket: () => new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/investigations/${encodeURIComponent(data.case)}/stream`) as unknown as SocketLike,
     sessionStands,
     onState: (state) => {
-      status.textContent = state.kind === "live" ? "" : state.kind === "too-large" ? [state.says, ...state.options].join(" ") : state.says;
+      // Past the cap (GG2f3): the figure, and Save a smaller view and Try again in place of the options in words.
+      status.textContent = state.kind === "live" ? "" : state.says;
       status.setAttribute("data-live-state", state.kind);
+      overCap.show(state.kind === "too-large", state.kind === "too-large" ? state.capKind : "nodes");
     },
     onChange: draw,
     words: data.words,

@@ -101,7 +101,8 @@ test.describe("the live graph page with scripts", () => {
       streams[0]!.socket.send(JSON.stringify({ seq: 1, op: "view_over_cap", would_be: LIMIT }));
       const status = page.locator("#live-graph-status");
       await expect(status).toContainText("Too many for the canvas: 61,000 nodes against a limit of 50,000. Nothing on the graph has changed.");
-      await expect(status).toContainText("Save a smaller view");
+      // GG2f3: the choices are a form now, beside the figure, not words in the status.
+      await expect(page.locator("#live-graph-over-cap")).toContainText("Save a smaller view");
       await expect(page.locator("#graph")).toHaveAttribute("data-drawn-items", "40");
     });
   });

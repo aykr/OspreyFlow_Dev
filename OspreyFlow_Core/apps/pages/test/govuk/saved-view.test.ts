@@ -600,7 +600,8 @@ describe("the saved view page (scenario GV)", () => {
     const routes = (read(PAGES_DIR, "tree-govuk", "routes.yaml").match(/^\s*-\s*(\S+)\s*$/gm) ?? []).map((line) => line.replace(/^\s*-\s*/, "").trim());
     expect(routes.filter((route) => route === PATH)).toHaveLength(1);
     const page = PAGES.find((p) => p.path === PATH);
-    expect(page).toMatchObject({ id: "saved-view", methods: ["GET"], trees: ["govuk"] });
+    // GET, and the POST of *Save a smaller view* (slice GG2f3), on the same path.
+    expect(page).toMatchObject({ id: "saved-view", methods: ["GET", "POST"], trees: ["govuk"] });
     const w = await world({ tree: "default" });
     const res = await getAs(w, viewPath("v-small"));
     expect(res.status).toBe(404);

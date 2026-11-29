@@ -26,6 +26,7 @@ import type { PageModule } from "./pages.js";
 import { caseHref } from "./views/casesWords.js";
 import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { OVER_CAP_WORDS } from "./views/viewOverCapWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 interface Settings {
@@ -79,7 +80,7 @@ async function liveGraphGet(req: Request, res: Response): Promise<void> {
   const views = listed.status === 200 ? viewLinksOf(caseId, listed.json) : undefined;
   if (views === undefined) return unreadable();
   const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS }).replace(/</g, "\\u003c");
-  res.render("live-graph", context(LIVE_WORDS.title(name), { kind: "live", name, views, toCase }, { pageData, draws: true }));
+  res.render("live-graph", context(LIVE_WORDS.title(name), { kind: "live", name, views, toCase, caseId }, { pageData, draws: true, overCap: OVER_CAP_WORDS }));
 }
 
 export const liveGraphPage: PageModule = {

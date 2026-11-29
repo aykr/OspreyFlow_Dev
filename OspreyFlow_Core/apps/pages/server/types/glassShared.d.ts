@@ -184,3 +184,18 @@ export interface IdentifierCounts {
   records?: number;
 }
 export function countSentence(counts: IdentifierCounts): string;
+
+/*
+ * For *Save a smaller view* (`server/viewOverCap.ts`; slice GG2f3): the body `POST …/views` takes, in the route's own names, from
+ * `packages/glass-shared/src/views/viewsApi.ts`, so the page sends the filter as the workspace does. `test/govuk/view-over-cap.test.ts`
+ * holds the body sent to the fixture's refusals.
+ */
+export interface ViewToSave {
+  name: string;
+  nodeIds?: string[];
+  filter?: { entityTypes?: string[]; validFrom?: string; validTo?: string };
+  layout?: Record<string, { x: number; y: number }>;
+  window?: { validFrom: string; validTo: string | null } | null;
+  threshold?: number | null;
+}
+export function viewBody(view: ViewToSave): Record<string, unknown>;

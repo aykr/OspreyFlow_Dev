@@ -372,7 +372,7 @@ const invalid = (said: string): unknown => ({ detail: [{ type: "value_error", lo
 const isTime = (value: unknown): boolean => typeof value === "string" && !Number.isNaN(new Date(value).getTime());
 
 /** `CaseViewInput` and `ViewFilter` as pydantic reads them (`extra="forbid"`): the refusal's words, or `undefined` for a body it takes. */
-function refusalOfInput(body: unknown): string | undefined {
+export function refusalOfInput(body: unknown): string | undefined {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return "Input should be a valid dictionary";
   const b = body as Record<string, unknown>;
   for (const key of Object.keys(b)) if (!["name", "node_ids", "filter", "layout", "window", "threshold"].includes(key)) return "Extra inputs are not permitted: " + key;

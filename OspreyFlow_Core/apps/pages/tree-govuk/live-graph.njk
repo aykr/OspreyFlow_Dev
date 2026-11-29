@@ -10,6 +10,35 @@
 <p>{{ words.lede }}</p>
 <div class="live-graph__graph" id="live-graph" data-groups-worker="{{ assetIfBuilt('modules/communities-worker.ts') }}" hidden>
 <p class="live-graph__status" id="live-graph-status" role="status" aria-live="polite">{{ words.connecting }}</p>
+{#- GG2f3: the case past the cap. Shown by the module on the stream's over-cap frame, never with scripts off (the page cannot know). The
+    types are the ontology's, put in by the module from its read; the form posts to the saved view page's own path. -#}
+<div class="live-graph__over-cap" id="live-graph-over-cap" hidden>
+<h2 id="live-graph-over-cap-heading">{{ overCap.formTitle }}</h2>
+<p>{{ overCap.formLede }}</p>
+<form method="post" action="/cases/views" aria-labelledby="live-graph-over-cap-heading">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="kind" value="nodes" id="live-graph-over-cap-kind">
+<input type="hidden" name="back" value="graph">
+<div class="govuk-form-group"><label class="govuk-label" for="live-graph-over-cap-name">{{ overCap.name }}</label>
+<input class="govuk-input" id="live-graph-over-cap-name" name="name" type="text" maxlength="200" value="{{ overCap.defaultName(view.name) }}"></div>
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ overCap.types }}</legend>
+<div class="govuk-checkboxes" id="live-graph-over-cap-types"><p>{{ overCap.noTypes }}</p></div>
+</fieldset>
+{% for which, label in [["from", overCap.from], ["to", overCap.to]] %}
+<fieldset class="govuk-fieldset" role="group" aria-describedby="live-graph-over-cap-hint"><legend class="govuk-fieldset__legend">{{ label }}</legend>
+<div class="govuk-date-input">
+<div class="govuk-date-input__item"><label class="govuk-label" for="live-{{ which }}-day">{{ overCap.day }}</label><input class="govuk-input govuk-date-input__input" id="live-{{ which }}-day" name="{{ which }}-day" type="text" inputmode="numeric"></div>
+<div class="govuk-date-input__item"><label class="govuk-label" for="live-{{ which }}-month">{{ overCap.month }}</label><input class="govuk-input govuk-date-input__input" id="live-{{ which }}-month" name="{{ which }}-month" type="text" inputmode="numeric"></div>
+<div class="govuk-date-input__item"><label class="govuk-label" for="live-{{ which }}-year">{{ overCap.year }}</label><input class="govuk-input govuk-date-input__input" id="live-{{ which }}-year" name="{{ which }}-year" type="text" inputmode="numeric"></div>
+</div></fieldset>
+{% endfor %}
+<p id="live-graph-over-cap-hint" class="govuk-hint">{{ overCap.windowHint }}</p>
+<button type="submit" class="govuk-button">{{ overCap.save }}</button>
+</form>
+<p><button type="button" class="btn" data-action="try-again">{{ overCap.tryAgain }}</button> <span class="govuk-hint">{{ overCap.tryAgainHint }}</span></p>
+<p>{{ overCap.batch }}</p>
+</div>
 <p id="live-graph-help" class="govuk-hint">{{ words.canvasHelp }}</p>
 <div class="live-graph__zoom" role="group" aria-label="Zoom">
 <button type="button" class="btn" data-action="zoom-in">{{ words.zoomIn }}</button>

@@ -38,6 +38,8 @@ import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { caseHref } from "./views/casesWords.js";
+import { ontologyTypes, smallerForm, viewOverCapPost } from "./viewOverCap.js";
+import { OVER_CAP_WORDS } from "./views/viewOverCapWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { DEFAULT_QUERY, ENTITY_SORTS, LINK_SORTS, MATRIX_WORDS, ORDERS, matrixView } from "./views/matrixWords.js";
 import type { MatrixQuery } from "./views/matrixWords.js";
@@ -122,7 +124,10 @@ async function savedViewGet(req: Request, res: Response): Promise<void> {
   if (reply.status === 409 && typeof reply.json === "object" && reply.json !== null && (reply.json as Record<string, unknown>)["error"] === "limit_exceeded") {
     const limit = limitView(reply.json);
     if (limit === undefined) return unreadable();
-    res.status(409).render("saved-view", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase }));
+    // GG2f3: Save a smaller view, as a form of the ontology's types (read as the person, never the case's contents), and Try again.
+    const capKind = (reply.json as Record<string, unknown>)["cap_kind"] as string;
+    const form = smallerForm(caseId, capKind, `view:${viewId}`, await ontologyTypes(conduit));
+    res.status(409).render("saved-view", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase, form }, { overCap: OVER_CAP_WORDS }));
     return;
   }
   if (refused(reply)) return notFound(res);
@@ -137,7 +142,8 @@ async function savedViewGet(req: Request, res: Response): Promise<void> {
 export const savedViewPage: PageModule = {
   id: "saved-view",
   path: "/cases/views",
-  methods: ["GET"],
+  methods: ["GET", "POST"],
   trees: ["govuk"],
-  handler: savedViewGet,
+  // GG2f3: the POST is *Save a smaller view*'s, from this page's 409 and the live graph's over-cap state (`viewOverCap.ts`).
+  handler: (req, res, next) => void (req.method === "POST" ? viewOverCapPost(req, res) : savedViewGet(req, res)).catch(next),
 };
