@@ -51,6 +51,16 @@ export function boundsOf(places: readonly Located[]): [[number, number], [number
   ];
 }
 
+/** Where the camera goes: a chosen place's centre (a found place, at `PLACE_ZOOM`) wins over the view's places' box (slice GG5d1). */
+export function cameraOf(
+  places: readonly Located[],
+  centre: { lat: number; lng: number; zoom: number } | undefined | null,
+): { centre: { lat: number; lng: number; zoom: number } } | { bounds: [[number, number], [number, number]] } | undefined {
+  if (centre) return { centre };
+  const bounds = boundsOf(places);
+  return bounds ? { bounds } : undefined;
+}
+
 /** The PMTiles v3 header's centre (zoom at byte 118, longitude and latitude as 1e7 integers at 119 and 123), from the archive's first
  * 127 bytes; `undefined` when fewer were read. */
 export function archiveCentre(bytes: Uint8Array): { lng: number; lat: number; zoom: number } | undefined {

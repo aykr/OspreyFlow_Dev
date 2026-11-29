@@ -302,7 +302,7 @@ def module_problems(data: dict[str, Any]) -> list[str]:
         ("its id", f'id: "{ROW}"'),
         ("its path", f'path: "{PATH}"'),
         ("the GOV.UK tree alone", 'trees: ["govuk"]'),
-        ("GET alone", 'methods: ["GET"]'),
+        ("GET, and POST for the gazetteers (GG5d1)", 'methods: ["GET", "POST"]'),
     ):
         if needle not in data["page_module"]:
             found.append(f"the page module does not name {label}: {needle!r}")
@@ -442,7 +442,7 @@ PLANTS: dict[str, tuple[Callable[[dict[str, Any]], list[str]], Callable[[dict[st
     "the path listed twice": (route_problems, _routes(lambda r: [*r, PATH])),
     "the path not listed": (route_problems, _routes(lambda r: [p for p in r if p != PATH])),
     "the page offered to the Default tree too": (module_problems, _replace("page_module", 'trees: ["govuk"]', 'trees: ["govuk", "default"]')),
-    "the page answering POST": (module_problems, _replace("page_module", 'methods: ["GET"]', 'methods: ["GET", "POST"]')),
+    "the page answering DELETE": (module_problems, _replace("page_module", 'methods: ["GET", "POST"]', 'methods: ["GET", "POST", "DELETE"]')),
     "the page not in the table of pages": (module_problems, _replace("page_list", "  caseMapPage,\n", "")),
     "a model field not in the census": (census_problems, _replace("analytics", "    geometry_wkb: bytes | None = None\n    handling: Handling\n", "    geometry_wkb: bytes | None = None\n    handling: Handling\n    footprint: str | None = None\n")),
     "a left-out field dropped from the census": (census_problems, _replace("words", '"source_crs", ', "")),

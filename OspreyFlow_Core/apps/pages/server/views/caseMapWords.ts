@@ -44,6 +44,7 @@ export const CASE_MAP_WORDS = {
   cannotPlace: "Your role does not let you look up where places are, so no map or table of places is shown. The view itself is on its own page.",
   unreadable: "This view's places could not be read just now. Nothing is shown. Try again in a few minutes.",
   toView: "See this view as a graph",
+  toMap: "Back to the map",
   toCase: "Back to this case",
   back: "Back to Home",
 } as const;

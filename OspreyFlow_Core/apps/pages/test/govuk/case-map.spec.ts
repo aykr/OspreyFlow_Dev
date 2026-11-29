@@ -66,6 +66,10 @@ test.describe("the case map with scripts", () => {
         "GET /v1/ontology",
         "GET /v1/map/providers",
         "POST /v1/analytics/geometries",
+        // GG5d1's three reads for the place search's gazetteers.
+        "GET /v1/me/rights",
+        "GET /v1/investigations/k-depots/map/gazetteers",
+        "GET /v1/investigations/k-depots/datasets",
       ]);
       expect(refused).toEqual([]);
       await expect(page.locator("#case-map-status")).toHaveText("The map shows 12 places.");
@@ -120,13 +124,16 @@ test.describe("the case map with scripts", () => {
       await openMap(page, base);
       await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
       await page.locator("body").focus();
-      expect(await tabStops(page, 9)).toEqual([
+      expect(await tabStops(page, 11)).toEqual([
         "a: Skip to main content",
         "button: Sign out",
         "a: Skip to the table of places",
         "button: Zoom in",
         "button: Zoom out",
         `canvas: ${MAP}`,
+        // GG5d1's place search, after the table of places.
+        "input: ",
+        "button: Find",
         "a: See this view as a graph",
         "a: Back to this case",
         "a: Back to Home",
@@ -164,7 +171,7 @@ test.describe("the case map with scripts off", () => {
     await withCaseMap(assets, async ({ base }) => {
       await openMap(page, base);
       await page.locator("body").focus();
-      expect(await tabStops(page, 6)).toEqual(["a: Skip to main content", "button: Sign out", "a: Skip to the table of places", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
+      expect(await tabStops(page, 8)).toEqual(["a: Skip to main content", "button: Sign out", "a: Skip to the table of places", "input: ", "button: Find", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
     });
   });
 });

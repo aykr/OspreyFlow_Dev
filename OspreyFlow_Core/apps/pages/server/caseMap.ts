@@ -15,7 +15,7 @@
  * The Conduit authorises every call (rules 3 and 4): the geometries route reads each reference under the person, and its adapter leaves
  * out a row the person may not see by its own handling. This page checks no level or right of its own, filters nothing after an answer
  * and counts only the places of the person's own answers. The answers are never kept between renders: each render is the person's own
- * four reads. It writes nothing, and answers GET alone. The places go into the data block with no node id and no reference: a name, a
+ * four reads. Its GET writes nothing; its POST is the gazetteers' Add and Remove alone (slice GG5d1, below). The places go into the data block with no node id and no reference: a name, a
  * type, a position and a colour token.
  *
  * What the page answers:
@@ -30,9 +30,15 @@
  * The basemap itself is read by the module, by range, through the `/v1` forwarder; a basemap not built is the module's to say, in the
  * page's words (`CASE_MAP_WORDS.basemapNotBuilt`), never the route's detail, which names a server path.
  *
+ * THE PLACE SEARCH AND THE GAZETTEERS (slice GG5d1). After the places, the page reads the person's rights, the case's gazetteers and the
+ * datasets it reads, and, for a `find`, posts one search. Add and Remove are offered only to a reader whose rights hold `run_pipelines`
+ * (the Conduit refuses anyone else all the same), as POST forms with the anti-forgery token; each is one call to the dataset's own route,
+ * then a `303` back to the map page, which says what was done once.
+ *
  * It is the GOV.UK tree's alone: a service started for the Default tree answers `/cases/map` as a path nothing serves.
  */
 import type { Request, Response } from "express";
+import { PLACE_ZOOM } from "@ospreyflow/glass-shared";
 
 import { SessionEnded } from "./accessToken.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
@@ -40,8 +46,9 @@ import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { caseHref } from "./views/casesWords.js";
-import { CASE_MAP_WORDS, MODULE_WORDS, basemapOf, placesOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
+import { CASE_MAP_WORDS, MODULE_WORDS, basemapOf, caseMapHref, placesOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
 import type { Place } from "./views/caseMapWords.js";
+import { EMPTY_WORDS, PLACES_WORDS, atOf, gazetteerState, readGazetteers, readPlaces, searchOf } from "./views/mapPlacesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { SAVED_VIEW_WORDS, limitView, readOpened, savedViewHref } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
@@ -59,19 +66,73 @@ const notFound = (res: Response): void => void res.status(404).render("error", {
 class Ended extends Error {}
 class Unreadable extends Error {}
 
-/** The data block's JSON (decision 1): the places, the basemap's local source, the worker and the words; no `<` can end the element. */
-function pageData(places: readonly Place[], basemap: string | null, worker: string): string {
-  return JSON.stringify({ page: "case-map", basemap, worker, places, words: MODULE_WORDS }).replace(/</g, "\\u003c");
+/** The data block's JSON (decision 1): the places, the basemap's local source, the worker, the chosen centre (GG5d1) and the words; no
+ * `<` can end the element. */
+function pageData(places: readonly Place[], basemap: string | null, worker: string, centre: { lat: number; lng: number; zoom: number } | null): string {
+  return JSON.stringify({ page: "case-map", basemap, worker, centre, places, words: MODULE_WORDS }).replace(/</g, "\\u003c");
 }
 
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return { title, page: "case-map", words: CASE_MAP_WORDS, viewWords: SAVED_VIEW_WORDS, view, ...extra };
+  return { title, page: "case-map", words: CASE_MAP_WORDS, viewWords: SAVED_VIEW_WORDS, placesWords: PLACES_WORDS, emptyWords: EMPTY_WORDS, view, ...extra };
+}
+
+/** One optional field of the address: absent, or one string (a field given twice is not what the page's links and forms send). */
+const optional = (value: unknown): value is string | undefined => value === undefined || typeof value === "string";
+
+/** What the page says once, after a gazetteer's change (GG5d1): the route's `said`, the page's own words, or a refusal's sentence. */
+declare module "express-session" {
+  interface SessionData {
+    caseMapSaid?: { caseId: string; viewId: string; said: string; refused: boolean };
+  }
+}
+
+/**
+ * The place search and the gazetteers (slice GG5d1), read after the places: the person's rights (`GET /v1/me/rights`: Add and Remove are
+ * offered only to a reader holding `run_pipelines`; the Conduit refuses anyone else all the same), the case's gazetteers and the datasets
+ * it reads, and, when `find` was typed and passes `searchOf`, one `POST .../map/places`. Each part's failure is said in its own place;
+ * none of them takes the map or the table away.
+ */
+async function placesPart(call: (what: Call) => Promise<Reply>, caseId: string, viewId: string, find: string | undefined): Promise<Record<string, unknown>> {
+  const part: Record<string, unknown> = { find: find ?? "" };
+  if (find !== undefined) {
+    const asked = searchOf(find);
+    if ("problem" in asked) part["searchProblem"] = asked.problem;
+    else {
+      const reply = await call({ method: "POST", path: v1("investigations", caseId, "map", "places"), json: { query: asked.query } });
+      if (reply.status === 401) throw new Ended();
+      const read = reply.status === 200 ? readPlaces(reply.json, (lat, lng, name) => atHref(caseId, viewId, lat, lng, name)) : undefined;
+      if (read === undefined) part["searchProblem"] = reply.status === 403 ? PLACES_WORDS.searchRefused : PLACES_WORDS.searchFailed;
+      else part["found"] = { ...read, says: PLACES_WORDS.found(read.places.length, asked.query) };
+    }
+  }
+  const rights = await call({ path: v1("me", "rights") });
+  if (rights.status === 401) throw new Ended();
+  const held = rights.status === 200 && Array.isArray((rights.json as Record<string, unknown> | undefined)?.["rights"]) ? ((rights.json as Record<string, unknown>)["rights"] as unknown[]) : [];
+  const listed = await call({ path: v1("investigations", caseId, "map", "gazetteers") });
+  if (listed.status === 401) throw new Ended();
+  if (listed.status === 403 || listed.status === 404) return { ...part, gazetteersProblem: PLACES_WORDS.listRefused };
+  const list = listed.status === 200 ? readGazetteers(listed.json) : undefined;
+  if (list === undefined) return { ...part, gazetteersProblem: PLACES_WORDS.listFailed };
+  const datasets = await call({ path: v1("investigations", caseId, "datasets") });
+  if (datasets.status === 401) throw new Ended();
+  const state = datasets.status === 200 ? gazetteerState(datasets.json, list.gazetteers) : undefined;
+  if (state === undefined) return { ...part, gazetteersProblem: PLACES_WORDS.listFailed };
+  if (state.state !== "ready") return { ...part, gazetteersEmpty: EMPTY_WORDS[state.state] };
+  return { ...part, gazetteers: list.gazetteers, datasetId: state.datasetId, mayChange: held.includes("run_pipelines") };
+}
+
+function atHref(caseId: string, viewId: string, lat: number, lng: number, name: string): string {
+  return `${caseMapHref(caseId, viewId)}&at=${lat},${lng}&name=${encodeURIComponent(name)}`;
 }
 
 async function caseMapGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   const viewId = req.query["view"];
-  if (!plain(caseId) || !plain(viewId)) return notFound(res);
+  const find = req.query["find"];
+  const atField = req.query["at"];
+  const nameField = req.query["name"];
+  if (!plain(caseId) || !plain(viewId) || !optional(find) || !optional(atField) || !optional(nameField)) return notFound(res);
+  const at = atField === undefined ? undefined : atOf(atField, nameField);
   const toCase = caseHref(caseId);
   const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase }));
   const ended = (): void => void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
@@ -131,8 +192,30 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       places = placesOf(opened.nodes, byNode, records, ontology);
     }
     const worker = (res.locals["assetIfBuilt"] as (name: string) => string)("modules/map/worker.js");
-    const view = { kind: "map", name: opened.name, places, caption: CASE_MAP_WORDS.caption(places.length), toCase, toView: savedViewHref(caseId, viewId) };
-    res.render("case-map", context(CASE_MAP_WORDS.title(opened.name), view, { pageData: pageData(places, basemap, worker), draws: true }));
+    // 5. The place search and the gazetteers (GG5d1).
+    const search = await placesPart(call, caseId, viewId, find);
+    const centre = at === undefined ? null : { lat: at.lat, lng: at.lng, zoom: PLACE_ZOOM };
+    const flash = req.session.caseMapSaid;
+    let said: { said: string; refused: boolean } | undefined;
+    if (flash !== undefined && flash.caseId === caseId && flash.viewId === viewId) {
+      said = { said: flash.said, refused: flash.refused };
+      delete req.session.caseMapSaid;
+    }
+    const view = {
+      kind: "map",
+      name: opened.name,
+      places,
+      caption: CASE_MAP_WORDS.caption(places.length),
+      toCase,
+      toView: savedViewHref(caseId, viewId),
+      caseId,
+      viewId,
+      search,
+      said,
+      centredOn: at === undefined ? undefined : PLACES_WORDS.centredOn(at.name),
+      badAt: atField !== undefined && at === undefined ? PLACES_WORDS.badAt : undefined,
+    };
+    res.render("case-map", context(CASE_MAP_WORDS.title(opened.name), view, { pageData: pageData(places, basemap, worker, centre), draws: true }));
   } catch (error) {
     if (error instanceof Ended) return ended();
     if (error instanceof Unreadable) return unreadable();
@@ -140,10 +223,78 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
   }
 }
 
+/** A gazetteer form's fields, each one string; `undefined` for anything else (a field sent twice, a field no form of the page sends). */
+function changeFields(req: Request): Record<string, string> | undefined {
+  const body: unknown = req.body;
+  if (typeof body !== "object" || body === null) return undefined;
+  const fields: Record<string, string> = {};
+  for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
+    if (typeof value !== "string" || !["_csrf", "case", "view", "action", "dataset", "gazetteer"].includes(key)) return undefined;
+    if (key !== "_csrf") fields[key] = value;
+  }
+  return fields;
+}
+
+/**
+ * Add or Remove a gazetteer (slice GG5d1): the anti-forgery check (`csrf.ts`) has run before this handler. One `PUT` or `DELETE` to the
+ * dataset's own route (`/v1/datasets/{dataset}/gazetteers/{gazetteer}`), the dataset's id from the form's hidden field (never the case's),
+ * then a `303` back to the map page, which says the route's `said` word for word, or the page's sentence for a refusal (403, 404, 409),
+ * never the Conduit's detail. The Conduit's `run_pipelines` and the dataset's gate decide; this page decides nothing. A failure (a 5xx,
+ * no answer) is the could-not-be-changed page, a 502, and nothing is said to have changed.
+ */
+async function caseMapPost(req: Request, res: Response): Promise<void> {
+  const fields = changeFields(req);
+  const caseId = fields?.["case"];
+  const viewId = fields?.["view"];
+  const action = fields?.["action"];
+  const datasetId = fields?.["dataset"];
+  const gazetteerId = fields?.["gazetteer"];
+  if (!plain(caseId) || !plain(viewId) || !plain(datasetId) || !plain(gazetteerId) || (action !== "add" && action !== "remove")) return notFound(res);
+  const back = caseMapHref(caseId, viewId);
+  const failed = (status = 502): void => void res.status(status).render("case-map", context(PLACES_WORDS.changeFailed, { kind: "change-failed", toView: back, toCase: caseHref(caseId) }));
+  const settings = req.app.locals["studio"] as Settings;
+  const auth = req.session.auth;
+  if (!auth || !settings.forward) return failed(503);
+  let conduit: Conduit;
+  try {
+    conduit = await conduitFor(settings.forward, auth, settings.log);
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    return failed();
+  }
+  let reply: Reply;
+  try {
+    reply = await conduit({ method: action === "add" ? "PUT" : "DELETE", path: v1("datasets", datasetId, "gazetteers", gazetteerId) });
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return failed();
+    throw error;
+  }
+  if (reply.status === 401) {
+    res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase: caseHref(caseId) }, { ended: refusalWords(401, undefined, "") }));
+    return;
+  }
+  const sentence = (PLACES_WORDS.refused as Record<number, string>)[reply.status];
+  if (sentence !== undefined) {
+    req.session.caseMapSaid = { caseId, viewId, said: sentence, refused: true };
+    res.redirect(303, back);
+    return;
+  }
+  const list = reply.status === 200 ? readGazetteers(reply.json) : undefined;
+  if (list === undefined) return failed();
+  const name = list.gazetteers.find((g) => g.datasetId === gazetteerId)?.name;
+  const said = action === "remove" ? list.said : name === undefined ? null : PLACES_WORDS.addedSaid(name);
+  if (said !== null) req.session.caseMapSaid = { caseId, viewId, said, refused: false };
+  res.redirect(303, back);
+}
+
+async function caseMapRoute(req: Request, res: Response): Promise<void> {
+  return req.method === "POST" ? caseMapPost(req, res) : caseMapGet(req, res);
+}
+
 export const caseMapPage: PageModule = {
   id: "map-and-site-plans",
   path: "/cases/map",
-  methods: ["GET"],
+  methods: ["GET", "POST"],
   trees: ["govuk"],
-  handler: caseMapGet,
+  handler: caseMapRoute,
 };

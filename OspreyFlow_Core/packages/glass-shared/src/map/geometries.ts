@@ -10,6 +10,10 @@
 import type { GeometryRecord, Node, OntologySchema } from "../../../schemas/generated";
 import type { WorkingSetGraph } from "../workingset/store";
 
+/** How close a found place is shown: a village fills the view, a city's centre is legible (moved from the workspace's `MapView.tsx`,
+ * slice GG5d1, so both front ends centre a chosen place alike). */
+export const PLACE_ZOOM = 13;
+
 /** `node.properties.geometry_ref` is untyped JSON on the wire (`Node.ts`'s `Properties` is an index signature), narrowed here
  * once, rather than at every call site. */
 export function geometryRefOf(node: Pick<Node, "properties">): string | null {

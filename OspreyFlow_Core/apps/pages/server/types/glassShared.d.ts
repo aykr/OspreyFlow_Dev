@@ -174,3 +174,6 @@ export function coordinatesFrom(
   refsByNode: ReadonlyMap<string, string>,
   records: readonly { geometry_ref: string; lat?: number | null; lon?: number | null; geometry_wkb?: string | null }[],
 ): Map<string, { lat: number; lng: number }>;
+
+/** How close a found place is shown (`packages/glass-shared/src/map/geometries.ts`, slice GG5d1), for the case map (`server/caseMap.ts`). */
+export const PLACE_ZOOM: number;

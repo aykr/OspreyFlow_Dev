@@ -31,6 +31,43 @@
 </table>
 {% else %}<p>{{ words.noPlaces }}</p>
 {% endif %}</section>
+{#- The place search and the case's gazetteers (slice GG5d1): plain forms, whole with scripts off. -#}
+<section class="case-map__find" aria-labelledby="find-heading">
+<h2 id="find-heading">{{ placesWords.heading }}</h2>
+{% if view.centredOn %}<p class="govuk-inset-text">{{ view.centredOn }}</p>{% endif %}
+{% if view.badAt %}<p class="govuk-inset-text">{{ view.badAt }}</p>{% endif %}
+<form method="get" action="/cases/map">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="view" value="{{ view.viewId }}">
+<label class="govuk-label" for="case-map-find">{{ placesWords.label }}</label>
+<p class="govuk-hint" id="case-map-find-hint">{{ placesWords.hint }}</p>
+{% if view.search.searchProblem %}<p class="govuk-error-message" id="case-map-find-error">{{ view.search.searchProblem }}</p>{% endif %}
+<input class="govuk-input" id="case-map-find" name="find" type="text" value="{{ view.search.find }}" aria-describedby="case-map-find-hint{% if view.search.searchProblem %} case-map-find-error{% endif %}">
+<button type="submit" class="btn">{{ placesWords.button }}</button>
+</form>
+{% if view.search.found %}<p>{{ view.search.found.says }}</p>
+{% if view.search.found.places.length %}<table class="table govuk-table" id="case-map-found">
+<caption class="caption govuk-table__caption">{{ placesWords.caption }}</caption>
+<thead><tr><th scope="col" class="govuk-table__header">{{ placesWords.headers.name }}</th><th scope="col" class="govuk-table__header">{{ placesWords.headers.where }}</th><th scope="col" class="govuk-table__header">{{ placesWords.headers.show }}</th></tr></thead>
+<tbody>
+{% for p in view.search.found.places %}<tr><th scope="row" class="govuk-table__header">{{ p.name }}</th><td class="govuk-table__cell">{{ p.where }}</td><td class="govuk-table__cell"><a href="{{ p.href }}">{{ placesWords.show }}<span class="visually-hidden">: {{ p.name }}</span></a></td></tr>
+{% endfor %}</tbody>
+</table>{% endif %}
+{% if view.search.found.more %}<p>{{ placesWords.more }}</p>{% endif %}
+{% endif %}</section>
+<section class="case-map__gazetteers" aria-labelledby="gazetteers-heading">
+<h2 id="gazetteers-heading">{{ placesWords.gazetteersHeading }}</h2>
+{% if view.said %}<div class="govuk-inset-text"{% if view.said.refused %} role="alert"{% endif %}><p>{{ view.said.said }}</p></div>{% endif %}
+{% if view.search.gazetteersProblem %}<p>{{ view.search.gazetteersProblem }}</p>
+{% elif view.search.gazetteersEmpty %}<p>{{ view.search.gazetteersEmpty }}</p>
+{% elif view.search.gazetteers %}<p class="govuk-hint">{{ placesWords.gazetteersHint }}</p>
+<table class="table govuk-table" id="case-map-gazetteers">
+<thead><tr><th scope="col" class="govuk-table__header">{{ placesWords.gazetteerHeaders.name }}</th><th scope="col" class="govuk-table__header">{{ placesWords.gazetteerHeaders.state }}</th>{% if view.search.mayChange %}<th scope="col" class="govuk-table__header">{{ placesWords.gazetteerHeaders.change }}</th>{% endif %}</tr></thead>
+<tbody>
+{% for g in view.search.gazetteers %}<tr><th scope="row" class="govuk-table__header">{{ g.name }}</th><td class="govuk-table__cell">{% if g.added %}{{ placesWords.added }}{% else %}{{ placesWords.notAdded }}{% endif %}</td>{% if view.search.mayChange %}<td class="govuk-table__cell"><form method="post" action="/cases/map"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="case" value="{{ view.caseId }}"><input type="hidden" name="view" value="{{ view.viewId }}"><input type="hidden" name="action" value="{% if g.added %}remove{% else %}add{% endif %}"><input type="hidden" name="dataset" value="{{ view.search.datasetId }}"><input type="hidden" name="gazetteer" value="{{ g.datasetId }}"><button type="submit" class="btn" data-gazetteer="{% if g.added %}remove{% else %}add{% endif %}">{% if g.added %}{{ placesWords.remove }}{% else %}{{ placesWords.add }}{% endif %}<span class="visually-hidden">: {{ g.name }}</span></button></form></td>{% endif %}</tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}</section>
 <p><a href="{{ view.toView }}">{{ words.toView }}</a></p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
@@ -50,6 +87,10 @@
 <p><a href="{{ view.toView }}">{{ words.toView }}</a></p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "change-failed" %}
+<h1>{{ placesWords.changeFailed }}</h1>
+<p><a href="{{ view.toView }}">{{ words.toMap }}</a></p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 {% elif view.kind == "ended" %}
 <h1>{{ words.unreadable }}</h1>
 <div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>

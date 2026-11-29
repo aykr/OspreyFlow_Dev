@@ -89,7 +89,7 @@ interface World {
   csrf: string[];
 }
 
-async function world(options: Partial<CaseMapConduitOptions> & { readers?: Array<Partial<MapReader>> } = {}): Promise<World> {
+async function world(options: Omit<Partial<CaseMapConduitOptions>, "readers"> & { readers?: Array<Partial<MapReader>> } = {}): Promise<World> {
   const readers: MapReader[] = (options.readers ?? [{}]).map((over, i) => ({
     token: bearer(),
     id: i === 0 ? ALEX : `acct-casey-${i}`,
@@ -244,7 +244,9 @@ describe("the case map's place search and gazetteers (scenario MP, GG5d1)", () =
     expect(forms).toHaveLength(2);
     expect(forms[0]).toMatch(/name="action" value="remove"/);
     expect(forms[1]).toMatch(/name="action" value="add"/);
-    expect(mainText(res.text)).not.toMatch(/\d+ places? (in|held)/);
+    const section = /<section class="case-map__gazetteers"[\s\S]*?<\/section>/.exec(res.text)?.[0] ?? "";
+    expect(section).toContain("North region");
+    expect(unescape(textOf(section))).not.toMatch(/\d/);
     expect(calls(w.conduit)).toEqual([
       `GET /v1/investigations/${CASE}/views/v-depots`,
       "GET /v1/ontology",
@@ -260,7 +262,7 @@ describe("the case map's place search and gazetteers (scenario MP, GG5d1)", () =
     const w = await world({ readers: [{ rights: ["investigate"] }] });
     const res = await getAs(w, BASE);
     expect(rowsOf(res.text, "case-map-gazetteers").map((r) => r[0])).toEqual(["North region", "South region"]);
-    expect(res.text).not.toContain('action="/cases/map"');
+    expect(res.text).not.toContain('method="post" action="/cases/map"');
   });
 
   it("MP41: Add is one PUT to the dataset's route, then a 303 to the map page, which shows the list as returned", async () => {
@@ -296,7 +298,7 @@ describe("the case map's place search and gazetteers (scenario MP, GG5d1)", () =
   });
 
   it("MP43: a 403, a 404 and a 409 from the change routes, and no answer, are each in their sentence, never the Conduit's detail", async () => {
-    const cases: Array<[Partial<CaseMapConduitOptions> & { readers?: Array<Partial<MapReader>> }, string, string]> = [
+    const cases: Array<[Omit<Partial<CaseMapConduitOptions>, "readers"> & { readers?: Array<Partial<MapReader>> }, string, string]> = [
       [{ readers: [{ rights: ["investigate"] }] }, "gazetteer-south", PLACES_WORDS.refused[403]],
       [{}, "gazetteer-elsewhere", PLACES_WORDS.refused[404]],
       [{ caseDatasets: { [CASE]: [{ ...SOURCE, kind: "composite" }] } }, "gazetteer-south", PLACES_WORDS.refused[409]],

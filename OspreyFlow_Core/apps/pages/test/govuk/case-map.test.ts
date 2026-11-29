@@ -293,7 +293,8 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     const modules = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1] as string).filter((s) => /\ssrc="/.test(s));
     expect(modules).toEqual([` type="module" src="/assets/pages/${MODULE_FILE}" nonce="${nonce}"`]);
     const data = dataOf(res.text);
-    expect(Object.keys(data).sort()).toEqual(["basemap", "page", "places", "words", "worker"]);
+    // GG5d1 added `centre`: a chosen place's, or null.
+    expect(Object.keys(data).sort()).toEqual(["basemap", "centre", "page", "places", "words", "worker"]);
     expect(data.page).toBe("case-map");
     expect(data.worker).toBe(`/assets/pages/${WORKER_FILE}`);
     expect(data.basemap).toBe(`/v1/map/local-source/${PROVIDER}`);
@@ -363,14 +364,17 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
   it("MP25: one render is one view read, one ontology read, one providers read and one geometries call with the unique references; any failing read is could not be read", async () => {
     const w = await world();
     await getAs(w, mapPath("v-depots"));
-    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}/views/v-depots`, "GET /v1/ontology", "GET /v1/map/providers", "POST /v1/analytics/geometries"]);
+    // The places' four reads; then GG5d1's three, for the place search's gazetteers (MP39 holds them).
+    expect(calls(w.conduit).slice(0, 4)).toEqual([`GET /v1/investigations/${CASE}/views/v-depots`, "GET /v1/ontology", "GET /v1/map/providers", "POST /v1/analytics/geometries"]);
+    expect(calls(w.conduit).slice(4)).toEqual(["GET /v1/me/rights", `GET /v1/investigations/${CASE}/map/gazetteers`, `GET /v1/investigations/${CASE}/datasets`]);
     const asked = (JSON.parse(w.conduit.calls[3]?.body ?? "{}") as { geometry_refs: string[] }).geometry_refs;
     expect([...asked].sort()).toEqual(Array.from({ length: 12 }, (_, i) => `g-${i + 1}`).sort());
     expect(new Set(asked).size).toBe(asked.length);
     // No reference, no geometries call.
     w.conduit.calls.splice(0);
     await getAs(w, mapPath("v-none"));
-    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}/views/v-none`, "GET /v1/ontology", "GET /v1/map/providers"]);
+    expect(calls(w.conduit).slice(0, 3)).toEqual([`GET /v1/investigations/${CASE}/views/v-none`, "GET /v1/ontology", "GET /v1/map/providers"]);
+    expect(calls(w.conduit).filter((c) => c.includes("geometries"))).toEqual([]);
     // Each read failing, or answering what the page cannot read: could not be read (502), no table, no map, no module.
     for (const [key, answer] of [
       ["GET /v1/ontology", { status: 500, body: { detail: "boom" } }],
@@ -539,7 +543,8 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     const routes = read(PAGES_DIR, "tree-govuk", "routes.yaml").split("\n").filter((line) => line.trim() === "- /cases/map");
     expect(routes).toHaveLength(1);
     const page = PAGES.find((p) => p.path === PATH);
-    expect(page).toMatchObject({ id: "map-and-site-plans", methods: ["GET"], trees: ["govuk"] });
+    // GG5d1 added the gazetteers' Add and Remove, its POST.
+    expect(page).toMatchObject({ id: "map-and-site-plans", methods: ["GET", "POST"], trees: ["govuk"] });
     const w = await world({ tree: "default" });
     const nowhere = await notFoundPage(w);
     const res = await getAs(w, mapPath("v-depots"));

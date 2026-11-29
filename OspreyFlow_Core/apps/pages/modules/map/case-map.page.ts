@@ -16,7 +16,7 @@
 // written as a string (decision 3): text is set with `textContent`, and the one CSSOM write is `setMapHeight`, the named helper.
 import type { GeoJSONSourceSpecification, Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 
-import { BASEMAP_SOURCE, CIRCLE_LAYER, GLYPH_SOURCE, PLACES_SOURCE, archiveCentre, basemapLayers, boundsOf, placeLayers } from "./caseMapLogic.js";
+import { BASEMAP_SOURCE, CIRCLE_LAYER, GLYPH_SOURCE, PLACES_SOURCE, archiveCentre, basemapLayers, cameraOf, placeLayers } from "./caseMapLogic.js";
 import { ERROR_VALUE, READY_ATTRIBUTE, READY_VALUE, mountMap } from "./index.js";
 
 interface Place {
@@ -31,6 +31,8 @@ interface PageData {
   page: string;
   basemap: string | null;
   worker: string;
+  /** A chosen place's centre (slice GG5d1), or null. */
+  centre: { lat: number; lng: number; zoom: number } | null;
   places: Place[];
   words: { mapLabel: string; drawing: string; basemapNotBuilt: string; noBasemap: string; mapFailed: string; mapShowsOne: string; mapShowsMany: string };
 }
@@ -126,8 +128,10 @@ function wire(region: HTMLElement, container: HTMLElement, map: MapLibreMap, dat
   };
   map.on("moveend", record);
   map.once("load", () => {
-    const bounds = boundsOf(data.places);
-    if (bounds) map.fitBounds(bounds, { padding: 48, maxZoom: 16, duration: 0 });
+    // A chosen place (GG5d1's place search) is centred at its zoom; otherwise the view's places are fitted.
+    const camera = cameraOf(data.places, data.centre);
+    if (camera && "centre" in camera) map.jumpTo({ center: [camera.centre.lng, camera.centre.lat], zoom: camera.centre.zoom });
+    else if (camera) map.fitBounds(camera.bounds, { padding: 48, maxZoom: 16, duration: 0 });
     map.once("idle", () => {
       record();
       const drawn = map.queryRenderedFeatures({ layers: [CIRCLE_LAYER] });
