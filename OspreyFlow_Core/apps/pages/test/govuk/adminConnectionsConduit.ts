@@ -52,6 +52,8 @@ export interface ConnectionsConduitOptions {
   datasets_status?: number;
   /** `POST …/test` answers 500. */
   test_fails?: boolean;
+  /** The reader's right is withdrawn between the list and the test: `POST …/test` answers the right's 403. */
+  test_refused?: boolean;
 }
 
 export interface ConnectionsConduit {
@@ -113,6 +115,7 @@ export async function connectionsConduit(options: ConnectionsConduitOptions): Pr
     if (test) {
       const found = world.find((c) => c.id === decodeURIComponent(test[1] as string));
       if (!found) return send(404, { detail: { error: "not_found", detail: "There is no such connection." } });
+      if (options.test_refused === true) return send(403, REFUSAL);
       if (options.test_fails === true) return send(500, { detail: "Internal Server Error" });
       return send(200, found.test ?? { ok: true, words: "Read." });
     }

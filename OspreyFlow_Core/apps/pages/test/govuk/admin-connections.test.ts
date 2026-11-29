@@ -190,6 +190,9 @@ describe("Admin › Connections (the govuk tree)", () => {
     }
     expect(writes(holder.conduit)).toEqual([]);
     for (const path of [`${CONNECTIONS}&connection=conn-sql`, `${CONNECTIONS}&x=1`]) expect(await isNotFound(holder, await getAs(holder, path)), path).toBe(true);
+    // The right withdrawn between the list and the test: the Conduit's 403 at the test is the 404 page too, never a result.
+    const withdrawn = await world({ test_refused: true });
+    expect(await isNotFound(withdrawn, await test(withdrawn, "conn-sql"))).toBe(true);
   });
 
   it("CX8: a test with no anti-forgery token is refused and sends nothing", async () => {
