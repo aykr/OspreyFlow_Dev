@@ -8,8 +8,9 @@ export type MadeLiveAt = string | null;
 export type RevertedFrom = number | null;
 
 /**
- * One version of a dataset's domain model as its history lists it (IS2c1; ADR-152 decision 11 row X6): a version made
- * live, live now or previous, never a draft (the open one is `GET …/model`'s; a discarded one leaves no trace).
+ * One version of a dataset's domain model as its history lists it (IS2c1; ADR-152 decision
+ * 11 row X6): a version made live, live now or previous, never a draft (the open one is
+ * `GET …/model`'s; a discarded one leaves no trace).
  */
 export interface ModelVersionSummary {
   version: Version;
