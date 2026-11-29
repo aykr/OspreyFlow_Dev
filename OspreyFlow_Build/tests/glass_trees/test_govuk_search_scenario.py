@@ -92,7 +92,7 @@ ID = re.compile(r"^SP\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(SP\d+): """)
 PAGE_TEST_NAME = "search.test.ts"
 PATH = "/cases/search"
-EXPECTED_IDS = [f"SP{n}" for n in range(1, 18)]
+EXPECTED_IDS = [f"SP{n}" for n in range(1, 19)]
 JOURNEYS = ["B4"]
 ROW = "search"
 ROW_NAME = "Search and the results page"
@@ -134,6 +134,8 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the field census": ("SP15",),
     "the trees, the lists and the words": ("SP16",),
     "each check red against the real page with one thing changed": ("SP17",),
+    # GG2f1b: the form on each hit for an Editor.
+    "Add to the case's graph on each hit, for an Editor": ("SP18",),
 }
 
 

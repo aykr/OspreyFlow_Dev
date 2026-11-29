@@ -198,7 +198,7 @@ functions:
     name: "Working set, delta stream, cap refusal, batch expansion (\"large sets\")"
     where: "apps/workspace/src/workingset/ (store and deltaClient: 713 plain; BatchExpansion, ViewOverCap: 675 React); apps/workspace/src/canvas/CapRefusalPrompt.tsx, LargeExpansionPrompt.tsx"
     slice: "GG2e1"
-    scenario: "GW1, GW2, GW3, GW4, GW5, GW6, GW7, GW8, GW9, GW10, GW11, GW12, GW13, GW14, GW15, GW16, GW17, GW18, GW19, GW20, GW21, GW22, GW23, GW24, GW25, GW26, GW27, GW28, GW29, GW30, GW31, GW32, GW33, GW34, GW35, GW36, GW37, GW38, GW39, GW40, GW41, GW63, GW64, GW65, GW66, GW67, GW68, GW69, GW70, GW71, GW72, GW73, GW74, GW75, GW76, GW77, GW78, GW79, GW80, GW81, GW82, GW83, GW84, GW85, GW86, GW87, GW88, GW89, GW90, GW91, GW92, GW93, GW94, GW95, GW96, GW97, GW98, GW99, GW100, GW101, GW102, GW103, GW104, GW105, GW106, GW107, GW108, GW109, GW110, GW111, GW112, GW113, GW114, GW115, GW116, GW117, GW118, GW119, GW120, GW121, GW122, GW123, GW124, GW125"
+    scenario: "GW1, GW2, GW3, GW4, GW5, GW6, GW7, GW8, GW9, GW10, GW11, GW12, GW13, GW14, GW15, GW16, GW17, GW18, GW19, GW20, GW21, GW22, GW23, GW24, GW25, GW26, GW27, GW28, GW29, GW30, GW31, GW32, GW33, GW34, GW35, GW36, GW37, GW38, GW39, GW40, GW41, GW63, GW64, GW65, GW66, GW67, GW68, GW69, GW70, GW71, GW72, GW73, GW74, GW75, GW76, GW77, GW78, GW79, GW80, GW81, GW82, GW83, GW84, GW85, GW86, GW87, GW88, GW89, GW90, GW91, GW92, GW93, GW94, GW95, GW96, GW97, GW98, GW99, GW100, GW101, GW102, GW103, GW104, GW105, GW106, GW107, GW108, GW109, GW110, GW111, GW112, GW113, GW114, GW115, GW116, GW117, GW118, GW119, GW120, GW121, GW122, GW123, GW124, GW125, GW126, GW127, GW128, GW129, GW130, GW131, GW132, GW133, GW134, GW135, GW136"
     route: ""
     status: "planned"
   # Slice GG2f2: the cap's third choice, a batch expansion started, followed and opened at /cases/graph/batch?case=…&job=…, a row of its
@@ -249,7 +249,7 @@ functions:
     name: "Search and the results page"
     where: "apps/workspace/src/search/"
     slice: "R5"
-    scenario: "B4, SP1, SP2, SP3, SP4, SP5, SP6, SP7, SP8, SP9, SP10, SP11, SP12, SP13, SP14, SP15, SP16, SP17"
+    scenario: "B4, SP1, SP2, SP3, SP4, SP5, SP6, SP7, SP8, SP9, SP10, SP11, SP12, SP13, SP14, SP15, SP16, SP17, SP18"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
