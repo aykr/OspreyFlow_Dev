@@ -181,3 +181,40 @@ For the morning, not the owner's kind: `ExternallyOwnedInput`'s docstring says "
 
 - `IS5d5_PARITY_LINE.diff`: the part-of-function parity line for `PARITY_EXCEPTIONS.yaml`, from `drafts/studio`, not applied.
 - `IS5d5_ROUTE.diff`: the row's route, and the scenario test's route check turned round to match, not applied.
+
+## Catch-up, 29 November 2026
+
+A review session on the server's build account, on the owner's word of 29 November 2026, in `~/away-rv-studio`, branch
+`catchup/studio3`. It did not build this part. Nothing was pushed, and nothing was merged into main. The unit's report is
+`STU2_UNIT_REPORT.md`, beside this one.
+
+- **Level with `origin/main` at `7a256e323`.** The branch is `origin/main`, then `catchup/studio`, `away/IS5g1` and `away/IS5f3`
+  merged in that order, then `origin/main` again. The merge of `away/IS5f3` had three conflicts in shared lists; the merge commit
+  `e0f7b58d7` records each one.
+- **Tests,** through `d246_ns.sh` at nice 19 from the worktree's `OspreyFlow_Core`, with `REPO` set to the worktree, on the final tree
+  (the unit report has each command): on `666194a0d`, the whole page service `npm test --workspace apps/pages`: **1642 passed, 3 failed**. None of the three is this unit's. CS61 (`case-views.test.ts`) failed under load from other sessions' runs and passes alone. The two asset traversal probes (`assetsTraversal.test.ts`, `foundation.test.ts`'s "the traversal probe is red…") fail the same way on a bare checkout of `origin/main` `7a256e323`, run in the same wrapper. `tests/glass_trees`: **2073 passed, 24 skipped**. The GOV.UK walks by keyboard and with scripts off: **206 passed**. lint, typecheck, `no_react_check` and ruff: clean. `ui_words_check` and its test (8 passed), `design_check`, `colour_drift_check`, `route_coverage_check`, `doc_citations_check` and `test_file_coverage_check`: all exit 0. Each fix's own test files were also run red and then green, alone (the commit says which).
+- **How it was read.** The brief, this report and the part's own commits were read against the real routes (`app.py`) and the React
+  screen, with a second, independent read by a read-only reviewer. Every finding marked *checked* below was confirmed in the code by
+  this session. Each fix was shown red first.
+- **Event ends and the analytics routes:** this part draws, counts and groups nothing by an event's end (source or target). It reads
+  none of `POST /v1/analytics/cross-filter`, histogram or first-seen. **It is not held for the analytics store's leak.**
+
+**Findings**
+1. *The owner's two diffs, checked (the unit report, Q1, sets out the options).*
+   - `IS5d5_ROUTE.diff` does not apply as written. Its second hunk's header (`@@ (the route check, …)`) is not valid, and `git
+     apply` silently takes only the FUNCTIONS hunk (`--numstat`: one file). Applied whole by hand, it turns this part's own
+     `test_the_function_row_without_the_ids_or_with_a_route_is_caught` red, because that plant writes the very route the diff
+     requires.
+   - `IS5d5_PARITY_LINE.diff` applies, and `test_functions_yaml.py` and `test_tree_parity.py` pass with it. But its `agreed` is the
+     literal `<date>`, which the check accepts. Its reason says "neither tree offers a job file", while React still builds and
+     downloads a per-pipeline Airflow job. The report says it was "copied unchanged from `drafts/studio`"; it differs from the copy
+     on that branch (its hunk, its context and its date).
+   - Neither diff was applied.
+2. *Kind 3, open.* XO8's "another unit's pipeline" is the same fixture as "none". The page reads nothing for either, and the
+   `another-unit-s-pipeline-read` plant proves that.
+3. *Kind 3, open.* The withheld-quota sentence, a viewer's 403 on a write, the composite 409 and the list with no pipeline chosen
+   have no test. The fake does not model the drawn-case refusal. XO10 was green on the base and has no plant.
+4. *Kind 3, open.* The walks open the page's address directly; none reaches it from the Runs place's link.
+5. *Kind 3, open.* `test_functions_yaml.py` still lists `studio-runs-external-orchestration` in `KNOWN_WITHOUT_SCENARIO`.
+
+`runs_today` is drawn only when the route sends it (rule 7), and no job file is offered (XO9's plant). Checked.

@@ -174,3 +174,29 @@ path, `/studio/screening-lists`.
 ## Diffs for the owner
 
 None.
+
+## Catch-up, 29 November 2026
+
+A review session on the server's build account, on the owner's word of 29 November 2026, in `~/away-rv-studio`, branch
+`catchup/studio3`. It did not build this part. Nothing was pushed, and nothing was merged into main. The unit's report is
+`STU2_UNIT_REPORT.md`, beside this one.
+
+- **Level with `origin/main` at `7a256e323`.** The branch is `origin/main`, then `catchup/studio`, `away/IS5g1` and `away/IS5f3`
+  merged in that order, then `origin/main` again. The merge of `away/IS5f3` had three conflicts in shared lists; the merge commit
+  `e0f7b58d7` records each one.
+- **Tests,** through `d246_ns.sh` at nice 19 from the worktree's `OspreyFlow_Core`, with `REPO` set to the worktree, on the final tree
+  (the unit report has each command): on `666194a0d`, the whole page service `npm test --workspace apps/pages`: **1642 passed, 3 failed**. None of the three is this unit's. CS61 (`case-views.test.ts`) failed under load from other sessions' runs and passes alone. The two asset traversal probes (`assetsTraversal.test.ts`, `foundation.test.ts`'s "the traversal probe is red…") fail the same way on a bare checkout of `origin/main` `7a256e323`, run in the same wrapper. `tests/glass_trees`: **2073 passed, 24 skipped**. The GOV.UK walks by keyboard and with scripts off: **206 passed**. lint, typecheck, `no_react_check` and ruff: clean. `ui_words_check` and its test (8 passed), `design_check`, `colour_drift_check`, `route_coverage_check`, `doc_citations_check` and `test_file_coverage_check`: all exit 0. Each fix's own test files were also run red and then green, alone (the commit says which).
+- **How it was read.** The brief, this report and the part's own commits were read against the real routes (`app.py`) and the React
+  screen, with a second, independent read by a read-only reviewer. Every finding marked *checked* below was confirmed in the code by
+  this session. Each fix was shown red first.
+- **Event ends and the analytics routes:** this part draws, counts and groups nothing by an event's end (source or target). It reads
+  none of `POST /v1/analytics/cross-filter`, histogram or first-seen. **It is not held for the analytics store's leak.**
+
+**Findings**
+1. *Kind 2 (rule 4), fixed (`86ae4f90b`), checked.* Subscribe and *Stop reading* had no access case of their own. The new SL4 case
+   forges each without the right, without the role, and on a dataset not theirs. Each is sent, refused and said in one sentence,
+   with no banner and nothing changed. It is green as built, and red with the page's refusal branch planted out.
+2. *Kind 1, fixed (same commit), checked.* The DELETE checks no list and answers 200 for any id. So *Stop reading* a made-up id said
+   "This dataset no longer reads list-made-up.", where the brief's SL7 wants the words for a list that does not exist. The page now
+   says those words when the answer does not name the list. SL7's new step: red, then green.
+3. *Kind 3, open.* SL4's "denied" and "gone" use the same fake branch. The real gate is one code path, so nothing leaks.

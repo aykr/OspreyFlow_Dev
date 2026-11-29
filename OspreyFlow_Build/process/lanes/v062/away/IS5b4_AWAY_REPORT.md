@@ -233,3 +233,43 @@ None of the owner's kind. Both of the brief's are built as (a): registration plu
 ## Diffs for the owner
 
 None.
+
+## Catch-up, 29 November 2026
+
+A review session on the server's build account, on the owner's word of 29 November 2026, in `~/away-rv-studio`, branch
+`catchup/studio3`. It did not build this part. Nothing was pushed, and nothing was merged into main. The unit's report is
+`STU2_UNIT_REPORT.md`, beside this one.
+
+- **Level with `origin/main` at `7a256e323`.** The branch is `origin/main`, then `catchup/studio`, `away/IS5g1` and `away/IS5f3`
+  merged in that order, then `origin/main` again. The merge of `away/IS5f3` had three conflicts in shared lists; the merge commit
+  `e0f7b58d7` records each one.
+- **Tests,** through `d246_ns.sh` at nice 19 from the worktree's `OspreyFlow_Core`, with `REPO` set to the worktree, on the final tree
+  (the unit report has each command): on `666194a0d`, the whole page service `npm test --workspace apps/pages`: **1642 passed, 3 failed**. None of the three is this unit's. CS61 (`case-views.test.ts`) failed under load from other sessions' runs and passes alone. The two asset traversal probes (`assetsTraversal.test.ts`, `foundation.test.ts`'s "the traversal probe is red…") fail the same way on a bare checkout of `origin/main` `7a256e323`, run in the same wrapper. `tests/glass_trees`: **2073 passed, 24 skipped**. The GOV.UK walks by keyboard and with scripts off: **206 passed**. lint, typecheck, `no_react_check` and ruff: clean. `ui_words_check` and its test (8 passed), `design_check`, `colour_drift_check`, `route_coverage_check`, `doc_citations_check` and `test_file_coverage_check`: all exit 0. Each fix's own test files were also run red and then green, alone (the commit says which).
+- **How it was read.** The brief, this report and the part's own commits were read against the real routes (`app.py`) and the React
+  screen, with a second, independent read by a read-only reviewer. Every finding marked *checked* below was confirmed in the code by
+  this session. Each fix was shown red first.
+- **Event ends and the analytics routes:** this part draws, counts and groups nothing by an event's end (source or target). It reads
+  none of `POST /v1/analytics/cross-filter`, histogram or first-seen. **It is not held for the analytics store's leak.**
+
+**Findings**
+1. *Kind 2, open, checked. It holds this part.* The registration route never judges the marking. `register_dataset_source` and
+   `sources.register` call no `marking_problems`, while the governance edit does (`governance_marking_problems`). A forged hidden
+   `classification` on the check step is stored as sent: above the person's own clearance, above the deployment's highest marking,
+   or a word the scheme does not know. Editing it afterwards is refused. This is a Conduit gap, which React's form shares. A
+   page-side check would narrow it, not close it, because any client can post the route. The page's comment that every answer is
+   "judged again by the Conduit" is untrue for the marking. See the unit report, Q2.
+2. *Kind 1, open, with a fake gap.* The fake accepts a SQL table with no schema, and does not model `SQL_COLUMN`, the system-schema
+   refusal, `..` in an API read, the S3 and Athena patterns, or `SourceRefresh._complete`. The real Conduit answers these with
+   FastAPI's 422 list, which the page says as "Registering the source was refused (422)." on the check step. Each should be said on
+   its own step.
+3. *Kind 1, open, minor.* When the connections read fails, a connector registration is sent as a file one.
+4. *Kind 3, open.* SN39 posts forged writes for no right and no role only, never for a dataset not theirs. The fake's right refusal
+   shape differs from the real one.
+5. *Kind 4 (owner).* The steps are GET forms, so the legal basis, originator and owning unit go into the address, browser history and
+   proxy logs. See the unit report, Q8.
+6. *Kind 4, minor.* Step 1 offers connections bound only to the person's other datasets (each is then refused). "Add another file"
+   is left to GG3e.
+
+No forged hidden field reaches another dataset or a connection the person may not use. The dataset always comes from the person's
+own case list; a forged connection gets the same 404 as an unknown one; a location is confined by the files read. Checked by the
+reviewer.

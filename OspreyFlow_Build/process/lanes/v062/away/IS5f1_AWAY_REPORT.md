@@ -251,3 +251,52 @@ and saves nothing.
 ## Diffs for the owner
 
 None.
+
+## Catch-up, 29 November 2026
+
+A review session on the server's build account, on the owner's word of 29 November 2026, in `~/away-rv-studio`, branch
+`catchup/studio3`. It did not build this part. Nothing was pushed, and nothing was merged into main. The unit's report is
+`STU2_UNIT_REPORT.md`, beside this one.
+
+- **Level with `origin/main` at `7a256e323`.** The branch is `origin/main`, then `catchup/studio`, `away/IS5g1` and `away/IS5f3`
+  merged in that order, then `origin/main` again. The merge of `away/IS5f3` had three conflicts in shared lists; the merge commit
+  `e0f7b58d7` records each one.
+- **Tests,** through `d246_ns.sh` at nice 19 from the worktree's `OspreyFlow_Core`, with `REPO` set to the worktree, on the final tree
+  (the unit report has each command): on `666194a0d`, the whole page service `npm test --workspace apps/pages`: **1642 passed, 3 failed**. None of the three is this unit's. CS61 (`case-views.test.ts`) failed under load from other sessions' runs and passes alone. The two asset traversal probes (`assetsTraversal.test.ts`, `foundation.test.ts`'s "the traversal probe is red…") fail the same way on a bare checkout of `origin/main` `7a256e323`, run in the same wrapper. `tests/glass_trees`: **2073 passed, 24 skipped**. The GOV.UK walks by keyboard and with scripts off: **206 passed**. lint, typecheck, `no_react_check` and ruff: clean. `ui_words_check` and its test (8 passed), `design_check`, `colour_drift_check`, `route_coverage_check`, `doc_citations_check` and `test_file_coverage_check`: all exit 0. Each fix's own test files were also run red and then green, alone (the commit says which).
+- **How it was read.** The brief, this report and the part's own commits were read against the real routes (`app.py`) and the React
+  screen, with a second, independent read by a read-only reviewer. Every finding marked *checked* below was confirmed in the code by
+  this session. Each fix was shown red first.
+- **Event ends and the analytics routes:** this part draws, counts and groups nothing by an event's end (source or target). It reads
+  none of `POST /v1/analytics/cross-filter`, histogram or first-seen. **It is not held for the analytics store's leak.**
+
+**Findings**
+1. *Kind 1 (out of scope), fixed (`a23a6020d`), checked.* A scratch file in `apps/pages/scripts/`, `.build-without-tree-` and a process number, was committed in
+   `71d1cc2b1`. It is the temporary copy `buildLayout.test.ts` writes and deletes while it runs, so that commit was taken while the
+   suite ran in its worktree. The figure the report takes from that run is not a still-tree measurement. Removed.
+2. *Kind 3, open.* The upload fake reads the whole body before any check. The real route refuses on the right, the case, the composite
+   and the role before reading a byte, and stops at the cap while streaming. So the page's handling of an early answer, and its own
+   streaming and declared-length caps, never run in a test. The fake also lacks:
+   - the control-character name refusal;
+   - 503 `not_writable`;
+   - the viewer's 403;
+   - the drawn 409;
+   - the real case-gate body.
+
+   CN12 tests only `.hidden.csv`, not `../x.csv` or `a\b.csv`. The page forwards the name as sent and relies on the Conduit. This
+   is GG3e's shared path; see the unit report, Q4.
+3. *Kind 3, open.* The brief's CN11 plant, "the file read into memory", was not planted. The guard is a check of the source text.
+4. *Kind 1, open.* For someone without `add_ingest_files`, a case not theirs draws the full form with 200 (no leak: it is the same
+   form as for their own case). CN8 accepts 403 or 404 with all rights.
+5. *Kind 1, open, minor.* A composite case still gets the form on GET.
+6. *Kind 2, open, minor. It holds round 2 (`e456569e0`, the upload path), not round 1.* Before the anti-forgery token is checked:
+   - a bad id's 404 drains the multipart body with no limit or timer;
+   - `uploadPost` renews the person's access token.
+
+   The session cookie is `SameSite=Lax`, so a cross-site forged post carries no session, and nothing reaches the Conduit. The fix sits
+   in GG3e's shared upload path, which is already the owner's open question (Q4). Round 2 can be dropped alone, as the report says.
+7. *Kind 2 (latent), fixed (`666194a0d`), checked; it was found here, but it is tree-wide.* The id check took `.` and `..`, and `v1()`
+   leaves dots unencoded. So `…/ingest/recipes/..` was asked, which a URL resolves to `…/ingest/`. No route matches any such path
+   today. All eleven Studio copies of the check now refuse dot-only ids. CN8's new step was red, then green.
+8. *Kind 1, open, minor.* The uploaded file's choice is keyed by case, not by draft.
+9. *Kind 4 (owner).* Round 2 still rests on GG3e's question 3 condition, which the report flags. Losing the person's unsaved typing
+   when they upload is a parity line. See the unit report, Q4.
