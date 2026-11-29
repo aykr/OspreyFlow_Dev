@@ -63,7 +63,10 @@ export function governanceFormFrom(fields: Record<string, string>): GovernanceFo
 }
 
 /** Exactly `SourceGovernanceInput`: the handling as React's `handlingOf` makes it, the legal basis trimmed, the refresh the form shows. */
-export function governanceBody(form: GovernanceForm): {
+/** The handling parts the form shows and sends; any other stored part (the per-row `handling_columns`) is sent back as stored. */
+const SHOWN_HANDLING = new Set(["classification", "handling_code", "originator", "owning_unit", "units"]);
+
+export function governanceBody(form: GovernanceForm, storedHandling: Record<string, unknown> = {}): {
   handling: Record<string, unknown>;
   legal_basis: string;
   refresh: { trigger: string; pattern: string | null; mode: string; dropped_rows: string; watermark_column: string | null };
@@ -73,6 +76,9 @@ export function governanceBody(form: GovernanceForm): {
   const incremental = form.refresh_mode === "incremental";
   return {
     handling: {
+      // The store replaces the whole handling, so what the form does not show is carried through, never erased (catch-up,
+      // 29 November 2026).
+      ...Object.fromEntries(Object.entries(storedHandling).filter(([key]) => !SHOWN_HANDLING.has(key))),
       classification: form.classification,
       handling_code: form.handling_code,
       originator: form.originator.trim(),

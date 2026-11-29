@@ -180,7 +180,16 @@ export async function editPost(req: Request, res: Response, frame: Frame, source
       await showEdit(req, res, frame, sourceId, what, { problem: [GOVERNANCE_WORDS.stillToGive(missing)], status: 400, form });
       return;
     }
-    reply = await ask(conduit, { method: "PATCH", path: `${base}/governance`, json: governanceBody(form) });
+    // The source is read first, as the person, so a handling part the form does not show is sent back as stored.
+    const now = await ask(conduit, { path: base });
+    const stored = now?.status === 200 ? readSource(now.json) : undefined;
+    if (stored === undefined) {
+      const gate = now?.status === 401 || now?.status === 403 || now?.status === 404 ? now.status : null;
+      if (gate !== null) render(req, res, frame, bare(frame, "refused", sourceId, [refusalWords(gate, undefined, GOVERNANCE_WORDS.changeWhat)]), gate);
+      else await showEdit(req, res, frame, sourceId, what, { problem: [refusalWords(502, undefined, GOVERNANCE_WORDS.changeFailed)], status: 502, form });
+      return;
+    }
+    reply = await ask(conduit, { method: "PATCH", path: `${base}/governance`, json: governanceBody(form, stored.handling) });
   } else {
     const chosen = (fields["default_marking"] ?? "").trim();
     reply = await ask(conduit, { method: "PUT", path: `${base}/default-marking`, json: { default_marking: chosen === "" ? null : chosen } });

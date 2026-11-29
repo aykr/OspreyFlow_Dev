@@ -73,6 +73,20 @@ const post = (w: World, action: string, fields: Record<string, string>, csrf?: s
   w.post("/studio/sources", { case: CASE_ID, source: "src-calls", action, ...fields }, csrf);
 
 describe("A source's governance and default marking by form (Scenario SN)", () => {
+  it("SN23: a handling part the form does not show (the per-row marking columns) is sent back as stored, never erased by a save", async () => {
+    // Catch-up, 29 November 2026 (kind 2): the store replaces the whole handling (`sources.py`'s `_governed`), so a save that left
+    // `handling_columns` out erased the per-row markings, and every later load marked every row at the source's one classification.
+    const columns = { classification: "row_marking", owning_unit: "row_unit" };
+    const stored = source({ handling: { ...(MARKED()["handling"] as Record<string, unknown>), handling_columns: columns }, legal_basis: "Synthetic test basis" });
+    const w = await make({ sources: [stored, ...SOURCES().slice(1)] }, []);
+    const done = await post(w, "governance", FORM);
+    expect(done.status).toBe(303);
+    const sent = writes(w).map((c) => JSON.parse(c.body) as { handling: Record<string, unknown> });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.handling["handling_columns"]).toEqual(columns);
+    expect(sent[0]?.handling["classification"]).toBe("OFFICIAL-SENSITIVE");
+  });
+
   it("SN23: Edit governance sends one PATCH of exactly the form's SourceGovernanceInput; 303; the banner names the pipelines needing attention", async () => {
     // The page's copies of React's `handlingOf` and `governanceOf`, on the same inputs.
     for (const handling of [{ classification: "OFFICIAL", handling_code: "HC-1", originator: " a ", owning_unit: "b", units: ["x", "y"] }, { classification: "SECRET" }, {}]) {
