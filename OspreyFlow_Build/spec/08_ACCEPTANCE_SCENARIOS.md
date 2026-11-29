@@ -885,7 +885,7 @@ first source. It needs a live stack to confirm and is recorded here rather than 
 | AP47 | *Name an Author* is one `PUT /v1/admin/cases/{case}/authors/{account}`, then a `303` and a banner; a case that has an Author already (409) is said in words. | `services/api/app.py` "has_an_author" | `admin-person-lifecycle.test.ts` | GOV.UK |
 | AP48 | Every write here by a person without the right is the page of a path nothing serves. | `services/api/app.py` "right_required" | `admin-person-lifecycle.test.ts` | GOV.UK |
 | AP49 | A post with no anti-forgery token sends nothing. | `apps/pages/server/csrf.ts` "This request could not be checked, so it was not carried out." | `admin-person-lifecycle.test.ts` | GOV.UK |
-| AP50 | By keyboard and with scripts off, each action reaches its page, confirms and reports. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-person-lifecycle.test.ts`, `keyboard/admin-people.spec.ts` | GOV.UK |
+| AP50 | By keyboard and with scripts off, each action reaches its page, confirms and reports. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-person-lifecycle.test.ts`, `keyboard/admin-people.spec.ts`, `scripts-off/admin-people.spec.ts` | GOV.UK |
 
 **What each is read from.** A row's words are in the file it names: change that file and the row's check fails until the row is read again. A row that says "none" is a duty of the page with no counterpart in a source, and says why.
 

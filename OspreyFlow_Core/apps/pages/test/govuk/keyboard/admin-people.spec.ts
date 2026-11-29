@@ -8,6 +8,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { MANAGE_PEOPLE, account, adminConduit } from "../adminPeopleConduit.js";
+import type { AdminConduitOptions } from "../adminPeopleConduit.js";
 import { MemorySessionStore } from "../../../server/sessionStore.js";
 import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
@@ -26,7 +27,7 @@ test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
 
-async function withPeople(run: (base: string) => Promise<void>, more: ReturnType<typeof account>[] = []): Promise<void> {
+async function withPeople(run: (base: string) => Promise<void>, more: ReturnType<typeof account>[] = [], extra: Partial<AdminConduitOptions> = {}): Promise<void> {
   const token = bearer();
   const conduit = await adminConduit({
     readers: [{ token, rights: [MANAGE_PEOPLE] }],
@@ -35,6 +36,7 @@ async function withPeople(run: (base: string) => Promise<void>, more: ReturnType
       account({ id: "k-blake", username: "blake.sample", name: "Blake Sample", roles: ["osprey-admin"], enabled: false }),
       ...more,
     ],
+    ...extra,
   });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
@@ -186,6 +188,46 @@ test.describe("the Admin People page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("status").filter({ hasText: "Alex Example is enabled." })).toHaveCount(1);
     }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
+  });
+
+  // Catch-up, 29 November 2026: rule 13 and the brief's case 15 ask a case for each action; a Transfer to… select and Name an Author had
+  // none (the Disable case above uses a person who owns nothing).
+  test("AP50: Transfer and disable by keyboard: a recipient chosen by the arrow keys, the button by Enter, said once", async ({ page }) => {
+    await withPeople(
+      async (base) => {
+        await page.goto(`${base}/session/sign-in`);
+        await page.goto(`${base}/admin?section=people&person=k-alex&disable=plan`);
+        const select = page.getByRole("combobox", { name: /Estuary/ });
+        await select.focus();
+        await page.keyboard.press("ArrowDown");
+        await expect(select).not.toHaveValue("");
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Transfer and disable" })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("status").filter({ hasText: "Alex Example is disabled." })).toHaveCount(1);
+      },
+      [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })],
+      { plans: { "k-alex": { items: [{ kind: "investigation", id: "case-estuary", label: "Estuary (case)", investigation_id: null, needs_clearance: null }] } } },
+    );
+  });
+
+  test("AP50: Name an Author by keyboard: the person chosen by the arrow keys, the button by Enter, said once", async ({ page }) => {
+    await withPeople(
+      async (base) => {
+        await page.goto(`${base}/session/sign-in`);
+        await page.goto(`${base}/admin?section=people`);
+        const select = page.getByRole("combobox", { name: "Author for Moorland" });
+        await select.focus();
+        await page.keyboard.press("ArrowDown");
+        await expect(select).not.toHaveValue("");
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Name an Author of Moorland" })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("status").filter({ hasText: "is now an Author of Moorland." })).toHaveCount(1);
+      },
+      [],
+      { without_author: [{ investigation_id: "case-moorland", name: "Moorland" }] },
+    );
   });
 
   test("AP50: Remove… by keyboard: the link, the confirmation by Enter, back to People with the banner", async ({ page }) => {

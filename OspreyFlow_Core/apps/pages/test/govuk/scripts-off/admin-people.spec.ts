@@ -1,11 +1,13 @@
 // Admin › People with scripts switched off (slices AD3a and AD3d; ADR-152 decision 6 and invariant I4; `CLAUDE.md` rule 13; scenario AP,
 // AP23): the same walk as `../keyboard/admin-people.spec.ts`, in a browser with no script, so the list's links work, the invitation
-// posts and draws its answer, and a person's roles and access are saved (AP36, slice AD3e1). AD3d's brief named this file (its case 13) and it was not written; added by the catch-up of 29 November 2026.
+// posts and draws its answer, a person's roles and access are saved (AP36, slice AD3e1),
+// and a person is disabled with Transfer to…, enabled, removed and named an Author (AP50, slice AD3e2). AD3d's brief named this file (its case 13) and it was not written; added by the catch-up of 29 November 2026.
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { MANAGE_PEOPLE, account, adminConduit } from "../adminPeopleConduit.js";
+import type { AdminConduitOptions } from "../adminPeopleConduit.js";
 import { MemorySessionStore } from "../../../server/sessionStore.js";
 import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
@@ -25,7 +27,7 @@ test.beforeEach(async ({ context }) => {
 });
 test.use({ javaScriptEnabled: false });
 
-async function withPeople(run: (base: string) => Promise<void>, more: ReturnType<typeof account>[] = []): Promise<void> {
+async function withPeople(run: (base: string) => Promise<void>, more: ReturnType<typeof account>[] = [], extra: Partial<AdminConduitOptions> = {}): Promise<void> {
   const token = bearer();
   const conduit = await adminConduit({
     readers: [{ token, rights: [MANAGE_PEOPLE] }],
@@ -34,6 +36,7 @@ async function withPeople(run: (base: string) => Promise<void>, more: ReturnType
       account({ id: "k-blake", username: "blake.sample", name: "Blake Sample", roles: ["osprey-admin"], enabled: false }),
       ...more,
     ],
+    ...extra,
   });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
@@ -168,6 +171,74 @@ test.describe("the Admin People page with scripts switched off", () => {
       await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveCount(1);
       await expect(page.getByText("Unit: unit-south")).toHaveCount(1);
       // An enabled person who manages people, so the Conduit's lock-out rule is not what a role change meets here.
+    }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
+  });
+
+  test("AP50: Disable… by keyboard: the link, the plan's confirmation by Enter, then Enable on the disabled page, each said", async ({ page }) => {
+    await withPeople(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=people&person=k-alex`);
+      await page.getByRole("link", { name: "Disable…" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Alex Example answers for nothing listed here.")).toHaveCount(1);
+      await page.getByRole("button", { name: "Confirm disabling" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Alex Example is disabled." })).toHaveCount(1);
+      await page.getByRole("button", { name: "Enable" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Alex Example is enabled." })).toHaveCount(1);
+    }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
+  });
+
+  // Catch-up, 29 November 2026: rule 13 and the brief's case 15 ask a case for each action; a Transfer to… select and Name an Author had
+  // none (the Disable case above uses a person who owns nothing).
+  test("AP50: Transfer and disable by keyboard: a recipient chosen by the arrow keys, the button by Enter, said once", async ({ page }) => {
+    await withPeople(
+      async (base) => {
+        await page.goto(`${base}/session/sign-in`);
+        await page.goto(`${base}/admin?section=people&person=k-alex&disable=plan`);
+        const select = page.getByRole("combobox", { name: /Estuary/ });
+        await select.focus();
+        await page.keyboard.press("ArrowDown");
+        await expect(select).not.toHaveValue("");
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Transfer and disable" })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("status").filter({ hasText: "Alex Example is disabled." })).toHaveCount(1);
+      },
+      [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })],
+      { plans: { "k-alex": { items: [{ kind: "investigation", id: "case-estuary", label: "Estuary (case)", investigation_id: null, needs_clearance: null }] } } },
+    );
+  });
+
+  test("AP50: Name an Author by keyboard: the person chosen by the arrow keys, the button by Enter, said once", async ({ page }) => {
+    await withPeople(
+      async (base) => {
+        await page.goto(`${base}/session/sign-in`);
+        await page.goto(`${base}/admin?section=people`);
+        const select = page.getByRole("combobox", { name: "Author for Moorland" });
+        await select.focus();
+        await page.keyboard.press("ArrowDown");
+        await expect(select).not.toHaveValue("");
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Name an Author of Moorland" })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("status").filter({ hasText: "is now an Author of Moorland." })).toHaveCount(1);
+      },
+      [],
+      { without_author: [{ investigation_id: "case-moorland", name: "Moorland" }] },
+    );
+  });
+
+  test("AP50: Remove… by keyboard: the link, the confirmation by Enter, back to People with the banner", async ({ page }) => {
+    await withPeople(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=people&person=k-alex`);
+      await page.getByRole("link", { name: "Remove…" }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Remove the account" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Alex Example's account is removed." })).toHaveCount(1);
     }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
   });
 });
