@@ -22,6 +22,7 @@ export const PAGE_REGISTRIES: readonly string[] = [
   "CANVAS_ACTIONS",
   "MATRIX_ACTIONS",
   "TIMELINE_PLAYBACK_ACTIONS",
+  "BOARD_ACTIONS",
 ];
 
 export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
@@ -36,4 +37,25 @@ export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
   { registry: "TIMELINE_PLAYBACK_ACTIONS", id: "choose-the-weekend-by-keyboard", by: "GG3c" },
   { registry: "TIMELINE_PLAYBACK_ACTIONS", id: "tick-a-day-by-keyboard-sends-its-cells", by: "GG3c" },
   { registry: "TIMELINE_PLAYBACK_ACTIONS", id: "set-the-hours-by-keyboard-sends-them", by: "GG3c" },
+  // GG4e2: the board page's ids not yet offered (its brief's item 7): GG4d's item and link ids by their menus and keys, GG4f's, and
+  // those no brief owns.
+  { registry: "BOARD_ACTIONS", id: "declare-an-item-by-keyboard", by: "GG4d" },
+  { registry: "BOARD_ACTIONS", id: "declare-an-item-with-a-source-document-by-keyboard", by: "GG4d" },
+  { registry: "BOARD_ACTIONS", id: "draw-a-link-from-an-items-menu-by-keyboard", by: "GG4d" },
+  { registry: "BOARD_ACTIONS", id: "edit-an-item-by-keyboard", by: "GG4d" },
+  { registry: "BOARD_ACTIONS", id: "edit-an-item-from-its-menu-by-keyboard", by: "GG4d" },
+  { registry: "BOARD_ACTIONS", id: "withdraw-an-item-after-asking-once-by-keyboard", by: "GG4d" },
+  { registry: "BOARD_ACTIONS", id: "withdraw-an-item-from-its-menu-by-keyboard", by: "GG4d" },
+  { registry: "BOARD_ACTIONS", id: "decide-same-on-a-suggested-match-by-keyboard", by: "GG4f1" },
+  { registry: "BOARD_ACTIONS", id: "decide-not-the-same-on-a-suggested-match-by-keyboard", by: "GG4f1" },
+  { registry: "BOARD_ACTIONS", id: "add-a-picture-to-a-drawn-item-by-keyboard", by: "GG4f2" },
+  { registry: "BOARD_ACTIONS", id: "choose-a-picture-on-the-board-by-keyboard", by: "GG4f2" },
+  { registry: "BOARD_ACTIONS", id: "promote-drawn-items-by-keyboard", by: "GG4f3" },
+  { registry: "BOARD_ACTIONS", id: "close-the-promotion-sheet-by-escape", by: "GG4f3" },
+  { registry: "BOARD_ACTIONS", id: "make-a-board-from-a-view-by-keyboard", by: "unowned" },
+  { registry: "BOARD_ACTIONS", id: "make-a-board-from-the-selection-by-keyboard", by: "unowned" },
+  { registry: "BOARD_ACTIONS", id: "start-a-drawing-with-no-case-by-keyboard", by: "unowned" },
+  { registry: "BOARD_ACTIONS", id: "choose-an-items-icon-by-keyboard", by: "unowned" },
+  { registry: "BOARD_ACTIONS", id: "inspect-an-item-by-keyboard", by: "unowned" },
+  { registry: "BOARD_ACTIONS", id: "inspect-an-item-from-its-menu-by-keyboard", by: "unowned" },
 ];

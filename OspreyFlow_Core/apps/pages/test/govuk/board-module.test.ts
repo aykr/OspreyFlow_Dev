@@ -253,9 +253,11 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     const res = await putAs(w, { positions: { "n-trailer": { x: 0.3, y: 0.3 } } }, null);
     expect(res.status).toBe(403);
     expect(w.conduit.calls.filter((c) => c.url.includes("/layout"))).toEqual([]);
+    // The planted fault: the token sent as a form field (as a scripts-off form sends it) is a form, not a `BoardMove`, so the route
+    // refuses it and the board keeps its places; the module sends JSON with the token in its header.
     const field = await request(w.app).put(LAYOUT).set("Cookie", w.cookie).type("form").send({ _csrf: w.csrf, positions: "{}" });
-    expect(field.status).toBe(403);
-    expect(w.conduit.calls.filter((c) => c.url.includes("/layout"))).toEqual([]);
+    expect(field.status).toBe(422);
+    expect(w.options.boards[0]?.layout?.["n-trailer"]).toEqual({ x: 0.2, y: 0.25 });
     expect(read(PAGES_DIR, "modules", "board", "move.ts")).toContain('"X-CSRF-Token": csrf');
   });
 

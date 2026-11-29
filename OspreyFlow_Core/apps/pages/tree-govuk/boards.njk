@@ -135,6 +135,7 @@
 <p>{{ words.emptyBoard }}</p>
 {% else %}
 {% include "board-picture.njk" %}
+{% if moves %}<p class="board-picture__said" id="board-moves" role="status" aria-live="polite"></p>{% endif %}
 <h2>{{ words.drawnCaption }}</h2>
 {% if view.drawn.length %}
 <table class="table">
@@ -293,3 +294,6 @@
 <p><a href="/">{{ words.back }}</a></p>
 {% endif %}
 {% endblock %}
+{#- GG4e2: the board module, for the board's creator and a picture alone; its data is the page's data block, never text. -#}
+{% block page_data %}{% if moves %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block scripts %}{% if moves %}{% set board = assetIfBuilt('modules/board.ts') %}{% if board %}<script type="module" src="{{ board }}" nonce="{{ cspNonce }}" data-module="board"></script>{% endif %}{% endif %}{% endblock %}

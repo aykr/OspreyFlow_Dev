@@ -1173,7 +1173,8 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     for (const path of [listOf(), boardOfPath("b-quay"), boardOfPath("b-empty"), boardOfPath("b-shift")]) {
       const res = await getAs(w, path);
       expect(scriptsOffProblems(res.text), path).toEqual([]);
-      expect(res.text).toMatch(/<script type="application\/json" id="page-data"[^>]*>\{"page":"boards"\}<\/script>/);
+      // The data block is the page's own, or, for the board's creator on a board drawn as a picture, the board module's (slice GG4e2).
+      expect(res.text).toMatch(/<script type="application\/json" id="page-data"[^>]*>(?:\{"page":"boards"\}|\{"page":"board",[^<]*\})<\/script>/);
     }
     const capped = await world({ cap: 1 });
     expect(scriptsOffProblems((await getAs(capped, boardOfPath("b-quay"))).text)).toEqual([]);
