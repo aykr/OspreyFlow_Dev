@@ -52,7 +52,11 @@ export const RULE_WORDS = {
     "Every rule made live and retired, every run, alert raised and failure, and every hold, release and rejection, newest first. " +
     "An entry about something you cannot see is not shown, and is not counted.",
   showing: (first: number, last: number, total: number): string =>
-    total === 0 ? "There are no entries yet." : `Showing ${first} to ${last} of ${total} entr${total === 1 ? "y" : "ies"}.`,
+    total === 0
+      ? "There are no entries yet."
+      : last < first
+        ? `There are no entries after the first ${first - 1} of ${total}.`
+        : `Showing ${first} to ${last} of ${total} entr${total === 1 ? "y" : "ies"}.`,
   auditCaption: "Rule audit",
   auditColumns: ["When", "Who", "What", "Detail"],
   showMore: "Show more",

@@ -194,7 +194,7 @@ export async function changesGet(req: Request, res: Response, caseId: string): P
   draw(res, 200, {
     kind: "changes",
     title: RULE_WORDS.changesTitle,
-    showing: RULE_WORDS.showing(audit.rows.length === 0 ? 0 : offset + 1, last, audit.total),
+    showing: RULE_WORDS.showing(offset + 1, last, audit.total),
     rows: audit.rows,
     more: last < audit.total && audit.rows.length > 0 ? changesHref(caseId, last) : undefined,
     rulesHref: rulesHref(caseId),
