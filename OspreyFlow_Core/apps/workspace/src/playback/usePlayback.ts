@@ -18,7 +18,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { TimeWindow } from "../crossfilter/store";
 import { playbackFraction, REDUCED_MOTION_STEP_FRACTION } from "./math";
 
-export const PLAYBACK_SPEEDS = [0.5, 1, 2, 4, 8] as const;
+// The speeds are the shared clock's (slice GG3i, I11).
+import { PLAYBACK_SPEEDS } from "@ospreyflow/glass-shared";
+export { PLAYBACK_SPEEDS };
 export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number];
 
 export interface PlaybackControls {

@@ -365,4 +365,6 @@ export * from "./canvas/defaultLabel";
 export * from "./canvas/labelChoice";
 // Select what is lit's plain half (slice GG3h, moved from the workspace: I11).
 export * from "./crossfilter/selectLit";
+// The playback clock's pure math (slice GG3i, moved from the workspace: I11).
+export * from "./playback/clock";
 export * from "./matrix/matrixRows";

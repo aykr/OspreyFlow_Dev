@@ -40,6 +40,7 @@ import type { PageModule } from "./pages.js";
 import { caseHref } from "./views/casesWords.js";
 import { ontologyTypes, smallerForm, viewOverCapPost } from "./viewOverCap.js";
 import { OVER_CAP_WORDS } from "./views/viewOverCapWords.js";
+import { FIRST_SEEN_WORDS, firstSeenFilter, firstSeenNodesOf, firstSeenRows } from "./views/firstSeenWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { DEFAULT_QUERY, ENTITY_SORTS, LINK_SORTS, MATRIX_WORDS, ORDERS, matrixView } from "./views/matrixWords.js";
 import type { MatrixQuery } from "./views/matrixWords.js";
@@ -135,8 +136,20 @@ async function savedViewGet(req: Request, res: Response): Promise<void> {
   if (opened === undefined) return unreadable();
   const matrix = matrixView(caseId, viewId, opened, query);
   if (matrix === undefined) return notFound(res);
-  const view = { kind: "view", name: opened.name, missing: opened.missing > 0 ? SAVED_VIEW_WORDS.missing(opened.missing) : undefined, matrix, toCase };
-  res.render("saved-view", context(opened.name, view, { pageData: pageData(caseId, viewId), draws: true, matrixWords: MATRIX_WORDS }));
+  // GG3i: the First seen table, from one read of the view's own items as the person; a read refused or failing is said, the page stands.
+  let firstSeen: { rows?: ReturnType<typeof firstSeenRows>; said?: string } | undefined;
+  if (opened.nodes.length > 0) {
+    let read: Reply | undefined;
+    try {
+      read = await conduit({ method: "POST", path: v1("analytics", "first-seen"), json: firstSeenFilter(caseId, opened.nodes) });
+    } catch (error) {
+      if (!(error instanceof ConduitUnreachable)) throw error;
+    }
+    const seen = read?.status === 200 ? firstSeenNodesOf(read.json) : undefined;
+    firstSeen = seen !== undefined ? { rows: firstSeenRows(opened.nodes, seen) } : { said: read?.status === 403 ? FIRST_SEEN_WORDS.refused : FIRST_SEEN_WORDS.failed };
+  }
+  const view = { kind: "view", name: opened.name, missing: opened.missing > 0 ? SAVED_VIEW_WORDS.missing(opened.missing) : undefined, matrix, toCase, firstSeen };
+  res.render("saved-view", context(opened.name, view, { pageData: pageData(caseId, viewId), draws: true, matrixWords: MATRIX_WORDS, firstSeenWords: FIRST_SEEN_WORDS }));
 }
 
 export const savedViewPage: PageModule = {

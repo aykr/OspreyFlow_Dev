@@ -307,7 +307,8 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(table(res.text, "matrix-links")?.headers).not.toContain("Rarity");
     expect(unescape(textOf(res.text))).toContain("Sorting links by connection strength is offered on the live graph.");
     expect(w.conduit.calls.map((c) => c.url).filter((u) => /connection-strength|rarity/.test(u))).toEqual([]);
-    expect(w.conduit.calls).toHaveLength(1);
+    // One read of the view (GG3i's First seen read is the table's, after it, and asks no sort).
+    expect(w.conduit.calls.filter((c) => c.method === "GET")).toHaveLength(1);
     for (const source of [read(PAGES_DIR, "modules", "matrix.ts"), read(PAGES_DIR, "server", "views", "matrixWords.ts")]) expect(source).not.toMatch(/connection-strength|\/rarity/);
   });
 

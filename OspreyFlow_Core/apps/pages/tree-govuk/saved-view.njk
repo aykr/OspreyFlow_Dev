@@ -88,6 +88,17 @@
 {{ matrixTable(view.matrix.entities, "entities", matrixWords.noEntities, words) }}
 {{ matrixTable(view.matrix.links, "links", matrixWords.noLinks, words) }}
 </section>
+{% if view.firstSeen %}<section aria-labelledby="first-seen-heading">
+<h2 id="first-seen-heading">{{ firstSeenWords.heading }}</h2>
+{% if view.firstSeen.rows %}<p>{{ firstSeenWords.lede }}</p>
+<table class="table govuk-table" id="first-seen">
+<caption class="caption">{{ firstSeenWords.caption }}</caption>
+<thead><tr>{% for column in firstSeenWords.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in view.firstSeen.rows %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.type }}</td><td>{{ row.when }}</td></tr>
+{% endfor %}</tbody>
+</table>{% else %}<p>{{ view.firstSeen.said }}</p>{% endif %}
+</section>{% endif %}
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "too-large" %}
