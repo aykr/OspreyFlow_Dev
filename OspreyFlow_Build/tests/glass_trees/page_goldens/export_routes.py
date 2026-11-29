@@ -46,6 +46,8 @@ READERS: dict[str, packs_world.Reader] = {
     "export-secret": packs_world._reader("export-reader-secret", "SECRET", "editor", _EXPORTER),
     "export-consult": packs_world._reader("export-reader-consult", "OFFICIAL", "editor", _EXPORTER),
     "export-overrider": packs_world._reader("export-reader-overrider", "OFFICIAL", "editor", _EXPORTER),
+    # The keyboard's walk: the 422 met first, then the override, one after the other in one file.
+    "export-overrider-2": packs_world._reader("export-reader-overrider-2", "OFFICIAL", "editor", _EXPORTER),
     "export-no-override": packs_world._reader("export-reader-no-override", "OFFICIAL", "editor", _EXPORT_ALONE),
     "export-no-override-2": packs_world._reader("export-reader-no-override-2", "OFFICIAL", "editor", _EXPORT_ALONE),
     "export-refused": packs_world._reader("export-reader-refused", "OFFICIAL", "editor", _EXPORTER),
@@ -72,6 +74,7 @@ def goldens() -> list[Golden]:
         Golden("export", "export-no-right", [_published("export"), _export("export")]),
         Golden("consult", "export-consult", [_published("consult"), _export("consult")]),
         Golden("consult", "export-overrider", [_published("consult"), _export("consult", OVERRIDE)]),
+        Golden("consult", "export-overrider-2", [_published("consult"), _export("consult"), _export("consult", OVERRIDE)]),
         Golden("consult", "export-no-override", [_published("consult"), _export("consult")]),
         Golden("consult", "export-no-override-2", [_published("consult"), _export("consult", OVERRIDE)]),
         Golden("secret-only", "export-refused", [_published("secret-only"), _export("secret-only")]),
