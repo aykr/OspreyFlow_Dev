@@ -38,7 +38,17 @@
  *    previous version) is 422 `run_order_refused` in one set of words whatever the reason, a cycle among the links is 422
  *    `run_order_cycle` naming the pipelines in it by label, and a number that is not the stored one is 409 `run_order_refused`
  *    (the store's words, "read it again"). A read shows only the links among the pipelines the person may see, and no entry left
- *    with none (the real `view_of`).
+ *    with none (the real `view_of`);
+ *  - a whole-dataset load (slices IS6b1 and IS6b2), in the order the real routes run. The start
+ *    (`POST /v1/investigations/{case}/datasets/{dataset}/loads`): `run_pipelines` first (403 `{"detail": {"error": "right_required"}}`),
+ *    then the case (404, as for one that does not exist; 403 at viewer level), then the dataset must be one the case reads (404
+ *    `{"detail": "not_found"}`, the same for one that does not exist), then the body (`expected_order_version`, a whole number of 0
+ *    or more and nothing else: FastAPI's 422, `detail` a list), then the stored order's number (409 `run_order_refused`, "read it
+ *    again before loading the dataset"), then any refusal a test plants (`nextLoadRefusal`: the one hidden-pipeline sentence, a
+ *    cycle, a load already running, as the real start answers them); then 202 `{load_id, status: "running"}`. The reads
+ *    (`GET /v1/datasets/{dataset}/loads` and `…/loads/{id}`): `edit_pipelines` first (403), then the dataset (404 `not_found`), then
+ *    `limit` (1 to 50, else 422) and `before` (a cursor the list gave, else 422); a load hidden from the reader (`hiddenFrom`) is not
+ *    in the list, moves no cursor, and by its id is the same 404 as one that does not exist.
  */
 import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
@@ -191,6 +201,32 @@ export function openedWords(iso: string): string {
   return `${two(at.getUTCDate())} ${MONTHS[at.getUTCMonth()] as string} ${at.getUTCFullYear()} at ${two(at.getUTCHours())}:${two(at.getUTCMinutes())} UTC`;
 }
 
+/** A load the fake holds: its dataset, the report the real read would answer, and the people it is hidden from (by token). */
+export interface FakeLoad {
+  dataset: string;
+  report: Record<string, unknown>;
+  hiddenFrom: Set<string>;
+}
+
+/** IS6b1's refusals of a start, as the real start answers them. */
+export const LOAD_REFUSALS = {
+  hidden: {
+    status: 409,
+    error: "dataset_load_refused",
+    detail: "This dataset cannot be loaded as a whole by you. Its run order depends on work you cannot start. Ask the people who manage the dataset.",
+  },
+  cycle: {
+    status: 422,
+    error: "run_order_cycle",
+    detail: "This order cannot be saved: each of these pipelines would run after itself, directly or through the others: “Deliveries”, “Orders”. Remove one of the links between them.",
+  },
+  running: {
+    status: 409,
+    error: "dataset_load_running",
+    detail: "This dataset is already being loaded: ash started a load of your unit's pipelines on 29 November 2026 at 09:00 UTC. Wait for it to finish, then load it again.",
+  },
+} as const;
+
 export interface Seen {
   method: string;
   /** The request target as it reached the fake. */
@@ -223,6 +259,10 @@ export interface FakeConduit {
   orders: Map<string, FakeOrder>;
   /** The next save of a run order answers 500, once (a failing store). */
   failNextOrderSave: boolean;
+  /** Each whole-dataset load the fake holds, by id, in the order they were made (IS6b1, IS6b2). */
+  loads: Map<string, FakeLoad>;
+  /** The next start is refused so (IS6b1's refusals), once. */
+  nextLoadRefusal: { status: number; error: string; detail: string } | undefined;
   people: Map<string, Person>;
   stop(): Promise<void>;
 }
@@ -264,6 +304,8 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     nextOtherConflict: undefined,
     orders: new Map(),
     failNextOrderSave: false,
+    loads: new Map(),
+    nextLoadRefusal: undefined,
     people: new Map(people.map((p) => [p.token, p])),
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
@@ -641,6 +683,105 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       const saved: FakeOrder = { version: now + 1, saved_by: person.id ?? "analyst-1", saved_at: new Date().toISOString(), runs_after: kept };
       fake.orders.set(dataset, saved);
       return json(res, 200, view(saved));
+    }
+    found = /^\/v1\/investigations\/([^/]+)\/datasets\/([^/]+)\/loads$/.exec(path);
+    if (found && method === "POST") {
+      if (!has("run_pipelines")) return json(res, 403, { detail: { error: "right_required", right: "run_pipelines" } });
+      const opened = visibleCase(decodeURIComponent(found[1] as string));
+      if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
+      if (opened.level === "viewer") return json(res, 403, { detail: "this action needs the editor level on the case" });
+      const dataset = decodeURIComponent(found[2] as string);
+      if (!(opened.dataset_ids ?? []).includes(dataset) || (person.datasetsDenied ?? []).includes(dataset)) {
+        return json(res, 404, { detail: "not_found" });
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(body);
+      } catch {
+        return json(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+      }
+      const given = (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : {}) as Record<string, unknown>;
+      const number = given["expected_order_version"];
+      if (Object.keys(given).some((k) => k !== "expected_order_version") || typeof number !== "number" || !Number.isInteger(number) || number < 0) {
+        return json(res, 422, { detail: [{ type: "int_type", loc: ["body", "expected_order_version"], msg: "Input should be a valid integer" }] });
+      }
+      const now = fake.orders.get(dataset)?.version ?? 0;
+      if (number !== now) {
+        return json(res, 409, {
+          error: "run_order_refused",
+          detail: `you meant version ${number} of the run order, but it is now version ${now}: read it again before loading the dataset`,
+        });
+      }
+      if (fake.nextLoadRefusal !== undefined) {
+        const refusal = fake.nextLoadRefusal;
+        fake.nextLoadRefusal = undefined;
+        return json(res, refusal.status, { error: refusal.error, detail: refusal.detail });
+      }
+      const loadId = `load-${fake.loads.size + 1}`;
+      fake.loads.set(loadId, {
+        dataset,
+        hiddenFrom: new Set(),
+        report: {
+          load_id: loadId,
+          dataset_id: dataset,
+          started_by: person.id ?? "analyst-1",
+          started_at: new Date().toISOString(),
+          finished_at: null,
+          order_version: now,
+          order_stored: now > 0,
+          order_words: now > 0 ? `The pipelines ran in version ${now} of the run order.` : "No run order was stored, so the pipelines ran one at a time by name.",
+          status: "running",
+          status_words: "Running",
+          ran: 0,
+          failed: 0,
+          not_run: 0,
+          summary_words: "0 ran, 0 failed, 0 not run",
+          where_it_stopped: [],
+          steps: [],
+        },
+      });
+      return json(res, 202, { load_id: loadId, status: "running" });
+    }
+    found = /^\/v1\/datasets\/([^/]+)\/loads(?:\/([^/]+))?$/.exec(path);
+    if (found && method === "GET") {
+      if (!has("edit_pipelines")) return json(res, 403, { detail: { error: "right_required", right: "edit_pipelines" } });
+      const dataset = decodeURIComponent(found[1] as string);
+      if (!visibleDataset(dataset)) return json(res, 404, { detail: "not_found" });
+      const mine = [...fake.loads.entries()].filter(([, l]) => l.dataset === dataset && !l.hiddenFrom.has(person.token));
+      const asked = found[2];
+      if (asked !== undefined) {
+        const held = mine.find(([id]) => id === decodeURIComponent(asked));
+        return held ? json(res, 200, held[1].report) : json(res, 404, { detail: "not_found" });
+      }
+      const limitRaw = target.searchParams.get("limit");
+      const limit = limitRaw === null ? 50 : Number(limitRaw);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+        return json(res, 422, { detail: [{ type: "less_than_equal", loc: ["query", "limit"], msg: "Input should be less than or equal to 50" }] });
+      }
+      const newest = mine.reverse();
+      const before = target.searchParams.get("before");
+      let from = 0;
+      if (before !== null) {
+        const at = /^c(\d+)$/.exec(before);
+        if (!at) return json(res, 422, { detail: "before is not a cursor this list gave: read the list again from its start" });
+        from = Number(at[1]);
+      }
+      const page = newest.slice(from, from + limit);
+      const line = ([, l]: [string, FakeLoad]): unknown => {
+        const r = l.report;
+        return {
+          load_id: r["load_id"],
+          started_by: r["started_by"],
+          started_at: r["started_at"],
+          finished_at: r["finished_at"],
+          status: r["status"],
+          status_words: r["status_words"],
+          ran: r["ran"],
+          failed: r["failed"],
+          not_run: r["not_run"],
+        };
+      };
+      return json(res, 200, { loads: page.map(line), next_before: newest.length > from + limit ? `c${from + limit}` : null });
     }
     return json(res, 404, { detail: "Not Found" });
   };
