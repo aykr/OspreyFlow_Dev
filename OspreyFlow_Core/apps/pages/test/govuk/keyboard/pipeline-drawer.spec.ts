@@ -7,6 +7,7 @@ import { deliveryRow, editor, seedPreview, startEditorService } from "../../supp
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { definitionWalk, drawerWalk, previewWalk } from "../pipelineDrawerWalk.js";
+import { previewGraphWalk, previewPerson } from "../previewGraphWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -39,6 +40,15 @@ test.describe("a pipeline step's drawer with scripts", () => {
     const s = await startEditorService(assets);
     try {
       await definitionWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("PD45: by keyboard alone, Tab reaches the graph preview and the arrow keys reach every node and link, each said", async ({ page }) => {
+    const s = await startEditorService(assets, previewPerson());
+    try {
+      await previewGraphWalk(page, s.base);
     } finally {
       await s.stop();
     }

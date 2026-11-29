@@ -7,6 +7,7 @@ import { deliveryRow, editor, seedPreview, startEditorService } from "../../supp
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { definitionWalk, drawerWalk, previewWalk } from "../pipelineDrawerWalk.js";
+import { previewGraphScriptsOffWalk, previewPerson } from "../previewGraphWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -40,6 +41,15 @@ test.describe("a pipeline step's drawer with scripts switched off", () => {
     const s = await startEditorService(assets);
     try {
       await definitionWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("PD46: with scripts off the graph preview's region says so, and the tables show the same rows", async ({ page }) => {
+    const s = await startEditorService(assets, previewPerson());
+    try {
+      await previewGraphScriptsOffWalk(page, s.base);
     } finally {
       await s.stop();
     }

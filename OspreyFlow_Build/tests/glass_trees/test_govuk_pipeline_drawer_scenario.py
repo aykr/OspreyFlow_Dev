@@ -58,6 +58,7 @@ THIS_FILE = "test_govuk_pipeline_drawer_scenario.py"
 TESTS = {
     "pipeline-drawer.test.ts": PAGES / "test" / "govuk" / "pipeline-drawer.test.ts",
     "pipeline-preview.test.ts": PAGES / "test" / "govuk" / "pipeline-preview.test.ts",
+    "pipeline-preview-graph.test.ts": PAGES / "test" / "govuk" / "pipeline-preview-graph.test.ts",
     "pipeline-definition.test.ts": PAGES / "test" / "govuk" / "pipeline-definition.test.ts",
     "govuk/keyboard/pipeline-drawer.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "pipeline-drawer.spec.ts",
     "govuk/scripts-off/pipeline-drawer.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "pipeline-drawer.spec.ts",
@@ -111,10 +112,19 @@ BRIEF: dict[str, tuple[str, str]] = {
     "PD36": ("the definition's keyboard walk", "govuk/keyboard/pipeline-drawer.spec.ts"),
     "PD37": ("the same with scripts off", "govuk/scripts-off/pipeline-drawer.spec.ts"),
     "PD38": ("a save refused when the stored definition moved (O7 (a))", "pipeline-definition.test.ts"),
+    # The graph preview (slice PV2).
+    "PD39": ("the dry run's own nodes and links, as the tables count them", "pipeline-preview-graph.test.ts"),
+    "PD40": ("rejected rows in their table alone", "pipeline-preview-graph.test.ts"),
+    "PD41": ("no region and no data block without the right to test", "pipeline-preview-graph.test.ts"),
+    "PD42": ("access control: nothing the tables do not count, no identifier", "pipeline-preview-graph.test.ts"),
+    "PD43": ("I20's planted fault: the window gate names the page", "pipeline-preview-graph.test.ts"),
+    "PD44": ("Sigma in the graph module's bundle alone", "pipeline-preview-graph.test.ts"),
+    "PD45": ("the graph preview's keyboard walk", "govuk/keyboard/pipeline-drawer.spec.ts"),
+    "PD46": ("the same with scripts off", "govuk/scripts-off/pipeline-drawer.spec.ts"),
 }
 #: The rows of the drawer's Preview belong to the preview's own FUNCTIONS row; the rest to the Pipelines place's.
 PREVIEW_ROW = "studio-preview"
-PREVIEW_IDS = {f"PD{n}" for n in range(15, 27)}
+PREVIEW_IDS = {f"PD{n}" for n in (*range(15, 27), *range(39, 47))}
 PAGE_ONLY = {"PD14"}
 NONE_PREFIX = "none:"
 
@@ -366,8 +376,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         if sid not in named:
             found.append(f"FUNCTIONS row {owner} does not name {sid}")
     preview = rows[PREVIEW_ROW]
-    if preview["route"] != "" or preview["slice"] != "IS4" or "apps/pages/server/pipelinePreview.ts" not in preview["where"]:
-        found.append(f"FUNCTIONS row {PREVIEW_ROW} is not IS4's, names no pages file, or has a route before PV2")
+    # PV2 completed the preview on the GOV.UK tree: its own route, which no other row gives; "planned", the Default twin owed.
+    if preview["route"] != "/studio/pipelines/preview" or preview["slice"] != "IS4" or "apps/pages/server/pipelinePreview.ts" not in preview["where"]:
+        found.append(f"FUNCTIONS row {PREVIEW_ROW} is not IS4's at /studio/pipelines/preview, or names no pages file")
     # IS4e completed the function on the GOV.UK tree, so the route is the page's; "built" is the Default tree's twin, owed for 0.7.5.
     if row["route"] != "/studio/pipelines" or row["status"] != "planned":
         found.append(f"FUNCTIONS row {ROW} is not planned at /studio/pipelines: IS4e completed the GOV.UK tree's function")
