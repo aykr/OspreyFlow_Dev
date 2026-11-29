@@ -8,13 +8,15 @@ and (b) the page's test that proves it, by id; every row runs on the GOV.UK tree
 * a scenario with no page test, or a page test with no scenario -> `test_the_real_inputs_have_no_problem`
 * a row whose words are not in the file it cites                  -> `test_cited_words_that_are_not_in_the_source_are_caught`
 * a row on another tree                                            -> `test_a_row_on_another_tree_is_caught`
-* the FUNCTIONS row without SN's ids, or with a route before IS5b4 -> `test_the_function_row_without_the_ids_or_with_a_route_is_caught`
+* the FUNCTIONS row without SN's ids, or without its route         -> `test_the_function_row_without_the_ids_or_its_route_is_caught`
 * the page's own path not in the route list once                   -> `test_the_page_s_own_route_is_listed_once`
 * the page's words saying "recipe" or "target model"               -> `test_a_forbidden_word_in_the_page_is_caught`
 * the module on the wrong tree, or naming no place                 -> `test_the_module_on_the_default_tree_or_with_no_place_is_caught`
 
 IS5b2 adds SN11 to SN22 (one source's page, `?source=`, and the refresh by form, `POST /studio/sources`) and their page test,
-`govuk/studio-source.test.ts`.
+`govuk/studio-source.test.ts`. IS5b3 adds SN23 to SN32 (`govuk/studio-source-governance.test.ts`). IS5b4 adds SN33 to SN46
+(registering a source, step by step, and *Add files*; `govuk/studio-source-register.test.ts`) and writes the row's route,
+`/studio/sources`.
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path: `spec/08`, and under
 `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `apps/pages/server/pageList.ts`,
@@ -48,19 +50,20 @@ PAGE_TESTS = {
     "govuk/studio-sources.test.ts": PAGES / "test" / "govuk" / "studio-sources.test.ts",
     "govuk/studio-source.test.ts": PAGES / "test" / "govuk" / "studio-source.test.ts",
     "govuk/studio-source-governance.test.ts": PAGES / "test" / "govuk" / "studio-source-governance.test.ts",
+    "govuk/studio-source-register.test.ts": PAGES / "test" / "govuk" / "studio-source-register.test.ts",
     "govuk/keyboard/studio-sources.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "studio-sources.spec.ts",
     "govuk/scripts-off/studio-sources.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "studio-sources.spec.ts",
 }
 
 SECTION = "## Scenario SN"
 ROW = "studio-sources"
-#: The page's own path. It is not yet the row's route: the row's route is written by IS5b4, when registering is a page too.
+#: The page's own path, and the row's route since IS5b4 made registering a source a page too.
 PATH = "/studio/sources"
 ID = re.compile(r"^SN\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(SN\d+)\b""")
 NONE_PREFIX = "none:"
 #: The rows that are a duty of the page with no counterpart in the React screen; no other row may cite none.
-PAGE_ONLY = {"SN10", "SN19", "SN22", "SN30", "SN32"}
+PAGE_ONLY = {"SN10", "SN19", "SN22", "SN30", "SN32", "SN43", "SN45", "SN46"}
 #: What the brief asks of the page, each line with its rows: a line with no row is a behaviour nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
     "the registered sources as a table with five columns": ("SN1",),
@@ -97,6 +100,21 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the edits' anti-forgery": ("SN30",),
     "the edits by keyboard (rule 13)": ("SN31",),
     "the edits with scripts off": ("SN32",),
+    # IS5b4: registering a source, step by step, and Add files.
+    "a file source through every step: one POST of exactly the answers; 303 to the new source's page": ("SN33",),
+    "every file already registered: React's empty sentence, no Next": ("SN34",),
+    "a SQL connection: table and columns, shaped as readOf shapes them": ("SN35",),
+    "Back from step 3: step 2 with its answer kept": ("SN36",),
+    "source_already_registered, source_not_offered, refresh_needs_a_key: each on its step": ("SN37",),
+    "read_refused to a non-administrator: the route's fixed words only": ("SN38",),
+    "the registration's access control, every read and the write (rule 4)": ("SN39",),
+    "a composite dataset: its refusal in words, no step after it": ("SN40",),
+    "a hidden field tampered with: the Conduit's refusal said": ("SN41",),
+    "Add files to the case: a link to GG3e's form": ("SN42",),
+    "the registration's anti-forgery": ("SN43",),
+    "the registration by keyboard, React's register case and the six connector cases (rule 13)": ("SN44",),
+    "the registration with scripts off": ("SN45",),
+    "the row: route /studio/sources, listed once": ("SN46",),
 }
 FORBIDDEN = re.compile(r"\brecipe|target\s+model", re.IGNORECASE)
 
@@ -218,8 +236,8 @@ def problems(data: dict[str, Any]) -> list[str]:
         missing = sorted(set(rows) - have)
         if missing:
             found.append(f"FUNCTIONS row {ROW} does not name {missing}")
-        if row["route"] != "":
-            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, which waits for IS5b4")
+        if row["route"] != PATH:
+            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, not {PATH!r}")
     found += route_problems(data)
     module = data["module"]
     for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'methods: ["GET", "POST"]', 'trees: ["govuk"]', 'place: { area: "studio", id: "sources" }'):
@@ -264,7 +282,8 @@ def test_the_walks_open_the_place_by_keyboard_with_scripts_and_without() -> None
     """Rule 13: the Sources tab is reached and opened by keyboard, with scripts and without, and nothing is clicked."""
     keyboard = read(PAGE_TESTS["govuk/keyboard/studio-sources.spec.ts"])
     off = read(PAGE_TESTS["govuk/scripts-off/studio-sources.spec.ts"])
-    steps = ("opensSourcesByKeyboard", "reprofilesAndOpensInAPipeline", "pausesWithWhyAndResumes", "readsAgain", "editsTheGovernance", "declaresTheDefaultMarking")
+    steps = ("opensSourcesByKeyboard", "reprofilesAndOpensInAPipeline", "pausesWithWhyAndResumes", "readsAgain", "editsTheGovernance", "declaresTheDefaultMarking",
+             "registersAFileSource", "registersThroughAConnection")
     for text in (keyboard, off):
         assert "withStudio(" in text
         for step in steps:
@@ -275,6 +294,10 @@ def test_the_walks_open_the_place_by_keyboard_with_scripts_and_without() -> None
                    '"button: Resume the refresh"', '"button: Refresh now"', *[f"export async function {step}(" for step in steps]):
         assert needle in walk, needle
     assert ".click(" not in walk
+    # IS5b4: React's register case, and each of its six connector cases, by keyboard and with scripts off.
+    for text in (keyboard, off):
+        for kind in ('"sql"', '"api"', '"json"', '"s3"', '"athena-table"', '"athena-named"'):
+            assert kind in text, kind
 
 
 # ---------------------------------------------------------------------------- planted faults
@@ -324,14 +347,14 @@ def test_the_section_moved_to_the_end_is_caught() -> None:
     assert any("Scenario SN follows" in p for p in problems(data))
 
 
-def test_the_function_row_without_the_ids_or_with_a_route_is_caught() -> None:
+def test_the_function_row_without_the_ids_or_its_route_is_caught() -> None:
     data = planted()
     for row in data["functions"]:
         if row["id"] == ROW:
-            row["route"] = PATH
+            row["route"] = ""
             row["scenario"] = "B1, B2, B3, B13"
     found = problems(data)
-    assert any(f"{ROW} has the route '{PATH}'" in p for p in found)
+    assert any(f"{ROW} has the route '', not '{PATH}'" in p for p in found)
     assert any(f"{ROW} does not name ['SN1', 'SN10', 'SN11'" in p for p in found)
 
 
