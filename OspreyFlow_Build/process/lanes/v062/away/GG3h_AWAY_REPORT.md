@@ -134,3 +134,23 @@ exactly the lit items by hand, which no case does.
   lit*.
 - Only Chromium was run. The full pages and workspace suites and the brief's whole pytest list were not run.
 - Nothing of the owner's kind.
+
+## Catch-up, 29 November 2026
+
+Reviewed in unit GRAPH2 (`catchup/graph2`), level with `origin/main` at `7a256e323` (nothing to merge from it), with the reviewed
+spine `catchup/graph` (`4f9e3c677`) and every GRAPH2 tip merged in: `away/GG3i` (which carries GG2f3 and GG3h), `away/SE9l`,
+`away/I7a` and `away/GG2h2`. Every command was run from `OspreyFlow_Core` through `d246_ns.sh` at nice 19.
+
+- The whole page-service vitest run gave 7 failed and 1446 passed. Five of the seven were 5-second timeouts under load
+  (AQ1, CS61, GV3, GV19 and AC9). Run with the machine quiet they pass: GV3 took 3.4 s and GV19 3.7 s. The other two are the asset
+  traversal probes, which fail only in the d246 namespace: its TMPDIR is under `~/.cache`, and `sendFile` refuses a dot-folder, so
+  the deliberately leaky route cannot leak there. This unit does not touch either file.
+- Browser specs (Chromium): `live-labels`, `live-graph-over-cap`, `live-lit`, `live-playback`, `live-graph`,
+  `keyboard/live-graph`, `keyboard/help` and `scripts-off/live-graph`: 97 passed.
+- The whole of `tests/glass_trees`, with the SE9l files: 1985 passed, 6 failed. All six are the spine's known reds, listed in GRAPH1's
+  report: the five glass-shared guards wait on Q-GRAPH1-4, and the Sigma window stays red until WS4b.
+- `npm run typecheck` and `npm run build --workspace apps/pages` pass. glass-shared's own tests: 536 passed. The workspace's
+  playback, crossfilter, canvas, timeline, analytics and reports tests, with the keyboard registry test: 766 passed.
+- Fixed: two merge conflicts, each resolved by keeping both sides. In `live-graph.page.ts`, the spine's group refresh and GG3i's
+  lit and playback refresh. In `glassShared.d.ts`, GG2f3's `viewBody` and GG3c's `eventsElsewhereParts`. In spec/08 the GG2h2
+  conflict kept the merged side, whose paragraph already holds all of GG2h2's.
