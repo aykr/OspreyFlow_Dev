@@ -251,8 +251,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       "Order 0010 → Northgate Depot · Delivered to · 1 record",
     ]);
     // One read for the links, and nothing read of a node besides.
-    expect(calls(w.conduit).filter((c) => c.includes("busiest-links"))).toHaveLength(1);
-    expect(calls(w.conduit).every((c) => c.includes("/explore/"))).toBe(true);
+    expect(readsProblems(calls(w.conduit), READS(CASE))).toEqual([]);
   });
 
   it("EX6: the busiest days, and the groups and bridges, each counted against how many there are", async () => {
@@ -275,8 +274,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     const res = await getAs(w, pageOf(CASE));
     expect(res.status).toBe(200);
     const groups = sectionOf(res.text, "groups");
-    expect(paragraphsOf(groups)).toEqual(["Too large to group here: 300,000 links, more than 250,000."]);
-    expect(groups).not.toMatch(/<(ol|ul|a|form|button)\b/);
+    expect(cappedProblems(groups, "Too large to group here: 300,000 links, more than 250,000.")).toEqual([]);
     expect(mainText(res.text)).not.toMatch(/save as a view|promote|batch|filter/i);
     for (const id of ["holds", "top", "types", "links", "days", "news"]) expect(sectionOf(res.text, id), id).not.toBe("");
     const nodes = await world({ answers: { groups: { status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 50000, would_be: 61234, options: ["save_as_view", "filter", "promote_to_batch"] } } } });
@@ -342,6 +340,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       `?case=${CASE}&type=Order&type=Site`,
       `?case=${CASE}&view=all`,
       `?case=${CASE}&limit=50`,
+      `?case=${CASE}&type=${"T".repeat(101)}`,
     ];
     for (const query of queries) {
       w.conduit.calls.splice(0);
@@ -399,7 +398,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       expect(res.status, label).toBe(502);
       expect(failedProblems(res.text), label).toEqual([]);
     }
-  });
+  }, 30_000);
 
   it("EX17: a failed read draws nothing (502); an ended session says to sign in again (401)", async () => {
     const failures: WorldOptions[] = [
@@ -541,14 +540,20 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       expect(rankingProblems(opened, want)).toEqual([]);
       // The type's figure counted on the page: the rows drawn, not the route's total.
       expect(rankingProblems(opened.replace("The 5 most connected of 3,200.", "The 5 most connected of 5."), want)).not.toEqual([]);
-      // An end looked up in another read: a sixth read before the links'.
-      const real = [...calls(w.conduit)];
-      expect(real.filter((c) => c.includes("/nodes/"))).toEqual([]);
+      // An end looked up in another read: the reads' check is the exact list (EX1, EX5), so one more read is found.
+      w.conduit.calls.splice(0);
+      await getAs(w, pageOf(CASE));
+      expect(readsProblems(calls(w.conduit), READS(CASE))).toEqual([]);
+      const looked = [...calls(w.conduit)];
+      looked.splice(3, 0, `GET /v1/investigations/${CASE}/nodes/n-halloran`);
+      expect(readsProblems(looked, READS(CASE))).not.toEqual([]);
       // A first part of the groups drawn past the cap.
       const capped = await world({ answers: { groups: { status: 409, body: { error: "limit_exceeded", cap_kind: "edges", cap: 250000, would_be: 300000 } } } });
       const groups = sectionOf((await getAs(capped, pageOf(CASE))).text, "groups");
-      expect(groups).not.toMatch(/<ol\b/);
-      expect(`${groups}<ol><li>Group of 3,669</li></ol>`).toMatch(/<ol\b/);
+      const said = "Too large to group here: 300,000 links, more than 250,000.";
+      expect(cappedProblems(groups, said)).toEqual([]);
+      expect(cappedProblems(groups.replace("</p>", "</p><ol><li>Group of 3,669 · mostly Order · around Ashby Packaging</li></ol>"), said)).not.toEqual([]);
+      expect(cappedProblems(groups.replace("</p>", '</p><p><a href="/cases/graph/batch">Save a smaller view</a></p>'), said)).not.toEqual([]);
       // An id in a data- attribute, `confirmed_by` or `recipe_id` printed.
       const page = (await getAs(w, pageOf(CASE))).text;
       expect(idProblems(page)).toEqual([]);
@@ -643,6 +648,18 @@ async function realAnswers(): Promise<Record<"counts" | "most-connected" | "busi
     out[what] = await res.json();
   }
   return out as Record<"counts" | "most-connected" | "busiest-links" | "busiest-days" | "groups" | "whats-new", unknown>;
+}
+
+/** The reads of a render: exactly these, in this order, nothing more (EX1, EX5). */
+const readsProblems = (sent: string[], expected: string[]): string[] =>
+  JSON.stringify(sent) === JSON.stringify(expected) ? [] : [`the reads were ${JSON.stringify(sent)}, not ${JSON.stringify(expected)}`];
+
+/** The groups' block past the cap: both figures in one sentence, no group and no option (EX7). */
+function cappedProblems(block: string, said: string): string[] {
+  const found: string[] = [];
+  if (JSON.stringify(paragraphsOf(block)) !== JSON.stringify([said])) found.push(`the block says ${JSON.stringify(paragraphsOf(block))}`);
+  if (/<(ol|ul|li|a|form|button)\b/.test(block)) found.push("the block draws a group or offers an option past the cap");
+  return found;
 }
 
 /** No id of the world's nodes, links, groups, loads or people anywhere in the page (EX9). */

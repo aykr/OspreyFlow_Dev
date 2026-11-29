@@ -160,11 +160,28 @@ export function wireEdge(edge: FixtureEdge): Record<string, unknown> {
 
 const byId = (a: { id: string }, b: { id: string }): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-/** What the reader may see of a case: its nodes within their clearance, and its links within it whose ends both are. */
-function visible(c: ExploreCase, clearance: number): { nodes: Map<string, FixtureNode>; edges: FixtureEdge[] } {
+interface Seen {
+  nodes: Map<string, FixtureNode>;
+  edges: FixtureEdge[];
+  /** Each seen node's links, of every type, and the seen links most first: kept, since a case's graph does not change in a run. */
+  degree: Map<string, number>;
+  busiest: FixtureEdge[];
+}
+
+/** What the reader may see of a case: its nodes within their clearance, and its links within it whose ends both are. Counted once a
+ * case and clearance (the fixture's cases are not changed once it starts), so a test of many renders is not slowed by the counting. */
+const SEEN = new WeakMap<ExploreCase, Map<number, Seen>>();
+function visible(c: ExploreCase, clearance: number): Seen {
+  const held = SEEN.get(c)?.get(clearance);
+  if (held) return held;
   const nodes = new Map(c.nodes.filter((n) => (n.marking ?? 0) <= clearance).map((n) => [n.id, n]));
   const edges = c.edges.filter((e) => (e.marking ?? 0) <= clearance && nodes.has(e.source) && nodes.has(e.target));
-  return { nodes, edges };
+  const degree = new Map<string, number>();
+  for (const e of edges) for (const end of [e.source, e.target]) degree.set(end, (degree.get(end) ?? 0) + 1);
+  const busiest = [...edges].sort((a, b) => b.occurrences - a.occurrences || byId(a, b));
+  const seen = { nodes, edges, degree, busiest };
+  SEEN.set(c, (SEEN.get(c) ?? new Map<number, Seen>()).set(clearance, seen));
+  return seen;
 }
 
 /** The simple routes of exactly `length` links from `source` to `target` through what is seen, in a stable order (by the ids of their
@@ -288,8 +305,7 @@ export async function exploreConduit(options: ExploreConduitOptions): Promise<Ex
       const p = page();
       if ("status" in p) return p;
       if (replaced) return replaced;
-      const degree = new Map<string, number>();
-      for (const e of seen.edges) for (const end of [e.source, e.target]) degree.set(end, (degree.get(end) ?? 0) + 1);
+      const degree = seen.degree;
       const type = query.get("entity_type");
       const ranked = [...seen.nodes.values()]
         .filter((node) => type === null || node.type === type)
@@ -301,7 +317,7 @@ export async function exploreConduit(options: ExploreConduitOptions): Promise<Ex
       const p = page();
       if ("status" in p) return p;
       if (replaced) return replaced;
-      const ranked = [...seen.edges].sort((a, b) => b.occurrences - a.occurrences || byId(a, b));
+      const ranked = seen.busiest;
       const links = ranked.slice(p.offset, p.offset + p.limit).map((e) => ({ edge: wireEdge(e), source: wireNode(seen.nodes.get(e.source) as FixtureNode), target: wireNode(seen.nodes.get(e.target) as FixtureNode) }));
       return { status: 200, body: { links, total: ranked.length, offset: p.offset, computed_at } };
     }

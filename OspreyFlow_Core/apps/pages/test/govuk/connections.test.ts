@@ -294,7 +294,7 @@ describe("Find connections on the GOV.UK tree (scenario EX)", () => {
       expect(res.status, label).toBe(502);
       expect(failedProblems(res.text), label).toEqual([]);
     }
-  });
+  }, 30_000);
 
   it("EX17: a failed read draws nothing (502); an ended session says to sign in again (401)", async () => {
     const failures: [WorldOptions, Record<string, string>][] = [
@@ -462,7 +462,7 @@ describe("Find connections on the GOV.UK tree (scenario EX)", () => {
       }
     }
     expect(found).toEqual([]);
-  });
+  }, 30_000);
 });
 
 /** A failed read: the alert, and no route or match drawn (EX17). */

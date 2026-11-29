@@ -54,7 +54,8 @@ export function stateOf(query: Request["query"]): ExploreState | undefined {
   if (Object.keys(query).some((key) => !KEYS.has(key))) return undefined;
   const { case: caseId, type, more, offset } = query;
   if (!plain(caseId)) return undefined;
-  if (type !== undefined && !plain(type)) return undefined;
+  // A type the route would refuse (`Query(max_length=100)`) is not one the page takes, so it is never asked.
+  if (type !== undefined && (!plain(type) || type.length > 100)) return undefined;
   if ((more === undefined) !== (offset === undefined)) return undefined;
   if (more !== undefined && !BLOCKS.includes(more as Block)) return undefined;
   if (offset !== undefined && (typeof offset !== "string" || !/^\d{1,9}$/.test(offset))) return undefined;
