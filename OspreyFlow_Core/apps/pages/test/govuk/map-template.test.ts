@@ -175,3 +175,103 @@ describe("the Map step's row template drawn (Scenario MF, rows MF19 to MF27)", (
     expect(html).toMatch(/<script type="module" src="[^"]*map-template[^"]*"|map-template/);
   });
 });
+
+// ------------------------------------------------------------------------------------------------ binding by drag and keyboard (IS4m2b)
+
+/** A drop, as the module sends it: the Map step's own form (its Close form, with the working copy), with the column held and the element. */
+async function drop(w: World, html: string, element: string, column: string): Promise<string> {
+  const { JSDOM } = (await import(JSDOM_NAME)) as { JSDOM: new (h: string) => { window: Window & typeof globalThis } };
+  const form = new JSDOM(html).window.document.querySelector<HTMLButtonElement>("#map button[value='mapclose']")?.form;
+  if (!form) throw new Error("no Map step form");
+  const fields: Record<string, string> = {};
+  for (const el of Array.from(form.elements) as HTMLInputElement[]) if (el.name && el.tagName !== "BUTTON") fields[el.name] = el.value;
+  const all: Record<string, string> = { ...fields, mheld: column, action: `drop:${element}` };
+  const { _csrf: _ignored, ...rest } = all;
+  return (await w.post("/studio/pipelines", rest)).text;
+}
+const mapSection = (html: string): string => /<section class="pipeline-map" id="map"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+const templateOf = (html: string): { entities: { ref: string; properties: Record<string, unknown> }[] } =>
+  JSON.parse(decode(/<input type="hidden" name="template" value="([^"]*)">/.exec(html)?.[1] ?? "null"));
+const alertOf = (html: string): string => textOf(/<div class="govuk-error-summary" role="alert">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
+
+describe("binding by drag and by keyboard on the drawn row template (Scenario MF, rows MF28 to MF37)", () => {
+  it("MF28: delivered_at dropped on the Delivery, one field fitting, is bound through the step's own bind, with its adapter", async () => {
+    const w = await make(mapper());
+    const after = await drop(w, (await w.get(MAP("delivery"))).text, "item:delivery", "delivered_at");
+    expect(templateOf(after).entities[0]?.properties["delivered_at"]).toEqual({ field: "delivered_at", transform: "datetime" });
+    expect(textOf(mapSection(after))).not.toContain("delivered_at chosen");
+  });
+
+  it("MF29: driver dropped on the Organisation, several fields fitting: held, each fitting field offers Bind here, nothing bound", async () => {
+    const w = await make(mapper());
+    const after = await drop(w, (await w.get(MAP("delivery"))).text, "item:org", "driver");
+    expect(mapSection(after)).toContain("Map: org (Organisation)");
+    expect(textOf(mapSection(after))).toContain("driver chosen: choose the field it binds, or let it go.");
+    const offered = [...mapSection(after).matchAll(/name="action" value="bindhere:([a-z_]+)"/g)].map((m) => m[1]);
+    expect(offered).toEqual(["company_number", "name", "notes"]);
+    expect(templateOf(after).entities[1]?.properties).toEqual({});
+  });
+
+  it("MF30: dropped on an element with no free field, it is said, and nothing changes", async () => {
+    const full = { ...TEMPLATE, entities: [TEMPLATE.entities[0], { ...TEMPLATE.entities[1], properties: { company_number: { field: "delivery_ref" }, name: { field: "driver" }, notes: { field: "notes" } } }] };
+    const w = await make(mapper({ template: full }));
+    const page = (await w.get(MAP("org"))).text;
+    const after = await drop(w, page, "item:org", "depot_code");
+    expect(alertOf(after)).toContain("No field of org is free for depot_code: each is bound.");
+    expect(templateOf(after)).toEqual(templateOf(page));
+  });
+
+  it("MF31: Choose holds a column, each fitting field offers Bind here, and that binds it", async () => {
+    const w = await make(mapper());
+    const held = await press(w, (await w.get(MAP("delivery"))).text, "choose:delivered_at");
+    expect(textOf(mapSection(held))).toContain("delivered_at chosen: choose the field it binds, or let it go.");
+    expect(mapSection(held)).toContain(">Bind delivered_at here<");
+    const bound = await press(w, held, "bindhere:delivered_at");
+    expect(templateOf(bound).entities[0]?.properties["delivered_at"]).toEqual({ field: "delivered_at", transform: "datetime" });
+  });
+
+  it("MF32: Let go lets the column go, and says so", async () => {
+    const w = await make(mapper());
+    const held = await press(w, (await w.get(MAP("delivery"))).text, "choose:notes");
+    const gone = await press(w, held, "letgo");
+    expect(textOf(mapSection(gone))).toContain("notes let go.");
+    expect(mapSection(gone)).not.toContain("bindhere:");
+  });
+
+  it("MF33: a bound column is outlined and reads Bound, never faded", async () => {
+    const w = await make(mapper());
+    const bound = await press(w, await press(w, (await w.get(MAP("delivery"))).text, "choose:delivered_at"), "bindhere:delivered_at");
+    const rowOf = /<tr class="govuk-table__row map-step__column--bound" data-column="delivered_at">[\s\S]*?<\/tr>/.exec(mapSection(bound))?.[0] ?? "";
+    expect(textOf(rowOf)).toContain("Bound: delivery.delivered_at");
+    const css = readFileSync(join(PAGES, "..", "..", "packages", "design", "primitives.css"), "utf8");
+    const rule = /\.map-step__column--bound\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(/outline:/);
+    expect(rule).not.toMatch(/opacity|filter/);
+  });
+
+  it("MF34: a column forged that is not in the table is refused in words, and nothing is bound", async () => {
+    const w = await make(mapper());
+    const page = (await w.get(MAP("delivery"))).text;
+    const after = await drop(w, page, "item:delivery", "a_column_of_another_dataset");
+    expect(alertOf(after)).toContain("That column is not one of the table's.");
+    expect(templateOf(after)).toEqual(templateOf(page));
+  });
+
+  it("MF35: the Map step's own route opens the pipeline's Map step and reads nothing itself", async () => {
+    const w = await make(mapper());
+    const before = w.conduit.calls.length;
+    const res = await w.get(`/studio/pipelines/map?case=${CASE_ID}&pipeline=${PIPELINE_ID}&item=delivery`);
+    expect(res.status).toBe(303);
+    expect(res.headers["location"]).toBe(`/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=map&item=delivery#map`);
+    expect(w.conduit.calls.length).toBe(before);
+    expect((await w.get(`/studio/pipelines/map?case=${CASE_ID}&pipeline=${PIPELINE_ID}`)).headers["location"]).toBe(`/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+    expect((await w.get("/studio/pipelines/map?case=..%2F&pipeline=x")).headers["location"]).toBe("/studio/pipelines");
+  });
+
+  it("MF37: no row is draggable in the page as the server draws it: the module alone makes them so", async () => {
+    const w = await make(mapper());
+    const html = (await w.get(MAP("delivery"))).text;
+    expect(mapSection(html)).not.toMatch(/draggable=/);
+    expect(mapSection(html)).toContain('value="choose:delivered_at"');
+  });
+});

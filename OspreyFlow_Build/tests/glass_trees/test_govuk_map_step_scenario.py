@@ -58,6 +58,10 @@ BRIEF: dict[str, str] = {
     **{f"MF{n}": "map-template.test.ts" for n in (19, 20, 21, 22, 23, 24, 25)},
     "MF26": "govuk/keyboard/map-step.spec.ts",
     "MF27": "govuk/scripts-off/map-step.spec.ts",
+    # Binding by drag and by keyboard (slice IS4m2b).
+    **{f"MF{n}": "map-template.test.ts" for n in (28, 29, 30, 31, 32, 33, 34, 35)},
+    "MF36": "govuk/keyboard/map-step.spec.ts",
+    "MF37": "govuk/scripts-off/map-step.spec.ts",
 }
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|'|`)(MF\d+)[:,]""")
 SPEC_09_SAYS = (
@@ -75,6 +79,9 @@ SPEC_09_SAYS = (
     "The row template, drawn",
     "as built, IS4m2a",
     "The drawing needs scripts; the forms below do the same job.",
+    "Binding by drag, and by keyboard",
+    "as built, IS4m2b",
+    "/studio/pipelines/map",
 )
 
 

@@ -81,3 +81,18 @@ export async function mapTemplateScriptsOffWalk(page: Page, base: string): Promi
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Adapter", { exact: true })).toBeVisible();
 }
+
+/**
+ * A column bound by keyboard (slice IS4m2b; scenarios MF36 and MF37): Choose on the column, then Bind here on the field, each a
+ * button reached by focus and pressed by Enter, with scripts on or off; the binding read in the fields.
+ */
+export async function chooseAndBindWalk(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}${MAP_DELIVERY}`);
+  const map = (): ReturnType<Page["getByRole"]> => page.getByRole("region", { name: "Map: delivery (Delivery)" });
+  await pressOn(page, map().getByRole("button", { name: "Choose delivered_at", exact: true }));
+  await expect(map()).toContainText("delivered_at chosen: choose the field it binds, or let it go.");
+  await pressOn(page, map().getByRole("button", { name: "Bind delivered_at here", exact: true }));
+  await expect(map()).toContainText("delivered_at through datetime");
+  await expect(map()).not.toContainText("delivered_at chosen");
+}

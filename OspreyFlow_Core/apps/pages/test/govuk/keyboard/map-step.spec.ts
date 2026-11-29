@@ -6,7 +6,7 @@ import { mapper } from "../../support/mapStepFixture.js";
 import { startEditorService } from "../../support/pipelineEditorConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { mapTemplateWalk, mapStepWalk } from "../mapStepWalk.js";
+import { mapTemplateWalk, chooseAndBindWalk, mapStepWalk } from "../mapStepWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -30,6 +30,15 @@ test.describe("the Map step, by keyboard", () => {
     const s = await startEditorService(assets, mapper());
     try {
       await mapTemplateWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("MF36: by keyboard alone, a column chosen and bound here, the binding read", async ({ page }) => {
+    const s = await startEditorService(assets, mapper());
+    try {
+      await chooseAndBindWalk(page, s.base);
     } finally {
       await s.stop();
     }

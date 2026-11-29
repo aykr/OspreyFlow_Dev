@@ -6,7 +6,7 @@ import { mapper } from "../../support/mapStepFixture.js";
 import { startEditorService } from "../../support/pipelineEditorConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { mapTemplateScriptsOffWalk, mapStepWalk } from "../mapStepWalk.js";
+import { mapTemplateScriptsOffWalk, chooseAndBindWalk, mapStepWalk } from "../mapStepWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -31,6 +31,15 @@ test.describe("the Map step, with scripts switched off", () => {
     const s = await startEditorService(assets, mapper());
     try {
       await mapTemplateScriptsOffWalk(page, s.base);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test("MF37: with scripts off, Choose and Bind here bind a column, as forms", async ({ page }) => {
+    const s = await startEditorService(assets, mapper());
+    try {
+      await chooseAndBindWalk(page, s.base);
     } finally {
       await s.stop();
     }

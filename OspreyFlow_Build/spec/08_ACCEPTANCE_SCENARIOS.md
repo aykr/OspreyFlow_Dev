@@ -1156,7 +1156,7 @@ scripts-off case of the GOV.UK tree's folder.
 | PC44 | With scripts off there is no palette and no dot, and the editor's own forms add the item and the link. | `apps/pages/PARITY_EXCEPTIONS.yaml` "scripts-off-drawn-canvas" | `govuk/scripts-off/pipeline-canvas.spec.ts` | GOV.UK |
 
 
-## Scenario MF — The Map step's bindings by form, on the GOV.UK tree (slices IS4m1a, IS4m1b and IS4m2a; IS4m2b adds its rows in place)
+## Scenario MF — The Map step's bindings by form, on the GOV.UK tree (slices IS4m1a, IS4m1b, IS4m2a and IS4m2b)
 
 **Status: written first, 29 November 2026** (ADR-152 decision 12; ADR-140 Amendment 23; `09_INGEST_STUDIO.md` §4 and §1.5). In
 the pipeline editor, an item's or a link's drawer opens its **Map step**, which binds the item's fields to the columns of the one
@@ -1196,6 +1196,16 @@ scripts-off case of the GOV.UK tree's folder, or `packages/glass-shared/src/inge
 | MF25 | Sigma is in the graph module's bundle alone: the drawing's page entry imports it through the module, and no other file of the pages service does. | `apps/pages/scripts/assets.mjs` "export const DRAWING_MODULES = { graph: [\"sigma\"] };" | `map-template.test.ts` | GOV.UK |
 | MF26 | By keyboard alone, in a browser: Tab reaches the drawing; the arrow keys move between its elements, each said; Enter opens one's fields. | `spec/02_GLASS_FRONTEND.md` "Every canvas action reachable by keyboard." | `govuk/keyboard/map-step.spec.ts` | GOV.UK |
 | MF27 | With scripts off the region says the drawing needs scripts and that the forms below do the same job, and the forms do. | `apps/pages/PARITY_EXCEPTIONS.yaml` "scripts-off-drawn-canvas" | `govuk/scripts-off/map-step.spec.ts` | GOV.UK |
+| MF28 | A column dropped on a drawn element (`delivered_at` on the Delivery), with one of its free fields fitting it (by the field's name, or the adapter the profile recognised it as), is bound through the Map step's own bind, with that adapter: nothing of the module's own. | `apps/workspace/keyboard/ingest-studio.spec.ts` "a column is bound in the Map editor by" | `map-template.test.ts` | GOV.UK |
+| MF29 | Dropped where several free fields fit (`driver` on the Organisation), the element's fields open with the column held and each fitting field offering *Bind driver here*; nothing is bound. | `apps/workspace/keyboard/ingest-studio.spec.ts` "a column is bound in the Map editor by" | `map-template.test.ts` | GOV.UK |
+| MF30 | Dropped on an element with no free field, it is said, and nothing is changed. | `apps/workspace/keyboard/ingest-studio.spec.ts` "a column is bound in the Map editor by" | `map-template.test.ts` | GOV.UK |
+| MF31 | By keyboard: *Choose* on a column holds it, said; each field that fits offers *Bind ‹column› here*; Enter on one binds it through the same bind. | `apps/workspace/keyboard/ingest-studio.spec.ts` "a column is bound in the Map editor by" | `map-template.test.ts` | GOV.UK |
+| MF32 | *Let go* lets the held column go, and says so. | `apps/workspace/keyboard/ingest-studio.spec.ts` "a column is bound in the Map editor by" | `map-template.test.ts` | GOV.UK |
+| MF33 | A bound column's row is outlined and reads "Bound", never faded: no opacity, its text the page's own colour. | `spec/09_INGEST_STUDIO.md` "never faded" | `map-template.test.ts` | GOV.UK |
+| MF34 | Access control (rule 4): a column forged that is not in the table the person may read is refused in words, and nothing is bound. | `services/api/app.py` "async def get_studio_recipe_profile(" | `map-template.test.ts` | GOV.UK |
+| MF35 | The Map step's row has a route of its own, `/studio/pipelines/map`, which opens the pipeline's Map step and reads nothing itself; no two rows share a route. | `scripts/tree_parity.py` "one route belongs to one function" | `map-template.test.ts` | GOV.UK |
+| MF36 | By keyboard alone, in a browser: a column chosen, bound here, and the binding read, with no pointer. | `spec/02_GLASS_FRONTEND.md` "Every canvas action reachable by keyboard." | `govuk/keyboard/map-step.spec.ts` | GOV.UK |
+| MF37 | With scripts off no row is draggable, and *Choose* and *Bind here* still bind, as forms. | `apps/pages/PARITY_EXCEPTIONS.yaml` "scripts-off-drawn-canvas" | `govuk/scripts-off/map-step.spec.ts` | GOV.UK |
 
 ## Scenario MS — The Studio's Model step as a server-rendered page, with the expected version on the draft's save and discard (slice IS2a, Default tree)
 
