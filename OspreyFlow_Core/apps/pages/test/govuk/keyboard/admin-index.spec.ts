@@ -16,7 +16,7 @@ import { bearer } from "../../support/studioWorld.js";
 
 /** The index's stops for a holder of the rights to manage people and to administer the system: the coming sections are words, no stop. */
 // The Grading scheme (slice AD3u) follows System: Running, then Policies, as React orders the groups.
-const INDEX_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: People and roles", "a: System", "a: Grading scheme", "a: Back to Home"];
+const INDEX_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: People and roles", "a: System", "a: Grading scheme", "a: Demo packs", "a: Back to Home"];
 
 let assets: Assets;
 test.beforeAll(async () => {
