@@ -11,6 +11,11 @@ import {
   EDIT_WORDS,
   FILTER_CHOICES,
   ONE_INPUT,
+  SETTABLE,
+  columnsOf,
+  lineTo,
+  linesInto,
+  unlineFrom,
   TEXT_ADAPTERS,
   addTo,
   applyTo,
@@ -23,7 +28,7 @@ import {
   savePipeline,
   sourcesOf,
 } from "./pipelineEditing.js";
-import type { Edited, Gate, OfferedList, Source } from "./pipelineEditing.js";
+import type { Columns, Edited, Gate, OfferedList, Source } from "./pipelineEditing.js";
 import { KIND_NAMES } from "./views/datasetMapWords.js";
 import { DERIVE_OPERATIONS, KEY_LABELS, SETTING_LABELS } from "./views/pipelineWords.js";
 import { readPipeline } from "./views/pipelinesWords.js";
@@ -34,7 +39,11 @@ type Graph = { nodes?: { id: string; kind: string; label: string; config?: Recor
 export type Field =
   | { kind: "text"; name: string; label: string; value: string; hint?: string }
   | { kind: "select"; name: string; label: string; value: string; options: { value: string; label: string }[] }
-  | { kind: "legend"; text: string };
+  | { kind: "legend"; text: string }
+  | { kind: "radios"; name: string; label: string; value: string; options: { value: string; label: string }[] }
+  | { kind: "check"; name: string; label: string; checked: boolean }
+  | { kind: "hidden"; name: string; value: string }
+  | { kind: "words"; text: string };
 
 export interface EditView {
   heading: string;
@@ -50,7 +59,11 @@ export interface EditView {
   steps: (DrawnStep & { action: string })[];
   add: { sources: { value: string; label: string }[] | null; sourcesWords: string | null; steps: { value: string; label: string }[] };
   reads: { value: string; label: string }[];
-  open: { id: string; heading: string; fields: Field[]; settable: boolean; words: string | null } | null;
+  open: { id: string; heading: string; fields: Field[]; settable: boolean; words: string | null; lines: { from: string; name: string; side: string; action: string }[] } | null;
+  /** The line form (slice IS4c2): from any source or step, into any step, with the side for a Join. */
+  line: { from: { value: string; label: string }[]; to: { value: string; label: string }[] };
+  /** What an edit did that the person should know (a line that replaced what a step read). */
+  said: string | null;
   discardHref: string;
 }
 
@@ -61,7 +74,14 @@ const str = (value: unknown): string => (typeof value === "string" ? value : typ
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 /** The fields of an open step's settings form, its stored values filled in, each repeating group with one blank row more. */
-function fieldsOf(node: NonNullable<Graph["nodes"]>[number], graph: Graph, lists: OfferedList[] | null): { fields: Field[]; words: string | null } {
+/** A key column of one side: a select of the box's columns where they are known, a sentence where they are withheld, else a field. */
+function keyField(name: string, label: string, value: string, columns: Columns | undefined): Field[] {
+  if (columns?.kind === "withheld") return [{ kind: "words", text: `${label}: ${EDIT_WORDS.noColumns}` }];
+  if (columns?.kind === "known") return [{ kind: "select", name, label, value, options: [{ value: "", label: EDIT_WORDS.noneChosen }, ...columns.columns.map((c) => ({ value: c, label: c }))] }];
+  return [{ kind: "text", name, label, value, hint: EDIT_WORDS.typeColumns }];
+}
+
+function fieldsOf(node: NonNullable<Graph["nodes"]>[number], graph: Graph, lists: OfferedList[] | null, sides: { left?: Columns; right?: Columns } = {}): { fields: Field[]; words: string | null } {
   const L = KEY_LABELS;
   const c = node.config ?? {};
   const tables = (graph.nodes ?? [])
@@ -141,6 +161,50 @@ function fieldsOf(node: NonNullable<Graph["nodes"]>[number], graph: Graph, lists
     }
     case "dedupe":
       return { words: null, fields: [...head, ...columnRows("k", list(c["on"]).map(str), L.sameRowWhen)] };
+    case "join": {
+      const added = list(c["add"]).filter(isObject);
+      const takes: Field[] =
+        sides.right?.kind === "known"
+          ? sides.right.columns.flatMap((col, i): Field[] => {
+              const was = added.find((a) => a["column"] === col);
+              return [
+                { kind: "hidden", name: `t${i + 1}_column`, value: col },
+                { kind: "check", name: `t${i + 1}_take`, label: col, checked: was !== undefined },
+                { kind: "text", name: `t${i + 1}_as`, label: EDIT_WORDS.nameIt(i + 1), value: str(was?.["as"]) },
+              ];
+            })
+          : sides.right?.kind === "withheld"
+            ? [{ kind: "words", text: EDIT_WORDS.noColumns }]
+            : [...added, {}].flatMap((a, i): Field[] => [
+                { kind: "text", name: `a${i + 1}_column`, label: EDIT_WORDS.column(i + 1), value: str((a as Record<string, unknown>)["column"]) },
+                { kind: "text", name: `a${i + 1}_as`, label: EDIT_WORDS.nameIt(i + 1), value: str((a as Record<string, unknown>)["as"]) },
+              ]);
+      return {
+        words: null,
+        fields: [
+          { kind: "text", name: "s_label", label: L.stepName, value: node.label },
+          { kind: "select", name: "s_left", label: L.leftTable, value: str(c["left"]), options: [{ value: "", label: EDIT_WORDS.noneChosen }, ...tables] },
+          { kind: "select", name: "s_right", label: L.rightTable, value: str(c["right"]), options: [{ value: "", label: EDIT_WORDS.noneChosen }, ...tables] },
+          ...keyField("s_left_key", L.leftKey, str(c["left_key"]), sides.left),
+          ...keyField("s_right_key", L.rightKey, str(c["right_key"]), sides.right),
+          { kind: "select", name: "s_normalise", label: L.normaliseBoth, value: str(c["normalise"]), options: [{ value: "", label: EDIT_WORDS.noneChosen }, ...TEXT_ADAPTERS.map((a) => ({ value: a, label: a }))] },
+          { kind: "radios", name: "s_how", label: EDIT_WORDS.how, value: str(c["how"]), options: [{ value: "inner", label: EDIT_WORDS.howInner }, { value: "left", label: EDIT_WORDS.howLeft }] },
+          { kind: "legend", text: EDIT_WORDS.bringAcross },
+          ...takes,
+        ],
+      };
+    }
+    case "union": {
+      const inputs = new Set(list(c["inputs"]).map(str));
+      return {
+        words: null,
+        fields: [
+          { kind: "text", name: "s_label", label: L.stepName, value: node.label },
+          { kind: "legend", text: L.tablesToStack },
+          ...tables.map((t): Field => ({ kind: "check", name: `u_${t.value}`, label: t.label, checked: inputs.has(t.value) })),
+        ],
+      };
+    }
     default:
       return { words: EDIT_WORDS.noSettings, fields: [] };
   }
@@ -183,7 +247,12 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     if (said === null) return { kind: "saved", location: `${at.here}&saved=1` };
     problems = said;
   } else if (action === "add") {
-    edited = addTo(working, form["add"], form["reads"], sources);
+    edited = addTo(working, form["add"], form["reads"], sources, form["reads2"]);
+  } else if (action === "line") {
+    edited = lineTo(working, form["from"], form["to"], form["side"]);
+  } else if (action.startsWith("unline:")) {
+    const [to = "", from = ""] = action.slice(7).split(":");
+    edited = unlineFrom(working, to, from);
   } else if (action.startsWith("open:")) {
     const id = action.slice(5);
     edited = (working.nodes ?? []).some((n) => n.id === id) ? { ...edited, open: id } : { ...edited, notice: EDIT_WORDS.notInCopy, refused: true };
@@ -206,7 +275,15 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   const steps = drawn === "refused" || drawn === "unreadable" ? [] : (drawn.drawing?.steps ?? []).map((s) => ({ ...s, action: `open:${s.id}` }));
   // The boxes a new step may read: a source, or a step (React's `addStagingStep` reads one of these and nothing else).
   const boxes = (graph.nodes ?? []).filter((n) => n.kind === "source" || ["lookup", "join", "filter", "derive", "union", "dedupe", "sql", "fuzzy_match"].includes(n.kind));
-  const fields = open === null ? null : fieldsOf(open, graph, lists);
+  // A Join's key selects list each side's columns, read as the person may read them (the staging preview, or the sample).
+  const sides: { left?: Columns; right?: Columns } = {};
+  if (open?.kind === "join") {
+    for (const side of ["left", "right"] as const) {
+      const box = str(open.config?.[side]);
+      if (box !== "") sides[side] = await columnsOf(at.conduit, where, edited.graph, box);
+    }
+  }
+  const fields = open === null ? null : fieldsOf(open, graph, lists, sides);
   const view: EditView = {
     heading: EDIT_WORDS.heading(at.name),
     notSaved: EDIT_WORDS.notSaved(total),
@@ -220,13 +297,25 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
     add: {
       sources: sources === null ? null : sources.map((s) => ({ value: `source:${s.id}`, label: s.name })),
       sourcesWords: sourcesRead === null ? EDIT_WORDS.sourcesNeedRight : sourcesRead === "failed" ? EDIT_WORDS.sourcesUnreadable : null,
-      steps: ONE_INPUT.map((k) => ({ value: `step:${k}`, label: KIND_NAMES[k] ?? k })),
+      steps: SETTABLE.map((k) => ({ value: `step:${k}`, label: KIND_NAMES[k] ?? k })),
     },
     reads: boxes.map((n) => ({ value: n.id, label: `${n.label || n.id} (${KIND_NAMES[n.kind] ?? n.kind})` })),
     open:
       open === null || fields === null
         ? null
-        : { id: open.id, heading: EDIT_WORDS.settingsHeading(open.label || open.id), fields: fields.fields, settable: ONE_INPUT.includes(open.kind as (typeof ONE_INPUT)[number]), words: fields.words },
+        : {
+            id: open.id,
+            heading: EDIT_WORDS.settingsHeading(open.label || open.id),
+            fields: fields.fields,
+            settable: SETTABLE.includes(open.kind as (typeof SETTABLE)[number]),
+            words: fields.words,
+            lines: linesInto(edited.graph, open.id).map((l) => ({ ...l, action: `unline:${open.id}:${l.from}` })),
+          },
+    line: {
+      from: boxes.map((n) => ({ value: n.id, label: `${n.label || n.id} (${KIND_NAMES[n.kind] ?? n.kind})` })),
+      to: boxes.filter((n) => n.kind !== "source").map((n) => ({ value: n.id, label: `${n.label || n.id} (${KIND_NAMES[n.kind] ?? n.kind})` })),
+    },
+    said: edited.said ?? null,
     discardHref: at.here,
   };
   return { kind: "page", status: edited.refused || problems.length > 0 ? 422 : 200, view };

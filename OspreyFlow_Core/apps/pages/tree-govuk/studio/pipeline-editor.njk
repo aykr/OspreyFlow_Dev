@@ -15,6 +15,7 @@
 <p class="govuk-body">{{ ew.lede }}</p>
 <p class="govuk-body"><strong class="govuk-tag govuk-tag--yellow">{{ ed.notSaved }}</strong></p>
 {% if ed.problems.length > 0 or ed.notice %}<div class="govuk-error-summary" role="alert"><h3 class="govuk-error-summary__title">{{ ew.problemTitle }}</h3><div class="govuk-error-summary__body">{% if ed.problems.length > 0 %}<p class="govuk-body">{{ ew.notSavedTitle }}</p>{% endif %}<ul class="govuk-list govuk-error-summary__list">{% for problem in ed.problems %}<li>{{ problem }}</li>{% endfor %}{% if ed.notice %}<li>{{ ed.notice }}</li>{% endif %}</ul></div></div>
+{% endif %}{% if ed.said %}<div class="govuk-inset-text" role="status">{{ ed.said }}</div>
 {% endif %}<h3 class="govuk-heading-s">{{ ew.gateHeading }}</h3>
 {% if ed.gate.kind == "failed" %}<p class="govuk-body" role="alert">{{ ew.gateFailed }}</p>
 {% elif ed.gate.kind == "notAsked" %}<p class="govuk-body">{{ ew.gateNotAsked }}</p>
@@ -29,10 +30,17 @@
 <fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ o.heading }}</legend>
 {% if o.words %}<p class="govuk-body">{{ o.words }}</p>
 {% endif %}{% for f in o.fields %}{% if f.kind == "legend" %}<p class="govuk-body govuk-!-font-weight-bold">{{ f.text }}</p>
+{% elif f.kind == "words" %}<p class="govuk-body">{{ f.text }}</p>
+{% elif f.kind == "hidden" %}<input type="hidden" name="{{ f.name }}" value="{{ f.value }}">
+{% elif f.kind == "check" %}<div class="govuk-checkboxes govuk-checkboxes--small"><div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="f-{{ f.name }}" name="{{ f.name }}" type="checkbox" value="yes"{% if f.checked %} checked{% endif %}><label class="govuk-label govuk-checkboxes__label" for="f-{{ f.name }}">{{ f.label }}</label></div></div>
+{% elif f.kind == "radios" %}<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ f.label }}</legend><div class="govuk-radios govuk-radios--small">{% for opt in f.options %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="f-{{ f.name }}-{{ opt.value }}" name="{{ f.name }}" type="radio" value="{{ opt.value }}"{% if opt.value == f.value %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="f-{{ f.name }}-{{ opt.value }}">{{ opt.label }}</label></div>{% endfor %}</div></fieldset></div>
 {% elif f.kind == "select" %}<div class="govuk-form-group"><label class="govuk-label" for="f-{{ f.name }}">{{ f.label }}</label><select class="govuk-select" id="f-{{ f.name }}" name="{{ f.name }}">{% for opt in f.options %}<option value="{{ opt.value }}"{% if opt.value == f.value %} selected{% endif %}>{{ opt.label }}</option>{% endfor %}</select></div>
 {% else %}<div class="govuk-form-group"><label class="govuk-label" for="f-{{ f.name }}">{{ f.label }}</label>{% if f.hint %}<div class="govuk-hint" id="f-{{ f.name }}-hint">{{ f.hint }}</div>{% endif %}<input class="govuk-input" id="f-{{ f.name }}" name="{{ f.name }}" type="text" value="{{ f.value }}"{% if f.hint %} aria-describedby="f-{{ f.name }}-hint"{% endif %}></div>
 {% endif %}{% endfor %}</fieldset>
-<div class="govuk-button-group">{% if o.settable %}<button type="submit" class="govuk-button" data-module="govuk-button" name="action" value="apply:{{ o.id }}">{{ ew.apply }}</button>{% endif %}<button type="submit" class="govuk-button govuk-button--warning" data-module="govuk-button" name="action" value="remove:{{ o.id }}">{{ ew.remove }}</button></div>
+<h4 class="govuk-heading-s">{{ ew.linesIn }}</h4>
+{% if o.lines.length > 0 %}<ul class="govuk-list">{% for l in o.lines %}<li>{{ l.side }}: {{ l.name }} <button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" name="action" value="{{ l.action }}">{{ ew.unline }}<span class="govuk-visually-hidden"> {{ l.name }}</span></button></li>{% endfor %}</ul>
+{% else %}<p class="govuk-body">{{ ew.noLinesIn }}</p>
+{% endif %}<div class="govuk-button-group">{% if o.settable %}<button type="submit" class="govuk-button" data-module="govuk-button" name="action" value="apply:{{ o.id }}">{{ ew.apply }}</button>{% endif %}<button type="submit" class="govuk-button govuk-button--warning" data-module="govuk-button" name="action" value="remove:{{ o.id }}">{{ ew.remove }}</button></div>
 </form>
 </aside>
 {% endif %}<form method="post" action="/studio/pipelines" novalidate>{{ carried(ed) }}
@@ -40,7 +48,16 @@
 {% if ed.add.sourcesWords %}<p class="govuk-body">{{ ed.add.sourcesWords }}</p>
 {% endif %}<div class="govuk-form-group"><label class="govuk-label" for="add-what">{{ ew.addLabel }}</label><select class="govuk-select" id="add-what" name="add">{% if ed.add.sources %}<optgroup label="{{ ew.sources }}">{% for s in ed.add.sources %}<option value="{{ s.value }}">{{ s.label }}</option>{% endfor %}</optgroup>{% endif %}<optgroup label="{{ ew.transformations }}">{% for s in ed.add.steps %}<option value="{{ s.value }}">{{ s.label }}</option>{% endfor %}</optgroup></select></div>
 <div class="govuk-form-group"><label class="govuk-label" for="add-reads">{{ ew.reads }}</label><div class="govuk-hint" id="add-reads-hint">{{ ew.readsHint }}</div><select class="govuk-select" id="add-reads" name="reads" aria-describedby="add-reads-hint"><option value="">{{ ew.noneChosen }}</option>{% for box in ed.reads %}<option value="{{ box.value }}">{{ box.label }}</option>{% endfor %}</select></div>
+<div class="govuk-form-group"><label class="govuk-label" for="add-reads2">{{ ew.reads2 }}</label><div class="govuk-hint" id="add-reads2-hint">{{ ew.reads2Hint }}</div><select class="govuk-select" id="add-reads2" name="reads2" aria-describedby="add-reads2-hint"><option value="">{{ ew.noneChosen }}</option>{% for box in ed.reads %}<option value="{{ box.value }}">{{ box.label }}</option>{% endfor %}</select></div>
 <button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button" name="action" value="add">{{ ew.add }}</button>
+</fieldset>
+</form>
+<form method="post" action="/studio/pipelines" novalidate>{{ carried(ed) }}
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ ew.lineHeading }}</legend>
+<div class="govuk-form-group"><label class="govuk-label" for="line-from">{{ ew.lineFromLabel }}</label><select class="govuk-select" id="line-from" name="from">{% for box in ed.line.from %}<option value="{{ box.value }}">{{ box.label }}</option>{% endfor %}</select></div>
+<div class="govuk-form-group"><label class="govuk-label" for="line-to">{{ ew.lineToLabel }}</label><select class="govuk-select" id="line-to" name="to">{% for box in ed.line.to %}<option value="{{ box.value }}">{{ box.label }}</option>{% endfor %}</select></div>
+<div class="govuk-form-group"><label class="govuk-label" for="line-side">{{ ew.lineSide }}</label><select class="govuk-select" id="line-side" name="side"><option value="">{{ ew.noneChosen }}</option><option value="left">{{ kl.leftTable }}</option><option value="right">{{ kl.rightTable }}</option></select></div>
+<button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button" name="action" value="line">{{ ew.lineAdd }}</button>
 </fieldset>
 </form>
 <form method="post" action="/studio/pipelines" novalidate>{{ carried(ed) }}

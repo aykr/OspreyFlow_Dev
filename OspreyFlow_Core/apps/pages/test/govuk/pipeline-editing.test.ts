@@ -219,7 +219,7 @@ describe("editing a pipeline by form on the GOV.UK tree (Scenario PE)", () => {
     // With the right: the dataset's sources, by name; the reads are the person's own, of the case's own dataset.
     const holder = await make();
     const offered = (await holder.get(EDIT)).text;
-    expect(optionsOf(offered, "add")).toEqual(["source:src-deliveries", "source:src-suppliers", "step:lookup", "step:filter", "step:derive", "step:dedupe"]);
+    expect(optionsOf(offered, "add")).toEqual(["source:src-deliveries", "source:src-suppliers", "step:lookup", "step:filter", "step:derive", "step:dedupe", "step:join", "step:union"]);
     const reads = holder.conduit.calls.map((c) => c.path).filter((p) => p.startsWith("/v1/datasets/"));
     expect(reads.every((p) => p.startsWith(`/v1/datasets/${editorCase().dataset_ids?.[0]}/`))).toBe(true);
     // A failed sources read is said, never an empty group.

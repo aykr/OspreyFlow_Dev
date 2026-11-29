@@ -158,7 +158,8 @@ describe("Join, Union and the line form on the GOV.UK tree (Scenario PE, IS4c2)"
     const page = (await act(w, (await w.get(EDIT)).text, { action: "open:join_suppliers" })).text;
     expect(textOf(editorOf(page))).toContain("The columns of this box could not be read for you, so none is named here.");
     expect(optionsOf(page, "s_left_key")).toEqual([]);
-    expect(editorOf(page)).not.toContain("supplier_code");
+    // No column of that box is offered (the step's own stored key, in the working copy, is the person's own setting, not a read).
+    expect(editorOf(page)).not.toMatch(/<option value="(order_ref|quantity|status)"/);
     const forged = await act(w, page, { action: "line", from: "box_of_another_pipeline", to: "filter_open", side: "" });
     expect(textOf(editorOf(forged.text))).toContain("That box is not in this pipeline.");
     expect(workingOf(forged.text)).toEqual(ORDERS_GRAPH);

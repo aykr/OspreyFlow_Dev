@@ -73,6 +73,34 @@ export const EDIT_WORDS = {
   removeBranch: (label: string) => `${label} is part of a source's branch: remove the source instead.`,
   notOffered: (label: string) => `${label}: that is not one the Studio offers, so the step was not changed.`,
   notInCopy: "That step is not in the pipeline you are editing.",
+  // Slice IS4c2: the two-input steps and the line form.
+  reads2: "Right (for a Join or a Union)",
+  reads2Hint: "A Join reads two boxes, its left and its right; a Union stacks this box under the other.",
+  twoBoxes: "A Join or a Union reads two different boxes: choose a second box that is not the first.",
+  keysNeeded: "A Join joins on a declared key on each side, never a guessed one: choose the left key column and the right key column.",
+  howNeeded: "Choose which rows a Join keeps: only rows that match, or every left row.",
+  twoOrMore: "A Union stacks two or more tables: tick at least two.",
+  how: "Keep",
+  howInner: "Keep only rows that match",
+  howLeft: "Keep every left row",
+  bringAcross: "Columns to bring across, from the right",
+  noColumns: "The columns of this box could not be read for you, so none is named here.",
+  typeColumns: "This box's columns are not known until the pipeline is saved and profiled: type each one.",
+  lineHeading: "Join two boxes",
+  lineFromLabel: "From",
+  lineToLabel: "To",
+  lineSide: "Which side (for a Join)",
+  lineAdd: "Add the line",
+  linesIn: "Lines into this step",
+  unline: "Remove this line",
+  noLinesIn: "Nothing feeds this step yet.",
+  notABox: "That box is not in this pipeline.",
+  lineFrom: (from: string, to: string) => `A line from ${from} to ${to} is refused: a line starts from a source or a step.`,
+  lineInto: (from: string, to: string) => `A line from ${from} to ${to} is refused: ${to} is not a step, and only a step reads a box.`,
+  cycle: (from: string, to: string) => `A line from ${from} to ${to} is refused: ${from} already reads ${to}, so the line would make a cycle.`,
+  sideNeeded: (to: string) => `${to} reads two boxes: choose its left or its right side for the line.`,
+  already: (from: string, to: string) => `${to} already reads ${from}.`,
+  replaced: (to: string, was: string, now: string) => `${to} read ${was}; it now reads ${now}.`,
   viewer: "To change this pipeline you need the editor's level on this case.",
   deployed: "This pipeline is deployed, so it is not changed here: open a new version of it to change it.",
   refused: "This pipeline is no longer one of this dataset's, so it was not saved.",
@@ -85,6 +113,11 @@ export const TEXT_ADAPTERS = ["account_ref", "email", "iban", "imei", "imsi", "m
 
 /** The one-input steps this part adds and sets (Join and Union are IS4c2's; the expert steps IS4h's). */
 export const ONE_INPUT: readonly StagingKind[] = ["lookup", "filter", "derive", "dedupe"];
+
+/** The two-input steps (slice IS4c2): a Join of two tables on declared keys, and a Union stacking two or more. */
+export const TWO_INPUT: readonly StagingKind[] = ["join", "union"];
+/** Every step this editor adds and sets by form (the expert steps are IS4h's). */
+export const SETTABLE: readonly StagingKind[] = [...ONE_INPUT, ...TWO_INPUT];
 
 /** The most characters a working copy may hold: far past any pipeline, well inside the page's 1 MiB form. */
 export const WORKING_MAX = 200_000;
@@ -146,15 +179,15 @@ export interface OfferedList {
   name: string;
 }
 
-export type Edited = { graph: PipelineGraph; changed: boolean; notice: string | null; open: string | null; refused: boolean };
+export type Edited = { graph: PipelineGraph; changed: boolean; notice: string | null; open: string | null; refused: boolean; said?: string };
 const unchanged = (graph: PipelineGraph, notice: string | null, open: string | null = null): Edited => ({ graph, changed: false, notice, open, refused: notice !== null });
 
 const nodes = (g: PipelineGraph): PipelineNode[] => g.nodes ?? [];
 const nodeOf = (g: PipelineGraph, id: string): PipelineNode | undefined => nodes(g).find((n) => n.id === id);
 const isStaging = (n: PipelineNode): boolean => Object.hasOwn(STAGING_KIND_NAMES, n.kind);
 
-/** Add a source's whole branch, or a one-input step reading `reads`. */
-export function addTo(graph: PipelineGraph, add: unknown, reads: unknown, sources: readonly Source[] | null): Edited {
+/** Add a source's whole branch, a one-input step reading `reads`, or a Join or a Union of `reads` and `reads2`. */
+export function addTo(graph: PipelineGraph, add: unknown, reads: unknown, sources: readonly Source[] | null, reads2?: unknown): Edited {
   if (typeof add !== "string") return unchanged(graph, EDIT_WORDS.notOffered(EDIT_WORDS.addLabel));
   if (add.startsWith("source:")) {
     const source = (sources ?? []).find((s) => `source:${s.id}` === add);
@@ -166,9 +199,18 @@ export function addTo(graph: PipelineGraph, add: unknown, reads: unknown, source
     return { graph: rewireStaging(set), changed: true, notice: null, open: null, refused: false };
   }
   const kind = add.startsWith("step:") ? (add.slice(5) as StagingKind) : undefined;
-  if (kind === undefined || !ONE_INPUT.includes(kind)) return unchanged(graph, EDIT_WORDS.notOffered(EDIT_WORDS.addLabel));
+  if (kind === undefined || !SETTABLE.includes(kind)) return unchanged(graph, EDIT_WORDS.notOffered(EDIT_WORDS.addLabel));
   const after = typeof reads === "string" ? nodeOf(graph, reads) : undefined;
   if (after === undefined || !(after.kind === "source" || isStaging(after))) return unchanged(graph, EDIT_WORDS.notOffered(EDIT_WORDS.reads));
+  if (TWO_INPUT.includes(kind)) {
+    // A Join or a Union reads two different boxes; a Join's how is left for the person to choose, none ticked for them.
+    const other = typeof reads2 === "string" ? nodeOf(graph, reads2) : undefined;
+    if (other === undefined || other.id === after.id || !(other.kind === "source" || isStaging(other))) return unchanged(graph, EDIT_WORDS.twoBoxes);
+    const { graph: grown, id } = addStagingStep(graph, kind, after.id);
+    const record = (nodeOf(grown, id)?.config ?? {}) as Record<string, unknown>;
+    const set = kind === "join" ? (({ how: _how, ...rest }) => ({ ...rest, right: other.id }))(record) : { ...record, inputs: [after.id, other.id] };
+    return { graph: withStepRecord(grown, id, set), changed: true, notice: null, open: id, refused: false };
+  }
   const { graph: grown, id } = addStagingStep(graph, kind, after.id);
   return { graph: grown, changed: true, notice: null, open: id, refused: false };
 }
@@ -271,6 +313,35 @@ export function settingsOf(kind: string, fields: Record<string, unknown>, graph:
     }
     case "dedupe":
       return { input, on: named("k") };
+    case "join": {
+      const left = text(fields, "s_left");
+      const right = text(fields, "s_right");
+      if (left !== "" && !tables.has(left)) return EDIT_WORDS.notOffered(L.leftTable);
+      if (right !== "" && !tables.has(right)) return EDIT_WORDS.notOffered(L.rightTable);
+      if (left !== "" && left === right) return EDIT_WORDS.twoBoxes;
+      const leftKey = text(fields, "s_left_key");
+      const rightKey = text(fields, "s_right_key");
+      if (leftKey === "" || rightKey === "") return EDIT_WORDS.keysNeeded;
+      const how = text(fields, "s_how");
+      if (how !== "inner" && how !== "left") return EDIT_WORDS.howNeeded;
+      const normalise = text(fields, "s_normalise");
+      if (normalise !== "" && !(TEXT_ADAPTERS as readonly string[]).includes(normalise)) return EDIT_WORDS.notOffered(L.normaliseBoth);
+      // The columns brought across: each right column ticked (`t_<n>` naming it), with its optional name.
+      const add: Record<string, string>[] = [];
+      for (let n = 1; n <= 200 && fields[`t${n}_column`] !== undefined; n += 1) {
+        if (fields[`t${n}_take`] === undefined) continue;
+        const column = text(fields, `t${n}_column`);
+        const as = text(fields, `t${n}_as`);
+        if (column !== "") add.push(as === "" ? { column } : { column, as });
+      }
+      for (const row of added("a")) add.push(row);
+      return { left, right, left_key: leftKey, right_key: rightKey, ...(normalise === "" ? {} : { normalise }), how, add };
+    }
+    case "union": {
+      const inputs = [...tables].filter((t) => fields[`u_${t}`] !== undefined);
+      if (inputs.length < 2) return EDIT_WORDS.twoOrMore;
+      return { inputs };
+    }
     default:
       return EDIT_WORDS.noSettings;
   }
@@ -280,11 +351,107 @@ export function settingsOf(kind: string, fields: Record<string, unknown>, graph:
 export function applyTo(graph: PipelineGraph, id: string, fields: Record<string, unknown>, lists: readonly OfferedList[] | null): Edited {
   const node = nodeOf(graph, id);
   if (node === undefined) return unchanged(graph, EDIT_WORDS.notInCopy);
-  if (!ONE_INPUT.includes(node.kind as StagingKind)) return unchanged(graph, EDIT_WORDS.noSettings, id);
+  if (!SETTABLE.includes(node.kind as StagingKind)) return unchanged(graph, EDIT_WORDS.noSettings, id);
   const record = settingsOf(node.kind, fields, graph, id, lists);
   if (typeof record === "string") return unchanged(graph, record, id);
   const label = text(fields, "s_label");
   return { graph: withStepRecord(graph, id, record, label === "" ? undefined : label), changed: true, notice: null, open: id, refused: false };
+}
+
+// ------------------------------------------------------------------------------------------------ lines (IS4c2)
+
+const nameOf = (n: PipelineNode): string => n.label || n.id;
+
+/** The boxes that read `id`, directly or through other steps: a line into `id` from any of them would make a cycle. */
+function downstream(graph: PipelineGraph, id: string): Set<string> {
+  const found = new Set<string>();
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const n of nodes(graph)) {
+      if (found.has(n.id) || !isStaging(n)) continue;
+      if (stepInputs(n).some((t) => t === id || found.has(t))) {
+        found.add(n.id);
+        grew = true;
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * The line form's twin of the dots (slice IS4c2): a line from one box to a step sets what that step reads. A one-input step's
+ * input is replaced, and the page says what it replaced; a Join's side named fills it; a Union gains the table. A line into
+ * anything but a step, from anything but a source or a step, or making a cycle, is refused in words naming both boxes.
+ */
+export function lineTo(graph: PipelineGraph, fromId: unknown, toId: unknown, side: unknown): Edited {
+  const from = typeof fromId === "string" ? nodeOf(graph, fromId) : undefined;
+  const to = typeof toId === "string" ? nodeOf(graph, toId) : undefined;
+  if (from === undefined || to === undefined) return unchanged(graph, EDIT_WORDS.notABox);
+  if (!(from.kind === "source" || isStaging(from))) return unchanged(graph, EDIT_WORDS.lineFrom(nameOf(from), nameOf(to)));
+  if (!isStaging(to)) return unchanged(graph, EDIT_WORDS.lineInto(nameOf(from), nameOf(to)));
+  if (from.id === to.id || downstream(graph, to.id).has(from.id)) return unchanged(graph, EDIT_WORDS.cycle(nameOf(from), nameOf(to)));
+  const c = { ...(to.config ?? {}) } as Record<string, unknown>;
+  let said: string | undefined;
+  if (to.kind === "join" || to.kind === "fuzzy_match") {
+    if (side !== "left" && side !== "right") return unchanged(graph, EDIT_WORDS.sideNeeded(nameOf(to)), to.id);
+    const was = typeof c[side] === "string" && c[side] !== "" ? nodeOf(graph, c[side] as string) : undefined;
+    c[side] = from.id;
+    if (was !== undefined && was.id !== from.id) said = EDIT_WORDS.replaced(nameOf(to), nameOf(was), nameOf(from));
+  } else if (to.kind === "union" || to.kind === "sql") {
+    const inputs = Array.isArray(c["inputs"]) ? (c["inputs"] as unknown[]).filter((t): t is string => typeof t === "string") : [];
+    if (inputs.includes(from.id)) return unchanged(graph, EDIT_WORDS.already(nameOf(from), nameOf(to)), to.id);
+    c["inputs"] = [...inputs, from.id];
+  } else {
+    const was = typeof c["input"] === "string" && c["input"] !== "" ? nodeOf(graph, c["input"] as string) : undefined;
+    c["input"] = from.id;
+    if (was !== undefined && was.id !== from.id) said = EDIT_WORDS.replaced(nameOf(to), nameOf(was), nameOf(from));
+  }
+  return { graph: withStepRecord(graph, to.id, c), changed: true, notice: null, open: to.id, refused: false, ...(said === undefined ? {} : { said }) };
+}
+
+/** Remove the line from `fromId` into the step `toId`: the step then reads nothing on that side, which the gate names. */
+export function unlineFrom(graph: PipelineGraph, toId: string, fromId: string): Edited {
+  const to = nodeOf(graph, toId);
+  if (to === undefined || !isStaging(to) || !stepInputs(to).includes(fromId)) return unchanged(graph, EDIT_WORDS.notABox);
+  const c = { ...(to.config ?? {}) } as Record<string, unknown>;
+  for (const key of ["input", "left", "right"]) if (c[key] === fromId) c[key] = "";
+  if (Array.isArray(c["inputs"])) c["inputs"] = (c["inputs"] as unknown[]).filter((t) => t !== fromId);
+  return { graph: withStepRecord(graph, toId, c), changed: true, notice: null, open: toId, refused: false };
+}
+
+/** The lines into a step, by the box each comes from, with the side it fills: what its drawer lists, each with Remove this line. */
+export function linesInto(graph: PipelineGraph, toId: string): { from: string; name: string; side: string }[] {
+  const to = nodeOf(graph, toId);
+  if (to === undefined || !isStaging(to)) return [];
+  const c = to.config ?? {};
+  const side = (t: string): string => (c["left"] === t ? KEY_LABELS.leftTable : c["right"] === t ? KEY_LABELS.rightTable : KEY_LABELS.reads);
+  return stepInputs(to)
+    .filter((t) => nodeOf(graph, t) !== undefined)
+    .map((t) => ({ from: t, name: nameOf(nodeOf(graph, t) as PipelineNode), side: side(t) }));
+}
+
+/** A box's columns, as the person may read them: a step's from its staging preview, the pipeline's own source's from its sample. */
+export type Columns = { kind: "known"; columns: string[] } | { kind: "withheld" } | { kind: "unknown" };
+
+export async function columnsOf(conduit: Conduit, at: { caseId: string; pipelineId: string }, graph: PipelineGraph, box: string): Promise<Columns> {
+  const node = nodeOf(graph, box);
+  if (node === undefined) return { kind: "unknown" };
+  const base = ["investigations", at.caseId, "ingest", "recipes", at.pipelineId];
+  if (isStaging(node)) {
+    const answer = await ask(conduit, { method: "POST", path: v1(...base, "staging-preview"), json: { pipeline: graph, step: box } });
+    const p = answer.json;
+    if (answer.status === 403 || answer.status === 404) return { kind: "withheld" };
+    if (answer.status !== 200 || !isObject(p) || !Array.isArray(p["columns"])) return { kind: "unknown" };
+    if (p["values_masked"] === true && (p["columns"] as unknown[]).length === 0) return { kind: "withheld" };
+    const columns = (p["columns"] as unknown[]).filter((x): x is string => typeof x === "string");
+    return columns.length === 0 ? { kind: "unknown" } : { kind: "known", columns };
+  }
+  const first = nodes(graph).find((n) => n.kind === "source");
+  if (node.kind !== "source" || first?.id !== box) return { kind: "unknown" };
+  const answer = await ask(conduit, { path: v1(...base, "map", "sample-rows", "0") });
+  if (answer.status === 403 || answer.status === 404) return answer.status === 404 && isObject(answer.json) && answer.json["error"] === "row_index_out_of_range" ? { kind: "unknown" } : { kind: "withheld" };
+  const values = isObject(answer.json) ? answer.json["values"] : undefined;
+  return answer.status === 200 && isObject(values) ? { kind: "known", columns: Object.keys(values) } : { kind: "unknown" };
 }
 
 // ------------------------------------------------------------------------------------------------ the reads and the save
