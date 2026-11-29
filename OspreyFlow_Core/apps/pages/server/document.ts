@@ -327,7 +327,7 @@ async function addPost(req: Request, res: Response): Promise<void> {
       });
     }
     if (ownProblems.length > 0) return again(ownProblems, 422);
-    return again([{ text: outcome.detail, href: "#add-file" }], outcome.status);
+    return again([{ text: outcome.detail, href: "#file-to-add" }], outcome.status);
   }
   if (!answered) upstream?.end();
   const got = await answer;

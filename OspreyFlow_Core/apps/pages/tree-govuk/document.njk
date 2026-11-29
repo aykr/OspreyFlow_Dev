@@ -53,20 +53,20 @@
 {% else %}<p>{{ add.intro }}</p>
 <form method="post" action="{{ view.action }}" enctype="multipart/form-data">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<fieldset aria-describedby="add-marking-hint">
+<fieldset aria-describedby="marking-hint">
 <legend>{{ add.markingLegend }}</legend>
-<p id="add-marking-hint">{{ add.markingHint }}</p>
+<p id="marking-hint">{{ add.markingHint }}</p>
 {% for m in view.markings %}<div><input type="radio" id="{{ m.id }}" name="classification" value="{{ m.value }}"{% if m.checked %} checked{% endif %}> <label for="{{ m.id }}">{{ m.value }}</label></div>
 {% endfor %}</fieldset>
 <div>
-<label for="add-legal">{{ add.legalLabel }}</label>
-<p id="add-legal-hint">{{ add.legalHint }}</p>
-<input type="text" id="add-legal" name="legal_basis" value="{{ view.legal }}" aria-describedby="add-legal-hint">
+<label for="legal-basis">{{ add.legalLabel }}</label>
+<p id="legal-basis-hint">{{ add.legalHint }}</p>
+<input type="text" id="legal-basis" name="legal_basis" value="{{ view.legal }}" aria-describedby="legal-basis-hint">
 </div>
 <div>
-<label for="add-file">{{ add.fileLabel }}</label>
-<p id="add-file-hint">{{ add.fileHint }}</p>
-<input type="file" id="add-file" name="file" aria-describedby="add-file-hint">
+<label for="file-to-add">{{ add.fileLabel }}</label>
+<p id="file-to-add-hint">{{ add.fileHint }}</p>
+<input type="file" id="file-to-add" name="file" aria-describedby="file-to-add-hint">
 </div>
 <button type="submit" class="btn btn--primary">{{ add.send }}</button>
 </form>

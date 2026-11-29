@@ -325,7 +325,7 @@ export function addFormView(caseId: string, offered: readonly string[], kept: { 
   return {
     kind: "add",
     action: addAction(caseId),
-    markings: offered.map((value, i) => ({ value, id: `add-marking-${i + 1}`, checked: value === kept.classification })),
+    markings: offered.map((value, i) => ({ value, id: `marking-${i + 1}`, checked: value === kept.classification })),
     legal: kept.legal ?? "",
     problems,
     caseHref: caseHref(caseId),
@@ -335,9 +335,9 @@ export function addFormView(caseId: string, offered: readonly string[], kept: { 
 /** The problems with the form's own fields, before anything is sent: each linked to its field. */
 export function fieldProblems(fields: URLSearchParams, filename: string): AddProblem[] {
   const problems: AddProblem[] = [];
-  if ((fields.get("classification") ?? "") === "") problems.push({ text: ADD_WORDS.needMarking, href: "#add-marking-1" });
-  if ((fields.get("legal_basis") ?? "").trim() === "") problems.push({ text: ADD_WORDS.needLegal, href: "#add-legal" });
-  if (filename === "") problems.push({ text: ADD_WORDS.needFile, href: "#add-file" });
+  if ((fields.get("classification") ?? "") === "") problems.push({ text: ADD_WORDS.needMarking, href: "#marking-1" });
+  if ((fields.get("legal_basis") ?? "").trim() === "") problems.push({ text: ADD_WORDS.needLegal, href: "#legal-basis" });
+  if (filename === "") problems.push({ text: ADD_WORDS.needFile, href: "#file-to-add" });
   return problems;
 }
 
@@ -346,7 +346,7 @@ export function fieldProblems(fields: URLSearchParams, filename: string): AddPro
 export function refusalOf(status: number, body: unknown): AddProblem | undefined {
   const error = isObject(body) && isText(body["error"]) ? body["error"] : undefined;
   const detail = isObject(body) && isText(body["detail"]) ? body["detail"] : undefined;
-  const at = (text: string, href = "#add-file"): AddProblem => ({ text, href });
+  const at = (text: string, href = "#file-to-add"): AddProblem => ({ text, href });
   if (status === 409) {
     if (error === "composite_read_only") return at(ADD_WORDS.composite);
     if (error === "drawn_not_loaded") return at(ADD_WORDS.drawn);
@@ -356,10 +356,10 @@ export function refusalOf(status: number, body: unknown): AddProblem | undefined
   if (status === 413) return at(detail ?? ADD_WORDS.nothingAdded);
   if (status === 400) return detail === undefined ? undefined : at(detail);
   if (status === 415) return at(ADD_WORDS.kind);
-  if (status === 422 && error === "above_the_deployments_highest_marking") return at(ADD_WORDS.ceiling, "#add-marking-1");
+  if (status === 422 && error === "above_the_deployments_highest_marking") return at(ADD_WORDS.ceiling, "#marking-1");
   // The service's two refusals share a code: a kind it cannot show ("… is not a kind of file the reader can show …"), or a marking the
   // uploader could not read themselves (`services/api/document_content.py`).
-  if (status === 422 && error === "upload_refused") return detail?.includes("is not a kind of file the reader can show") ? at(ADD_WORDS.kind) : at(ADD_WORDS.marking, "#add-marking-1");
+  if (status === 422 && error === "upload_refused") return detail?.includes("is not a kind of file the reader can show") ? at(ADD_WORDS.kind) : at(ADD_WORDS.marking, "#marking-1");
   if (status === 503) return at(ADD_WORDS.notWritable);
   return undefined;
 }

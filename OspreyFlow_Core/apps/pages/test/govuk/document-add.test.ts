@@ -401,13 +401,13 @@ describe("adding a file to a case, on the GOV.UK tree, scripts off (scenario DR,
     const res = await post(w, filled(w, undefined, { classification: "", legal: "   " }));
     expect(res.status).toBe(422);
     expect(summaryOf(res.text)).toEqual([
-      { text: ADD_WORDS.needMarking, href: "#add-marking-1" },
-      { text: ADD_WORDS.needLegal, href: "#add-legal" },
-      { text: ADD_WORDS.needFile, href: "#add-file" },
+      { text: ADD_WORDS.needMarking, href: "#marking-1" },
+      { text: ADD_WORDS.needLegal, href: "#legal-basis" },
+      { text: ADD_WORDS.needFile, href: "#file-to-add" },
     ]);
     expect(w.conduit.uploads).toEqual([]);
     const legalOnly = await post(w, filled(w, { filename: "gate.png", data: pngOf(1024) }, { legal: "" }));
-    expect(summaryOf(legalOnly.text)).toEqual([{ text: ADD_WORDS.needLegal, href: "#add-legal" }]);
+    expect(summaryOf(legalOnly.text)).toEqual([{ text: ADD_WORDS.needLegal, href: "#legal-basis" }]);
     expect(w.conduit.uploads).toEqual([]);
   });
 
@@ -537,11 +537,11 @@ describe("adding a file to a case, on the GOV.UK tree, scripts off (scenario DR,
     const stops = [...mainOf(res.text).matchAll(/<(a|input|button)\b([^>]*)>([^<]*)/g)]
       .filter((m) => !(m[1] === "input" && attr(m[2] as string, "type") === "hidden"))
       .map((m) => (m[1] === "a" ? `a: ${textOf(m[3] as string)}` : m[1] === "button" ? `button: ${textOf(m[3] as string)}` : `input: ${attr(m[2] as string, "id") ?? ""}`));
-    expect(stops).toEqual(["input: add-marking-1", "input: add-marking-2", "input: add-legal", "input: add-file", "button: Add the file", "a: Back to the case", "a: Back to Home"]);
+    expect(stops).toEqual(["input: marking-1", "input: marking-2", "input: legal-basis", "input: file-to-add", "button: Add the file", "a: Back to the case", "a: Back to Home"]);
     expect(/<[^>]*\sstyle\s*=/.test(res.text)).toBe(false);
     expect([...strip(res.text).matchAll(/<script\b([^>]*)>/g)].every((s) => attr(s[1] as string, "type") === "application/json")).toBe(true);
     // Each field has its label.
-    for (const id of ["add-marking-1", "add-marking-2", "add-legal", "add-file"]) expect(mainOf(res.text), id).toMatch(new RegExp(`<label[^>]*for="${id}"`));
+    for (const id of ["marking-1", "marking-2", "legal-basis", "file-to-add"]) expect(mainOf(res.text), id).toMatch(new RegExp(`<label[^>]*for="${id}"`));
   });
 
   it("DR36: one reader and one allow-list: the page and the forwarder both call translateFormUpload, whose table is the only one", () => {

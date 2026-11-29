@@ -153,9 +153,9 @@ export async function openDocument(page: Page, base: string, id: string): Promis
 export const ADD_TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
-  "input#add-marking-1",
-  "input#add-legal",
-  "input#add-file",
+  "input#marking-1",
+  "input#legal-basis",
+  "input#file-to-add",
   "button: Add the file",
   "a: Back to the case",
   "a: Back to Home",
