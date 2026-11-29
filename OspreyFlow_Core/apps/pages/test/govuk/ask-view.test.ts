@@ -287,7 +287,8 @@ describe("a saved view's own conversation on the GOV.UK Ask & Chat page, scripts
       expect(calls(w.conduit).length > 0, view).toBe(view !== long);
       expect(res.status, view).toBe(404);
       expect(steady(res.text), view).toBe(steady(unknown.text));
-      for (const fields of [{ action: "ask", question: ASKED }, { action: "check", question: ASKED }, { action: "accept", candidate: VIEW_CANDIDATE, answer: "1" }, { action: "reject", candidate: VIEW_CANDIDATE, answer: "1" }]) {
+      const forms: Record<string, string>[] = [{ action: "ask", question: ASKED }, { action: "check", question: ASKED }, { action: "accept", candidate: VIEW_CANDIDATE, answer: "1" }, { action: "reject", candidate: VIEW_CANDIDATE, answer: "1" }];
+      for (const fields of forms) {
         const post = await postAs(w, fields, viewPage(view));
         expect(post.status, `${view} ${fields.action}`).toBe(404);
         expect(steady(post.text), `${view} ${fields.action}`).toBe(steady(unknown.text));
