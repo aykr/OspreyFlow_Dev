@@ -65,6 +65,11 @@ PATH = "/admin"
 EXPECTED_IDS = [f"AX{n}" for n in range(1, 16)]
 AP_IDS = [f"AP{n}" for n in range(1, 12)]
 GROUPS = ["People", "Data", "Running", "Policies", "Audit", "Demo packs"]
+#: A section of the GOV.UK tree alone, which the React place does not have and never will in 0.7.0, held to this table instead of
+#: `sections.json`: Admin › Themes (slice AD4b; the owner's T-5 (a) of 29 November 2026: "no React part, and AD4d is not built").
+GOVUK_ONLY: dict[str, dict[str, Any]] = {
+    "themes": {"id": "themes", "label": "Themes", "group": "Running", "order": 5, "right": "administer_system"},
+}
 
 
 def read(path: Path) -> str:
@@ -212,6 +217,9 @@ def section_table_problems(data: dict[str, Any]) -> list[str]:
     for group in data["react"]["groups"]:
         for order, s in enumerate(group["sections"], 1):
             react[s["id"]] = {**s, "group": group["label"], "order": order}
+    for section_id, entry in GOVUK_ONLY.items():
+        assert section_id not in react, f"{section_id} is in the React place's list: it is no longer the GOV.UK tree's alone"
+        react[section_id] = entry
     found: list[str] = []
     seen: list[str] = []
     built = [(name, entries(text)) for name, text in data["sections"].items()]
@@ -349,6 +357,9 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a section relabelled", _in_section("people", 'label: "People and roles"', 'label: "People"'), section_table_problems, "the label"),
     ("a section in another group", _in_section("people", 'group: "People"', 'group: "Data"'), section_table_problems, "the group"),
     ("a section out of its place", _in_section("people", "order: 1", "order: 3"), section_table_problems, "at 3 in its group"),
+    # AD4b: the GOV.UK tree's own section is held to its own table, as a React one is to the React place's.
+    ("Themes out of its place", _in_section("themes", "order: 5", "order: 2"), section_table_problems, "'themes' is at 2 in its group"),
+    ("Themes on another right", _in_section("themes", 'right: "administer_system"', 'right: "manage_people"'), section_table_problems, "'themes' has the right"),
     ("a section offered on another right", _in_section("people", 'right: "manage_people"', 'right: "administer_system"'), section_table_problems, "the right"),
     ("a coming section's sentence changed", _replace("coming", "and the formats accepted.", "and the sizes accepted."), section_table_problems, "sentence"),
     ("AX15 back to its 405", _replace("spec_08", "reaches the person's removal", "is 405; it reaches the person's removal"), rows_delete_problems, "is 405"),

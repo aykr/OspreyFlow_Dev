@@ -1,0 +1,302 @@
+/**
+ * Admin › Themes, a section of the Admin page on the GOV.UK tree (slice AD4b; ADR-152 Amendment 6, the owner's answers of 29 November
+ * 2026; scenario TH's GOV.UK rows TH27 to TH40 of `spec/08_ACCEPTANCE_SCENARIOS.md`, written first).
+ *
+ * The real service for the GOV.UK tree, over a fixture Conduit that refuses what the real routes refuse (`./adminThemesConduit.ts`;
+ * a logo's refusals are the real check's, read from the shared table the Python side holds to `checked_logo`).
+ *
+ * Which test fails if the invariant is broken (rule 12):
+ *  - the section drawn for a person without the right because its read is public                         -> TH27
+ *  - the section served before the session                                                                  -> TH28
+ *  - a write by a person without the right sent, or a file read before the refusal                         -> TH29
+ *  - a write the Conduit refused said as saved                                                              -> TH30
+ *  - the identity drawn as a control                                                                        -> TH31
+ *  - `brand`, `govuk_identity` or `_csrf` sent, or the form passed on                                       -> TH32
+ *  - a refusal drawn as a generic failure, or the entry lost                                                -> TH33
+ *  - the logo's bytes changed, or kept after the call                                                       -> TH34
+ *  - a file the Conduit refuses passed, or the old logo dropped                                             -> TH35
+ *  - the logo removed on the first press                                                                    -> TH36
+ *  - a form outside the anti-forgery check                                                                  -> TH37
+ *  - a script, a handler, an inline style, the SVG inlined, a setting not escaped                           -> TH38
+ *  - Themes out of its place in the side navigation, or offered to anyone else                             -> TH40
+ *  (TH39 is the keyboard walk, `keyboard/admin-themes.spec.ts`.)
+ */
+import type { Express } from "express";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { createApp } from "../../server/app.js";
+import { PAGES } from "../../server/pageList.js";
+import { MemorySessionStore } from "../../server/sessionStore.js";
+import { ADMIN_THEMES_WORDS } from "../../server/views/adminThemesWords.js";
+import { testClock } from "../support/clock.js";
+import { cookieFrom, csrfFromPage, request } from "../support/http.js";
+import { generateSecret } from "../support/secret.js";
+import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { ADMINISTER_SYSTEM, ANSWERS, IDENTITY_WORDS, logoFile, themesConduit } from "./adminThemesConduit.js";
+import type { ThemesConduit, ThemesConduitOptions } from "./adminThemesConduit.js";
+
+const SECTION = "/admin?section=themes";
+const NOWHERE = "/nothing-is-served-here";
+
+const conduits: ThemesConduit[] = [];
+afterEach(async () => {
+  while (conduits.length > 0) await conduits.pop()?.stop();
+});
+
+interface World {
+  app: Express;
+  conduit: ThemesConduit;
+  cookie: string;
+  csrf: string;
+  logs: string[];
+}
+
+async function world(options: Partial<ThemesConduitOptions> & { rights?: string[] } = {}): Promise<World> {
+  const token = bearer();
+  const { rights, ...rest } = options;
+  const conduit = await themesConduit({ readers: [{ token, rights: rights ?? [ADMINISTER_SYSTEM] }], ...rest });
+  conduits.push(conduit);
+  const logs: string[] = [];
+  const app = createApp({
+    store: new MemorySessionStore({ clock: testClock() }),
+    identityProvider: providerFor(token),
+    sessionSecret: generateSecret(48),
+    pages: PAGES,
+    tree: "govuk",
+    forward: { conduitUrl: conduit.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+    log: (line: string) => logs.push(line),
+  });
+  const cookie = cookieFrom(await request(app).get("/session/sign-in"));
+  const home = await request(app).get("/").set("Cookie", cookie);
+  conduit.calls.splice(0);
+  return { app, conduit, cookie, csrf: csrfFromPage(home.text), logs };
+}
+
+const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
+const post = (w: World, fields: Record<string, string>, withCsrf = true) =>
+  request(w.app).post(SECTION).set("Cookie", w.cookie).type("form").send(withCsrf ? { _csrf: w.csrf, ...fields } : fields);
+const upload = (w: World, name: string, data: Buffer, withCsrf = true) => {
+  const sent = request(w.app).post(SECTION).set("Cookie", w.cookie);
+  if (withCsrf) sent.field("_csrf", w.csrf);
+  return sent.field("action", "logo").attach("logo", data, { filename: name, contentType: "application/octet-stream" });
+};
+const calls = (c: ThemesConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`);
+const writes = (c: ThemesConduit) => c.calls.filter((call) => call.method !== "GET");
+const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(strip(html))?.[1] ?? "";
+const steady = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"').replace(/(name="csrf-token" content=|name="_csrf" value=)"[^"]*"/g, '$1"T"');
+const notFoundProblems = (a: { status: number; text: string }, b: { status: number; text: string }): string[] =>
+  a.status === 404 && b.status === 404 && steady(a.text) === steady(b.text) ? [] : [`the answer (${a.status}) is not the page of a path nothing serves`];
+const FULL = { action: "save", organisation: "Deliveries unit", service_name: "Order tracking", phase: "live", banner_text: "Orders are synthetic." };
+
+describe("Admin › Themes (the govuk tree)", () => {
+  it("TH27: a person without administer_system: the 404 page, and the appearance never asked", async () => {
+    const w = await world({ rights: ["manage_people", "manage_models", "manage_geospatial", "read_audit"] });
+    expect(notFoundProblems(await getAs(w, SECTION), await getAs(w, NOWHERE))).toEqual([]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/me/rights"]);
+    // Planted: the check is the very one that tells a drawn section from the unknown path.
+    const drawn = await getAs(await world(), SECTION);
+    expect(notFoundProblems(drawn, await getAs(w, NOWHERE))).not.toEqual([]);
+  });
+
+  it("TH28: no session: the sign-in redirect, and nothing asked", async () => {
+    const w = await world();
+    const res = await request(w.app).get(SECTION);
+    expect(res.status).toBe(302);
+    expect(res.headers["location"]).toBe("/session/sign-in");
+    const sent = await request(w.app).post(SECTION).type("form").send(FULL);
+    expect([302, 403]).toContain(sent.status);
+    expect(w.conduit.calls).toEqual([]);
+  });
+
+  it("TH29: every write by a person without the right: the 404 page, nothing sent, and no file read", async () => {
+    const w = await world({ rights: ["manage_people"] });
+    const nowhere = await getAs(w, NOWHERE);
+    for (const sent of [
+      await post(w, FULL),
+      await post(w, { action: "remove-logo", confirm: "yes" }),
+      await upload(w, "deliveries-unit.png", logoFile("deliveries-unit.png")),
+    ]) {
+      expect(notFoundProblems(sent, nowhere)).toEqual([]);
+    }
+    expect(writes(w.conduit)).toEqual([]);
+    expect(calls(w.conduit).every((c) => c === "GET /v1/me/rights")).toBe(true);
+  });
+
+  it("TH30: the Conduit decides even so: a holder whose write the Conduit refuses 403 gets the 404 page, and no banner", async () => {
+    const refusedAll = { status: 403, body: { detail: { error: "right_required", right: ADMINISTER_SYSTEM } } };
+    const w = await world({ answers: { "PUT /v1/appearance": refusedAll, "PUT /v1/appearance/logo": refusedAll, "DELETE /v1/appearance/logo": refusedAll } });
+    const nowhere = await getAs(w, NOWHERE);
+    expect(notFoundProblems(await post(w, FULL), nowhere)).toEqual([]);
+    expect(notFoundProblems(await upload(w, "deliveries-unit.png", logoFile("deliveries-unit.png")), nowhere)).toEqual([]);
+    expect(notFoundProblems(await post(w, { action: "remove-logo", confirm: "yes" }), nowhere)).toEqual([]);
+    const after = await getAs(w, SECTION);
+    expect(textOf(mainOf(after.text))).not.toContain(ADMIN_THEMES_WORDS.saved);
+  });
+
+  it("TH31: the two facts in words, the form filled from what is in force, the sign-in sentence, and no logo", async () => {
+    const w = await world({ appearance: { govuk_identity: false, banner_text: "Orders are synthetic." } });
+    const res = await getAs(w, SECTION);
+    expect(res.status).toBe(200);
+    const main = mainOf(res.text);
+    const text = textOf(main);
+    expect(text).toContain("The look is the GOV.UK theme. It is changed when the deployment is set up again.");
+    expect(text).toContain("The GOV.UK identity is off. It is changed when the deployment is set up again.");
+    expect(text).toContain("The sign-in page shows this after the deployment is next restarted.");
+    expect(text).toContain("No logo is set.");
+    expect(text).toContain("A PNG or an SVG, at most 256 KB and 2,000 by 2,000 pixels.");
+    expect(text).toContain("You can enter up to 200 characters.");
+    expect(main).toMatch(/id="organisation" name="organisation" value="A UK government department"/);
+    expect(main).toMatch(/id="service_name" name="service_name" value="Supplier deliveries"/);
+    expect(main).toMatch(/value="beta" checked/);
+    expect(main).toMatch(/id="banner_text" name="banner_text" value="Orders are synthetic\."/);
+    // The identity and the brand are words, never a control.
+    expect(main).not.toMatch(/name="(brand|govuk_identity)"/);
+    expect(calls(w.conduit)).toEqual(["GET /v1/me/rights", "GET /v1/appearance", "GET /v1/me/rights"]);
+    // The other brand, the identity on, a logo in use.
+    const other = await getAs(await world({ appearance: { brand: "ospreyflow", govuk_identity: true }, logo: { data: logoFile("deliveries-unit.png"), type: "image/png" } }), SECTION);
+    const said = textOf(mainOf(other.text));
+    expect(said).toContain("The look is the OspreyFlow theme.");
+    expect(said).toContain("The GOV.UK identity is on.");
+    expect(said).toContain("A PNG logo is in use.");
+    expect(mainOf(other.text)).toContain('<img src="/v1/appearance/logo" alt="">');
+  });
+
+  it("TH32: Save sends one PUT of exactly the four Themes keys, then a 303 and the banner, said once", async () => {
+    const w = await world();
+    const sent = await post(w, { ...FULL, brand: "ospreyflow", govuk_identity: "true" });
+    expect(sent.status).toBe(303);
+    expect(sent.headers["location"]).toBe(SECTION);
+    const put = writes(w.conduit);
+    expect(put.map((c) => `${c.method} ${c.url}`)).toEqual(["PUT /v1/appearance"]);
+    expect(JSON.parse(put[0]?.body.toString("utf8") ?? "{}")).toEqual({
+      service_name: "Order tracking", organisation: "Deliveries unit", phase: "live", banner_text: "Orders are synthetic.",
+    });
+    const after = await getAs(w, SECTION);
+    expect(textOf(mainOf(after.text))).toContain(ADMIN_THEMES_WORDS.saved);
+    expect(mainOf(after.text)).toMatch(/value="live" checked/);
+    expect(textOf(mainOf((await getAs(w, SECTION)).text))).not.toContain(ADMIN_THEMES_WORDS.saved);
+    // An empty field is sent as none, so the Conduit's default holds.
+    const blank = await world();
+    await post(blank, { ...FULL, banner_text: "", organisation: "" });
+    expect(JSON.parse(writes(blank.conduit)[0]?.body.toString("utf8") ?? "{}")).toEqual({ service_name: "Order tracking", organisation: null, phase: "live", banner_text: null });
+  });
+
+  it("TH33: a refusal is the error summary with the field's own words on its field, the entry kept", async () => {
+    const w = await world();
+    for (const [fields, field, words] of [
+      [{ ...FULL, banner_text: "x".repeat(201) }, "banner_text", "appearance.banner_text must be one line of at most 200 characters"],
+      [{ ...FULL, phase: "gamma" }, "phase", "the phase must be alpha, beta, live or none"],
+    ] as const) {
+      w.conduit.calls.splice(0);
+      const res = await post(w, fields);
+      expect(res.status).toBe(422);
+      const main = mainOf(res.text);
+      expect(main).toContain('class="error-summary"');
+      expect(main).toContain(`<a href="#${field}">${words}</a>`);
+      expect(main).toContain(`id="${field}-error"`);
+      expect(main).toContain('value="Order tracking"');
+      expect(writes(w.conduit).length).toBe(1);
+    }
+    // The identity's refusal, if the Conduit ever sent it here, is said in its own words.
+    const identity = await world({ answers: { "PUT /v1/appearance": { status: 422, body: { detail: { error: "appearance_refused", field: "govuk_identity", detail: IDENTITY_WORDS } } } } });
+    expect(textOf(mainOf((await post(identity, FULL)).text))).toContain(IDENTITY_WORDS);
+  });
+
+  it("TH34: a PNG upload is one PUT of the bytes exactly with their type, a 303, and the bytes kept nowhere", async () => {
+    const w = await world();
+    const data = logoFile("deliveries-unit.png");
+    expect(data.length).toBe(1024);
+    const sent = await upload(w, "deliveries-unit.png", data);
+    expect(sent.status).toBe(303);
+    const put = writes(w.conduit);
+    expect(put.map((c) => `${c.method} ${c.url}`)).toEqual(["PUT /v1/appearance/logo"]);
+    expect(put[0]?.headers["content-type"]).toBe("image/png");
+    expect(put[0]?.body.equals(data)).toBe(true);
+    const after = await getAs(w, SECTION);
+    expect(textOf(mainOf(after.text))).toContain(ADMIN_THEMES_WORDS.logoSet);
+    expect(textOf(mainOf(after.text))).toContain("A PNG logo is in use.");
+    // Nothing of the bytes in a log line or a later call.
+    const marker = data.subarray(40, 80).toString("latin1");
+    expect(w.logs.join("\n")).not.toContain(marker);
+    expect(w.conduit.calls.slice(1).some((c) => c.body.includes(data.subarray(40, 80)))).toBe(false);
+    // An SVG goes with its own type.
+    const s = await world();
+    await upload(s, "deliveries-unit.svg", logoFile("deliveries-unit.svg"));
+    expect(writes(s.conduit)[0]?.headers["content-type"]).toBe("image/svg+xml");
+  });
+
+  it("TH35: each file the Conduit refuses: its own words, and the old logo still drawn", async () => {
+    const old = { data: logoFile("deliveries-unit.svg"), type: "image/svg+xml" };
+    for (const name of ["nested-onload.svg", "too-large.png", "gif-named-png.png", "too-wide.png"]) {
+      const w = await world({ logo: old });
+      const res = await upload(w, name, logoFile(name));
+      expect(res.status, name).toBe(ANSWERS[name]?.status);
+      const said = textOf(mainOf(res.text));
+      expect(said, name).toContain(`${ADMIN_THEMES_WORDS.logoNotChanged} ${ANSWERS[name]?.words}`);
+      expect(said, name).toContain("An SVG logo is in use.");
+      expect(writes(w.conduit).length, name).toBe(1);
+    }
+    // A file of another kind by its name: the same words, nothing sent.
+    const w = await world();
+    const res = await upload(w, "logo.gif", Buffer.from("GIF89a"));
+    expect(res.status).toBe(422);
+    expect(textOf(mainOf(res.text))).toContain("The logo must be a PNG (image/png) or an SVG (image/svg+xml).");
+    expect(writes(w.conduit)).toEqual([]);
+  });
+
+  it("TH36: Remove the logo asks first, and the DELETE comes only after Yes, remove it", async () => {
+    const w = await world({ logo: { data: logoFile("deliveries-unit.png"), type: "image/png" } });
+    const page = await getAs(w, SECTION);
+    expect(mainOf(page.text)).toContain('href="/admin?section=themes&amp;action=remove-logo"');
+    const question = await getAs(w, SECTION + "&action=remove-logo");
+    expect(question.status).toBe(200);
+    expect(textOf(mainOf(question.text))).toContain("Remove the logo? The header shows the names only.");
+    expect(writes(w.conduit)).toEqual([]);
+    const unconfirmed = await post(w, { action: "remove-logo" });
+    expect(unconfirmed.status).toBe(404);
+    expect(writes(w.conduit)).toEqual([]);
+    const sent = await post(w, { action: "remove-logo", confirm: "yes" });
+    expect(sent.status).toBe(303);
+    expect(writes(w.conduit).map((c) => `${c.method} ${c.url}`)).toEqual(["DELETE /v1/appearance/logo"]);
+    expect(textOf(mainOf((await getAs(w, SECTION)).text))).toContain(ADMIN_THEMES_WORDS.logoRemoved);
+  });
+
+  it("TH37: no _csrf on each of the three forms: refused before the handler, nothing sent", async () => {
+    const w = await world();
+    for (const sent of [
+      await post(w, FULL, false),
+      await post(w, { action: "remove-logo", confirm: "yes" }, false),
+      await upload(w, "deliveries-unit.png", logoFile("deliveries-unit.png"), false),
+    ]) {
+      expect(sent.status).toBe(403);
+    }
+    expect(w.conduit.calls).toEqual([]);
+  });
+
+  it("TH38: no script, no handler, no inline style; the logo only as an img; every setting escaped", async () => {
+    const w = await world({ appearance: { banner_text: "<b>x</b>", service_name: '"><script>alert(1)</script>' }, logo: { data: logoFile("deliveries-unit.svg"), type: "image/svg+xml" } });
+    const res = await getAs(w, SECTION);
+    const main = mainOf(res.text);
+    expect(main).not.toMatch(/<script\b/);
+    expect(main).not.toMatch(/\son[a-z]+=/i);
+    expect(main).not.toMatch(/\sstyle=/i);
+    expect(main).not.toMatch(/<svg\b/);
+    expect(main).toContain("&lt;b&gt;x&lt;/b&gt;");
+    expect(main).not.toContain("<b>x</b>");
+    expect(main).toContain("&lt;script&gt;");
+    expect((main.match(/<img\b[^>]*>/g) ?? []).every((img) => img === '<img src="/v1/appearance/logo" alt="">')).toBe(true);
+  });
+
+  it("TH40: Themes in the side navigation under Running after Maps, for a holder of administer_system alone", async () => {
+    const all = ["administer_system", "manage_geospatial", "manage_models", "operate_schedules"];
+    const w = await world({ rights: all });
+    const res = await getAs(w, "/admin");
+    const nav = /<nav class="admin-nav"[\s\S]*?<\/nav>/.exec(res.text)?.[0] ?? "";
+    const running = /<h2 class="admin-nav__group">Running<\/h2>\s*<ul class="admin-nav__list">([\s\S]*?)<\/ul>/.exec(nav)?.[1] ?? "";
+    expect([...running.matchAll(/<li>(?:<a [^>]*>)?([^<]+)/g)].map((m) => m[1])).toEqual(["Operations", "System", "Models", "Maps", "Themes"]);
+    expect(nav).toContain('href="/admin?section=themes"');
+    const other = await getAs(await world({ rights: ["manage_geospatial", "manage_models"] }), "/admin");
+    expect(other.text).not.toContain("section=themes");
+  });
+});
