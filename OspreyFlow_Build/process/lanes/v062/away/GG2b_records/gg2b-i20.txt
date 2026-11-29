@@ -1,0 +1,11 @@
+E       AssertionError: assert ['tree-govuk/...view.page.ts'] == []
+E         
+E         Left contains 3 more items, first extra item: 'tree-govuk/saved-view.njk mounts the Sigma module modules/graph/saved-view.page.ts'
+E         Use -v to get more diff
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_no_sigma_page_merges_in_the_window.py::test_the_real_trees_hold_the_window
+1 failed, 17 passed in 4.01s
+..................                                                       [100%]
+18 passed in 3.84s
+tree-govuk/saved-view.njk mounts the Sigma module modules/graph/saved-view.page.ts
+server/savedView.ts names the Sigma module modules/graph/saved-view.page.ts
+server/views/savedViewWords.ts names the Sigma module modules/graph/saved-view.page.ts

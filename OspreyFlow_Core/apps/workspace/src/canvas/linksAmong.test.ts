@@ -28,7 +28,7 @@ describe("showLinksAmong", () => {
         }),
     );
     await expect(showLinksAmong("http://api.test", "tok", "inv-1", null)).rejects.toThrow(
-      "Too many for the canvas: 251,000 edges against a limit of 250,000. Select fewer nodes and try again.",
+      "Too many for the canvas: 251,000 links against a limit of 250,000. Select fewer nodes and try again.",
     );
   });
 });

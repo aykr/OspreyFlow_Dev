@@ -2347,9 +2347,14 @@ Not negotiable and cheaper to build in than to retrofit.
   the screen-reader-navigable rendering of the same data. **What it is (built 1 November 2026, GDS
   remediation plan A1):** *Matrix* in the view switch — under *More*, beside *Graph* and *Map*,
 since ADR-145 Amendment 2 — open to anyone who
-  may investigate. Two HTML tables over the working set's own graph — no request of its own, so
-  nothing the reader may not see can reach it (rule 3) and it carries no count but the rows it shows
-  (rule 7): *Entities* (Name as the row header, as the canvas names the node; Type; its own Marking,
+  may investigate. Two HTML tables over the working set's own graph, so nothing the reader may not
+  see can reach a row (rule 3) and it carries no count but the rows it shows (rule 7). Its rows ask
+  nothing; the Links table makes two requests of its own, for ADR-139 decision 6's two sorts:
+  `POST …/connection-strength` and `POST …/rarity` (`fetchConnectionStrengths`, `fetchRarity`), which
+  answer only for the links the reader may see in the case's working set and leave any other out
+  (corrected by slice GG2d, 29 November 2026, rule 11: this said "no request of its own"). The
+  saved view page's Matrix (Scenario GV, slice GG2d) asks nothing beyond the page's one read of the
+  view, and leaves both sorts out (the owner's O2 (a)): *Entities* (Name as the row header, as the canvas names the node; Type; its own Marking,
   as the Inspector's badge; Provenance in words, so an inferred node reads "Inferred" (rule 5); Links
   in view; *Expand*; *Show* on the graph) and *Links* (the type's label as the row header; From; To;
   Marking; Provenance). Each has a caption naming it, how it is sorted and which rows are shown;

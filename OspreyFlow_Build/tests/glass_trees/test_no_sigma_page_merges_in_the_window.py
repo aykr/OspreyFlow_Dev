@@ -78,11 +78,13 @@ def window_is_open(pages: Path) -> bool:
 
 
 def modules_of(pages: Path) -> list[str]:
-    """Every module a build could make, by the key a template names it with."""
+    """Every module a build could make, by the key a template names it with: a page module, a drawing module's own `index.ts`,
+    and a drawing module's page entries (`modules/<folder>/<page>.page.ts`, which `buildAssets` builds since slice GG2b)."""
     folder = pages / "modules"
     pages_modules = [p for p in folder.glob("*.ts") if not re.search(r"\.(d|test|spec)\.ts$", p.name)]
     drawing_modules = list(folder.glob("*/index.ts"))
-    return sorted(p.relative_to(pages).as_posix() for p in pages_modules + drawing_modules)
+    drawing_pages = list(folder.glob("*/*.page.ts"))
+    return sorted(p.relative_to(pages).as_posix() for p in pages_modules + drawing_modules + drawing_pages)
 
 
 def sigma_modules(pages: Path) -> set[str]:
@@ -151,10 +153,18 @@ def test_the_check_reads_the_real_budget_module_as_sigma_and_a_real_page_module_
     assert BUDGET_MODULE in drawing, drawing
     assert "modules/studio-frame.ts" in modules_of(PAGES)
     assert "modules/studio-frame.ts" not in drawing
+    # A drawing module's page entry is a module too, and read as Sigma's (slice GG2b's saved view page).
+    assert "modules/graph/saved-view.page.ts" in drawing
     assert "studio-frame.ts" in (PAGES / "tree-default" / "studio" / "frame.njk").read_text(encoding="utf-8"), "a real mount to read"
 
 
 # ------------------------------------------------------------------------- planted in a copy of the real page service
+
+
+#: What each copy mounts before anything is planted in it: the real tree's own pages that draw with Sigma (since slice GG2b, the saved
+#: view page; more as R4's pages are written). A planted case asks what its plant adds, so it holds whatever the real tree mounts, before
+#: WS4b and after it. Whether the real tree may mount them at all is `test_the_real_trees_hold_the_window`'s, which this does not touch.
+BASELINE: dict[Path, list[str]] = {}
 
 
 def copy_pages(tmp_path: Path, window: str = OPEN) -> Path:
@@ -162,7 +172,13 @@ def copy_pages(tmp_path: Path, window: str = OPEN) -> Path:
     for folder in ("modules", "server", *TREES):
         shutil.copytree(PAGES / folder, pages / folder)
     (pages / WINDOW).write_text(window, encoding="utf-8")
+    BASELINE[pages] = mounts(pages)
     return pages
+
+
+def planted(pages: Path) -> list[str]:
+    """The findings a plant adds to its copy: I20's third test on the copy, less what the copy held before the plant."""
+    return [found for found in findings(pages) if found not in BASELINE[pages]]
 
 
 def write(path: Path, text: str) -> None:
@@ -217,23 +233,26 @@ PREVIEW_FINDING = "tree-default/studio/graph-preview.njk mounts the Sigma module
 
 
 def test_the_copy_is_clean_before_anything_is_planted(tmp_path: Path) -> None:
-    assert findings(copy_pages(tmp_path)) == []
+    """A copy holds what the real tree mounts and nothing more: a plant is then the only thing a planted case can add."""
+    pages = copy_pages(tmp_path)
+    assert planted(pages) == []
+    assert BASELINE[pages] == mounts(PAGES)
 
 
 def test_the_studio_s_graph_preview_route_added_while_the_window_is_open_is_red(tmp_path: Path) -> None:
     """ADR-152's own red. The module it mounts imports no Sigma itself: it reaches it through the graph module."""
     pages = copy_pages(tmp_path)
     plant_the_studio_s_graph_preview(pages)
-    assert findings(pages) == [PREVIEW_FINDING]
+    assert planted(pages) == [PREVIEW_FINDING]
 
 
 def test_the_same_route_with_the_window_shut_is_not_held(tmp_path: Path) -> None:
     """It is the window that holds the page back: once WS4b shuts it, the preview may merge."""
     pages = copy_pages(tmp_path, SHUT)
     plant_the_studio_s_graph_preview(pages)
-    assert findings(pages) == []
+    assert planted(pages) == []
     (pages / WINDOW).write_text(OPEN, encoding="utf-8")
-    assert findings(pages) == [PREVIEW_FINDING]
+    assert planted(pages) == [PREVIEW_FINDING]
 
 
 @pytest.mark.parametrize("where", ["tree-default/studio/graph-preview.njk", "tree-govuk/graph-preview.njk"])
@@ -241,17 +260,17 @@ def test_either_tree_mounting_the_budget_page_s_own_module_is_red(tmp_path: Path
     """R4's budget page is the perf harness's: a tree that mounts its module is a second page drawing with it."""
     pages = copy_pages(tmp_path)
     write(pages / where, template(BUDGET_MODULE))
-    assert findings(pages) == [f"{where} mounts the Sigma module {BUDGET_MODULE}"]
+    assert planted(pages) == [f"{where} mounts the Sigma module {BUDGET_MODULE}"]
 
 
 @pytest.mark.parametrize(
     "files",
     [
-        {"matrix.ts": 'import Sigma from "sigma";\nnew Sigma(null as never, document.body);\n'},
-        {"matrix.ts": 'import { createNodeBorderProgram } from "@sigma/node-border";\nconsole.log(createNodeBorderProgram);\n'},
-        {"matrix.ts": 'void import("sigma/rendering").then((m) => console.log(m));\n'},
+        {"planted-drawing.ts": 'import Sigma from "sigma";\nnew Sigma(null as never, document.body);\n'},
+        {"planted-drawing.ts": 'import { createNodeBorderProgram } from "@sigma/node-border";\nconsole.log(createNodeBorderProgram);\n'},
+        {"planted-drawing.ts": 'void import("sigma/rendering").then((m) => console.log(m));\n'},
         {
-            "matrix.ts": 'import { draw } from "./shared/draw";\ndraw();\n',
+            "planted-drawing.ts": 'import { draw } from "./shared/draw";\ndraw();\n',
             "shared/draw.ts": 'import Sigma from "sigma";\nexport const draw = (): unknown => Sigma;\n',
         },
     ],
@@ -261,15 +280,15 @@ def test_a_page_module_that_reaches_sigma_is_red_once_a_tree_mounts_it(tmp_path:
     pages = copy_pages(tmp_path)
     for name, text in files.items():
         write(pages / "modules" / name, text)
-    write(pages / "tree-govuk" / "matrix.njk", template("modules/matrix.ts"))
-    assert findings(pages) == ["tree-govuk/matrix.njk mounts the Sigma module modules/matrix.ts"]
+    write(pages / "tree-govuk" / "planted-drawing.njk", template("modules/planted-drawing.ts"))
+    assert planted(pages) == ["tree-govuk/planted-drawing.njk mounts the Sigma module modules/planted-drawing.ts"]
 
 
 def test_a_type_of_sigma_alone_mounts_nothing(tmp_path: Path) -> None:
     pages = copy_pages(tmp_path)
     write(pages / "modules" / "words.ts", 'import type Sigma from "sigma";\nexport const none: Sigma | null = null;\n')
     write(pages / "tree-govuk" / "words.njk", template("modules/words.ts"))
-    assert findings(pages) == []
+    assert planted(pages) == []
 
 
 @pytest.mark.parametrize("call", ["asset(preview.script)", "assetIfBuilt('modules/' ~ preview.name)"])
@@ -277,7 +296,7 @@ def test_a_name_the_server_hands_the_template_is_red_on_both_sides(tmp_path: Pat
     pages = copy_pages(tmp_path)
     write(pages / "tree-default" / "studio" / "graph-preview.njk", f'<script type="module" src="{{{{ {call} }}}}"></script>\n')
     write(pages / "server" / "graphPreview.ts", f'export const preview = {{ script: "{BUDGET_MODULE}" }};\n')
-    found = findings(pages)
+    found = planted(pages)
     assert any(f.startswith("tree-default/studio/graph-preview.njk: asset") and "cannot be read" in f for f in found), found
     assert f"server/graphPreview.ts names the Sigma module {BUDGET_MODULE}" in found, found
 
@@ -286,7 +305,7 @@ def test_a_name_no_module_has_is_red(tmp_path: Path) -> None:
     """A bundle a build step adds under a name of its own would be named so: this check could not read what it holds."""
     pages = copy_pages(tmp_path)
     write(pages / "tree-govuk" / "preview.njk", template("modules/preview-bundle.ts"))
-    assert findings(pages) == ["tree-govuk/preview.njk names modules/preview-bundle.ts, which no module here is, so what it mounts cannot be read"]
+    assert planted(pages) == ["tree-govuk/preview.njk names modules/preview-bundle.ts, which no module here is, so what it mounts cannot be read"]
 
 
 def test_a_missing_window_file_does_not_pass(tmp_path: Path) -> None:

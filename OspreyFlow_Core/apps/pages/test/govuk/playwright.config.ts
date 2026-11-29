@@ -14,8 +14,9 @@ import { defineConfig } from "@playwright/test";
 // `test:govuk` takes no filter, so it runs the whole folder; the two keyboard scripts name `keyboard/ scripts-off/`.
 export default defineConfig({
   // The run's folder for keyboard proofs (`apps/provedActions.ts`), so a GOV.UK spec's `registerCovered` and `assertAllCovered` run here
-  // as they do in the workspace's (slice I7a; `keyboard/registryCoverage.test.ts`'s case 8 holds this line). It only names a new empty
-  // folder; a spec that proves no registry's ids never reads it.
+  // as they do in the workspace's (slice I7a; `keyboard/registryCoverage.test.ts`'s case 8 holds this line). The saved view page's
+  // keyboard spec proves `CANVAS_ACTIONS` ids and checks their coverage (slice GG2b, GV13). It only names a new empty folder; a spec that
+  // proves no registry's ids never reads it.
   globalSetup: "../../../provedActions.ts",
   testDir: ".",
   testMatch: /.*\.spec\.ts$/,
