@@ -235,6 +235,10 @@ cells", and that output is what a test has to observe.
   every redraw would inflate them. A value this site's cells no longer cover is cleared from the
   event. An edge to a cell an incident has since left is not removed, since edges are never
   deleted; that is the one stale state a redraw into a *different* grid can leave.
+- **The plan's marking (ADR-010 Amendment 2).** A1's upload names the site's marking. The grid's
+  cells and polygons are marked at the higher of it and the recipe's own, and only an incident
+  marked at or above its cell is geocoded: "incidents geocode into cells" is claimed for those
+  incidents alone. A reader cleared below the plan is answered as for a site that does not exist.
 - **The seed needed no change.** R10's "the fixture gains points" rested on a mistaken reading of
   mine: the HMP incidents already carry one point per yard (`_YARD_COORDINATES` in
   `tests/scenarios/fixtures/hmp.py`). The over-the-wire case places its site over those points.

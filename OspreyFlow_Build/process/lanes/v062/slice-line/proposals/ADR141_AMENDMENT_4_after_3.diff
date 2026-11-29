@@ -1,0 +1,114 @@
+diff --git a/OspreyFlow_Build/spec/06_DECISIONS.md b/OspreyFlow_Build/spec/06_DECISIONS.md
+index 57a9fdf..0921315 100644
+--- a/OspreyFlow_Build/spec/06_DECISIONS.md
++++ b/OspreyFlow_Build/spec/06_DECISIONS.md
+@@ -42500,3 +42500,97 @@ version joined to the existing one, a link to a pipeline not carried never named
+ import not overwritten); `tests/services/api/test_route_rights.py` (each route names `edit_pipelines`);
+ `apps/pages/test/default/dataset-map.test.ts` (DM2, DM11 to DM24) and `tests/glass_trees/test_dataset_map_scenario.py` (the scenario,
+ the spec and the page's words in step).
++
++### ADR-141, Amendment 4 (29 November 2026) — the whole-dataset load started by a person from the dataset map, in 0.7.0: what it runs, as whom, in what order, what a failure stops, its report, and the refusal of an order through a pipeline the starter cannot see — Proposed, for the owner's approval
++
++Status: proposed. It records the owner's word of 29 November 2026: "the whole-dataset load is in 0.7.0 … One action on the
++dataset map loads a dataset: every one of its pipelines run in the stored order, with a report of what ran, what failed and where
++it stopped." **That word reverses the ruling S-O3 (a) of 28 November 2026 for X3 alone** (`process/lanes/v062/RULINGS.md`:
++"X3, X4, X6 and X7 come after 0.7.0"). It also records the proposals of the 29 November drafts `dataset_load` (IS6b1 to IS6b3), as
++far as the owner approves them. It follows Amendment 3 (slice IS6a's, proposed 24 November 2026) and corrects one sentence of that
++amendment's item 4. Amendment 2 is unchanged except where this amendment says so.
++
++**Decisions.**
++
++1. **In 0.7.0: a load started by a person**, from the dataset map. This is Amendment 2 point 1's "inside OspreyFlow, by a
++   person". **Not in 0.7.0:**
++   - the start by an outside scheduler through the run API with a service identity (point 1's "outside scheduler");
++   - the job file and its schema (point 3; the ruling S-O1 (a) of 28 November 2026, "no job file in 0.7.0", stands);
++   - the cover for a scheduled load (point 5).
++
++   ADR-152 X3's tests for those (`test_a_service_identity_starts_only_the_dataset_load_it_was_granted`,
++   `test_the_job_file_holds_no_credential`, `test_the_job_file_names_a_dataset_and_the_run_route_and_nothing_else`) and
++   `tests/ingest/test_job_file_schema.py` are owed by the scheduler's part, after 0.7.0. The rest of X3's tests are owed now.
++2. **As whom.** A load started by a person acts as that person. Each pipeline in it runs as the Studio's Run now runs one
++   (`run_recipe_as`, with the trigger `dataset_load`), under the same rights and refusals:
++   - `run_pipelines`, the Loader role and the case at editor level;
++   - no load in a case that reads a composite;
++   - each pipeline's source at or below the starter's clearance;
++   - Run now's check that a pipeline reads the files Test read;
++   - the quotas (decision 6).
++
++   The starter is recorded on the load and on every run in it. Amendment 2 point 3's "named owner" is for a scheduled start, and is
++   the scheduler part's.
++3. **What it runs.** It runs the pipelines of the dataset that the starter can see, read through their own listing as the dataset
++   map reads it. Each runs at its deployed version, and the versions are fixed when the load starts, with the number of the order
++   it runs. The start names the order's number the person read, and a start from a number that has moved on is refused in words,
++   with nothing run. A pipeline that is not deployed is not run ("not run: not deployed"). A pipeline the starter cannot see is
++   never run by their load, and is never named or counted in its answer or its report.
++4. **In what order.** One pipeline at a time. A pipeline starts only when every pipeline it runs after, among those the load
++   runs, has run and succeeded. Among the pipelines that are ready, the first by name as the Studio shows it (case ignored), then
++   by identifier. With no order stored, every pipeline runs after nothing, by name, and the report says that no order is stored.
++5. **What a failure stops** (point 2, unchanged). Some pipelines stop the ones set to run after them: one that fails, one refused
++   at its own start (a quota, a source above the starter's clearance, files changed since Test), and one that is not deployed. Only
++   the pipelines set to run after it, directly or through another, are stopped. Each is "not run", with the reason in words naming
++   the pipeline it waited for, and the rest carry on. "Where it stopped" is said this way, pipeline by pipeline.
++6. **An order through a pipeline the starter cannot see is refused at the start, before any pipeline runs.** That is any order in
++   which a pipeline the load would run runs after a pipeline the starter cannot see, directly or through others. The refusal is
++   **one sentence**, and the same sentence whatever the hidden part is: how many, which, where, whether it closes a cycle, or
++   whether it exists at all now. It names no pipeline, hidden or visible, and counts none. It is judged on the stored links before
++   anything runs, so its timing does not depend on the hidden part. A pipeline the starter cannot see that only runs after theirs
++   does not stop the load. **A stored cycle among the pipelines the starter can see is refused at the start in words naming them**,
++   the save's words (`refuse_a_cycle`).
++
++   This carries out the owner's ruling of 25 November 2026 (`RULINGS.md`, "refused at the run"), carried by his word of 29 November
++   to every order through a hidden pipeline. **It corrects Amendment 3 item 4**, which says "in words to whoever runs it or can see
++   every pipeline in it, never to a person who cannot see one of them". Whoever starts the load is told that it is refused. A person
++   who cannot see one of its pipelines is told nothing of that pipeline or of any path through it (access rule 3).
++7. **One load at a time** of the pipelines one unit holds in a dataset. A second start while one is running is refused in words
++   saying who started the running one (a person of the same unit) and when. A load of another unit's pipelines in the same dataset
++   neither stops it nor is told of it. A load that the Conduit stopped during (a restart) reads as "did not finish", never as
++   running.
++8. **The report** (point 2). Every load is kept with the dataset. It is read through the dataset's own gate with `edit_pipelines`,
++   the dataset map's right (Amendment 3 item 1), and it is shown only to a reader who can see every pipeline the load ran. To any
++   other reader it is as a load that does not exist: the list of loads holds it nowhere and counts it nowhere. A pipeline's counts
++   are its run report's, withheld as `report_view` withholds them (decision 7).
++9. **The audit.** The start, a refusal and the finish are each recorded, the finish with its outcome. A refusal's reason is
++   recorded too, and is read whole only by a holder of `administer_system`: a unit's administrator is shown that a start was
++   refused, not why. Each pipeline's run is audited as Run now's is.
++10. **Not in this amendment:**
++    - stopping a running load;
++    - resuming a load, or re-running part of one;
++    - running pipelines side by side;
++    - the scheduler, the job file and the cover (item 1);
++    - the suggestion of an order (ADR-140 Amendment 22 item 8; rule 5);
++    - any change to `POST /v1/runs`.
++
++**Tests that would fail** (rule 12). Each is shown red against a planted fault in the shape the code sees (rule 15).
++- `tests/services/api/test_dataset_load.py` (slice IS6b1). Its cases include ADR-152 X3's
++  `test_a_dataset_load_not_the_callers_to_start_answers_as_one_that_does_not_exist` and
++  `test_a_load_acts_only_with_the_rights_the_deployment_gives_it`. It fails on any of these:
++  - the order not followed;
++  - a failure that stops a pipeline not after it, or does not stop one that is;
++  - a load run as anyone but its starter;
++  - a pipeline the starter cannot see run, named or counted;
++  - an order through a hidden pipeline started, or refused in words that differ with the hidden part;
++  - a visible cycle started;
++  - a stale order number started;
++  - two loads of one unit's pipelines at once.
++- `tests/services/api/test_dataset_load_report.py` (IS6b2), with X3's `test_a_dataset_loads_report_withholds_counts_the_reader_may_not_see`.
++  It fails on any of these:
++  - a load listed or read by a reader who cannot see one of its pipelines;
++  - a count shown that `report_view` withholds;
++  - a load the Conduit stopped during shown as running.
++- `tests/services/api/test_recipe_runs.py`: the load store's live cases.
++- `tests/services/api/test_route_rights.py`: each new route names its right.
++- `apps/pages/test/govuk/dataset-load.test.ts` and `tests/glass_trees/test_dataset_load_scenario.py` (IS6b3), with Scenario DL.
+diff --git a/OspreyFlow_Build/spec/ADR_RESERVATIONS.md b/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
+index a564fdf..cb60bc9 100644
+--- a/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
++++ b/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
+@@ -128,6 +128,7 @@ Status is `reserved` (the number is held; the lane has not written it) or `writt
+ | ADR-140 Amendment 23 | The pipeline editor and the drawn dataset map as the owner described them on 29 November 2026 (IS4b to PV2, IS4f, DM1, DM2) | conductor (decision record, the owner's approval of 29 November) | 2026-11-29 | reserved |
+ | ADR-141 Amendment 2 | The whole-dataset load: the dataset the unit an outside tool starts; a failure stops only what depends on it; one neutral job file, no generated Airflow job (D7-D9, D16, 19 Nov answer 18) | orchestrator (draft, decision record) | 2026-11-19 | reserved |
+ | ADR-141 Amendment 3 | The dataset's run order, stored: "runs after" links, versioned, edited on the dataset map, carried in a release (slice IS6a, merged 24 November 2026; its record applied on 29 November) | conductor (decision record, the owner's approval) | 2026-11-29 | reserved |
++| ADR-141 Amendment 4 | The whole-dataset load started by a person from the dataset map, in 0.7.0 (IS6b1 to IS6b3; the owner's word of 29 November 2026) | conductor (decision record, the owner's approval of 29 November) | 2026-11-29 | reserved |
+ | ADR-148 Amendment 23 | The `pages` service on cloud-platform, no Superset under the GOV.UK theme, and the identity switch | orchestrator (draft, decision record) | 2026-11-19 | reserved |
+ | ADR-014 Amendment 2 | The revisit trigger is met: `maplibre-gl` 6.x on Sigma 3, through the binding already in the tree (the owner, 18 November 2026; slice GG6) | slice-GG6 | 2026-11-18 | written |
+ | ADR-152 Amendment 3 | The page service in a deployment is a setting, `pages.enabled`, off by default and turned on per deployment by the owner; while it is off no deployment's rendered output changes (the owner's ruling of 21 Nov on PL7a2; reference render first, slice PL7a2a) | v062 conductor | 2026-11-21 | written |

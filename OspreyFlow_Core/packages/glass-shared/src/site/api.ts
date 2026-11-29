@@ -32,6 +32,8 @@ export interface Site {
     | null;
   grid_rows: number | null;
   grid_cols: number | null;
+  /** ADR-010 Amendment 2. `null` for a site stored before the marking. */
+  marking: string | null;
 }
 
 function authHeaders(bearerToken: string): HeadersInit {
@@ -45,15 +47,19 @@ async function parseOrThrow(response: Response, action: string): Promise<Site> {
   return (await response.json()) as Site;
 }
 
+/** `marking` is one of the deployment's classifications (ADR-010 Amendment 2). The Conduit
+ * decides what the uploader may give; a refusal is thrown in its own words. */
 export async function createSite(
   apiBaseUrl: string,
   bearerToken: string,
   investigationId: string,
   label: string,
+  marking: string,
   image: File,
 ): Promise<Site> {
   const form = new FormData();
   form.append("label", label);
+  form.append("marking", marking);
   form.append("image", image);
   const response = await fetch(
     `${apiBaseUrl}/v1/investigations/${investigationId}/sites`,
@@ -63,6 +69,10 @@ export async function createSite(
       body: form,
     },
   );
+  if (!response.ok) {
+    const refused = (await response.json().catch(() => null)) as { detail?: unknown } | null;
+    if (typeof refused?.detail === "string") throw new Error(refused.detail);
+  }
   return parseOrThrow(response, "POST .../sites");
 }
 

@@ -1288,12 +1288,29 @@ entities within two hops: 409 `neighbourhood_too_large`, never a part-score.
 ### 3.9 Sites
 
 ```
-POST   /v1/investigations/{id}/sites                          create; multipart, a label plus the image itself
+POST   /v1/investigations/{id}/sites                          create; multipart, a label, a marking and the image itself (ADR-010 Amendment 2)
 GET    /v1/investigations/{id}/sites/{site_id}                one site's own metadata
 GET    /v1/investigations/{id}/sites/{site_id}/image           the site's uploaded image, proxied
 PATCH  /v1/investigations/{id}/sites/{site_id}/control-points  set the georeferencing control points
 POST   /v1/investigations/{id}/sites/{site_id}/grid            place the grid; its cells become real location entities; 409 `composite_read_only` in a case reading a composite, before the grid is stored (ADR-099 Amendment 15)
 ```
+
+**A site carries a marking (ADR-010 Amendment 2).** `POST .../sites` takes the form field
+`marking`, one classification of the deployment's handling scheme, required and never assumed. It
+is refused in words before the image or the record is stored, asked in this order: 422
+`not_a_marking` (a missing field or a word the scheme does not define); 409 `above_your_clearance`;
+422 `above_the_deployments_highest_marking`; 409 `above_the_ceiling` (the case's ceiling). The
+uploader's clearance is asked before either ceiling, so the refusal of a marking above it does not
+depend on a ceiling; a refusal names no ceiling above the uploader's clearance (GG4j's rule: they
+are told the highest marking both under the ceiling and within their clearance).
+No route changes a site's marking. Every site route reads the site with the marking in the store
+query's own `WHERE`, beside the owning unit: a reader whose clearance is below it is answered 404
+`site_not_found`, the answer and the audit record of a site that does not exist, on all four
+routes above, an Editor's writes included. They are sent no site, no image and no count. A route
+added later that reads sites uses the same clause and sends no total of what it left out. A site
+stored before the marking is read as the marking the shipped site-grid recipe gives its cells
+(`OFFICIAL`), or as the scheme's highest where the scheme does not define that word; its `marking`
+is sent as `null`, and nothing is written into it.
 
 A **site** is A1's own mechanism (`08_ACCEPTANCE_SCENARIOS.md`): an uploaded floor plan or
 diagram, georeferenced by a set of control points, whose grid cells become real location entities
@@ -1307,7 +1324,9 @@ handed to whoever asks. Setting control points is a distinct step from creating 
 its grid — a site can exist, image and all, before it is georeferenced. `POST .../grid` runs the
 site-grid connector and the ordinary recipe engine synchronously against the placed grid, loading
 one geometry per cell; redrawing the grid is idempotent (`on_match: reference` in the connector's
-own recipe) rather than creating duplicate location entities.
+own recipe) rather than creating duplicate location entities. Each cell and its polygon are marked
+at the higher of the site's marking and the recipe's own, from their first write, and an incident
+marked below its cell is not geocoded into it (ADR-010 Amendment 2; `01_DOMAIN_MODEL.md` §9).
 
 **A grid's cells take the site's unit (the owner's ruling of 27 November 2026, SE9k).** Each cell
 location and its polygon written by a draw carry the site's own `owning_unit` as both `owning_unit`

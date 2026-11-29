@@ -9,6 +9,15 @@ from __future__ import annotations
 #: into a caller outside `tests/conformance`.
 CONFORMANCE_MODEL = "qwen2.5:0.5b-instruct"
 
+#: The model CI's `conformance-model` job alone calls for the pipeline tests, under
+#: `OSPREY_CONFORMANCE_SETTING=ci` (slice CO3g; the owner, 27 November 2026): it checks that the
+#: pipeline works and says nothing of extraction quality. No deployment pulls or may choose it. The
+#: gateway's route for it (`deploy/compose/litellm_config.yaml`) bounds its answer's length. The
+#: licence register's row is held to this name and to the manifest id below, which CI's pull checks
+#: (ADR-020's pull-then-verify).
+CI_PIPELINE_MODEL = "smollm2:360m"
+CI_PIPELINE_MODEL_MANIFEST = "297281b699fc"
+
 #: The model the conformance suite calls for `embed()` — a separate, much smaller model, since
 #: embedding and extraction are different tasks with different backends even where both happen to
 #: run on Ollama locally. Digest-pinned the same way, ADR-020.

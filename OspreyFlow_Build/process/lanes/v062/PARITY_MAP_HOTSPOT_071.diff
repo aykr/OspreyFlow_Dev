@@ -1,0 +1,12 @@
+diff --git a/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml b/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
+index 3d15cc1c..18d0380b 100644
+--- a/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
++++ b/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
+@@ -46,3 +46,7 @@ exceptions:
+     reason: "The drawn canvases (the graph, the map and the Studio canvases) need a script. With scripts off a table takes the place of the graph, and every task can still be done."
+     scope: "scripts off only"
+     agreed: "the owner, 20 November 2026"
++  - id: map-and-site-plans
++    reason: "The heat layer and the hotspot histogram, one part of the map row (GG5c and GG5d2): they draw counts by a link's end, and the analytics end-leak fix (SE9m) that makes those counts safe comes in 0.7.1, so in 0.7.0 the GOV.UK tree has no hotspot view. The rest of the map and site plans stays a function. This line comes out in 0.7.1, in the change that adds the hotspot view."
++    scope: "part of a function"
++    agreed: "the owner, 29 November 2026"
