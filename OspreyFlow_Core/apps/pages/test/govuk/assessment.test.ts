@@ -630,5 +630,25 @@ describe("the page's lists, its failures and its tree", () => {
     }
     const whole = await signedIn({ fail: { judgements: { status: 200, body: { judgements: [judgement] } } } });
     expect((await getAs(whole, THE_PAGE)).status).toBe(200);
+    // The gaps' and the assumptions' models alike, each field of the census removed in turn.
+    const gap = { id: "g", investigation_id: CASE, question: "Q", raised_by: "a", raised_by_name: null, linked_entities: [], status: "open", created_at: "2026-11-02T09:00:00Z" };
+    const assumption = { id: "a", investigation_id: CASE, statement: "S", if_false_impact: "F", linked_judgements: [], created_at: "2026-11-02T09:00:00Z" };
+    for (const [route, key, model, fields] of [
+      ["gaps", "gaps", gap, [...CENSUS.IntelligenceGap.drawn, ...CENSUS.IntelligenceGap.left]],
+      ["assumptions", "assumptions", assumption, [...CENSUS.Assumption.drawn, ...CENSUS.Assumption.left]],
+    ] as ["gaps" | "assumptions", string, Record<string, unknown>, string[]][]) {
+      expect(Object.keys(model).sort()).toEqual([...fields].sort());
+      for (const field of fields) {
+        const broken = { ...model };
+        delete broken[field];
+        const one = await signedIn({ fail: { [route]: { status: 200, body: { [key]: [broken] } } } });
+        expect((await getAs(one, THE_PAGE)).status, `${route}.${field}`).toBe(502);
+      }
+      const fine = await signedIn({ fail: { [route]: { status: 200, body: { [key]: [model] } } } });
+      expect((await getAs(fine, THE_PAGE)).status, route).toBe(200);
+    }
+    // A status the model does not hold is not drawn as another.
+    const odd = await signedIn({ fail: { gaps: { status: 200, body: { gaps: [{ ...gap, status: "parked" }] } } } });
+    expect((await getAs(odd, THE_PAGE)).status).toBe(502);
   });
 });
