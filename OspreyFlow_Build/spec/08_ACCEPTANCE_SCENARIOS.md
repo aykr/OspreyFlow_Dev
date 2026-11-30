@@ -1037,7 +1037,7 @@ the page's own route** (Q1 (a)): the anti-forgery token is the form's first part
 is checked before any byte of the file is read, the file is held under the page service's own upload cap, and the server half sends
 one multipart post to `POST /v1/investigations/{case}/sites`; the forwarder's refusal of that path stays. **The list of a case's
 sites needs a route the Conduit does not have**: `GET /v1/investigations/{id}/sites` is an amendment for the owner's approval
-(`process/lanes/v062/away/GG5E1_SITES_ROUTE.diff`, Q2 (a)), not applied; until it is, the page says the list is not available, and
+(GG5e1's sites route diff, kept with its away report; Q2 (a)), not applied; until it is, the page says the list is not available, and
 a plan's page is reached from the address the upload gave it. **Works with scripts off:** the picture is shown as uploaded, with its
 grid drawn over it as lines and a table of its four points; with scripts on, the map module draws the picture at its four points
 over the basemap, with the grid's lines. **Who may see it.** The Conduit authorises every call: a site behind the case's level and

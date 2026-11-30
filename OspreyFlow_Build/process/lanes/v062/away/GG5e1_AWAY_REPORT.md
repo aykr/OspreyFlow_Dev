@@ -18,7 +18,7 @@ Every other question is the owner's standing (a). Every test ran through `~/ospr
   - `SiteStore.list_of_case`, which filters by `investigation_id` and the reader's `owning_unit` in its SQL (rule 3);
   - `SiteSummary` (`id`, `label`, `calibrated`, `grid_drawn`, never the image's key);
   - `list_sites` in `test_route_rights.py`'s table, and `list_sites` classified in `audit_section.py`'s kinds.
-- **Its access case, written first:** `tests/services/api/test_sites_list_access.py` (in the diff). It covers another unit's site,
+- **Its access case, written first:** tests/services/api/test_sites_list_access.py (in the diff, so not in the tree). It covers another unit's site,
   another case's site, a case the reader cannot see, no `investigate`, and a summary sent alone.
   - **Red** without the route: 4 failed and 1 passed. The four answered `405`; the one that passed was the "another case's site" case,
     which passed vacuously because a 405 names no site. Record: `GG5e1_records/red-route.log`.

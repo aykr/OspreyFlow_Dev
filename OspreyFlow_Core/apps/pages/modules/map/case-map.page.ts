@@ -1,5 +1,5 @@
 // The case map page's map (slice GG5b2; ADR-152 decisions 1, 3, 8 and 9; scenario MP's case-map rows): a page entry of the map module,
-// built into the production bundle by `scripts/assets.mjs` under the `map` folder's allowance, and loaded by `tree-govuk/case-map.njk`
+// built into the production bundle by `apps/pages/scripts/assets.mjs` under the `map` folder's allowance, and loaded by `tree-govuk/case-map.njk`
 // alone.
 //
 // It reads the places, the basemap's local source, the worker's address and its words from the page's data block, and asks the Conduit
