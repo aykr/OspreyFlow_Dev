@@ -168,7 +168,7 @@ In place:
   - `test_no_sigma_page_merges_in_the_window.py`.
 
   `test_doc_citations_check.py` fails on the baseline too: GG2g3's report, scenario GW and the spine's modules cite
-  `apps/workspace/src/canvas/communities.ts` and `scripts/assets.mjs`, which are not there. All of these came in with the
+  `apps/workspace/src/canvas/communities.ts` and the pages' asset script by a short path, which are not there. All of these came in with the
   `away/GG3f2` and `away/GG2g4` merges.
 - `graphify update .` was not run: `graphify` is not on this account's PATH.
 - The workspace's silent restore failure (`HistoryPanel.tsx:47`) is untouched, as the brief says. It is the backlog's.

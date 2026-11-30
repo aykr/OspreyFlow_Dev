@@ -1,5 +1,5 @@
 // Verify's graph (slice IS5g2; ADR-152 decisions 1, 3 and 6; scenario VF's rows VF12 to VF18): a page entry of the graph module, built into
-// the production bundle by `scripts/assets.mjs` under the `graph` folder's allowance, and loaded by `tree-govuk/studio/verify.njk` alone,
+// the production bundle by `apps/pages/scripts/assets.mjs` under the `graph` folder's allowance, and loaded by `tree-govuk/studio/verify.njk` alone,
 // beside a Test's report that has a graph to draw.
 //
 // It reads the sample's graph and its words from the page's data block, which the server wrote into the Test's own response: only what the

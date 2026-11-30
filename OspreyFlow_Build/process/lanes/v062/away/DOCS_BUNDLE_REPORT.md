@@ -39,7 +39,7 @@ Order: `catchup/docs` (DOC1: AE1, AE2, GR1g1, GR1g2, GG3f1, GG3f2, GR1e2, IS5g2;
    already merged DOC1 and origin/main `8c645190e` with its own resolutions, so its 23 conflicted files were its older resolution
    against the bundle's (main's STUDIO1 and this bundle's DOC1). Each conflict hunk was taken from the bundle; every non-conflicting
    change of AE3's kept (spec/08 AS33 to AS42, the `assessment-export` row's route, the chart module, `@sigma/export-image` and its
-   allowance in `scripts/assets.mjs`, the glass-shared marks). Left out, as ASM1's merge fixes for a main that STUDIO1 has since
+   allowance in `apps/pages/scripts/assets.mjs`, the glass-shared marks). Left out, as ASM1's merge fixes for a main that STUDIO1 has since
    answered its own way: `routes.yaml` (the union listed thirteen routes twice; AE3 adds none), `pipelines.ts`'s place (main's
    already names it), `publishConduit.ts`'s `holdsDraft` (its only caller was ASM1's fake hunk, not taken).
    - Tests: `d246_env.sh` rerun for the new dependency; typecheck and lint clean; `chart-export`, `bundleRules`, the live graph and
