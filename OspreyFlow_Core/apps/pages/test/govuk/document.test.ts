@@ -916,7 +916,8 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("documents");
     expect(page?.trees).toEqual(["govuk"]);
-    expect(page?.methods).toEqual(["GET"]);
+    // GET, and POST for adding a file (slice GG3e), whose own rows are `document-add.test.ts`'s.
+    expect(page?.methods).toEqual(["GET", "POST"]);
     expect(read(PAGES_DIR, "tree-govuk", "routes.yaml")).toMatch(/^ {2}- \/cases\/document$/m);
     const sources = sourcesOfThePage();
     for (const s of sources) expect([...withoutComments(s.text).matchAll(new RegExp(AMERICAN.source, "gi"))].map((m) => m[0]), s.name).toEqual([]);

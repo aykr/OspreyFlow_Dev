@@ -47,7 +47,7 @@ import type {
 } from "../../../../packages/schemas/generated";
 import { fetchCaseEvents, fetchHistogram } from "@ospreyflow/glass-shared";
 import { publishTimelineSummary } from "./timelineSummary";
-import { eventsElsewhereSentence } from "../analytics/eventsElsewhere";
+import { eventsElsewhereSentence } from "@ospreyflow/glass-shared";
 import { buildEventFilter, type CrossFilterStore, type WeekdayHourCell } from "../crossfilter/store";
 import { Button } from "../design/primitives/Button";
 import { Select } from "../design/primitives/Select";
