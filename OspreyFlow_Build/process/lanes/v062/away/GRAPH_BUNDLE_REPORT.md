@@ -1,4 +1,4 @@
-State: RUNNING (15:50 UTC: the one full gate after STUDIO1; make ci done (container targets only), make test and the page suites running)
+State: RUNNING (16:09 UTC: the full gate after STUDIO1 run; two reds fixed (f8cee39d6, 6707dfe12); now route and test-file coverage checks and mypy)
 
 # GRAPH bundle (bundle/graph), 30 November 2026
 
