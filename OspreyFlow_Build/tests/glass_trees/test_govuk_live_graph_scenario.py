@@ -84,7 +84,8 @@ SELECT_NAME = "live-graph-select.spec.ts"
 PATH = "/cases/graph"
 #: GG2e1's rows, then GG2e2's (the read-only actions and the live Matrix), then GG2f1a's (the expansion), each naming its own slice's
 #: page test.
-PAGE_IDS = [f"GW{n}" for n in range(1, 15)]
+#: GW13, the parity class's page case, is retired (GRAPH1b): the page tests may name nothing in this folder.
+PAGE_IDS = [f"GW{n}" for n in range(1, 15) if n != 13]
 ACTION_IDS = [f"GW{n}" for n in range(15, 27)]
 EXPAND_IDS = [f"GW{n}" for n in range(27, 42)]
 #: GG2f2's: the batch page's server cases, the add-by-list page's, and the batch page in a browser.
@@ -116,7 +117,6 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "no internal id": ("GW10",),
     "the policy": ("GW11",),
     "the budget": ("GW12",),
-    "the parity class": ("GW13",),
     "the page's own path": ("GW14",),
     "each read-only canvas action, one case per id": ("GW15",),
     "the offered ids proved and checked": ("GW16",),

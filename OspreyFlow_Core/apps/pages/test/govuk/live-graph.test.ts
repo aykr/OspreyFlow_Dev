@@ -34,8 +34,6 @@ import { NOT_FOUND_CASE, casesConduit } from "./casesConduit.js";
 import type { Case, CasesConduit, Reader, View } from "./casesConduit.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const CORE = join(PAGES_DIR, "..", "..");
-const BUILD = join(CORE, "..", "OspreyFlow_Build");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
 
 const PATH = "/cases/graph";
@@ -347,14 +345,6 @@ describe("the live graph page (scenario GW)", () => {
     const spec = read(PAGES_DIR, "test", "perf", "live-graph.spec.ts");
     expect(spec).toContain("FIRST_FRAME_GATE_MS = 30_000");
     expect(spec).toContain("FIXTURE_NODE_COUNT");
-  });
-
-  it("GW13: the parity line is the owner's: the builder writes none; his diff names the class; the page's words hold without it", () => {
-    const exceptions = read(PAGES_DIR, "PARITY_EXCEPTIONS.yaml");
-    const line = /- id: scripts-off-live-working-set\n([\s\S]*?)(?=\n {2}- id:|\n*$)/.exec(exceptions)?.[1];
-    if (line !== undefined) expect(line).toMatch(/agreed: "the owner/);
-    expect(read(BUILD, "process", "lanes", "v062", "slices", "drafts_2026-11-28", "GG2e1_PARITY_LINE.diff")).toContain("+  - id: scripts-off-live-working-set");
-    expect(LIVE_WORDS.needsScripts).toMatch(/needs scripts/);
   });
 
   it("GW14: /cases/graph is in the route list once; the GOV.UK tree serves it; the Default tree answers it as a path nothing serves", async () => {
