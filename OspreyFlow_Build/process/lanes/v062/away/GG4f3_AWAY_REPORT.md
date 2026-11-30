@@ -103,3 +103,23 @@ Files:
    (BD86).
 3. `promotedSaid`: the banner comes from the answer's `status`, never the policy (BD81).
 4. The build's declaration file (`glassShared.d.ts`) and its conformance tuple in `boards-promote.test.ts`.
+
+## Catch-up, 29 November 2026
+
+Unit BRD1's review, done on 30 November 2026 on branch `catchup/boards`. The branch is **level with origin/main `dfd946fe4`**. It holds `away/GG4f3` and so this part.
+
+- **Renumbered.** GG4e1 (on main) had taken BD48–BD55, so this stream's rows moved up by 8, to BD56–BD101. This part's rows are now BD86–BD101 (`boards-promote.test.ts`). The numbers in this report above are the old ones: add 8 to any number of BD48 or above.
+- **Tests run**, through `d246_ns.sh` at nice 19:
+  - the pages vitest suite: every boards file green (two flaky cases outside the unit, green alone);
+  - all of `tests/glass_trees`: 2,068 passed;
+  - lint, typecheck and the build checks: green;
+  - the GOV.UK Playwright suite: 230 passed;
+  - the CSP Playwright suite: Chromium all green; WebKit cannot launch on this host.
+- **Fixed** (for the whole unit):
+  - the merge's eight conflicts (`cbe7005ca`);
+  - `conduit.ts`'s deadline call typed for the raw body (`947db2225`);
+  - two scenario plants at moved anchors (`947db2225`);
+  - GG4e1's picture test, now expecting the board's six reads (`ce1b4a2cd`).
+
+  `may_promote` is drawn in the census beside GG4e1's `layout`, and the plant that used `may_promote` as a left-out field now uses `ceiling`.
+- `BRD1_UNIT_REPORT.md` has the rest.

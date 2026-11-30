@@ -83,3 +83,23 @@ Files: `server/boardsPictures.ts` (new), `server/boards.ts`, `server/conduit.ts`
 3. `conduit.ts`'s `raw` (BD73): bytes unchanged, the content type named, no JSON header.
 4. On the Mac: a real browser fetching the `<img>` through the forwarder, to confirm `X-Content-Type-Options: nosniff`
    reaches it (helmet's default; not asserted here).
+
+## Catch-up, 29 November 2026
+
+Unit BRD1's review, done on 30 November 2026 on branch `catchup/boards`. The branch is **level with origin/main `dfd946fe4`**. It holds `away/GG4f3` and so this part.
+
+- **Renumbered.** GG4e1 (on main) had taken BD48–BD55, so this stream's rows moved up by 8, to BD56–BD101. This part's rows are now BD71–BD85 (`boards-pictures.test.ts`). The numbers in this report above are the old ones: add 8 to any number of BD48 or above.
+- **Tests run**, through `d246_ns.sh` at nice 19:
+  - the pages vitest suite: every boards file green (two flaky cases outside the unit, green alone);
+  - all of `tests/glass_trees`: 2,068 passed;
+  - lint, typecheck and the build checks: green;
+  - the GOV.UK Playwright suite: 230 passed;
+  - the CSP Playwright suite: Chromium all green; WebKit cannot launch on this host.
+- **Fixed** (for the whole unit):
+  - the merge's eight conflicts (`cbe7005ca`);
+  - `conduit.ts`'s deadline call typed for the raw body (`947db2225`);
+  - two scenario plants at moved anchors (`947db2225`);
+  - GG4e1's picture test, now expecting the board's six reads (`ce1b4a2cd`).
+
+  This part's `raw` on `Call` now sits beside GA1b's `deadline`. The deadline path (`waiting()`) was retyped to take bytes, though no call combines the two.
+- `BRD1_UNIT_REPORT.md` has the rest.

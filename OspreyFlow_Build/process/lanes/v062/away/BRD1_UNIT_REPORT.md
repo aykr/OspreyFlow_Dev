@@ -70,7 +70,15 @@ npm test --workspace apps/pages && npm run lint && npm run typecheck && node scr
 
 What was run on `catchup/boards` (records in `~/osprey-d246/rv-boards/run1.txt` and `run2.txt`):
 
-RESULTS_PLACEHOLDER
+| Check | Result |
+| --- | --- |
+| `npm test --workspace apps/pages` (vitest, 80 files, 1,556 tests) | Run 1: 3 red. BD52 was a merge defect, fixed in `ce1b4a2cd`; GV3 and GV19 timed out under load. Run 2, after the fixes: 2 red, both not this unit's and both green when run alone (GV19 timed out under load again; AP4 got 401 for 502 once, `admin-people.test.ts`). Every boards file is green: `boards*.test.ts` and `board-picture.test.ts` |
+| `npm run lint`, `npm run typecheck`, `no_react_check.mjs`, `version_isolation_check.mjs` | green |
+| `pytest` all of `tests/glass_trees`, `test_ui_words_check.py`, `test_copy_says_no_client.py` | Run 1: 1 red, a plant fixed in `947db2225` while the run was going. Run 2: **2,068 passed, 24 skipped** |
+| `test_govuk_boards_scenario.py` alone | 115 passed (every plant shown red) |
+| Playwright `test/govuk/playwright.config.ts` (the keyboard and scripts-off cases, BK11 to BK13 and BO5 to BO7 among them) | **230 passed** |
+| Playwright `test/csp/playwright.config.ts` | Chromium: 47 passed, `board-picture.spec.ts` included. WebKit: 47 could not launch (the host is missing `libgtk-4`, `libgraphene`, `libx264`), so this is the environment, not the code |
+| `ruff check .` | green |
 
 ## 4. Fixed
 
@@ -88,7 +96,7 @@ RESULTS_PLACEHOLDER
 4. **No test asserts `X-Content-Type-Options: nosniff`** on the forwarded picture `<img>` (GG4f2's report). This is helmet's default.
 5. **GG4d's add and change forms offer no source document**, which the React editor does (stream report item 3).
 6. **Two plants in `test_govuk_boards_scenario.py` share the label "a picture test retitled"** (one for GG4e1's `board-picture.test.ts`, one for GG4f2's `boards-pictures.test.ts`). Similarly, the dict keys `picture_test` and `pictures_test` differ by one letter. Rename them for clarity.
-7. **Two vitest cases (GV3, GV19 — not this unit's) time out at vitest's 5 s default on this server under load.** They are green alone.
+7. **Three vitest cases not in this unit are flaky on this server under load:** GV3 and GV19 time out at vitest's 5 s default, and AP4 (`admin-people.test.ts`) once got 401 where it expects 502. All three are green alone.
 8. **WebKit cannot launch on this host** (missing `libgtk-4`, `libgraphene`, `libx264`), so the CSP suite's WebKit half has never run here. The Mac's run covers it.
 9. **The three away reports and the stream report cite the pre-renumber BD numbers** (add 8 for BD48 and above). Each has a "Catch-up" note saying so.
 
