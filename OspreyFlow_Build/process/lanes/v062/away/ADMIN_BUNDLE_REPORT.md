@@ -32,6 +32,7 @@ made from `origin/main` at `dfd946fe4`. Nothing pushed; no container started but
 7. **`origin/main` with RULES1** (`8c645190e`: merge: slice RULES1 (RM1), the RULES bundle; `f46be4739`, one page test file at a
    time on macOS, kept). Merged at `ddbd7158d`.
 8. **WEL1, `catchup/welcome`** (`b25438076`): WL1, the Welcome section of Help, on base-FRM1b. Merged at `b48cd6be8`.
+9. **`origin/main` with STUDIO1** (`196be4600`: merge: slice STUDIO1 (IS2), the Studio bundle). Merged at `09960764a`.
 
 ## Reds and their fixes
 
@@ -79,6 +80,33 @@ Read and found sound, committed in two:
 ### The WEL1 merge (`b48cd6be8`): 1 conflict
 
 `glassShared.d.ts`: both kept, this branch's first.
+
+### After the gate on WEL1, each its own commit
+
+- `deff87b5d` (THM2: AD4b): the Themes audit actions' comment within ruff's length (`make ci`'s lint).
+- `9f63ed8e1`, `969a3494c`: RULES1's GOV.UK keyboard and scripts-off stops take the frame's places, account link and footer; the
+  cases that read the golden Conduit's misses leave out the sign-in's Home render (HM1 reads the case the golden world lists).
+
+### The STUDIO1 merge (`09960764a`): 9 conflicts
+
+- **Main's side:** `test_studio_frame_scenarios.py`, `test_tree_parity.py` (main de-pinned the routed rows), `app.ts`'s import,
+  `pipelines.ts`, `studioWorld.ts`, `places.test.ts` (Sources, Runs and Releases are GOV.UK pages now) but P2's Admin, which keeps
+  AD3c's (no page names an Admin place).
+- **Both:** `spec/08` (main's SN, SL and CN, then the Admin scenarios), the pipelines keyboard and scripts-off cases (IS4d's
+  Definition stop with the frame's account link and footer).
+
+### After the STUDIO1 merge, each its own commit
+
+STUDIO1 was built without the frame. It also puts `/studio` in the route list, so the frame now links the Ingest Studio place and
+draws "You are in the Ingest Studio" on every Studio page. Tests only; no product defect found.
+- `9ca1ed04a`: the page service's declaration of the run view takes STUDIO1's `dataset_load` trigger (typecheck red), and
+  `studioWorld.ts` imports `PagesTree` again.
+- `54cb6238c`: the Studio tests' banner checks read the page's own banner, inside `main`, not the frame's context banner.
+- `03a679de2`: the Studio's test world clears the sign-in's Home render from the calls a case reads.
+- `fc647f488`: the frame's place tests take the Ingest Studio as served (FR25; FR30's plant now takes `/studio` out of the list, and
+  the Studio is not linked); FR28 compares with a world of no rights over the same Conduit (the marking strip reads the scheme
+  STUDIO1's fake now answers); the Studio's call and current-page pins take the frame's reads and header.
+- `d24f3fc2a`: the Studio's keyboard and scripts-off stops take the Ingest Studio place, the account link and the footer.
 
 ### The FRM1 merge (`99052255e`): 13 conflicts
 
@@ -165,6 +193,10 @@ THM2 holds `catchup/frame`, `catchup/inspect` and main, settled on its own; it d
 
 ## For the backlog
 
+- **The inspector's keyboard notes (IK6, IK7) reset their connection now and then on this server** (`read ECONNRESET`, once in
+  three runs); each passes on its own. Like the port race above, a fixture matter, not the page.
+- **The page tests' "the banner" helpers** each read the first notification banner by hand; the frame's context banner now sits
+  before it on every Studio page, so each reads inside `main`. One shared helper would be one place.
 - **The logo's PUT and DELETE have no response model:** they answer `AppearanceTold` through a bare `JSONResponse`, so the census
   names them by hand. Giving them `response_model=AppearanceTold` would let the walk cover them.
 - **Two ways a page test clears the sign-in's Home render:** each file splices its fixture's calls after `signIn`. One helper that
