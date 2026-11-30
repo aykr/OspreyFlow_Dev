@@ -1,4 +1,4 @@
-State: RUNNING at 15:23Z: DOC1 in and its tests run; merging catchup/docs-f (DOC2)
+State: RUNNING at 15:25Z: all three units merged (2d5ddea66); AE3 acceptance running, then the full gate
 
 # DOCS bundle report (30 November 2026)
 
