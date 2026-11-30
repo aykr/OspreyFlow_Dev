@@ -47,7 +47,10 @@ const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
 
-const PATH = "/admin/people";
+/** The People section of the Admin page (slice AD3c moved it here from `/admin/people`; scenario AX). */
+const PATH = "/admin?section=people";
+/** The Admin page's own path: the route list's line and the page module's. */
+const ROUTE = "/admin";
 const NOWHERE = "/nothing-is-served-here";
 
 // ------------------------------------------------------------------------------------------------ the world
@@ -259,7 +262,7 @@ interface Source {
   text: string;
 }
 
-const SOURCES = ["server/adminPeople.ts", "server/views/adminPeopleWords.ts", "tree-govuk/admin-people.njk"];
+const SOURCES = ["server/admin/people.ts", "server/views/adminPeopleWords.ts", "tree-govuk/admin/people.njk"];
 const sourcesOfThePage = (): Source[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 
@@ -549,13 +552,14 @@ describe("the People list (the govuk tree)", () => {
 
   it("AP7: asks the Conduit as the person and nothing of the browser's, for the people and the roles once each, and writes nothing", async () => {
     const w = await world();
-    const res = await getAs(w, `${PATH}?unit=another&limit=1&token=abc`)
+    const res = await getAs(w, `${PATH}&unit=another&limit=1&token=abc`)
       .set("Origin", "https://browser.example.test")
       .set("Referer", "https://browser.example.test/somewhere")
       .set("X-CSRF-Token", w.csrf)
       .set("X-Forwarded-For", "203.0.113.7");
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles"]);
+    // Then the Admin side navigation's one read (scenario AX10).
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/me/rights"]);
     const allowed = new Set(["authorization", "accept", "host", "connection", "user-agent", "accept-language", "accept-encoding", "sec-fetch-mode"]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);
@@ -575,8 +579,9 @@ describe("the People list (the govuk tree)", () => {
       expect(sent.status, method).toBe(404);
     }
     expect(bare.conduit.calls).toEqual([]);
-    const page = PAGES.find((p) => p.path === PATH);
-    expect(page?.methods).toEqual(["GET"]);
+    // The Admin page answers POST for the sections that write; People has none, so a POST to it is the page of a path nothing serves (above).
+    const page = PAGES.find((p) => p.path === ROUTE);
+    expect(page?.methods).toEqual(["GET", "POST"]);
   });
 
   it("AP8: has the structure a reader moves by, no control but the sign-out, no script, and the stops in the page's order: skip link, sign-out, Help, Home", async () => {
@@ -587,8 +592,9 @@ describe("the People list (the govuk tree)", () => {
     expect(scriptsOffProblems(res.text)).toEqual([]);
     expect(res.headers["content-security-policy"]).not.toMatch(/unsafe-inline|unsafe-eval/);
     const stops = focusable(res.text);
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "What each role and right lets a person do", "Back to Home"]);
-    expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/help", "/"]);
+    // The Admin side navigation's link comes after the sign-out (slice AD3c, scenario AX14).
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "What each role and right lets a person do", "Back to Home"]);
+    expect(stops.map((s) => s.href)).toEqual(["#main", undefined, PATH, "/help", "/"]);
     // The same for an empty list and for a failure: no control, in the main landmark, in either.
     for (const options of [{ people: [] }, { people_answer: { status: 503, body: {} } }] as WorldOptions[]) {
       const other = await people(await world(options));
@@ -602,7 +608,7 @@ describe("the People list (the govuk tree)", () => {
     expect(americanSpellings(sourcesOfThePage().map((s) => s.text).join("\n"))).toEqual([]);
     const words = read(PAGES_DIR, "server", "views", "adminPeopleWords.ts");
     expect(words).toContain("./helpWords.js");
-    expect(withoutComments(read(PAGES_DIR, "server", "adminPeople.ts"))).toContain("refusalWords");
+    expect(withoutComments(read(PAGES_DIR, "server", "admin", "people.ts"))).toContain("refusalWords");
   });
 });
 
@@ -624,12 +630,13 @@ function adminRow(functionsText: string): { scenario: string; route: string } | 
 /** What the list, the rows and the page module must say together while the `admin` function is not complete. */
 function listProblems(routesText: string, functionsText: string): string[] {
   const found: string[] = [];
-  if (!listedRoutes(routesText).includes(PATH)) found.push(`${PATH} is not in the route list`);
+  if (!listedRoutes(routesText).includes(ROUTE)) found.push(`${ROUTE} is not in the route list`);
   const row = adminRow(functionsText);
   if (!row) return [...found, "the admin row of FUNCTIONS.yaml has no scenario and route"];
   const ids = row.scenario.split(",").map((s) => s.trim());
   const wanted = Array.from({ length: 11 }, (_, i) => `AP${i + 1}`);
-  if (ids.join() !== wanted.join()) found.push(`the admin row's scenario is ${JSON.stringify(row.scenario)}, not ${wanted.join(", ")}`);
+  // Scenario AX's ids follow AP's (slice AD3c): this scenario's are the row's first.
+  if (ids.slice(0, wanted.length).join() !== wanted.join()) found.push(`the admin row's scenario is ${JSON.stringify(row.scenario)}, not ${wanted.join(", ")}`);
   if (row.route !== "") found.push(`the admin row has the route ${JSON.stringify(row.route)} while the function is not complete`);
   return found;
 }
@@ -648,7 +655,7 @@ describe("the tree that serves the page, and the lists that name it", () => {
       }
       expect(other.conduit.calls).toEqual([]);
     }
-    const page = PAGES.find((p) => p.path === PATH);
+    const page = PAGES.find((p) => p.path === ROUTE);
     expect(page).toBeDefined();
     expect([page?.id, page?.trees]).toEqual(["admin", ["govuk"]]);
   });
@@ -658,7 +665,7 @@ describe("the tree that serves the page, and the lists that name it", () => {
     const functionsText = read(PAGES_DIR, "FUNCTIONS.yaml");
     expect(listProblems(routesText, functionsText)).toEqual([]);
     // The path once; the list as a whole is HP9's (help.test.ts), so a page added to the tree edits nothing here.
-    expect(listedRoutes(routesText).filter((r) => r === PATH)).toEqual([PATH]);
+    expect(listedRoutes(routesText).filter((r) => r === ROUTE)).toEqual([ROUTE]);
   });
 });
 
@@ -744,7 +751,7 @@ describe("each check above is red against the real page, file or fixture with on
       expect(choosingProblems(inLoop(planted)).join("\n"), name).toMatch(/chooses which rows are drawn/);
     }
     // The scan reads code, not a sentence about it.
-    const talked = real_sources.map((s) => (s.name === "server/adminPeople.ts" ? { ...s, text: `${s.text}\n// never .filter( a row\n` } : s));
+    const talked = real_sources.map((s) => (s.name === "server/admin/people.ts" ? { ...s, text: `${s.text}\n// never .filter( a row\n` } : s));
     expect(choosingProblems(talked)).toEqual([]);
     // The copy scan finds a sentence of roles.ts written again.
     const literal = rolesLiterals()[0] as string;
@@ -784,7 +791,7 @@ describe("each check above is red against the real page, file or fixture with on
     const functionsText = read(PAGES_DIR, "FUNCTIONS.yaml");
     expect(listProblems(routesText, functionsText)).toEqual([]);
     expect(listProblems("routes:\n  - /help\n", functionsText).join("\n")).toMatch(/is not in the route list/);
-    const routed = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    route: )""/, `$1"${PATH}"`);
+    const routed = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    route: )""/, `$1"${ROUTE}"`);
     expect(routed).not.toBe(functionsText);
     expect(listProblems(routesText, routed).join("\n")).toMatch(/while the function is not complete/);
     const unwritten = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    scenario: )"[^"]*"/, '$1""');

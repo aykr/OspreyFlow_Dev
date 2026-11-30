@@ -15,8 +15,9 @@ This file holds the document, the page test, the `admin` function row, the route
 * the `admin` row left without its scenario ids, given a route while
   the function is incomplete, or `needs-you` touched                 -> `test_the_admin_row_carries_the_scenario_and_no_route`
 * the page's path not in the route list, or listed twice             -> `test_the_route_list_holds_the_page_once`
-* the page module not the `admin` row's, at the path, for the GOV.UK
-  tree alone, answering GET alone, or not in the one table of pages -> `test_the_page_module_is_the_admin_rows_at_its_path`
+* the Admin page module not the `admin` row's, at `/admin`, for the
+  GOV.UK tree alone, or not in the one table of pages; People not a
+  listed section, or given a write (slice AD3c)                     -> `test_the_page_module_is_the_admin_rows_at_its_path`
 * the old "no scenario" list still holding `admin`                   -> `test_the_known_without_scenario_list_no_longer_holds_admin`
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path, and plants every fault in an
@@ -24,7 +25,7 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,03_CONDUIT_MIDDLEWARE,06_DECISIONS}.md`,
 `OspreyFlow_Build/tests/glass_trees/test_functions_yaml.py`, and under `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`,
 `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/admin-people.test.ts`, `apps/pages/test/govuk/keyboard/admin-people.spec.ts`,
-`apps/pages/server/{adminPeople,pageList,pages,conduit,app}.ts`, `apps/pages/server/views/adminPeopleWords.ts`,
+`apps/pages/server/{pageList,pages,conduit,app}.ts`, `apps/pages/server/admin/{page,people,sections}.ts`, `apps/pages/server/views/adminPeopleWords.ts`,
 `packages/schemas/admin.py`, `packages/glass-shared/src/help/roles.ts`, `services/api/app.py`,
 `apps/workspace/src/admin/sections/People.tsx`.
 
@@ -53,7 +54,10 @@ FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "admin-people.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "admin-people.spec.ts"
-PAGE_MODULE = PAGES / "server" / "adminPeople.ts"
+#: Since slice AD3c People is a section of the one Admin page (`/admin?section=people`): the page module, the section and the list.
+PAGE_MODULE = PAGES / "server" / "admin" / "page.ts"
+SECTION_MODULE = PAGES / "server" / "admin" / "people.ts"
+SECTION_LIST = PAGES / "server" / "admin" / "sections.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 KNOWN_LIST = BUILD / "tests" / "glass_trees" / "test_functions_yaml.py"
 
@@ -61,7 +65,7 @@ SECTION = "## Scenario AP"
 ID = re.compile(r"^AP\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AP\d+): """)
 PAGE_TEST_NAME = "admin-people.test.ts"
-PATH = "/admin/people"
+PATH = "/admin"
 EXPECTED_IDS = [f"AP{n}" for n in range(1, 12)]
 EXPECTED_FUNCTIONS = 53  # GG2f2: working-set-batch and working-set-add
 
@@ -149,6 +153,8 @@ def inputs() -> dict[str, Any]:
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
         "page_module": read(PAGE_MODULE),
+        "section_module": read(SECTION_MODULE),
+        "section_list": read(SECTION_LIST),
         "page_list": read(PAGE_LIST),
         "known": read(KNOWN_LIST),
     }
@@ -208,7 +214,7 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the right", "the holders of the right to manage people"),
         ("the refusal", "a 404 with the very same page as a path nothing serves"),
         ("read-only", "read-only"),
-        ("the Default tree", "answers `/admin/people` as a path nothing serves"),
+        ("the Default tree", "answers `/admin?section=people` as a path nothing serves"),
         ("the filtering rule", "filters nothing after the answer comes"),
     ):
         if text not in section:
@@ -243,7 +249,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     admin = rows.get("admin")
     if admin is None:
         return [*found, "the admin row is missing"]
-    ids = [item.strip() for item in admin["scenario"].split(",") if item.strip()]
+    # Scenario AX's ids follow this scenario's (slice AD3c): AP's are the row's first.
+    ids = [item.strip() for item in admin["scenario"].split(",") if item.strip()][: len(EXPECTED_IDS)]
     if ids != EXPECTED_IDS or ids != list(rows_of(section_of(data["spec_08"]))):
         found.append(
             f"the admin row's scenario is {admin['scenario']!r}, not the section's ids {EXPECTED_IDS}"
@@ -293,14 +300,19 @@ def module_problems(data: dict[str, Any]) -> list[str]:
         ("its id", 'id: "admin"'),
         ("its path", f'path: "{PATH}"'),
         ("the GOV.UK tree alone", 'trees: ["govuk"]'),
-        ("GET alone", 'methods: ["GET"]'),
     ):
         if needle not in text:
             found.append(f"the page module does not name {label}: {needle!r}")
-    if not re.search(r"\badminPeople\b", data["page_list"]):
+    if not re.search(r"^  admin,$", data["page_list"], flags=re.MULTILINE):
         found.append(
-            "the one table of pages (pageList.ts) does not hold the People page"
+            "the one table of pages (pageList.ts) does not hold the People page's Admin page"
         )
+    if not re.search(r"^  people,$", data["section_list"], flags=re.MULTILINE):
+        found.append("the Admin section list (sections.ts) does not hold People")
+    if 'id: "people"' not in data["section_module"]:
+        found.append("the People section does not name its id")
+    if re.search(r"^\s*post\b", data["section_module"], flags=re.MULTILINE):
+        found.append("the People section has a write: it is read-only, GET alone")
     if PATH not in " ".join(data["routes"]):
         found.append(f"the route list does not hold {PATH}")
     return found
@@ -388,6 +400,11 @@ def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
 def _replace(key: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
     def plant(data: dict[str, Any]) -> None:
         assert old in data[key], f"the plant's anchor {old!r} is not in {key}"
+        if key == "spec_08":
+            # Within this scenario: Scenario AX (slice AD3c), above it, says some of the same words.
+            start = data[key].find(SECTION)
+            data[key] = data[key][:start] + data[key][start:].replace(old, new, 1)
+            return
         data[key] = data[key].replace(old, new, 1)
 
     return plant
@@ -528,7 +545,7 @@ PLANTS: list[
     ),
     (
         "the page at another path",
-        _replace("page_module", f'path: "{PATH}"', 'path: "/admin/persons"'),
+        _replace("page_module", f'path: "{PATH}"', 'path: "/admin/people"'),
         module_problems,
         "its path",
     ),
@@ -539,10 +556,16 @@ PLANTS: list[
         "GOV.UK tree alone",
     ),
     (
-        "the page answering POST",
-        _replace("page_module", 'methods: ["GET"]', 'methods: ["GET", "POST"]'),
+        "the People section given a write",
+        _replace("section_module", "  get: peopleGet,", "  get: peopleGet,\n  post: peopleGet,"),
         module_problems,
         "GET alone",
+    ),
+    (
+        "People left out of the section list",
+        _replace("section_list", "  people,\n", ""),
+        module_problems,
+        "does not hold People",
     ),
     (
         "the page under another row",
@@ -552,7 +575,7 @@ PLANTS: list[
     ),
     (
         "the page left out of the table of pages",
-        _replace_all("page_list", "adminPeople", "somethingElse"),
+        _replace("page_list", "  admin,\n", ""),
         module_problems,
         "does not hold the People page",
     ),

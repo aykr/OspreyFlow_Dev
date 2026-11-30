@@ -65,13 +65,18 @@ export const STUDIO_WORDS = {
   },
 } as const;
 
-/** The places in order, with the labels the screens use. A place with no `path` is not on the pages yet. */
-export const PLACES: readonly { id: StudioPlace; label: string; path: string | null }[] = [
-  { id: "model", label: "1 Model", path: "/studio/model" },
-  { id: "sources", label: "2 Sources", path: null },
-  { id: "pipelines", label: "3 Pipelines", path: "/studio/pipelines" },
-  { id: "runs", label: "4 Runs", path: null },
-  { id: "releases", label: "5 Releases", path: "/studio/releases" },
+/**
+ * The places in order, with the labels the screens use: ids and labels only, which no page edits (slice F1). Which page a
+ * place is, in a tree, is said on that page's own module (`place` in `pages.ts`), and the frame reads it from the pages its tree
+ * serves; a place no page of the tree names opens the Studio in the workspace. `test_page_lists_merge.py` holds this list to
+ * one place, its id and its label, to a line.
+ */
+export const PLACES: readonly { id: StudioPlace; label: string }[] = [
+  { id: "model", label: "1 Model" },
+  { id: "sources", label: "2 Sources" },
+  { id: "pipelines", label: "3 Pipelines" },
+  { id: "runs", label: "4 Runs" },
+  { id: "releases", label: "5 Releases" },
 ];
 
 /** The Needs-you words the Studio uses (`packages/glass-shared/src/admin/needsYou/needsYouApi.ts`, `NEEDS_YOU_WORDS`). */
@@ -91,9 +96,9 @@ export function workspaceStudioHref(caseId: string): string {
   return `/?investigation=${encodeURIComponent(caseId)}&from=case&view=ingest`;
 }
 
-/** The address of a place, for a case. */
-export function placeHref(place: { path: string | null }, caseId: string): string {
-  return place.path === null ? workspaceStudioHref(caseId) : `${place.path}?case=${encodeURIComponent(caseId)}`;
+/** The address of a place, for a case: the path of the page that is the place in this tree, or the workspace's Studio when none is (`undefined`). */
+export function placeHref(path: string | undefined, caseId: string): string {
+  return path === undefined ? workspaceStudioHref(caseId) : `${path}?case=${encodeURIComponent(caseId)}`;
 }
 
 // -------------------------------------------------------------------------------------------- datasets and the case

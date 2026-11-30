@@ -48,6 +48,7 @@ from pydantic import (
     model_validator,
 )
 
+from schemas.appearance import BannerText, Organisation, Phase, ServiceName
 from schemas.domain import BUILT_IN_GRADING_SCHEMES, GradingSchemeAnswer
 from schemas.mapconfig import MapConfig
 from schemas.sources import (
@@ -1719,28 +1720,12 @@ class AppearanceConfig(BaseModel):
         default="ospreyflow",
         description="Default: ospreyflow. The GOV.UK look, for a service on a gov.uk domain only.",
     )
-    service_name: str | None = Field(
-        default=None,
-        min_length=1,
-        description="Default: none. The service's name, in the page title.",
-    )
-    organisation: str | None = Field(
-        default=None,
-        min_length=1,
-        description="Default: none. The organisation in the GOV.UK footer and the page title.",
-    )
-    phase: Literal["alpha", "beta", "live", "none"] = Field(
-        default="none",
-        description="Default: none. The phase banner shows at alpha or beta.",
-    )
-    banner_text: str | None = Field(
-        default=None,
-        description=(
-            'Default: none. The banner\'s own words, in place of "This is a new service.", in '
-            "the Glass and on the sign-in page: after the phase's tag at alpha or beta, alone at "
-            "live or none. One line of at most 200 characters (ADR-132 Amendment 7)."
-        ),
-    )
+    # The four Themes keys: one declaration of each, shared with the Conduit's appearance file
+    # (`schemas/appearance.py`, ADR-152 Amendment 6), so the two are held to the same limits.
+    service_name: ServiceName = None
+    organisation: Organisation = None
+    phase: Phase = "none"
+    banner_text: BannerText = None
 
     govuk_identity: bool = Field(
         default=False,
@@ -1764,14 +1749,6 @@ class AppearanceConfig(BaseModel):
         # "true", 1 or "yes" is not a boolean here (the same strictness as `pages.enabled`).
         if not isinstance(value, bool):
             raise ValueError("appearance.govuk_identity must be true or false")
-        return value
-
-    @field_validator("banner_text")
-    @classmethod
-    def _one_line(cls, value: str | None) -> str | None:
-        one_line = "\n" not in value and "\r" not in value if value is not None else True
-        if value is not None and (not value.strip() or len(value) > 200 or not one_line):
-            raise ValueError("appearance.banner_text must be one line of at most 200 characters")
         return value
 
     def told(self) -> dict[str, object]:

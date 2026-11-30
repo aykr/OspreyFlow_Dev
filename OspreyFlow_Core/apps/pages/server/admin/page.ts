@@ -1,0 +1,195 @@
+/**
+ * The Admin page, a page of the GOV.UK tree (slice AD3c; ADR-145 decisions 5 and 13; ADR-152 decisions 1, 5, 7 and 12; FUNCTIONS row
+ * `admin`; scenario AX):
+ *
+ *   GET   /admin                 the index: a GOV.UK side navigation of the sections the person's rights give
+ *   GET   /admin?section=<id>    that section's page, inside the same side navigation
+ *   POST  /admin?section=<id>    that section's write, where it has one
+ *
+ * One page with the section in its query, as the cases page holds its case (the owner's ruling of 26 November 2026, `cases.ts`): a
+ * tree holds one page per row of FUNCTIONS.yaml, and Admin is one row. Each section is a module listed in `sections.ts`.
+ *
+ * What it asks, and in what order (the drafts' shared convention 2):
+ *  - a `section` that is not exactly one plain id of a listed section is the page of a path nothing serves, and nothing is asked;
+ *  - a section's own reads come first and decide: a refusal is the page of a path nothing serves, and nothing more is asked;
+ *  - then, for a page the person may read, `GET /v1/me/rights` once, for the side navigation. It is an offer, never the control
+ *    (ADR-145: "hiding is never the control"; `my_rights_route`: "Not a gate"). If it cannot be read, the section is drawn with a
+ *    sentence in its place;
+ *  - the index asks the rights alone. A person offered nothing gets the page of a path nothing serves; rights that cannot be read are
+ *    said, with no list (a 502), and never a partial one (rule 2).
+ */
+import type { Request, Response } from "express";
+
+import { SessionEnded } from "../accessToken.js";
+import { conduitFor, v1 } from "../conduit.js";
+import type { Conduit } from "../conduit.js";
+import type { ForwardSettings } from "../config.js";
+import type { PageModule } from "../pages.js";
+import { ADMIN_GROUPS, ADMIN_WORDS } from "../views/adminWords.js";
+import { NOT_FOUND } from "../views/notFoundWords.js";
+import { refusalWords } from "../views/studioWords.js";
+import { COMING } from "./coming.js";
+import { ask, refused } from "./section.js";
+import type { Access, AdminSection, ComingSection, SectionOutcome } from "./section.js";
+import { SECTIONS } from "./sections.js";
+import { formKind } from "../csrf.js";
+import { drainBody } from "../upload.js";
+
+/** The anti-forgery check's own words (`csrf.ts`), for a multipart form sent to a section that reads none. */
+const UNCHECKED = "This request could not be checked, so it was not carried out. Go back, reload the page and try again.";
+
+interface Settings {
+  forward: ForwardSettings | undefined;
+  log: (message: string) => void;
+}
+
+const SECTION_ID = /^[a-z]+(?:-[a-z]+)*$/;
+
+/** Two sections with one id, or a section and a coming one, would make one address two pages: refused when the service starts. */
+function checkSections(sections: readonly AdminSection[], coming: readonly ComingSection[]): void {
+  const seen = new Set<string>();
+  for (const s of [...sections, ...coming]) {
+    if (!SECTION_ID.test(s.id)) throw new Error(`the Admin section id ${JSON.stringify(s.id)} is not lower-case words joined by "-"`);
+    if (seen.has(s.id)) throw new Error(`two Admin sections claim the id ${JSON.stringify(s.id)}: a section is one entry`);
+    seen.add(s.id);
+  }
+}
+checkSections(SECTIONS, COMING);
+
+export interface NavItem {
+  label: string;
+  href?: string;
+  current?: boolean;
+  coming?: string;
+}
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+/** The side navigation for a person with `rights`: their sections in ADR-145's order (group, then place), whatever the list's lines. */
+export function navGroups(rights: readonly string[], current: string | undefined, sections: readonly AdminSection[] = SECTIONS): NavGroup[] {
+  const offered = [...sections, ...COMING]
+    .filter((s) => rights.includes(s.right))
+    .sort((a, b) => ADMIN_GROUPS.indexOf(a.group) - ADMIN_GROUPS.indexOf(b.group) || a.order - b.order);
+  const groups: NavGroup[] = [];
+  for (const s of offered) {
+    let group = groups.find((g) => g.label === s.group);
+    if (!group) {
+      group = { label: s.group, items: [] };
+      groups.push(group);
+    }
+    group.items.push(
+      "coming" in s ? { label: s.label, coming: s.coming } : { label: s.label, href: `/admin?section=${s.id}`, current: s.id === current },
+    );
+  }
+  return groups;
+}
+
+type Rights = { rights: string[] } | { failed: "ended" | "refused" | "unreadable" };
+
+/** `GET /v1/me/rights`, as the person: the list, or why there is none. A body that is not a list of words is unreadable. */
+async function readRights(conduit: Conduit): Promise<Rights> {
+  const reply = await ask(conduit, v1("me", "rights"));
+  if (reply === undefined) return { failed: "unreadable" };
+  if (reply.status === 401) return { failed: "ended" };
+  if (refused(reply)) return { failed: "refused" };
+  if (reply.status !== 200) return { failed: "unreadable" };
+  const rights = (reply.json as { rights?: unknown } | null | undefined)?.rights;
+  if (typeof reply.json !== "object" || reply.json === null || Array.isArray(reply.json)) return { failed: "unreadable" };
+  if (!Array.isArray(rights) || !rights.every((r): r is string => typeof r === "string")) return { failed: "unreadable" };
+  return { rights };
+}
+
+/** The listed section the query names, `null` for a query that names none, or `undefined` for one that is no section. */
+function sectionOf(req: Request): AdminSection | null | undefined {
+  if (!Object.keys(req.query).some((key) => key === "section" || key.startsWith("section["))) return null;
+  const value = req.query["section"];
+  if (typeof value !== "string" || !SECTION_ID.test(value)) return undefined;
+  return SECTIONS.find((s) => s.id === value);
+}
+
+async function accessFor(req: Request): Promise<Access> {
+  const settings = req.app.locals["studio"] as Settings;
+  const auth = req.session.auth;
+  if (!auth || !settings.forward) return { failed: 503 };
+  try {
+    return { conduit: await conduitFor(settings.forward, auth, settings.log) };
+  } catch (error) {
+    // The provider would not renew the token and the session is ended: the app answers with the sign-in redirect (`app.ts`).
+    if (error instanceof SessionEnded) throw error;
+    settings.log("pages: admin: the person's access could not be prepared (502)");
+    return { failed: 502 };
+  }
+}
+
+const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
+
+const indexContext = (view: Record<string, unknown>, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+  title: ADMIN_WORDS.title,
+  page: "admin",
+  adminWords: ADMIN_WORDS,
+  view,
+  ...extra,
+});
+
+async function index(req: Request, res: Response): Promise<void> {
+  const access = await accessFor(req);
+  if ("failed" in access) return void res.status(access.failed).render("admin/index", indexContext({ kind: "unreadable" }));
+  const rights = await readRights(access.conduit);
+  if ("failed" in rights) {
+    if (rights.failed === "refused") return notFound(res);
+    if (rights.failed === "ended") {
+      return void res.status(401).render("admin/index", indexContext({ kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
+    }
+    return void res.status(502).render("admin/index", indexContext({ kind: "unreadable" }));
+  }
+  const groups = navGroups(rights.rights, undefined);
+  if (groups.length === 0) return notFound(res);
+  res.render("admin/index", indexContext({ kind: "index" }, { nav: { kind: "sections", groups } }));
+}
+
+async function draw(res: Response, outcome: SectionOutcome, access: Access, current: string): Promise<void> {
+  if (outcome.kind === "not-found") return notFound(res);
+  if (outcome.kind === "see-other") return void res.redirect(303, outcome.location);
+  let nav: unknown;
+  // The person's rights, for a section that offers a form only to the holders of a route's rights (an offer, never the control:
+  // the route refuses all the same). Read once, with the side navigation; none when they could not be read.
+  let rights: readonly string[] | undefined;
+  if (outcome.frame && "conduit" in access) {
+    const read = await readRights(access.conduit);
+    if ("rights" in read) rights = read.rights;
+    nav = rights !== undefined ? { kind: "sections", groups: navGroups(rights, current) } : { kind: "unreadable" };
+  }
+  res.status(outcome.status).render(outcome.template, { ...outcome.context, adminWords: ADMIN_WORDS, nav, rights: rights ?? [] });
+}
+
+async function adminPage(req: Request, res: Response): Promise<void> {
+  const section = sectionOf(req);
+  if (section === undefined) return notFound(res);
+  if (req.method === "POST") {
+    if (section === null || !section.post) return notFound(res);
+    // The anti-forgery check defers a multipart body of this page to the section's own reader (`upload: true` below): only a
+    // section that reads one may have it. Any other is refused here, before its handler, exactly as an unchecked form is.
+    if (formKind(req.headers["content-type"]) === "multipart" && section.upload !== true) {
+      drainBody(req);
+      return void res.status(403).render("error", { title: "Request not carried out", message: UNCHECKED });
+    }
+    const access = await accessFor(req);
+    return draw(res, await section.post(req, access), access, section.id);
+  }
+  if (section === null) return index(req, res);
+  const access = await accessFor(req);
+  return draw(res, await section.get(req, access), access, section.id);
+}
+
+export const admin: PageModule = {
+  id: "admin",
+  path: "/admin",
+  methods: ["GET", "POST"],
+  trees: ["govuk"],
+  // Admin › Themes' logo (slice AD4b): a section may take a file upload, read by its own `readUploadForm`, which checks the
+  // anti-forgery token as the form's first part before any file is read (`csrf.ts` leaves a multipart body of this path to it).
+  upload: true,
+  handler: adminPage,
+};

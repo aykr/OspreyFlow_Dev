@@ -1,0 +1,203 @@
+{#- Admin › Maps (slices AD3r and AD3s; scenario MG). The section's own page is read-only, each provider linked to its page (AD3s), where its
+    key is set by one password field never filled, removed after a question, and the provider edited, removed or made the default. The
+    section's page: the providers (a tier, an attribution and licence, where a key is in words alone,
+    never a key, and a state; the one the map opens on marked), the local basemap and its fonts, the prefetch areas as boxes and zooms,
+    the schedule and the next run, and the history. Who set a key or made a change is left out for 0.7.0. No form, no control and no map.
+    The words are `server/views/adminMapsWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% block section %}
+{% if view.kind == "maps" %}
+{% if view.said %}<div class="notification-banner" role="status"><p>{{ view.said }}</p></div>
+{% endif %}<p>{{ words.lede }}</p>
+<h2>{{ words.providers }}</h2>
+<p>{% if view.changedHere %}{{ words.changedHere }}{% else %}{{ words.asInstalled }}{% endif %}</p>
+<table class="table">
+<caption class="caption">{{ words.providersCaption }}</caption>
+<thead><tr>{% for column in words.providerColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for p in view.providers %}<tr><th scope="row"><a href="/admin?section=maps&amp;provider={{ p.id | urlencode }}">{{ p.label }} ({{ p.id }})</a>{% if p.isDefault %}<br><span class="caption">{{ words.isDefault }}</span>{% endif %}</th><td>{{ p.tier }}</td><td>{{ p.attribution }}<br><span class="caption">{{ p.licence }}</span></td><td>{{ p.key }}{% if p.keyNote %} <span class="caption">{{ p.keyNote }}</span>{% endif %}</td><td>{{ p.state }}</td></tr>
+{% endfor %}</tbody>
+</table>
+<p><a href="{{ view.addHref }}">{{ words.addProvider }}</a></p>
+<h2>{{ words.basemap }}</h2>
+<table class="table">
+<caption class="caption">{{ words.basemapCaption }}</caption>
+<thead><tr>{% for column in words.basemapColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in view.basemaps %}<tr><th scope="row">{{ row[0] }}</th><td>{{ row[1] }}</td><td>{{ row[2] }}</td></tr>
+{% endfor %}<tr><th scope="row">{{ view.glyphs[0] }}</th><td>{{ view.glyphs[1] }}</td><td>{{ view.glyphs[2] }}</td></tr>
+</tbody>
+</table>
+<p>{{ view.builderState }}</p>
+{% if view.regions | length %}<p>{{ words.buildByCommand }}</p>
+<ul>{% for r in view.regions %}<li><code>{{ words.buildCommand(r) }}</code></li>{% endfor %}</ul>
+{% endif %}<p><a href="{{ view.verifyHref }}">{{ words.verifyLink }}</a></p>
+<h2>{{ words.areas }}</h2>
+<p>{{ words.areasLede }}</p>
+{% if view.areas | length == 0 %}<p>{{ words.noAreas }}</p>
+{% else %}<table class="table">
+<caption class="caption">{{ words.areasCaption }}</caption>
+<thead><tr>{% for column in words.areaColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in view.areas %}<tr><th scope="row">{{ row[0] }}</th><td>{{ row[1] }}</td><td>{{ row[2] }}</td><td>{{ row[3] }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}{% if view.fetchable %}<p><a href="{{ view.newAreaHref }}">{{ words.addArea }}</a></p>
+{% endif %}{% if view.areaNames | length %}<ul>{% for name in view.areaNames %}<li><a href="/admin?section=maps&amp;area={{ name | urlencode }}&amp;action=remove">{{ words.removeAreaLabel(name) }}</a></li>{% endfor %}</ul>
+{% endif %}<p>{{ words.scheduleLabel }}: {{ view.schedule }}</p>
+<p><a href="{{ view.scheduleHref }}">{{ words.changeSchedule }}</a></p>
+{% if view.nextRun %}<p>{{ view.nextRun }}</p>
+{% endif %}{% if view.areaNames | length %}<p><a href="{{ view.prefetchHref }}">{{ words.prefetchLink }}</a></p>
+{% endif %}<h2>{{ words.history }}</h2>
+{% if view.history | length == 0 %}<p>{{ words.noHistory }}</p>
+{% else %}<table class="table">
+<caption class="caption">{{ words.historyCaption }}</caption>
+<thead><tr>{% for column in words.historyColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in view.history %}<tr><th scope="row">{{ row[0] }}</th><td>{{ row[1] }}</td><td>{{ row[2] }}</td><td>{{ row[3] }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}{% elif view.kind == "provider" %}
+{% set p = view.provider %}{% if view.error %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul><li>{% if p.offersKey %}<a href="#key">{{ view.error }}</a>{% else %}{{ view.error }}{% endif %}</li></ul></div>
+{% endif %}{% if view.said %}<div class="notification-banner" role="status"><p>{{ view.said }}</p></div>
+{% endif %}<h2>{{ p.label }} ({{ p.id }})</h2>
+{% if p.isDefault %}<p>{{ words.isDefault }}</p>
+{% endif %}<dl class="summary-list">
+<div><dt>{{ words.tierLabel }}</dt><dd>{{ p.tier }}</dd></div>
+<div><dt>{{ words.attributionLabel }}</dt><dd>{{ p.attribution }}<br><span class="caption">{{ p.licence }}</span></dd></div>
+<div><dt>{{ words.keyHeading }}</dt><dd>{{ p.key }}{% if p.keyNote %} <span class="caption">{{ p.keyNote }}</span>{% endif %}</dd></div>
+<div><dt>{{ words.stateLabel }}</dt><dd>{{ p.state }}</dd></div>
+</dl>
+{% if p.offersKey %}<form method="post" action="{{ view.keyAction }}" autocomplete="off">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<div><label for="key">{{ words.keyLabel(p.label, p.keyState == "set") }}</label> <span class="hint" id="key-hint">{{ words.keyHint }}</span>
+{% if view.error %}<p class="error-message" id="key-error">{{ view.error }}</p>
+{% endif %}<input type="password" id="key" name="key" autocomplete="new-password" spellcheck="false" autocapitalize="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" aria-describedby="key-hint{% if view.error %} key-error{% endif %}"></div>
+<button type="submit" class="btn">{{ words.setKey(p.keyState == "set") }}</button>
+</form>
+{% endif %}{% if p.keyState == "set" %}<p><a href="{{ view.removeKeyHref }}" aria-label="{{ words.removeKeyLabel(p.label) }}">{{ words.removeKey }}</a></p>
+{% endif %}{% if not p.isDefault %}<form method="post" action="{{ view.defaultAction }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<button type="submit" class="btn" aria-label="{{ words.makeDefaultLabel(p.label) }}">{{ words.makeDefault }}</button>
+</form>
+{% endif %}<p><a href="{{ view.editHref }}" aria-label="{{ words.editLabel(p.label) }}">{{ words.editProvider }}</a></p>
+{% if not p.isDefault %}<p><a href="{{ view.removeHref }}" aria-label="{{ words.removeProviderLabel(p.label) }}">{{ words.removeProvider }}</a></p>
+{% endif %}<p><a href="{{ view.sectionHref }}">{{ words.backToMaps }}</a></p>
+{% elif view.kind == "provider-form" %}
+{% set d = view.draft %}{% if view.error %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul><li>{{ view.error }}</li></ul></div>
+{% endif %}<h2>{% if view.provider %}{{ words.editTitle(view.provider.label) }}{% else %}{{ words.addTitle }}{% endif %}</h2>
+{% if view.provider and view.provider.keyState == "set" %}<p class="inset-text">{{ words.addressRemovesKey }}</p>
+{% endif %}<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{% if not view.provider %}<div><label for="id">{{ words.idLabel }}</label>
+<input type="text" id="id" name="id" spellcheck="false"></div>
+{% else %}<p>{{ words.idLabel }}: {{ d.id }}</p>
+{% endif %}<div><label for="label">{{ words.labelLabel }}</label>
+<input type="text" id="label" name="label" value="{{ d.label }}"></div>
+<div><label for="kind">{{ words.kindLabel }}</label>
+<select id="kind" name="kind">{% for o in words.kinds %}<option value="{{ o.value }}"{% if o.value == d.kind %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+<div><label for="way">{{ words.wayLabel }}</label>
+<select id="way" name="way">{% for o in words.ways %}<option value="{{ o.value }}"{% if o.value == d.way %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+<div><label for="address">{{ words.addressLabel }}</label>
+<input type="text" id="address" name="address" value="{{ d.address }}" spellcheck="false" inputmode="url"></div>
+<fieldset><legend>{{ words.wmtsOnly }}</legend>
+<div><label for="layer">{{ words.layerLabel }}</label> <input type="text" id="layer" name="layer" value="{{ d.layer }}" spellcheck="false"></div>
+<div><label for="tile_matrix_set">{{ words.tmsLabel }}</label> <input type="text" id="tile_matrix_set" name="tile_matrix_set" value="{{ d.tile_matrix_set }}" spellcheck="false"></div>
+<div><label for="format">{{ words.formatLabel }}</label> <input type="text" id="format" name="format" value="{{ d.format }}" spellcheck="false"></div>
+<div><label for="wmts_style">{{ words.wmtsStyleLabel }}</label> <input type="text" id="wmts_style" name="wmts_style" value="{{ d.wmts_style }}" spellcheck="false"></div>
+<div><label for="credential_param">{{ words.paramLabel }}</label> <input type="text" id="credential_param" name="credential_param" value="{{ d.credential_param }}" spellcheck="false"></div>
+</fieldset>
+<div><label for="proxy">{{ words.proxyLabel }}</label>
+<select id="proxy" name="proxy">{% for o in words.proxies %}<option value="{{ o.value }}"{% if o.value == d.proxy %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+<div><label for="cache_days">{{ words.cacheLabel }}</label>
+<input type="text" id="cache_days" name="cache_days" value="{{ d.cache_days }}" inputmode="numeric"></div>
+<div><label for="style">{{ words.styleLabel }}</label>
+<select id="style" name="style">{% for o in words.styles %}<option value="{{ o.value }}"{% if o.value == d.style %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+<div><label for="attribution">{{ words.attributionField }}</label>
+<input type="text" id="attribution" name="attribution" value="{{ d.attribution }}"></div>
+<div><label for="licence_id">{{ words.licenceLabel }}</label>
+<input type="text" id="licence_id" name="licence_id" value="{{ d.licence_id }}" spellcheck="false"></div>
+<div><label for="client_scope">{{ words.scopeLabel }}</label>
+<select id="client_scope" name="client_scope">{% for o in words.scopes %}<option value="{{ o.value }}"{% if o.value == d.client_scope %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+<div><input type="checkbox" id="redistributable" name="redistributable" value="yes"{% if d.redistributable %} checked{% endif %}> <label for="redistributable">{{ words.redistributableLabel }}</label></div>
+<div><label for="licence_note">{{ words.noteLabel }}</label>
+<input type="text" id="licence_note" name="licence_note" value="{{ d.licence_note }}"></div>
+<button type="submit" class="btn">{% if view.provider %}{{ words.saveProvider }}{% else %}{{ words.addTheProvider }}{% endif %}</button>
+</form>
+<p><a href="{{ view.backHref }}">{% if view.provider %}{{ words.backToProvider }}{% else %}{{ words.backToMaps }}{% endif %}</a></p>
+{% elif view.kind == "area-form" %}
+{% if view.error %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul><li>{{ view.error }}</li></ul></div>
+{% endif %}<h2>{{ words.addArea }}</h2>
+<p>{{ words.areasLede }}</p>
+<p>{{ words.wholeList }}</p>
+<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<div><label for="name">{{ words.areaNameLabel }}</label>
+<input type="text" id="name" name="name" spellcheck="false"></div>
+<fieldset><legend>{{ words.areaProviderLabel }}</legend>
+{% for p in view.providers %}<div><input type="radio" id="provider-{{ loop.index }}" name="provider_id" value="{{ p.id }}"{% if loop.first %} checked{% endif %}> <label for="provider-{{ loop.index }}">{{ p.label }}</label></div>
+{% endfor %}</fieldset>
+{% for b in words.boxLabels %}<div><label for="{{ b.name }}">{{ b.label }}</label>
+<input type="text" id="{{ b.name }}" name="{{ b.name }}" inputmode="decimal"{% if b.name == "zoom_min" %} value="10"{% elif b.name == "zoom_max" %} value="14"{% endif %}></div>
+{% endfor %}<button type="submit" class="btn">{{ words.addTheArea }}</button>
+</form>
+<p><a href="{{ view.backHref }}">{{ words.backToMaps }}</a></p>
+{% elif view.kind == "remove-area" %}
+<h2>{{ words.removeAreaTitle(view.name) }}</h2>
+<p>{{ words.removeAreaLede }}</p>
+<p>{{ words.wholeList }}</p>
+<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="confirm" value="yes">
+<button type="submit" class="btn">{{ words.removeAreaConfirm }}</button>
+</form>
+<p><a href="{{ view.backHref }}">{{ words.keepArea }}</a></p>
+{% elif view.kind == "schedule" %}
+{% if view.error %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul><li>{{ view.error }}</li></ul></div>
+{% endif %}<h2>{{ words.scheduleLabel }}</h2>
+<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<fieldset><legend>{{ words.scheduleLabel }}</legend>
+{% for o in schedules %}<div><input type="radio" id="every-{{ o.hours }}" name="every_hours" value="{{ o.hours }}"{% if (o.hours | string) == view.every %} checked{% endif %}> <label for="every-{{ o.hours }}">{{ o.label }}</label></div>
+{% endfor %}</fieldset>
+<button type="submit" class="btn">{{ words.saveSchedule }}</button>
+</form>
+<p><a href="{{ view.backHref }}">{{ words.backToMaps }}</a></p>
+{% elif view.kind == "operation" %}
+{% if view.error %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul><li>{{ view.error }}</li></ul></div>
+{% endif %}{% if view.result %}<div class="notification-banner" role="status"><p>{{ view.result.headline }}</p>{% if view.result.lines | length %}<ul>{% for line in view.result.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}</div>
+{% endif %}<h2>{% if view.what == "prefetch" %}{{ words.prefetchLink }}{% else %}{{ words.verifyLink }}{% endif %}</h2>
+<p>{% if view.what == "prefetch" %}{{ words.prefetchLede }}{% else %}{{ words.verifyLede }}{% endif %}</p>
+<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<button type="submit" class="btn">{% if view.what == "prefetch" %}{{ words.prefetchLink }}{% else %}{{ words.verifyLink }}{% endif %}</button>
+</form>
+<p><a href="{{ view.backHref }}">{{ words.backToMaps }}</a></p>
+{% elif view.kind == "message" %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ view.backHref }}">{{ words.backToMaps }}</a></p>
+{% elif view.kind == "remove" %}
+<h2>{{ words.removeProviderTitle(view.provider.label) }}</h2>
+<p>{{ words.removeProviderLede(view.provider.label) }}</p>
+<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="confirm" value="yes">
+<button type="submit" class="btn">{{ words.removeProviderConfirm }}</button>
+</form>
+<p><a href="{{ view.backHref }}">{{ words.keepProvider }}</a></p>
+{% elif view.kind == "remove-key" %}
+<h2>{{ words.removeKeyTitle(view.provider.label) }}</h2>
+<p>{{ words.removeKeyLede(view.provider.label) }}</p>
+<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="confirm" value="yes">
+<button type="submit" class="btn">{{ words.removeKeyConfirm }}</button>
+</form>
+<p><a href="{{ view.backHref }}">{{ words.keepKey }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ adminWords.back }}</a></p>
+{% endblock %}

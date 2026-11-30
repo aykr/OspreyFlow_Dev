@@ -105,6 +105,9 @@ SHARED_VOLUMES: dict[str, str] = {
     "model-settings": "model-settings",
     # ADR-147 decision 1: the maps file and the map key file, shared by every Conduit replica.
     "map-settings": "map-settings",
+    # ADR-152 Amendment 6 point 3: the appearance file, shared by every Conduit replica, each of
+    # which reads it again when it changes (`services/api/appearance_admin.py`).
+    "appearance-settings": "appearance-settings",
 }
 
 #: The release's own images for the job workers (ADR-114 Amendment 10 point 6).
