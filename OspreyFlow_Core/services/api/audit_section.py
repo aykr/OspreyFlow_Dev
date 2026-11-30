@@ -109,6 +109,8 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "dataset_list_subscribed",
         "dataset_list_unsubscribed",
         "import_dataset_own_list",
+        # IS2c2 (ADR-152 X6): a dataset's own reference list created, with no Make live.
+        "create_reference_list",
         "set_promotion_alert_days",
         "load_reverted",
         "resume_recipe_schedule",
@@ -239,6 +241,8 @@ READS_AND_OTHER: tuple[str, ...] = (
     "connector_read_refused", "test_ingest_connection",
     "dataset_list_subscriptions", "list_deployment_list_imports", "list_deployment_lists",
     "offered_reference_lists",
+    # IS2c1 and IS2c2 (ADR-152 X6): a dataset's model versions and its reference lists read.
+    "read_model_versions", "read_reference_lists",
     # Rules' L2.10 (ADR-146 Amendment 4): the lead's hand-off and Suppress until…, Raise an alert…,
     # a watched pattern's own schedule set, What raises alerts read; with the other alert actions.
     "alert_handed_off", "alert_suppressed", "alert_raised", "monitor_schedule_set",
