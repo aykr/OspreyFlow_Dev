@@ -86,3 +86,19 @@ decides who reads the guide.
 ## Questions
 
 None new: O-H1 (b) is the owner's answer.
+
+## Catch-up, 29 November 2026
+
+(Run on 30 November 2026 by an away review session, unit WEL1, branch `catchup/welcome`.)
+
+- **Level with** `origin/main` at `f09cbc07e`, plus `origin/base-FRM1b` at `57381f720` and `away/WL1` at `6c85a557c`. All three
+  merged without a conflict.
+- **Tests, run through `d246_ns.sh` at nice 19:**
+  - `npm test --workspace apps/pages`: 5 failed and the rest passed (102 files). Two of the five are the namespace's known
+    traversal probes (`assetsTraversal`, `foundation`). The other three were 5-second timeouts in `alert-queue.test.ts` and
+    `search.test.ts` while other runs were going; both files pass when run alone. `help.test.ts`: 31 of 31.
+  - `test:keyboard:govuk`: 207 of 207.
+  - `npm run typecheck`: clean. Workspace `src/welcome`: 15 of 15.
+  - All of `OspreyFlow_Build/tests/glass_trees`: 2198 passed, 24 skipped, 1 failed. Fixed (below); that file then had 71 of 71.
+- **Fixed:** `ca138066f`. The new comment in `apps/pages/server/types/glassShared.d.ts` named `home/guides.ts`, which is the
+  file's old workspace path, so `test_no_tracked_file_names_an_old_path` was red. It now gives the package path.
