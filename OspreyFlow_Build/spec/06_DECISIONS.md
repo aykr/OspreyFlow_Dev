@@ -610,6 +610,9 @@ still the last `4.x`. `maplibre-gl` 5.24.1 (11 November 2026) carries the fix (i
    not exist.
 4. WebGL 2 is required (6.0.0 dropped WebGL 1). Where it is missing, the `Map` constructor throws
    `GPUInitializationError`, and the Map view shows a message saying so instead of a blank panel.
+   **Widened from the map to the graph canvas** (the owner's ruling D280, question 2; slice WS4b, proposed for the
+   owner's approval 28 November 2026): Sigma 4 needs WebGL 2 too (Sigma 3 ran on WebGL 1), so the network canvas and
+   the Ingest Studio's graph preview need it. WebGL 2 is the Glass's requirement (`spec/02_GLASS_FRONTEND.md` §1).
 5. Sigma 4, and with it `@sigma/layer-maplibre` 4.x, is not a condition of this amendment. The owner ruled on
    18 November 2026 (`process/lanes/v062/RULINGS.md`) that the GOV.UK tree's graph and map modules start on Sigma 4,
    and that moving today's workspace to Sigma 4 is decided only after the graph module has met the budget on it. The 4.x binding makes the map non-interactive and syncs one way, from
@@ -41098,6 +41101,11 @@ template and sign-in.
    - **If it meets the budget**, the React workspace moves to Sigma 4 at once, as its own slice, **WS4**. WS4
      is held to the React workspace's own whole suite, its budget and the canvas-look comparison. WS4 ports
      `GlassCanvas.tsx` and the version-bound files of decision 6 to Sigma 4.
+   - **Amendment (the owner, 30 November 2026, for GG2h1): `@sigma/node-image` in the graph module.** The `pages` graph module
+     may also import `@sigma/node-image` at the version the React workspace resolves (4.0.x, which WS4b's port brings,
+     `^4.0.2`), for an entity's own picture (ADR-105) and a type's icon (ADR-079) drawn inside a node. It is added to
+     `apps/pages`' dependencies and to `DRAWING_MODULES.graph` (`apps/pages/scripts/assets.mjs`) by name, never as all of
+     `@sigma/*`, and held to one version in both front ends by I20.
    - **R4's budget proof and WS4 come first.** No other page that draws with Sigma 4 merges until WS4 is in,
      the Studio's graph preview included. The rest of R4 may be written meanwhile, but it waits to merge.
    - **If it does not**, `pages` falls back to Sigma 3. Both front ends stay on Sigma 3, and the owner is told
@@ -42504,3 +42512,119 @@ matched on a redraw.
 - `tests/conformance/analytics_port/test_suite.py`:
   `test_geocode_events_leaves_an_event_below_the_asked_marking_untouched`.
 - The keyboard suite: the upload step's marking, chosen and sent by keyboard.
+
+### ADR-152, Amendment 5 (28 November 2026) — decision 9 carried out: the React workspace on Sigma 4, its look accepted, and the speed it was measured at — Proposed for the owner's approval
+
+Status: **Proposed**, for the owner's approval by this diff (slice WS4b, before it merges). It rests on the owner's rulings of 26 and
+27 November 2026 (D280 to D286). It amends decision 9 and records what was done under it. It changes no invariant, no budget figure
+and no gate.
+
+1. **What moved to Sigma 4.** The React workspace resolves `sigma` 4.0.6, with `@sigma/export-image` 4.0.0, `@sigma/layer-maplibre`
+   4.0.1, `@sigma/node-border` 4.0.0, `@sigma/node-image` 4.0.2 and `@sigma/utils` 4.0.0: the network canvas (`GlassCanvas.tsx`) with
+   its version-bound files, the Map view, the Ingest Studio's graph preview and the chart export. The local port of
+   `@sigma/layer-maplibre` 3.0.0 is gone. `apps/pages/VERSION_WINDOW.yaml` lists nothing (I20).
+2. **The look is accepted** (the owner, 27 November 2026, D286), as Sigma 4 draws it, with two things the workspace draws itself:
+   - the chart export carries every link the canvas draws, the links between communities (ADR-119) included. `@sigma/export-image` 4
+     makes its own renderer without the canvas's reducers, so the canvas gives them to it, and draws its own layers over the picture;
+   - a link's label is written beside its line, as Sigma 3 wrote it, by a 2D layer of the canvas's own over Sigma 4's stage (a local
+     port of Sigma 3.0.3's edge-label renderer, MIT, named in `NOTICE`). Sigma 4's own link labels are off.
+
+   Everything else is Sigma 4's own drawing. The canvas-look comparison's references are remade on this look with its own command,
+   under the reason "Sigma 4's look, accepted by the owner on 27 November 2026"; its tolerance is unchanged. From then on it guards
+   Sigma 4's look.
+3. **How the canvas uses Sigma 4** (D282; D286 for the picking ratio):
+   - its reducers are declared to Sigma as reading item state, in two fields Sigma's types call private, and every node and link is
+     refreshed once when the camera stops. A test fails if the field moves (`keyboard/canvas-reducer-passes.spec.ts`);
+   - on a view of more than 10,000 links, links are picked by the pointer only from the neighbourhood band in, or while a link is
+     drawn by itself; a smaller view picks them at every band. Choosing a link by keyboard is unchanged;
+   - a finished icon texture refreshes the nodes a share per frame;
+   - `pickingDownSizingRatio` is 4, and a node reaches 3 screen pixels past its drawn edge in the picking buffer
+     (`nodePickingPadding` 6, which Sigma 4.0.6 halves; its default 0), so that hover and click find the smallest drawn
+     nodes at their centres and edges. Without it a click on one could choose the link through it. The padding draws
+     nothing. A folded group's node is drawn over the members hidden under it, so that they never take the pointer
+     from it (`keyboard/smallest-node-picking.spec.ts`).
+4. **The speed it was measured at** (`process/lanes/v062/away/WS4B_SPEED_REPORT.md`, Q6; 27 November 2026; the server's build account,
+   headless Chromium, WebGL by SwiftShader, under other load; three runs of the ported tree interleaved with three of the tree before
+   the speed work, with `pickingDownSizingRatio` still 2). These are that server's figures, not CI's and not the owner's Mac's.
+   None was taken with item 3's node padding either.
+
+   | `spec/02` §5, the workspace's perf suite | Ported tree with the speed work | The tree before it | Gate |
+   | --- | --- | --- | --- |
+   | First frame | 19.1 to 24.2 s, passed in every run | 34.1 to 35.3 s, failed in every run | under 30 s |
+   | Sweep, a frame | 3.5 to 3.8 s, **red** | 8.4 to 10.6 s, red | under 3 s |
+   | Community links (`perf/community-links.spec.ts`) | **red** | red | each step within 30 s |
+
+   The sweep is about three times as fast and still over its budget there. **The gate is not changed** (D282, Q6). The sweep's budget
+   is judged on CI's runner, three runs, and once on the owner's Mac (D280, Q6). If it still misses on CI with the ratio at 4, the
+   slice stops and the owner is given the figures, with ADR-119's lever (WS4c) as the option. This record does not say that Sigma 4
+   meets `spec/02` §5 in the workspace.
+
+Tests that would fail: `scripts/same_drawing_versions_check.mjs` (I20); `apps/workspace/src/canvas/reducerDependency.test.ts` and
+`linkPicking.test.ts`; in the keyboard suite, `canvas-reducer-passes.spec.ts`, `canvas-link-picking.spec.ts`,
+`smallest-node-picking.spec.ts`, `export-links.spec.ts`, `link-labels.spec.ts` and `sigma-settings.spec.ts`; the canvas-look
+comparison (`npm run test:canvas-compare`), which runs on the references' own renderer only and is not in CI.
+
+### ADR-141, Amendment 3 (24 November 2026) — the dataset's run order, stored: "runs after" links, versioned, edited on the dataset map, carried in a release; the cover for a scheduled load is deferred to the owner with options — Proposed, for the owner's approval
+
+Status: proposed. It records the owner's rulings of 24 November 2026 on the IS6 draft ("My rulings on the drafts"), items 1 to 6 and
+the deferral in item 4, as slice IS6a carries them out (the first slice of the whole-dataset load: the stored order only, with no run
+machinery, no scheduler file and no cover). ADR-141 and its Amendments 1 and 2 are unchanged except where this says so; it carries out
+Amendment 2 point 6 and says what point 5 still lacks.
+
+**Decisions.**
+
+1. **The right** (ruling 1): the existing right to edit pipelines (`edit_pipelines`), within the dataset, as the other dataset routes
+   scope it. It reads and it saves: there is no lesser right to read the dataset map, whose pipelines are read through that same right.
+2. **Where it is edited** (ruling 2): on the dataset map page (`/studio/dataset-map`), by a plain form that needs no script. The "Runs
+   after" column is drawn only when an order is stored; with none the page is as IS3 left it (the owner's ruling of 21 November 2026).
+3. **What the order is stored as**: "runs after" links, `{pipeline: [the pipelines it runs after]}`, not a list. Amendment 2 point 2 says
+   a failure stops only what depends on it, directly or through another, and "the rest carry on": that is a graph. A list has no cycle
+   to refuse; links do.
+4. **A cycle among the pipelines the saver can see is refused on save** (ruling 3), 422 `run_order_cycle`, in words naming the
+   pipelines in it by the name the Studio shows (a pipeline in a strongly connected component of two or more, or one that runs after
+   itself; one that only runs after a cycle is not named). **A cycle that closes only through a pipeline hidden from the saver is
+   stored, and the saver is told nothing of it**: no refusal, no other wording, count or timing, because refusing it would tell them
+   that a hidden pipeline and a path through it exist (access rule 3); the save's answer is the one they would have had with no such
+   path. **A stored order whose links make a cycle is not run**: it is refused at the run, in words to whoever runs it or can see every
+   pipeline in it, never to a person who cannot see one of them; the part that runs the order owns that rule and its test (no code runs
+   an order yet). *This is the owner's ruling of 25 November 2026, option (a), and amends his ruling 3 of 24 November for that case
+   only.*
+5. **An undeployed pipeline may be in the order** (ruling 3). The page shows it "not deployed"; the run's report, in the later slice,
+   says "not run: not deployed".
+6. **Versioned** (ruling 6): a number per save (the first is 1; none stored is 0), kept with who saved it and when, every version kept
+   (table `dataset_run_orders`, key `dataset_id`, `version`). **The expected number is required on save** (`expected_version`, 0 for
+   none stored; a body without it is 422), and an order that has moved on is refused 409 `run_order_refused`, in words, with nothing
+   changed, as the domain model's draft is: never a silent overwrite. On Postgres the check and the write are one transaction under
+   the dataset's advisory lock, with the key behind it.
+7. **A reader sees only what they may see** (rules 3, 4 and 7). The order is read through the reader's own listing of the dataset's
+   pipelines; a link naming a pipeline they may not see is not shown, a pipeline left with no link is not shown, and nothing counts what
+   was left out. A save names only pipelines the saver may see in this dataset; another unit's, another dataset's, one placed in none,
+   a previous version and one that does not exist are refused in one set of words, with no identifier echoed. A save replaces the links
+   among what the saver sees and keeps every stored link that names a pipeline they cannot see. A person without the right, and one
+   whose cases do not read the dataset, are answered as for a dataset that does not exist (403 for the right, 404 for the dataset, as
+   the model's routes answer them).
+8. **The release carries it** (ruling 6; Amendment 2 point 6). A release export writes `run-order.yaml` (role `run_order`, named by
+   `spec.run_order` in the manifest, absent when none of the carried pipelines runs after another): the links among the pipelines the
+   bundle carries, by their ids in the bundle, with the number it was exported from, and no person or time. A link to a pipeline the
+   bundle does not carry (one not deployed, or marked above the exporter's view) is left out and never named. An import writes the order
+   as a new version of the receiving dataset's order, its pipelines being the drafts the import makes, joined to the links already
+   there; a cycle in a bundle's order refuses the import in words naming its pipelines; nothing is deployed. A bundle written before
+   this amendment has no such file and reads as having no order.
+9. **Not in this amendment**: the cover under which a scheduled whole-dataset load keeps running when its owner is away (Amendment 2
+   point 5, the L08 cover) is not decided here and comes to the owner with options before its own slice (ruling 4); the job file's
+   schema is decided with the scheduler slice (ruling 5); the suggestion of an order from the types (ADR-140 Amendment 22 item 8)
+   is not built, and a model-derived suggestion, when it is, stays inferred and is not stored as the order (rule 5); no pipeline is run
+   and `POST /v1/runs` is unchanged.
+10. **Spec**: `09_INGEST_STUDIO.md` section 1.2 and `08_ACCEPTANCE_SCENARIOS.md` Scenario DM say it (DM2, DM11 to DM14 changed, DM15 to
+    DM24 new); the dataset map's `FUNCTIONS.yaml` row is built (ruling 7).
+
+**Tests that would fail** (rule 12; each shown red against a planted fault in the shape the code sees, rule 15):
+`tests/services/api/test_dataset_run_order.py` (a stale number saved; a number the route read for itself; a save with none; a cycle
+saved, a diamond refused, a bystander named; a pipeline that is not the saver's named, or refused in words that tell reasons apart; a
+reader or a saver without the right, or a stranger, told anything; a hidden pipeline named, counted or implied; a save that loses links
+the saver cannot see; a cycle that closes through a hidden pipeline refused, or answered differently from a save with no such path, or a cycle among visible pipelines not refused or naming a hidden one; two saves of one number both landing);
+`tests/services/api/test_studio_release_routes.py` and `tests/ingest/test_release_bundle.py` (the order exported, imported as a new
+version joined to the existing one, a link to a pipeline not carried never named, a cycle refused, an order that moved under the
+import not overwritten); `tests/services/api/test_route_rights.py` (each route names `edit_pipelines`);
+`apps/pages/test/default/dataset-map.test.ts` (DM2, DM11 to DM24) and `tests/glass_trees/test_dataset_map_scenario.py` (the scenario,
+the spec and the page's words in step).

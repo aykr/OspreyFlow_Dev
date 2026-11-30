@@ -15,3 +15,9 @@ The reports name four pages-suite failures that are the server namespace's or it
 ## The light verifier seat (the owner, 29 November 2026)
 
 **One question: does this unit break anything?** Report what would stop a merge, and list the rest for the backlog in one block.
+
+## It starts on STU1's green tip (the owner, 30 November 2026)
+
+**Before your unit's own merge, merge `lane/slice-STU1` into your branch** (STU1's round 1, green at `5e93e4af`). The unit waited on
+STU1 only for the merge order; it now does its round on a base that holds STU1. Round 1 is the minimum: merge, bring main in, run
+the row's checks, fix only what stops them.
