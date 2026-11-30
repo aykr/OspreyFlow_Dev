@@ -30,6 +30,8 @@ import type { ResolutionCall, ResolutionOptions } from "./resolutionConduit.js";
 import type { ExpandWorld, Level, Recorded } from "./expandConduit.js";
 import type { Case, View } from "./casesConduit.js";
 import { isPicturePath, picturesFixture } from "./picturesConduit.js";
+import { isManualPath, manualFixture } from "./manualResolutionConduit.js";
+import type { ManualWrite } from "./manualResolutionConduit.js";
 import type { PictureCall, PictureWorld } from "./picturesConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
@@ -107,6 +109,8 @@ export interface LiveServer {
   /** The picture routes' fixture (`picturesConduit.ts`, slice GG2h1): its calls, and its world, which a case may change. */
   pictureCalls: PictureCall[];
   pictureWorld: PictureWorld;
+  /** The manual link and split fixture (`manualResolutionConduit.ts`, slice GG2h3): each call, with its body as sent. */
+  manualCalls: ManualWrite[];
   /** The metric routes' fixture (`metricsConduit.ts`, slice GG4i2): its calls, and what the case's working set holds now. */
   metricsCalls: MetricsCall[];
   metrics: { membership: Membership };
@@ -118,7 +122,7 @@ export interface LiveServer {
 export async function withLive(
   assets: Assets,
   run: (server: LiveServer) => Promise<void>,
-  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; rightsByReader?: string[][]; levelsByReader?: Level[]; world?: ExpandWorld; batch?: BatchWorld; metrics?: MetricsOptions; resolution?: ResolutionOptions; pictures?: PictureWorld; clearance?: number } = {},
+  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; rightsByReader?: string[][]; levelsByReader?: Level[]; world?: ExpandWorld; batch?: BatchWorld; metrics?: MetricsOptions; resolution?: ResolutionOptions; pictures?: PictureWorld; clearance?: number; manual?: { hidden?: string[]; after?: unknown[] } } = {},
 ): Promise<void> {
   const readers = options.readers ?? 1;
   const tokens = Array.from({ length: readers }, () => bearer());
@@ -166,6 +170,19 @@ export async function withLive(
   // The resolution routes (GG4i3), only where a case asks for them; a change sends every open stream the real live push's marker, and
   // each reader's snapshot is theirs at the case's threshold now, on the first frame and on a resync with no last sequence.
   const resolution = options.resolution ? resolutionFixture({ caseId: CASE, tokens, resolution: options.resolution, push }) : undefined;
+  // The manual link and split (GG2h3): every reader's items are the case's (the snapshots' and the hidden ones); each reader's own hidden
+  // ones are refused as the route refuses them. After a write, a fresh sync is answered with `after` where the case gives one.
+  let written = false;
+  const caseItems = [...new Set([...snapshots.flatMap((s) => ((s as { nodes?: { id: string }[] }).nodes ?? []).map((n) => n.id)), ...(options.manual?.hidden ?? [])])];
+  const manual = manualFixture({
+    caseId: CASE,
+    readers: tokens.map((token, i) => ({ token, level: options.levelsByReader?.[i] ?? options.routeLevel ?? options.level ?? "viewer", rights: options.rightsByReader?.[i] ?? options.rights ?? ["investigate"], hidden: options.manual?.hidden ?? [] })),
+    items: () => caseItems,
+    push: (frame) => {
+      written = true;
+      push(frame);
+    },
+  });
   const state: LiveServer = {
     base: "",
     streams: [],
@@ -184,6 +201,7 @@ export async function withLive(
     batchWorld,
     pictureCalls: pictures.calls,
     pictureWorld,
+    manualCalls: manual.calls,
     metricsCalls: metrics?.calls ?? [],
     metrics: metrics?.state ?? { membership: "main" },
     resolutionCalls: resolution?.calls ?? [],
@@ -192,6 +210,13 @@ export async function withLive(
   const front = createServer((req, res) => {
     // The picture routes and the handling scheme are the picture fixture's (GG2h1); it reads the body itself.
     if (isPicturePath(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) return pictures.handle(req, res);
+    // The manual link and split are the manual fixture's (GG2h3).
+    if (isManualPath(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => manual.handle(req, res, Buffer.concat(chunks).toString("utf8")));
+      return;
+    }
     // The batch and add-by-identifiers routes are the batch fixture's (GG2f2).
     if (isBatchPath(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
       const chunks: Buffer[] = [];
@@ -260,6 +285,8 @@ export async function withLive(
           return;
         }
         if (stream.sent.length === 1 && options.snapshotOnOpen !== false) ws.send(JSON.stringify(snapshots[tokens.indexOf(token)]));
+        // GG2h3: after a manual write, the stream's marker asks the page for a fresh sync, answered with the case's `after` snapshot.
+        else if (written && options.manual?.after && /"last_acknowledged_seq":null/.test(text)) ws.send(JSON.stringify({ ...(options.manual.after[tokens.indexOf(token)] as object), seq: seq + 1 }));
       });
     });
   });

@@ -98,8 +98,36 @@ export const PICTURE_LIVE_ACTIONS = ["menu-item-set-picture", "icons-menu-by-key
 /** GG4i3's match strictness and its explanation, each with its case in `keyboard/live-graph.spec.ts` (RS16a to RS16c). */
 export const RESOLUTION_LIVE_ACTIONS = ["match-strictness-by-keyboard", "menu-item-explain-cluster", "overlay-dismiss-cluster-explain"] as const;
 
+/** GG2h3's manual link and split of two selected items, each with its case in `keyboard/live-graph.spec.ts` (LR1 and LR2). */
+export const RESOLVE_LIVE_ACTIONS = ["menu-item-manual-link", "menu-item-manual-split"] as const;
+
+/** The `LINK_MENU_ACTIONS` ids the live page offers (GG2h3: a same-as link's menu and its reason box), each with its case in
+ * `keyboard/live-graph.spec.ts` (LR3 to LR8). */
+export const OFFERED_LINK_MENU_ACTIONS = [
+  "backslash-opens-the-menu-of-a-selected-same-as-link",
+  "context-menu-key-and-shift-f10-open-a-selected-links-menu",
+  "confirm-asks-why-and-sends-the-reason",
+  "mark-not-same-asks-why-and-sends-the-reason",
+  "reason-is-required-before-confirming",
+  "escape-cancels-the-reason-box-and-sends-nothing",
+] as const;
+
+/** Every other `LINK_MENU_ACTIONS` id, with the part each brief gives it to; `unowned` where none does (I7a's table reads this as it is). */
+export const NOT_OFFERED_LINK_MENU_ACTIONS: Readonly<Record<string, string>> = {
+  "collapse-folds-the-matched-nodes-into-one": "GG2g3",
+  "group-node-menu-expands-the-group": "GG2g3",
+  "explain-this-link-shows-the-cluster": "GG4i3",
+  "hide-link-from-the-menu": "GG2g1",
+  "add-a-note-hands-over-to-the-inspector": "GG3d2",
+  "other-links-offer-change-and-history-and-hand-over": "GG3d2",
+  "moving-the-resolution-slider-opens-a-same-as-fold": "GG4i3",
+  "show-events-hands-over-to-the-inspector": "GG3d1",
+  "show-emails-puts-the-windows-emails-on-the-canvas-as-documents": "unowned",
+  "put-the-emails-on-the-canvas-from-the-link-menu": "unowned",
+};
+
 /** Every `CANVAS_ACTIONS` id the live page offers. */
-export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS, ...LABEL_LIVE_ACTIONS, ...LIT_LIVE_ACTIONS, ...PICTURE_LIVE_ACTIONS, ...RESOLUTION_LIVE_ACTIONS] as const;
+export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS, ...LABEL_LIVE_ACTIONS, ...LIT_LIVE_ACTIONS, ...PICTURE_LIVE_ACTIONS, ...RESOLUTION_LIVE_ACTIONS, ...RESOLVE_LIVE_ACTIONS] as const;
 
 /** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
 export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"] as const;
@@ -107,8 +135,6 @@ export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "
 /** Every other canvas action, with the slice that will offer it on a page (as their briefs name them); `unowned` where no brief does yet,
  * which the backlog takes (I7a's table, `test/govuk/keyboard/pageRegistries.ts`, reads this list as it is). */
 export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
-  "menu-item-manual-link": "GG2g2",
-  "menu-item-manual-split": "GG2g2",
   "menu-item-view-messages": "GG3d1",
   "menu-item-find-paths": "GG2f1",
   "path-selector-cycles-highlighted-path": "GG2f1",

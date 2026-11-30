@@ -10,7 +10,7 @@
 // It started empty: on the day it was built, no GOV.UK keyboard spec on main named a registry id. Its first rows come with the graph
 // spine (GG2b's `CANVAS_ACTIONS`, GG2e2's `MATRIX_ACTIONS`) and GG4e2's `BOARD_ACTIONS`.
 
-import { NOT_OFFERED_LIVE_ACTIONS } from "../../../modules/graph/liveActions.js";
+import { NOT_OFFERED_LINK_MENU_ACTIONS, NOT_OFFERED_LIVE_ACTIONS } from "../../../modules/graph/liveActions.js";
 
 export interface NotYetOffered {
   readonly registry: string;
@@ -22,6 +22,8 @@ export const PAGE_REGISTRIES: readonly string[] = [
   "CANVAS_ACTIONS",
   "MATRIX_ACTIONS",
   "TIMELINE_PLAYBACK_ACTIONS",
+  // GG2h3: a same-as link's menu on the live graph.
+  "LINK_MENU_ACTIONS",
 ];
 
 export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
@@ -36,4 +38,6 @@ export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
   { registry: "TIMELINE_PLAYBACK_ACTIONS", id: "choose-the-weekend-by-keyboard", by: "GG3c" },
   { registry: "TIMELINE_PLAYBACK_ACTIONS", id: "tick-a-day-by-keyboard-sends-its-cells", by: "GG3c" },
   { registry: "TIMELINE_PLAYBACK_ACTIONS", id: "set-the-hours-by-keyboard-sends-them", by: "GG3c" },
+  // GG2h3 offers six of the link menu's ids on the live graph; the others, read as the live page lists them, with each one's part.
+  ...Object.entries(NOT_OFFERED_LINK_MENU_ACTIONS).map(([id, by]) => ({ registry: "LINK_MENU_ACTIONS", id, by })),
 ];

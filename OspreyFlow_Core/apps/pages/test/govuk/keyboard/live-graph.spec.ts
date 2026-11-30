@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
-import { OFFERED_LIVE_ACTIONS, OFFERED_LIVE_MATRIX_ACTIONS } from "../../../modules/graph/liveActions.js";
+import { OFFERED_LINK_MENU_ACTIONS, OFFERED_LIVE_ACTIONS, OFFERED_LIVE_MATRIX_ACTIONS } from "../../../modules/graph/liveActions.js";
 import { OFFERED_TIMELINE_PLAYBACK } from "../../../modules/graph/livePlayback.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
@@ -987,6 +987,141 @@ test("RS16c: the explanation closed by Escape, and by Tab to its Close and Enter
     },
     resolutionOptions,
   );
+});
+
+// The manual same-as and split, and a same-as link's menu, by keys alone (slice GG2h3; scenario GW149): two items selected by Space, the
+// selection's menu or bar, a link reached by L and its menu by the backslash, the ContextMenu key or Shift+F10, the reason typed and sent
+// by Enter, refused when empty, and put away by Escape with nothing sent.
+const PAIR_WORLD = {
+  seq: 1,
+  op: "snapshot",
+  withheld: false,
+  nodes: [nodeOf("ra", "Person", { name: "Dana Whitlock" }), nodeOf("rb", "Person", { name: "D. Whitlock" }), nodeOf("rc", "Organisation", { name: "Northgate Supplies" })],
+  edges: [{ ...edgeOf("rs", "ra", "rb"), type: "SAME_AS" }, { ...edgeOf("rw", "ra", "rc"), type: "WORKS_FOR" }],
+};
+const pairRun = (body: (page: Page, server: import("../liveGraphServer.js").LiveServer) => Promise<void>) => async ({ page }: { page: Page }) =>
+  withLive(
+    assets,
+    async (server) => {
+      await live(page, server.base);
+      await body(page, server);
+    },
+    { snapshots: [PAIR_WORLD], level: "editor", rights: ["investigate", "resolve_entities"] },
+  );
+const reasonBox = (page: Page): Locator => page.getByLabel("Why? (required, kept with the change, up to 1,000 characters)");
+/** On the canvas at Dana Whitlock, then D. Whitlock added by Space: the two selected. */
+async function thePair(page: Page): Promise<void> {
+  await tabTo(page, canvasOf(page));
+  await expect(label(page)).toHaveText("Dana Whitlock");
+  await page.keyboard.press("Control+Shift+ArrowRight");
+  await expect(label(page)).toHaveText("D. Whitlock");
+  await page.keyboard.press(" ");
+  await expect(page.locator("#live-graph-selection-count")).toHaveText("2 selected");
+}
+/** On the canvas at Dana Whitlock, the same-as link reached by L. */
+async function theLink(page: Page): Promise<void> {
+  await tabTo(page, canvasOf(page));
+  await expect(label(page)).toHaveText("Dana Whitlock");
+  await page.keyboard.press("l");
+  await expect(said(page)).toHaveText(/^Same as, from Dana Whitlock to D\. Whitlock/);
+}
+async function linkMenuByBackslash(page: Page): Promise<void> {
+  await theLink(page);
+  await page.keyboard.press("\\");
+  await expect(page.locator("#live-graph-link-menu").getByRole("menuitem").first()).toBeFocused();
+}
+
+test("LR1: Link as the same from the selection's menu, by the backslash, the arrows and Enter; the reason typed and sent by Enter", pairRun(async (page, server) => {
+  await thePair(page);
+  await page.keyboard.press("\\");
+  await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+  for (let i = 0; i < 8 && !(await page.getByRole("menuitem", { name: "Link as the same" }).evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Link as the same" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(reasonBox(page)).toBeFocused();
+  await page.keyboard.type("Same passport number (synthetic)");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => server.manualCalls.map((c) => [c.route, c.body])).toEqual([["link", { node_a: "ra", node_b: "rb", reason: "Same passport number (synthetic)" }]]);
+  registerCovered("CANVAS_ACTIONS", "menu-item-manual-link");
+}));
+
+test("LR2: Mark as not the same from the selection's menu by End and Enter; the reason sent by Tab to the button and Enter", pairRun(async (page, server) => {
+  await thePair(page);
+  await page.keyboard.press("\\");
+  await page.keyboard.press("End");
+  for (let i = 0; i < 8 && !(await page.getByRole("menuitem", { name: "Mark as not the same" }).evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("menuitem", { name: "Mark as not the same" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Different dates of birth (synthetic)");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#live-graph-resolve").getByRole("button", { name: "Mark as not the same" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => server.manualCalls.map((c) => c.route)).toEqual(["split"]);
+  registerCovered("CANVAS_ACTIONS", "menu-item-manual-split");
+}));
+
+test("LR3: the backslash on a same-as link reached by L opens its menu, focused on its first entry", pairRun(async (page) => {
+  await linkMenuByBackslash(page);
+  await expect(page.locator("#live-graph-link-menu").getByRole("menuitem")).toHaveText(["Confirm as the same", "Mark as not the same"]);
+  registerCovered("LINK_MENU_ACTIONS", "backslash-opens-the-menu-of-a-selected-same-as-link");
+}));
+
+test("LR4: the ContextMenu key and Shift+F10 open the same link's menu too", pairRun(async (page) => {
+  await theLink(page);
+  await page.keyboard.press("ContextMenu");
+  await expect(page.locator("#live-graph-link-menu").getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(canvasOf(page)).toBeFocused();
+  await expect(page.locator("#live-graph-link-menu")).toBeHidden();
+  await page.keyboard.press("Shift+F10");
+  await expect(page.locator("#live-graph-link-menu").getByRole("menuitem").first()).toBeFocused();
+  registerCovered("LINK_MENU_ACTIONS", "context-menu-key-and-shift-f10-open-a-selected-links-menu");
+}));
+
+test("LR5: Confirm as the same by Enter asks why, and Enter sends the reason with the link", pairRun(async (page, server) => {
+  await linkMenuByBackslash(page);
+  await page.keyboard.press("Enter");
+  await expect(reasonBox(page)).toBeFocused();
+  await page.keyboard.type("Same passport number (synthetic)");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => server.manualCalls.map((c) => [c.route, c.body["reason"]])).toEqual([["link", "Same passport number (synthetic)"]]);
+  registerCovered("LINK_MENU_ACTIONS", "confirm-asks-why-and-sends-the-reason");
+}));
+
+test("LR6: Mark as not the same by ArrowDown and Enter asks why, and Enter sends the reason with the split", pairRun(async (page, server) => {
+  await linkMenuByBackslash(page);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Mark as not the same" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Different dates of birth (synthetic)");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => server.manualCalls.map((c) => [c.route, c.body["reason"]])).toEqual([["split", "Different dates of birth (synthetic)"]]);
+  registerCovered("LINK_MENU_ACTIONS", "mark-not-same-asks-why-and-sends-the-reason");
+}));
+
+test("LR7: Enter with no reason says it is needed, keeps the box, and sends nothing", pairRun(async (page, server) => {
+  await linkMenuByBackslash(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#live-graph-resolve-problem")).toHaveText("Say why before linking.");
+  await expect(reasonBox(page)).toBeFocused();
+  expect(server.manualCalls).toEqual([]);
+  registerCovered("LINK_MENU_ACTIONS", "reason-is-required-before-confirming");
+}));
+
+test("LR8: Escape in the reason box puts it away, sends nothing, and gives the focus back to the canvas", pairRun(async (page, server) => {
+  await linkMenuByBackslash(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Same passport number (synthetic)");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#live-graph-resolve")).toBeHidden();
+  await expect(canvasOf(page)).toBeFocused();
+  expect(server.manualCalls).toEqual([]);
+  registerCovered("LINK_MENU_ACTIONS", "escape-cancels-the-reason-box-and-sends-nothing");
+}));
+
+test("LK15: every link-menu action the live page offers was proved by a case above", () => {
+  assertAllCovered("LINK_MENU_ACTIONS", OFFERED_LINK_MENU_ACTIONS);
 });
 
 test("LK14: every action the live page offers was proved by a case above", () => {
