@@ -164,7 +164,12 @@ describe("the panel frame on the live graph (scenario GW)", () => {
   it("GW144: the frame is given nothing of the case's: the page asks the Conduit what GG2e1's page asks, and the data block holds no panel", async () => {
     const w = await world();
     const html = (await request(w.app).get(PATH).set("Cookie", w.cookie)).text;
-    expect(w.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`]);
+    // GG2e1's page reads, and since GG4i3 its match strictness: the frame adds none (this fixture answers no threshold, so no case list follows).
+    expect(w.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      `GET /v1/investigations/${CASE}`,
+      `GET /v1/investigations/${CASE}/views`,
+      `GET /v1/investigations/${CASE}/resolution/threshold`,
+    ]);
     expect(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1]).not.toMatch(/panel|inspector|metrics/);
   });
 
