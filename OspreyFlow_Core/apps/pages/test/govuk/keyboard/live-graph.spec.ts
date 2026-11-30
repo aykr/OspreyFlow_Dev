@@ -255,7 +255,8 @@ test.describe("the live Matrix by keyboard", () => {
 
   test("LM4: Enter on Sort links by connection strength asks once, with the page's anti-forgery token, and sorts; no figure last", run(async (page, base) => {
     const asked: { headers: Record<string, string>; body: unknown }[] = [];
-    await page.route("**/v1/investigations/*/connection-strength", async (route) => {
+    // A regular expression, not a glob: a glob's slash then star reads as a comment's opening to the coverage scan (`apps/registryScan.ts`).
+    await page.route(/\/v1\/investigations\/[^/]+\/connection-strength$/, async (route) => {
       asked.push({ headers: route.request().headers(), body: route.request().postDataJSON() });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ links: [{ edge_id: "bc", edge_type: "MOORED_AT", base_weight: 1, strength: 0.8 }, { edge_id: "ab", edge_type: "OWNS", base_weight: 1, strength: 0.3 }], legend: {} }) });
     });

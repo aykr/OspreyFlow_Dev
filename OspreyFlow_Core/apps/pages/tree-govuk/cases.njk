@@ -63,7 +63,7 @@
 <p><a href="{{ view.boards }}">{{ words.boards }}</a></p>
 <p><a href="{{ view.timeline }}">{{ words.timeline }}</a></p>
 {% if addFile %}<p><a href="{{ addFile }}">{{ addWords.link }}</a></p>
-{% if ownership %}<p><a href="{{ ownership }}">{{ ownershipWords.caseLink }}</a></p>
+{% endif %}{% if ownership %}<p><a href="{{ ownership }}">{{ ownershipWords.caseLink }}</a></p>
 {% elif ownershipUnread %}<p>{{ ownershipWords.caseRightsUnread }}</p>
 {% endif %}<h2 id="brief">{{ words.brief }}</h2>
 {% if view.brief.kind == "none" %}
