@@ -131,10 +131,20 @@ describe("add many from a list", () => {
     expect(ADD_WORDS.tooMany(5001)).toBe("You pasted 5,001 identifiers; at most 5,000 can be added at once. Nothing was added.");
   });
 
-  it("GW57: 5,001 identifiers cannot reach the page's own check today: the page's 16 kB form reader refuses them first (413), and nothing is sent or kept (the owner's question in the slice's report)", async () => {
+  it("GW57: 5,001 short identifiers reach the page's own check and are refused in words with the figure, with no call and nothing kept", async () => {
     const w = await worldOf();
-    // 5,001 one-letter identifiers, one to a line, are 20 kB once the form encodes them: past `app.ts`'s 16 kB form reader.
+    // 5,001 one-letter identifiers, one to a line, are 20 kB once the form encodes them: within `app.ts`'s 32 kB form reader.
     const res = await postAs(w, FORM, [["step", "count"], ["identifiers", Array.from({ length: 5001 }, () => "x").join("\n")]]);
+    expect(res.status).toBe(422);
+    expect(mainText(res.text)).toContain("You pasted 5,001 identifiers; at most 5,000 can be added at once. Nothing was added.");
+    expect(w.fixture.calls).toEqual([]);
+    expect((await postAs(w, FORM, [["step", "add"]])).status).toBe(404);
+  });
+
+  it("GW57: a longer paste is still refused by the page's 32 kB form reader first (413), and nothing is sent or kept (the owner's question in the slice's report)", async () => {
+    const w = await worldOf();
+    // The same 5,001 at twelve letters each are 75 kB: past the form reader, so the page's own words are never reached.
+    const res = await postAs(w, FORM, [["step", "count"], ["identifiers", Array.from({ length: 5001 }, () => "x".repeat(12)).join("\n")]]);
     expect(res.status).toBe(413);
     expect(w.fixture.calls).toEqual([]);
     expect((await postAs(w, FORM, [["step", "add"]])).status).toBe(404);
