@@ -51,6 +51,10 @@ async function chooseImage(page: Page, input: Locator): Promise<void> {
   await (await chooser).setFiles(IMAGE);
 }
 
+// Set aside on CI only, from 0.7.0 (the owner, 30 November 2026): on GitHub's headless Chrome the file chooser opened by
+// Enter on the file input does not always come (3 of 4 runs red on 29 November, before WS4b), so the case waits out its
+// 60 s. It still runs on every Mac merge. Making the chooser steady on CI is backlog row 86 (0.7.1).
+test.fixme(!!process.env.CI, "the file chooser opened by Enter is not steady on CI's headless Chrome (backlog row 86)");
 test("a site plan's marking is chosen and sent by keyboard, and a refusal is said in words", async ({
   page,
 }) => {
