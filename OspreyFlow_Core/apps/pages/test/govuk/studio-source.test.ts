@@ -161,7 +161,8 @@ describe("one source's page on the GOV.UK tree (Scenario SN, IS5b2)", () => {
     expect(place).toMatch(
       /<form method="get" action="\/studio\/sources" novalidate>\s*<input type="hidden" name="case" value="case-harbour">\s*<input type="hidden" name="source" value="src-calls">\s*<button type="submit" class="govuk-button govuk-button--secondary" name="reprofile" value="1">Re-profile<\/button>/,
     );
-    expect(place).toContain(`<a class="govuk-link" href="${WORKSPACE}">Open in a pipeline</a>`);
+    // The Pipelines place is a page of the GOV.UK tree since IS4a, so the link opens it (EDIT1's catch-up, 30 November 2026).
+    expect(place).toContain(`<a class="govuk-link" href="/studio/pipelines?case=${CASE_ID}">Open in a pipeline</a>`);
     w.conduit.calls.length = 0;
     const again = await w.get(`${page("src-calls")}&reprofile=1`);
     expect(again.status).toBe(200);

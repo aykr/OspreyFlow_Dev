@@ -64,7 +64,7 @@ import { SCHEME, answerGovernance } from "../govuk/sourceGovernanceConduit.js";
 import { answerRegister } from "../govuk/sourceRegisterConduit.js";
 import { answerLists } from "../govuk/screeningConduit.js";
 import { answerManage } from "../govuk/screeningManageConduit.js";
-import { answerConnect } from "../govuk/connectConduit.js";
+import { answerConnect, connectWorldOf } from "../govuk/connectConduit.js";
 import { answerProposals } from "./modelProposalsConduit.js";
 import type { FakeProposal } from "./modelProposalsConduit.js";
 
@@ -472,8 +472,9 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     )
       return;
     found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)$/.exec(path);
-    if (found && method === "GET" && seedOf(person).drafts.length === 0) {
-      // (The merge of IS4a and IS5g1: a person seeded with publish drafts, `publishConduit.ts`, is answered by `answerPublish` below.)
+    if (found && method === "GET" && seedOf(person).drafts.length === 0 && connectWorldOf(person).drafts[decodeURIComponent(found[2] as string)] === undefined) {
+      // (The merge of IS4a and IS5g1: a person seeded with publish drafts, `publishConduit.ts`, is answered by `answerPublish` below;
+      // and of IS4a and IS5f1, EDIT1's catch-up of 30 November 2026: a Connect draft, `connectConduit.ts`, by `answerConnect`.)
       // One pipeline's own read (`get_studio_recipe_draft`), in the real order: the right, then the case, then the pipeline, which
       // another unit's, one of a dataset the case does not read and one that does not exist are all 404.
       if (!has("edit_pipelines")) return json(res, 403, { detail: "Missing right: edit_pipelines" });

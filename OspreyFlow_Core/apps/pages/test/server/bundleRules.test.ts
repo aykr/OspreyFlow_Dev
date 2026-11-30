@@ -205,7 +205,8 @@ describe("the map module's bundle alone may carry MapLibre", () => {
 
   it("leaves the map module out of the pages' own build: no entry for it, no worker, and no MapLibre in any file written", async () => {
     const { manifest, outDir } = await assets.buildAssets({ outDir: join(root, "out-production-map") });
-    expect(Object.keys(manifest).filter((key) => /map/.test(key))).toEqual([]);
+    // The map module's own folder: the Map step's row template (`modules/graph/map-template.page.ts`, slice IS4m2a) is a graph page.
+    expect(Object.keys(manifest).filter((key) => /(^|\/)modules\/map\//.test(key))).toEqual([]);
     const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
     expect(written.length).toBeGreaterThan(0);
     for (const name of written) {
