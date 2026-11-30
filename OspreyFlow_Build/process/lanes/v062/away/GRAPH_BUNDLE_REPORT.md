@@ -182,6 +182,16 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
   `--repeat-each=3`.
 - Load flakes seen once and green alone: PK8 and PK9 (`keyboard/patterns.spec.ts`), AC9 (`ask.test.ts`), CS38
   (`cases-new.test.ts`).
+- **After origin/main 196be4600 (STUDIO1), `make test`: `test_govuk_case_map_scenario.py` (MAP1), 19 reds.** STUDIO1 added
+  a second `## Scenario MP` to spec/08 (IS2d, *The proposed link types*, with its own MP1 onward), ahead of the case
+  map's. The case map's test found the first. Fixed as f8cee39d6 (MAP1): the test finds its own section by its full
+  heading (`## Scenario MP — A case's map`). The proposals' own test (`test_govuk_model_proposals_scenario.py`) is
+  unchanged and passes; 45 of 45 in the two.
+- After STUDIO1, `test_fonts_list.py::test_pages_loads_no_font_the_list_does_not_name_and_no_gds_transport` was red on
+  `apps/pages/dist/fonts.json`. It is main's: `scripts/build.mjs` (GG5b1, on main) copies `packages/design/fonts.json`,
+  which names GDS Transport, into `dist/`, and the check reads `apps/pages/dist`. It is red on any tree where the page
+  service has been built before `make test`. Here, the page vitest step of the earlier run had built it; the first
+  `make test`, run before any build, passed it. Not changed; see the backlog.
 
 ## Skipped (this server cannot run them)
 
@@ -208,8 +218,16 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
 - Two units each took the next free scenario ids on their own branches (BD56 and up, GW126 and up). Two bundles
   renumbered after the fact. A reservation of row ids per part, like the ADR reservations, would stop the collision
   where it starts.
+- `test_fonts_list.py`'s GDS Transport rule reads the built `apps/pages/dist/fonts.json`, which `build.mjs` copies
+  whole from `packages/design/fonts.json` (GOV.UK entries included). `make test` is red after any `npm run build` of the
+  page service, on main as here. Either the copy keeps only the `map-glyphs` entries, or the rule exempts that file.
 
 ## For the owner
+
+- **Two scenarios are lettered MP in spec/08** since STUDIO1: the proposed link types (IS2d) and the case map (GG5b1 on,
+  MAP1). Each numbers its rows from MP1, so MP1 to MP-something name two rows each. (a), recommended: re-letter one; the
+  case map's rows are the more numerous (MP1 to MP93), so re-letter the proposals' few. (b): leave both, each test finding
+  its own by the full heading, as the bundle now does.
 
 - **MP92/MP93 or MP20/MP21 (EXT1's Q-EXT1-2).** The bundle keeps EXT1's renumbering of MAP1's two round-two rows to
   MP92 and MP93, with the tests renamed. (a), recommended: keep it; it is the "later renumbering" the Mac's own
