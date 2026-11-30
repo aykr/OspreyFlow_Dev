@@ -56,6 +56,7 @@ PIPELINE_FILES: Mapping[str, str] = {
     "apps/workspace/src/ingest/dag/pipelineGraphEdit.test.ts": "its tests",
     "packages/glass-shared/src/ingest/pipelineEdit.ts": "the same edits, ported for the GOV.UK editor (slice IS4c1): a source branch",
     "packages/glass-shared/src/ingest/pipelineEdit.test.ts": "its tests, React's own, ported",
+    "packages/glass-shared/src/ingest/pipelineLayout.test.ts": "the GOV.UK canvas's layout tests (slice IS4g1): a pipeline's parallel source branches",
     "apps/workspace/src/ingest/dag/PipelineCanvas.test.tsx": "the DAG canvas's tests",
     "apps/workspace/src/ingest/dag/PipelineStudio.test.tsx": "the DAG editor's tests",
     "apps/workspace/src/ingest/publish/PublishScreen.tsx": "a pipeline run's report per branch",

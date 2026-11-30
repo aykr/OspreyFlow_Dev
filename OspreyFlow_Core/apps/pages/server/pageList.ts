@@ -28,7 +28,6 @@ import { studioModel } from "./model.js";
 import { modelProposals } from "./modelProposals.js";
 import { publishPage } from "./publish.js";
 import { packTrends } from "./packTrends.js";
-import { studioPipelines, studioPipelinesGovuk } from "./pipelines.js";
 import { caseSearchPage } from "./search.js";
 import { studioFrame, studioReleases } from "./studio.js";
 import { studioSources } from "./studioSources.js";
@@ -38,8 +37,6 @@ import { liveGraphPage } from "./liveGraph.js";
 import { batchExpansionPage } from "./batchExpansion.js";
 import { addByListPage } from "./addByList.js";
 import { studioMapStepGovuk, studioPipelineCanvasGovuk, studioPipelines, studioPipelinesGovuk, studioPreviewGovuk } from "./pipelines.js";
-import { studioFrame, studioReleases } from "./studio.js";
-import { askPage } from "./ask.js";
 import { studioRuns } from "./runs.js";
 import { studioPromotions } from "./promotions.js";
 import { studioDrawnMerge } from "./drawnMerge.js";
@@ -48,10 +45,6 @@ import { studioVerify } from "./verify.js";
 import { timelinePage } from "./timeline.js";
 import { screeningLists } from "./screeningLists.js";
 import { studioConnect } from "./studioConnect.js";
-import { savedViewPage } from "./savedView.js";
-import { liveGraphPage } from "./liveGraph.js";
-import { batchExpansionPage } from "./batchExpansion.js";
-import { addByListPage } from "./addByList.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -74,13 +67,9 @@ export const PAGES: readonly PageModule[] = [
   liveGraphPage,
   batchExpansionPage,
   addByListPage,
-  askPage,
-  studioPipelines,
-  studioPipelinesGovuk,
   studioPipelineCanvasGovuk,
   studioMapStepGovuk,
   studioPreviewGovuk,
-  documentPage,
   modelProposals,
   loadRules,
   publishPage,
@@ -93,8 +82,4 @@ export const PAGES: readonly PageModule[] = [
   timelinePage,
   screeningLists,
   studioConnect,
-  savedViewPage,
-  liveGraphPage,
-  batchExpansionPage,
-  addByListPage,
 ];

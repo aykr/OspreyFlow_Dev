@@ -77,6 +77,8 @@ export interface World extends Built {
 }
 
 export interface WorldOptions {
+  /** The tree the service serves (`OSPREY_PAGES_TREE`): the Default tree when left out (slices IS4a and GS0: a page of both trees). */
+  tree?: PagesTree;
   /** How long the sign-in lasts by the app's own clock, in seconds, when a test wants the session's end to be near. */
   sessionSeconds?: number;
   /**
