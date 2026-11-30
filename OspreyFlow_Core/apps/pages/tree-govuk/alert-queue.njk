@@ -14,7 +14,7 @@
 </tr>
 </thead>
 <tbody>
-{% for row in q.rows %}<tr><th scope="row">{{ row.alert }}</th><td>{{ row.kind }}</td><td>{{ row.state }}</td><td><time datetime="{{ row.whenIso }}">{{ row.when }}</time></td><td>{{ q.caseName }}</td>
+{% for row in q.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.alert }}</a></th><td>{{ row.kind }}</td><td>{{ row.state }}</td><td><time datetime="{{ row.whenIso }}">{{ row.when }}</time></td><td>{{ q.caseName }}</td>
 </tr>
 {% endfor %}</tbody>
 </table>

@@ -316,9 +316,11 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
     if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
         found.append(f"the {ROW} row's name or where has moved: only its scenario is this slice's to fill")
-    routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # Which other rows carry a route is each of those pages' own scenario test's to say (a row is routed when its function is whole:
+    # Help's; trends shown together's since GR4b; the alert monitoring figures' is emptied from GR3c until GR3d). Pinning the whole
+    # list here broke this file each time another page's function closed or opened; what holds for every row is that Help keeps its.
+    if "/help" not in {r["route"] for r in data["functions"] if r.get("route")}:
+        found.append("no row has the route /help")
     return found
 
 

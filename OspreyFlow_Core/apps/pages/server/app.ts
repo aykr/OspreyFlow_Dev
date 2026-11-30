@@ -21,6 +21,7 @@ import { forwarder, v1Gate } from "./forward.js";
 import { GLYPHS_PREFIX, glyphsHandler, mapGlyphFontstacks } from "./glyphs.js";
 import { PagesSessionStore } from "./expressStore.js";
 import { registerPages, servedBy, uploadPathsOf } from "./pages.js";
+import { alertAddress } from "./alert.js";
 import type { PageModule } from "./pages.js";
 import { securityHeaders } from "./headers.js";
 import { IdentityProviderRefused, IdentityProviderUnavailable, LogoutTokenRefused, isRefusalReason } from "./identity.js";
@@ -215,6 +216,8 @@ export function createApp(deps: AppDeps): Express {
   // What the Studio pages (slice IS5a) read from the app: the Conduit's address and limits, the store that holds a staged
   // release folder, the clock and the log. Settings, never a request's own.
   const stagedStore = deps.stagedStore ?? new MemorySessionStore({ clock, sweepEveryMs: STAGED_SWEEP_MS });
+  // The paths of the pages this tree serves: the Reports places (`views/reportsNav.ts`, slice GR3c) draw a place only where its page is.
+  app.locals["pagePaths"] = new Set((deps.pages ?? []).filter((page) => servedBy(page, tree)).map((page) => page.path));
   app.locals["studio"] = {
     forward: deps.forward,
     store: stagedStore,
@@ -605,6 +608,8 @@ export function createApp(deps: AppDeps): Express {
   if (mountPages || deps.extraRoutes || deps.forward) {
     const router = express.Router();
     mountPages?.(router);
+    // ADR-146 decision 6: an alert's address, `/alerts/<id>`, answered with a 303 to its page, wherever the tree serves that page (RM1c).
+    if (deps.pages?.some((page) => page.id === "alert-detail" && servedBy(page, tree))) router.get("/alerts/:id", alertAddress);
     deps.extraRoutes?.(router);
     // Behind the same headers, session and anti-forgery as every page: nothing here is reached without them.
     if (deps.forward) router.use(forwarder({

@@ -1,0 +1,48 @@
+{
+  "answers": [
+    {
+      "body": [
+        {
+          "created_at": "2026-11-01T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "id": "pack-order",
+          "investigation_id": "case-estuary",
+          "title": "Estuary movements",
+          "updated_at": "2026-11-01T09:00:00Z",
+          "versions": []
+        },
+        {
+          "created_at": "2026-11-02T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "id": "pack-kinds",
+          "investigation_id": "case-estuary",
+          "title": "Quayside review",
+          "updated_at": "2026-11-04T16:30:00Z",
+          "versions": []
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-estuary/packs",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": "case-estuary"
+      },
+      "json": {
+        "title": "Harbour review"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-estuary/packs",
+      "query": {},
+      "status": 403
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "level": "viewer",
+  "reader": "official-viewer",
+  "route": "pack-routes",
+  "world": "create",
+  "written_by": "python -m scripts.page_goldens --write pack-routes"
+}
