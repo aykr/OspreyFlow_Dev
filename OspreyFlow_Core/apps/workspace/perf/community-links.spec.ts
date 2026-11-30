@@ -48,7 +48,9 @@ test("a large working set opens grouped by community, its links between communit
 
   // Zoomed in to the neighbourhood band: every link is drawn, and the layer is clear.
   await page.evaluate(() => window.__CANVAS__?.zoomTo(0.3));
-  await expect.poll(() => page.evaluate(() => window.__CANVAS__?.linkDrawn("e1")), { timeout: 30_000 }).toBe(true);
-  await expect.poll(() => communityInk(page), { timeout: 30_000 }).toBe(0);
+  // 60 s from 0.7.0 (the owner, 30 November 2026): under CI's software rendering Sigma 4 uploads every link after the
+  // zoom before it can say one is drawn (the first-frame cost, backlog row 85); the assertions are unchanged.
+  await expect.poll(() => page.evaluate(() => window.__CANVAS__?.linkDrawn("e1")), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => communityInk(page), { timeout: 60_000 }).toBe(0);
   await expect.poll(() => page.evaluate(() => window.__CANVAS__?.nodeDrawnAs("n1")), { timeout: 30_000 }).toBe("full");
 });
