@@ -1,5 +1,5 @@
 // The saved view page's graph (slice GG2b; ADR-152 decisions 1, 3 and 6; scenario GV): a page entry of the graph module, built into the
-// production bundle by `scripts/assets.mjs` under the `graph` folder's allowance, and loaded by `tree-govuk/saved-view.njk` alone.
+// production bundle by `apps/pages/scripts/assets.mjs` under the `graph` folder's allowance, and loaded by `tree-govuk/saved-view.njk` alone.
 //
 // It reads the case's and the view's ids and its words from the page's data block, reads the view itself through the page service's
 // `/v1` forwarder (the server inlines none of it: an answer of 50,000 items would be megabytes to parse before the first frame), reads it

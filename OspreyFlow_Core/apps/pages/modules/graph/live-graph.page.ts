@@ -1,5 +1,5 @@
 // The case's live graph (slices GG2e1 and GG2e2; ADR-152 decisions 1, 3, 5 and 6; scenario GW): a page entry of the graph module, built
-// into the production bundle by `scripts/assets.mjs` under the `graph` folder's allowance, and loaded by `tree-govuk/live-graph.njk` alone.
+// into the production bundle by `apps/pages/scripts/assets.mjs` under the `graph` folder's allowance, and loaded by `tree-govuk/live-graph.njk` alone.
 //
 // It opens the case's stream on the page's own origin (the page service's proxy, `server/stream.ts`, which signs the stream in as the
 // person on the server: no credential reaches the browser), runs the shared delta client and store over it (`liveLogic.ts`), and draws the
