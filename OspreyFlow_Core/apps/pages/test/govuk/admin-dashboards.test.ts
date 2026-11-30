@@ -261,7 +261,9 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     expect(/\n    route: "([^"]*)"/.exec(row)?.[1]).toBe("/admin");
     const place = JSON.parse(readFileSync(join(PAGES_DIR, "..", "workspace", "src", "admin", "sections.json"), "utf8")) as { groups: { sections: { id: string; coming?: string }[] }[] };
     const built = place.groups.flatMap((g) => g.sections).filter((s) => s.coming === undefined).map((s) => s.id);
-    expect([...SECTIONS.map((s) => s.id)].sort()).toEqual([...built].sort());
+    // Themes (slice AD4b) is the GOV.UK tree's own section, with no React twin (T-5 (a)): the one section here that the place does not hold.
+    expect([...SECTIONS.map((s) => s.id)].filter((id) => id !== "themes").sort()).toEqual([...built].sort());
+    expect(SECTIONS.map((s) => s.id)).toContain("themes");
   });
 
   it("DI11: the table, the register form, the secret's page and the confirmation have no script; each choice is radios in a fieldset with its legend; no field is a password field", async () => {

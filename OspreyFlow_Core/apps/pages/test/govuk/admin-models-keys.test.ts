@@ -332,8 +332,8 @@ describe("Admin › Models, an engine's key (the govuk tree)", () => {
     const w = await world();
     expect((await post(w, SET_BETA, { key: long.slice(1) })).status).toBe(303);
     expect(writes(w.conduit).length).toBe(1);
-    // A body past the service's 16 KB reader is refused before any handler: nothing sent, the key in no answer or log line.
-    const huge = `sk-test-${"9".repeat(20_000)}`;
+    // A body past the service's 32 KB reader is refused before any handler: nothing sent, the key in no answer or log line.
+    const huge = `sk-test-${"9".repeat(40_000)}`;
     const big = await world();
     const res = await post(big, SET_BETA, { key: huge });
     expect(res.status).toBe(413);
