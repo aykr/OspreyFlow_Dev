@@ -1496,7 +1496,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "the stylesheet not built",
-        _replace("assets_build", '"tokens.css", "primitives.css", "panelFrame.css"', '"tokens.css", "other.css", "panelFrame.css"'),
+        # Planted at the build's own line as main's PL8b writes it (`[join(DESIGN, "tokens.css"), join(DESIGN, "primitives.css"), …]`).
+        _replace("assets_build", 'join(DESIGN, "primitives.css")', 'join(DESIGN, "other.css")'),
         picture_problems,
         "no longer built from",
     ),

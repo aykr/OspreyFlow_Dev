@@ -75,6 +75,9 @@ SITE_TESTS = {
 BROWSER_ONLY = {"MP31"}
 #: GG5f's rows: the graph drawn over the case map (Sigma 4 through `@sigma/layer-maplibre`), with their own test files.
 GRAPH_IDS = [f"MP{n}" for n in range(77, 92)]
+#: GG5b1's two rows of its second round on the Mac (the built glyph list, no glyph installed), written as MP20 and MP21 there
+#: and renumbered after GG5f's at EXT1's catch-up (30 November 2026); they are GG5b1's, with MP1 to MP19.
+GLYPH_IDS = ["MP92", "MP93"]
 GRAPH_TESTS = {
     "case-map-graph.test.ts": PAGES / "test" / "govuk" / "case-map-graph.test.ts",
     "case-map-graph.spec.ts": PAGES / "test" / "govuk" / "case-map-graph.spec.ts",
@@ -223,7 +226,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
     ids = [row_id for row_id in rows if 20 <= int(row_id[2:]) < 35]
     later = [row_id for row_id in rows if 35 <= int(row_id[2:]) < 49]
     sites = [row_id for row_id in rows if 49 <= int(row_id[2:]) < 77]
-    graph = [row_id for row_id in rows if int(row_id[2:]) >= 77]
+    graph = [row_id for row_id in rows if 77 <= int(row_id[2:]) < 92]
     if graph != GRAPH_IDS:
         found.append(f"GG5f's rows are {graph}, not {GRAPH_IDS}")
     for row_id in graph:
@@ -258,8 +261,10 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
     titled_sites = set().union(*(set(TITLE.findall(text)) for text in data["site_tests"].values()))
     for row_id in sorted(titled_sites - set(sites)):
         found.append(f"a case of GG5e1's tests is titled {row_id}, which is no row of GG5e1's")
-    if list(rows)[: len(rows) - len(ids) - len(later) - len(sites) - len(graph)] != [f"MP{n}" for n in range(1, 20)]:
+    if list(rows)[: len(rows) - len(ids) - len(later) - len(sites) - len(graph) - len(GLYPH_IDS)] != [f"MP{n}" for n in range(1, 20)]:
         found.append("GG5b1's rows MP1 to MP19 no longer come first")
+    if list(rows)[len(rows) - len(GLYPH_IDS):] != GLYPH_IDS:
+        found.append(f"GG5b1's later rows {GLYPH_IDS} are not the section's last")
     for behaviour, row_id in BRIEF.items():
         if row_id not in rows:
             found.append(f"the brief's case {behaviour!r} has no row {row_id}")

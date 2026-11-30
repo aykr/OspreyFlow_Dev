@@ -48,6 +48,8 @@ EMPTY = "# no difference open\nwindows: []\n"
 DRAWING = re.compile(r"^(sigma|@sigma/[^/]+|maplibre-gl|graphology)$")
 #: The libraries a window is for (ADR-002 Amendment 1, item 3: "different Sigma versions"; item 4: MapLibre never differs).
 SIGMA = re.compile(r"^(sigma|@sigma/[^/]+)$")
+#: The script's `BOUND`: plugins bound to a drawing library's own instances.
+BOUND_PLUGINS = ("@sigma/layer-maplibre",)
 
 
 def level(lock: dict) -> dict:
@@ -58,7 +60,10 @@ def level(lock: dict) -> dict:
     packages = levelled["packages"]
     for field in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
         declared = packages["apps/pages"].get(field, {})
-        for name in [n for n in declared if DRAWING.match(n)]:
+        # A plugin bound to the renderer (`BOUND` in the script; GG5f's `@sigma/layer-maplibre`) stays as `apps/pages` pins it: the page
+        # service always holds its own copy, which binds to the page service's own Sigma and MapLibre, so a planted difference of either is
+        # met by that copy, as in the real tree (EXT1's catch-up, 30 November 2026: with it taken out, the workspace's hoisted copy was reached).
+        for name in [n for n in declared if DRAWING.match(n) and n not in BOUND_PLUGINS]:
             del declared[name]
             packages.pop(f"apps/pages/node_modules/{name}", None)
     return levelled
