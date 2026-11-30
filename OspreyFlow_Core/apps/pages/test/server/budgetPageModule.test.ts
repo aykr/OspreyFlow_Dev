@@ -27,6 +27,11 @@ import { mountGraph, READY_ATTRIBUTE, READY_MARK, READY_VALUE } from "../../modu
  * each renderer was made with. */
 const seen = vi.hoisted(() => ({ draws: [] as { order: number; size: number }[], signals: [] as string[], options: [] as unknown[] }));
 
+// The picture layer's two imports (slice GG2h1): Sigma's rendering pieces and `@sigma/node-image` reach for WebGL as they load, so
+// each is a stand-in that only names what it would make; the module draws with them only when a page asks for pictures (`images`).
+vi.mock("sigma/rendering", () => ({ sdfCircle: () => "circle", layerFill: () => "fill" }));
+vi.mock("@sigma/node-image", () => ({ layerImage: (options: unknown) => ({ image: options }) }));
+
 vi.mock("sigma", async () => {
   const { EventEmitter } = await import("node:events");
   interface Drawable {
@@ -134,6 +139,24 @@ describe("the budget page's Sigma settings", () => {
         },
       },
     ]);
+  });
+
+  it("are the same with pictures asked for, with the picture layer over Sigma's own circle and fill (GG2h1), and no node larger", () => {
+    const { graph } = mountGraph(container(), generateFixture(10, 9), { images: true });
+    expect(seen.options).toEqual([
+      {
+        settings: { hideEdgesOnMove: true, renderLabels: true, renderEdgeLabels: true, enableEdgeEvents: true, labelRenderedSizeThreshold: 0 },
+        primitives: {
+          nodes: {
+            shapes: ["circle"],
+            variables: { image: { type: "string", default: "" } },
+            layers: ["fill", { image: { drawingMode: "image", padding: 0, imageAttribute: "image" } }],
+          },
+        },
+      },
+    ]);
+    // A node is drawn larger only once a page gives it a picture.
+    expect(new Set(graph.mapNodes((_id, a) => a["size"]))).toEqual(new Set([2]));
   });
 });
 

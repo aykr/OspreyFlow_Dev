@@ -68,8 +68,9 @@ describe("the bundle refuses a drawing library", () => {
 
   it("refuses by name: with the names on the allowance list the same import is not refused as a drawing library", async () => {
     const modulesDir = plant("allowed", 'import { NodeBorderProgram } from "@sigma/node-border";\ndocument.title = String(NodeBorderProgram);\n');
-    // The scoped package itself imports `sigma/rendering`, so a slice that draws names both, by the first path segment.
-    assets.ALLOWED_DRAWING.push("@sigma", "sigma");
+    // The scoped package itself imports `sigma/rendering`, so a slice that draws names both, each by its package's whole name (GG2h1:
+    // a scoped package is its first two segments, so an allowance never admits the rest of its scope).
+    assets.ALLOWED_DRAWING.push("@sigma/node-border", "sigma");
     try {
       let message = "";
       try {

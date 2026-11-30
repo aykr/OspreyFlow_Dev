@@ -11,6 +11,8 @@
 // **Reading them.** Which items on this reader's canvas have a picture they may see is the batch read (`POST …/pictures`), and each picture
 // the file (`GET …/nodes/{id}/picture`), both through the shared package's `canvas/entityPictures.ts` with the page's token; an item whose
 // picture is marked above the reader is answered as having none, so nothing on the page says one exists (rule 3).
+import type { PictureApi } from "@ospreyflow/glass-shared";
+
 export const PICTURE_WORDS = {
   menu: "Set picture…",
   has: "This item has a picture of its own.",
@@ -29,6 +31,12 @@ export const PICTURE_WORDS = {
 
 /** The link a picture Document has to the item it shows (ADR-105). */
 export const DEPICTS = "DEPICTS";
+
+/** The shared picture store's address for this page (`canvas/entityPictures.ts`): the page's own origin, through the `/v1` forwarder, which
+ * adds the person's credential on the server, so none is held here; the page's anti-forgery token on each `POST`. */
+export function pictureApiFor(caseId: string, csrf: string): PictureApi {
+  return { apiBaseUrl: "", bearerToken: "", investigationId: caseId, csrfToken: csrf };
+}
 
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 const nodePath = (caseId: string, nodeId: string): string => `/v1/investigations/${encodeURIComponent(caseId)}/nodes/${encodeURIComponent(nodeId)}/picture`;

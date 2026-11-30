@@ -21,7 +21,7 @@ import type { WorkingSet, WorkingSetGraph } from "@ospreyflow/glass-shared";
 import { attachGrid } from "../matrix/grid.js";
 import { NODE_SIZE, PICTURED_NODE_SIZE, mountGraph } from "./index.js";
 import { ICON_WORDS, choiceOfValue, iconPickersOf, iconStore, nodeImageOf, ownPictureOf } from "./liveIcons.js";
-import { PICTURE_WORDS, depictableTypes, depictionsOf, legalBasisOf, pictureCalls, picturesToRead } from "./livePictures.js";
+import { PICTURE_WORDS, depictableTypes, depictionsOf, legalBasisOf, pictureApiFor, pictureCalls, picturesToRead } from "./livePictures.js";
 import { drawingUri, thumbnailOf } from "./liveThumbnail.js";
 import type { GraphHandle } from "./index.js";
 import { LIVE_ACTION_WORDS, itemLabel, legendOf, linkSaid, linkStep, nodeSaid, useChosenLabels } from "./liveActions.js";
@@ -1086,8 +1086,8 @@ function start(): void {
 
   // ------------------------------------------------------------------------------------------ an item's own picture and Icons (GG2h1)
   const pictures = pictureCalls(data.case, csrf);
-  // The shared picture store's calls, through the page service's forwarder: no bearer here (the server adds the person's), the page's token.
-  const pictureApi = { apiBaseUrl: "", bearerToken: "", investigationId: data.case, csrfToken: csrf };
+  // The shared picture store's calls, through the page service's forwarder with the page's token (`livePictures.ts`).
+  const pictureApi = pictureApiFor(data.case, csrf);
   bindEntityThumbnail(thumbnailOf);
   /** The types a picture may depict (`DEPICTS`'s `to`), from the ontology's read above. */
   let depictable = new Set<string>();
@@ -1127,11 +1127,13 @@ function start(): void {
     const h = handle;
     if (!h) return;
     const choices = icons.choices();
+    const quietFill = getComputedStyle(canvas).getPropertyValue("--text-secondary").trim();
     let own = 0;
     let typed = 0;
     h.graph.forEachNode((id) => {
       const colour = String(h.graph.getNodeAttribute(id, "color") ?? "");
-      const fill = /^#[0-9a-f]{6}$/i.test(colour) ? colour : "#999999";
+      // The fill a drawing's ink is read against: the item's own colour where it is a hex value, else the tokens' quiet text colour.
+      const fill = /^#[0-9a-f]{6}$/i.test(colour) ? colour : quietFill;
       const drawn = nodeImageOf(dataOf(id)?.type ?? "", entityPictureFor(id), choices, fill, (name, ink) => drawingUri(glyphMarkup(name, ink)));
       if (drawn.from === "own") own += 1;
       else if (drawn.from === "type") typed += 1;
