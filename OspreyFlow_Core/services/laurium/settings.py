@@ -123,9 +123,7 @@ class Settings:
                 reasons.append(f"{TIMEOUT_SECONDS} is not a positive number of seconds")
 
         if reasons:
-            raise RefusedSetting(
-                "Laurium's service will not start: " + "; ".join(reasons) + "."
-            )
+            raise RefusedSetting("Laurium's service will not start: " + "; ".join(reasons) + ".")
         return cls(gateway_url=gateway.rstrip("/"), timeout_seconds=timeout)
 
 

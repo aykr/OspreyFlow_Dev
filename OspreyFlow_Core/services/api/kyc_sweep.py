@@ -81,7 +81,6 @@ async def sweep(
     datasets: DatasetStore | None = None,
     deployer_of: Callable[[str], Awaitable[Principal]] | None = None,
 ) -> SweepReport:
-
     """`deployer_of` (`resolve_for_owner_detailed`), when given, is how each rule's deployer is
     acted as, so a refusal can say why: on Entra ID, a deployer not signed in within 24 hours is
     said so (ADR-148 Amendment 16). Without it, `principal_for_owner`'s `None` is the one answer."""

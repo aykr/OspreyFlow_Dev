@@ -230,9 +230,7 @@ def direct_link_types(active: Sequence[ActiveInfluencer]) -> list[str]:
     return sorted(named)
 
 
-def readable_datasets(
-    trigger: DatasetTrigger, readable: Sequence[str] | None
-) -> list[str]:
+def readable_datasets(trigger: DatasetTrigger, readable: Sequence[str] | None) -> list[str]:
     """The trigger's datasets the reader may read (`None`: every one)."""
     if readable is None:
         return list(trigger.datasets)

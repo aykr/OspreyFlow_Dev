@@ -356,9 +356,7 @@ async def _run(args: argparse.Namespace) -> int:
         # analytics store inserts; ADR-109 Amendment 1): only events not already there load,
         # judged by the one definition of "the same transaction" the typology rules use.
         already = await _event_keys(analytics, principal, scope)
-        await analytics.load_events(
-            [e for e in result.events if transaction_key(e) not in already]
-        )
+        await analytics.load_events([e for e in result.events if transaction_key(e) not in already])
         # Insert-only, keyed by ref: a re-seeded point already in the partition is not loaded twice.
         wanted = geometry_records()
         held = {

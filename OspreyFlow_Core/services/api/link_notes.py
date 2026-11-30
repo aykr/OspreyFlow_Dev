@@ -225,7 +225,6 @@ class LinkNoteStore:
             )
         return str(result).endswith(" 1")
 
-
     async def rekey(self, investigation_id: str, old_edge_id: str, new_edge_id: str) -> int:
         async with self._pool.acquire() as conn:
             result = await conn.execute(

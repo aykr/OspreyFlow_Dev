@@ -111,9 +111,7 @@ class ServiceIdentityVerifier:
         # The keys as `principal_auth` reads them: kept, an unknown key id fetched again at most
         # once per five minutes, each fetch bounded (ADR-148 Amendment 8). The Conduit passes the
         # person path's own set (the same URL), so the two share one cache and one fetch limit.
-        self._keys = signing_keys or SigningKeys(
-            config.oidc_jwks_url, config.oidc_jwks_ttl_seconds
-        )
+        self._keys = signing_keys or SigningKeys(config.oidc_jwks_url, config.oidc_jwks_ttl_seconds)
         self._algorithms = (
             list(ENTRA_ALGORITHMS) if mapping.is_entra else list(config.oidc_algorithms)
         )

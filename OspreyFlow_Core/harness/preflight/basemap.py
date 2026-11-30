@@ -25,6 +25,7 @@ from schemas.deployment import TILES_CONTAINER_PATH
 
 NAME = "basemap"
 
+
 def _host_path(source: Path, context: PreflightContext) -> Path:
     """A provider's source is a path inside the Conduit's container; the file is in the host
     folder mounted there (`components.storage.tiles`). Anything else is a host path already."""

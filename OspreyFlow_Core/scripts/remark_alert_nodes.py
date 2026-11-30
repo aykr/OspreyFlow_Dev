@@ -102,9 +102,7 @@ async def _main(argv: list[str] | None = None) -> int:
     graph = GraphArcadeDBAdapter(client, scheme)
     try:
         working_set = WorkingSetService(graph, ValkeyWorkingSetStore(valkey), scheme, valkey=valkey)
-        report = await remark(
-            graph, alerts, scheme, dry_run=args.dry_run, working_set=working_set
-        )
+        report = await remark(graph, alerts, scheme, dry_run=args.dry_run, working_set=working_set)
     finally:
         await client.aclose()
         await alerts.close()
