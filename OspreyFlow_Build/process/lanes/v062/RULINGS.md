@@ -3,6 +3,22 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 10:40 UTC: STU1 to the Studio bundle; two parts in no unit (the owner, in chat)
+
+A. **STU1.**
+   1. SF6 (`studio-frame.test.ts`) and SN14 (`studio-source.test.ts`) may change, to expect the GOV.UK tree's own `/studio/pipelines`. Any other test that only encodes the old Pipelines destination may change the same way. They follow from the 07:00 ruling.
+   2. **STU1 stops on the Mac,** like FRM1b and MAP1. The owner pushed `lane/slice-STU1` at `115433e1` as `base-STU1`, and the Studio bundle merges it and changes SF6 and SN14. Its stop is not cleared and no round 4 starts. It is held, not retired, until the Studio bundle's row is cut.
+   3. **The Studio bundle is READY** when it holds STU1, the Studio pages, the editor, the model and the dataset load, and is level with main.
+   4. **The Mac handles bundles only from here:** RULES1, then Admin, graph and Studio, each as it reads READY.
+   5. STU1, FRM1b and MAP1, held, count against the dial's four seats. If that ever stops a bundle from starting, the conductor tells the owner at once and says what frees a seat.
+B. **Two parts found in no unit; fast reviews run on the server.**
+   1. **WL1** (Help's Welcome section): FRM1's and FRM1b's rows name it, but `catchup/frame` and `base-FRM1b` do not hold `away/WL1`. Its review is `WEL1_UNIT_REPORT.md` on `catchup/welcome`. It goes into the Admin bundle if in time, else it is cut as a small unit after. The FRM1b row's part list is corrected when it is retired.
+   2. **AE3:** `ASM1_UNIT_REPORT.md` on `catchup/assess3`, into the documents bundle.
+   3. **Overtaken, not wanted:**
+      - `away/ci-reds`: its two test fixes of 25 November were overtaken by main's SE8f (`11c411d5`, 26 November), and the conformance jobs have been green on GitHub since 29 November.
+      - `away/live-A`: its two test fixes are on main, one as itself (`88e391b4`) and one as CO3h (`95860439`, 28 November). The rest of the branch is run records.
+      - `away/live-plan`: a document.
+
 ## 30 November 2026, about 10:20 UTC: FOR THE OWNER'S WORD: STU1 is stopped (the conductor)
 
 - **STU1's round 3 built the Pipelines tab fix (tip `115433e1`) and stopped after six reds.** Two frozen acceptance tests still expect the old behaviour, which the 07:00 ruling replaces:
