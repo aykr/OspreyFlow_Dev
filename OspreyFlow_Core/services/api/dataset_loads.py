@@ -850,8 +850,8 @@ def report_for(
                 pipeline_id=step.pipeline_id,
                 label=labels[step.pipeline_id],
                 version=step.version,
-                outcome=outcome,
-                outcome_words=words,  # type: ignore[arg-type]
+                outcome=outcome,  # type: ignore[arg-type]
+                outcome_words=words,
                 waited_for=step.waited_for,
                 counts=counts,
                 counts_words=counts_words,
