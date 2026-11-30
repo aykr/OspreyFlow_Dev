@@ -43,6 +43,8 @@ import type * as Stub from "../../server/types/glassShared.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
+import { FOOTER_HREFS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { askConduit, askWorld } from "./askConduit.js";
 import type { AskConduit, AskConduitOptions, World } from "./askConduit.js";
@@ -61,7 +63,8 @@ const THE_PAGE = `/cases/ask?case=${CASE}`;
 const NOWHERE = "/nothing-is-served-here";
 const ASK_ROUTE = `/v1/investigations/${CASE}/questions`;
 const WILL_ROUTE = `/v1/investigations/${CASE}/questions/will-read`;
-const READS = [`GET ${ASK_ROUTE}`, "GET /v1/me/rights", "GET /v1/investigations"];
+// The GOV.UK frame's own two reads follow the page's (FRM1, `support/frameRead.ts`).
+const READS = [`GET ${ASK_ROUTE}`, "GET /v1/me/rights", "GET /v1/investigations", ...FRAME_READS];
 const QUESTION = "Who rented the unit in March?";
 
 // The page's words, written out here: not made by the page's own module.
@@ -206,7 +209,7 @@ function formProblems(html: string, offered: boolean): string[] {
 
 /** The stops of the Editor's page, in order (AC30). */
 // The world's one pending proposal carries its two review buttons (slice GA1c), before the question's form.
-const EDITOR_STOPS = ["#main", "Sign out", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%", "textarea:question", W.check, W.ask, `/cases?case=${CASE}`, "/"];
+const EDITOR_STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%", "textarea:question", W.check, W.ask, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
 const stopProblems = (html: string): string[] => {
   const made = focusable(html).map((s) => s.href ?? s.text);
   return JSON.stringify(made) === JSON.stringify(EDITOR_STOPS) ? [] : [`the page's stops are ${JSON.stringify(made)}, not ${JSON.stringify(EDITOR_STOPS)}`];

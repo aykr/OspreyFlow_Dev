@@ -361,7 +361,8 @@ describe("reviewing a model's proposal on a case's GOV.UK Ask & Chat page, scrip
     const stops = [...strip(page.text).matchAll(/<(a|button|textarea)\b([^>]*)>([\s\S]*?)<\/\1>/g)]
       .filter((m) => attr(m[2] as string, "tabindex") !== "-1" && !(m[1] === "a" && attr(m[2] as string, "href") === undefined))
       .map((m) => (m[1] === "textarea" ? "textarea" : unescape(textOf(m[3] as string)).replace(/\s+:/g, ":")));
-    expect(stops).toEqual(["Skip to main content", "Sign out", `${W.accept} ${NAMED}`, `${W.reject} ${NAMED}`, "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home"]);
+    // The GOV.UK frame's place, account link and footer (FRM1) around the page's own.
+    expect(stops).toEqual(["Skip to main content", "The Glass", "Sign out", "Your account", `${W.accept} ${NAMED}`, `${W.reject} ${NAMED}`, "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies"]);
     // The plant: a review button out of the tab order.
     const out = planted(page.text, 'value="accept">', 'value="accept" tabindex="-1">');
     expect([...strip(out).matchAll(/<button\b([^>]*)>/g)].filter((m) => attr(m[1] as string, "tabindex") !== "-1")).toHaveLength(4);
