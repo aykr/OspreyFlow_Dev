@@ -152,6 +152,11 @@ describe("held rows on the GOV.UK rules page", () => {
     const res = await v.get(PAGE);
     expect(res.status).toBe(200);
     expect(mainOf(res.text)).toContain("<h1>Held rows</h1>");
+    // Catch-up, 29 November 2026: a word in the address that names no message of the page's (an object's own key) draws nothing.
+    for (const key of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      const junk = mainOf((await (await visit()).get(`${PAGE}&problem=${key}&done=${key}`)).text);
+      for (const bad of ["native code", "[object Object]", "function"]) expect(junk, `${key}: ${bad}`).not.toContain(bad);
+    }
     const loads = loadsOf(res.text);
     expect(loads.map((l) => l.heading)).toEqual([
       "2 rows of harbour-payments.csv, held 22 November 2026, 07:30 UTC",

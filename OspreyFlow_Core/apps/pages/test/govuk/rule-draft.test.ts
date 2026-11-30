@@ -138,6 +138,11 @@ describe("a rule's frame and its draft on the GOV.UK rules page", () => {
     await v.post(NEW_PAGE, FRAME);
     const opened = await v.get(draftPage(NEW));
     expect(opened.status).toBe(200);
+    // Catch-up, 29 November 2026: a word in the address that names no message of the page's (an object's own key) draws nothing.
+    for (const key of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      const junk = mainOf((await v.get(`${draftPage(NEW)}&problem=${key}&done=${key}`)).text);
+      for (const bad of ["native code", "[object Object]", "function"]) expect(junk, `${key}: ${bad}`).not.toContain(bad);
+    }
     expect(checkedOf(opened.text, "severity")).toBe("medium");
     expect(checkedOf(opened.text, "team")).toBe("team:team-wing");
     expect(choicesOf(opened.text, "dataset")).toEqual([]);

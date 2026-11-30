@@ -135,7 +135,7 @@ function drawFrame(res: Response, status: number, caseId: string, action: string
 }
 
 const problemWords = (req: Request): string | undefined =>
-  typeof req.query["problem"] === "string" ? DRAFT_WORDS.problems[req.query["problem"]] : undefined;
+  typeof req.query["problem"] === "string" && Object.hasOwn(DRAFT_WORDS.problems, req.query["problem"]) ? DRAFT_WORDS.problems[req.query["problem"]] : undefined;
 
 /** `GET /rules?case=…&new=1[&dataset=…]`. */
 export async function newRuleGet(req: Request, res: Response, caseId: string): Promise<void> {

@@ -121,7 +121,7 @@ export async function heldGet(req: Request, res: Response, caseId: string): Prom
     : done === "releasedWithheld" ? HELD_WORDS.done.releasedWithheld
     : done === "rejected" && count("rows") !== undefined ? HELD_WORDS.done.rejected(count("rows") as number)
     : undefined;
-  const problem = typeof req.query["problem"] === "string" ? HELD_WORDS.problems[req.query["problem"]] : undefined;
+  const problem = typeof req.query["problem"] === "string" && Object.hasOwn(HELD_WORDS.problems, req.query["problem"]) ? HELD_WORDS.problems[req.query["problem"]] : undefined;
   draw(res, 200, { kind: "list", caseId, action: heldHref(caseId), loads, may, said, problem, back: rulesHref(caseId) });
 }
 
