@@ -18,7 +18,7 @@
  *  - any of this in the Default tree                                                                                               -> FR14
  * Every planted fault is the real layout or the real settings with one thing changed, run through the same check (rule 15). The
  * harness's half (the four variables, FR7, and nothing changed with the service off, FR8) is
- * `OspreyFlow_Build/tests/harness/test_pages_setting.py`.
+ * the build's own `tests/harness/test_pages_setting.py`.
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
