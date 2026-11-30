@@ -83,8 +83,21 @@ FRONT_END_WALK = ("apps/workspace", "apps/harness", "packages/design")
 PAGES_WALK = ("apps/pages",)
 #: Never read: dependencies and build or test output. `apps/pages/dist` is the one built output that is read.
 SKIP_DIRS = frozenset({"node_modules", "dist", "coverage", "test-results", "playwright-report", "__pycache__", ".vite"})
-#: A test of the pages may name GDS Transport in order to forbid it; it is not what the default tree serves.
-PAGES_SKIPPED = ("apps/pages/test",)
+#: A test of the pages may name GDS Transport in order to forbid it; it is not what the default tree serves. The GOV.UK
+#: identity's own sources (slice GF2, the owner's O-F2 (a)) are the switch-on build's alone: `scripts/identity.mjs` writes the
+#: faces' rules and `identity-govuk/` holds the logotype and crown, and no default build holds either. That absence is proved
+#: on the build's real output, not here: `test_default_build_holds_no_gds_transport.py`'s `test_fr20_*`.
+#: And (slice SA1) `server/signinAssets.ts`, the route that serves the GOV.UK sign-in page's assets: it names their folder by its
+#: path, and what it serves is the built folder, read by `signin-assets.test.ts`'s SG18 (no face, no crest in a default build). Its
+#: compiled self in the built output (`dist/server/signinAssets.js`) is the same route and is skipped with it (the frame catch-up of
+#: 29 November 2026: once the pages were built, the source's skip left its own build red).
+PAGES_SKIPPED = (
+    "apps/pages/test",
+    "apps/pages/scripts/identity.mjs",
+    "apps/pages/identity-govuk",
+    "apps/pages/server/signinAssets.ts",
+    "apps/pages/dist/server/signinAssets.js",
+)
 TEXT_SUFFIXES = frozenset({".ts", ".tsx", ".js", ".mjs", ".cjs", ".css", ".scss", ".html", ".njk", ".json", ".yaml", ".yml"})
 FONT_SUFFIXES = frozenset({".woff", ".woff2", ".ttf", ".otf", ".eot"})
 
@@ -222,7 +235,11 @@ def walk_files(core: Path, folders: tuple[str, ...], skipped: tuple[str, ...] = 
                 # `dist` is a skipped name everywhere but under the pages, whose built output is scanned.
                 if (d not in SKIP_DIRS or (d == "dist" and here == "apps/pages")) and f"{here}/{d}" not in skipped
             )
-            found += [Path(dirpath) / n for n in sorted(filenames) if Path(n).suffix in TEXT_SUFFIXES | FONT_SUFFIXES]
+            found += [
+                Path(dirpath) / n
+                for n in sorted(filenames)
+                if Path(n).suffix in TEXT_SUFFIXES | FONT_SUFFIXES and f"{here}/{n}" not in skipped
+            ]
     return found
 
 
@@ -758,6 +775,20 @@ def test_a_test_of_the_pages_may_name_gds_transport_in_order_to_forbid_it(tmp_pa
     core = build_tree(tmp_path)
     _edit(core, "apps/pages/test/server/fonts.test.ts", _append('expect(html).not.toContain("GDS Transport");'))
     assert _pages(core) == []
+
+
+def test_only_the_identitys_own_two_sources_are_left_to_the_build_test(tmp_path: Path) -> None:
+    """GF2: `scripts/identity.mjs` and `identity-govuk/` may name the face (FR20 proves no default build holds what they write);
+    the same rule in any other pages source, a sibling script or a sibling of the folder, is still found."""
+    core = build_tree(tmp_path)
+    rule = 'body{font-family:"GDS Transport",arial,sans-serif}'
+    _edit(core, "apps/pages/scripts/identity.mjs", _append(rule))
+    _edit(core, "apps/pages/identity-govuk/identity-header.njk", _append(rule))
+    assert _pages(core) == []
+    for rel in ("apps/pages/scripts/build.mjs", "apps/pages/identity-govuk-copy/x.njk", "apps/pages/server/frame.ts"):
+        _edit(core, rel, _append(rule))
+    found = _pages(core)
+    assert len(found) == 3 and all("names GDS Transport" in f for f in found), found
 
 
 def test_the_pages_scan_is_red_when_the_list_names_nothing_of_the_face(tmp_path: Path) -> None:

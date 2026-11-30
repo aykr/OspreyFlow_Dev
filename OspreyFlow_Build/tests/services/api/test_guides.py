@@ -23,7 +23,7 @@ from tools.layout import REPO as REPO_ROOT
 from schemas.domain import Principal
 from schemas.rights import LEGACY_ROLE_RIGHTS, ROLE_RIGHTS, SUPER_USER_PRESET, Right, rights_for
 
-PLACES_JSON = REPO_ROOT / "apps/workspace/src/shell/places.json"
+PLACES_JSON = REPO_ROOT / "packages/glass-shared/src/shell/places.json"
 PDF_DIR = REPO_ROOT / "docs/pdf"
 #: ADR-145 Amendment 10: which card each guide sits under. The architecture guide is not served.
 GUIDE_PLACE = {"user": "glass", "developer": "ingest", "administration": "admin"}

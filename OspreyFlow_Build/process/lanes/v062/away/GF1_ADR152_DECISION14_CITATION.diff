@@ -1,0 +1,15 @@
+--- a/OspreyFlow_Build/spec/06_DECISIONS.md
++++ b/OspreyFlow_Build/spec/06_DECISIONS.md
+@@ -41192,10 +41192,10 @@
+       SVG file, shown only as an image and served from the deployment's own origin, so the security policy
+       does not change.
+     - **Until Admin › Themes is built**, all of these are **deployment settings**. They sit in `osprey.yaml`'s
+-      `appearance:` section (`AppearanceConfig`, `packages/schemas/deployment.py:1656`), beside `brand`,
++      `appearance:` section (`AppearanceConfig`, `packages/schemas/deployment.py:1709`), beside `brand`,
+       `service_name`, `organisation`, `phase` and `banner_text`, with the logo file in the deployment folder.
+       The harness renders them into `/deployment.json` (`harness/site.py`, `render_glass_settings`; mounted
+-      at `harness/render.py:1045`) and into `pages`' environment. They change with a re-render and a restart,
++      at `harness/render.py:1160`) and into `pages`' environment. They change with a re-render and a restart,
+       by whoever runs the deployment. There is no right in the product, and **no exception**: the Conduit is
+       not involved, as it is not today.
+     - **When Admin › Themes is built**, the menu offers the department's name, its logo, the service name,

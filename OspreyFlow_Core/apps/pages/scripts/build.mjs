@@ -11,6 +11,8 @@ import { join, resolve } from "node:path";
 import { build } from "esbuild";
 
 import { buildAssets } from "./assets.mjs";
+import { buildIdentity, identityOn } from "./identity.mjs";
+import { buildSigninAssets } from "../../../packages/themes/govuk/signinAssets.mjs";
 import { sharedPackageEntries } from "./sharedEntries.mjs";
 
 const root = join(import.meta.dirname, "..");
@@ -43,3 +45,7 @@ cpSync(join(root, "FUNCTIONS.yaml"), join(out, "FUNCTIONS.yaml"));
 // The font list, which the glyph route reads for the map's fontstacks (`server/glyphs.ts`, GG5b1): the image carries no `packages/`.
 cpSync(join(root, "..", "..", "packages", "design", "fonts.json"), join(out, "fonts.json"));
 await buildAssets({ outDir: join(out, "assets") });
+// The GOV.UK identity's files (slice GF2; ADR-152 decision 14): only for a deployment whose switch is on, never in a default build.
+if (identityOn()) buildIdentity(out);
+// The GOV.UK sign-in page's assets (slice SA1): the stylesheet always, its fonts and images only with the switch on.
+buildSigninAssets(join(out, "govuk-signin"));

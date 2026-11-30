@@ -43,7 +43,7 @@ WALKED = (
     "apps/pages",
     "apps/harness/src",
 )
-SIGN_IN_FILES = ("harness/keycloak_theme.py", "harness/govuk_chrome.js")
+SIGN_IN_FILES = ("harness/keycloak_theme.py", "packages/themes/govuk/govuk_chrome.js")
 #: What the copy leaves out: what `OspreyFlow_Core/.gitignore` ignores (by name for the first
 #: three, by exact path for the generated output).
 PRUNED = {"node_modules", ".git", "__pycache__"}
@@ -467,16 +467,18 @@ def test_a_comment_or_a_docstring_naming_a_brand_is_not_a_rule(core: Path) -> No
 
 
 def test_a_rule_in_a_javascript_string_in_the_chrome_script_is_found(core: Path) -> None:
-    file = core / "harness/govuk_chrome.js"
+    """Since slice SA1 the chrome script is at home in the GOV.UK theme's folder, so a GOV.UK rule in it is at home; a rule of
+    another theme in a string of it is still found."""
+    file = core / "packages/themes/govuk/govuk_chrome.js"
     original = file.read_text(encoding="utf-8")
     assert_clean(core)
     file.write_text(
         original
-        + '\nvar ZZ = ".govuk-header, .zz { display: none; }";\n// .govuk-footer { x: y }\n',
+        + '\nvar ZZ = "[data-brand=\\"other\\"] .zz { display: none; }";\n// .govuk-footer { x: y }\n',
         encoding="utf-8",
     )
     result = judged(core)
-    assert triples(result.new) == [("harness/govuk_chrome.js", ".govuk-header, .zz", "string-rule")]
+    assert triples(result.new) == [("packages/themes/govuk/govuk_chrome.js", '[data-brand="other"] .zz', "string-rule")]
     file.write_text(original, encoding="utf-8")
     assert_clean(core)
 
@@ -725,7 +727,9 @@ def test_a_scan_root_that_is_gone_is_an_error_not_an_empty_walk(
 
 
 def test_the_themes_folder_may_be_absent_until_a_theme_moves_into_it(core: Path) -> None:
-    assert not (core / "packages" / "themes").exists()
+    """Since slice SA1 the GOV.UK theme's folder exists, holding the chrome script; the copy without it would refuse the missing
+    sign-in file (above), so this reads the tree with the folder there and clean."""
+    assert (core / "packages" / "themes" / "govuk" / "govuk_chrome.js").is_file()
     assert_clean(core)
 
 
@@ -788,16 +792,16 @@ def test_a_sign_in_file_of_the_same_name_in_a_themes_folder_is_not_a_move(core: 
     file is still gone from where it was, unless it is the one that moved. Only the *named file's*
     basename under `packages/themes/<name>/` excuses its absence, and a removed file with none is
     refused (above); here the sign-in script is removed and an unrelated script is planted."""
-    (core / "harness/govuk_chrome.js").unlink()
-    plant(core, "packages/themes/govuk/other_script.js", "var X = 1;\n")
-    with pytest.raises(trc.ThemeScanError, match="harness/govuk_chrome.js"):
+    (core / "packages/themes/govuk/govuk_chrome.js").unlink()
+    plant(core, "packages/themes/other/other_script.js", "var X = 1;\n")
+    with pytest.raises(trc.ThemeScanError, match="packages/themes/govuk/govuk_chrome.js"):
         trc.find_theme_rules(core)
 
 
 def _move_chrome_into_the_govuk_theme(core: Path) -> Path:
+    """Since slice SA1 the chrome script's home is the GOV.UK theme's folder: nothing to move."""
     moved = core / "packages/themes/govuk/govuk_chrome.js"
-    moved.parent.mkdir(parents=True, exist_ok=True)
-    (core / "harness/govuk_chrome.js").rename(moved)
+    assert moved.is_file()
     return moved
 
 

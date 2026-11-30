@@ -54,7 +54,11 @@ def clear_theme_cache(compose: Sequence[str]) -> list[str]:
 
 #: The GOV.UK header and footer around Keycloak's page, under the GOV.UK brand (ADR-132 Am. 2).
 GOVUK_CHROME_SCRIPT = "login/resources/js/govuk-chrome.js"
-GOVUK_CHROME_SOURCE = Path(__file__).resolve().parent / "govuk_chrome.js"
+#: Moved from `harness/` into the GOV.UK theme's folder, byte for byte (slice SA1; ADR-152
+#: Amendment 4: "the sign-in theme's stylesheet and `govuk_chrome.js`" are the theme's).
+GOVUK_CHROME_SOURCE = (
+    Path(__file__).resolve().parents[1] / "packages" / "themes" / "govuk" / "govuk_chrome.js"
+)
 #: GOV.UK Frontend's stylesheet, served on the sign-in page's own name by the front proxy from the
 #: Glass (`harness.site.render_caddyfile`), so it and its fonts are same-origin.
 GOVUK_STYLESHEET_URL = "/assets/govuk/govuk-frontend.css"

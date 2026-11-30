@@ -1,14 +1,16 @@
 // The four places (ADR-145 decisions 1 and N6, Amendment 4 decision 1; ADR-146 decision 2): the Glass,
+// (Moved here from `apps/workspace/src/shell/` by slice HM2, so the React switcher and the GOV.UK tree's header read one table;
+// plain TypeScript, no React.)
 // the Ingest Studio, Rules and Monitoring and Admin, from the one table the Conduit's routes are
 // checked against (`places.json`, read by the Conduit's place-routes test, `test_place_routes.py`).
 // A place is offered to whoever holds one of its rights and every right it `needs`. Hiding is never
 // the control: each hidden place's routes refuse the person anyway (Rules and Monitoring's by its
 // own gate, `services/api/rules_place.py`).
-import table from "./places.json";
+import table from "./places.json" with { type: "json" };
 
 export type PlaceId = "glass" | "ingest" | "rules" | "admin";
 
-export interface Place {
+export interface PlaceEntry {
   id: PlaceId;
   /** As the switcher, Home and the banner name it. */
   name: string;
@@ -22,7 +24,7 @@ export interface Place {
   needs?: string[];
 }
 
-export const PLACES: readonly Place[] = table.places as Place[];
+export const PLACES: readonly PlaceEntry[] = table.places as PlaceEntry[];
 
 export const PLACE_NAME: Record<PlaceId, string> = Object.fromEntries(PLACES.map((p) => [p.id, p.name])) as Record<
   PlaceId,
@@ -42,3 +44,25 @@ export const PLACE_KEY: Record<PlaceId, string> = Object.fromEntries(PLACES.map(
   PlaceId,
   string
 >;
+
+/** The context banner's first words for each place (ADR-145 decision 2; `ContextBanner.tsx`'s, moved here by slice HM2 so both
+ * front ends say them alike). */
+export const YOU_ARE_IN: Record<PlaceId, string> = {
+  glass: `You are in ${PLACE_NAME.glass.replace(/^The /, "the ")}`,
+  ingest: `You are in the ${PLACE_NAME.ingest}`,
+  rules: `You are in ${PLACE_NAME.rules}`,
+  admin: `You are in ${PLACE_NAME.admin}`,
+};
+
+/** What Home's card says of each place, below its name (`apps/workspace/src/home/HomePage.tsx`'s, moved here by slice HM1 so both
+ * front ends' Home say it alike). */
+export const HOME_CARD_WORDS: Record<PlaceId, { who: string; what: string }> = {
+  glass: { who: "For analysts",
+           what: "Work a case on the graph, map and timeline. Record assessments with their evidence, and build trends and report packs." },
+  ingest: { who: "For data engineers",
+            what: "Draw pipelines from source to load over the domain model. Each transform is tested, and nothing is scripted." },
+  rules: { who: "For analysts and rule authors",
+           what: "Work the alerts that rules and watches raise, in one queue, and see what raises them." },
+  admin: { who: "For administrators",
+           what: "Manage people, roles and dashboard identities, and watch the services. The console never reads case content." },
+}; // prettier-ignore

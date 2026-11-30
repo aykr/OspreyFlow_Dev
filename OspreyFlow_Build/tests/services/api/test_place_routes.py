@@ -19,8 +19,8 @@ place whose screens call it (`PLACE_RULES`), and:
 1. a place is offered for the rights that reach its entry screen's first read (`ENTRY`; the Glass's
    case list is everyone's, so any of its routes). `packages/glass-shared/src/shell/placesByRole.json` records that for every
    role, legacy role and right granted singly, and the Glass's `placesFor` is held to it
-   (`shell/places.test.tsx`); `shell/places.json`'s rights are exactly the single rights that open a
-   place, and each reaches a screen of that place (read from the workspace's source);
+   (`shell/places.test.tsx`); `places.json`'s rights (in `packages/glass-shared/src/shell/` since
+   HM2) are exactly the single rights that open a place, and each reaches a screen of that place (read from the workspace's source);
 2. every route of a place hidden from a person refuses them, but for routes they hold the checks of
    (a legacy role's own Studio actions), recorded per role as `answered_hidden`;
 3. each call site in the workspace's source is among its route's places (shown red by a planted
@@ -50,7 +50,7 @@ WORKSPACE_SRC = Path(__file__).resolve().parents[4] / "OspreyFlow_Core/apps/work
 #: (`test_the_shared_clients_are_scanned`).
 SHARED_SRC = Path(__file__).resolve().parents[4] / "OspreyFlow_Core/packages/glass-shared/src"
 PACKAGE_NAME = "@ospreyflow/glass-shared"
-PLACES_JSON = WORKSPACE_SRC / "shell/places.json"
+PLACES_JSON = SHARED_SRC / "shell/places.json"  # moved from the workspace by slice HM2
 BY_ROLE_JSON = SHARED_SRC / "shell/placesByRole.json"
 
 # (path pattern, the places whose screens call it, which screen). First match wins.

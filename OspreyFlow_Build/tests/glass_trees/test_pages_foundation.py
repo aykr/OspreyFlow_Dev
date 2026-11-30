@@ -278,6 +278,10 @@ BUILDER_SOURCES = [
     "packages/design",
     "packages/glass-shared/src",
     "packages/schemas/generated",
+    # The GOV.UK sign-in page's assets (slice SA1): the theme's builder, and the one workspace script whose stylesheet rules it
+    # imports, by name (never the workspace's source).
+    "packages/themes",
+    "apps/workspace/scripts/sync_govuk_assets.mjs",
     "apps/pages",
 ]
 

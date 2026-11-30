@@ -21,7 +21,7 @@ import { flushSync } from "react-dom";
 import { currentBrand } from "@ospreyflow/glass-shared";
 import { CaseStateItems, SavedViewDetails, type CaseState } from "../views/SavedViewOnTheLine";
 import { caseDatasets, caseLabel, listCases } from "@ospreyflow/glass-shared";
-import { PLACE_NAME, type PlaceId } from "./places";
+import { PLACE_NAME, YOU_ARE_IN, type PlaceId } from "@ospreyflow/glass-shared";
 import "./places.css";
 
 export interface CrossLink {
@@ -87,12 +87,6 @@ export function savedViewsLabel(count: number | null | undefined): string {
   return typeof count === "number" ? `Saved views (${count.toLocaleString("en-GB")})` : "Saved views";
 }
 
-const YOU_ARE_IN: Record<PlaceId, string> = {
-  glass: `You are in ${PLACE_NAME.glass.replace(/^The /, "the ")}`,
-  ingest: `You are in the ${PLACE_NAME.ingest}`,
-  rules: `You are in ${PLACE_NAME.rules}`,
-  admin: `You are in ${PLACE_NAME.admin}`,
-};
 
 function names(datasets: readonly string[]): string {
   return datasets.length <= 1 ? (datasets[0] ?? "") : `${datasets.slice(0, -1).join(", ")} and ${datasets[datasets.length - 1]}`;
