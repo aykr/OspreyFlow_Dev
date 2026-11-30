@@ -164,6 +164,11 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
   their content's height (the frame is now 1,808 px, and Match strictness starts below it). RS20 went from red to green
   on the change alone. RS5 then passed alone and in its file, red once more only in a 238-case batch under load. The
   frame's own keyboard spec passes (58).
+- **RS5 (ASK2) after the frame fix: `connect ECONNRESET 127.0.0.1:<port>`** in every full suite run and every
+  `--repeat-each=3`, though green alone. RS5 opened two browser contexts and never closed them. Their pages kept
+  reconnecting after the test, and the fixture's port (chosen free, then freed) could be a later server's. Fixed as
+  5b9041176 (ASK2): RS5 closes both contexts. `live-explain.spec.ts` went from 3 failed to 33 of 33 under
+  `--repeat-each=3`.
 - Load flakes seen once and green alone: PK8 and PK9 (`keyboard/patterns.spec.ts`), AC9 (`ask.test.ts`), CS38
   (`cases-new.test.ts`).
 
@@ -206,4 +211,21 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
 
 ## Suggested acceptance tests for the conductor's row
 
-(to follow)
+The bundle's new test files (47; none names the Build folder), from `OspreyFlow_Core`:
+
+- Page service, vitest: `npx vitest run --root apps/pages test/govuk/ask-actions.test.ts test/govuk/board-module.test.ts
+  test/govuk/boards-matches.test.ts test/govuk/boards-pictures.test.ts test/govuk/boards-promote.test.ts
+  test/govuk/case-map-graph.test.ts test/govuk/case-map.test.ts test/govuk/connections.test.ts test/govuk/explore.test.ts
+  test/govuk/graph-seed.test.ts test/govuk/live-frame.test.ts test/govuk/live-metrics.test.ts test/govuk/live-paths.test.ts
+  test/govuk/live-pictures.test.ts test/govuk/map-places.test.ts test/govuk/match-strictness.test.ts
+  test/govuk/ownership.test.ts test/govuk/paths.test.ts test/govuk/patterns-ask.test.ts test/govuk/patterns.test.ts
+  test/govuk/site-plans.test.ts test/govuk/view-resolution.test.ts`
+- Page service, the GOV.UK browser suite: `cd apps/pages && npx playwright test --config test/govuk/playwright.config.ts
+  board-drag case-map-graph case-map.spec live-explain live-graph-answer live-metrics.spec live-pictures.spec
+  live-resolution site-plans.spec keyboard/board-module keyboard/case-map keyboard/explore keyboard/live-frame
+  keyboard/live-metrics keyboard/ownership keyboard/patterns keyboard/sites scripts-off/explore scripts-off/live-metrics
+  scripts-off/match-strictness scripts-off/ownership scripts-off/patterns`
+- The shared package: `npx vitest run --root packages/glass-shared src/canvas/iconChoice.test.ts
+  src/metrics/ranking.test.ts src/questions/answerActions.test.ts`
+- The frame fix (9a7f13b41) is held by RS20 and RS5 in `live-explain.spec.ts` above, and by
+  `keyboard/panel-frames.spec.ts` (`apps/pages/keyboard/playwright.config.ts`).
