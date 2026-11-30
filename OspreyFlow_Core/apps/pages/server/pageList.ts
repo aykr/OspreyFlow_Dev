@@ -64,6 +64,5 @@ export const PAGES: readonly PageModule[] = [
   alertPage,
   packsPage,
   publishedPage,
-  alertPage,
   rulesPage,
 ];

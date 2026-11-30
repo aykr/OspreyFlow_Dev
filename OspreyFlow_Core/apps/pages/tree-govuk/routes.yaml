@@ -27,5 +27,4 @@ routes:
   - /alerts
   - /packs
   - /reports/published
-  - /alerts
   - /rules
