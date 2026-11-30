@@ -27,6 +27,8 @@ test.describe("the Pipelines page with scripts switched off", () => {
       expect(await tabOrder(page)).toEqual([
         "a: Skip to main content",
         "button: Sign out",
+        // Since slice IS4d the pipeline links to its definition, first.
+        "a: Definition",
         "a: To change one, open the Studio in the workspace",
         "a: Step 1 Source Gate log",
         "a: Step 2 Source Officer list",
@@ -38,7 +40,9 @@ test.describe("the Pipelines page with scripts switched off", () => {
       ]);
       await page.getByRole("link", { name: "Step 4 Load Load" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(/#step-4$/);
+      // Since slice IS4b a step opens its drawer, on the same page.
+      await expect(page).toHaveURL(/&step=l#drawer$/);
+      await expect(page.getByRole("complementary", { name: "The drawer of Load" })).toBeVisible();
       await page.getByRole("link", { name: "All pipelines of this dataset" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/studio/pipelines\\?case=${CASE}$`));

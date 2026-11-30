@@ -273,6 +273,34 @@ screen.
   names it. A line under the table says which version of the order is shown, who saved it and when. A stored order that could not be
   read is said in an alert and is never drawn as none stored. A suggestion of an order, worked out from the types, is not part of this
   page (rule 5: a model-derived suggestion stays inferred and is not stored as the order).
+- **The drawing** (*as built, DM1*; ADR-140 Amendment 23 point 8; Scenario DM, rows DM25 to DM38). **The owner's word of 29 November
+  2026 is that the map is drawn in 0.7.0, which reverses his ruling of 20 November that its lines are an enhancement.** On the GOV.UK
+  tree, after the table and the order form, the page draws the dataset as plain SVG on the server (`server/views/datasetMapDrawing.ts`)
+  in three columns: the sources (each file a pipeline reads, one box a file, however many pipelines read it), the pipelines (each with
+  its status in the Studio's words), and the domain model (each item type a pipeline's row template writes, under its class, then each
+  link type, one box a type). A line runs from each source to each pipeline that reads it, and from each pipeline to each type it
+  writes. **No line joins two pipelines**, whether or not an order is stored (the owner's O12 (a)): the order stays the table's column.
+  Each box is a link to the map with it chosen (`&chosen=<kind>:<id>`, DM2's detail) and a tab stop, column by column. A table beside
+  it, "What each pipeline reads and writes", holds every line drawn, so nothing is only drawn. **Who sees what** (the owner's O13 (a)):
+  the files are named as the reader's own pipelines name them; a reader who holds `add_ingest_files`, the right the dataset's sources
+  read asks, also sees each registered source's name beside its file, from the Studio frame's own read of the sources (the map makes
+  no read of its own). A pipeline the reader may not see is no box and adds no line, a type only it writes is not drawn, and nothing is
+  counted. Past 60 boxes the drawing is not drawn, the page says so, and the table shows every pipeline (rule 2). The drawing is drawn
+  only with the table: every refusal is the one sentence above, and a read that failed the alert. Colours are the tokens' by class;
+  no script, style attribute or handler. The Default tree's twin is owed for 0.7.5.
+- **The detail panel** (*as built, DM2*; Amendment 23 point 8; Amendment 22 item 7; Scenario DM, rows DM39 to DM49). A box chosen on the
+  drawing (`&chosen=<kind>:<id>`) opens an `<aside>` beside it, a summary card titled with its name, from what the map read and
+  nothing more: for a pipeline, its status, version and stages, what it reads and writes, what it runs after (drawn as the
+  table's column is, from a stored order), and its last run (the frame's own runs read), with *Open in the editor*; for a source, the pipelines that read it, and
+  *Open the source* for a holder of `add_ingest_files` where that page is; for a type, its class and the pipelines that write it,
+  with *Open the domain model*. *Close* goes back to the box. A box the map does not draw, or one it holds hidden from the person, is
+  the same one notice and no panel. **A pipeline's actions on the map** are the editor's (IS4e): Test, Deploy as v{n}, and **Deploy
+  and run now**, which is Load now (Amendment 22 item 7: there is no load of an undeployed pipeline; a whole dataset's load is X3,
+  not this). Each is a POST form of the map with the anti-forgery token, offered by its right alone and never for a pipeline that
+  writes nothing, and the page calls IS4e's own action, the Test and Deploy pages' functions, never a copy; the outcome is drawn in
+  the panel. **Uses the saved pipeline**: unsaved changes in the editor are the editor's. A post the Conduit refuses (no right, a
+  viewer, a composite case, a pipeline not the person's) is sent and its refusal said; a refused deploy in *Deploy and run now*
+  sends no run.
 - **It is edited here.** The order is edited on this page, by a plain form of tick boxes (a group for each pipeline: what it runs after)
   that needs no script. It posts the order as ticked with **the number of the order it read** (0 when none is stored), the case, the
   dataset and the anti-forgery token. A save is a new version of the order (a number per save, with who saved it and when), and **the
@@ -383,8 +411,319 @@ a case's pipelines are those of the dataset the case loads into.
 - **Failures.** A read that fails, or an answer that is not a pipeline, is said, and is never drawn as an empty list or a
   pipeline with no steps (rule 2).
 - **What is not in this slice.** The page changes nothing: it links to the Studio in the workspace, which stays where a pipeline
-  is made and edited. There is **no drawer** and no preview of a step yet; the editing steps, "use it only" with its hold, Test,
-  Deploy and Show YAML are later slices of IS4, and the Map editor is IS4m.
+  is made and edited. IS4a built **no drawer** and no preview of a step; the editing steps, "use it only" with its hold, Test,
+  Deploy and Show YAML are later slices of IS4, and the Map editor is IS4m. The editor that grows out of this page on the GOV.UK
+  tree, a step's drawer first (slice IS4b), is §1.5; the Default tree's page keeps none of it until its twin (0.7.5).
+
+### 1.5 The pipeline editor (slices IS4b to PV2, DM1 and DM2; ADR-140 Amendment 22 items 1, 2, 5 and 6, and Amendment 23; the owner's word of 29 November 2026)
+
+The owner's word of 29 November 2026: the whole pipeline editor is built in one go, as one chain of parts, on the GOV.UK tree of
+the `pages` service, at IS4a's page (`/studio/pipelines`). This section states the whole editor as the owner described it. Each
+item names the part that builds it and says **as built** or **to be built by** that part; a part changes only its own items, from
+the second to the first. The decision record is ADR-140 Amendment 23 (applied 29 November 2026); its point is named beside each
+item it carries. The scenarios are `08_ACCEPTANCE_SCENARIOS.md`'s PD (a step's drawer and preview), PE (editing by form), PC (the
+drawn canvas), MF (the Map step) and Scenario DM's rows from DM25 (the drawn dataset map). The Default tree's twin of every part is
+owed for 0.7.5.
+
+**The editor, item by item.**
+
+1. **A palette** of sources, transformations, and the domain model's items and links (Amendment 23 point 1). *As built
+   (IS4g2a)*, below; an item dropped as a target and a link drawn on the canvas: *as built (IS4g2c)*, below.
+2. **Boxes dragged onto a canvas, left to right** (point 1), the canvas drawn by the server as plain SVG, each box a link, so the
+   drawing works with scripts off (point 9). The drawing, read-only: *as built (IS4g1)*, below; boxes dragged on, or added by
+   keyboard: *as built (IS4g2a)*, below.
+3. **Boxes joined by their dots, by pointer, and by keyboard: press one dot, then the other** (point 1). *As built (IS4g2b)*, below;
+   the line form that does the same job with scripts off: *as built (IS4c2)*, below.
+4. **The join-two-sources step** (the Join of `schemas/staging.py`, two tables on a declared key). *As built (IS4c2)*, below.
+5. **The staging container is not in the graph** (Amendment 22 item 5): each step is a box, and nothing groups them. *As built
+   (IS4a)*: the page draws each node the pipeline holds as its own step, and no node stands for the staging steps together.
+6. **Target items**, each with one of three choices, worded "use it, or create" (`reference`), "use it only" (`reference_only`)
+   and "create" (`create`), with none chosen for the person (point 5). "Use it only" in the engine: *as built (IS4f)*. Chosen by
+   form: *as built (IS4c3)*; dropped on the canvas: *as built (IS4g2c)*, below.
+7. **Target links**, each joined from two items (point 2): the recipe's one row template, an item a template entity and a link a
+   template edge, drawn as the pipeline's last columns. By form: *as built (IS4c3)*; drawn on the canvas: *as built
+   (IS4g2c)*, below.
+8. **The rule that a pipeline must finish in at least one target item or link, said in words** (point 4): while it writes
+   nothing, the page says so and offers neither Test nor Deploy, and the draft may still be saved. The page's words: *as built (IS4c3)*; the Conduit's own refusal at Test and Deploy (`pipeline_writes_nothing`, row X10): *as built (IS4e)*.
+9. **A preview of up to ten rows at every step**, as a table. *As built (PV1)*: the drawer's Preview, described below; the graph
+   preview drawn with Sigma: *as built (PV2)*, below.
+10. **The definition**, read, and edited by form, by whoever the Conduit lets save the pipeline (`edit_pipelines`), expert steps
+    needing `write_sql_transforms` (the owner's O6). *As built (IS4d)*: described below.
+11. **Edit as SQL**, offered only to holders of `write_sql_transforms`: the SQL step's editor; on any other box it adds an SQL
+    step reading that box; it never writes SQL for the person and never translates a guided step (point 6). With the fuzzy
+    match's editor: *as built (IS4h)*, below.
+12. **The suggested mapping**, worked out by the page from the profile's recognised patterns, shown as suggestions, each
+    confirmed one at a time, never stored, with no "accept all" (point 7). With the Map step's bindings by form: *the bindings as built (IS4m1a)*, below; the
+    suggestions *as built (IS4m1b)*, below; the row template drawn with Sigma and a column dragged onto an element, or bound by keyboard: *to be built by IS4m2a
+    and IS4m2b*.
+13. **Test, Load now and Deploy** from the editor (Load now is the pipeline's "Deploy and run now"), *as built (IS4e)*; and
+    the same three from the dataset map, *to be built by DM2*. The dataset map drawn with lines from the sources through the
+    pipelines to the domain model, with no line between two pipelines (point 8; the owner's O12): *to be built by DM1*.
+14. **Every drawn canvas has a scripts-off form or table beside it that does the same job, and a keyboard way to every action**
+    (point 1; ADR-152 decision 1; `CLAUDE.md` rule 13). Each part holds its own action to it, with a keyboard case and a
+    scripts-off case of its own.
+
+**A step's drawer, read** (*as built, IS4b*; Scenario PD). On a pipeline's GOV.UK page each step is a link to the same page with
+the step named (`?case=…&pipeline=…&step=<step id>`), and each item and link the pipeline makes is a link of its own
+(`&item=<n>`, `&link=<n>`, counted from 1 in the row template's order). With one chosen, a drawer beside the steps (an `<aside>`
+holding a summary card titled with the step's name and kind) says that step's settings in words, in the Studio's words for each
+key and choice, and changes nothing:
+
+- a source, its connector profile, the file as stored and the registered source it was made from, when it names one;
+- a staging step, the tables it reads (each by its step's name where it is a step or source of the pipeline, else as stored) and
+  each of its own keys, by the React drawer's label; a Join, its two tables, its two keys, how it keeps rows and the columns it
+  brings across;
+- an SQL step, its summary and its SELECT; a fuzzy match, its tables, its comparisons, its blocking keys, its threshold and the
+  SAME_AS it writes; each read-only;
+- a target item, its type, its class, what it is matched on and its choice in words; a target link, its type and its two items;
+- the load, the dataset it writes into by name, with a link to that pipeline's load rules where this tree serves the load rules
+  page, and plain words where it does not;
+- a kind this build does not know, its kind as stored and "shown as stored", never a blank drawer.
+
+The drawer has **Close**, a link back to the pipeline at the step's own place (`#step-<n>`), from which the next Tab is the step
+itself, and **Preview** (below). A step, item or link the pipeline does not hold, or one the reader may not
+see, reads as the pipeline with no drawer and one notice that it is not in this pipeline, the same words for every reason. The
+drawer reads nothing more than the pipeline's own read: one read of it a page, never one a step. An answer that is not a whole
+pipeline (any of `StudioRecipeDraft`'s required fields missing) is said in an alert, never drawn as a drawer with blanks (rule 2).
+
+**A step's preview** (*as built, PV1*; Scenario PD, rows PD15 to PD26). The drawer's Preview (`&view=preview`) takes the settings'
+place, with a link back to Settings, and says that a preview is not Test: it marks nothing, writes nothing, and offers no Test or
+Deploy. What it shows:
+
+- **the pipeline's own source, and its profile:** the sample's rows, one read a row (`GET …/map/sample-rows/{i}`) from row 0 until
+  the sample's last row or ten rows, as a table whose caption says "The first 10 rows of the sample" or "All 4 rows of the
+  sample". The staging preview refuses a source's table (it previews steps only), so these reads are the source's only way.
+  Another source of the pipeline has no reads of its own: it is previewed in the steps that read it;
+- **a staging step:** the staging preview of that step (`POST …/staging-preview`, with the pipeline as the page read it), its rows
+  said as from the first ten rows of each source, and the save gate's refusals listed above the table in their own words;
+- **a target item, a target link, the map and the load:** what the targets would make, from Test's dry run, which marks nothing
+  (`POST …/preview-graph`), as the Test page's tables (items by type, created and used; links by type; rejected rows by cause).
+  It needs the right to test pipelines: for a reader without it, the right's words are said and the dry run is never asked for.
+
+**The graph preview** (*as built, PV2*; Scenario PD, rows PD39 to PD46): with scripts on, a target's Preview gains "The graph the
+first rows would make", above its tables, drawn read-only by the graph module's page entry (`apps/pages/modules/graph/preview-graph.page.ts`,
+Sigma through `mountGraph`) from the page's data block (`server/pipelinePreview.ts`'s `previewGraphOf`): the dry run's own nodes and
+links, **type by type no more than its tables count**, and none of a type they do not list, each re-keyed and labelled by its type and
+its place among its type's ("Organisation 1"), so no identifier of a node reaches the page. Rejected rows are in their table alone.
+The drawing is one tab stop; the arrow keys reach every node, then every link, each said by its label and type. Without
+`verify_pipelines` there is no region and no data block. With scripts off the region says "The graph needs scripts; the tables below
+show the same rows." The preview's own address is `/studio/pipelines/preview?case=…&pipeline=…&step=<id>` (or `&item=<n>`,
+`&link=<n>`; `FUNCTIONS.yaml` `studio-preview`), which reads nothing and sends the person on. It is a page that mounts Sigma, so the
+window gate (ADR-152 I20, whose planted fault names the Studio's graph preview) holds it until WS4b closes the version window.
+A value the Conduit shape-masked is shown as sent and the masking said. A refusal of any kind (the right, the case, its level, a
+pipeline gone since the page read it) is one sentence, with no row, count or column; an expert step the saved pipeline does not
+hold, previewed by a reader without `write_sql_transforms`, is that refusal's words. A failure is an alert, never an empty table.
+
+**The definition** (*as built, IS4d*; Scenario PD, rows PD27 to PD37). A pipeline's page links to its **Definition**
+(`&view=definition`): the text the Conduit writes of its steps, each with its settings, and its lines (`GET …/pipeline/yaml`),
+headed "The definition of *name*, version *n*". The word is "definition", never "YAML": where the Conduit's own refusal says
+"YAML", the page says "definition". **Who may edit it** is whoever the Conduit lets save the pipeline (the owner's O6 (a)): for a
+draft whose case the person holds at the editor's level or above, the text is in a labelled field with **Save the definition**, a
+POST of the page that sends exactly `{"text": …}` with `PUT …/pipeline/yaml` and goes back to the definition with a banner. A
+viewer, and a deployed pipeline, read the text in a block of its own with the words for why. The page never refuses a save from its
+own guess of a right: the gate's refusals (a cycle, a text that is not a pipeline), an expert step changed without
+`write_sql_transforms`, and a composite case are the Conduit's, said in its words in an error summary, with what was typed kept and
+nothing saved. A save carries the text the person began from, and the page reads the stored definition again just before the save: if it is no longer that text, someone changed the pipeline meanwhile, and the save is refused in words before anything is sent, the typed text kept (the owner's O7 (a); the PUT carries no expected version, so this check is not atomic). A composite case is known only from that refusal: no read tells the page a case is composite before a save. The text
+is a declaration, read by the Conduit and never run (rule 8); nothing on the view runs.
+
+**Editing by form** (*as built, IS4c1*; Scenario PE). A pipeline's page links to **Edit the pipeline** (`&view=edit`) for a
+person the Conduit would let save it (the editor's level on the case, a draft); a viewer, and a deployed pipeline, are told why
+there is none. The editor's forms are the scripts-off twin of the palette and the drag (items 1 to 3), and IS4g2a's drawn
+gestures will submit the same forms:
+
+- **The working copy.** The graph being edited is carried in the page as one hidden field (`working`, a `PipelineGraph`), with
+  the stored graph it began from (`base`) and how many changes it holds. Nothing is kept on the server between two forms. Every
+  form re-reads the copy and never trusts it (a size cap, its JSON, every node a kind the Studio knows with a unique id, every line
+  between two of its nodes); a copy that fails is refused in words and nothing is sent. "Not saved yet: 2 changes" says what it holds.
+- **Each edit** is one of `packages/glass-shared/src/ingest/pipelineEdit.ts`'s pure functions, ported with React's own tests from
+  `apps/workspace/src/ingest/dag/` (whose files are unchanged): **Add to the pipeline** adds a registered source's whole branch
+  (source, profile, map and load, wired to the domain root, so the gate's rules hold), or a one-input step (Lookup, Filter, Derive,
+  Dedupe) reading the box chosen, Map then reading the new last step; a step's **settings** are a form whose every choice is from a
+  catalogue (a Lookup's list from the dataset's offered lists, a key's normalising from the text adapters, a Derive's operation from
+  Derive's catalogue with that operation's typed settings, a Filter condition's test from its four), with no expression (rule 8);
+  **Remove selected** removes a step and redraws the lines, and refuses, in words, the domain root and a source a step still reads.
+  Without the right to add files the Sources group is not drawn, a sentence says why, and nothing is counted.
+- **The save gate's words, live.** After each edit the gate is asked what it would refuse in the copy (`POST …/staging-preview`,
+  which judges the pipeline it is sent and writes nothing) and its words are listed above the steps. That route previews a step, so
+  for a copy with no transformation the gate is not asked, and the page says so; a gate that could not be asked is an alert, never
+  "nothing to refuse".
+- **Save the pipeline** sends the copy with `PUT …/pipeline` and goes back to the pipeline with a banner; **Discard changes** is a
+  link back to the stored pipeline. Before the save the page reads the stored pipeline again just before the save, and refuses in
+  words, the copy kept, if it is no longer `base` (the owner's O7 (a); the PUT carries no expected version, so this is not atomic).
+  Every refusal of the save is the Conduit's, in its words, the copy kept: the gate's, a viewer's, a composite case's, an expert
+  step changed without `write_sql_transforms`. The page never refuses a save on its own guess of a right.
+- **Join and Union** (*as built, IS4c2*). Add to the pipeline offers a Join and a Union, each reading the box chosen in Reads and a
+  second, different box. A Join's drawer sets its two tables, its two key columns (each chosen from its side's columns, read as the
+  person may read them: a step's from its staging preview, the pipeline's own source's from its sample; a box whose columns are
+  withheld from the person lists none and says so; one whose columns are not known until it is profiled is typed), a key's
+  normalising from the text adapters, which rows it keeps ("Keep only rows that match" or "Keep every left row", none chosen for the
+  person) and the right side's columns to bring across. A Join with no key, or no choice of rows, is refused in words. A Union's
+  tables are tick boxes, two or more. The gate's own words say the rest (the marking guard of ADR-140 Amendment 19, tables of
+  different columns).
+- **The line form, the twin of the dots** (*as built, IS4c2*): **Join two boxes** takes a From box (a source or a step) and a To step,
+  with a side for a Join, and **Add the line** sets what the To step reads: a one-input step's input is replaced, and the page says
+  what it read before; a Join's chosen side is filled; a Union gains the table. A line into anything but a step, one that would make
+  a cycle, and one into a Join with no side are refused in words naming both boxes. Each step's drawer lists its lines in, each with
+  **Remove this line**. Nothing groups steps (no container: ADR-140 Amendment 22 item 5).
+- **Target items and links** (*as built, IS4c3*; Amendment 23 points 2 to 5). The working copy carries the pipeline's one row
+  template beside its graph, re-read and never trusted as the graph is. Add to the pipeline's **Domain model** groups offer an item
+  of each type the domain model holds, grouped by its POLE class (`GET /v1/ontology`, read as the person), and a link between two
+  items: once its From and To items are chosen, the link types the model allows between their two types are offered (a system or
+  probabilistic type, `SAME_AS` and `NOT_SAME_AS` never), or React's sentence when none does. An item's drawer sets its name (a name
+  another item holds is refused; a rename carries its links' ends), **When a record matches** as three radios, "Use it, or create",
+  "Use it only" and "Create", each with what a miss does and none chosen for the person, and **Match on**, the type's identifiers and
+  indexed properties alone, needed by the first two. Every item and link reads one table, named above them ("Every item and link
+  reads the table of …"), and a line into them from any other box is refused in words naming it. While the template holds no item
+  and no link, a warning above the pipeline says "This pipeline writes nothing yet. A pipeline must finish in at least one item or
+  link of the domain model.", and the draft may still be saved. **Save the pipeline** sends the graph, then the template when it
+  changed; the stale check of O7 (a) holds the template to the one the editing began from too. If the second is refused, the page says
+  "The pipeline's steps were saved; its items and links were not.", with the Conduit's words, and never that both saved.
+- **Edit as SQL** (*as built, IS4h*; Amendment 23 point 6; the owner's O5 (a)), offered to holders of `write_sql_transforms`
+  alone, the right read from `GET /v1/me/rights`: on an SQL step's drawer it opens that step's form; on any other box's drawer it
+  adds an SQL step reading that box, its SELECT and summary left empty for the person to write. It never writes SQL for the person
+  and never translates a guided step. The SQL step's form holds the tables it reads (tick boxes), its SELECT (the one field of the
+  editor that holds a declaration in a language: ADR-140 decision 12, `CLAUDE.md` rule 8's exception), and a required summary in
+  plain words; **Check SQL** applies the form to the copy and asks the sandbox's gate (`POST …/sql-check`), in its words, saving
+  nothing. A **fuzzy match** is in Add to the pipeline for a holder alone: its two tables, its comparisons and blocking keys (each a
+  pair of columns and a method from the catalogue), its threshold (a number strictly between 0 and 1), the columns it brings
+  across and the two items its SAME_AS joins; the page says what it writes, a scored SAME_AS marked inferred until a person
+  confirms it, never a merge. Everyone else reads an expert step whole and read-only, its SQL in a block of code, with a sentence on
+  the right it needs and no Remove. A forged post of either is sent and its refusal said in the Conduit's words.
+- **Test, Load now and Deploy** (*as built, IS4e*; Amendment 22 item 7; ADR-152 X10). The editor offers **Test**, **Deploy as
+  v*n*** and **Deploy and run now** (the scenario's Load now: there is no load of an undeployed pipeline), each by its right
+  (`verify_pipelines`; `publish_pipelines`; both of those and `run_pipelines`), a sentence naming the right where it is not held.
+  Each is the Test and Deploy pages' own action (`testPipeline`, `deployPipeline`), so the same press sends the same calls from
+  either place, and a run is never sent after a refused deploy; the outcome (Test's report as tables, or the deploy's and the run's
+  words) is shown on the pipeline's page. They act on what is saved: while the editor holds unsaved changes they are not offered
+  and the page says to save first, saving nothing for the person; while the pipeline writes nothing they are not offered and the
+  finish rule's warning stands in their place. The Conduit refuses such a pipeline at Test and Deploy too (`pipeline_writes_nothing`,
+  `03_CONDUIT_MIDDLEWARE.md`).
+
+**The canvas, drawn by the server** (*as built, IS4g1*; Amendment 23 points 1, 2 and 9; Scenario PC). A pipeline's GOV.UK page
+draws the pipeline above IS4a's list of steps, as plain SVG in a `<figure>`, left to right as the owner drew it. The layout is
+`packages/glass-shared/src/ingest/pipelineLayout.ts`: React's `pipelineLayout` ported with React's own cases (columns by the longest
+path that feeds a box), and `canvasLayout`, which folds out the stored nodes the drawing does not show (the domain root, each
+source's profile, the map; a line through one runs past it), stands the row template's items in a column after the last step and its
+links in a column after the items (each link drawn from its two items; the one table every item reads is the line from the last
+step into each), and draws the load as the end box, "Loads into *dataset*". Each box is an SVG link to its drawer, the list's own
+address, with a title of its kind and name; an expert step's edge is dashed and its title says it is an expert step; the chosen box
+is outlined. Each line is a path with an arrowhead, said once in the figure's own words ("Orders feeds Orders with suppliers.").
+While the pipeline writes nothing, the finish rule's words stand where its items would. **The list beside it stays the canvas's
+twin and the keyboard's way**: the drawing's links take `tabindex="-1"`, so the drawing adds no tab stop, and every box it draws is
+one of the list's steps, items or links (the list also keeps the stored nodes the drawing folds out). Colours are the stylesheet's
+classes alone, from the design tokens; no script, style attribute or handler; with scripts off the drawing shows and each box still
+opens its drawer. A pipeline of more than 60 boxes is not drawn, said in words, and the list shows it whole; never a part of it.
+
+**Editing on the canvas** (*as built, IS4g2a*; Amendment 23 points 1 and 9; Scenario PC, rows PC14 to PC24). In the editor
+(`&view=edit`) the canvas draws the **working copy**, not what is stored, and each box's link goes to its entry in the editor's list
+(a link to the read-only drawer would leave the working copy behind). `apps/pages/modules/pipeline-canvas.ts`, a plain TypeScript
+module loaded in the editor alone (so never for a viewer, nor on the read-only page), adds:
+
+- **the palette** beside the canvas, drawn from the editor's own *Add to the pipeline* form: its groups and items, in its order, as
+  the rights allow (no Sources without `add_ingest_files`), each item a button that may be dragged;
+- **an item dragged onto a box** adds it reading that box (a Join or a Union reads the chosen box too); dropped on empty canvas it
+  reads the chosen box, or nothing, and a step that reads nothing is the form's own refusal; never a box the person did not name;
+- **an item pressed** (Enter) adds it reading the chosen box, its words saying so before it is pressed ("Adds a Filter reading
+  Orders with suppliers");
+- **the choice**: one box of the drawing is a tab stop in the editor, the chosen one, and the arrow keys move it along the boxes in
+  the list's order; Enter opens its drawer by the list's own button; Delete removes it by the editor's own Remove, with Remove's
+  refusals (the root, a source a step reads) in words, and a box Remove is not offered for (an expert step, to a person without
+  `write_sql_transforms`; the load) said so.
+
+**The module sends no request of its own**: each gesture fills the editor's form and submits it as a person pressing that form's
+button would, so the gate, the rights, the working copy's checks and the access tests are the forms'. The page is drawn again by the
+server, which says what an add or a remove did in the editor's status region ("Added a Filter reading Orders with suppliers.",
+"Removed Filter.") and names the box to focus, the step just added or opened. The module's words are the server's, written into the
+figure's data. Nothing is saved until *Save the pipeline*, so *Discard changes* brings back anything a gesture did. With scripts off
+there is no palette and the drawing adds no stop: the editor's forms do every action.
+
+**The dots** (*as built, IS4g2b*; Scenario PC, rows PC25 to PC34). In the editor the module draws each box's dots, each a labelled
+SVG button and a tab stop of its own: an output on the right of a source or a step ("Output of Orders"), an input on the left of a
+step ("Input of Depot names"; a Join and a fuzzy match have two, "Left input of …" and "Right input of …"), and an input on each
+target item (into the one table every target reads). A source has no input dot. **Press one dot, then the other**: by pointer,
+drag from one to the other, or press each; by keyboard, Enter on each. The first press holds the dot and the canvas's status says
+so ("Output of Suppliers chosen: now choose an input, or press Escape."); Escape, or the held dot pressed again, lets it go and
+nothing is sent; an input may be pressed first. The second press sends *Join two boxes* (IS4c2's line form) with From, To and the
+input's side, never a side guessed; a drag released anywhere but a dot sends nothing. **A line removed by keyboard**: with a box
+chosen, *L* says each line into it in turn ("Line 1 of 2 into Orders with suppliers, from Orders. …") and Delete removes the line
+said, by its drawer's *Remove this line*. The refusals are the line form's, naming both boxes (a cycle, a line into a source, a
+line into the targets from any box but the one table), and the server says each line joined or removed in the editor's status
+region, the box the line goes into given the focus. With scripts off there are no dots, and *Join two boxes* does the same.
+
+**Items and links on the canvas** (*as built, IS4g2c*; Amendment 23 points 2 and 5; Scenario PC, rows PC35 to PC44). A type of the
+palette's *Domain model* group, dragged onto the canvas or pressed, sends the editor's Add form with that type, and the page comes
+back with the new item's drawer open, **because its choice is still to be made**: until it is, the item is drawn saying "Choose its
+match" (its title: "Choose: use it, or create; use it only; create"), and *Save the pipeline* is refused in words naming the item,
+with nothing sent. Nothing is chosen for the person. Each item has a link dot ("Link dot of org"): pressed, then another item's (by
+keyboard or pointer, Escape to let go), it links the two, from the first to the second, by the link types the domain model allows
+between their types: with **one**, the link form is sent with it; with **several**, the link form opens with its two items set and
+the type for the person to choose, **none is taken for them** (React's Map step takes the first that fits; the pages do not); with
+**none**, React's sentence is said and nothing is sent. The first item or link added to a pipeline that writes nothing takes the
+drawn finish warning away, and the status region says it now finishes in an item. With scripts off there is no palette and no dot,
+and the editor's forms add the item and the link. **The canvas's own address** is `/studio/pipelines/canvas?case=…&pipeline=…`
+(`FUNCTIONS.yaml` `studio-pipeline-canvas`; two rows may not share a route, and the Pipelines page's is
+`studio-pipelines-place`'s): it reads nothing and sends the person on to the pipeline's editor, where every check is the editor's.
+
+**The Map step, by form** (*as built, IS4m1a*; §4; Scenario MF). An item's drawer and a link's have *Map its fields*, which opens the
+Map step in the editor (and `&view=map&item=<ref>`, or `&link=<n>` counted from 1, opens it from an address). It binds the item's
+fields, its type's identifiers then its properties, each once, to columns of the one table every target reads, **through a Knowledge
+Adapter of the Conduit's catalogue (`GET /v1/ingest/transforms`) and never an expression** (rule 8). A field is bound in three
+choices, each from a list: **the adapter first** (or none, the column as it is), because it says how many columns it reads; then
+that many columns, leaving out any column the profile tried that adapter on and found none of its sampled values parse; then, for a
+structured adapter, its part (`person_name(part=family)`), never the bare transform. Each refusal is in words and changes nothing:
+too few columns, a column the adapter does not fit, a part missing, an adapter not in the catalogue. A link's time is *Not
+recorded* or *From a column*, and only a column chosen there is saved; set with neither chosen, it is refused. The columns, each
+with what the profile recognised it as (at 0.6 or more, `PATTERN_MATCH_THRESHOLD`) and its value in the current row of the sample,
+are listed with what reads each; the columns no binding reads and nobody ignored are counted and named at the top ("3 columns not
+mapped: …"), and each may be ignored with a note, which the save sends in `unmapped_fields`. The sample is read one row at a time
+(`GET …/map/sample-rows/{i}`), "Row 5 of the sample", with no ▸ on the last; a shape-masked row is shown as the Conduit sent it,
+and said to be masked. Its reads are the person's (the profile, the row, the catalogue): a read refused is one sentence for the whole
+step, with no column's name, value or count and no binding of the stored template drawn; a read that failed is an alert, never an
+empty list. Every change goes into the editor's working copy (the template, and the ignored columns, carried in every form as
+`unmapped`); *Save the pipeline* sends them, and its refusals are the Conduit's (a Document's `object_ref`, which the engine alone
+sets; a viewer; a composite case). The drawn template is IS4m2a's.
+
+**The suggested mapping, by form** (*as built, IS4m1b*; Amendment 23 point 7; the owner's O10 (a); Scenario MF, rows MF10 to MF12).
+Each time the Map step is drawn, the page works out suggestions from the profile's recognised patterns
+(`packages/glass-shared/src/ingest/suggestMapping.ts`, with golden cases) and draws each beside the field it fits: "Suggested:
+contact_number (msisdn, 98%)", with *Use this suggestion*. **The rule**, since the domain model names no adapter for a field: a
+column is suggested for a field when the profile recognised it as an adapter at 0.6 or more (`PATTERN_MATCH_THRESHOLD`) and either
+that adapter is the field's name (`msisdn` from `contact_number`, recognised as msisdn) or the column is the field's name
+(`delivered_at`, through what it was recognised as); only an adapter of the catalogue that takes one column and no part; never a
+column already read or ignored, nor one column for two fields (the earlier field has it), nor a field already bound; the best rate
+wins, the profile's order breaking a tie. **Nothing is bound until the person uses that one suggestion**, which binds that one
+field as their own binding would, through the same checks; a suggestion is **never stored**, never saved as a binding, and there
+is **no accept all**. **Preview handling** asks the Conduit what the open item's or link's handling and provenance resolve to for
+the current sample row (`POST …/map/handling-preview`, with the element's own override) and says them in words ("For row 1 of the
+sample, this item is marked OFFICIAL-SENSITIVE, handling code H1, owned by unit-1; its provenance is asserted."); a preview refused
+is one sentence. An override looser than the source's marking is the Conduit's refusal at the save, in its words
+(`handling_loosened`). Setting a per-element override by form is not built: it needs the handling scheme's own reads.
+
+**The row template, drawn** (*as built, IS4m2a*; Amendment 23 point 9; Scenario MF, rows MF19 to MF27). With scripts on, the Map
+step gains a region, "What one row becomes", above its forms: the template's items and links for the current sample row, drawn by
+the graph module's page entry (`apps/pages/modules/graph/map-template.page.ts`, Sigma through `mountGraph`, the one bundle the
+drawing gate lets import Sigma) from the page's data block (`server/mapStep.ts`'s `drawnData`). **The block holds what the forms
+show and nothing else**: each item's type, class and bound fields' values for this row, as the Conduit sent them (masked as sent),
+each link, and each SAME_AS a fuzzy match of the working copy writes between two of its items, drawn as inferred. Each item is a
+node coloured by its class's channel and labelled by its class, name and type; each link an arrow labelled by its type; an
+inferred link is in the muted colour and its label says it is inferred. The drawing is one tab stop; the arrow keys move between
+its elements, each said in the region's live text; Enter on one, or a click, sends the Map step's own action for it, so its
+fields open in the forms (there is no second editor). ◂ ▸ redraw it for the row read. With scripts off the region says "The drawing
+needs scripts; the forms below do the same job." A Map step whose reads are refused writes no data block. **Shapes by class
+(circle, diamond, hexagon, pin) and dashed inferred links are not drawn**: they need Sigma's node and edge programs of `@sigma/*`,
+which the drawing gate does not allow (`DRAWING_MODULES`); the class is the node's colour and its label's first word instead.
+
+**Binding by drag, and by keyboard** (*as built, IS4m2b*; §4; Scenario MF, rows MF28 to MF37). A column is bound to a field in one
+of two ways, both through the Map step's own bind and its checks. **By keyboard (React's path, kept):** *Choose* on a column holds
+it ("delivered_at chosen: choose the field it binds, or let it go."), each field it fits offers *Bind delivered_at here*, Enter binds,
+and *Let go* lets it go; each is a form, so with scripts off it works the same. **By drag** (with scripts on, the drawn template's
+module makes the Columns table's rows draggable): a row dropped on a drawn item binds the one free field it fits, through the
+adapter the profile recognised the column as; where several fit, the item's fields open with the column held for the person to
+choose, and nothing is bound; where none is free, it is said and nothing changes. **What fits:** an item's free fields (none bound)
+whose name is the column's or the adapter the profile recognised it as (at 0.6 or more); where none is named so, every free field.
+A bound column's row is outlined and reads "Bound", never faded. A column forged that is not in the table is refused in words. **The
+Map step's own address** is `/studio/pipelines/map?case=…&pipeline=…&item=<ref>` (or `&link=<n>`; `FUNCTIONS.yaml`
+`studio-map-step`): it reads nothing and sends the person on to the pipeline's Map step, where every check is the editor's.
 
 ## 2. Stage 1 — Connect
 
@@ -796,6 +1135,35 @@ to do when it matches: `reference` an existing node or `create` a new one. This 
 most consequential setting in the studio and it is why entity resolution behaves. An `Endpoint`
 matches on `value_normalised` and references; a `Person` from a witness statement matches on
 nothing deterministic and creates, leaving Splink to link it later (`01_DOMAIN_MODEL.md` §4).
+
+**Three choices, worded for the person** (ADR-152 decision 11 row X4; ADR-140 Amendment 22 item 6;
+IS4f). `on_match` takes one of three values, shown as:
+
+- `reference`, *use it, or create*: an item found by `match_on` is used, and a miss makes a new one
+  (match-or-create, as above);
+- `reference_only`, *use it only*: an item found by `match_on` is used, and **a miss creates
+  nothing**. The row is held for a person: nothing of it is written (none of its other items, no
+  link naming the item), and it goes to the held rows (ADR-133's store, the one a rule's hold uses),
+  with its reason ("No Organisation with org_ref AAA-#### was found; this pipeline uses it only":
+  the type, the field and the value shape-masked as §3 masks it), its own row's marking, the
+  pipeline and the version it was held under, and the load. The run report counts it in
+  `rows_held` and by item in `held_by_item`, withheld with every other count from a reader who may
+  not view the load's markings. **A miss only because the run's principal may not read the node is
+  a miss** (rule 3): its reason, its marking and the counts are a true miss's. Test (the dry run)
+  holds nothing and says what a load would hold, by item (`would_hold`). A run with no store to
+  hold in is refused before it commits, in words, and writes nothing (rule 2);
+- `create`: always a new item.
+
+`reference_only` needs a `match_on`, and is held to `match_on`'s rules as `reference` is (an
+identifier or an indexed property the entity writes): refused in words at Map save, publish and
+run. **Release** of such a row (`POST …/held-rows/release`, the same right and role as any
+release) runs it again, against the version it was held under, **as the principal the held run ran
+as** (the owner's O4 (a), 29 November 2026; resolved afresh, never the releasing person), so a
+release never finds an item the run could not see. A row whose item is found now is written and
+its hold closed; one still not found stays held, said in words in the answer (`release_notes`),
+the same whether the item is missing or one only the releaser may see. A release whose run is not
+on record, or whose principal cannot be resolved, is refused and loads nothing. Rule holds and
+use-it-only holds are released separately. Rejection is as for any held row, with a reason.
 
 **A binding may take more than one column.** Some transforms are inherently multi-column — a
 coordinate pair, an easting and northing, a separated date and time, a given name and family name

@@ -279,14 +279,16 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         return [f"FUNCTIONS.yaml lacks the {ROW} row"]
     found: list[str] = []
     have = {part.strip() for part in row["scenario"].split(",") if part.strip()}
-    want = {"B13", *rows_of(data["spec_08"])}
+    # Slice IS4b's drawer is the same function's next part: Scenario PD's rows are this row's too
+    # (`test_govuk_pipeline_drawer_scenario.py` holds them).
+    drawer = {part for part in have if re.fullmatch(r"P[DE]\d+", part)}
+    want = {"B13", *rows_of(data["spec_08"]), *drawer}
     if have != want:
         found.append(f"FUNCTIONS row {ROW} names scenarios {sorted(have)}, not {sorted(want)}")
-    if row["route"] != "":
-        found.append(
-            f"FUNCTIONS row {ROW} has the route {row['route']!r}: the function is not complete (no drawer yet), "
-            "so its route stays empty"
-        )
+    # Slice IS4e completed the function on the GOV.UK tree (the drawer, the editor, Test and Deploy): its route is the page's.
+    if row["route"] != ROUTE:
+        found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, not the page's {ROUTE}: IS4e completed the function")
+    # "built" is the Default tree's page (`test_functions_yaml.py`), whose editor is owed for 0.7.5.
     if row["status"] != "planned":
         found.append(f"FUNCTIONS row {ROW} is {row['status']!r}, not planned")
     if row["slice"] != "IS4":
@@ -459,7 +461,7 @@ def _row(data: dict[str, Any]) -> dict[str, str]:
         ),
         (_replace("spec_09", None, "the same words", "other words"), "one refusal for no such pipeline"),
         (lambda d: _row(d).update(scenario="B13"), "names scenarios ['B13']"),
-        (lambda d: _row(d).update(route=ROUTE), "its route stays empty"),
+        (lambda d: _row(d).update(route=""), "not the page's /studio/pipelines"),
         (lambda d: d.update(routes=[p for p in d["routes"] if p != ROUTE]), "0 times, not once"),
         (lambda d: d.update(routes=[*d["routes"], ROUTE]), "2 times, not once"),
         (_replace("page_list", None, "  studioPipelinesGovuk,\n", ""), "pageList.ts does not list studioPipelinesGovuk"),

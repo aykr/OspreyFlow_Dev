@@ -78,6 +78,8 @@
 //                             import; the files that stay in the workspace's `canvas/` are the community files, the two
 //                             that keep a choice in the browser, the five that need splitting and the three that import
 //                             a drawing library
+//   analytics/eventsElsewhere where a case's events are when it holds none, in words, and the same as parts, so a page can
+//                             link each case named (GG3c: moved from the workspace whole, I11; the parts added beside it)
 //
 // What it must never import, as a value or as a type (I1, I13):
 //   react, react-dom, react/jsx-runtime        no React, so `pages` can use it (ADR-152 decision 1)
@@ -178,6 +180,7 @@ export {
   startingTicks,
 } from "./boards/promotionsApi";
 export * from "./analytics/api";
+export * from "./analytics/eventsElsewhere";
 export {
   getYardstick,
   listAssumptions,
@@ -358,6 +361,12 @@ export * from "./canvas/valueIcons";
 export * from "./color/nodeVisual";
 export * from "./ontology/schema";
 export * from "./perf/fixture";
+// The pipeline editor's pure edits (slice IS4c1), ported from the workspace's `ingest/dag/` and shared by the GOV.UK tree's forms
+// and its drawn canvas: one namespace, so that none of its names meets another of this package's.
+export * as pipelineEdit from "./ingest/pipelineEdit";
+// The pipeline canvas's layout (slice IS4g1): React's `pipelineLayout`, ported, and the owner's drawing, `canvasLayout`.
+export * as pipelineCanvas from "./ingest/pipelineLayout";
+export * as suggestedMapping from "./ingest/suggestMapping";
 // The Matrix's rows and the default label (slice GG2d, moved from the workspace: I11).
 export * from "./canvas/defaultLabel";
 export * from "./matrix/matrixRows";

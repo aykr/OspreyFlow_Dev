@@ -1,0 +1,955 @@
+/**
+ * A case's timeline, read-only, on the GOV.UK tree (slice GG3c; ADR-152 decisions 1, 5, 6, 7, 8 and 12; FUNCTIONS row
+ * `timeline-playback`; scenario TL of `spec/08_ACCEPTANCE_SCENARIOS.md`, written first).
+ * `tests/glass_trees/test_govuk_timeline_scenario.py` holds the scenario and this file in step: each case's id is a row of the scenario.
+ *
+ * There is no React-first proof (the React timeline is a strip under the canvas, read from its selection and brush): the proof is the
+ * real service started for the GOV.UK tree, the real page list, and a fixture Conduit that refuses what the real routes refuse
+ * (`timelineConduit.ts`).
+ *
+ * Which test fails if the invariant is broken (rule 12):
+ *  - anything but the case in the filter (`inherited`, `node_ids`), another interval, the total not said                    -> TL1
+ *  - one day drawn as one bar, not asked again by the hour                                                                   -> TL2
+ *  - a long span cut to its first 400 days, or not asked again more coarsely                                                -> TL3
+ *  - a bar or a cell drawn from another row's count, or in another place on the time axis                                  -> TL4
+ *  - Sunday first, a share that is not the route's counts', a cell left out                                                  -> TL5
+ *  - an inline style, a script, a control, a skipped heading, a table with no caption, a stop out of order                  -> TL6
+ *  - a holder dropped, named without its link, or in another order                                                           -> TL7
+ *  - an empty chart for a case with no events                                                                                -> TL8
+ *  - a refusal told apart, or in other words than an unknown path's                                                          -> TL9
+ *  - a missing or wrong field read as empty, an answer of another bucketing drawn                                            -> TL10
+ *  - a failed read drawn as an empty timeline, an ended session not said                                                     -> TL11
+ *  - an id in the page but in a link's query                                                                                 -> TL12
+ *  - a field neither drawn nor named as left out, a left-out field that changes the page                                    -> TL13
+ *  - the page in the Default tree, left out of the lists, the case page's link gone, American spelling, a cut in the code   -> TL14
+ *  - a read as anyone but the person, the browser's headers sent on, markup drawn as markup                                 -> TL15
+ * Every planted fault is the real page (or the real view) with one thing changed, run through the same function that finds nothing in
+ * the real one (TL16, rule 15).
+ */
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import type * as Real from "@ospreyflow/glass-shared";
+import type { Express } from "express";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { sharedPackageEntries } from "../../scripts/sharedEntries.mjs";
+import { createApp } from "../../server/app.js";
+import { PAGES } from "../../server/pageList.js";
+import { MemorySessionStore } from "../../server/sessionStore.js";
+import { caseView } from "../../server/views/casesWords.js";
+import { BAR_BASE, CENSUS, PLOT_LEFT, PLOT_WIDTH, REQUIRED, TALLEST, TIMELINE_WORDS } from "../../server/views/timelineWords.js";
+import { refusalWords } from "../../server/views/studioWords.js";
+import type * as Stub from "../../server/types/glassShared.js";
+import { testClock } from "../support/clock.js";
+import { cookieFrom, csrfFromPage, request } from "../support/http.js";
+import { generateSecret } from "../support/secret.js";
+import { bearer, providerFor } from "../support/studioWorld.js";
+import { HISTOGRAM, INTERVAL_REQUIRED, NOT_FOUND_CASE, RIGHT_REFUSAL, UNKNOWN_BEARER, histogramOf, timelineConduit } from "./timelineConduit.js";
+import type { Reader, TimelineCase, TimelineConduit, TimelineConduitOptions } from "./timelineConduit.js";
+
+// The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration the timeline added to the package's
+// own type, both ways, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
+type Conforms<R, S> = R extends S ? true : never;
+export const TIMELINE_STUB_CONFORMS_TO_THE_PACKAGE: [
+  Conforms<typeof Real.eventsElsewhereParts, typeof Stub.eventsElsewhereParts>,
+  Conforms<typeof Stub.eventsElsewhereParts, typeof Real.eventsElsewhereParts>,
+  Conforms<Real.EventsElsewhereParts, Stub.EventsElsewhereParts>,
+  Conforms<Stub.EventsElsewhereParts, Real.EventsElsewhereParts>,
+] = [true, true, true, true];
+
+const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
+
+const PATH = "/cases/timeline";
+const NOWHERE = "/nothing-is-served-here";
+const pageOf = (caseId: string, view?: string): string => `${PATH}?case=${encodeURIComponent(caseId)}${view === undefined ? "" : `&view=${view}`}`;
+const holdersOf = (caseId: string): string => `/v1/investigations/${encodeURIComponent(caseId)}/events/holders`;
+const DAY = 86_400;
+
+// ------------------------------------------------------------------------------------------------ the world (synthetic, rule 9)
+
+const conduits: TimelineConduit[] = [];
+afterEach(async () => {
+  while (conduits.length > 0) await conduits.pop()?.stop();
+});
+
+const UNIT = "harbour-unit";
+const CASE = "c-harbour";
+const CLEARANCE = 2;
+
+/** `n` days from a moment, as ISO. */
+const plusDays = (iso: string, n: number, hour = 0): string => new Date(Date.parse(iso) + n * DAY * 1000 + hour * 3_600_000).toISOString();
+
+// Events on 40 days, one to four on each, at hours that put some on a weekend; one event above the reader is never counted (rule 3).
+const FORTY: TimelineCase["events"] = [];
+for (let d = 0; d < 40; d += 1) for (let k = 0; k <= d % 4; k += 1) FORTY.push({ at: plusDays("2026-03-02T00:00:00Z", d * 3, 8 + k * 5) });
+FORTY.push({ at: "2026-03-03T10:00:00Z", marking: 5 });
+// Every event on one day, at four hours.
+const ONE_DAY: TimelineCase["events"] = ["09:05", "09:40", "10:15", "14:00", "23:59"].map((t) => ({ at: `2026-05-14T${t}:00Z` }));
+// One event every fourth day for six years: about 550 days, so asked again by 7 days (about 313 periods).
+const SIX_YEARS: TimelineCase["events"] = Array.from({ length: 548 }, (_, i) => ({ at: plusDays("2020-01-01T00:00:00Z", i * 4, 12) }));
+// One event a week for 35 years: 1,826 days and as many 7-day periods, about 427 30-day periods, so asked again by 365 days.
+const DECADES: TimelineCase["events"] = Array.from({ length: 1826 }, (_, i) => ({ at: plusDays("1990-01-04T00:00:00Z", i * 7, 6) }));
+
+const harbour = (events: TimelineCase["events"], over: Partial<TimelineCase> = {}): TimelineCase => ({
+  id: CASE,
+  name: "Harbour watch",
+  owning_unit: UNIT,
+  datasets: ["ds-harbour"],
+  events,
+  ...over,
+});
+const CASES_OF = (events: TimelineCase["events"]): TimelineCase[] => [
+  harbour(events),
+  { id: "c-ferry", name: "Ferry crossings", owning_unit: UNIT, datasets: ["ds-harbour"], events: [{ at: "2026-01-05T10:00:00Z" }] },
+  { id: "c-pier", name: null, owning_unit: UNIT, datasets: ["ds-harbour", "ds-pier"], events: [{ at: "2026-01-06T10:00:00Z" }] },
+  { id: "c-quiet", name: "Quiet reader", owning_unit: UNIT, datasets: ["ds-harbour"], events: [] },
+  { id: "c-hidden-holder", name: "A case not shared", owning_unit: UNIT, datasets: ["ds-harbour"], events: [{ at: "2026-01-07T10:00:00Z" }] },
+  { id: "c-unshared", name: "Unshared", owning_unit: UNIT, datasets: [], events: FORTY },
+  { id: "c-away", name: "Away", owning_unit: "other-unit", datasets: [], events: FORTY },
+];
+const LEVELS: Reader["levels"] = { [CASE]: "viewer", "c-ferry": "editor", "c-pier": "viewer", "c-quiet": "viewer", "c-away": "author" };
+
+interface World {
+  app: Express;
+  conduit: TimelineConduit;
+  /** The fixture's options, read at each request: a test may change a canned answer between reads of one world. */
+  fixture: TimelineConduitOptions;
+  reader: Reader;
+  cookie: string;
+  csrf: string;
+}
+
+interface WorldOptions extends Partial<Omit<TimelineConduitOptions, "readers">> {
+  events?: TimelineCase["events"];
+  rights?: string[];
+  levels?: Reader["levels"];
+  tree?: "govuk" | "default";
+  conduitUrl?: string;
+}
+
+async function world(options: WorldOptions = {}): Promise<World> {
+  const token = bearer();
+  const reader: Reader = { token, unit: UNIT, rights: options.rights ?? ["investigate"], levels: options.levels ?? LEVELS, clearance: CLEARANCE };
+  const { events, rights: _r, levels: _l, tree: _t, conduitUrl: _c, ...answers } = options;
+  const fixture: TimelineConduitOptions = { readers: [reader], cases: options.cases ?? CASES_OF(events ?? FORTY), ...answers };
+  const conduit = await timelineConduit(fixture);
+  conduits.push(conduit);
+  const app = createApp({
+    store: new MemorySessionStore({ clock: testClock() }),
+    identityProvider: providerFor(token),
+    sessionSecret: generateSecret(48),
+    pages: PAGES,
+    tree: options.tree ?? "govuk",
+    forward: { conduitUrl: options.conduitUrl ?? conduit.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+  });
+  const res = await request(app).get("/session/sign-in");
+  if (res.status !== 302) throw new Error(`sign-in answered ${res.status}`);
+  const cookie = cookieFrom(res);
+  const home = await request(app).get("/").set("Cookie", cookie);
+  conduit.calls.splice(0);
+  return { app, conduit, fixture, reader, cookie, csrf: csrfFromPage(home.text) };
+}
+
+const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
+const calls = (c: TimelineConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}${call.body === "" ? "" : ` ${call.body}`}`);
+const ask = (caseId: string, bucketing: "fixed_interval" | "weekday_hour", interval?: number): string =>
+  `POST ${HISTOGRAM} ${JSON.stringify(bucketing === "weekday_hour" ? { filter: { investigation_scope: caseId }, bucketing } : { filter: { investigation_scope: caseId }, bucketing, interval_seconds: interval })}`;
+
+async function closedAddress(): Promise<string> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = (server.address() as AddressInfo).port;
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return `http://127.0.0.1:${port}`;
+}
+
+// ------------------------------------------------------------------------------------------------ reading a page
+
+const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+const attr = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+const withoutNonce = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"');
+const unescape = (s: string): string => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+const textOf = (html: string): string => unescape(html.replace(/<script\b[\s\S]*?<\/script>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+function mainOf(html: string): string {
+  const found = /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(strip(html));
+  return found ? (found[1] as string) : "";
+}
+/** The main landmark's words, with the charts left out (their titles are said again by the tables). */
+const mainText = (html: string): string => textOf(mainOf(html).replace(/<svg\b[\s\S]*?<\/svg>/g, " "));
+
+interface Stop {
+  tag: string;
+  href: string | undefined;
+  text: string;
+}
+function focusable(html: string): Stop[] {
+  const stops: Stop[] = [];
+  for (const m of strip(html).matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>|<(input|select|textarea)\b([^>]*)>/g)) {
+    const tag = (m[1] ?? m[4]) as string;
+    const attrs = (m[2] ?? m[5]) as string;
+    if (tag === "input" && /\stype="hidden"/.test(attrs)) continue;
+    if (tag === "a" && attr(attrs, "href") === undefined) continue;
+    const href = attr(attrs, "href");
+    stops.push({ tag, href: href === undefined ? undefined : unescape(href), text: textOf(m[3] ?? "") });
+  }
+  return stops;
+}
+const headings = (html: string): { level: number; text: string }[] =>
+  [...strip(html).matchAll(/<h([1-6])\b([^>]*)>([\s\S]*?)<\/h\1>/g)].map((m) => ({ level: Number(m[1]), text: textOf(m[3] as string) }));
+
+interface Table {
+  caption: string;
+  columns: string[];
+  rows: { head: string; cells: string[] }[];
+}
+function tablesOf(html: string): Table[] {
+  return [...mainOf(html).matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/g)].map((t) => {
+    const inner = t[1] as string;
+    const caption = textOf(/<caption\b[^>]*>([\s\S]*?)<\/caption>/.exec(inner)?.[1] ?? "");
+    const head = /<thead\b[^>]*>([\s\S]*?)<\/thead>/.exec(inner)?.[1] ?? "";
+    const columns = [...head.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((m) => textOf(m[1] as string));
+    const body = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(inner)?.[1] ?? "";
+    const rows = [...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((row) => {
+      const cells = [...(row[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1] as string));
+      return { head: cells[0] ?? "", cells: cells.slice(1) };
+    });
+    return { caption, columns, rows };
+  });
+}
+
+interface Rect {
+  cls: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  title: string;
+}
+function rectsOf(html: string, cls: string): Rect[] {
+  return [...mainOf(html).matchAll(/<rect\b([^>]*)>(?:<title>([\s\S]*?)<\/title><\/rect>)?/g)]
+    .filter((m) => (attr(m[1] as string, "class") ?? "").split(" ").includes(cls))
+    .map((m) => {
+      const a = m[1] as string;
+      const n = (name: string): number => Number(attr(a, name));
+      return { cls: attr(a, "class") ?? "", x: n("x"), y: n("y"), width: n("width"), height: n("height"), title: unescape(m[2] ?? "") };
+    });
+}
+
+/** Every fault in a page's structure, in words: the same function reads the real page and each planted one (TL6). */
+function structureProblems(html: string): string[] {
+  const page = strip(html);
+  const found: string[] = [];
+  if (!/<html\b[^>]*\slang="en-GB"/.test(page)) found.push('the page is not lang="en-GB"');
+  if (!/<title>[^<]+<\/title>/.test(page)) found.push("the page has no title");
+  const mains = [...page.matchAll(/<main\b([^>]*)>/g)];
+  if (mains.length !== 1) found.push(`the page has ${mains.length} main landmarks, not one`);
+  const mainId = attr((mains[0]?.[1] as string | undefined) ?? "", "id");
+  const first = focusable(page)[0];
+  if (!first || first.href !== `#${mainId}` || !/skip to main content/i.test(first.text)) found.push("the first stop is not the skip link");
+  const h = headings(mainOf(page).replace(/<svg\b[\s\S]*?<\/svg>/g, ""));
+  if (h.filter((x) => x.level === 1).length !== 1) found.push("the main landmark has not one heading of the first level");
+  h.forEach((x, i) => {
+    const before = h[i - 1]?.level ?? 0;
+    if (x.level > before + 1) found.push(`the heading ${JSON.stringify(x.text)} skips from level ${before} to ${x.level}`);
+  });
+  for (const t of mainOf(page).matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/g)) {
+    const inner = t[1] as string;
+    const caption = /<caption\b[^>]*>([\s\S]*?)<\/caption>/.exec(inner);
+    if (!caption || textOf(caption[1] as string) === "") found.push("a table has no caption");
+    const head = /<thead\b[^>]*>([\s\S]*?)<\/thead>/.exec(inner);
+    const heads = head ? [...(head[1] as string).matchAll(/<th\b([^>]*)>/g)] : [];
+    if (heads.length === 0 || heads.some((c) => attr(c[1] as string, "scope") !== "col")) found.push('a table has a column header that is not a th scope="col"');
+    for (const row of (/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(inner)?.[1] ?? "").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)) {
+      const firstCell = /<(th|td)\b([^>]*)>/.exec(row[1] as string);
+      if (!firstCell || firstCell[1] !== "th" || attr(firstCell[2] as string, "scope") !== "row") found.push('a table row does not start with a th scope="row"');
+    }
+  }
+  for (const svg of mainOf(page).matchAll(/<svg\b([^>]*)>([\s\S]*?)<\/svg>/g)) {
+    const attrs = svg[1] as string;
+    if (attr(attrs, "role") !== "img") found.push('a chart is not role="img"');
+    const named = (attr(attrs, "aria-labelledby") ?? "").split(" ");
+    const title = /<title id="([^"]+)">([^<]+)<\/title>/.exec(svg[2] as string);
+    const desc = /<desc id="([^"]+)">([^<]+)<\/desc>/.exec(svg[2] as string);
+    if (!title || !desc || !named.includes(title[1] as string) || !named.includes(desc[1] as string)) found.push("a chart is not named by its own title and description");
+    if (desc && !(desc[2] as string).includes(TIMELINE_WORDS.tableFollows)) found.push("a chart's description does not say a table follows");
+    if (/<(foreignObject|image|use|script)\b/.test(svg[2] as string)) found.push("a chart draws with something but rect and text");
+  }
+  const forms = [...page.matchAll(/<form\b([^>]*)>/g)].map((f) => `${attr(f[1] as string, "method") ?? ""} ${attr(f[1] as string, "action") ?? ""}`);
+  if (forms.some((f) => f !== "post /session/sign-out")) found.push(`a form that is not the sign-out: ${forms.join("; ")}`);
+  if (/<(form|button|input|select|textarea)\b/.test(mainOf(page))) found.push("the main landmark holds a control or a form");
+  return found;
+}
+
+/** Every thing in a page that needs a script, an inline rule or a tab stop out of order (TL6). */
+function scriptsOffProblems(html: string): string[] {
+  const page = strip(html);
+  const found: string[] = [];
+  for (const s of page.matchAll(/<script\b([^>]*)>/g)) if (attr(s[1] as string, "type") !== "application/json") found.push("a script element that is not a data block");
+  if (/<[^>]*\son[a-z]+\s*=/i.test(page)) found.push("an event-handler attribute");
+  if (/<[^>]*\sstyle\s*=/i.test(page)) found.push("an inline style attribute");
+  if (/<style\b/i.test(page)) found.push("a style element");
+  if (/<[^>]*javascript:/i.test(page)) found.push("a javascript: address");
+  if (/innerHTML/.test(page)) found.push("innerHTML");
+  for (const t of page.matchAll(/\stabindex="(-?\d+)"/g)) if (Number(t[1]) > 0) found.push(`a tab stop of ${t[1] as string}`);
+  return found;
+}
+
+/** What the refusal must be: the unknown path's page, byte for byte but for the script nonce. */
+const refusalProblems = (refused: { status: number; text: string }, unknown: { status: number; text: string }): string[] =>
+  refused.status === unknown.status && withoutNonce(refused.text) === withoutNonce(unknown.text) ? [] : ["the refusal is not the page of a path nothing serves"];
+
+/** Words the page must never show (TL12): the Conduit's codes, the bucketing names, the unit. */
+const NEVER = ["investigation_not_found", "right_required", "investigate", "fixed_interval", "weekday_hour", "interval_seconds", "investigation_scope", UNIT, "has_events", "held_by"];
+/** Every id that may be in the page only as a link's `?case=` query: the case's, and each holder's. */
+function idProblems(html: string, ids: readonly string[]): string[] {
+  const found = NEVER.filter((word) => strip(html).includes(word)).map((word) => `the page shows ${JSON.stringify(word)}`);
+  const page = strip(html).replace(/\shref="\/cases(?:\/timeline)?\?case=([^"&]+)(?:&amp;view=(?:time|week))?"/g, "");
+  for (const id of ids) if (page.includes(id)) found.push(`the page shows the id ${JSON.stringify(id)} outside a link's query`);
+  return found;
+}
+
+/** What a failed read draws: an alert, and no chart, no table, no bar (TL11). */
+function failedProblems(html: string): string[] {
+  const found: string[] = [];
+  if (!new RegExp(`<p role="alert">${TIMELINE_WORDS.unreadable.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</p>`).test(mainOf(html).replace(/&#39;/g, "'"))) found.push("the page does not say, as an alert, that the timeline could not be read");
+  if (/<(svg|table)\b/.test(mainOf(html))) found.push("a failed read draws a chart or a table");
+  return found;
+}
+
+// ------------------------------------------------------------------------------------------------ what the page should draw
+
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** A day as the page says it, written here again from the calendar (not from the page's module): "Monday 2 March 2026". */
+const dayWords = (iso: string): string => {
+  const at = new Date(iso);
+  return `${WEEKDAYS[(at.getUTCDay() + 6) % 7] as string} ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()] as string} ${at.getUTCFullYear()}`;
+};
+const r2 = (n: number): number => Math.round(n * 100) / 100;
+
+interface Bucket {
+  start: string;
+  end: string;
+  count: number;
+}
+const bucketsOf = (events: TimelineCase["events"], interval: number): Bucket[] =>
+  (histogramOf(events.filter((e) => (e.marking ?? 0) <= CLEARANCE), { bucketing: "fixed_interval", interval_seconds: interval })["buckets"] as Bucket[]);
+const countOf = (events: TimelineCase["events"]): number => events.filter((e) => (e.marking ?? 0) <= CLEARANCE).length;
+
+/** Every fault in the count over time as drawn against what the route sent (TL1 to TL4): the rows, the bars and their geometry. */
+function densityProblems(html: string, buckets: readonly Bucket[]): string[] {
+  const found: string[] = [];
+  const table = tablesOf(html)[0];
+  if (!table) return ["the page has no table of the periods"];
+  if (JSON.stringify(table.columns) !== JSON.stringify(TIMELINE_WORDS.periodColumns)) found.push(`the columns are ${JSON.stringify(table.columns)}`);
+  if (table.rows.length !== buckets.length) found.push(`the table has ${table.rows.length} rows, the route sent ${buckets.length}`);
+  const bars = rectsOf(html, "timeline-chart__bar");
+  if (bars.length !== buckets.length) found.push(`the chart has ${bars.length} bars, the route sent ${buckets.length}`);
+  const most = Math.max(...buckets.map((b) => b.count));
+  const t0 = Date.parse(buckets[0]?.start ?? "");
+  const span = Date.parse(buckets[buckets.length - 1]?.end ?? "") - t0;
+  buckets.forEach((b, i) => {
+    const row = table.rows[i];
+    if (row?.cells[0] !== b.count.toLocaleString("en-GB")) found.push(`row ${i} says ${JSON.stringify(row?.cells[0])}, the route ${b.count}`);
+    const bar = bars[i];
+    if (!bar) return;
+    const height = r2((b.count / most) * TALLEST);
+    if (bar.height !== height || bar.y !== r2(BAR_BASE - height)) found.push(`bar ${i} is ${bar.height} high at ${bar.y}, not ${height} for its row's ${b.count}`);
+    const x = r2(PLOT_LEFT + ((Date.parse(b.start) - t0) / span) * PLOT_WIDTH);
+    const width = r2(((Date.parse(b.end) - Date.parse(b.start)) / span) * PLOT_WIDTH);
+    if (bar.x !== x || bar.width !== width) found.push(`bar ${i} is at ${bar.x} ${bar.width} wide, not at ${x} ${width} wide for its period`);
+    if (row && bar.title !== `${row.head}: ${row.cells[0] as string} ${b.count === 1 ? "event" : "events"}`) found.push(`bar ${i}'s title ${JSON.stringify(bar.title)} is not its row's`);
+  });
+  return found;
+}
+
+/** The weekday and hour grid, counted here again from the events: `grid[weekday][hour]`, Monday first. */
+function gridOf(events: TimelineCase["events"]): number[][] {
+  const grid = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => 0));
+  for (const e of events.filter((one) => (one.marking ?? 0) <= CLEARANCE)) {
+    const at = new Date(e.at);
+    const day = grid[(at.getUTCDay() + 6) % 7] as number[];
+    day[at.getUTCHours()] = (day[at.getUTCHours()] ?? 0) + 1;
+  }
+  return grid;
+}
+
+/** Every fault in the weekday and hour grid as drawn against the events (TL4, TL5). */
+function gridProblems(html: string, events: TimelineCase["events"]): string[] {
+  const found: string[] = [];
+  const grid = gridOf(events);
+  const total = grid.flat().reduce((a, b) => a + b, 0);
+  const most = Math.max(...grid.flat());
+  const table = tablesOf(html)[0];
+  if (!table) return ["the page has no table of the grid"];
+  const hours = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
+  if (JSON.stringify(table.columns) !== JSON.stringify(["Day", ...hours, "Total", "Share of all events"])) found.push(`the columns are ${JSON.stringify(table.columns)}`);
+  if (JSON.stringify(table.rows.map((r) => r.head)) !== JSON.stringify(WEEKDAYS)) found.push(`the rows are ${JSON.stringify(table.rows.map((r) => r.head))}, not Monday first`);
+  let shares = 0;
+  grid.forEach((counts, d) => {
+    const row = table.rows[d];
+    const day = counts.reduce((a, b) => a + b, 0);
+    if (JSON.stringify(row?.cells.slice(0, 24)) !== JSON.stringify(counts.map(String))) found.push(`${WEEKDAYS[d] as string}'s hours are not its counts`);
+    if (row?.cells[24] !== String(day)) found.push(`${WEEKDAYS[d] as string}'s total is ${JSON.stringify(row?.cells[24])}, not ${day}`);
+    const share = Math.round((day / total) * 100);
+    if (row?.cells[25] !== `${share}%`) found.push(`${WEEKDAYS[d] as string}'s share is ${JSON.stringify(row?.cells[25])}, not ${share}%`);
+    shares += share;
+  });
+  if (Math.abs(shares - 100) > 3) found.push(`the shares sum to ${shares}`);
+  const cells = rectsOf(html, "timeline-grid__cell");
+  if (cells.length !== 168) found.push(`the grid has ${cells.length} cells, not 168`);
+  cells.forEach((cell, i) => {
+    const count = (grid[Math.floor(i / 24)] as number[])[i % 24] as number;
+    const step = count === 0 ? 0 : Math.ceil((count / most) * 5);
+    if (!cell.cls.split(" ").includes(`timeline-grid__cell--${step}`)) found.push(`cell ${i} is ${JSON.stringify(cell.cls)}, not step ${step} for its ${count}`);
+    if (!cell.title.endsWith(`: ${count} ${count === 1 ? "event" : "events"}`)) found.push(`cell ${i}'s title ${JSON.stringify(cell.title)} is not its count`);
+  });
+  return found;
+}
+
+// ------------------------------------------------------------------------------------------------ the census (TL13)
+
+type Census = Record<keyof typeof CENSUS, { drawn: readonly string[]; left: readonly string[] }>;
+const CENSUS_LIMIT_MS = 60_000;
+
+/** A change of each field, on a real answer: the page must change for a drawn one and not for a left-out one. */
+const CHANGES: Record<string, (body: Record<string, unknown>) => void> = {
+  "Histogram.bucketing": (b) => void (b["bucketing"] = "categorical"),
+  "Histogram.buckets": (b) => void (b["buckets"] = (b["buckets"] as unknown[]).slice(1)),
+  "Histogram.total": (b) => void (b["total"] = (b["total"] as number) + 1),
+  "HistogramBucket.start": (b) => void ((b["buckets"] as Record<string, unknown>[])[0]!["start"] = "1999-01-01T00:00:00Z"),
+  "HistogramBucket.end": (b) => void ((b["buckets"] as Record<string, unknown>[])[0]!["end"] = "2099-01-01T00:00:00Z"),
+  "HistogramBucket.weekday": (b) => void ((b["buckets"] as Record<string, unknown>[])[0]!["weekday"] = 6),
+  "HistogramBucket.hour": (b) => void ((b["buckets"] as Record<string, unknown>[])[0]!["hour"] = 23),
+  "HistogramBucket.label": (b) => (b["buckets"] as Record<string, unknown>[]).forEach((one) => void (one["label"] = "a label")),
+  "HistogramBucket.count": (b) => {
+    const first = (b["buckets"] as Record<string, unknown>[])[0]!;
+    first["count"] = (first["count"] as number) + 1;
+    b["total"] = (b["total"] as number) + 1;
+  },
+  "CaseEvents.has_events": (b) => void (b["has_events"] = true),
+  "CaseEvents.held_by": (b) => void (b["held_by"] = (b["held_by"] as unknown[]).slice(1)),
+  "CaseEventHolder.investigation_id": (b) => void ((b["held_by"] as Record<string, unknown>[])[0]!["investigation_id"] = "c-other"),
+  "CaseEventHolder.name": (b) => void ((b["held_by"] as Record<string, unknown>[])[0]!["name"] = "Another name"),
+};
+
+/** Which page a field is seen on: the grid for a weekday or an hour, the holders' sentence for theirs, the count over time otherwise. */
+interface CensusWorlds {
+  counts: World;
+  holders: World;
+}
+
+async function pagesFor(worlds: CensusWorlds, field: string, change?: (body: Record<string, unknown>) => void): Promise<string> {
+  const [model] = field.split(".");
+  const real = (body: Record<string, unknown>): Record<string, unknown> => {
+    const copy = JSON.parse(JSON.stringify(body)) as Record<string, unknown>;
+    change?.(copy);
+    return copy;
+  };
+  if (model === "CaseEvents" || model === "CaseEventHolder") {
+    const body = { has_events: false, held_by: [{ investigation_id: "c-ferry", name: "Ferry crossings" }, { investigation_id: "c-pier", name: null }] };
+    worlds.holders.fixture.holders_answer = { status: 200, body: real(body) };
+    return (await getAs(worlds.holders, pageOf(CASE))).text;
+  }
+  const week = field === "HistogramBucket.weekday" || field === "HistogramBucket.hour";
+  const body = histogramOf(FORTY.filter((e) => (e.marking ?? 0) <= CLEARANCE), week ? { bucketing: "weekday_hour" } : { bucketing: "fixed_interval", interval_seconds: DAY });
+  worlds.counts.fixture.histogram_answer = () => ({ status: 200, body: real(body) });
+  return (await getAs(worlds.counts, pageOf(CASE, week ? "week" : undefined))).text;
+}
+
+async function censusProblems(census: Census): Promise<string[]> {
+  const found: string[] = [];
+  const worlds: CensusWorlds = { counts: await world(), holders: await world({ events: [] }) };
+  for (const [model, { drawn, left }] of Object.entries(census)) {
+    for (const field of [...drawn, ...left]) {
+      const name = `${model}.${field}`;
+      const change = CHANGES[name];
+      if (!change) {
+        found.push(`${name} has no change to try`);
+        continue;
+      }
+      // The main landmark: what the page draws from the answer (the layout around it carries each session's own token).
+      const same = mainOf(await pagesFor(worlds, name)) === mainOf(await pagesFor(worlds, name, change));
+      if (drawn.includes(field) && same) found.push(`${name} is drawn but changes nothing`);
+      if (left.includes(field) && !same) found.push(`${name} is left out but changes the page`);
+    }
+  }
+  return found;
+}
+
+// ------------------------------------------------------------------------------------------------ the source checks (TL14)
+
+const AMERICAN = /\b(color|center|organization|behavior|analyze|favorite|gray|canceled|license[ds]?)\b/;
+const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1").replace(/\{#[\s\S]*?#\}/g, "");
+const sourcesOfThePage = (): { name: string; text: string }[] =>
+  ["server/timeline.ts", "server/views/timelineWords.ts", "tree-govuk/timeline.njk"].map((name) => ({ name, text: read(PAGES_DIR, name) }));
+/** The page's code chooses nothing of what is drawn: no filter, sort, slice or cut, in the module, its words or its template. */
+function choosingProblems(sources: readonly { name: string; text: string }[]): string[] {
+  const found: string[] = [];
+  for (const s of sources) {
+    const code = withoutComments(s.text);
+    for (const m of code.matchAll(/\.(filter|sort|slice|splice|toSorted)\(|\|\s*(sort|truncate|first|last|batch|slice)\b/g)) found.push(`${s.name} chooses what is drawn: ${m[0]}`);
+  }
+  return found;
+}
+
+// ------------------------------------------------------------------------------------------------ the cases
+
+describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
+  it("TL1: by the day, the case alone in the filter; the total said; one row and one bar a day that holds events, and the empty days said", async () => {
+    const w = await world();
+    const res = await getAs(w, pageOf(CASE));
+    expect(res.status).toBe(200);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY)]);
+    const body = JSON.parse(w.conduit.calls[0]?.body ?? "{}") as { filter: Record<string, unknown> };
+    expect(Object.keys(body.filter)).toEqual(["investigation_scope"]);
+    const buckets = bucketsOf(FORTY, DAY);
+    expect(buckets).toHaveLength(40);
+    expect(densityProblems(res.text, buckets)).toEqual([]);
+    expect(tablesOf(res.text)[0]?.rows.map((r) => r.head)).toEqual(buckets.map((b) => dayWords(b.start)));
+    expect(mainText(res.text)).toContain("Counted by the day.");
+    expect(mainText(res.text)).toContain(`${countOf(FORTY)} events in all.`);
+    expect(mainText(res.text)).toContain("Periods with no events are not listed.");
+    expect(mainText(res.text)).toContain("Times are in UTC, as the Conduit counts them.");
+    expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "The case's timeline" });
+  });
+
+  it("TL2: every event on one day is asked again by the hour, and drawn by the hour", async () => {
+    const w = await world({ events: ONE_DAY });
+    const res = await getAs(w, pageOf(CASE));
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 3600)]);
+    const buckets = bucketsOf(ONE_DAY, 3600);
+    expect(buckets.length).toBeLessThanOrEqual(24);
+    expect(densityProblems(res.text, buckets)).toEqual([]);
+    expect(tablesOf(res.text)[0]?.rows.map((r) => r.head)).toEqual([
+      "Thursday 14 May 2026, 09:00 to 10:00",
+      "Thursday 14 May 2026, 10:00 to 11:00",
+      "Thursday 14 May 2026, 14:00 to 15:00",
+      "Thursday 14 May 2026, 23:00 to 00:00",
+    ]);
+    expect(mainText(res.text)).toContain("Counted by the hour.");
+    expect(mainText(res.text)).not.toContain("Counted by the day.");
+  });
+
+  it("TL3: a span over 400 days is asked again by 7 days, then by 30 and by 365, nothing cut and the total the same", async () => {
+    const six = await world({ events: SIX_YEARS });
+    const res = await getAs(six, pageOf(CASE));
+    expect(calls(six.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 7 * DAY)]);
+    const weeks = bucketsOf(SIX_YEARS, 7 * DAY);
+    expect(bucketsOf(SIX_YEARS, DAY).length).toBeGreaterThan(400);
+    expect(weeks.length).toBeLessThanOrEqual(400);
+    expect(densityProblems(res.text, weeks)).toEqual([]);
+    // Epoch-aligned weeks start on a Thursday: the first period's start is said, and each row its own start and end.
+    expect(mainText(res.text)).toContain("Counted in 7-day periods, from Thursday 26 December 2019.");
+    expect(tablesOf(res.text)[0]?.rows[0]?.head).toBe("Thursday 26 December 2019 to Wednesday 1 January 2020");
+    expect(mainText(res.text)).toContain(`${SIX_YEARS.length} events in all.`);
+
+    const decades = await world({ events: DECADES });
+    const long = await getAs(decades, pageOf(CASE));
+    expect(calls(decades.conduit)).toEqual([1, 7, 30, 365].map((n) => ask(CASE, "fixed_interval", n * DAY)));
+    expect(bucketsOf(DECADES, 30 * DAY).length).toBeGreaterThan(400);
+    expect(densityProblems(long.text, bucketsOf(DECADES, 365 * DAY))).toEqual([]);
+    expect(mainText(long.text)).toMatch(/Counted in 365-day periods, from [A-Z][a-z]+day \d+ [A-Z][a-z]+ \d{4}\./);
+    expect(mainText(long.text)).toContain(`${DECADES.length.toLocaleString("en-GB")} events in all.`);
+    const sum = tablesOf(long.text)[0]?.rows.reduce((n, r) => n + Number((r.cells[0] ?? "").replace(/,/g, "")), 0);
+    expect(sum).toBe(DECADES.length);
+  });
+
+  it("TL4: each bar is its row's count in its period's place, and each grid cell's class its count's step", async () => {
+    const w = await world();
+    expect(densityProblems((await getAs(w, pageOf(CASE))).text, bucketsOf(FORTY, DAY))).toEqual([]);
+    expect(gridProblems((await getAs(w, pageOf(CASE, "week"))).text, FORTY)).toEqual([]);
+  });
+
+  it("TL5: by weekday and hour, one read; seven rows Monday first, 24 hours, each day's total and share; the grid of 168 cells", async () => {
+    const w = await world();
+    const res = await getAs(w, pageOf(CASE, "week"));
+    expect(res.status).toBe(200);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "weekday_hour")]);
+    expect(gridProblems(res.text, FORTY)).toEqual([]);
+    expect(mainText(res.text)).toContain("Times are in UTC, as the Conduit counts them.");
+    expect(tablesOf(res.text)[0]?.caption).toBe("Events by weekday and hour, in UTC");
+    // `view=time` is the count over time, as no view is.
+    w.conduit.calls.splice(0);
+    await getAs(w, pageOf(CASE, "time"));
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY)]);
+  });
+
+  it("TL6: whole in structure, no inline style, no script but the data block, its stops in order on both views", async () => {
+    const w = await world();
+    for (const view of [undefined, "week"]) {
+      const res = await getAs(w, pageOf(CASE, view));
+      expect(structureProblems(res.text), view).toEqual([]);
+      expect(scriptsOffProblems(res.text), view).toEqual([]);
+      const other = view === "week" ? { href: pageOf(CASE, "time"), text: "Over time" } : { href: pageOf(CASE, "week"), text: "By weekday and hour" };
+      expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", "Sign out", other.href, `/cases?case=${CASE}`, "/"]);
+      expect(focusable(res.text)[2]?.text).toBe(other.text);
+    }
+  });
+
+  it("TL7: no events of its own: the holders asked once, each named a link to its case, in the route's order", async () => {
+    const w = await world({ events: [] });
+    const res = await getAs(w, pageOf(CASE));
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), `GET ${holdersOf(CASE)}`]);
+    const sentence = /<p>(This case holds no events of its own[\s\S]*?)<\/p>/.exec(mainOf(res.text))?.[1] ?? "";
+    expect(unescape(sentence.replace(/<[^>]+>/g, ""))).toBe(
+      "This case holds no events of its own: events stay with the case they were loaded into. The events of the datasets it reads are in Ferry crossings and an untitled case.",
+    );
+    expect([...sentence.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2]])).toEqual([
+      ["/cases?case=c-ferry", "Ferry crossings"],
+      ["/cases?case=c-pier", "an untitled case"],
+    ]);
+    expect(rectsOf(res.text, "timeline-chart__bar")).toEqual([]);
+    expect(tablesOf(res.text)).toEqual([]);
+    // The same for the grid.
+    w.conduit.calls.splice(0);
+    const week = await getAs(w, pageOf(CASE, "week"));
+    expect(calls(w.conduit)).toEqual([ask(CASE, "weekday_hour"), `GET ${holdersOf(CASE)}`]);
+    expect(mainText(week.text)).toContain("are in Ferry crossings and an untitled case");
+  });
+
+  it("TL8: no events and no holder: the case has no dated events, with no chart and no table", async () => {
+    const w = await world({ events: [], cases: [harbour([]), { id: "c-ferry", name: "Ferry", owning_unit: UNIT, datasets: [], events: FORTY }] });
+    const res = await getAs(w, pageOf(CASE));
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), `GET ${holdersOf(CASE)}`]);
+    expect(mainText(res.text)).toContain("This case has no dated events.");
+    expect(mainOf(res.text)).not.toMatch(/<(svg|table)\b/);
+    expect(mainText(res.text)).not.toContain("Periods with no events");
+    // A holders' answer that says the case does hold events (none dated): the same sentence.
+    const odd = await world({ events: [], holders_answer: { status: 200, body: { has_events: true, held_by: [] } } });
+    expect(mainText((await getAs(odd, pageOf(CASE))).text)).toContain("This case has no dated events.");
+  });
+
+  it("TL9: no level, another unit, no such case, no right: the very page of a path nothing serves, after one call; a bad query asks nothing", async () => {
+    const w = await world();
+    const unknown = await getAs(w, NOWHERE);
+    expect(unknown.status).toBe(404);
+    for (const caseId of ["c-unshared", "c-away", "c-no-such-case"]) {
+      for (const view of [undefined, "week"]) {
+        w.conduit.calls.splice(0);
+        const res = await getAs(w, pageOf(caseId, view));
+        expect(refusalProblems(res, unknown), `${caseId} ${view}`).toEqual([]);
+        expect(calls(w.conduit), caseId).toEqual([view === "week" ? ask(caseId, "weekday_hour") : ask(caseId, "fixed_interval", DAY)]);
+      }
+    }
+    const unrighted = await world({ rights: [] });
+    expect(refusalProblems(await getAs(unrighted, pageOf(CASE)), await getAs(unrighted, NOWHERE))).toEqual([]);
+    // The holders' own refusal is the same page.
+    const holders = await world({ events: [], holders_answer: { status: 404, body: NOT_FOUND_CASE } });
+    expect(refusalProblems(await getAs(holders, pageOf(CASE)), await getAs(holders, NOWHERE))).toEqual([]);
+    const queries = ["", "?case=", `?case=${CASE}&case=c-ferry`, "?case=.", "?case=..", "?case=%2E%2E", `?case=${CASE}&view=month`, `?case=${CASE}&view=`, `?case=${CASE}&view=week&view=time`, `?view=week`];
+    for (const query of queries) {
+      w.conduit.calls.splice(0);
+      const res = await getAs(w, `${PATH}${query}`);
+      expect(refusalProblems(res, unknown), query).toEqual([]);
+      expect(calls(w.conduit), query).toEqual([]);
+    }
+  });
+
+  it("TL10: a body missing any field the models send, of the wrong shape, of another bucketing, out of order or mis-totalled is could not be read", async () => {
+    const day = histogramOf(FORTY.filter((e) => (e.marking ?? 0) <= CLEARANCE), { bucketing: "fixed_interval", interval_seconds: DAY });
+    const week = histogramOf(FORTY.filter((e) => (e.marking ?? 0) <= CLEARANCE), { bucketing: "weekday_hour" });
+    const holders = { has_events: false, held_by: [{ investigation_id: "c-ferry", name: "Ferry crossings" }] };
+    const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+    const bodies: [string, string | undefined, Record<string, unknown>, "histogram" | "holders"][] = [];
+    for (const field of REQUIRED.Histogram) {
+      const b = copy(day);
+      delete b[field];
+      bodies.push([`Histogram.${field}`, undefined, b, "histogram"]);
+    }
+    for (const field of REQUIRED.HistogramBucket) {
+      for (const [view, source] of [[undefined, day], ["week", week]] as const) {
+        const b = copy(source);
+        delete (b["buckets"] as Record<string, unknown>[])[0]![field];
+        bodies.push([`HistogramBucket.${field} ${view ?? "time"}`, view, b, "histogram"]);
+      }
+    }
+    for (const field of REQUIRED.CaseEvents) {
+      const b = copy(holders) as Record<string, unknown>;
+      delete b[field];
+      bodies.push([`CaseEvents.${field}`, undefined, b, "holders"]);
+    }
+    for (const field of REQUIRED.CaseEventHolder) {
+      const b = copy(holders) as Record<string, unknown>;
+      delete (b["held_by"] as Record<string, unknown>[])[0]![field];
+      bodies.push([`CaseEventHolder.${field}`, undefined, b, "holders"]);
+    }
+    const wrong = (change: (b: Record<string, unknown>) => void, source = day): Record<string, unknown> => {
+      const b = copy(source);
+      change(b);
+      return b;
+    };
+    bodies.push(["another bucketing", undefined, wrong((b) => void (b["bucketing"] = "weekday_hour")), "histogram"]);
+    bodies.push(["the grid's answer for the count over time", undefined, copy(week), "histogram"]);
+    bodies.push(["a count as text", undefined, wrong((b) => void ((b["buckets"] as Record<string, unknown>[])[0]!["count"] = "3")), "histogram"]);
+    bodies.push(["a start that is not a time", undefined, wrong((b) => void ((b["buckets"] as Record<string, unknown>[])[0]!["start"] = "soon")), "histogram"]);
+    bodies.push(["periods out of order", undefined, wrong((b) => void (b["buckets"] as unknown[]).reverse()), "histogram"]);
+    bodies.push(["a total not the buckets' sum", undefined, wrong((b) => void (b["total"] = (b["total"] as number) + 1)), "histogram"]);
+    bodies.push(["a weekday of 7", "week", wrong((b) => void ((b["buckets"] as Record<string, unknown>[])[0]!["weekday"] = 7), week), "histogram"]);
+    bodies.push(["a cell twice", "week", wrong((b) => void (b["buckets"] as unknown[]).push((b["buckets"] as unknown[])[0]), week), "histogram"]);
+    bodies.push(["held_by not a list", undefined, { has_events: false, held_by: "c-ferry" }, "holders"]);
+    const counts = await world();
+    const holding = await world({ events: [] });
+    for (const [label, view, body, route] of bodies) {
+      const w = route === "holders" ? holding : counts;
+      if (route === "holders") w.fixture.holders_answer = { status: 200, body };
+      else w.fixture.histogram_answer = () => ({ status: 200, body });
+      const res = await getAs(w, pageOf(CASE, view));
+      expect(res.status, label).toBe(502);
+      expect(failedProblems(res.text), label).toEqual([]);
+    }
+  }, CENSUS_LIMIT_MS);
+
+  it("TL11: a failed read draws nothing of the timeline (502); an ended session says to sign in again (401)", async () => {
+    const failures: WorldOptions[] = [
+      { histogram_answer: () => ({ status: 500, body: {} }) },
+      { histogram_answer: () => ({ status: 429, body: { detail: "slow down" } }) },
+      { histogram_answer: () => ({ status: 422, body: { detail: [] } }) },
+      { histogram_answer: () => ({ status: 200, body: "not json" }) },
+      // The first read answers; the second, by the hour, fails: nothing is drawn of either.
+      { events: ONE_DAY, histogram_answer: (n) => (n === 1 ? { status: 500, body: {} } : undefined) },
+      { no_answer: "histogram" },
+      { events: [], holders_answer: { status: 500, body: {} } },
+      { events: [], no_answer: "holders" },
+    ];
+    for (const options of failures) {
+      const w = await world(options);
+      const res = await getAs(w, pageOf(CASE));
+      expect(res.status, JSON.stringify(options)).toBe(502);
+      expect(failedProblems(res.text)).toEqual([]);
+    }
+    const closed = await world({ conduitUrl: await closedAddress() });
+    expect(failedProblems((await getAs(closed, pageOf(CASE))).text)).toEqual([]);
+    const ended = await world({ histogram_answer: () => ({ status: 401, body: { detail: "Not authenticated" } }) });
+    const res = await getAs(ended, pageOf(CASE));
+    expect(res.status).toBe(401);
+    expect(mainText(res.text)).toContain(refusalWords(401, undefined, ""));
+    expect(mainOf(res.text)).not.toMatch(/<(svg|table)\b/);
+  });
+
+  it("TL12: no id is in the page but the case's and a holder's, each only in a link's query", async () => {
+    const w = await world();
+    for (const view of [undefined, "week"]) expect(idProblems((await getAs(w, pageOf(CASE, view))).text, [CASE, "c-ferry", "c-pier"])).toEqual([]);
+    const none = await world({ events: [] });
+    expect(idProblems((await getAs(none, pageOf(CASE))).text, [CASE, "c-ferry", "c-pier"])).toEqual([]);
+  });
+
+  it("TL13: every field of the four models is drawn or named as left out; a drawn field changes the page and a left-out one does not", async () => {
+    expect(await censusProblems(CENSUS)).toEqual([]);
+  }, CENSUS_LIMIT_MS);
+
+  it("TL14: the GOV.UK tree serves the page and the Default tree does not; the lists and the case page name it; its words are British", async () => {
+    const w = await world({ tree: "default" });
+    const unknown = await getAs(w, NOWHERE);
+    const res = await getAs(w, pageOf(CASE));
+    expect(res.status).toBe(404);
+    expect(withoutNonce(res.text)).toBe(withoutNonce(unknown.text));
+    expect(calls(w.conduit)).toEqual([]);
+    const page = PAGES.find((p) => p.path === PATH);
+    expect(page?.id).toBe("timeline-playback");
+    expect(page?.trees).toEqual(["govuk"]);
+    expect(page?.methods).toEqual(["GET"]);
+    expect(read(PAGES_DIR, "tree-govuk", "routes.yaml")).toMatch(/^ {2}- \/cases\/timeline$/m);
+    // The page's module imports the shared package's sentence parts, so the build bundles it with the package's own source.
+    expect(sharedPackageEntries(join(PAGES_DIR, "server"))).toContain(join(PAGES_DIR, "server", "timeline.ts"));
+    // GR1a's case page links to it, by the case page's own view and template.
+    const view = caseView(
+      CASE,
+      { id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct", owning_unit: UNIT, domains: [], datasets: [] },
+      { priority: "", requirements: [] },
+      [],
+      [{ id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct", domains: [], tab_hidden: false, datasets: [], dataset_ids: [], level: "viewer" }],
+    );
+    expect(view?.timeline).toBe(pageOf(CASE));
+    expect(read(PAGES_DIR, "tree-govuk", "cases.njk")).toContain('<p><a href="{{ view.timeline }}">{{ words.timeline }}</a></p>');
+    const g = await world();
+    for (const method of ["post", "put", "patch", "delete"] as const) {
+      const r = await request(g.app)[method](pageOf(CASE)).set("Cookie", g.cookie).set("X-CSRF-Token", g.csrf).type("form").send({ _csrf: g.csrf });
+      expect(r.status, method).toBe(404);
+    }
+    expect(calls(g.conduit)).toEqual([]);
+    const sources = sourcesOfThePage();
+    for (const s of sources) expect([...withoutComments(s.text).matchAll(new RegExp(AMERICAN.source, "gi"))].map((m) => m[0]), s.name).toEqual([]);
+    expect(choosingProblems(sources)).toEqual([]);
+  });
+
+  it("TL15: each read as the person with nothing of the browser's; no sign-in asks nothing; markup drawn as text", async () => {
+    const w = await world({ events: [] , cases: [harbour([]), { id: "c-ferry", name: "<b>Ferry</b> & <script>x()</script>", owning_unit: UNIT, datasets: ["ds-harbour"], events: FORTY }] });
+    const res = await getAs(w, pageOf(CASE)).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x").set("X-Forwarded-For", "203.0.113.9");
+    expect(w.conduit.calls).toHaveLength(2);
+    for (const call of w.conduit.calls) {
+      expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
+      for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
+    }
+    expect(mainOf(res.text)).toContain("&lt;b&gt;Ferry&lt;/b&gt; &amp; &lt;script&gt;x()&lt;/script&gt;");
+    expect(scriptsOffProblems(res.text)).toEqual([]);
+    w.conduit.calls.splice(0);
+    const unsigned = await request(w.app).get(pageOf(CASE));
+    expect(unsigned.status).toBe(302);
+    expect(unsigned.headers["location"]).toBe("/session/sign-in");
+    expect(calls(w.conduit)).toEqual([]);
+  });
+
+  describe("TL16: each check is red against the real page with one thing changed", () => {
+    it("TL16: the reads' check fails for inherited or node_ids sent, another interval, the daily answer drawn as one bar, the first 400 days", async () => {
+      const real = [ask(CASE, "fixed_interval", DAY)];
+      const sentWith = (extra: Record<string, unknown>): string =>
+        `POST ${HISTOGRAM} ${JSON.stringify({ filter: { investigation_scope: CASE, ...extra }, bucketing: "fixed_interval", interval_seconds: DAY })}`;
+      expect(real).not.toEqual([sentWith({ inherited: { datasets: ["ds-harbour"] } })]);
+      expect(real).not.toEqual([sentWith({ node_ids: ["n-1"] })]);
+      expect(real).not.toEqual([ask(CASE, "fixed_interval", 3600)]);
+      // The daily answer of one day drawn as one bar: one row, not the hours.
+      const w = await world({ events: ONE_DAY });
+      const page = (await getAs(w, pageOf(CASE))).text;
+      const oneBar = page.replace(/<tbody>[\s\S]*?<\/tbody>/, `<tbody><tr><th scope="row">Thursday 14 May 2026</th><td>5</td></tr></tbody>`);
+      expect(densityProblems(oneBar, bucketsOf(ONE_DAY, 3600))).not.toEqual([]);
+      // The first 400 days drawn: a page-side cut of the daily answer.
+      const six = await world({ events: SIX_YEARS });
+      const weeks = (await getAs(six, pageOf(CASE))).text;
+      expect(densityProblems(weeks, bucketsOf(SIX_YEARS, 7 * DAY))).toEqual([]);
+      const firstDays = bucketsOf(SIX_YEARS, DAY).slice(0, 400);
+      expect(densityProblems(weeks, firstDays)).not.toEqual([]);
+    });
+
+    it("TL16: the bars' check fails for a bar from another row's count, a bar out of place; the grid's for Sunday first and a cell's step", async () => {
+      const w = await world();
+      const real = (await getAs(w, pageOf(CASE))).text;
+      const buckets = bucketsOf(FORTY, DAY);
+      expect(densityProblems(real, buckets)).toEqual([]);
+      const bars = [...real.matchAll(/<rect class="timeline-chart__bar"[^>]*>/g)].map((m) => m[0]);
+      const h = (tag: string): string => /height="[^"]*"/.exec(tag)?.[0] ?? "";
+      const tallest = bars.find((b) => h(b) === `height="${TALLEST}"`) as string;
+      const shorter = bars.find((b) => h(b) !== h(tallest)) as string;
+      expect(densityProblems(real.replace(shorter, shorter.replace(h(shorter), h(tallest))), buckets)).not.toEqual([]);
+      const x = (tag: string): string => /\sx="[^"]*"/.exec(tag)?.[0] ?? "";
+      expect(densityProblems(real.replace(bars[1] as string, (bars[1] as string).replace(x(bars[1] as string), x(bars[2] as string))), buckets)).not.toEqual([]);
+      const week = (await getAs(w, pageOf(CASE, "week"))).text;
+      expect(gridProblems(week, FORTY)).toEqual([]);
+      const rows = [...week.matchAll(/<tr><th scope="row">(Monday|Sunday)<\/th>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+      const sundayFirst = week.replace(rows[0] as string, "@@").replace(rows[1] as string, rows[0] as string).replace("@@", rows[1] as string);
+      expect(sundayFirst).not.toBe(week);
+      expect(gridProblems(sundayFirst, FORTY)).not.toEqual([]);
+      const cell = /timeline-grid__cell--([1-5])/.exec(week) as RegExpExecArray;
+      expect(gridProblems(week.replace(cell[0], `timeline-grid__cell--${cell[1] === "5" ? "4" : "5"}`), FORTY)).not.toEqual([]);
+    });
+
+    it("TL16: structure and scripts off fail for a style attribute, a script, innerHTML, a control, a chart unnamed or with no table said", async () => {
+      const w = await world();
+      const real = (await getAs(w, pageOf(CASE))).text;
+      expect(scriptsOffProblems(real)).toEqual([]);
+      const bar = /<rect class="timeline-chart__bar"[^>]*>/.exec(real)?.[0] as string;
+      expect(scriptsOffProblems(real.replace(bar, bar.replace(/height="[^"]*"/, 'style="height: 40px"')))).not.toEqual([]);
+      expect(scriptsOffProblems(real.replace("</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
+      expect(scriptsOffProblems(real.replace("</main>", "<p data-x=\"innerHTML\"></p></main>"))).not.toEqual([]);
+      expect(structureProblems(real)).toEqual([]);
+      expect(structureProblems(real.replace("</h1>", '</h1><form method="post" action="/x"><button>Go</button></form>'))).not.toEqual([]);
+      expect(structureProblems(real.replace(' role="img"', ""))).not.toEqual([]);
+      expect(structureProblems(real.replace(TIMELINE_WORDS.tableFollows, ""))).not.toEqual([]);
+      expect(structureProblems(real.replace(/<caption[^>]*>[^<]*<\/caption>/, ""))).not.toEqual([]);
+      expect(structureProblems(real.replace("</h1>", "</h1><h3>Skipped</h3>"))).not.toEqual([]);
+      // A link taken out of the tab order.
+      const stops = focusable(real.replace('<a href="/cases?case=', '<span data-href="/cases?case=')).map((s) => s.href);
+      expect(stops).not.toContain(`/cases?case=${CASE}`);
+    });
+
+    it("TL16: the holders' sentence fails for a holder dropped or named without its link; the empty case for an empty chart", async () => {
+      const w = await world({ events: [] });
+      const real = (await getAs(w, pageOf(CASE))).text;
+      const links = (html: string): string[][] => [...mainOf(html).matchAll(/<a href="(\/cases\?case=c-(?!harbour)[^"]+)">([^<]+)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2] as string]);
+      const expected = [["/cases?case=c-ferry", "Ferry crossings"], ["/cases?case=c-pier", "an untitled case"]];
+      expect(links(real)).toEqual(expected);
+      expect(links(real.replace(/ and <a href="\/cases\?case=c-pier">an untitled case<\/a>/, ""))).not.toEqual(expected);
+      expect(links(real.replace('<a href="/cases?case=c-ferry">Ferry crossings</a>', "Ferry crossings"))).not.toEqual(expected);
+      const none = await world({ events: [], holders_answer: { status: 200, body: { has_events: false, held_by: [] } } });
+      const empty = (await getAs(none, pageOf(CASE))).text;
+      expect(mainOf(empty)).not.toMatch(/<(svg|table)\b/);
+      expect(mainOf(empty.replace("</h1>", '</h1><svg role="img"></svg><table></table>'))).toMatch(/<(svg|table)\b/);
+    });
+
+    it("TL16: the refusal's check fails for its own words and the 403 passed through; the failure's for an empty timeline; ids for one printed", async () => {
+      const w = await world();
+      const unknown = await getAs(w, NOWHERE);
+      const refused = await getAs(w, pageOf("c-away"));
+      expect(refusalProblems(refused, unknown)).toEqual([]);
+      expect(refusalProblems({ status: 404, text: refused.text.replace("That page could not be found.", "You may not see this case.") }, unknown)).not.toEqual([]);
+      expect(refusalProblems({ status: 403, text: refused.text }, unknown)).not.toEqual([]);
+      const failedWorld = await world({ histogram_answer: () => ({ status: 500, body: {} }) });
+      const failed = (await getAs(failedWorld, pageOf(CASE))).text;
+      expect(failedProblems(failed)).toEqual([]);
+      expect(failedProblems(failed.replace('<p role="alert">', "<p>"))).not.toEqual([]);
+      expect(failedProblems(failed.replace("</h1>", '</h1><table class="table"></table>'))).not.toEqual([]);
+      const real = (await getAs(w, pageOf(CASE))).text;
+      expect(idProblems(real, [CASE])).toEqual([]);
+      expect(idProblems(real.replace("</h1>", `</h1><p>${CASE}</p>`), [CASE])).not.toEqual([]);
+      expect(idProblems(real.replace("</h1>", "</h1><p>investigation_not_found</p>"), [CASE])).not.toEqual([]);
+      expect(idProblems(real.replace("</h1>", `</h1><a href="/x?id=${CASE}">x</a>`), [CASE])).not.toEqual([]);
+    });
+
+    it("TL16: the census fails for a left-out field claimed as drawn, and a drawn field claimed as left out", async () => {
+      const moved = (model: keyof typeof CENSUS, field: string, to: "drawn" | "left"): Census => {
+        const { drawn: d, left: l } = CENSUS[model];
+        const without = (list: readonly string[]): string[] => list.filter((f) => f !== field);
+        return { ...CENSUS, [model]: to === "drawn" ? { drawn: [...d, field], left: without(l) } : { drawn: without(d), left: [...l, field] } };
+      };
+      const only = (census: Census, model: keyof typeof CENSUS): Census => ({ [model]: census[model] }) as Census;
+      expect(await censusProblems(only(moved("HistogramBucket", "label", "drawn"), "HistogramBucket"))).toEqual(["HistogramBucket.label is drawn but changes nothing"]);
+      expect(await censusProblems(only(moved("HistogramBucket", "count", "left"), "HistogramBucket"))).toEqual(["HistogramBucket.count is left out but changes the page"]);
+      expect(await censusProblems(only(moved("CaseEventHolder", "name", "left"), "CaseEventHolder"))).toEqual(["CaseEventHolder.name is left out but changes the page"]);
+    }, CENSUS_LIMIT_MS);
+
+    it("TL16: the source checks fail for a filter, a sort or a cut in the page's code", () => {
+      const sources = sourcesOfThePage();
+      expect(choosingProblems(sources)).toEqual([]);
+      const planted = (name: string, change: (text: string) => string): { name: string; text: string }[] => sources.map((s) => (s.name === name ? { ...s, text: change(s.text) } : s));
+      expect(choosingProblems(planted("server/views/timelineWords.ts", (t) => `${t}\nconst x = [].slice(0, 400);\n`))).not.toEqual([]);
+      expect(choosingProblems(planted("server/timeline.ts", (t) => `${t}\nconst y = [].filter(Boolean);\n`))).not.toEqual([]);
+      expect(choosingProblems(planted("tree-govuk/timeline.njk", (t) => t.replace("in body.rows %}", "in body.rows | first %}")))).not.toEqual([]);
+    });
+
+    it("TL16: the fixture Conduit refuses what the real routes refuse, in their order, and sends only the periods that hold events", async () => {
+      const w = await world({ rights: [] });
+      const post = async (body: unknown, headers: Record<string, string> = {}, method = "POST"): Promise<{ status: number; body: unknown }> => {
+        const res = await fetch(`${w.conduit.url}${HISTOGRAM}`, { method, headers: { "Content-Type": "application/json", ...headers }, ...(method === "GET" ? {} : { body: JSON.stringify(body) }) });
+        return { status: res.status, body: await res.json() };
+      };
+      const as = { Authorization: `Bearer ${w.reader.token}` };
+      const good = { filter: { investigation_scope: CASE }, bucketing: "fixed_interval", interval_seconds: DAY };
+      expect(await post(good)).toEqual({ status: 401, body: { detail: "Not authenticated" } });
+      expect(await post(good, { Authorization: "Bearer someone-else" })).toEqual({ status: 401, body: { detail: UNKNOWN_BEARER } });
+      expect(await post(good, as, "GET")).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
+      // The right before the body and the case's gate.
+      expect(await post({ filter: { investigation_scope: "c-no-such-case" } , bucketing: "fixed_interval" }, as)).toEqual({ status: 403, body: RIGHT_REFUSAL });
+      const w2 = await world();
+      const as2 = { Authorization: `Bearer ${w2.reader.token}` };
+      const post2 = async (body: unknown): Promise<{ status: number; body: unknown }> => {
+        const res = await fetch(`${w2.conduit.url}${HISTOGRAM}`, { method: "POST", headers: { "Content-Type": "application/json", ...as2 }, body: JSON.stringify(body) });
+        return { status: res.status, body: await res.json() };
+      };
+      // The body before the case's gate: fixed_interval without interval_seconds is 422 even for a case the reader may not see.
+      const unbucketed = await post2({ filter: { investigation_scope: "c-away" }, bucketing: "fixed_interval" });
+      expect(unbucketed.status).toBe(422);
+      expect(JSON.stringify(unbucketed.body)).toContain(INTERVAL_REQUIRED);
+      for (const caseId of ["c-unshared", "c-away", "c-no-such-case"]) expect(await post2({ ...good, filter: { investigation_scope: caseId } }), caseId).toEqual({ status: 404, body: NOT_FOUND_CASE });
+      // Only periods that hold an event, in order, with the total their sum; the event above the reader not counted.
+      const sent = (await post2(good)).body as { buckets: { count: number; start: string }[]; total: number };
+      expect(sent.buckets).toHaveLength(40);
+      expect(sent.buckets.every((b) => b.count > 0)).toBe(true);
+      expect(sent.buckets.map((b) => b.start)).toEqual([...sent.buckets.map((b) => b.start)].sort());
+      expect(sent.total).toBe(countOf(FORTY));
+      expect(Object.keys(sent.buckets[0] as object).sort()).toEqual([...REQUIRED.HistogramBucket].sort());
+      // An inherited sent is discarded: the case's own events alone.
+      const inherited = (await post2({ ...good, filter: { investigation_scope: CASE, inherited: { datasets: ["ds-harbour"] } } })).body as { total: number };
+      expect(inherited.total).toBe(countOf(FORTY));
+      // The holders: GET alone, the case's gate.
+      const holders = async (caseId: string, method = "GET"): Promise<number> => (await fetch(`${w2.conduit.url}${holdersOf(caseId)}`, { method, headers: as2 })).status;
+      expect(await holders(CASE, "POST")).toBe(405);
+      expect(await holders("c-away")).toBe(404);
+      expect(await holders(CASE)).toBe(200);
+    });
+  });
+});

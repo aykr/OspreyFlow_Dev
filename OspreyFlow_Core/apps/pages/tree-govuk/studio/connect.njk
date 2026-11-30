@@ -1,0 +1,100 @@
+{#- Studio › 3 Pipelines › Connect, on the GOV.UK tree (slice IS5f1; scenario CN; React's `ConnectScreen.tsx`): a pipeline draft's
+    label, connector, where the data is, handling marking, units, marking columns and legal basis, in React's order and words, as one
+    form posted with the anti-forgery token and the case (and the draft, when editing). *Add unit* is a submit button that draws one
+    more unit field and saves nothing. A control that needs a right the person lacks is a real disabled button with the reason beside
+    it. A problem is an error summary in the route's words or React's. Complete without a script. The words are
+    `server/views/connectWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% from "studio/rights.njk" import gated %}
+{% macro field(id, name, label, value, hint = "") %}<div class="govuk-form-group"><label class="govuk-label" for="{{ id }}">{{ label }}</label>
+{% if hint %}<div id="{{ id }}-hint" class="govuk-hint">{{ hint }}</div>{% endif %}<input class="govuk-input" id="{{ id }}" name="{{ name }}" type="text" spellcheck="false" value="{{ value }}"{% if hint %} aria-describedby="{{ id }}-hint"{% endif %}></div>
+{% endmacro %}
+{% block place %}
+{% if cv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ cv.problem[0] }}</p>
+{% elif cv.kind == "unreadable" or cv.kind == "stopped" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ cv.problem[0] }}</p></div></div>
+{% else %}
+{% if cv.banner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="connect-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="connect-banner-title">{{ cw.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ cv.banner }}</p></div></div>
+{% endif %}
+{% if cv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list">{% for p in cv.problem %}<li>{{ p }}</li>{% endfor %}</ul></div></div>
+{% endif %}
+<h2 class="govuk-heading-l">{{ cw.heading }}{% if cv.pipelineId %} <span class="govuk-caption-m">{{ cv.form.label }}</span>{% endif %}</h2>
+<p class="govuk-body">{{ cw.intro }}</p>
+<form method="post" action="{{ cv.uploadAction }}" enctype="multipart/form-data" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<div class="govuk-form-group"><label class="govuk-label govuk-label--s" for="connect-file-upload">{{ cw.chooseFile }} {{ cw.fromComputer }}</label>
+<div id="connect-file-upload-hint" class="govuk-hint">{{ cw.fromComputerHint }}</div>
+<input class="govuk-file-upload" id="connect-file-upload" name="file" type="file" aria-describedby="connect-file-upload-hint"{% if cv.whyFile %} disabled{% endif %}></div>
+{{ gated(cw.uploadButton, cv.whyFile, "connect-upload") }}
+</form>
+<form method="post" action="/studio/connect" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+{% if cv.pipelineId %}<input type="hidden" name="pipeline" value="{{ cv.pipelineId }}">{% endif %}
+{{ field("connect-label", "label", cw.label, cv.form.label, cw.labelHint) }}
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"{% if cv.greyed %} aria-describedby="connect-greyed"{% endif %}><legend class="govuk-fieldset__legend govuk-fieldset__legend--m">{{ cw.connector }}</legend>
+{% if cv.greyed %}<div id="connect-greyed" class="govuk-hint">{{ cw.greyed }}</div>{% endif %}
+{% for g in cv.connectors %}<h3 class="govuk-heading-s">{{ g.group }}</h3>
+<div class="govuk-radios govuk-radios--small">{% for c in g.entries %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ c.id }}" name="connector_profile" type="radio" value="{{ c.value }}"{% if c.checked %} checked{% endif %}{% if c.disabled %} disabled{% endif %}>
+<label class="govuk-label govuk-radios__label" for="{{ c.id }}">{{ c.label }}</label></div>
+{% endfor %}</div>
+{% endfor %}</fieldset></div>
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--m">{{ cw.where }}</legend>
+<div class="govuk-radios govuk-radios--small">
+<div class="govuk-radios__item"><input class="govuk-radios__input" id="connect-source-file" name="source_kind" type="radio" value="file"{% if cv.sourceKind == "file" %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="connect-source-file">{{ cw.fromServer }}</label></div>
+</div>
+{% if cv.files | length %}<div class="govuk-radios govuk-radios--small govuk-!-margin-left-6">{% for fl in cv.files %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ fl.id }}" name="source_file" type="radio" value="{{ fl.value }}"{% if fl.checked %} checked{% endif %}>
+<label class="govuk-label govuk-radios__label" for="{{ fl.id }}">{{ fl.label }}</label></div>
+{% endfor %}</div>{% endif %}
+{% if cv.filesNote %}<p class="govuk-body govuk-!-margin-left-6" role="note">{{ cv.filesNote }}</p>{% endif %}
+{% if cv.whyFile %}<p class="govuk-hint govuk-!-margin-left-6" data-why-not>{{ cv.whyFile }}</p>{% endif %}
+<div class="govuk-radios govuk-radios--small">
+<div class="govuk-radios__item"><input class="govuk-radios__input" id="connect-source-typed" name="source_kind" type="radio" value="typed"{% if cv.sourceKind == "typed" %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="connect-source-typed">{{ cw.typed }}</label></div>
+</div>
+<div class="govuk-!-margin-left-6">{{ field("connect-source-typed-path", "source_typed", cw.typedLabel, cv.form.sourceLocation if cv.sourceKind == "typed" else "", cw.typedHint) }}</div>
+</fieldset></div>
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--m">{{ cw.marking }}</legend>
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"{% if cv.leftBlank %} aria-describedby="connect-left-blank"{% endif %}><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ cw.classification }}</legend>
+{% if cv.leftBlank %}<div id="connect-left-blank" class="govuk-hint">{{ cv.leftBlank }}</div>{% endif %}
+<div class="govuk-radios govuk-radios--small">
+<div class="govuk-radios__item"><input class="govuk-radios__input" id="connect-classification-blank" name="classification" type="radio" value=""{% if not cv.form.classification %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="connect-classification-blank">{{ cw.noClassification }}</label></div>
+{% for m in cv.markings %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ m.id }}" name="classification" type="radio" value="{{ m.value }}"{% if m.checked %} checked{% endif %}>
+<label class="govuk-label govuk-radios__label" for="{{ m.id }}">{{ m.label }}</label></div>
+{% endfor %}</div></fieldset></div>
+<div class="govuk-form-group"><label class="govuk-label" for="connect-handling-code">{{ cw.handlingCode }}</label>
+<select class="govuk-select" id="connect-handling-code" name="handling_code"><option value="">{{ cw.chooseCode }}</option>{% for c in cv.codes %}<option value="{{ c.value }}"{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></div>
+{{ field("connect-originator", "originator", cw.originator, cv.form.originator) }}
+{{ field("connect-owning-unit", "owning_unit", cw.owningUnit, cv.form.owningUnit) }}
+</fieldset></div>
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--m">{{ cw.units }}</legend>
+{% for u in cv.units %}{{ field("connect-unit-" + loop.index, "unit", cw.unit(loop.index), u) }}{% endfor %}
+<button type="submit" class="govuk-button govuk-button--secondary" name="op" value="add-unit">{{ cw.addUnit }}</button>
+</fieldset></div>
+<div class="govuk-form-group"><fieldset class="govuk-fieldset" aria-describedby="connect-columns-hint"><legend class="govuk-fieldset__legend govuk-fieldset__legend--m">{{ cw.columns }}</legend>
+<div id="connect-columns-hint" class="govuk-hint">{{ cw.columnHint }}</div>
+{% for c in cv.columns %}{{ field(c.id, "column_" + c.part, c.label, c.value) }}{% endfor %}
+</fieldset></div>
+<div class="govuk-form-group"><fieldset class="govuk-fieldset" aria-describedby="connect-key-hint"{% if cv.whySave %} disabled{% endif %}><legend class="govuk-fieldset__legend govuk-fieldset__legend--m">{{ dw.legend }}</legend>
+<div id="connect-key-hint" class="govuk-hint">{{ dw.intro }}</div>
+{% if cv.transformsNote %}<p class="govuk-body" role="note">{{ cv.transformsNote }}</p>{% endif %}
+{% if cv.whySave %}<p class="govuk-hint" data-why-not>{{ cv.whySave }}</p>{% endif %}
+{% for k in cv.keyRows %}{% if k.kind == "kept" %}<p class="govuk-body">{{ k.keptWords }}</p><input type="hidden" name="key_{{ k.n }}_kept" value="{{ k.kept }}">
+{% else %}<div class="govuk-form-group"><label class="govuk-label" for="connect-key-{{ k.n }}">{{ dw.column(loop.index) }}</label>
+<input class="govuk-input govuk-input--width-20" id="connect-key-{{ k.n }}" name="key_{{ k.n }}_field" type="text" spellcheck="false" value="{{ k.field }}"></div>
+<div class="govuk-form-group"><label class="govuk-label" for="connect-key-{{ k.n }}-transform">{{ dw.transform(loop.index) }}</label>
+<select class="govuk-select" id="connect-key-{{ k.n }}-transform" name="key_{{ k.n }}_transform"><option value="">{{ dw.noTransform }}</option>{% for o in k.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+{% endif %}{% endfor %}
+<div class="govuk-button-group"><button type="submit" class="govuk-button govuk-button--secondary" name="op" value="add-key">{{ dw.add }}</button>
+<button type="submit" class="govuk-button govuk-button--secondary" name="op" value="clear-key">{{ dw.clear }}</button></div>
+{% if cv.newVersion %}<p class="govuk-body-s">{{ dw.newVersion }}</p>{% endif %}
+</fieldset></div>
+{{ field("connect-legal-basis", "legal_basis", cw.legalBasis, cv.form.legalBasis, cw.legalHint) }}
+<div class="govuk-button-group">{{ gated(cw.save if cv.pipelineId else cw.create, cv.whySave, "connect-save", "op", "save") }}</div>
+{% if cv.notReady %}<p class="govuk-body">{{ cw.notReady }}</p>{% endif %}
+{% if cv.profileHref %}<p class="govuk-body"><a class="govuk-link" href="{{ cv.profileHref }}">{{ cv.continueWord }}</a></p>{% endif %}
+</form>
+{% endif %}
+{% endblock %}
