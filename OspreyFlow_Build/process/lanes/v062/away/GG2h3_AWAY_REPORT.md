@@ -207,3 +207,26 @@ They were left alone. My own GG2h1 report's were fixed.
 
 **Not touched:** `OspreyFlow_Core/Makefile`, `.github/workflows/ci.yml`, `spec/06_DECISIONS.md`, `spec/ADR_RESERVATIONS.md`,
 `osprey.yaml`, `data/`, `PARITY_EXCEPTIONS.yaml`, and any Conduit file.
+
+## Catch-up, 29 November 2026
+
+Run on 30 November 2026 by the PIC1 review session (`~/away-rv-pics`, branch `catchup/pics`).
+
+- **Level with:** `origin/main` at `dfd946fe4` (fetched again before the unit report). Merged in this order: `catchup/graph2`, then
+  `away/GG2h3`, then `catchup/ask`, then `away/GG2h1r`. GG2h3 needs `catchup/ask` because it carries `away/GG4i3`, so the reviewed unit
+  was merged and not GG4i3 alone. Conflicts were resolved as unions: the GW list in `FUNCTIONS.yaml` (GW13 kept retired, as on main),
+  the live page, `liveGraph.ts`, `glassShared.d.ts` and the live test server. For ADR-152, main's text was kept: the owner applied the
+  `@sigma/node-image` amendment there.
+- **Tests run** (from `OspreyFlow_Core`, through `d246_ns.sh` at nice 19):
+  - `npm run typecheck` passed. `npm run build --workspace apps/pages` passed. `eslint apps/pages packages/glass-shared` passed.
+  - `npm test --workspace packages/glass-shared`: 618 passed.
+  - `npm test --workspace apps/pages`: 1,717 passed, 4 failed. All four are environmental and known. GV3 and GV19 hit the 5 s timeout
+    under load. The two asset traversal probes are red only inside d246.
+  - `tests/glass_trees`: 2,280 passed, 1 failed, 24 skipped. The failure was `test_fonts_list.py`, which read the `apps/pages/dist/`
+    left by this session's own build. With that folder moved aside it passed (75 passed).
+  - `npm run test:govuk --workspace apps/pages`: 368 passed, 1 failed (RS13, fixed below; the file then gave 11 passed).
+  - `npm run test:csp`: Chromium 47 passed. WebKit 47 failed at launch, because WebKit cannot start on this server.
+  - The page keyboard suite: see the unit report.
+- **Fixed:** `6f05469d3`. RS13 (`live-explain.spec.ts`, from GG4i3) said the page body must not contain "try again". The merged live
+  page also carries GG2f3's *Save a smaller view* section, which is hidden but still holds a "Try again" choice, so RS13 was red twice.
+  It now reads only the text that is shown (`useInnerText`). No product code changed.
