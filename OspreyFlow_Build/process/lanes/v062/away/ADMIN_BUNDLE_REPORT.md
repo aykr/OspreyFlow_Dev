@@ -1,4 +1,4 @@
-State: RUNNING (15:29 UTC: level with origin/main 196be4600, page service green; running make -k ci then make -k test)
+State: RUNNING (15:31 UTC: every unit in; ruff and scan rows checked; waiting for memory to run the full gate once)
 
 # ADMIN bundle report (bundling session on the server, 30 November 2026)
 
@@ -15,6 +15,8 @@ made from `origin/main` at `dfd946fe4`. Nothing pushed; no container started but
 4. Then (30 November, restart after the memory kill at about 11:45): commit the killed session's fix if sound; merge
    `origin/main` (RULES1, and the one-worker page-test setting for macOS, kept); merge `catchup/welcome`; run the gate. Do not wait
    for FRM1b on main.
+5. Then (30 November, later): after each unit only its tests and the quick static checks; the full gate once, at the end; before
+   READY, `ruff format --check .` and `ruff check .` from OspreyFlow_Core, fixing what they name; no scan-row file.
 
 ## The units and parts, in order
 
@@ -190,6 +192,25 @@ THM2 holds `catchup/frame`, `catchup/inspect` and main, settled on its own; it d
 ## Skipped
 
 (To be filled after the full gate.)
+
+## Before READY (the owner's checks of 30 November)
+
+- **Scan rows:** the branch holds no file under `process/lanes/v062/scan_rows/` that origin/main does not (`git diff --name-status
+  origin/main HEAD` names none there). None taken out.
+- **`ruff check .`** from OspreyFlow_Core: clean.
+- **`ruff format --check .`** from OspreyFlow_Core named 66 files. Two are this bundle's, and are formatted in `20297d925`:
+  `harness/restore.py` and `services/api/appearance_logo.py` (INS1: AD4a2, AD4b). The other 64 are unformatted on origin/main itself
+  (`196be4600`, the same ruff, 0.17.1, as `uv.lock` pins); they are left as they are (below, For the owner).
+
+## For the owner
+
+- **64 files on main are not ruff-formatted.** `make ci`'s lint runs `ruff check`, not `ruff format --check`, so nothing has held
+  them. Options: (a) one layout-only commit on main by the conductor, `ruff format .` from OspreyFlow_Core, before or after this
+  bundle; (b) leave them, and have the merge line check only the files a bundle changes; (c) this bundle formats them too (it would
+  touch 64 files of other units, and every open bundle would meet them).
+- **The administration guide's PDF** must be made again on the Mac before the merge line's `test_docs_pdf.py` is green:
+  `python -m tools.docs_pdf --write` from OspreyFlow_Build. This server's Chromium sets "fi" as a ligature, so the tool cannot find
+  the printed list of figures, and a PDF printed here would carry this server's fonts.
 
 ## For the backlog
 
