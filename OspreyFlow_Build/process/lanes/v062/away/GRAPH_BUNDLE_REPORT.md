@@ -1,4 +1,4 @@
-State: RUNNING (16:09 UTC: the full gate after STUDIO1 run; two reds fixed (f8cee39d6, 6707dfe12); now route and test-file coverage checks and mypy)
+State: RUNNING (16:09 UTC: the gate green after STUDIO1 with the fixes; waiting for bc7dba0bd to reach origin/main, which the owner named, to merge it before READY)
 
 # GRAPH bundle (bundle/graph), 30 November 2026
 
@@ -192,6 +192,23 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
   which names GDS Transport, into `dist/`, and the check reads `apps/pages/dist`. It is red on any tree where the page
   service has been built before `make test`. Here, the page vitest step of the earlier run had built it; the first
   `make test`, run before any build, passed it. Not changed; see the backlog.
+- After STUDIO1, the page vitest: MF25 (`map-template.test.ts`) and PD44 (`pipeline-preview-graph.test.ts`), STUDIO1's
+  walks that refuse a Sigma import outside `modules/graph`, were red on `modules/map/case-map.page.ts`. GG5f (EXT1) lets
+  the map module import Sigma (`DRAWING_MODULES` in `apps/pages/scripts/assets.mjs`). Fixed as 6707dfe12 (EXT1): both walks
+  leave `modules/map` out as well; an import anywhere else is still found. Both, with BD26 and TL11, then passed (4 files).
+- Load flakes after STUDIO1, green alone: BD26 (`boards-write.test.ts`), TL11 (`timeline.test.ts`), TK6
+  (`keyboard/pack-trends.spec.ts`, 6 of 6).
+
+## The one full gate, after STUDIO1 (5317c4717 and the fixes above)
+
+- `make -k ci`: green but for the container targets (below). In it: mypy, no issues in 507 source files;
+  `route-coverage-check`, 441 routes, no new drift; `test-file-coverage-check`, 1,383 test files, no new drift; harness
+  a11y 34 passed.
+- `make -k test`: green but for the container tests, the fonts-list case (main's) and the case-map test, then fixed
+  (f8cee39d6). The JS parts: workspace, harness and glass-shared all passed.
+- The page service's vitest: 171 of 177 files, then fixed or flaky as above; the traversal probes are skipped.
+- The GOV.UK browser suite: 696 passed. The page service's keyboard suites: 81 and 507 passed, TK6 once (flaky).
+- `ruff check .` from `OspreyFlow_Core` passes; `ruff format --check .` names only main's 64 files (see For the owner).
 
 ## Skipped (this server cannot run them)
 
