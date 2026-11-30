@@ -758,10 +758,10 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {MATRIX_ROW} row is missing: it stays, narrowed to the Matrix (GG2d's)")
     elif matrix["name"] != MATRIX_NAME or matrix["where"] != MATRIX_WHERE:
         found.append(f"the {MATRIX_ROW} row is not narrowed to the Matrix: {matrix['name']!r}, {matrix['where']!r}")
-    routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
-    # Since PL8c the panel frames' row carries the live graph's route too (the owner's F2 (a) of 29 November 2026).
-    if routed != ["/cases/graph", "/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /cases/graph, /help and /reports")
+    # Which other rows carry a route is each of those pages' own scenario test's to say (main's convention since RULES1: pinning the
+    # whole list broke this file each time another page's function closed or opened); what holds for every row is that Help keeps its.
+    if "/help" not in {r["route"] for r in data["functions"] if r.get("route")}:
+        found.append("no row has the route /help")
     return found
 
 
