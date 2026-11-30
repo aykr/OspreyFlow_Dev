@@ -81,6 +81,19 @@
 //                             a drawing library
 //   analytics/eventsElsewhere where a case's events are when it holds none, in words, and the same as parts, so a page can
 //                             link each case named (GG3c: moved from the workspace whole, I11; the parts added beside it)
+//   strength/words, metrics/ranking
+//                             connection strength in words (the legend's composition and influencers, what a link's
+//                             strength rests on, each item's strongest link: moved whole from the workspace's
+//                             `strength/` folder, only its two imports changed, slice GG4i2) and the ranking's pure part
+//                             (the measures offered by right, the order, the pages of 20, the dropped ids, Mentions)
+//   resolution/explainView
+//                             a resolution group's explanation at the rendering boundary: the pairs both the answer and
+//                             this store hold, and a pair's basis in the React overlay's words (moved whole from the
+//                             workspace's `resolution/` folder, only its imports changed, slice GG4i3)
+//   questions/answerActions
+//                             an Ask & Chat answer's items and the saved view's name offered for them (`answerIds`,
+//                             `answerViewName`, moved from the workspace's `questions/AnswerActions.tsx` with no change of
+//                             behaviour, slice GA1e)
 //
 // What it must never import, as a value or as a type (I1, I13):
 //   react, react-dom, react/jsx-runtime        no React, so `pages` can use it (ADR-152 decision 1)
@@ -127,6 +140,8 @@ export * from "./alerts/names";
 export * from "./alerts/closingReasons";
 export * from "./alerts/api";
 export * from "./patterns/api";
+// The query builder's pattern state and its checks (slice GG4i1, moved from the workspace unchanged: I11).
+export * from "./patterns/store";
 export * from "./reports/api";
 export * from "./reports/caseHttp";
 export * from "./reports/dashboards";
@@ -143,6 +158,7 @@ export { LinkTypeError, type LinkTypeErrorKind, send as sendLinkType } from "./l
 export * from "./linktypes/linkTypesApi";
 export * from "./linktypes/modelProposalsApi";
 export * from "./questions/graphFacts";
+export * from "./questions/answerActions";
 export {
   type AskScope,
   type Citation,
@@ -237,13 +253,17 @@ export * from "./map/providers";
 // centroid and the coordinates the references resolve to, moved from the workspace's `map/geometries.ts`.
 export * from "./map/geometries";
 export * from "./metrics/api";
+export * from "./metrics/ranking";
 export * from "./ownership/api";
+export * from "./ownership/words";
 export * from "./search/addFromListApi";
 export * from "./site/api";
 export * from "./site/bilinear";
 // A site plan's own bearing, and "mirrored" (slice GG5e2).
 export * from "./site/planBearing";
 export * from "./strength/api";
+export * from "./strength/words";
+export * from "./resolution/explainView";
 export * from "./watches/api";
 export * from "./time/utcStamp";
 export {

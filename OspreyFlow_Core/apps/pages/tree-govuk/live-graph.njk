@@ -2,12 +2,19 @@
     scripts, and the case's saved views as links to their own pages, each of which draws its view as tables. With scripts on, the graph
     module (`modules/graph/live-graph.page.ts`) hides the sentence, shows the canvas region, which stays hidden without it, and draws the
     case's working set from its live stream. With scripts on an Editor expands it (slice GG2f1a: the menu, the prompts and *Show links
-    among the view*, each filled by the module, which writes through the `/v1` forwarder); with scripts off nothing here writes. The words are `server/views/liveGraphWords.ts`'s. -#}
+    among the view*, each filled by the module, which writes through the `/v1` forwarder); with scripts off nothing here writes. The Ranking section (slice GG4i2) is drawn folded and filled by the module
+    (`modules/graph/liveMetricsUi.ts`): with scripts off it stays hidden with the canvas. The *Match strictness* section (slice GG4i3) is
+    drawn after the canvas region, outside it, and works with scripts off: the setting in words and, for an Editor, a plain POST form of three radio
+    buttons that the page's server half sends on; its banner and refusals are said above it. The explanation of a group is a panel inside
+    the region, filled by the module (`modules/graph/liveExplainUi.ts`). The words are `server/views/liveGraphWords.ts`'s and
+    `server/views/matchStrictnessWords.ts`'s. -#}
 {% extends "layout.njk" %}
 {% from "panel-frame.njk" import panelFrame %}
 {% block content %}
 {% if view.kind == "live" %}
-<h1>{{ title }}</h1>
+<h1>{{ view.heading }}</h1>
+{% if view.banner %}<div class="govuk-notification-banner" role="status"><p>{{ view.banner }}</p></div>{% endif %}
+{% if view.error %}<div class="govuk-error-summary" role="alert" aria-labelledby="problem-title"><h2 class="govuk-error-summary__title" id="problem-title">{{ matchWords.problem }}</h2><ul class="govuk-list govuk-error-summary__list"><li><a href="{{ view.errorHref }}">{{ view.error }}</a></li></ul></div>{% endif %}
 <p>{{ words.lede }}</p>
 {#- PL8c: PL8b's frame, the live graph in its main area and the side column's four panels, each filled through `livePanels.ts` alone. -#}
 {% call(part) panelFrame(frame) %}{% if part == "main" %}
@@ -157,8 +164,35 @@
 <dt>{{ words.panelItem }}</dt><dd id="live-graph-panel-label">{{ words.nothingSelected }}</dd>
 <dt>{{ words.panelType }}</dt><dd id="live-graph-panel-type"></dd>
 <dt>{{ words.panelDrawn }}</dt><dd id="live-graph-panel-drawn"></dd>
+<dt>{{ words.panelGroup }}</dt><dd id="live-graph-panel-group"></dd>
 </dl>
 </div>
+<section class="live-explain" id="live-explain" aria-labelledby="live-explain-heading" hidden>
+<h2 id="live-explain-heading" tabindex="-1">{{ words.explainTitle }}</h2>
+<p id="live-explain-status" role="status" aria-live="polite"></p>
+<div id="live-explain-table"></div>
+<p><button type="button" class="btn" data-action="explain-close">{{ words.close }}</button></p>
+</section>
+<section class="live-metrics" id="live-metrics" aria-labelledby="live-metrics-heading">
+<h2 id="live-metrics-heading"><button type="button" class="btn" data-action="ranking-fold" aria-expanded="false" aria-controls="live-metrics-body">{{ words.ranking }}</button></h2>
+<div id="live-metrics-body" hidden>
+<p id="live-metrics-right" class="govuk-hint" hidden></p>
+<label class="label" for="live-metrics-by">{{ words.rankBy }}</label>
+<select id="live-metrics-by"></select>
+<p id="live-metrics-says" class="govuk-hint"></p>
+<label class="label" for="live-metrics-compare">{{ words.compareWith }}</label>
+<select id="live-metrics-compare"></select>
+<p><button type="button" class="btn" data-action="rank">{{ words.rank }}</button></p>
+<p id="live-metrics-status" role="status" aria-live="polite"></p>
+<div id="live-metrics-table"></div>
+<p id="live-metrics-pages"></p>
+<p id="live-metrics-note"></p>
+<section id="live-metrics-legend" aria-labelledby="live-metrics-legend-heading" hidden>
+<h3 id="live-metrics-legend-heading"><button type="button" class="btn" data-action="strength-legend-fold" aria-expanded="true">{{ words.strengthLegend }}</button></h3>
+<div id="live-metrics-legend-body"></div>
+</section>
+</div>
+</section>
 <section class="matrix-view matrix-view--in-flow" id="live-matrix" aria-labelledby="live-matrix-heading">
 <h2 id="live-matrix-heading">{{ words.matrix }}</h2>
 <p id="live-matrix-keys" class="govuk-hint">{{ words.matrixKeys }}</p>
@@ -171,6 +205,27 @@
 {% else %}<p>{{ slots[part] or panelWords.empty }}</p>
 {% endif %}{% endcall %}
 <p id="live-graph-scripts-off">{{ words.needsScripts }}</p>
+{% set s = view.strictness %}<section class="match-strictness" id="match-strictness" aria-labelledby="match-strictness-heading">
+<h2 id="match-strictness-heading">{{ matchWords.heading }}</h2>
+{% if s.kind == "read" %}<p id="match-strictness-now">{{ s.now }}</p>
+{% if s.custom %}<p class="govuk-hint">{{ matchWords.customSays }}</p>{% endif %}
+<p class="govuk-hint">{{ matchWords.what }}</p>
+{% if s.edits %}<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<fieldset class="govuk-fieldset" aria-describedby="match-strictness-everyone">
+<legend class="govuk-fieldset__legend">{{ matchWords.legend }}</legend>
+<p id="match-strictness-everyone" class="govuk-hint">{{ matchWords.everyone }}</p>
+<div class="govuk-radios">
+{% for stop in s.stops %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="strictness-{{ stop.stop }}" name="strictness" type="radio" value="{{ stop.stop }}" aria-describedby="strictness-{{ stop.stop }}-hint"{% if stop.checked %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="strictness-{{ stop.stop }}">{{ stop.label }}</label> <p id="strictness-{{ stop.stop }}-hint" class="govuk-hint govuk-radios__hint">{{ stop.says }}</p></div>
+{% endfor %}</div>
+</fieldset>
+<button type="submit" class="btn">{{ matchWords.change }}</button>
+</form>
+{% else %}<p>{{ s.why }}</p>
+{% endif %}{% else %}<p id="match-strictness-now">{{ s.says }}</p>
+{% endif %}<p id="match-strictness-explain-scripts">{{ matchWords.explainScriptsOff }}</p>
+<p id="match-strictness-changed" role="status" aria-live="polite"></p>
+</section>
 <h2>{{ words.viewsCaption }}</h2>
 {% if view.views.length %}<ul class="live-graph__views">
 {% for v in view.views %}<li><a href="{{ v.href }}">{{ v.name }}</a></li>

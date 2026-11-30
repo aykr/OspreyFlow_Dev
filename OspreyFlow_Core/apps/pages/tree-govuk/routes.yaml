@@ -19,6 +19,7 @@ routes:
   - /cases/ask
   - /studio/pipelines
   - /cases/document
+  - /cases/ownership
   - /cases/views
   - /cases/graph
   - /cases/graph/batch
@@ -29,3 +30,4 @@ routes:
   - /cases/explore
   - /cases/connections
   - /cases/paths
+  - /cases/patterns

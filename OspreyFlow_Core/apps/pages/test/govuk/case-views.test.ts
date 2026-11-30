@@ -460,7 +460,8 @@ const stopsProblems = (html: string): string[] => {
   return JSON.stringify(stops) === JSON.stringify(STOPS) ? [] : [`the stops are ${JSON.stringify(stops)}`];
 };
 
-/** The calls one render of a case's page must make, and no others. */
+/** The calls one render of a case's page must make, and no others: the person's rights last (slice GG4h, the Ownership page's link;
+ * changed only for that read). */
 const caseCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
   // The last is whether "Add a file" is offered (slice GG3e).

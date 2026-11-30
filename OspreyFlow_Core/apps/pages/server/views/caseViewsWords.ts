@@ -205,6 +205,13 @@ function rowOf(caseId: string, me: string | undefined, body: unknown): ViewRow |
   };
 }
 
+/** A view as `POST .../views` answers it (slice GA1e: *Save as a view* under an Ask & Chat answer), read with the list's own strict
+ * reader: its name and its page's address; `undefined` when the body is not a `CaseView`. */
+export function savedViewOf(caseId: string, body: unknown): { name: string; href: string } | undefined {
+  const row = rowOf(caseId, undefined, body);
+  return row === undefined ? undefined : { name: row.name, href: row.href };
+}
+
 /**
  * One view of the views route's answer, by its id, read as strictly as the part reads every view (slice GA1d: the Ask & Chat page's
  * heading and its private sentence): its name and whether it is shared. `null` when the answer holds no such view (deleted meanwhile,

@@ -123,3 +123,10 @@ apps/workspace/src/canvas/communities.ts
 # GG5e1 (MAP1): the site plan list's access case, written into the owner's diff GG5E1_SITES_ROUTE.diff (Q2 (a)) and not yet
 # applied; the part's report names it as in the diff (GRAPH bundle, 30 November 2026).
 tests/services/api/test_sites_list_access.py
+
+# Moved to `packages/glass-shared/src/` by the ASK2 unit: `patterns/store.ts` (GG4i1), `strength/words.ts` (GG4i2) and
+# `resolution/explainView.ts` (GG4i3). The parts' away reports and the build plan's row name the old place as history and
+# stay as written (ASK2 catch-up review, 30 November 2026).
+apps/workspace/src/patterns/store.ts
+apps/workspace/src/strength/words.ts
+apps/workspace/src/resolution/explainView.ts

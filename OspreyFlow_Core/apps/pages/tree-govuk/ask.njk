@@ -9,11 +9,16 @@
     each does said once above them; each answer's time carries its position (`answer-<n>`) for the way back after a review, and what a
     review did is said once, as a status. In a saved view (slice GA1d) the heading is the view's name, then what the model reads, then
     the view's own conversation; a private view is said so above the form; the page's own sentences say the view, and its links back to
-    the conversation carry the view in their address. The words are `server/views/askWords.ts`'s. -#}
+    the conversation carry the view in their address. Under each answer of the case's own conversation whose markers stand for any item
+    (slice GA1e), its actions, each a plain form posting to the page's own address with the anti-forgery token and the answer's own id in a
+    hidden field, never an item's: *Show all on graph*, and *Save as a view* with the view's name in a labelled field; each named for a
+    screen reader by its question. What a save did is said once, as a status, with a link to the view; past the graph's cap the refusal
+    page offers *Save as a view* first. The words are `server/views/askWords.ts`'s. -#}
 {% extends "layout.njk" %}
 {% block content %}
 <h1>{{ heading }}</h1>
 {% if banner %}<p role="status">{{ banner }}</p>
+{% endif %}{% if saved %}<div role="status"><p>{{ saved.says }} <a href="{{ saved.href }}">{{ actionWords.open }}</a></p></div>
 {% endif %}{% if summary.length %}<div role="alert" tabindex="-1" aria-labelledby="problem-title"><h2 id="problem-title">{{ formWords.problem }}</h2><ul>{% for p in summary %}<li>{% if p.href %}<a href="{{ p.href }}">{{ p.text }}</a>{% else %}{{ p.text }}{% endif %}</li>{% endfor %}</ul></div>
 {% endif %}{% if inView %}<p>{{ inView.readsOnly }}</p>
 {% endif %}{% if view.kind == "conversation" %}
@@ -32,6 +37,10 @@
 {% for line in entry.read %}<p>{{ line }}</p>
 {% endfor %}{% if entry.citations.length %}<h3>{{ words.drawsOn }}</h3>
 <ul>{% for citation in entry.citations %}<li>{{ citation }}</li>{% endfor %}</ul>
+{% endif %}{% if actions and entry.items and (actions.show or (actions.save and entry.items.save)) %}<div role="group" aria-label="{{ actionWords.items }}">
+{% if actions.show %}<form method="post" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="answer_id" value="{{ entry.items.id }}"><button type="submit" class="btn" name="action" value="show">{{ actionWords.showAll }}<span class="visually-hidden">{{ entry.items.forQuestion }}</span></button></form>
+{% endif %}{% if actions.save and entry.items.save %}{% set mine = saving and saving.at == loop.index %}<form method="post" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="answer_id" value="{{ entry.items.id }}"><label class="label" for="view-name-{{ loop.index }}">{{ actionWords.viewName }}<span class="visually-hidden">{{ entry.items.forQuestion }}</span></label>{% if saving.problem if mine else '' %}<p id="view-name-{{ loop.index }}-error"><span class="visually-hidden">{{ formWords.errorPrefix }}</span> {{ saving.problem if mine else '' }}</p>{% endif %}<input class="input" id="view-name-{{ loop.index }}" name="name" type="text" value="{{ saving.typed if mine else entry.items.name }}"{% if saving.problem if mine else '' %} aria-invalid="true" aria-describedby="view-name-{{ loop.index }}-error"{% endif %}><button type="submit" class="btn" name="action" value="save">{{ actionWords.saveAsView }}<span class="visually-hidden">{{ entry.items.forQuestion }}</span></button></form>
+{% endif %}</div>
 {% endif %}{% if entry.proposals.length %}{% set at = loop.index %}<h3>{{ words.proposed }}</h3>
 <p>{{ words.proposalNote }}</p>
 {% if review and entry.reviewable %}<p>{{ reviewWords.acceptSays }}</p>
@@ -59,6 +68,26 @@
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "not-reviewed" %}
 <p role="alert">{{ reviewWords.notMade }}</p>
+<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
+{% elif view.kind == "cap" %}
+<div role="alert"><p>{{ view.says }}</p><p>{{ actionWords.nothingAdded }}</p></div>
+{% if view.save %}<p>{{ actionWords.keepsAll }}</p>
+<form method="post" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="answer_id" value="{{ view.save.id }}"><label class="label" for="view-name-{{ view.save.at }}">{{ actionWords.viewName }}<span class="visually-hidden">{{ view.save.forQuestion }}</span></label>{% if '' %}<p id="view-name-{{ view.save.at }}-error"><span class="visually-hidden">{{ formWords.errorPrefix }}</span> {{ '' }}</p>{% endif %}<input class="input" id="view-name-{{ view.save.at }}" name="name" type="text" value="{{ view.save.name }}"{% if '' %} aria-invalid="true" aria-describedby="view-name-{{ view.save.at }}-error"{% endif %}><button type="submit" class="btn" name="action" value="save">{{ actionWords.saveAsView }}<span class="visually-hidden">{{ view.save.forQuestion }}</span></button></form>
+{% endif %}<p><a href="{{ view.saveSmaller }}">{{ actionWords.saveSmaller }}</a></p>
+<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
+{% elif view.kind == "not-added" %}
+<p role="alert">{{ actionWords.notAdded }}</p>
+<p><a href="{{ view.toGraph }}">{{ actionWords.toGraph }}</a></p>
+<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
+{% elif view.kind == "not-saved" %}
+<p role="alert">{{ actionWords.notSaved }}</p>
+<p><a href="{{ caseHref }}#saved-views">{{ actionWords.toViews }}</a></p>
+<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
+{% elif view.kind == "cannot-add" %}
+<p>{{ actionWords.editorNeeded }}</p>
+<p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
+{% elif view.kind == "cannot-save" %}
+<p>{{ actionWords.cannotSave }}</p>
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
 {% elif view.kind == "ended" %}
 <p role="alert">{{ ended }}</p>

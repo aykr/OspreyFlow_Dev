@@ -10,6 +10,8 @@
 // announced, L through its links) and the live Matrix (`liveMatrix.ts`, GG2d's rows over the store's graph, in GG2d's grid keys), which
 // carries the selection to the canvas and back, shows a row on the graph, and sorts links by strength and rarity once a sort is asked.
 // GG2h2 adds *Labels* (one picker for each type on the canvas, kept in this browser only: `liveLabels.ts`) and the legend's value icons.
+// GA1e: after *Show all on graph* under an Ask & Chat answer, the answer named in the address (`answer=`) has its nodes selected once the graph
+// is drawn, and the first brought into view, as the workspace does (`liveAnswer.ts`).
 // No inline style attribute and no markup written as a string (decision 3): text is set with `textContent`, elements made with
 // `createElement`, and the one CSSOM write is `setCanvasHeight`, the named helper.
 import { chosenLabelFrom, glyphImageUri, litSet } from "@ospreyflow/glass-shared";
@@ -34,6 +36,9 @@ import type { LayoutMode } from "@ospreyflow/glass-shared";
 import type { SelectionAction } from "./liveSelection.js";
 import type { Legend } from "./liveActions.js";
 import { startLive } from "./liveLogic.js";
+import { answerParam, answerSelection, readConversation } from "./liveAnswer.js";
+import { attachMetrics, centreOn } from "./liveMetricsUi.js";
+import { attachExplain } from "./liveExplainUi.js";
 import type { LiveWords, SocketLike } from "./liveLogic.js";
 import { DEFAULT_LIVE_QUERY, matrixOf, selectionOf, sortController } from "./liveMatrix.js";
 import { LIT_WORDS, litSelection, litWindowOf, readLitLive } from "./liveLit.js";
@@ -140,6 +145,18 @@ function start(): void {
     const drawnGraph = handle.graph;
     canvas.setAttribute("data-layout", drawnGraph.nodes().slice(0, 50).map((id) => `${Number(drawnGraph.getNodeAttribute(id, "x")).toFixed(4)},${Number(drawnGraph.getNodeAttribute(id, "y")).toFixed(4)}`).join(";"));
   };
+  // A group shown as one, and why (GG4i3): the selected item's panel, the item's menu and the explanation's panel.
+  const explain = attachExplain({
+    caseId: data.case,
+    csrf,
+    canvas,
+    graph: () => graph(),
+    labelOf: (id) => labelOfId(id) ?? "",
+    say: (words) => {
+      const box = byId("live-graph-notice");
+      if (box) box.textContent = words;
+    },
+  });
   // The expansion (GG2f1a): Enter, the item's menu, Show links among the view, and the prompts.
   const expansion = attachExpansion({
     caseId: data.case,
@@ -151,7 +168,8 @@ function start(): void {
     nameOf: (id) => labelOfId(id) ?? "",
     selected: () => ring,
     isDrawn: (id) => isDrawn(dataOf(id) as never),
-    nodeItems: (id) => [...pathItems(id), ...markItems(id)],
+    // The item's own entries: the pathfinder (GG4g2), the suppression mark (GG2g4), then why its group is shown as one (GG4i3), last.
+    nodeItems: (id) => [...pathItems(id), ...markItems(id), ...explain.menuItems(id)],
     selectFirst: (id) => {
       if (ring.includes(id)) return;
       ring = [id];
@@ -295,6 +313,8 @@ function start(): void {
       const at = handle.renderer.graphToViewport({ x: Number(handle.graph.getNodeAttribute(focused, "x")), y: Number(handle.graph.getNodeAttribute(focused, "y")) });
       canvas.setAttribute("data-focused-screen", `${Math.round(at.x)},${Math.round(at.y)}`);
     }
+    // The selected item's group, if it is in one, and why (GG4i3).
+    explain.panelFor(node ? focused : null);
     drawBar();
     // The canvas's selection carried to the Matrix (`canvas-selection-carried-to-the-matrix`).
     selection.fromCanvas(ring);
@@ -872,6 +892,24 @@ function start(): void {
   region.querySelector<HTMLButtonElement>('button[data-action="sort-strength"]')?.addEventListener("click", () => askSort("strength"));
   region.querySelector<HTMLButtonElement>('button[data-action="sort-rarity"]')?.addEventListener("click", () => askSort("rarity"));
 
+  // ------------------------------------------------------------------------------------------ the Ranking section (GG4i2)
+  // A row's item focused, selected and said as the canvas says it, then centred where it is drawn (`row-select-and-centre`).
+  const metrics = attachMetrics({
+    caseId: data.case,
+    csrf,
+    region,
+    graph: () => graph(),
+    labelOf: (id) => labelOfId(id),
+    focusOn: (id) => {
+      if (!graph()?.hasNode(id)) return;
+      focused = id;
+      ring = [id];
+      link = null;
+      show();
+      void centreOn(handle, id).then(() => show());
+    },
+  });
+
   // ------------------------------------------------------------------------------------------ the legend
   const legendBox = byId("live-graph-legend");
   const legendList = byId("live-graph-legend-types");
@@ -1196,6 +1234,27 @@ function start(): void {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && clock?.playing) playButton?.click();
   });
+  // ------------------------------------------------------------------------------------------ an answer's items (GA1e)
+  // After *Show all on graph* under an Ask & Chat answer: the conversation read once, as the page opens, and once the graph is first drawn
+  // the answer's nodes on it selected and the first brought into view (v0.6.0 #5). Nothing is sent; an answer not in the reader's
+  // conversation selects nothing.
+  const answerWanted = answerParam(location.search);
+  let answerRead: Promise<unknown> | undefined = answerWanted === undefined ? undefined : readConversation(data.case);
+  const selectAnswer = (): void => {
+    const reading = answerRead;
+    if (reading === undefined || answerWanted === undefined) return;
+    answerRead = undefined;
+    void reading.then((body) => {
+      const ids = answerSelection(body, answerWanted, (id) => handle?.graph.hasNode(id) === true);
+      const first = ids[0];
+      if (first === undefined) return;
+      ring = ids;
+      focused = first;
+      link = null;
+      show();
+      requestAnimationFrame(() => void centreOn(handle, first).then(() => show()));
+    });
+  };
 
   // ------------------------------------------------------------------------------------------ the drawing
   const draw = (): void => {
@@ -1208,6 +1267,7 @@ function start(): void {
         { labelOf: (id) => labelOfId(id) },
       );
       wire(handle);
+      selectAnswer();
     } else {
       const drawn = handle.graph;
       drawn.forEachEdge((id) => {
@@ -1231,6 +1291,7 @@ function start(): void {
     counts();
     redraw();
     expansion.changed();
+    metrics.changed();
     markDrawn();
     // The groups follow the store (GRAPH1 review): an item the stream takes away leaves its group, so a folded group keeps a stand-in that
     // is on the canvas and counts only what is left; a group left with nothing goes.
@@ -1414,6 +1475,12 @@ function start(): void {
       overCap.show(state.kind === "too-large", state.kind === "too-large" ? state.capKind : "nodes");
     },
     onChange: draw,
+    // The case's matches changed (another reader's change of match strictness): this reader's own groups come with a fresh snapshot of
+    // their own, asked of the stream (GG4i3; ADR-124 Amendment 19: the marker carries no group id), and the page says so.
+    onReproject: (reason) => {
+      live.resync();
+      explain.reprojected(reason);
+    },
     words: data.words,
   });
   working = live.workingSet;

@@ -238,8 +238,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     # PL8c's panel frame closes on the live graph, so `panel-frames` carries `/cases/graph` (the owner's F2 (a), 29 November 2026).
     if routed != {"help": "/help", "reports-figures": "/reports", "panel-frames": "/cases/graph"}:
         found.append(f"the rows that have a route are {routed!r}, not Help's and the alert monitoring page's")
-    if len(data["functions"]) != 56:
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 56: this slice adds none (50 at this slice; GG2b added saved-view, GG2f2 working-set-batch and working-set-add, GG5e1 site-plans, GG4g find-connections and GG4g2 pathfinder since)")
+    if len(data["functions"]) != 57:
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 57: this slice adds none (50 at this slice; GG2b added saved-view, GG2f2 working-set-batch and working-set-add, GG5e1 site-plans, GG4g find-connections and GG4g2 pathfinder and GG4h ownership since)")
     return found
 
 
