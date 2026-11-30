@@ -417,12 +417,14 @@ const boardsProblems = (html: string, caseId: string): string[] => {
 const STOPS = [
   "#main",
   "Sign out",
-  // The page's contents (slice GR1e, the saved views among them) and the drawing boards link with the case's facts (slice GG4a).
+  // The page's contents (slice GR1e, the saved views among them), and the drawing boards and timeline links with the case's facts
+  // (slices GG4a and GG3c).
   "#about",
   "#brief",
   "#history",
   "#saved-views",
   boardsHrefOf("c-harbour"),
+  "/cases/timeline?case=c-harbour",
   viewHrefOf("c-harbour", "v-night"),
   // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
   askAboutOf("c-harbour", "v-night"),
@@ -459,7 +461,8 @@ const stopsProblems = (html: string): string[] => {
 /** The calls one render of a case's page must make, and no others. */
 const caseCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
-  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/history`, "GET /v1/investigations", `GET /v1/investigations/${e}/views`, "GET /v1/me"];
+  // The last is whether "Add a file" is offered (slice GG3e).
+  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/history`, "GET /v1/investigations", `GET /v1/investigations/${e}/views`, "GET /v1/me", "GET /v1/me/rights"];
 };
 const askingCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
@@ -932,6 +935,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "#history",
       "#saved-views",
       boardsHrefOf("c-harbour"),
+      "/cases/timeline?case=c-harbour",
       viewHrefOf("c-harbour", "v-night"),
       // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
       askAboutOf("c-harbour", "v-night"),

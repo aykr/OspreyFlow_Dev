@@ -23,7 +23,7 @@ export interface LiveWords {
 
 export type LiveState =
   | { kind: "live" }
-  | { kind: "too-large"; says: string; options: string[] }
+  | { kind: "too-large"; says: string; options: string[]; capKind: string }
   | { kind: "ended"; says: string }
   | { kind: "unreachable"; says: string };
 
@@ -40,13 +40,16 @@ export interface LiveDeps {
 export interface LiveHandle {
   readonly workingSet: WorkingSet;
   stop(): void;
+  /** *Try again* past the cap (GG2f3): one resync with no last sequence, as the workspace's gate asks; the next snapshot ends the state. */
+  tryAgain(): void;
 }
 
 
 /** The cap's refusal in the one sentence both front ends say (`capSentence`, GG2f1a), and that the graph is as it was. */
-export function tooLarge(wouldBe: LimitExceeded, words: LiveWords): { kind: "too-large"; says: string; options: string[] } {
+export function tooLarge(wouldBe: LimitExceeded, words: LiveWords): { kind: "too-large"; says: string; options: string[]; capKind: string } {
   return {
     kind: "too-large",
+    capKind: wouldBe.cap_kind,
     says: `${capSentence(wouldBe)} ${words.nothingChanged}`,
     options: wouldBe.options.map((option) => words.options[option]),
   };
@@ -106,5 +109,6 @@ export function startLive(deps: LiveDeps): LiveHandle {
       stopped = true;
       client.close();
     },
+    tryAgain: () => client.requestResync(null),
   };
 }

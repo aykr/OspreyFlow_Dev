@@ -84,3 +84,13 @@ None.
 - `test_paths_route.py`'s module docstring still calls the route "non-investigation-scoped". It is a test file outside this part's
   scope, and is left for the same backlog sweep.
 - Nothing of the owner's kind beyond S1, which is answered.
+
+## Catch-up, 29 November 2026
+
+Reviewed in unit GRAPH2 (`catchup/graph2`), level with `origin/main` at `7a256e323` (nothing to merge from it), with the reviewed
+spine `catchup/graph` (`4f9e3c677`) and every GRAPH2 tip merged in: `away/GG3i` (which carries GG2f3 and GG3h), `away/SE9l`,
+`away/I7a` and `away/GG2h2`. Every command was run from `OspreyFlow_Core` through `d246_ns.sh` at nice 19.
+
+- Its own tests: `test_paths_audit_names_the_case.py`, `test_paths_route.py` and `test_case_access_reads_audited.py` all pass, on
+  this tree and on `origin/main` with only I7a and SE9l merged in (39 passed), so it can merge on its own.
+- Fixed: nothing in this part.
