@@ -45,9 +45,9 @@ export const ALLOWED_DRAWING = [];
  * Each drawing module (a folder of `modules/` with an `index.ts`) and the drawing libraries its bundles alone may import, by the
  * first segment of the import path. `graph` is the Sigma 4 module (slice GG2a: the owner's ruling 4(a), "only what the module
  * imports"): its own bundle is served only by `apps/pages/test/perf/`, and its page entries (`*.page.ts`, slice GG2b) are the
- * production build's.
+ * production build's. `@sigma/export-image` is the live graph page's chart capture (slice AE3), imported by its page entry alone.
  */
-export const DRAWING_MODULES = { graph: ["sigma"], map: ["maplibre-gl"] };
+export const DRAWING_MODULES = { graph: ["sigma", "@sigma/export-image"], map: ["maplibre-gl"] };
 /**
  * A drawing module's worker: a file of the library's own, written beside the module unchanged, under a content-hashed `.js` name
  * (the asset handler serves no `.mjs`), so that the page names it on its own origin (`worker-src 'self'`). `map` is MapLibre's
@@ -56,6 +56,9 @@ export const DRAWING_MODULES = { graph: ["sigma"], map: ["maplibre-gl"] };
  * (`test/csp/map-module.spec.ts`, I3), not a reading of its text.
  */
 export const DRAWING_WORKERS = { map: { package: "maplibre-gl", file: "dist/maplibre-gl-worker.mjs", stem: "maplibre-gl-worker" } };
+/** A bare import's package: its first segment, or its first two for a scoped package. An allowance may name either, so one scoped
+ * package (`@sigma/export-image`, slice AE3: the chart's capture) is allowed without every package of its scope. */
+const packageName = (path) => path.split("/").slice(0, path.startsWith("@") ? 2 : 1).join("/");
 const REACT = /^(react|react-dom|scheduler)(\/|$)/;
 const DRAWING = /^(sigma|@sigma\/.+|maplibre-gl)(\/|$)/;
 const FONT_LIST = JSON.parse(readFileSync(join(DESIGN, "fonts.json"), "utf8"));
@@ -206,7 +209,7 @@ function rulesPlugin(allowedDrawing = ALLOWED_DRAWING) {
             errors: [{ text: `${args.path} is imported by ${relative(CORE, args.importer)}: React is not allowed in a pages bundle (ADR-152 invariant I1, no React in apps/pages or packages/glass-shared)` }],
           };
         }
-        if (DRAWING.test(args.path) && !allowedDrawing.includes(args.path.split("/")[0])) {
+        if (DRAWING.test(args.path) && !allowedDrawing.includes(args.path.split("/")[0]) && !allowedDrawing.includes(packageName(args.path))) {
           return {
             errors: [{ text: `${args.path} is imported by ${relative(CORE, args.importer)}: a drawing library is not bundled until a slice that draws allows it by name in scripts/assets.mjs (ADR-152 decision 9)` }],
           };

@@ -322,14 +322,14 @@ functions:
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept. Slice AE1 built the assessment page
-  # (`/cases/assessment`, scenario AS) and AE2 its export of a subgraph and the report; its route stays empty until AE3's chart makes the
-  # function whole.
+  # (`/cases/assessment`, scenario AS) and AE2 its export of a subgraph and the report; AE3's chart, exported from the live graph page
+  # (`/cases/graph`, with scripts on), makes the function whole, so the row names the assessment page's route.
   - id: assessment-export
     name: "Assessment and export"
     where: "apps/workspace/src/assessment/, apps/workspace/src/export/"
     slice: "R7"
-    scenario: "A13, A14, A15, AS1, AS2, AS3, AS4, AS5, AS6, AS7, AS8, AS9, AS10, AS11, AS12, AS13, AS14, AS15, AS16, AS17, AS18, AS19, AS20, AS21, AS22, AS23, AS24, AS25, AS26, AS27, AS28, AS29, AS30, AS31, AS32"
-    route: ""
+    scenario: "A13, A14, A15, AS1, AS2, AS3, AS4, AS5, AS6, AS7, AS8, AS9, AS10, AS11, AS12, AS13, AS14, AS15, AS16, AS17, AS18, AS19, AS20, AS21, AS22, AS23, AS24, AS25, AS26, AS27, AS28, AS29, AS30, AS31, AS32, AS33, AS34, AS35, AS36, AS37, AS38, AS39, AS40, AS41, AS42"
+    route: "/cases/assessment"
     status: "planned"
   # Split from the old `reports` row by the owner's ruling of 24 November 2026: the figures are slice GR3's. C8, C11 and C12 (spec/08) are proposed, not owner-ruled.
   # Slice GR3a built the alert monitoring figures (scenario AM) at `/reports`, the GOV.UK tree's second page, and the row names that route as every page's row does
