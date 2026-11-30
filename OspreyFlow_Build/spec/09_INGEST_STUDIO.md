@@ -460,7 +460,7 @@ owed for 0.7.5.
     the same three from the dataset map, *to be built by DM2*. The dataset map drawn with lines from the sources through the
     pipelines to the domain model, with no line between two pipelines (point 8; the owner's O12): *to be built by DM1*.
 14. **Every drawn canvas has a scripts-off form or table beside it that does the same job, and a keyboard way to every action**
-    (point 1; ADR-152 decision 1; `CLAUDE.md` rule 13). Each part holds its own action to it, with a keyboard case and a
+    (point 1; ADR-152 decision 1; the standing rule that an action is reachable by keyboard only once a keyboard case proves it end to end). Each part holds its own action to it, with a keyboard case and a
     scripts-off case of its own.
 
 **A step's drawer, read** (*as built, IS4b*; Scenario PD). On a pipeline's GOV.UK page each step is a link to the same page with
@@ -582,7 +582,7 @@ gestures will submit the same forms:
   alone, the right read from `GET /v1/me/rights`: on an SQL step's drawer it opens that step's form; on any other box's drawer it
   adds an SQL step reading that box, its SELECT and summary left empty for the person to write. It never writes SQL for the person
   and never translates a guided step. The SQL step's form holds the tables it reads (tick boxes), its SELECT (the one field of the
-  editor that holds a declaration in a language: ADR-140 decision 12, `CLAUDE.md` rule 8's exception), and a required summary in
+  editor that holds a declaration in a language: ADR-140 decision 12, the expert-mode exception to the guided mode's no-expression rule), and a required summary in
   plain words; **Check SQL** applies the form to the copy and asks the sandbox's gate (`POST …/sql-check`), in its words, saving
   nothing. A **fuzzy match** is in Add to the pipeline for a holder alone: its two tables, its comparisons and blocking keys (each a
   pair of columns and a method from the catalogue), its threshold (a number strictly between 0 and 1), the columns it brings
