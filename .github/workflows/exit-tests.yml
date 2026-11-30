@@ -5,6 +5,11 @@ name: exit-tests
 # in `ci.yml` they could never pass. Started by hand; `runner` takes a larger runner's label if one
 # is ever added. `OspreyFlow_Build/tools/test_file_coverage_check.py` reads this file as well as
 # `ci.yml`.
+#
+# The owner, 30 November 2026 (0.7.0's gate (b)): every test file is its own step, continuing on error so one red does not
+# hide the rest, and a step whose file only skipped fails (a skip is not a run). `scope: standard` runs only the job a
+# hosted runner can hold; `scope: all` adds the jobs that need 16 GiB. `test_apply_env.py` runs only here, on the runner,
+# never near a real deployment.
 on:
   workflow_dispatch:
     inputs:
@@ -12,27 +17,68 @@ on:
         description: Runner label
         required: false
         default: ubuntu-latest
+      scope:
+        description: "standard: the job a hosted runner holds; all: also the 16 GiB deployment jobs"
+        required: false
+        default: standard
+        type: choice
+        options: [standard, all]
 
 defaults:
   run:
     working-directory: OspreyFlow_Core
+    shell: bash
 
 jobs:
-  # Phase 8's two deployment-level exit tests. Neither can run in any job above: they do not need a
-  # store, they need a **whole rendered deployment** — ten containers, images built from this
-  # checkout, a realm imported, both fixtures seeded — which is the thing they exist to test.
-  #
-  # `OspreyFlow_Build/tests/scenarios/test_phase8_exit_criterion_end_to_end.py` had been reachable by no job at all
-  # since it was written; `test-file-coverage-check` had been red on it. The restore exit test was
-  # invisible to that gate entirely until 24 September 2026, because every marker the gate knew was
-  # a Python import and this test reaches its services by shelling out to `docker compose`.
-  #
-  # **This job has never been observed running here.** It was built and run locally, repeatedly and
-  # green; GitHub Actions cannot be executed from where it was written. Its first run in CI is the
-  # untested state `CLAUDE.md` rule 15 names, and it should be treated as such until a run is on
-  # record — in particular `--no-build` is NOT passed, so this is also the first CI-side build of
-  # every owned image in one job.
+  # The two exit tests a hosted runner holds (the owner, 30 November 2026). The built Glass bundle needs Node and no
+  # stack. The Phase 8 end-to-end criterion runs the app in process against real ArcadeDB, PostgreSQL and Valkey on
+  # their published ports, which a local-lite deployment does not publish, so it takes the three stores from the dev
+  # compose file (`make dev-up`'s, without the model and search services a hosted runner cannot hold).
+  standard-runner-exit-tests:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - run: uv sync
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm ci
+      - name: The built Glass bundle carries no Conduit address
+        id: workspace_bundle
+        continue-on-error: true
+        env:
+          OSPREY_TEST_BUNDLE: "1"
+        run: |
+          set -o pipefail
+          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly -rs ../OspreyFlow_Build/tests/harness/test_workspace_bundle.py \
+            | tee "$RUNNER_TEMP/workspace_bundle.log"
+          grep -qE '[0-9]+ passed' "$RUNNER_TEMP/workspace_bundle.log" || { echo "::error::only skipped: not a run"; exit 1; }
+      - name: The three dev-stack stores for the end-to-end criterion
+        run: docker compose -f deploy/compose/dev.yaml up -d --wait arcadedb postgres valkey
+      - name: Phase 8's end-to-end criterion, in process, against the real stores
+        id: phase8_end_to_end
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly -rs ../OspreyFlow_Build/tests/scenarios/test_phase8_exit_criterion_end_to_end.py \
+            | tee "$RUNNER_TEMP/phase8_end_to_end.log"
+          grep -qE '[0-9]+ passed' "$RUNNER_TEMP/phase8_end_to_end.log" || { echo "::error::only skipped: not a run"; exit 1; }
+      - name: Tear down the dev stores
+        if: always()
+        run: docker compose -f deploy/compose/dev.yaml down -v --remove-orphans
+      - name: Each file's result
+        if: always()
+        run: |
+          echo "test_workspace_bundle.py: ${{ steps.workspace_bundle.outcome }}"
+          echo "test_phase8_exit_criterion_end_to_end.py: ${{ steps.phase8_end_to_end.outcome }}"
+          [ "${{ steps.workspace_bundle.outcome }}" = success ] && [ "${{ steps.phase8_end_to_end.outcome }}" = success ]
+
+  # The restore exit test needs a whole rendered, seeded local-lite deployment: ten containers, images built from this
+  # checkout, a realm imported, both fixtures seeded. **16 GiB** (the apply's preflight floor). It has never been
+  # observed running here (`CLAUDE.md` rule 15): its first run in CI is an untested state until a run is on record.
   deployment-exit-tests:
+    if: inputs.scope == 'all'
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     steps:
@@ -41,38 +87,36 @@ jobs:
       - run: uv sync
       - name: Render, build, launch and seed a local-lite deployment
         run: |
+          set -o pipefail
           PYTHONPATH=.:packages:../OspreyFlow_Build uv run python -m harness.apply \
             --profile local-lite --build --seed hmp,fixture-corp
-      - uses: actions/setup-node@v4
-        with: { node-version: "22" }
-      - run: npm ci
-      - name: The built Glass bundle carries no Conduit address
-        env:
-          OSPREY_TEST_BUNDLE: "1"
-        run: >-
-          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly
-          ../OspreyFlow_Build/tests/harness/test_workspace_bundle.py
       - name: Exit test #1 — backup, destroy, restore, deep comparison
+        id: restore
+        continue-on-error: true
         env:
           OSPREY_TEST_COMPOSE_FILE: deploy/generated/local-lite/compose.yaml
-        run: >-
-          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly
-          ../OspreyFlow_Build/tests/harness/test_restore_exit_test.py
-          ../OspreyFlow_Build/tests/scenarios/test_phase8_exit_criterion_end_to_end.py
+        run: |
+          set -o pipefail
+          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly -rs ../OspreyFlow_Build/tests/harness/test_restore_exit_test.py \
+            | tee "$RUNNER_TEMP/restore.log"
+          grep -qE '[0-9]+ passed' "$RUNNER_TEMP/restore.log" || { echo "::error::only skipped: not a run"; exit 1; }
       - name: Tear down
         if: always()
         run: >-
           docker compose --env-file deploy/generated/local-lite/deployment.env
           -f deploy/generated/local-lite/compose.yaml down -v --remove-orphans
+      - name: The file's result
+        if: always()
+        run: |
+          echo "test_restore_exit_test.py: ${{ steps.restore.outcome }}"
+          [ "${{ steps.restore.outcome }}" = success ]
 
-  # `05_DEPLOYMENT.md` §8 / `07_BUILD_PLAN.md` Stage 2a addendum's own named-not-built test, built.
-  # A separate job for the same reason `bundle-install-exit-test` above is one: this renders the
-  # identical `osprey-local-lite` compose project name and host ports, so sharing a job with
-  # `deployment-exit-tests` would collide rather than exercise anything new. Six real seed-and-query
-  # cycles against one accumulating database — `OspreyFlow_Build/tests/harness/test_sustained_load.py`'s own module
-  # docstring has the runtime budget (up to ~40 minutes) this job's own timeout is sized against.
-  # This test's own `finally` block tears down what it starts, so no further "Tear down" step here.
+  # `05_DEPLOYMENT.md` §8 / `07_BUILD_PLAN.md` Stage 2a addendum's own named-not-built test. Its own job: it renders the
+  # identical `osprey-local-lite` project name and host ports. Six seed-and-query cycles against one accumulating
+  # database, up to ~40 minutes by `OspreyFlow_Build/tests/harness/test_sustained_load.py`'s own docstring; its own
+  # `finally` tears down what it starts. **16 GiB.**
   sustained-load-exit-test:
+    if: inputs.scope == 'all'
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 50
     steps:
@@ -82,81 +126,75 @@ jobs:
       - name: Six seed-and-query cycles against one accumulating local-lite database
         env:
           OSPREY_TEST_SUSTAINED_LOAD: "1"
-        run: >-
-          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly
-          ../OspreyFlow_Build/tests/harness/test_sustained_load.py
+        run: |
+          set -o pipefail
+          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly -rs ../OspreyFlow_Build/tests/harness/test_sustained_load.py \
+            | tee "$RUNNER_TEMP/sustained_load.log"
+          grep -qE '[0-9]+ passed' "$RUNNER_TEMP/sustained_load.log" || { echo "::error::only skipped: not a run"; exit 1; }
 
-  # ADR-114 Amendment 9: `harness/apply.py`'s environment file, written by the real `main()` against
-  # a real `osprey-local-lite` project that each case tears down with `down -v` — kept out of
-  # `make test` and `ci.yml`'s `test` job, where it would delete a real deployment.
+  # ADR-114 Amendment 9: `harness/apply.py`'s environment file, written by the real `main()` against a real
+  # `osprey-local-lite` project that each case tears down with `down -v`. **Only here, on the runner**: kept out of
+  # `make test`, `ci.yml` and every machine that holds a real deployment, where it would delete it.
   apply-env-exit-test:
+    if: inputs.scope == 'all'
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
       - run: uv sync
-      - run: >-
-          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly
-          ../OspreyFlow_Build/tests/harness/test_apply_env.py
+      - name: The environment file, against a real local-lite project on this runner
+        run: |
+          set -o pipefail
+          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly -rs ../OspreyFlow_Build/tests/harness/test_apply_env.py \
+            | tee "$RUNNER_TEMP/apply_env.log"
+          grep -qE '[0-9]+ passed' "$RUNNER_TEMP/apply_env.log" || { echo "::error::only skipped: not a run"; exit 1; }
 
-  # Moved here 15 October 2026 for the same reason: its apply stops at preflight on a hosted runner
-  # (7.8 GiB against a 16 GiB floor), and without pipefail the `tee` hid that until the test step.
-  # Owner ruling R5, 27 September 2026 — the closing-pass proof of "both acceptance scenarios pass
-  # on local-lite", taken **through the analyst's own door**: real Keycloak sign-in (authorization
-  # code with PKCE, as the `--demo-analyst` subject), every call through the workspace's nginx, no
-  # store port and no in-process app. `OspreyFlow_Build/tests/scenarios/test_phase8_exit_over_the_wire.py`'s own
-  # module docstring has the row-by-row coverage and the two findings it exists to surface.
-  #
-  # **A separate job from `deployment-exit-tests` above, for the same reason every other exit test
-  # here has one** — the identical `osprey-local-lite` project name and host ports collide — and
-  # for one more: this deployment must be applied `--demo-analyst`, which the job above
-  # deliberately does not, since a headless exit test needs no sign-in-able subject and a
-  # deployment should not provision one it does not need.
-  #
-  # **Run once against a freshly seeded deployment**, never twice against the same one: two rows
-  # make assertions the platform deliberately does not let a caller take back (the test's own
-  # docstring says which, and why that is correct behaviour). A fresh runner is exactly that.
+  # Owner ruling R5, 27 September 2026: both acceptance scenarios on local-lite **through the analyst's own door** (real
+  # Keycloak sign-in with PKCE as the `--demo-analyst` subject, every call through the workspace's nginx). Its own job
+  # (the identical project name and ports, and a `--demo-analyst` deployment). **Run once against a freshly seeded
+  # deployment**, never twice. The drop folder is seeded first, as the test's own docstring says (eight cases use it).
+  # **16 GiB.**
   over-the-wire-exit-test:
+    if: inputs.scope == 'all'
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
       - run: uv sync
+      - name: Seed the ingest drop folder
+        run: PYTHONPATH=.:packages:../OspreyFlow_Build uv run python -m scripts.seed_ingest_folder --osprey-config osprey.yaml
       - name: Render, build, launch and seed a local-lite deployment with a demo analyst
         run: |
+          set -o pipefail
           PYTHONPATH=.:packages:../OspreyFlow_Build uv run python -m harness.apply \
             --profile local-lite --build --demo-analyst --seed hmp,fixture-corp,scenarios \
             | tee apply.log
-          # The seeded investigation id has no discoverable route (the Conduit has no "list
-          # investigations", by design), so it is taken from the URL `apply` prints — the same
-          # line an operator reads it off.
+          # The seeded investigation id has no discoverable route (the Conduit has no "list investigations", by
+          # design), so it is taken from the URL `apply` prints: the same line an operator reads it off.
           echo "OSPREY_LIVE_INVESTIGATION_ID=$(
             grep -o 'investigation=[0-9A-Z]*' apply.log | head -1 | cut -d= -f2
           )" >> "$GITHUB_ENV"
       - name: Both acceptance scenarios, over the wire, as the signed-in demo analyst
         env:
           OSPREY_TEST_OVER_THE_WIRE: "1"
-        run: >-
-          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly
-          ../OspreyFlow_Build/tests/scenarios/test_phase8_exit_over_the_wire.py
+        run: |
+          set -o pipefail
+          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly -rs ../OspreyFlow_Build/tests/scenarios/test_phase8_exit_over_the_wire.py \
+            | tee "$RUNNER_TEMP/over_the_wire.log"
+          grep -qE '[0-9]+ passed' "$RUNNER_TEMP/over_the_wire.log" || { echo "::error::only skipped: not a run"; exit 1; }
       - name: Tear down
         if: always()
         run: >-
           docker compose --env-file deploy/generated/local-lite/deployment.env
           -f deploy/generated/local-lite/compose.yaml down -v --remove-orphans
 
-  # Moved here 15 October 2026 (ADR-114 Amendment 24): it applies the whole local-lite stack from
-  # the bundle and waits for every service, which needs the 16 GiB a hosted runner does not have.
-  # ADR-049 Stage 2 §5b's own exit test #3 — "install from the bundle, not the clone." A separate
-  # job, not a further step above: both render the identical `osprey-local-lite` compose project
-  # name (`harness.render`'s own `name: f"osprey-{profile}"`) and publish the identical host ports,
-  # so running this after `deployment-exit-tests`' own already-up deployment in the same job would
-  # collide rather than exercise anything new. A fresh runner is simpler than sequencing a teardown
-  # between them correctly. This test's own `finally` block tears down what it starts, so no
-  # further "Tear down" step is needed here the way the job above needs one.
+  # ADR-049 Stage 2 §5b's own exit test #3, "install from the bundle, not the clone" (ADR-114 Amendment 24): it applies
+  # the whole local-lite stack from the bundle. Its own job (the identical project name and ports); its own `finally`
+  # tears down what it starts. **16 GiB**, and several gigabytes of image archives on disk.
   bundle-install-exit-test:
+    if: inputs.scope == 'all'
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     steps:
@@ -166,6 +204,8 @@ jobs:
       - name: Build the bundle with --images, install from it alone, and deploy
         env:
           OSPREY_TEST_DIST_BUNDLE: "1"
-        run: >-
-          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly
-          ../OspreyFlow_Build/tests/harness/test_bundle_exit_test.py
+        run: |
+          set -o pipefail
+          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly -rs ../OspreyFlow_Build/tests/harness/test_bundle_exit_test.py \
+            | tee "$RUNNER_TEMP/bundle.log"
+          grep -qE '[0-9]+ passed' "$RUNNER_TEMP/bundle.log" || { echo "::error::only skipped: not a run"; exit 1; }

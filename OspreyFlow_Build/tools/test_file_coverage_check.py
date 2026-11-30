@@ -492,6 +492,8 @@ def _load(
         "over-the-wire-exit-test",
         # ADR-114 Amendment 9: kept out of `make test`, where it would delete a real deployment.
         "apply-env-exit-test",
+        # The owner, 30 November 2026 (0.7.0's gate (b)): the two exit tests a hosted runner holds, each its own step.
+        "standard-runner-exit-tests",
     ):
         _, positional = job_tokens(blocks.get(name, ""))
         live_job_tokens[name] = positional
