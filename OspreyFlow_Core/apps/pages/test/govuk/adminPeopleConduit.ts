@@ -55,6 +55,13 @@
  *  - `GET /v1/admin/people/rows` sends the world's cases with no Author; `PUT /v1/admin/cases/{case}/authors/{account}` is 404
  *    `case_not_found` for a case the world does not hold, 409 `has_an_author` for one with an Author, else 204.
  * A test can make it fail (`people`, `roles`) to show what the page does with a Conduit that does.
+ *
+ * **Slice AD3b:** the People list's own cases (`admin-people.test.ts`) are served the list's three reads (`GET /v1/admin/people`, `/roles`,
+ * `/sign-in`) by the routes' goldens (`../support/goldenConduit.ts`) whenever their world is the goldens'; this fixture still answers
+ * their other reads, the worlds no golden holds, and every other Admin test. What it answers that no golden is yet, each a later part's:
+ * the writes (the invite, roles, access, disable, enable, remove, naming an Author: a write's golden needs its own synthetic one-time
+ * code), `GET /v1/admin/people/rows`, `GET /v1/admin/organisation-arrivals`, `GET /v1/me/rights`, `GET /v1/me`, `GET /v1/handling-scheme`,
+ * a person's disable plan, and the guests' setting. Its `BUILT_IN` labels are held to the roles route's own golden by AP2.
  */
 import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";

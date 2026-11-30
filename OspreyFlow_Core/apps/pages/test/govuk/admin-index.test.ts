@@ -188,11 +188,16 @@ interface JsonSection {
 }
 const SECTIONS_JSON = JSON.parse(read(CORE, "apps", "workspace", "src", "admin", "sections.json")) as { groups: { label: string; sections: JsonSection[] }[] };
 
+/** A section of the GOV.UK tree alone, which the React place does not list: Admin › Themes, last in Running (slice AD4b; the owner's
+ * T-5 (a) of 29 November 2026, no React part). `test_govuk_admin_index_scenario.py` holds the same entry. */
+const GOVUK_ONLY: Record<string, { id: string; label: string; right: string; coming?: string }[]> = {
+  Running: [{ id: "themes", label: "Themes", right: "administer_system" }],
+};
 function expectedNav(rights: string[], built: readonly string[], current?: string): Nav["groups"] {
   return SECTIONS_JSON.groups
     .map((g) => ({
       heading: g.label,
-      items: g.sections
+      items: [...g.sections, ...(GOVUK_ONLY[g.label] ?? [])]
         .filter((s) => rights.includes(s.right) && (s.coming !== undefined || built.includes(s.id)))
         .map((s) =>
           s.coming !== undefined
@@ -228,15 +233,17 @@ describe("the Admin index (the govuk tree)", () => {
     const nav = navOf(res.text);
     expect(nav?.groups).toEqual(expectedNav([ADMINISTER_SYSTEM], BUILT));
     const policies = nav?.groups.find((g) => g.heading === "Policies");
-    expect(policies?.items.map((i) => i.href)).toEqual([undefined, undefined]);
+    // The Grading scheme is built (slice AD3u), first in the group, as React orders it; the two coming sections follow as words.
+    expect(policies?.items.map((i) => i.href)).toEqual(["/admin?section=grading-scheme", undefined, undefined]);
     expect(policies?.items.map((i) => i.label)).toEqual([
+      "Grading scheme",
       "Approval rights Coming Who may approve each kind of decision, how many people can, and a warning where fewer than two can.",
       "Uploads Coming The largest picture an analyst may add, and the formats accepted.",
     ]);
     expect(focusable(res.text).some((s) => s.href === PEOPLE)).toBe(false);
     // Planted: a coming entry drawn as a link is found by the same reading.
     const planted = res.text.replace(/<li>Approval rights/, '<li><a href="/admin?section=approval-rights">Approval rights</a>');
-    expect(navOf(planted)?.groups.find((g) => g.heading === "Policies")?.items[0]?.href).toBe("/admin?section=approval-rights");
+    expect(navOf(planted)?.groups.find((g) => g.heading === "Policies")?.items[1]?.href).toBe("/admin?section=approval-rights");
   });
 
   it("AX3: a person who holds none of the listed sections' rights gets the page of a path nothing serves", async () => {
@@ -361,7 +368,9 @@ describe("People inside the side navigation", () => {
     const nav = navOf(res.text);
     expect(nav?.label).toBe("Admin sections");
     expect(nav?.groups).toEqual(expectedNav([MANAGE_PEOPLE, ADMINISTER_SYSTEM], BUILT, "people"));
-    expect(nav?.groups.map((g) => g.heading)).toEqual(["People", "Policies"]);
+    // Since slice AD3h, Datasets and Connections are the Data group's; System (Running, slice AD3n), then the coming sections and the
+    // Grading scheme (Policies), then Demo packs (slice AD3w), the last group: the React place's order of groups.
+    expect(nav?.groups.map((g) => g.heading)).toEqual(["People", "Data", "Running", "Policies", "Demo packs"]);
     // The order is each section's group and place: the table read backwards gives the same menu.
     const forwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], "people");
     const backwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], "people", [...SECTIONS].reverse());

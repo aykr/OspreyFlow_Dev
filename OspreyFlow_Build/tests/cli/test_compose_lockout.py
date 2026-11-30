@@ -36,6 +36,8 @@ VERBS = {
     # here: it hands to refresh, which refuses such a file in its own words
     # (`test_refusal_words_reach_the_operator.py`).
     "map list": ["map", "list"],
+    # ADR-152 Amendment 6 point 10 (AD4a2).
+    "appearance show": ["appearance", "show"],
     "grading change": ["grading", "change", "--to", "3x5x2", "--mapping", "MAPPING", "--dry-run"],
     "models": ["models"],
     "models key": ["models", "key", "gemini"],

@@ -26,3 +26,4 @@ routes:
   - /accessibility-statement
   - /account
   - /cases/timeline
+  - /cases/risk

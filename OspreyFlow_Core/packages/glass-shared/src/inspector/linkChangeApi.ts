@@ -70,6 +70,10 @@ export type LinkChangeErrorKind =
   | "lowering_needs_author"
   /** ADR-102: a lower handling was sent without the confirmation. */
   | "confirm_lower"
+  /** ADR-143 C15: a link drawn on a board is changed there, by the person who drew it (a 409; slice GG3d2). */
+  | "drawn_on_its_board"
+  /** ADR-099 Amendment 15: a case reading a combined dataset cannot change it yet (a 409; slice GG3d2). */
+  | "composite_read_only"
   | "forbidden"
   | "failed";
 
@@ -86,31 +90,31 @@ function linkUrl(apiBaseUrl: string, investigationId: string, edgeId: string, ta
   return `${apiBaseUrl}/v1/investigations/${encodeURIComponent(investigationId)}/links/${encodeURIComponent(edgeId)}/${tail}`;
 }
 
-async function refusal(response: Response): Promise<LinkChangeError> {
-  let body: { error?: string; detail?: string } = {};
-  try {
-    body = (await response.json()) as typeof body;
-  } catch {
-    // A non-JSON error body falls through to the generic kinds below.
-  }
+/** A refusal's kind and sentence, from the route's status and body: the pure half both the workspace's client and the GOV.UK
+ * module read (slice GG3d2), so a 409 the service sends is never "failed". */
+export function linkChangeRefusalOf(status: number, json: unknown): LinkChangeError {
+  const body = (typeof json === "object" && json !== null ? json : {}) as { error?: string; detail?: unknown };
+  const detail = typeof body.detail === "string" ? body.detail : undefined;
   if (body.error === "link_not_found") return new LinkChangeError("link_not_found", "link not found");
-  if (body.error === "invalid_link_change") {
-    return new LinkChangeError("invalid", body.detail ?? "That change cannot be saved.");
+  if (body.error === "invalid_link_change") return new LinkChangeError("invalid", detail ?? "That change cannot be saved.");
+  if (body.error === "nothing_changed") return new LinkChangeError("nothing_changed", detail ?? "Nothing about the link would change.");
+  if (body.error === "resolution_link") return new LinkChangeError("resolution_link", detail ?? "Same-as links are not edited.");
+  if (body.error === "lowering_needs_author") return new LinkChangeError("lowering_needs_author", "Lowering a link's handling needs Author access.");
+  if (body.error === "confirm_lower_handling") return new LinkChangeError("confirm_lower", detail ?? "Confirm that you mean to lower the handling.");
+  if (body.error === "drawn_on_its_board") return new LinkChangeError("drawn_on_its_board", detail ?? "This link was drawn on a board: change it there.");
+  if (body.error === "composite_read_only") return new LinkChangeError("composite_read_only", detail ?? "This case reads a combined dataset, which cannot be changed yet.");
+  if (status === 403) return new LinkChangeError("forbidden", "forbidden");
+  return new LinkChangeError("failed", `request failed: ${status}`);
+}
+
+async function refusal(response: Response): Promise<LinkChangeError> {
+  let body: unknown = {};
+  try {
+    body = await response.json();
+  } catch {
+    // A non-JSON error body falls through to the generic kinds.
   }
-  if (body.error === "nothing_changed") {
-    return new LinkChangeError("nothing_changed", body.detail ?? "Nothing about the link would change.");
-  }
-  if (body.error === "resolution_link") {
-    return new LinkChangeError("resolution_link", body.detail ?? "Same-as links are not edited.");
-  }
-  if (body.error === "lowering_needs_author") {
-    return new LinkChangeError("lowering_needs_author", "Lowering a link's handling needs Author access.");
-  }
-  if (body.error === "confirm_lower_handling") {
-    return new LinkChangeError("confirm_lower", body.detail ?? "Confirm that you mean to lower the handling.");
-  }
-  if (response.status === 403) return new LinkChangeError("forbidden", "forbidden");
-  return new LinkChangeError("failed", `request failed: ${response.status}`);
+  return linkChangeRefusalOf(response.status, body);
 }
 
 async function send(url: string, init: RequestInit): Promise<Response> {

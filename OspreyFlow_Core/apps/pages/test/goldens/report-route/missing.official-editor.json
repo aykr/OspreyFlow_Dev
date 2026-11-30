@@ -1,0 +1,25 @@
+{
+  "answers": [
+    {
+      "body": {
+        "error": "investigation_not_found"
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-that-is-not-there/reports",
+      "query": {
+        "weeks": "12"
+      },
+      "status": 404
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-busy": "editor",
+    "case-quiet": "editor",
+    "case-wing": "editor"
+  },
+  "reader": "official-editor",
+  "route": "report-route",
+  "world": "missing",
+  "written_by": "python -m scripts.page_goldens --write report-route"
+}

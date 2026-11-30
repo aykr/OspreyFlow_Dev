@@ -1950,7 +1950,8 @@ every shape, the shared volume's folders the deployment cannot make again**: the
 pipelines (`data/recipes`), the model settings (`model-settings`) and the map settings
 (`map-settings`, ADR-147: its maps file, never the map key file beside it, since no backup holds a
 key; after a restore, `restore-claims` names each map provider whose key must be entered again in
-*Admin › Maps*); and the Ingest root (uploads and the drop folder) beside them:
+*Admin › Maps*), and the appearance settings (`appearance-settings`, ADR-152 Amendment 6: *Admin ›
+Themes*' appearance file and logo); and the Ingest root (uploads and the drop folder) beside them:
 in the poc shape its own claim, and in the standard shape the shared volume's folder of it (`ingest`,
 a part of its own). Uploads can be large, so the claims run's size and time grow with them. Each is
 read-only to the backup, and the pods that mount them are writers a restore refuses to run beside.

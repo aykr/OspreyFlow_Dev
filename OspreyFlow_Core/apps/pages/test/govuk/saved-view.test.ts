@@ -238,7 +238,8 @@ describe("the saved view page (scenario GV)", () => {
     const res = await getAs(w, viewPath("v-small"));
     expect(res.status).toBe(200);
     // GG3i: the view's read, then the First seen table's one read of its items.
-    expect(calls(w.conduit)).toEqual([viewCall("v-small"), "POST /v1/analytics/first-seen"]);
+    // GG3d3: then the reader's rights, for each item row's risk link (offered to a holder of trace_ownership alone).
+    expect(calls(w.conduit)).toEqual([viewCall("v-small"), "POST /v1/analytics/first-seen", "GET /v1/me/rights"]);
     const nonce = /'nonce-([^']+)'/.exec(String(res.headers["content-security-policy"]))?.[1];
     expect(nonce).toBeDefined();
     const scripts = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1] as string);
@@ -335,11 +336,15 @@ describe("the saved view page (scenario GV)", () => {
     expect(captionOf(casey.text, LINKS)).toBe("Links in this view, 1. Sorted by link, A to Z. Rows 1 to 1 of 1.");
     expect(dataBlockOf(casey.text)).toBe(dataBlockOf(alex.text));
     // Each read was made with the reader's own token, once per render.
-    const views = w.conduit.calls.filter((c) => c.method === "GET");
+    // GG3d3: the view's reads alone here; each render's rights read is held to its own reader below.
+    const views = w.conduit.calls.filter((c) => c.method === "GET" && c.url.includes("/views/"));
     expect(views.map((c) => c.headers["authorization"])).toEqual([`Bearer ${w.readers[0]!.token}`, `Bearer ${w.readers[1]!.token}`, `Bearer ${w.readers[0]!.token}`]);
     // GG3i: each render's First seen read is made as the same reader as its view's read, never another's (rule 4).
     const reads = w.conduit.calls.map((c) => `${c.method} ${String(c.headers["authorization"])}`);
     for (let i = 0; i < reads.length; i += 1) if (reads[i]?.startsWith("POST")) expect(reads[i]?.slice(5)).toBe(reads[i - 1]?.slice(4));
+    // GG3d3: each render's rights read is made as the same reader as its view's read, never another's (rule 4).
+    const all = w.conduit.calls.map((c) => [c.url, String(c.headers["authorization"])] as const);
+    for (let i = 0; i < all.length; i += 1) if (all[i]?.[0] === "/v1/me/rights") expect(all[i]?.[1]).toBe(all.slice(0, i).reverse().find(([url]) => url.includes("/views/"))?.[1]);
   });
 
   it("GV5: a view past the cap: the figure and the three options in words; no canvas, no module, no table", async () => {

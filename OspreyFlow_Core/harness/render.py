@@ -269,6 +269,9 @@ MODEL_SETTINGS_PATH = "/run/osprey/model-settings"
 #: ADR-147 decision 1: where the Conduit keeps the maps file and the map key file, a named volume of
 #: its own made the same way (`services/api/Dockerfile` makes the folder, owned by its user).
 MAP_SETTINGS_PATH = "/run/osprey/map-settings"
+#: ADR-152 Amendment 6 point 3: where the Conduit keeps the appearance file (*Admin › Themes*), a
+#: named volume of its own made the same way (`services/api/Dockerfile` makes the folder).
+APPEARANCE_SETTINGS_PATH = "/run/osprey/appearance-settings"
 #: ADR-147 decision 3: the one writable folder inside the read-only tiles folder, where a basemap
 #: built in the Conduit is written (`services/api/map_admin.BUILT_FOLDER`).
 TILES_BUILT_SUBDIR = "built"
@@ -1201,6 +1204,8 @@ def compose_services(config: OspreyConfig, images: Sequence[ServiceImage]) -> di
             )
             # ADR-147 decision 1: the maps file and the map key file, on their own volume.
             api_environment["OSPREY_MAP_SETTINGS_DIR"] = MAP_SETTINGS_PATH
+            # ADR-152 Amendment 6 point 3: the appearance file, on its own volume.
+            api_environment["OSPREY_APPEARANCE_SETTINGS_DIR"] = APPEARANCE_SETTINGS_PATH
             # **Round 13cda — the Conduit could not reach a model at all.**
             # `adapters/model_litellm/client.py`'s `LiteLLMConfig.from_env` defaults to
             # `localhost:4000`, which inside the Conduit's own container is the Conduit. Every
@@ -1276,6 +1281,8 @@ def compose_services(config: OspreyConfig, images: Sequence[ServiceImage]) -> di
                 f"{TILES_CONTAINER_PATH}/{TILES_BUILT_SUBDIR}",
                 # ADR-147 decision 1: the maps file and the map key file, the Conduit's alone.
                 f"map-settings:{MAP_SETTINGS_PATH}",
+                # ADR-152 Amendment 6 point 3: the appearance file, the Conduit's alone.
+                f"appearance-settings:{APPEARANCE_SETTINGS_PATH}",
             ]
             service["depends_on"] = {
                 dependency: {"condition": "service_healthy"}
@@ -1435,6 +1442,8 @@ def _render_compose(config: OspreyConfig, images: Sequence[ServiceImage]) -> str
             "ollama-models": {"driver": "local"},
             # ADR-147 decision 1: the maps file and the map key file, the Conduit's alone.
             **({"map-settings": {"driver": "local"}} if "api" in services else {}),
+            # ADR-152 Amendment 6 point 3: the appearance file, the Conduit's alone.
+            **({"appearance-settings": {"driver": "local"}} if "api" in services else {}),
             **({"whisper-models": {"driver": "local"}} if "whisper" in services else {}),
             # ADR-135 Amendment 2 decision 2: the models file, the Conduit's alone.
             **({"model-settings": {"driver": "local"}} if "litellm-db" in services else {}),
