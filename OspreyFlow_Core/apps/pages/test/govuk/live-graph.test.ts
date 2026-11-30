@@ -28,13 +28,11 @@ import type { LiveState, SocketLike } from "../../modules/graph/liveLogic.js";
 import { testClock } from "../support/clock.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
-import { FRAME_READS } from "../support/frameRead.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, casesConduit } from "./casesConduit.js";
 import type { Case, CasesConduit, Reader, View } from "./casesConduit.js";
-import { FRAME_READS } from "../support/frameRead.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");

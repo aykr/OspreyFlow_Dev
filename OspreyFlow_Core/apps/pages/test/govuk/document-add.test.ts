@@ -45,7 +45,6 @@ import { readUploadForm } from "../../server/upload.js";
 import { ADD_WORDS } from "../../server/views/documentWords.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { testClock } from "../support/clock.js";
-import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";

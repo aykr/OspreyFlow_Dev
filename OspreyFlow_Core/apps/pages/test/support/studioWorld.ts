@@ -2,6 +2,7 @@
  * The Studio pages' test world (slice IS5a): the real app with the real page list, an in-memory store, a fake Conduit that
  * refuses what the real one refuses, and a sign-in whose bearer is the fake's person's. Synthetic throughout (rule 9).
  */
+import type { PagesTree } from "../../server/config.js";
 import { PAGES } from "../../server/pageList.js";
 import type { IdentityProvider } from "../../server/identity.js";
 import type { PageModule } from "../../server/pages.js";

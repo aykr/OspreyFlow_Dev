@@ -25,7 +25,6 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, demoPacksConduit, packsBody } from "./adminDemoPacksConduit.js";
 import type { Canned, DemoPacksConduit } from "./adminDemoPacksConduit.js";
-import { FRAME_READS } from "../support/frameRead.js";
 
 const SECTION = "/admin?section=demo-packs";
 const NOWHERE = "/nothing-is-served-here";

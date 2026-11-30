@@ -26,7 +26,6 @@ import { ADMINISTER_SYSTEM, gradingConduit, schemeBody } from "./adminGradingCon
 import type { Canned, GradingConduit } from "./adminGradingConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import type * as Stub from "../../server/types/glassShared.js";
-import { FRAME_READS } from "../support/frameRead.js";
 
 type Conforms<R, S> = R extends S ? true : never;
 export const STUB_CONFORMS_TO_THE_PACKAGE: [Conforms<typeof Real.GRADING_COMMAND, typeof Stub.GRADING_COMMAND>, Conforms<typeof Real.GRADING_PARTS, typeof Stub.GRADING_PARTS>] = [true, true];

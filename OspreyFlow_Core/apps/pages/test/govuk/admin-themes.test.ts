@@ -33,11 +33,9 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { ADMINISTER_SYSTEM, ANSWERS, IDENTITY_WORDS, logoFile, themesConduit } from "./adminThemesConduit.js";
+import { ADMINISTER_SYSTEM, ANSWERS, IDENTITY_WORDS, logoFile, themesConduit, WIDER_TABLE, wideRefusal } from "./adminThemesConduit.js";
 import type { ThemesConduit, ThemesConduitOptions } from "./adminThemesConduit.js";
-import { FRAME_READS } from "../support/frameRead.js";
 import { readFileSync } from "node:fs";
-import { WIDER_TABLE, wideRefusal } from "./adminThemesConduit.js";
 
 const SECTION = "/admin?section=themes";
 const NOWHERE = "/nothing-is-served-here";
@@ -367,7 +365,7 @@ describe("Admin › Themes (the govuk tree)", () => {
     const rows = WIDER_TABLE.length;
     expect(rows).toBeGreaterThan(30);
     for (const row of WIDER_TABLE) expect(wideRefusal({ [row.key]: row.value }), JSON.stringify(row).slice(0, 80)).toEqual({ field: row.key, detail: row.detail });
-    expect(readFileSync(new URL("../../../../../OspreyFlow_Build/tests/fixtures/appearance_wider/refusals.json", import.meta.url), "utf8")).toContain("Footer link 3");
+    expect(readFileSync(new URL("../fixtures/appearance_wider/refusals.json", import.meta.url), "utf8")).toContain("Footer link 3");
     // And a good body passes.
     expect(wideRefusal({ header_links: [{ text: "x".repeat(60), href: "/help" }], privacy_notice: "https://www.example.gov.uk/p" })).toBeUndefined();
   });

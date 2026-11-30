@@ -18,7 +18,6 @@ import type { Running } from "../../server/start.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
-import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 
 const UNIT = "keyboard-unit";
 const ME = "acct-k";

@@ -36,7 +36,6 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { KEY_BODY_REFUSED, KEY_HAS_SPACES, KEY_LOST_502, MANAGE_MODELS, keylessSet, modelsConduit, refusedBy, viewBody } from "./adminModelsConduit.js";
 import type { ModelsConduit, ModelsConduitOptions } from "./adminModelsConduit.js";
-import { FRAME_READS } from "../support/frameRead.js";
 
 const SECTION = "/admin?section=models";
 const ALPHA = `${SECTION}&engine=pr-alpha`;

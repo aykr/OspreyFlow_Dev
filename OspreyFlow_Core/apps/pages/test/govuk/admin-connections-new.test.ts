@@ -40,7 +40,6 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, connectionsConduit } from "./adminConnectionsConduit.js";
 import type { ConnectionWorld, ConnectionsConduit, ConnectionsConduitOptions } from "./adminConnectionsConduit.js";
-import { FRAME_READS } from "../support/frameRead.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds the new declarations to the package's own types.
 type Conforms<R, S> = R extends S ? true : never;

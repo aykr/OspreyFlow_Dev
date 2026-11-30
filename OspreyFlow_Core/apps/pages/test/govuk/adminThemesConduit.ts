@@ -45,11 +45,11 @@ const WIDER_KEYS = ["header_links", "footer_links", "footer_statement", "sign_in
 
 /**
  * The wider list's refusals, as `packages/schemas/appearance.py` words them (slice AD4e). Held to the real check by the shared table
- * `OspreyFlow_Build/tests/fixtures/appearance_wider/refusals.json`, which `test_appearance_wider_list.py` holds to the real validators
+ * `test/fixtures/appearance_wider/refusals.json`, which `test_appearance_wider_list.py` holds to the real validators
  * and `admin-themes.test.ts` (TH60) to this function: a row this answers differently is a red case on one side or the other.
  */
 export const WIDER_TABLE: { key: string; value: unknown; detail: string }[] = (
-  JSON.parse(readFileSync(fileURLToPath(new URL("../../../../../OspreyFlow_Build/tests/fixtures/appearance_wider/refusals.json", import.meta.url)), "utf8")) as {
+  JSON.parse(readFileSync(fileURLToPath(new URL("../fixtures/appearance_wider/refusals.json", import.meta.url)), "utf8")) as {
     rows: { key: string; value: unknown; detail: string }[];
   }
 ).rows;

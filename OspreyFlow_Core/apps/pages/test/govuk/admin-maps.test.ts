@@ -26,7 +26,6 @@ import { MANAGE_GEOSPATIAL, mapsConduit, mapsHistoryBody, mapsViewBody } from ".
 import type { MapsConduit, MapsConduitOptions } from "./adminMapsConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import type * as Stub from "../../server/types/glassShared.js";
-import { FRAME_READS } from "../support/frameRead.js";
 
 type Conforms<R, S> = R extends S ? true : never;
 export const STUB_CONFORMS_TO_THE_PACKAGE: [

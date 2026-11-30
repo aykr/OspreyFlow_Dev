@@ -28,7 +28,6 @@ import { textOf } from "../support/studioWorld.js";
 import { AREA_USES, BROWSER_FETCHED_KEY, DEFAULT_REMOVED, mapRefused } from "./adminMapsConduit.js";
 import type { Call, MapsConduit } from "./adminMapsConduit.js";
 import { KEY, NOWHERE, SECTION, calls, formsOf, getAs, inputNamed, keyFoundIn, mainOf, mapsWorld, notFoundProblems, postAs, strip, writes } from "./adminMapsWorld.js";
-import { FRAME_READS } from "../support/frameRead.js";
 
 const HOSTED = `${SECTION}&provider=hosted-synthetic`;
 const LOCAL = `${SECTION}&provider=local-streets`;

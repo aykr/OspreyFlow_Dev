@@ -26,7 +26,6 @@ import { ADMINISTER_SYSTEM, RAW_FAILURE, statusBody, systemConduit } from "./adm
 import type { SystemConduit, SystemConduitOptions } from "./adminSystemConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import type * as Stub from "../../server/types/glassShared.js";
-import { FRAME_READS } from "../support/frameRead.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`: each declaration this section uses, held to the package's own.
 type Conforms<R, S> = R extends S ? true : never;

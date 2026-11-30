@@ -38,7 +38,6 @@ import { CASE_ID, DATASET, DATASET_NAME, caseRow, person, textOf, world } from "
 import type { World } from "../support/studioWorld.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { request } from "../support/http.js";
-import { FRAME_READS } from "../support/frameRead.js";
 
 const TREES = ["default", "govuk"] as const;
 type Tree = (typeof TREES)[number];

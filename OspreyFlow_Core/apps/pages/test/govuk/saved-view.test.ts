@@ -56,13 +56,11 @@ import { budgetPageProblems } from "../support/budgetPage.js";
 import type { Served } from "../support/budgetPage.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
-import { FRAME_READS } from "../support/frameRead.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, NOT_FOUND_VIEW, openedOf, savedViewConduit } from "./savedViewConduit.js";
 import type { Item, Link, Reader, SavedViewConduit, SavedViewConduitOptions, View } from "./savedViewConduit.js";
-import { FRAME_READS } from "../support/frameRead.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");

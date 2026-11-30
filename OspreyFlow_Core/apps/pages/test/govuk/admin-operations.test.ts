@@ -30,7 +30,6 @@ import { OPERATE_SCHEDULES, operationsConduit, rollupBody, runView, scheduleBody
 import type { OperationsConduit, OperationsConduitOptions } from "./adminOperationsConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import type * as Stub from "../../server/types/glassShared.js";
-import { FRAME_READS } from "../support/frameRead.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`: each declaration this section uses, held to the package's own.
 type Conforms<R, S> = R extends S ? true : never;

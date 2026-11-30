@@ -43,7 +43,6 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { FAKE_DASHBOARD_SECRET, MANAGE_DASHBOARDS, dashboardsConduit } from "./adminDashboardsConduit.js";
 import type { DashboardWorld, DashboardsConduit, DashboardsConduitOptions } from "./adminDashboardsConduit.js";
-import { FRAME_READS } from "../support/frameRead.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds the new declarations to the package's own types.
 // `feedFreshness` takes the generated `DashboardIdentity`, which the declarations cannot import: its answer's type is held here and its

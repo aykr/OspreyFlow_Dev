@@ -31,7 +31,6 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, COMPOSITE_WORDS, datasetsConduit } from "./adminDatasetsConduit.js";
 import type { DatasetWorld, DatasetsConduit, DatasetsConduitOptions } from "./adminDatasetsConduit.js";
-import { FRAME_READS } from "../support/frameRead.js";
 
 const DATASETS = "/admin?section=datasets";
 const SUPPLIERS = `${DATASETS}&dataset=ds-suppliers`;

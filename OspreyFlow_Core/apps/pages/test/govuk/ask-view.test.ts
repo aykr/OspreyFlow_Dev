@@ -33,13 +33,11 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
-import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { askConduit, askWorld } from "./askConduit.js";
 import type { AskConduit, AskConduitOptions, World } from "./askConduit.js";
 import { casesConduit } from "./casesConduit.js";
 import type { CasesConduit } from "./casesConduit.js";
-import { FRAME_READS } from "../support/frameRead.js";
 import { FOOTER_TEXTS } from "../support/footerStops.js";
 
 const WORLD: World = askWorld();
