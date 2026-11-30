@@ -150,3 +150,22 @@ No route or page-list line (the same page).
 - Firefox and WebKit (Chromium only). The Conduit's own export tests need the live stores, as AE2 found; no Conduit file was changed.
 - The picture's pixels are not compared with anything: the spec proves a real PNG of real size with the mark, not what it shows.
 - The page after WS4b: the workspace still resolves `@sigma/export-image` 3.0.0 and `sigma` 3 here, so the window lists the difference.
+
+## Catch-up, 29 November 2026
+
+Run on 30 November 2026 by the ASM1 review (restarted after the earlier session was killed by the memory limit), on
+`catchup/assess3`, with `catchup/docs` (DOC1: AE1, AE2 and the rest) and `away/AE3` merged in. **Level with origin/main `8c645190e`**
+(merged at `ed11c46cb`). Every run through `d246_ns.sh` at nice 19; pytest at three workers.
+
+- **Tests:** all of `OspreyFlow_Build/tests/glass_trees` 2,682 passed, 24 skipped; `npm test --workspace apps/pages` 2,335 passed
+  (138 files; the two asset-traversal probes need a `TMPDIR` outside a dot folder, as before); `packages/glass-shared` 571 passed;
+  the workspace's `src/export` 34 passed; root `typecheck` and `lint` clean; `ruff check .` clean; `no_react_check`,
+  `version_isolation_check`, `same_drawing_versions_check` PASS; `test_ui_words_check.py`, `test_copy_says_no_client.py`,
+  `test_core_stands_alone.py` green; Playwright (Chromium) `chart-export.spec.ts`, `keyboard/live-graph.spec.ts`, `live-graph.spec.ts`,
+  `live-graph-suppression.spec.ts` 83 passed; the CSP live-graph case passed on Chromium (WebKit cannot launch on this server).
+- **Fixed** (merge faults, none in AE3's own code): the earlier session's `73433e9e0` and `a035d6ac3`; then `ed11c46cb` (the merge:
+  spec/08 with main's PK and Published-packs PB first and the branch's sections after, bundle/studio `01d185580`'s test changes for
+  the two PB and CN sections, every FUNCTIONS count 62), `5d0f983ad` (`/cases/timeline` listed twice again), `6260d1cdb` (IS2d's
+  id-to-path map and GR3c's set of served paths both wrote `app.locals.pagePaths`; every Studio frame page answered 500).
+- `VERSION_WINDOW.yaml` is closed (`windows: []`, WS4b on main): the window entry this part opened is gone, and
+  `test_no_sigma_page_merges_in_the_window` is green. The BD8 citation failure this report named is green too.
