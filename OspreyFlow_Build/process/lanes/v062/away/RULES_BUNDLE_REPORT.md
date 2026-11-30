@@ -1,4 +1,4 @@
-State: RUNNING (merging origin/main 06ed4e316, GRAPH2)
+State: RUNNING (committing)
 
 # The RULES bundle (`bundle/rules`), 30 November 2026
 
@@ -79,6 +79,21 @@ The review's catch-up sections in the thirteen kept parts' away reports, and `RU
   stack is not "local", and neither file differs from main;
 - the darwin-only snapshots;
 - the timing budgets.
+
+## Kept level with main
+
+**30 November, origin/main `06ed4e316`** (GRAPH2, and the owner's process notes), merged as `037d116ce`.
+- One conflict: `server/types/glassShared.d.ts`, an append list. Both sides kept, main's first.
+- Main added no FUNCTIONS.yaml row, so the count stays 61. No page, route or function is listed twice, and no conflict marker is left.
+- The units' acceptance tests, with GRAPH2's `timeline`, `view-over-cap` and `test_page_registry_owners.py`: vitest 162/163 (the
+  traversal probe), keyboard 25/25, pytest 783 passed, the goldens check clean.
+- `make -k ci` (`OSPREY_PORTS_SLOT=7`): green but for the skipped trivy and container targets; `harness-a11y` 34/34.
+- `make test`: 21,516 passed, 624 skipped; the reds are the server-only three listed above (the real Caddy's 40 errors, the pinned
+  image, the stack lease). The JS suites passed 4,059, 51 and 562.
+- The page service's whole vitest: 1,972 of 1,977. Two are main's traversal probes. Three (`boards-write` BD26, `search` SP15 and
+  SP17) failed only under the full parallel run, SP15 and SP17 at the 5 s default; run alone, both files pass 43/43. No file of the
+  bundle touches them.
+- `npm run --workspace apps/pages test:keyboard:govuk`: 236/236. eslint exit 0.
 
 ## Backlog lines
 
