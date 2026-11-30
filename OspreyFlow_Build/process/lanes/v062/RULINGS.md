@@ -3,6 +3,12 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, 16:37 UTC: FOR THE OWNER: the documents bundle's State line is 37 minutes old (the conductor)
+
+- **`bundle/docs` last wrote its State line at 16:00 UTC** ("make -k ci green but for the server skips (after fixes 2 to 4); make test running"), and its branch's last commit is 16:00: past the owner's 30-minute rule.
+- The Admin bundle looked the same at 16:16 and was alive, only not writing while its gate ran. **The owner's hand: check the documents session on the build account.**
+- **Graph:** its gate is green, and `bc7dba0b` reached origin/main at 16:28 (pushed as `93bc1dd2`), so it can read READY at its next fetch. **Admin:** wrote at 16:08, in its full gate.
+
 ## 30 November 2026, 16:16 UTC: the Admin bundle's session looked dead; it was not (the conductor)
 
 - **Withdrawn at 16:26:** the Admin bundle wrote its State line again at 16:08 (its full gate running since 15:49). Nothing is needed from the owner. The note below stands only as the record.
