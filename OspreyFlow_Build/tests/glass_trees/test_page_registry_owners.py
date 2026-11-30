@@ -33,6 +33,8 @@ ROOT = Path(__file__).resolve().parents[3]
 PAGES = ROOT / "OspreyFlow_Core" / "apps" / "pages"
 TABLE = PAGES / "test" / "govuk" / "keyboard" / "pageRegistries.ts"
 LIVE = PAGES / "modules" / "graph" / "liveActions.ts"
+#: The live graph's inspector's own lists (GG3d1, GG3d2), which the table spreads as it does the live page's.
+INSPECTOR = PAGES / "modules" / "graph" / "liveInspector.ts"
 SLICES_TSV = ROOT / "OspreyFlow_Build" / "process" / "lanes" / "v062" / "slices.tsv"
 
 #: The one spread the table may hold: the live page's own list, which is read from its file below.
@@ -40,6 +42,17 @@ LIVE_SPREAD = (
     "...Object.entries(NOT_OFFERED_LIVE_ACTIONS).map(([id, by]) => "
     '({ registry: "CANVAS_ACTIONS", id, by })),'
 )
+#: The inspector's lists the table may spread (GG3d1, GG3d2), each read from `liveInspector.ts` as the live page's list is.
+INSPECTOR_LISTS = {
+    "NOT_OFFERED_INSPECTOR_ACTIONS": "INSPECTOR_ACTIONS",
+    "NOT_OFFERED_LINK_EVENTS_ACTIONS": "LINK_EVENTS_ACTIONS",
+    "NOT_OFFERED_LINK_NOTES_ACTIONS": "LINK_NOTES_ACTIONS",
+    "NOT_OFFERED_LINK_CHANGE_ACTIONS": "LINK_CHANGE_ACTIONS",
+}
+INSPECTOR_SPREADS = {
+    f"...Object.entries({name}).map(([id, by]) => ({{ registry: \"{registry}\", id, by }})),": name
+    for name, registry in INSPECTOR_LISTS.items()
+}
 #: One entry to a line in each list, its parts string literals. Anything else is a fault, never skipped.
 OWNED_ROW = re.compile(r'\{ registry: "\w+", id: "(?P<id>[\w-]+)", by: "(?P<by>\w+)" \},')
 LIVE_ENTRY = re.compile(r'"(?P<id>[\w-]+)": "(?P<by>\w+)",')
@@ -61,8 +74,10 @@ def _list_lines(text: str, name: str, close: str) -> list[str] | None:
     return [line for line in lines if line]
 
 
-def owners(table: str, live: str) -> tuple[list[tuple[str, str]], list[str]]:
-    """Each (action id, owner) the two lists hold, and each fault in reading them."""
+def owners(table: str, live: str, inspector: str | None = None) -> tuple[list[tuple[str, str]], list[str]]:
+    """Each (action id, owner) the lists hold, and each fault in reading them."""
+    if inspector is None:
+        inspector = INSPECTOR.read_text(encoding="utf-8")
     found: list[tuple[str, str]] = []
     faults: list[str] = []
 
@@ -74,6 +89,19 @@ def owners(table: str, live: str) -> tuple[list[tuple[str, str]], list[str]]:
             faults.append("NOT_YET_OFFERED does not read NOT_OFFERED_LIVE_ACTIONS")
         for line in rows:
             if line == LIVE_SPREAD:
+                continue
+            if line in INSPECTOR_SPREADS:
+                name = INSPECTOR_SPREADS[line]
+                spread = _list_lines(inspector, name, "}")
+                if spread is None:
+                    faults.append(f"{name} is not in liveInspector.ts")
+                    continue
+                for entry_line in spread:
+                    entry = LIVE_ENTRY.fullmatch(entry_line)
+                    if entry is None:
+                        faults.append(f"cannot read this line of {name}: {entry_line}")
+                    else:
+                        found.append((entry["id"], entry["by"]))
                 continue
             row = OWNED_ROW.fullmatch(line)
             if row is None:
@@ -94,8 +122,8 @@ def owners(table: str, live: str) -> tuple[list[tuple[str, str]], list[str]]:
     return found, faults
 
 
-def owner_faults(table: str, live: str, ids: set[str]) -> list[str]:
-    found, faults = owners(table, live)
+def owner_faults(table: str, live: str, ids: set[str], inspector: str | None = None) -> list[str]:
+    found, faults = owners(table, live, inspector)
     return faults + [
         f'{action} waits for {by}, which is not a row of slices.tsv and not "unowned"'
         for action, by in found
@@ -187,3 +215,19 @@ def test_a_list_that_is_not_there_is_a_fault(which: str) -> None:
         live = _planted(live, "export const NOT_OFFERED_LIVE_ACTIONS:", "export const LATER:")
         words = "NOT_OFFERED_LIVE_ACTIONS is not in liveActions.ts"
     assert words in owner_faults(table, live, ids)
+
+
+INSPECTOR_ROW = '"read-full-screen-from-an-opened-email": "GG3d2",'
+
+
+def test_an_inspector_owner_that_is_no_row_of_slices_tsv_is_caught() -> None:
+    """The inspector's lists are read too (the bundle ADMIN, where GG3d's spreads met this check): an owner planted there is red."""
+    table, live, ids = _real()
+    inspector = INSPECTOR.read_text(encoding="utf-8")
+    assert owner_faults(table, live, ids, inspector) == []
+    planted = _planted(inspector, INSPECTOR_ROW, INSPECTOR_ROW.replace('"GG3d2"', '"GG9z"'))
+    assert owner_faults(table, live, ids, planted) == [
+        'read-full-screen-from-an-opened-email waits for GG9z, which is not a row of slices.tsv and not "unowned"'
+    ]
+    unreadable = _planted(inspector, INSPECTOR_ROW, INSPECTOR_ROW.replace('"GG3d2"', "LATER"))
+    assert any("cannot read this line of NOT_OFFERED_LINK_EVENTS_ACTIONS" in f for f in owner_faults(table, live, ids, unreadable))
