@@ -20,6 +20,8 @@ thing a source can be held to: nothing in it filters, counts or draws what an al
 * what the scenario says of the row's route disagreeing with the row -> `test_the_scenario_says_what_the_row_has_for_a_route`
 * a page source that filters or counts rows after the Conduit sent
   them, or names what an alert rests on                              -> `test_the_page_source_filters_nothing_and_draws_no_evidence`
+* a queue row or a case written by hand in the page's tests, not the
+  real route's golden (slice RM1b; the owner's GR3b ruling (a))      -> `test_the_queue_page_reads_no_hand_written_rows`
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path, and plants every fault in an
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
@@ -28,7 +30,7 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/pages/tree-govuk/{routes.yaml,alert-queue.njk}`, `apps/pages/test/govuk/{alert-queue.test.ts,help.test.ts}`,
 `apps/pages/test/govuk/keyboard/alert-queue.spec.ts`, `apps/pages/server/{alertQueue,pageList,pages}.ts`,
 `apps/pages/server/views/alertQueueWords.ts`, `apps/workspace/src/alerts/AlertQueue.tsx`, `services/api/app.py`,
-`apps/pages/server/conduit.ts`.
+`apps/pages/server/conduit.ts`, `apps/pages/test/govuk/{alertQueueServer,alertQueueConduit}.ts` (RM1b: the second must not be there).
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,
 which finds nothing in them; a source plant takes the shape the code really has (a `.filter(` over the rows, a `|length` in the template).
@@ -55,6 +57,8 @@ SPEC_08 = SPEC / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "alert-queue.test.ts"
+#: RM1f: the filters' own page test, which AQ12 onward name.
+FILTERS_TEST = PAGES / "test" / "govuk" / "alert-queue-filters.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "alert-queue.spec.ts"
 TEMPLATE = PAGES / "tree-govuk" / "alert-queue.njk"
 PAGE_SOURCES = {
@@ -66,8 +70,10 @@ SECTION = "## Scenario AQ"
 ID = re.compile(r"^AQ\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AQ\d+): """)
 PAGE_TEST_NAME = "alert-queue.test.ts"
+FILTERS_TEST_NAME = "alert-queue-filters.test.ts"
 ROUTE = "/alert-queue"
 ROW = "alerts-rules-watches"
+ROW_NAME = "Alerts: the alert queue and its filters"
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
@@ -92,6 +98,22 @@ TEMPLATE_COUNTS = ("|length", "| length", "loop.length", "|count", "| count", "l
 #: What an alert rests on: the page draws the alert's own words and five facts, never these.
 EVIDENCE_FIELDS = ("referent_node_ids", "citations", "edge_ids", "event_ids", "alert_node_id", "referent_node", "evidence")
 SOURCE_FILES = ("server/alertQueue.ts", "server/views/alertQueueWords.ts")
+
+
+#: The queue page's own test files (RM1b): each reads the real routes' goldens through `test/support/goldenConduit.ts`, and none
+#: writes a row, an alert or a case of its own. `alertQueueConduit.ts`, the hand-written fixture RM1a wrote, is gone.
+FIXTURE_FILES = {
+    "test/govuk/alert-queue.test.ts": PAGE_TEST,
+    "test/govuk/keyboard/alert-queue.spec.ts": KEYBOARD_TEST,
+    "test/govuk/alertQueueServer.ts": PAGES / "test" / "govuk" / "alertQueueServer.ts",
+}
+HAND_WRITTEN_FIXTURE = PAGES / "test" / "govuk" / "alertQueueConduit.ts"
+#: A key of `Alert`, `QueuedAlert` or `CaseRow` written as an object literal's key, or a call that makes a row or a case: what a
+#: hand-written answer looks like in TypeScript. A golden is JSON beside the tests, read by the golden Conduit, never written here.
+ROW_LITERAL = re.compile(
+    r"\b(?:referent_node_ids|alert_node_id|rule_id|owner_id|edge_ids|event_ids|assignee_name|dataset_ids|created_by)\s*:"
+    r"|\b(?:aRow|aCase|aReader|queueConduit)\(|alertQueueConduit"
+)
 
 
 def read(path: Path) -> str:
@@ -151,9 +173,12 @@ def inputs() -> dict[str, Any]:
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
+        "filters_test": read(FILTERS_TEST),
         "template": read(TEMPLATE),
         "sources": {name: read(path) for name, path in PAGE_SOURCES.items()},
         "keyboard_test": read(KEYBOARD_TEST),
+        "fixtures": {name: read(path) for name, path in FIXTURE_FILES.items()},
+        "hand_written_fixture": read(HAND_WRITTEN_FIXTURE),
     }
 
 
@@ -178,7 +203,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the alert queue page is the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        if PAGE_TEST_NAME not in page_test and "spec.ts" not in page_test and ".py" not in page_test:
+        if PAGE_TEST_NAME not in page_test and FILTERS_TEST_NAME not in page_test and "spec.ts" not in page_test and ".py" not in page_test:
             found.append(f"{row_id} names no page test")
     for behaviour, ids in BRIEF.items():
         for row_id in ids:
@@ -190,6 +215,13 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
     for row_id in sorted(named_in_tests - set(rows)):
         found.append(f"{PAGE_TEST_NAME} has a case titled {row_id}, which is no scenario")
+    # RM1f: the filters' rows and their own page test, each way.
+    named_in_filters = page_test_ids(data["filters_test"])
+    filter_rows = {row_id for row_id, cells in rows.items() if FILTERS_TEST_NAME in cells[2]}
+    for row_id in sorted(filter_rows - named_in_filters):
+        found.append(f"{row_id} names {FILTERS_TEST_NAME} but no case of it is titled {row_id}")
+    for row_id in sorted(named_in_filters - set(rows)):
+        found.append(f"{FILTERS_TEST_NAME} has a case titled {row_id}, which is no scenario")
     for text in ("Which of B12, B13, B14 and B20 the queue page proves: none", "read-only", "one case at a time", "not `/alerts`"):
         if text not in section.replace("**", ""):
             found.append(f"the scenario's own text does not say {text!r}")
@@ -217,28 +249,43 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         return [f"the row {ROW} is missing"]
     scenario_ids = {item.strip() for item in row["scenario"].split(",") if item.strip()}
     section_ids = set(rows_of(section_of(data["spec_08"])))
-    for old in ("B12", "B13", "B14", "B20"):
-        if old not in scenario_ids:
-            found.append(f"the {ROW} row's scenario has lost {old}: the row keeps its three halves")
+    # RM1f's Q2 (a): B13 and B14 are the alert's page's (`alert-detail`); B12 and B20 are the watches', and stay here only until RM3a's
+    # `alert-watches` row, on its own branch, takes them at merge.
+    for kept in ("B12", "B20"):
+        if kept not in scenario_ids:
+            found.append(f"the {ROW} row's scenario has lost {kept}, which no row on this branch carries yet")
+    for moved in ("B13", "B14"):
+        if moved in scenario_ids:
+            found.append(f"the {ROW} row still names {moved}, which is the alert's page's")
+        if moved not in {i.strip() for i in rows.get("alert-detail", {}).get("scenario", "").split(",")}:
+            found.append(f"the alert-detail row does not name {moved}")
     if section_ids and not section_ids <= scenario_ids:
         found.append(f"the {ROW} row's scenario does not name {sorted(section_ids - scenario_ids)}")
     if row["slice"] != "RM1":
         found.append(f"the {ROW} row's slice is {row['slice']!r}, not RM1")
-    if row["route"] != "":
-        found.append(f"the {ROW} row has the route {row['route']!r}: the function is not complete, so its route stays empty")
-    if tree_parity._row_has_page(row, data["routes"]):
-        found.append(f"the tree's state would count the {ROW} row as having its page: it has rules, watches and strength still to build")
-    if "apps/pages/server/alertQueue.ts" not in row["where"]:
-        found.append(f"the {ROW} row's `where` does not name the page, apps/pages/server/alertQueue.ts")
+    if row["route"] != ROUTE:
+        found.append(f"the {ROW} row has the route {row['route']!r}: RM1f narrowed it to the queue and its filters, whole, so its route is {ROUTE}")
+    if not tree_parity._row_has_page(row, data["routes"]):
+        found.append(f"the tree's state does not count the {ROW} row as having its page, which RM1f made whole")
+    if row["name"] != ROW_NAME:
+        found.append(f"the {ROW} row's name is {row['name']!r}, not the queue's: {ROW_NAME!r}")
+    for named in ("apps/pages/server/alertQueue.ts", "apps/workspace/src/alerts/AlertQueue.tsx"):
+        if named not in row["where"]:
+            found.append(f"the {ROW} row's `where` does not name the page, {named}")
+    if "apps/workspace/src/watches/" in row["where"] or "apps/workspace/src/strength/" in row["where"]:
+        found.append(f"the {ROW} row's `where` still names the watches or strength, which have rows of their own")
     if row["status"] != "planned":
-        found.append(f"the {ROW} row's status is {row['status']!r}: the row still has its rules and watches to build")
-    routed = {r["id"]: r["route"] for r in data["functions"] if r.get("route")}
-    # Help's row (GR2a) and the alert monitoring row (GR3a, `/reports`) carry the routes on the line; the Admin People list's, trends shown
-    # together's and this queue's do not, because each is one section of a function that is not complete.
-    if routed != {"help": "/help", "reports-figures": "/reports"}:
-        found.append(f"the rows that have a route are {routed!r}, not Help's and the alert monitoring page's")
-    if len(data["functions"]) != 53:
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 53: this slice adds none (50 at this slice; GG2b added saved-view and GG2f2 working-set-batch and working-set-add since)")
+        found.append(f"the {ROW} row's status is {row['status']!r}: rows stay planned until the owner's release")
+    # Which other rows carry a route is each of those pages' own scenario test's to say (a row is routed when its function is whole:
+    # Help's; trends shown together's since GR4b; the alert monitoring figures' is emptied from GR3c until GR3d). Pinning the whole
+    # list here broke this file each time another page's function closed or opened; what holds for every row is that Help keeps its.
+    if "/help" not in {r["route"] for r in data["functions"] if r.get("route")}:
+        found.append("no row has the route /help")
+    for r in data["functions"]:
+        if r.get("route") and r["route"] not in data["routes"]:
+            found.append(f"the row {r['id']} has the route {r['route']!r}, which is not in the route list (I8)")
+    if len(data["functions"]) != 61:
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 61 (GG2b, GG2f2, RM1c, GR6b, GR5a1 and GR6a1, RM2a1, RM3a, RM4a, GR4d1 added rows since): this slice adds none")
     return found
 
 
@@ -318,8 +365,10 @@ def source_problems(data: dict[str, Any]) -> list[str]:
     for field in EVIDENCE_FIELDS:
         if re.search(rf"\b{field}\b", code):
             found.append(f"the template names {field}")
-    if "<form" in code and 'action="/session/sign-out"' not in code:
-        found.append("the template has a form that is not the sign-out")
+    # RM1f: the one form the template holds is the filters' GET to this page, which writes nothing.
+    for form in re.findall(r"<form\b[^>]*>", code):
+        if 'method="get"' not in form or f'action="{ROUTE}"' not in form:
+            found.append(f"the template has a form that is not the sign-out or the filters' GET: {form}")
     return found
 
 
@@ -336,6 +385,24 @@ def keyboard_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+def fixture_problems(data: dict[str, Any]) -> list[str]:
+    """The queue page's tests read the real routes' answers (RM1b): no hand-written row, alert or case is left in them."""
+    found: list[str] = []
+    if data["hand_written_fixture"]:
+        found.append("test/govuk/alertQueueConduit.ts is still there: its hand-written rows are what the goldens replace")
+    for name, text in data["fixtures"].items():
+        if not text:
+            found.append(f"{name} is not a file")
+            continue
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(("*", "/*", "//")))
+        for m in ROW_LITERAL.finditer(code):
+            found.append(f"{name} writes a row of its own ({m.group(0).strip()}): a page test reads the route's golden")
+    for name in ("test/govuk/alert-queue.test.ts", "test/govuk/keyboard/alert-queue.spec.ts"):
+        if "goldenConduit" not in data["fixtures"].get(name, ""):
+            found.append(f"{name} does not read the goldens (test/support/goldenConduit.ts)")
+    return found
+
+
 CHECKS = (
     scenario_problems,
     citation_problems,
@@ -344,6 +411,7 @@ CHECKS = (
     route_problems,
     source_problems,
     keyboard_problems,
+    fixture_problems,
 )
 
 
@@ -377,10 +445,9 @@ def test_the_scenario_says_what_the_row_has_for_a_route() -> None:
     assert route_claim_problems(inputs()) == []
 
 
-def test_the_trees_state_does_not_count_the_row_as_covered(tmp_path: Path) -> None:
-    """Every other row routed to a path of its own and listed, the tree reads partial only because this row's route is empty; with the
-    route put back, the same files read complete (the early reading `_row_has_page` would give a function whose rules and watches have
-    no page). The rows are the real file's own; only the routes of the others are made up."""
+def test_the_trees_state_counts_the_row_as_covered(tmp_path: Path) -> None:
+    """RM1f: every other row routed to a path of its own and listed, the tree reads complete with this row's real route, and partial with
+    it emptied (so the route is what makes the row count). The rows are the real file's own; only the routes of the others are made up."""
     data = inputs()
 
     def state(route: str) -> str:
@@ -395,8 +462,8 @@ def test_the_trees_state_does_not_count_the_row_as_covered(tmp_path: Path) -> No
         return tree_parity.govuk_tree_state(functions, exceptions, routes)
 
     real_route = next(row["route"] for row in data["functions"] if row["id"] == ROW)
-    assert state(real_route) == "partial"
-    assert state(ROUTE) == "complete", "with the route put back the tree reads complete: the plant would be caught"
+    assert state(real_route) == "complete"
+    assert state("") == "partial", "with the route emptied the tree reads partial: the plant would be caught"
 
 
 def test_the_page_source_filters_nothing_and_draws_no_evidence() -> None:
@@ -405,6 +472,12 @@ def test_the_page_source_filters_nothing_and_draws_no_evidence() -> None:
 
 def test_the_tab_order_is_proved_in_the_trees_keyboard_folder() -> None:
     assert keyboard_problems(inputs()) == []
+
+
+def test_the_queue_page_reads_no_hand_written_rows() -> None:
+    """RM1b: every case of the queue page's tests reads what the real queue route and the real case list wrote (`page_goldens`'
+    `alert-queue-route` and `case-list-route`), so a page test cannot agree with an answer the route never gives (rule 15)."""
+    assert fixture_problems(inputs()) == []
 
 
 # ---------------------------------------------------------------------------------------------------- planted faults (rule 15)
@@ -483,36 +556,20 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the which-scenario answer left out", _replace("spec_08", "the queue page proves: none", "the queue page proves B14"), scenario_problems, "proves: none"),
     ("the one-case-at-a-time sentence left out", _replace("spec_08", "one case at a time", "all cases"), scenario_problems, "one case at a time"),
     ("words a source does not hold", _replace("spec_08", '"Watched pattern"', '"Watched rumour"'), citation_problems, "does not hold"),
-    ("the row given the route while incomplete", _row(ROW, route=ROUTE), function_problems, "stays empty"),
-    ("the row given the route: the tree counts it as covered", _row(ROW, route=ROUTE), function_problems, "count the alerts-rules-watches row"),
-    (
-        "the round-5 sentence put back: the row's route is the queue's",
-        _in_section(
-            "the `alerts-rules-watches` row's route stays empty",
-            f"`{ROUTE}` is the `{ROW}` row's route",
-        ),
-        route_claim_problems,
-        "says the alerts-rules-watches row's route is /alert-queue",
-    ),
-    (
-        "the round-5 half sentence put back: the route names the first",
-        _in_section("its route stays empty until all three", "the route names the first; its route stays empty until all three"),
-        route_claim_problems,
-        "says the alerts-rules-watches row's route is /alert-queue",
-    ),
-    (
-        "a sentence about the row's route that does not say it is empty",
-        _in_section("the `alerts-rules-watches` row's route stays empty", "the `alerts-rules-watches` row's route stays as it was"),
-        route_claim_problems,
-        "without saying it is empty",
-    ),
-    ("the row given the route while the scenario says it is empty", _row(ROW, route=ROUTE), route_claim_problems, "row's route is empty"),
+    ("the row's route emptied (RM1f)", _row(ROW, route=""), function_problems, "narrowed it to the queue"),
+    ("the row's route emptied: the tree does not count it", _row(ROW, route=""), function_problems, "does not count"),
+    ("the row's old name put back", _row(ROW, name="Alerts, rules, watches, connection strength"), function_problems, "not the queue's"),
+    ("the row still naming B14", _row(ROW, scenario="B12, B14, B20, " + ", ".join(f"AQ{n}" for n in range(1, 21))), function_problems, "still names B14"),
+    ("the scenario saying the row's route is empty", _in_section("row's route is `/alert-queue` since RM1f", "row's route stays empty since RM1f"), route_claim_problems, "says the alerts-rules-watches row's route is empty"),
+    ("the scenario not naming the row's route", _in_section("row's route is `/alert-queue` since RM1f", "row's route is the queue's since RM1f"), route_claim_problems, "does not name it"),
+    ("a filter row with no case in the filters' test", _replace("filters_test", 'it("AQ18: ', 'it("AQ88: '), scenario_problems, "titled AQ18"),
+    ("the filter form posted", _replace("template", '<form method="get" action="/alert-queue"', '<form method="post" action="/alert-queue"'), source_problems, "filters' GET"),
     ("the scenario silent on the row's route", _in_section_all("row's route", "row's way"), route_claim_problems, "says nothing of"),
     ("the row on the wrong slice", _row(ROW, slice="R7"), function_problems, "RM1"),
-    ("the row that lost a scenario of its other halves", _row(ROW, scenario="AQ1, AQ2, AQ3, AQ4, AQ5, AQ6, AQ7, AQ8, AQ9, AQ10, AQ11"), function_problems, "B12"),
+    ("the row that lost the watches' scenarios before their row takes them", _row(ROW, scenario=", ".join(f"AQ{n}" for n in range(1, 21))), function_problems, "B12"),
     ("the row that does not name the page", _row(ROW, where="apps/workspace/src/alerts/"), function_problems, "does not name the page"),
     ("a row marked built while its halves are not", _row(ROW, status="built"), function_problems, "status"),
-    ("a second row given a route", _row("admin", route="/admin"), function_problems, "not Help's and the alert"),
+    ("a second row given a route", _row("admin", route="/admin"), function_problems, "not in the route list"),
     ("the route left out of the list", lambda d: d["routes"].remove(ROUTE), route_problems, "not once"),
     ("the page's path listed twice", lambda d: d["routes"].append(ROUTE), route_problems, "not once"),
     ("rows filtered after retrieval", _append("sources", QUEUE, "const shown = rows.filter((row) => row.state !== 'closed');"), source_problems, "filter"),
@@ -525,6 +582,15 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a source that is not there", lambda d: d["sources"].update({QUEUE: ""}), source_problems, "is not a file"),
     ("a keyboard case that uses the pointer", _replace("keyboard_test", "tabOrder", "tabOrder(); await page.getByRole('link').click()"), keyboard_problems, "pointer"),
     ("a keyboard case that does not read the tab order", lambda d: d.update({"keyboard_test": "// nothing"}), keyboard_problems, "tab order"),
+    (
+        "a hand-written row kept in the page test",
+        _append("fixtures", "test/govuk/alert-queue.test.ts", 'const kept = { alert: { id: "a-1", rule_id: "typology:r" }, summary: "x" };'),
+        fixture_problems,
+        "writes a row of its own (rule_id:)",
+    ),
+    ("a hand-written case kept in the keyboard case", _append("fixtures", "test/govuk/keyboard/alert-queue.spec.ts", 'const mine = aCase({ name: "x" });'), fixture_problems, "aCase("),
+    ("the hand-written fixture put back", lambda d: d.update({"hand_written_fixture": "export function aRow() {}"}), fixture_problems, "still there"),
+    ("the page test off the goldens", _in("fixtures", "test/govuk/alert-queue.test.ts", "goldenConduit", "fakeConduit"), fixture_problems, "does not read the goldens"),
 ]
 
 

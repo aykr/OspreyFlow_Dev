@@ -1,0 +1,166 @@
+{
+  "answers": [
+    {
+      "body": {
+        "can_override": true,
+        "legend": {
+          "case_set_by_name": "Avery Author",
+          "case_version": 1,
+          "composition": "standard",
+          "composition_layer": "file",
+          "direct_link_types": [
+            "CALLED",
+            "KNOWS"
+          ],
+          "influencers": [
+            {
+              "influencer": {
+                "change": "add",
+                "enabled": true,
+                "id": "shipped-calls",
+                "label": "Calls between them",
+                "link_types": [
+                  "CALLED"
+                ],
+                "note": null,
+                "size": 0.135,
+                "trigger": null
+              },
+              "layer": "file",
+              "version": null
+            },
+            {
+              "influencer": {
+                "change": "floor",
+                "enabled": true,
+                "id": "case-floor",
+                "label": "Known associates",
+                "link_types": [
+                  "KNOWS"
+                ],
+                "note": null,
+                "size": 0.6,
+                "trigger": null
+              },
+              "layer": "case",
+              "version": 1
+            }
+          ],
+          "rarity_measure": "share",
+          "rarity_note": "Shared-attribute rarity is worked out over what you may see: two analysts with different access can see different rarity for the same pair.",
+          "switched_off": []
+        },
+        "override": {
+          "added": [
+            {
+              "change": "floor",
+              "enabled": true,
+              "id": "case-floor",
+              "label": "Known associates",
+              "link_types": [
+                "KNOWS"
+              ],
+              "note": null,
+              "size": 0.6,
+              "trigger": null
+            }
+          ],
+          "composition": null,
+          "switched_off": [],
+          "words": ""
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-strength/strength-influencers",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "rights": [
+          "add_ingest_files",
+          "ask_model",
+          "confirm_inferred",
+          "create_case",
+          "decide_held_rows",
+          "deploy_rules",
+          "draw_on_boards",
+          "edit_graph",
+          "export",
+          "export_override",
+          "extract_files",
+          "investigate",
+          "keep_watches",
+          "manage_strength_influencers",
+          "promote_to_dataset",
+          "propose_link_type",
+          "propose_types",
+          "read_alert_queue",
+          "read_data_feeds",
+          "read_held_rows",
+          "read_reports",
+          "read_rule_audit",
+          "record_assessment",
+          "remove_case",
+          "resolve_entities",
+          "run_analysis",
+          "share_case",
+          "trace_ownership",
+          "triage_alerts"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "clearance": "OFFICIAL",
+        "id": "analyst-strength-fresh",
+        "org_unit": "unit-1",
+        "receivable_handling_codes": [],
+        "roles": [
+          "analyst"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "default_composition": "standard",
+        "default_rarity_measure": "share",
+        "defaults": [
+          {
+            "change": "add",
+            "enabled": true,
+            "id": "shipped-calls",
+            "label": "Calls between them",
+            "link_types": [
+              "CALLED"
+            ],
+            "note": null,
+            "size": 0.135,
+            "trigger": null
+          }
+        ],
+        "versions": []
+      },
+      "method": "GET",
+      "path": "/v1/strength-influencers",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-strength": "author"
+  },
+  "reader": "strength-fresh",
+  "route": "strength-routes",
+  "world": "fresh",
+  "written_by": "python -m scripts.page_goldens --write strength-routes"
+}

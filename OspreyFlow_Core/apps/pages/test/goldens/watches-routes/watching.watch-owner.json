@@ -1,0 +1,500 @@
+{
+  "answers": [
+    {
+      "body": {
+        "monitors": [
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "every": "daily",
+            "hour": 6,
+            "id": "m-payees",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-new-payees",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0,
+            "weekday": null
+          },
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "every": "never",
+            "hour": 6,
+            "id": "m-orphaned",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-deleted",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0,
+            "weekday": null
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/monitors",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "patterns": [
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "definition": {
+              "edges": [],
+              "limit": 1000,
+              "nodes": [
+                {
+                  "entity_type": "Person",
+                  "node_id": null,
+                  "var": "subject",
+                  "where": {}
+                }
+              ]
+            },
+            "id": "sp-pat-new-payees",
+            "name": "Payments to new payees",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-new-payees",
+            "version": 1
+          },
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "definition": {
+              "edges": [],
+              "limit": 1000,
+              "nodes": [
+                {
+                  "entity_type": "Person",
+                  "node_id": null,
+                  "var": "subject",
+                  "where": {}
+                }
+              ]
+            },
+            "id": "sp-pat-midnight-calls",
+            "name": "Calls after midnight",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-midnight-calls",
+            "version": 1
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/patterns",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "audience_default": "only_me",
+        "audience_editable": true,
+        "hotlists": [
+          {
+            "audience": "only_me",
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "id": "h-mine",
+            "identifier": "07700900222",
+            "identifier_canonical": true,
+            "identifier_typed": "07700 900222",
+            "owner_id": "analyst-watch-owner",
+            "review_date": "2027-01-15",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0
+          },
+          {
+            "audience": "team",
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "id": "h-team",
+            "identifier": "orders@example.org",
+            "identifier_canonical": true,
+            "identifier_typed": "orders@example.org",
+            "owner_id": "analyst-watch-owner",
+            "review_date": "2027-02-01",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/hotlists",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "created_at": "2026-11-10T09:00:00Z",
+        "dataset_id": "harbour-extract",
+        "every": "daily",
+        "hour": 6,
+        "id": "m-new-1",
+        "owner_id": "analyst-watch-owner",
+        "pattern_id": "pat-midnight-calls",
+        "status": "active",
+        "status_detail": null,
+        "status_note": null,
+        "stopped_why": null,
+        "unreachable_in_a_row": 0,
+        "weekday": null
+      },
+      "json": {
+        "pattern_id": "pat-midnight-calls"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-watching/monitors",
+      "query": {},
+      "status": 201
+    },
+    {
+      "body": {
+        "monitors": [
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "every": "daily",
+            "hour": 6,
+            "id": "m-payees",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-new-payees",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0,
+            "weekday": null
+          },
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "every": "never",
+            "hour": 6,
+            "id": "m-orphaned",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-deleted",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0,
+            "weekday": null
+          },
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "every": "daily",
+            "hour": 6,
+            "id": "m-new-1",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-midnight-calls",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0,
+            "weekday": null
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/monitors",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "patterns": [
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "definition": {
+              "edges": [],
+              "limit": 1000,
+              "nodes": [
+                {
+                  "entity_type": "Person",
+                  "node_id": null,
+                  "var": "subject",
+                  "where": {}
+                }
+              ]
+            },
+            "id": "sp-pat-new-payees",
+            "name": "Payments to new payees",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-new-payees",
+            "version": 1
+          },
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "definition": {
+              "edges": [],
+              "limit": 1000,
+              "nodes": [
+                {
+                  "entity_type": "Person",
+                  "node_id": null,
+                  "var": "subject",
+                  "where": {}
+                }
+              ]
+            },
+            "id": "sp-pat-midnight-calls",
+            "name": "Calls after midnight",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-midnight-calls",
+            "version": 1
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/patterns",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "audience_default": "only_me",
+        "audience_editable": true,
+        "hotlists": [
+          {
+            "audience": "only_me",
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "id": "h-mine",
+            "identifier": "07700900222",
+            "identifier_canonical": true,
+            "identifier_typed": "07700 900222",
+            "owner_id": "analyst-watch-owner",
+            "review_date": "2027-01-15",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0
+          },
+          {
+            "audience": "team",
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "id": "h-team",
+            "identifier": "orders@example.org",
+            "identifier_canonical": true,
+            "identifier_typed": "orders@example.org",
+            "owner_id": "analyst-watch-owner",
+            "review_date": "2027-02-01",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/hotlists",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "created_at": "2026-11-10T09:00:00Z",
+        "dataset_id": "harbour-extract",
+        "every": "weekly",
+        "hour": 9,
+        "id": "m-payees",
+        "owner_id": "analyst-watch-owner",
+        "pattern_id": "pat-new-payees",
+        "status": "active",
+        "status_detail": null,
+        "status_note": null,
+        "stopped_why": null,
+        "unreachable_in_a_row": 0,
+        "weekday": 2
+      },
+      "json": {
+        "every": "weekly",
+        "hour": 9,
+        "weekday": 2
+      },
+      "method": "PUT",
+      "path": "/v1/investigations/case-watching/monitors/m-payees/schedule",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "monitors": [
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "every": "weekly",
+            "hour": 9,
+            "id": "m-payees",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-new-payees",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0,
+            "weekday": 2
+          },
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "every": "never",
+            "hour": 6,
+            "id": "m-orphaned",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-deleted",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0,
+            "weekday": null
+          },
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "every": "daily",
+            "hour": 6,
+            "id": "m-new-1",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-midnight-calls",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0,
+            "weekday": null
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/monitors",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "patterns": [
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "definition": {
+              "edges": [],
+              "limit": 1000,
+              "nodes": [
+                {
+                  "entity_type": "Person",
+                  "node_id": null,
+                  "var": "subject",
+                  "where": {}
+                }
+              ]
+            },
+            "id": "sp-pat-new-payees",
+            "name": "Payments to new payees",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-new-payees",
+            "version": 1
+          },
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "definition": {
+              "edges": [],
+              "limit": 1000,
+              "nodes": [
+                {
+                  "entity_type": "Person",
+                  "node_id": null,
+                  "var": "subject",
+                  "where": {}
+                }
+              ]
+            },
+            "id": "sp-pat-midnight-calls",
+            "name": "Calls after midnight",
+            "owner_id": "analyst-watch-owner",
+            "pattern_id": "pat-midnight-calls",
+            "version": 1
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/patterns",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "audience_default": "only_me",
+        "audience_editable": true,
+        "hotlists": [
+          {
+            "audience": "only_me",
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "id": "h-mine",
+            "identifier": "07700900222",
+            "identifier_canonical": true,
+            "identifier_typed": "07700 900222",
+            "owner_id": "analyst-watch-owner",
+            "review_date": "2027-01-15",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0
+          },
+          {
+            "audience": "team",
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "id": "h-team",
+            "identifier": "orders@example.org",
+            "identifier_canonical": true,
+            "identifier_typed": "orders@example.org",
+            "owner_id": "analyst-watch-owner",
+            "review_date": "2027-02-01",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/hotlists",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-watching": "editor"
+  },
+  "reader": "watch-owner",
+  "route": "watches-routes",
+  "world": "watching",
+  "written_by": "python -m scripts.page_goldens --write watches-routes"
+}

@@ -1,0 +1,4189 @@
+{
+  "answers": [
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-2",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:dormant_reactivated",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "dormant_reactivated",
+            "window": null,
+            "words": "A dormant account woke"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "A dormant account woke",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-2",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-20T09:15:00Z",
+          "dataset_id": "dataset-of-words",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-words-2",
+          "investigation_id": "case-words",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": null,
+          "rule_id": "typology:dormant_reactivated",
+          "severity": null,
+          "status": "open",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "dormant_reactivated",
+          "window": null,
+          "words": "A dormant account woke"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": false,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "A dormant account woke",
+        "suppressed": false,
+        "team": null,
+        "team_name": null,
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-2",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "id": "analyst-approver",
+          "name": "Avi Approver"
+        },
+        {
+          "id": "analyst-assigner",
+          "name": "Ash Assigner"
+        },
+        {
+          "id": "analyst-closer",
+          "name": "Cam Closer"
+        },
+        {
+          "id": "sam",
+          "name": "Sam Example"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-assignees",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-2",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:dormant_reactivated",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "dormant_reactivated",
+            "window": null,
+            "words": "A dormant account woke"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "A dormant account woke",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-2",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert_node_id": null,
+        "assignee": "analyst-closer",
+        "citations": [],
+        "close_proposed_at": null,
+        "close_proposed_by": null,
+        "created_at": "2026-11-20T09:15:00Z",
+        "dataset_id": "dataset-of-words",
+        "decided_at": "2026-11-23T09:00:00Z",
+        "decided_by": "analyst-closer",
+        "disposition": "true_positive",
+        "disposition_reason": "Matched the bank's own record",
+        "edge_ids": [],
+        "event_ids": [],
+        "id": "alert-words-2",
+        "investigation_id": "case-words",
+        "mode": "full",
+        "owner_id": "deployer",
+        "referent_node_ids": [
+          "n-jordan"
+        ],
+        "routed_team": null,
+        "rule_id": "typology:dormant_reactivated",
+        "severity": null,
+        "status": "closed",
+        "suppress_reason": null,
+        "suppressed_by": null,
+        "suppressed_until": null,
+        "team": null,
+        "trigger": null,
+        "typology": "dormant_reactivated",
+        "window": null,
+        "words": "A dormant account woke"
+      },
+      "json": {
+        "disposition": "true_positive",
+        "reason": "Matched the bank's own record"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-2/disposition",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T08:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-12",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:kyc_screening",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "kyc_screening",
+            "window": null,
+            "words": "A screening match to decide"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "high",
+          "summary": "A screening match to decide",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T07:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-13",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "analyst-closer",
+            "referent_node_ids": [
+              "n-avery"
+            ],
+            "routed_team": null,
+            "rule_id": "hotlist:h-closer",
+            "severity": "high",
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": null,
+            "window": null,
+            "words": null
+          },
+          "assignee_name": null,
+          "audience": "owner",
+          "kind": "hotlist",
+          "lead": false,
+          "severity": "high",
+          "summary": "A hotlisted identifier appeared: Avery Lane",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-1",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "A structuring finding"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "A structuring finding",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-10",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": "reason-marker",
+            "suppressed_by": "sam",
+            "suppressed_until": "2026-12-01",
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Suppressed one"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Suppressed one",
+          "suppressed": true,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T10:15:00+01:00",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-11",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Written with an offset"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Written with an offset",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-3",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:a_typology_nobody_named",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "a_typology_nobody_named",
+            "window": null,
+            "words": "A typology nobody named"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "A typology nobody named",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-4",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "analyst:dataset:harbour-extract",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": null,
+            "window": null,
+            "words": "A dataset alert"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "analyst",
+          "lead": false,
+          "severity": "medium",
+          "summary": "A dataset alert: Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": "2026-11-20T09:15:00Z",
+            "close_proposed_by": "sam",
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": "false_positive",
+            "disposition_reason": "Duplicate of an earlier finding",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-7",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-avery"
+            ],
+            "routed_team": null,
+            "rule_id": "analyst:a-words",
+            "severity": null,
+            "status": "closing",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": null,
+            "window": null,
+            "words": "Raised by hand"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "analyst",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Raised by hand: Avery Lane",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": "sam",
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-9",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "claimed",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Held by someone"
+          },
+          "assignee_name": "Sam Example",
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Held by someone",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": "2026-11-20T09:15:00Z",
+            "close_proposed_by": "sam",
+            "created_at": "2026-11-19T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": "false_positive",
+            "disposition_reason": "Looked like a duplicate",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-14",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "closing",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "A close to send back"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "A close to send back",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-queue",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T08:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-12",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:kyc_screening",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "kyc_screening",
+            "window": null,
+            "words": "A screening match to decide"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "high",
+          "summary": "A screening match to decide",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-12",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-20T08:00:00Z",
+          "dataset_id": "dataset-of-words",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-words-12",
+          "investigation_id": "case-words",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": null,
+          "rule_id": "typology:kyc_screening",
+          "severity": null,
+          "status": "open",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "kyc_screening",
+          "window": null,
+          "words": "A screening match to decide"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": false,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "high",
+        "summary": "A screening match to decide",
+        "suppressed": false,
+        "team": null,
+        "team_name": null,
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-12",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "id": "analyst-approver",
+          "name": "Avi Approver"
+        },
+        {
+          "id": "analyst-assigner",
+          "name": "Ash Assigner"
+        },
+        {
+          "id": "analyst-closer",
+          "name": "Cam Closer"
+        },
+        {
+          "id": "sam",
+          "name": "Sam Example"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-assignees",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T08:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-12",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:kyc_screening",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "kyc_screening",
+            "window": null,
+            "words": "A screening match to decide"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "high",
+          "summary": "A screening match to decide",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-12",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert_node_id": null,
+        "assignee": "analyst-closer",
+        "citations": [],
+        "close_proposed_at": "2026-11-23T09:00:00Z",
+        "close_proposed_by": "analyst-closer",
+        "created_at": "2026-11-20T08:00:00Z",
+        "dataset_id": "dataset-of-words",
+        "decided_at": null,
+        "decided_by": null,
+        "disposition": "false_positive",
+        "disposition_reason": "A different person of the same name",
+        "edge_ids": [],
+        "event_ids": [],
+        "id": "alert-words-12",
+        "investigation_id": "case-words",
+        "mode": "full",
+        "owner_id": "deployer",
+        "referent_node_ids": [
+          "n-jordan"
+        ],
+        "routed_team": null,
+        "rule_id": "typology:kyc_screening",
+        "severity": null,
+        "status": "closing",
+        "suppress_reason": null,
+        "suppressed_by": null,
+        "suppressed_until": null,
+        "team": null,
+        "trigger": null,
+        "typology": "kyc_screening",
+        "window": null,
+        "words": "A screening match to decide"
+      },
+      "json": {
+        "disposition": "false_positive",
+        "reason": "A different person of the same name"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-12/disposition",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": "analyst-closer",
+            "citations": [],
+            "close_proposed_at": "2026-11-23T09:00:00Z",
+            "close_proposed_by": "analyst-closer",
+            "created_at": "2026-11-20T08:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": "false_positive",
+            "disposition_reason": "A different person of the same name",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-12",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:kyc_screening",
+            "severity": null,
+            "status": "closing",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "kyc_screening",
+            "window": null,
+            "words": "A screening match to decide"
+          },
+          "assignee_name": "Cam Closer",
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "high",
+          "summary": "A screening match to decide",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T07:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-13",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "analyst-closer",
+            "referent_node_ids": [
+              "n-avery"
+            ],
+            "routed_team": null,
+            "rule_id": "hotlist:h-closer",
+            "severity": "high",
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": null,
+            "window": null,
+            "words": null
+          },
+          "assignee_name": null,
+          "audience": "owner",
+          "kind": "hotlist",
+          "lead": false,
+          "severity": "high",
+          "summary": "A hotlisted identifier appeared: Avery Lane",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-1",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "A structuring finding"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "A structuring finding",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-10",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": "reason-marker",
+            "suppressed_by": "sam",
+            "suppressed_until": "2026-12-01",
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Suppressed one"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Suppressed one",
+          "suppressed": true,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T10:15:00+01:00",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-11",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Written with an offset"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Written with an offset",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-3",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:a_typology_nobody_named",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "a_typology_nobody_named",
+            "window": null,
+            "words": "A typology nobody named"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "A typology nobody named",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-4",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "analyst:dataset:harbour-extract",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": null,
+            "window": null,
+            "words": "A dataset alert"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "analyst",
+          "lead": false,
+          "severity": "medium",
+          "summary": "A dataset alert: Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": "2026-11-20T09:15:00Z",
+            "close_proposed_by": "sam",
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": "false_positive",
+            "disposition_reason": "Duplicate of an earlier finding",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-7",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-avery"
+            ],
+            "routed_team": null,
+            "rule_id": "analyst:a-words",
+            "severity": null,
+            "status": "closing",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": null,
+            "window": null,
+            "words": "Raised by hand"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "analyst",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Raised by hand: Avery Lane",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": "sam",
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-9",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "claimed",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Held by someone"
+          },
+          "assignee_name": "Sam Example",
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Held by someone",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": "2026-11-20T09:15:00Z",
+            "close_proposed_by": "sam",
+            "created_at": "2026-11-19T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": "false_positive",
+            "disposition_reason": "Looked like a duplicate",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-14",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "closing",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "A close to send back"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "A close to send back",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-queue",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": "analyst-closer",
+            "citations": [],
+            "close_proposed_at": "2026-11-23T09:00:00Z",
+            "close_proposed_by": "analyst-closer",
+            "created_at": "2026-11-20T08:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": "false_positive",
+            "disposition_reason": "A different person of the same name",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-12",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:kyc_screening",
+            "severity": null,
+            "status": "closing",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "kyc_screening",
+            "window": null,
+            "words": "A screening match to decide"
+          },
+          "assignee_name": "Cam Closer",
+          "audience": "case",
+          "close_proposed_by_name": "Cam Closer",
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "high",
+          "summary": "A screening match to decide",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-12",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": "analyst-closer",
+          "citations": [],
+          "close_proposed_at": "2026-11-23T09:00:00Z",
+          "close_proposed_by": "analyst-closer",
+          "created_at": "2026-11-20T08:00:00Z",
+          "dataset_id": "dataset-of-words",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": "false_positive",
+          "disposition_reason": "A different person of the same name",
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-words-12",
+          "investigation_id": "case-words",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": null,
+          "rule_id": "typology:kyc_screening",
+          "severity": null,
+          "status": "closing",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "kyc_screening",
+          "window": null,
+          "words": "A screening match to decide"
+        },
+        "assignee_name": "Cam Closer",
+        "audience": "case",
+        "close_proposed_by_name": "Cam Closer",
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": false,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "high",
+        "summary": "A screening match to decide",
+        "suppressed": false,
+        "team": null,
+        "team_name": null,
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-12",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "id": "analyst-approver",
+          "name": "Avi Approver"
+        },
+        {
+          "id": "analyst-assigner",
+          "name": "Ash Assigner"
+        },
+        {
+          "id": "analyst-closer",
+          "name": "Cam Closer"
+        },
+        {
+          "id": "sam",
+          "name": "Sam Example"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-assignees",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": "analyst-closer",
+            "citations": [],
+            "close_proposed_at": "2026-11-23T09:00:00Z",
+            "close_proposed_by": "analyst-closer",
+            "created_at": "2026-11-20T08:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": "false_positive",
+            "disposition_reason": "A different person of the same name",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-12",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:kyc_screening",
+            "severity": null,
+            "status": "closing",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "kyc_screening",
+            "window": null,
+            "words": "A screening match to decide"
+          },
+          "assignee_name": "Cam Closer",
+          "audience": "case",
+          "close_proposed_by_name": "Cam Closer",
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "high",
+          "summary": "A screening match to decide",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-12",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "own_change",
+          "message": "You proposed closing this alert; a second person with the right must approve it."
+        }
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-12/approve-close",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": "analyst-closer",
+            "citations": [],
+            "close_proposed_at": "2026-11-23T09:00:00Z",
+            "close_proposed_by": "analyst-closer",
+            "created_at": "2026-11-20T08:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": "false_positive",
+            "disposition_reason": "A different person of the same name",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-12",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:kyc_screening",
+            "severity": null,
+            "status": "closing",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "kyc_screening",
+            "window": null,
+            "words": "A screening match to decide"
+          },
+          "assignee_name": "Cam Closer",
+          "audience": "case",
+          "close_proposed_by_name": "Cam Closer",
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "high",
+          "summary": "A screening match to decide",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-12",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": "analyst-closer",
+          "citations": [],
+          "close_proposed_at": "2026-11-23T09:00:00Z",
+          "close_proposed_by": "analyst-closer",
+          "created_at": "2026-11-20T08:00:00Z",
+          "dataset_id": "dataset-of-words",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": "false_positive",
+          "disposition_reason": "A different person of the same name",
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-words-12",
+          "investigation_id": "case-words",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": null,
+          "rule_id": "typology:kyc_screening",
+          "severity": null,
+          "status": "closing",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "kyc_screening",
+          "window": null,
+          "words": "A screening match to decide"
+        },
+        "assignee_name": "Cam Closer",
+        "audience": "case",
+        "close_proposed_by_name": "Cam Closer",
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": false,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "high",
+        "summary": "A screening match to decide",
+        "suppressed": false,
+        "team": null,
+        "team_name": null,
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-12",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "id": "analyst-approver",
+          "name": "Avi Approver"
+        },
+        {
+          "id": "analyst-assigner",
+          "name": "Ash Assigner"
+        },
+        {
+          "id": "analyst-closer",
+          "name": "Cam Closer"
+        },
+        {
+          "id": "sam",
+          "name": "Sam Example"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-assignees",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": "analyst-closer",
+            "citations": [],
+            "close_proposed_at": "2026-11-23T09:00:00Z",
+            "close_proposed_by": "analyst-closer",
+            "created_at": "2026-11-20T08:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": "false_positive",
+            "disposition_reason": "A different person of the same name",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-12",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:kyc_screening",
+            "severity": null,
+            "status": "closing",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "kyc_screening",
+            "window": null,
+            "words": "A screening match to decide"
+          },
+          "assignee_name": "Cam Closer",
+          "audience": "case",
+          "close_proposed_by_name": "Cam Closer",
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "high",
+          "summary": "A screening match to decide",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-12",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert_node_id": null,
+        "assignee": "analyst-closer",
+        "citations": [],
+        "close_proposed_at": null,
+        "close_proposed_by": null,
+        "created_at": "2026-11-20T08:00:00Z",
+        "dataset_id": "dataset-of-words",
+        "decided_at": null,
+        "decided_by": null,
+        "disposition": null,
+        "disposition_reason": null,
+        "edge_ids": [],
+        "event_ids": [],
+        "id": "alert-words-12",
+        "investigation_id": "case-words",
+        "mode": "full",
+        "owner_id": "deployer",
+        "referent_node_ids": [
+          "n-jordan"
+        ],
+        "routed_team": null,
+        "rule_id": "typology:kyc_screening",
+        "severity": null,
+        "status": "claimed",
+        "suppress_reason": null,
+        "suppressed_by": null,
+        "suppressed_until": null,
+        "team": null,
+        "trigger": null,
+        "typology": "kyc_screening",
+        "window": null,
+        "words": "A screening match to decide"
+      },
+      "json": {
+        "reason": "I asked the wrong question"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-12/send-back",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": "analyst-closer",
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T08:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-12",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:kyc_screening",
+            "severity": null,
+            "status": "claimed",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "kyc_screening",
+            "window": null,
+            "words": "A screening match to decide"
+          },
+          "assignee_name": "Cam Closer",
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "high",
+          "summary": "A screening match to decide",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-12",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": "analyst-closer",
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-20T08:00:00Z",
+          "dataset_id": "dataset-of-words",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-words-12",
+          "investigation_id": "case-words",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": null,
+          "rule_id": "typology:kyc_screening",
+          "severity": null,
+          "status": "claimed",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "kyc_screening",
+          "window": null,
+          "words": "A screening match to decide"
+        },
+        "assignee_name": "Cam Closer",
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": false,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "high",
+        "summary": "A screening match to decide",
+        "suppressed": false,
+        "team": null,
+        "team_name": null,
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-12",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "id": "analyst-approver",
+          "name": "Avi Approver"
+        },
+        {
+          "id": "analyst-assigner",
+          "name": "Ash Assigner"
+        },
+        {
+          "id": "analyst-closer",
+          "name": "Cam Closer"
+        },
+        {
+          "id": "sam",
+          "name": "Sam Example"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-assignees",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T07:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-13",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "analyst-closer",
+            "referent_node_ids": [
+              "n-avery"
+            ],
+            "routed_team": null,
+            "rule_id": "hotlist:h-closer",
+            "severity": "high",
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": null,
+            "window": null,
+            "words": null
+          },
+          "assignee_name": null,
+          "audience": "owner",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "hotlist",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-avery",
+              "properties": {
+                "name": "Avery Lane"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "high",
+          "summary": "A hotlisted identifier appeared: Avery Lane",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-13",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-20T07:00:00Z",
+          "dataset_id": "dataset-of-words",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-words-13",
+          "investigation_id": "case-words",
+          "mode": "full",
+          "owner_id": "analyst-closer",
+          "referent_node_ids": [
+            "n-avery"
+          ],
+          "routed_team": null,
+          "rule_id": "hotlist:h-closer",
+          "severity": "high",
+          "status": "open",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": null,
+          "window": null,
+          "words": null
+        },
+        "assignee_name": null,
+        "audience": "owner",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": [
+          {
+            "files": [
+              {
+                "name": "doc-1",
+                "records": null,
+                "row": 1,
+                "rows": null
+              }
+            ],
+            "label": "Avery Lane",
+            "more_files": 0,
+            "sources_withheld": false,
+            "type": "Person"
+          }
+        ],
+        "hotlist": null,
+        "kind": "hotlist",
+        "lead": false,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-avery",
+            "properties": {
+              "name": "Avery Lane"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "high",
+        "summary": "A hotlisted identifier appeared: Avery Lane",
+        "suppressed": false,
+        "team": null,
+        "team_name": null,
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-13",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T07:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-13",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "analyst-closer",
+            "referent_node_ids": [
+              "n-avery"
+            ],
+            "routed_team": null,
+            "rule_id": "hotlist:h-closer",
+            "severity": "high",
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": null,
+            "window": null,
+            "words": null
+          },
+          "assignee_name": null,
+          "audience": "owner",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "hotlist",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-avery",
+              "properties": {
+                "name": "Avery Lane"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "high",
+          "summary": "A hotlisted identifier appeared: Avery Lane",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-13",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert_node_id": null,
+        "assignee": "analyst-closer",
+        "citations": [],
+        "close_proposed_at": null,
+        "close_proposed_by": null,
+        "created_at": "2026-11-20T07:00:00Z",
+        "dataset_id": "dataset-of-words",
+        "decided_at": "2026-11-23T09:00:00Z",
+        "decided_by": "analyst-closer",
+        "disposition": "false_positive",
+        "disposition_reason": "Not the number we hold",
+        "edge_ids": [],
+        "event_ids": [],
+        "id": "alert-words-13",
+        "investigation_id": "case-words",
+        "mode": "full",
+        "owner_id": "analyst-closer",
+        "referent_node_ids": [
+          "n-avery"
+        ],
+        "routed_team": null,
+        "rule_id": "hotlist:h-closer",
+        "severity": "high",
+        "status": "closed",
+        "suppress_reason": null,
+        "suppressed_by": null,
+        "suppressed_until": null,
+        "team": null,
+        "trigger": null,
+        "typology": null,
+        "window": null,
+        "words": null
+      },
+      "json": {
+        "disposition": "false_positive",
+        "reason": "Not the number we hold"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-13/disposition",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": "analyst-closer",
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T08:00:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-12",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:kyc_screening",
+            "severity": null,
+            "status": "claimed",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "kyc_screening",
+            "window": null,
+            "words": "A screening match to decide"
+          },
+          "assignee_name": "Cam Closer",
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "high",
+          "summary": "A screening match to decide",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-1",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "A structuring finding"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "A structuring finding",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-10",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": "reason-marker",
+            "suppressed_by": "sam",
+            "suppressed_until": "2026-12-01",
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Suppressed one"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Suppressed one",
+          "suppressed": true,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T10:15:00+01:00",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-11",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Written with an offset"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Written with an offset",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-3",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:a_typology_nobody_named",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "a_typology_nobody_named",
+            "window": null,
+            "words": "A typology nobody named"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "A typology nobody named",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-4",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "analyst:dataset:harbour-extract",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": null,
+            "window": null,
+            "words": "A dataset alert"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "analyst",
+          "lead": false,
+          "severity": "medium",
+          "summary": "A dataset alert: Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": "2026-11-20T09:15:00Z",
+            "close_proposed_by": "sam",
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": "false_positive",
+            "disposition_reason": "Duplicate of an earlier finding",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-7",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-avery"
+            ],
+            "routed_team": null,
+            "rule_id": "analyst:a-words",
+            "severity": null,
+            "status": "closing",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": null,
+            "window": null,
+            "words": "Raised by hand"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "analyst",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Raised by hand: Avery Lane",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": "sam",
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-9",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "claimed",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Held by someone"
+          },
+          "assignee_name": "Sam Example",
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Held by someone",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        },
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": "2026-11-20T09:15:00Z",
+            "close_proposed_by": "sam",
+            "created_at": "2026-11-19T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": "false_positive",
+            "disposition_reason": "Looked like a duplicate",
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-14",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "closing",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "A close to send back"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "A close to send back",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-queue",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-4",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "analyst:dataset:harbour-extract",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": null,
+            "window": null,
+            "words": "A dataset alert"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "analyst",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "A dataset alert: Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-4",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-20T09:15:00Z",
+          "dataset_id": "dataset-of-words",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-words-4",
+          "investigation_id": "case-words",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": null,
+          "rule_id": "analyst:dataset:harbour-extract",
+          "severity": null,
+          "status": "open",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": null,
+          "window": null,
+          "words": "A dataset alert"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "analyst",
+        "lead": false,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "A dataset alert: Jordan Reed",
+        "suppressed": false,
+        "team": null,
+        "team_name": null,
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-4",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "id": "analyst-approver",
+          "name": "Avi Approver"
+        },
+        {
+          "id": "analyst-assigner",
+          "name": "Ash Assigner"
+        },
+        {
+          "id": "analyst-closer",
+          "name": "Cam Closer"
+        },
+        {
+          "id": "sam",
+          "name": "Sam Example"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-assignees",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-4",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "analyst:dataset:harbour-extract",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": null,
+            "window": null,
+            "words": "A dataset alert"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "analyst",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "A dataset alert: Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-4",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "not_the_home_cases_author",
+          "message": "Only the Authors of the dataset's home case close a dataset alert."
+        }
+      },
+      "json": {
+        "disposition": "no_further_action",
+        "reason": "Nothing more to do"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-4/disposition",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-20T09:15:00Z",
+            "dataset_id": "dataset-of-words",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-words-4",
+            "investigation_id": "case-words",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-jordan"
+            ],
+            "routed_team": null,
+            "rule_id": "analyst:dataset:harbour-extract",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": null,
+            "window": null,
+            "words": "A dataset alert"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "analyst",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-jordan",
+              "properties": {
+                "name": "Jordan Reed"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "A dataset alert: Jordan Reed",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-words"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-words-4",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-20T09:15:00Z",
+          "dataset_id": "dataset-of-words",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-words-4",
+          "investigation_id": "case-words",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": null,
+          "rule_id": "analyst:dataset:harbour-extract",
+          "severity": null,
+          "status": "open",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": null,
+          "window": null,
+          "words": "A dataset alert"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "analyst",
+        "lead": false,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "A dataset alert: Jordan Reed",
+        "suppressed": false,
+        "team": null,
+        "team_name": null,
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-queue/alert-words-4",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "id": "analyst-approver",
+          "name": "Avi Approver"
+        },
+        {
+          "id": "analyst-assigner",
+          "name": "Ash Assigner"
+        },
+        {
+          "id": "analyst-closer",
+          "name": "Cam Closer"
+        },
+        {
+          "id": "sam",
+          "name": "Sam Example"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-words/alert-assignees",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-words": "editor"
+  },
+  "reader": "closer",
+  "route": "alert-work-route",
+  "world": "close",
+  "written_by": "python -m scripts.page_goldens --write alert-work-route"
+}

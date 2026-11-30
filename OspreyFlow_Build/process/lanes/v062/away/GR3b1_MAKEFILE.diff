@@ -1,0 +1,24 @@
+--- a/OspreyFlow_Build/Makefile	2026-11-28 18:51:32.356154133 +0000
++++ b/OspreyFlow_Build/Makefile	2026-11-28 18:51:32.368153996 +0000
+@@ -4,7 +4,7 @@
+ # with this folder on `PYTHONPATH` — so every command and every relative path in it is unchanged.
+ # The reasoning each target used to carry in Core's Makefile is in git history (`git log -p
+ # OspreyFlow_Core/Makefile`) and in each tool's own docstring.
+-.PHONY: publish-user-repo ci client-name-check cp-policy-check lanes-check core-check lint-tools licence-check design-check chart-check schemas-check authorized-query-check demo-guide-check demo-manifest domain-model-coverage-check route-coverage-check product-tree-link-check provenance-annotation-check decision-log-publication-check citation-check test-file-coverage-check conformance-guard conformance conformance-recognise conformance-model conformance-model-vision golden-set test test-all idp-test exit-over-the-wire ci-status ci-local bundle live-collect
++.PHONY: publish-user-repo ci client-name-check cp-policy-check lanes-check core-check lint-tools licence-check design-check chart-check schemas-check authorized-query-check demo-guide-check demo-manifest domain-model-coverage-check route-coverage-check product-tree-link-check provenance-annotation-check decision-log-publication-check citation-check test-file-coverage-check conformance-guard conformance conformance-recognise conformance-model conformance-model-vision golden-set test test-all idp-test exit-over-the-wire ci-status ci-local bundle live-collect page-goldens
+ 
+ # The day's stamp each image's upgrade layer is keyed on (`harness/upgrade_stamp.py`, v0.6.0): an
+ # upgrade layer is made again each day, never kept from a builder's cache.
+@@ -195,6 +195,12 @@
+ 	$(if $(SKIP_JS),,$(MAKE) -C $(CORE) test-js || touch $(TEST_FAILED))
+ 	@if [ -f $(TEST_FAILED) ]; then rm -f $(TEST_FAILED); echo "make test: a part above failed" >&2; exit 1; fi
+ 
++# The GOV.UK pages' goldens written again (slice GR3b1; the owner's ruling of 25 November 2026: the drift check,
++# tests/glass_trees/test_page_goldens.py, runs in make test on every merge; regenerating is this separate target, run on
++# purpose and never by make test). ROUTE=<route-id> writes one route's; read the diff before committing it.
++page-goldens:
++	$(IN_CORE) .venv/bin/python -m scripts.page_goldens --write $(ROUTE)
++
+ # Every live file is imported, offline, though none of its tests runs here (admin's T1 part 2): a live file that
+ # cannot import (test_schedule_notice.py's alert_to_view, 10 November 2026) fails make test rather than waiting for
+ # a live run. Collection connects to nothing; the port guard and tests/store_mark.py stand as for any run.

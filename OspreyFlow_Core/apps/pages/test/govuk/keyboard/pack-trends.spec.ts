@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { TRENDS_TAB_ORDER, openTrends, withTrends } from "../packTrendsServer.js";
+import { ORDER_TAB_ORDER, TRENDS_TAB_ORDER, openOrderTrends, openTrends, withOrderTrends, withTrends } from "../packTrendsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -51,6 +51,43 @@ test.describe("trends shown together with scripts", () => {
       await expect(table.getByRole("columnheader")).toHaveText(["Week starting", "Count"]);
       await expect(table.getByRole("rowheader")).toHaveText(["5 October 2026", "12 October 2026", "19 October 2026", "26 October 2026"]);
       await expect(page.getByText("Some items of this pack are not shown to you")).toHaveCount(1);
+    });
+  });
+});
+
+// Arranging (slice GR4b; scenario TS28; rule 13: a case per new action). The working pack's moves, over the pack routes' goldens: each
+// button is a native stop in the page's order, and Enter on it moves the trend, the page coming back at the moved trend's heading.
+const titles = async (page: import("@playwright/test").Page): Promise<string[]> => page.getByRole("heading", { level: 2 }).allTextContents();
+
+test.describe("arranging the trends shown together with scripts", () => {
+  test("TK4: Tab reaches each move in the page's order, the first trend with no move up and the last with no move down", async ({ page }) => {
+    await withOrderTrends(assets, async (base) => {
+      await openOrderTrends(page, base);
+      expect(await tabOrder(page)).toEqual(ORDER_TAB_ORDER);
+    });
+  });
+
+  test("TK5: Enter on Move 'Harbour meetings' down moves it, and the page comes back at its heading", async ({ page }) => {
+    await withOrderTrends(assets, async (base) => {
+      await openOrderTrends(page, base);
+      await page.getByRole("button", { name: "Move 'Harbour meetings' down" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/#pack-trend-2$/);
+      expect(await titles(page)).toEqual(["Ferry crossings", "Harbour meetings", "Toll payments"]);
+      await expect(page.locator("#pack-trend-2")).toHaveText("Harbour meetings");
+    });
+  });
+
+  test("TK6: Enter on Move 'Toll payments' up, after the first move, moves it, and the page comes back at its heading", async ({ page }) => {
+    await withOrderTrends(assets, async (base) => {
+      await openOrderTrends(page, base);
+      await page.getByRole("button", { name: "Move 'Harbour meetings' down" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/#pack-trend-2$/);
+      await page.getByRole("button", { name: "Move 'Toll payments' up" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/#pack-trend-2$/);
+      expect(await titles(page)).toEqual(["Ferry crossings", "Toll payments", "Harbour meetings"]);
     });
   });
 });

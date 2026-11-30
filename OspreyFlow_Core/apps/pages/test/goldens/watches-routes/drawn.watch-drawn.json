@@ -1,0 +1,127 @@
+{
+  "answers": [
+    {
+      "body": {
+        "monitors": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching-drawn/monitors",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "patterns": [
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "definition": {
+              "edges": [],
+              "limit": 1000,
+              "nodes": [
+                {
+                  "entity_type": "Person",
+                  "node_id": null,
+                  "var": "subject",
+                  "where": {}
+                }
+              ]
+            },
+            "id": "sp-pat-drawn",
+            "name": "On a drawn board",
+            "owner_id": "analyst-watch-drawn",
+            "pattern_id": "pat-drawn",
+            "version": 1
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching-drawn/patterns",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "audience_default": "only_me",
+        "audience_editable": true,
+        "hotlists": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching-drawn/hotlists",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": "no rule runs on a drawn dataset until it is merged into another, so none is made, changed or made live in its case",
+        "error": "drawn_not_judged"
+      },
+      "json": {
+        "pattern_id": "pat-drawn"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-watching-drawn/monitors",
+      "query": {},
+      "status": 409
+    },
+    {
+      "body": {
+        "monitors": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching-drawn/monitors",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "patterns": [
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "definition": {
+              "edges": [],
+              "limit": 1000,
+              "nodes": [
+                {
+                  "entity_type": "Person",
+                  "node_id": null,
+                  "var": "subject",
+                  "where": {}
+                }
+              ]
+            },
+            "id": "sp-pat-drawn",
+            "name": "On a drawn board",
+            "owner_id": "analyst-watch-drawn",
+            "pattern_id": "pat-drawn",
+            "version": 1
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching-drawn/patterns",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "audience_default": "only_me",
+        "audience_editable": true,
+        "hotlists": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching-drawn/hotlists",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-watching-drawn": "editor"
+  },
+  "reader": "watch-drawn",
+  "route": "watches-routes",
+  "world": "drawn",
+  "written_by": "python -m scripts.page_goldens --write watches-routes"
+}

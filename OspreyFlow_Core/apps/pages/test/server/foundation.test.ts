@@ -424,11 +424,11 @@ describe("the route-module convention", () => {
     expect(() => served({ pages: [{ ...a, methods: [] }] })).toThrow(/method/i);
   });
 
-  it("reads the real FUNCTIONS.yaml: every id the convention can name is a row there, 53 of them (GG2f2 added working-set-batch and working-set-add)", async () => {
+  it("reads the real FUNCTIONS.yaml: every id the convention can name is a row there, 61 of them (GR4d1: reports-trends; RM4a: connection-strength; RM3a: alert-watches; RM2a1: alert-rules; GG2f2 added working-set-batch and working-set-add, RM1c alert-detail, GR6b reports-data-feeds, GR5a1 reports-packs, GR6a1 reports-published)", async () => {
     const { functionIdsFromFile } = await import("../../server/pages.js");
     const ids = functionIdsFromFile();
     const rows = [...readFileSync(join(PAGES, "FUNCTIONS.yaml"), "utf8").matchAll(/^ {2}- id: (\S+)\s*$/gm)].map((m) => m[1]);
-    expect(ids.size).toBe(53);
+    expect(ids.size).toBe(61);
     expect([...ids].sort()).toEqual([...rows].sort());
     expect(ids.has("studio-frame")).toBe(true);
   });

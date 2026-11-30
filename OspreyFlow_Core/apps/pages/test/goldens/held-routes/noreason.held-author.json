@@ -1,0 +1,44 @@
+{
+  "answers": [
+    {
+      "body": {
+        "detail": "a rejection needs its reason",
+        "error": "release_refused"
+      },
+      "json": {
+        "ids": [
+          "held-b-1"
+        ],
+        "reason": null
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-held/held-rows/reject",
+      "query": {},
+      "status": 422
+    },
+    {
+      "body": {
+        "detail": "a rejection needs its reason",
+        "error": "release_refused"
+      },
+      "json": {
+        "ids": [
+          "held-b-1"
+        ],
+        "reason": "  "
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-held/held-rows/reject",
+      "query": {},
+      "status": 422
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-held": "author"
+  },
+  "reader": "held-author",
+  "route": "held-routes",
+  "world": "noreason",
+  "written_by": "python -m scripts.page_goldens --write held-routes"
+}

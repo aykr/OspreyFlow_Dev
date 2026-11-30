@@ -1,0 +1,192 @@
+{
+  "answers": [
+    {
+      "body": {
+        "monitors": [
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "every": "weekly",
+            "hour": 7,
+            "id": "m-theirs",
+            "owner_id": "analyst-watch-other",
+            "pattern_id": "pat-theirs",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0,
+            "weekday": 5
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/monitors",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "patterns": [
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "definition": {
+              "edges": [],
+              "limit": 1000,
+              "nodes": [
+                {
+                  "entity_type": "Person",
+                  "node_id": null,
+                  "var": "subject",
+                  "where": {}
+                }
+              ]
+            },
+            "id": "sp-pat-theirs",
+            "name": "Someone else's pattern",
+            "owner_id": "analyst-watch-other",
+            "pattern_id": "pat-theirs",
+            "version": 1
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/patterns",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "audience_default": "only_me",
+        "audience_editable": true,
+        "hotlists": [
+          {
+            "audience": "only_me",
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "id": "h-theirs",
+            "identifier": "07700900333",
+            "identifier_canonical": true,
+            "identifier_typed": "07700 900333",
+            "owner_id": "analyst-watch-other",
+            "review_date": "2027-01-20",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/hotlists",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "error": "hotlist_not_found"
+      },
+      "json": {
+        "audience": "team"
+      },
+      "method": "PUT",
+      "path": "/v1/investigations/case-watching/hotlists/h-mine/audience",
+      "query": {},
+      "status": 404
+    },
+    {
+      "body": {
+        "monitors": [
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "every": "weekly",
+            "hour": 7,
+            "id": "m-theirs",
+            "owner_id": "analyst-watch-other",
+            "pattern_id": "pat-theirs",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0,
+            "weekday": 5
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/monitors",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "patterns": [
+          {
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "definition": {
+              "edges": [],
+              "limit": 1000,
+              "nodes": [
+                {
+                  "entity_type": "Person",
+                  "node_id": null,
+                  "var": "subject",
+                  "where": {}
+                }
+              ]
+            },
+            "id": "sp-pat-theirs",
+            "name": "Someone else's pattern",
+            "owner_id": "analyst-watch-other",
+            "pattern_id": "pat-theirs",
+            "version": 1
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/patterns",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "audience_default": "only_me",
+        "audience_editable": true,
+        "hotlists": [
+          {
+            "audience": "only_me",
+            "created_at": "2026-11-10T09:00:00Z",
+            "dataset_id": "harbour-extract",
+            "id": "h-theirs",
+            "identifier": "07700900333",
+            "identifier_canonical": true,
+            "identifier_typed": "07700 900333",
+            "owner_id": "analyst-watch-other",
+            "review_date": "2027-01-20",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/hotlists",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-watching": "editor"
+  },
+  "reader": "watch-other",
+  "route": "hotlists-routes",
+  "world": "hotlists",
+  "written_by": "python -m scripts.page_goldens --write hotlists-routes"
+}

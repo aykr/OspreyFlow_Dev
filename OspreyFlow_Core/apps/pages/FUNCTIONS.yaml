@@ -324,10 +324,12 @@ functions:
   # (`test/govuk/help.test.ts`, HP9). The row is still the whole of the Reports and Figures views, trends, packs, published and data feeds: the page is the alert
   # monitoring figures alone, and the rest of the row's function is the later slices' (see "What the page does that the owner may want to rule on", scenario AM).
   - id: reports-figures
-    name: "Reports: Reports and Figures views, trends, packs, published and data feeds"
+    name: "Reports: the Figures (the alert monitoring figures, the POLE summary, customers by KYC status and the CSV download)"
     where: "apps/workspace/src/reports/ (includes reportsTestKit.ts 145)"
     slice: "GR3"
-    scenario: "AM1, AM2, AM3, AM4, AM5, AM6, AM7, AM8, AM9, AM10, AM11"
+    scenario: "AM1, AM2, AM3, AM4, AM5, AM6, AM7, AM8, AM9, AM10, AM11, AM12, AM13, AM14, AM15, AM16, AM17, AM18, AM19, AM20, AM21, AM22"
+    # Closed by GR3d (empty from GR3c until here, the reports and alerts briefs' question O1 (a)). Trends, packs, published and data
+    # feeds are rows of their own (reports-trends, reports-packs, reports-published, reports-data-feeds).
     route: "/reports"
     status: "planned"
   # The row of the new page of ADR-152 decision 10 (slice GR4a), "Trends shown together", at `/packs/trends` in the GOV.UK tree. It has a row of
@@ -336,9 +338,44 @@ functions:
   - id: reports-trends-shown-together
     name: "Reports: trends shown together, a pack's saved trends on one page, read-only"
     where: "apps/workspace/src/reports/PackItemView.tsx (a pack item's trend, shown in the Packs tab); GOV.UK page apps/pages/server/packTrends.ts"
-    slice: "GR4a"
-    scenario: "TS1, TS2, TS3, TS4, TS5, TS6, TS7, TS8, TS9, TS10, TS11, TS12, TS13, TS14, TS15"
-    route: ""
+    slice: "GR4a, GR4b"
+    scenario: "TS1, TS2, TS3, TS4, TS5, TS6, TS7, TS8, TS9, TS10, TS11, TS12, TS13, TS14, TS15, TS16, TS17, TS18, TS19, TS20, TS21, TS22, TS23, TS24, TS25, TS26, TS27, TS28, TS29, TS30, TS31, TS32"
+    route: "/packs/trends"
+    status: "planned"
+  # The Trends place (slice GR4d1; the reports and alerts briefs of 28 November 2026: one row is one page). GR4d1 reads, deletes and adds
+  # a saved trend to a pack; GR4d2 builds, previews and saves one, which makes the function whole: its route is written.
+  - id: reports-trends
+    name: "Reports: trends, built, previewed, saved, read and deleted"
+    where: "apps/workspace/src/reports/TrendsTab.tsx; GOV.UK page apps/pages/server/trends.ts"
+    slice: "GR4"
+    scenario: "TB1, TB2, TB3, TB4, TB5, TB6, TB7, TB8, TB9, TB10, TB11, TB12, TB13, TB14, TB15, TB16, TB17, TB18, TB19, TB20, TB21, TB22, TB23, TB24, TB25, TB26, TB27, TB28, TB29, TB30, TB31, TB32"
+    route: "/reports/trends"
+    status: "planned"
+  # The Packs place (slice GR5a1; the reports and alerts briefs of 28 November 2026: one row is one page, so each new path is a row of
+  # its own). Its route is written by GR5b, which makes the function whole.
+  - id: reports-packs
+    name: "Reports: packs, made, assembled, ordered, published and withdrawn"
+    where: "apps/workspace/src/reports/PacksTab.tsx; GOV.UK page apps/pages/server/packs.ts"
+    slice: "GR5a1, GR5a2, GR5a3, GR5b"
+    scenario: "PK1, PK2, PK3, PK4, PK5, PK6, PK7, PK8, PK9, PK10, PK11, PK12, PK13, PK14, PK15, PK16, PK17, PK18, PK19, PK20, PK21, PK22, PK23, PK24, PK25, PK26, PK27, PK28, PK29, PK30, PK31, PK32, PK33, PK34, PK35, PK36, PK37, PK38, PK39, PK40, PK41, PK42, PK43, PK44, PK45, PK46, PK47, PK48, PK49, PK50, PK51, PK52, PK53, PK54, PK55, PK56, PK57, PK58, PK59, PK60, PK61, PK62"
+    route: "/packs"
+    status: "planned"
+  # The Published place (slice GR6a1: one row is one page). Its route stays empty until GR6a2 (the export) makes the function whole.
+  - id: reports-published
+    name: "Reports: published packs, read and exported"
+    where: "apps/workspace/src/reports/PublishedTab.tsx; GOV.UK page apps/pages/server/published.ts"
+    slice: "GR6a1"
+    scenario: "PB1, PB2, PB3, PB4, PB5, PB6, PB7, PB8, PB9, PB10, PB11, PB12, PB13, PB14, PB15, PB16, PB17, PB18, PB19, PB20, PB21, PB22, PB23, PB24, PB25"
+    route: "/reports/published"
+    status: "planned"
+  # A row of its own (slice GR6b): one id is one page in a tree (`server/pages.ts`), and the Figures are `reports-figures` above. The page is the
+  # whole of the function, read-only (running or pausing a feed is the Studio's), so the row carries its route.
+  - id: reports-data-feeds
+    name: "Reports: data feeds, each pipeline feeding the case's data, read-only"
+    where: "apps/workspace/src/reports/DataFeedsTab.tsx; GOV.UK page apps/pages/server/dataFeeds.ts"
+    slice: "GR4"
+    scenario: "DF1, DF2, DF3, DF4, DF5, DF6, DF7, DF8"
+    route: "/reports/data-feeds"
     status: "planned"
   # The other half of the old `reports` row (the owner, 24 November 2026): the dashboards are later, and no slice has them yet.
   - id: reports-dashboards
@@ -348,18 +385,58 @@ functions:
     scenario: ""
     route: ""
     status: "planned"
-  # RM1 is alerts, rules and watches (the owner, 24 November 2026). Its first slice, RM1a, is the alert queue, read-only, at `/alert-queue`, which
-  # is in `tree-govuk/routes.yaml` as the first page of the function. The row's route stays empty and the row "planned": the function is not
-  # complete, because the rules, watches, closing and assigning, an alert's own page and connection strength are later slices, and a row with a
-  # route is read as a function whose GOV.UK page exists (`scripts/tree_parity.py`). None of B12, B13, B14 and B20 says what a person who only
-  # reads the queue is shown, so scenario AQ of spec/08 was written first and `apps/pages/test/govuk/alert-queue.test.ts` is the proof. No
-  # Default twin yet (the owner, 24 November 2026).
+  # RM1 is alerts, rules and watches (the owner, 24 November 2026). Its first slice, RM1a, is the alert queue, read-only, at `/alert-queue`.
+  # RM1f gave it its five filters and narrowed the row to the queue (the reports and alerts briefs of 28 November 2026, RM1f's Q2 (a)): the
+  # alert's own page, the rules, the watches, connection strength and the held rows have rows of their own (RM1c, RM2a1, RM3a, RM4a, RM6),
+  # so the function is whole and the row carries its route. Of B12, B13, B14 and B20: B13 (an alert fires naming what it matched) and B14
+  # (the alert at its address) are the alert's page's, and are on `alert-detail`; B12 (an endpoint added to a hotlist) and B20 (a pattern
+  # saved as a monitor) are the watches', and stay here only until RM3a's `alert-watches` row, on its own branch, takes them at merge. None
+  # says what a person who only reads the queue is shown, so scenario AQ of spec/08 was written first; `apps/pages/test/govuk/alert-queue.test.ts`
+  # and `alert-queue-filters.test.ts` are the proof. No Default twin yet (the owner, 24 November 2026).
   - id: alerts-rules-watches
-    name: "Alerts, rules, watches, connection strength"
-    where: "apps/workspace/src/alerts/, apps/workspace/src/watches/, apps/workspace/src/strength/; GOV.UK page apps/pages/server/alertQueue.ts (the queue)"
+    name: "Alerts: the alert queue and its filters"
+    where: "apps/workspace/src/alerts/AlertQueue.tsx; GOV.UK page apps/pages/server/alertQueue.ts"
     slice: "RM1"
-    scenario: "B12, B13, B14, B20, AQ1, AQ2, AQ3, AQ4, AQ5, AQ6, AQ7, AQ8, AQ9, AQ10, AQ11"
+    scenario: "B12, B20, AQ1, AQ2, AQ3, AQ4, AQ5, AQ6, AQ7, AQ8, AQ9, AQ10, AQ11, AQ12, AQ13, AQ14, AQ15, AQ16, AQ17, AQ18, AQ19, AQ20"
+    route: "/alert-queue"
+    status: "planned"
+  # One alert's own page (slice RM1c, scenario AL): a row of its own, since one row is one page in a tree (`server/pages.ts`). Its route
+  # stays empty until RM1g closes the function (working, suppressing and opening the evidence are RM1d1 to RM1g).
+  - id: alert-detail
+    name: "Alerts: one alert's page, worked, suppressed and opened as evidence"
+    where: "apps/workspace/src/alerts/AlertQueue.tsx, apps/workspace/src/alerts/address.ts; GOV.UK page apps/pages/server/alert.ts"
+    slice: "RM1"
+    scenario: "B13, B14, AL1, AL2, AL3, AL4, AL5, AL6, AL7, AL8, AL9, AL10, AL11, AL12, AL13, AL14, AL15, AL16, AL17, AL18, AL19, AL20, AL21, AL22, AL23, AL24, AL25, AL26, AL27, AL28, AL29, AL30, AL31, AL32, AL33, AL34, AL35, AL36, AL37, AL38"
     route: ""
+    status: "planned"
+  # Rules and Monitoring's own page (slice RM2a1, scenario RU): *What raises alerts* and the screening lists, then one rule and its changes
+  # (RM2a2), held rows (RM6) and the editor (RM2b1 to RM2b4), all at /rules, a row of its own since one row is one page in a tree. Its
+  # route stays empty until the editor's parts close the function.
+  - id: alert-rules
+    name: "Rules and Monitoring: what raises alerts, the rules, their editor, tests, changes and screening lists"
+    where: "apps/workspace/src/alerts/RulesPlace.tsx, apps/workspace/src/alerts/AlertSourcesPanel.tsx, apps/workspace/src/alerts/ListsPanel.tsx, apps/workspace/src/alerts/RuleChanges.tsx, apps/workspace/src/alerts/RuleAuditPanel.tsx, apps/workspace/src/alerts/HeldRowsPanel.tsx, apps/workspace/src/alerts/SentenceBuilder.tsx; GOV.UK page apps/pages/server/rules.ts, apps/pages/server/rule.ts, apps/pages/server/heldRows.ts, apps/pages/server/ruleDraft.ts"
+    slice: "RM1"
+    scenario: "RU1, RU2, RU3, RU4, RU5, RU6, RU7, RU8, RU9, RU10, RU11, RU12, RU13, RU14, RU15, RU16, RU17, RU18, RU19, RU20, RU21, RU22, RU23, RU24, RU25, RU26, RU27, RU28, RU29, RU30, RU31, RU32, RU33, RU34, RU35, RU36, RU37, RU38, RU39, RU40, RU41, RU42, RU43, RU44, RU45, RU46, RU47, RU48, RU49"
+    route: ""
+    status: "planned"
+  # Watches (slices RM3a, RM3b; ADR-146 decision 4): the reader's watched patterns and their schedules (RM3a) and hotlists (RM3b), at
+  # /watches, a row of its own since one row is one page in a tree. RM3b closes the function and writes its route.
+  - id: alert-watches
+    name: "Alerts: watches, a saved pattern watched and hotlists"
+    where: "apps/workspace/src/watches/MonitorPanel.tsx, apps/workspace/src/watches/HotlistPanel.tsx; GOV.UK page apps/pages/server/watches.ts"
+    slice: "RM1"
+    scenario: "WH1, WH2, WH3, WH4, WH5, WH6, WH7, WH8, WH9, WH10, WH11, WH12, WH13, WH14, WH15, WH16, WH17, WH18, WH19, WH20, WH21, WH22, WH23"
+    route: "/watches"
+    status: "planned"
+  # Connection strength (slices RM4a, RM4b1, RM4b2; ADR-139): the influencers in force in a case and its Author's override (RM4a), the
+  # installation set's versions decided (RM4b1) and an influencer written by form (RM4b2), at /connection-strength, a row of its own since
+  # one row is one page in a tree. Its route stays empty until RM4b2 closes the function.
+  - id: connection-strength
+    name: "Connection strength: the influencers in force, a case's override and the installation's set"
+    where: "apps/workspace/src/strength/StrengthPanel.tsx; GOV.UK page apps/pages/server/strength.ts"
+    slice: "RM1"
+    scenario: "CN1, CN2, CN3, CN4, CN5, CN6, CN7, CN8, CN9, CN10, CN11, CN12, CN13, CN14, CN15, CN16, CN17, CN18, CN19, CN20, CN21, CN22, CN23, CN24, CN25, CN26, CN27, CN28, CN29, CN30, CN31, CN32, CN33, CN34"
+    route: "/connection-strength"
     status: "planned"
   # The plan has not yet named a build for this row. C9 and C11 (spec/08) are proposed, not owner-ruled.
   # Only the People list has a scenario so far (slice AD3a: AP1 to AP11, a read-only GOV.UK page at /admin/people). The row's route stays

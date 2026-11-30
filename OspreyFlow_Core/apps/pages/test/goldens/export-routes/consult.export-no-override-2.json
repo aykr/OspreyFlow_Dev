@@ -1,0 +1,61 @@
+{
+  "answers": [
+    {
+      "body": {
+        "investigation_id": "case-estuary",
+        "items": [
+          {
+            "added_at": "2026-11-02T10:00:00Z",
+            "added_by": "someone-synthetic",
+            "alert": null,
+            "assessment": null,
+            "entity": null,
+            "id": "item-consult-source",
+            "kind": "note",
+            "marking": "OFFICIAL",
+            "note": "A source asks to be consulted before this leaves the service.",
+            "replaced_at": null,
+            "replaced_by": null,
+            "trend": null,
+            "trend_id": null
+          }
+        ],
+        "marking": "OFFICIAL",
+        "pack_id": "pack-consult",
+        "published_at": "2026-11-20T15:00:00Z",
+        "published_by": "someone-synthetic",
+        "published_by_name": "Sam Synthetic",
+        "title": "A source's report",
+        "version": 1,
+        "withheld": false
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-estuary/packs/pack-consult/published",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "message": "Exporting an item that asks its originator first, with a reason, needs the Export override right, which this account does not hold. Nothing was exported. Ask an administrator for the right, or export without a justification and an originator reference.",
+          "right": "export_override"
+        }
+      },
+      "json": {
+        "justification": "The originator agreed by telephone on 19 November.",
+        "originator_reference": "ORIG-2026-114"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-estuary/packs/pack-consult/export",
+      "query": {},
+      "status": 403
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "level": "editor",
+  "reader": "export-no-override-2",
+  "route": "export-routes",
+  "world": "consult",
+  "written_by": "python -m scripts.page_goldens --write export-routes"
+}
