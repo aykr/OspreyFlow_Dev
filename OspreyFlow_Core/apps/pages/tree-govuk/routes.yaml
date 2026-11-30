@@ -31,3 +31,4 @@ routes:
   - /watches
   - /connection-strength
   - /reports/trends
+  - /cases/timeline

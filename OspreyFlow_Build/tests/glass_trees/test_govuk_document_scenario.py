@@ -1,5 +1,7 @@
 """Scenario DR: one document of a case in the reader, read-only, on the GOV.UK tree (slice GG3b; ADR-152 decisions 1, 4, 5, 6, 7 and
-12; the owner's rulings of 26 November 2026 on GG3b's draft, D268: every proposal (a), and GG3b started after GR1a by his exception).
+12; the owner's rulings of 26 November 2026 on GG3b's draft, D268: every proposal (a), and GG3b started after GR1a by his exception);
+and adding a file to the case by the same page, scripts off (slice GG3e, rows DR21 to DR36, whose page test is `document-add.test.ts`;
+the owner's word of 29 November 2026: every proposal (a) of GG3e's draft, its question 3 included).
 
 **There is no React-first proof** (decision 12 asks for one only "where one exists"): the React reader is a dialog opened from the
 canvas, and neither of the `documents` row's journeys (A6, B6) reads one document by its address. The scenario is written first, from
@@ -15,7 +17,8 @@ This file holds the document, the page test, the `documents` row, the route list
   while the function is incomplete                                   -> `test_the_documents_row_carries_the_scenario_and_no_route`
 * the reader's path not in the route list, or listed twice          -> `test_the_route_list_holds_the_reader_s_path_once`
 * the page module not the row's, at the path, for the GOV.UK tree
-  alone, answering GET alone, or not in the one table of pages       -> `test_the_page_module_is_the_documents_rows_at_its_path`
+  alone, answering GET and POST and taking a file (GG3e), or not in
+  the one table of pages                                             -> `test_the_page_module_is_the_documents_rows_at_its_path`
 * a field of the route's models neither drawn by the page nor named
   as left out, a name for no field, or a field never on the wire
   that the page's strict reader requires                             -> `test_the_field_census_is_the_models_fields`
@@ -29,7 +32,8 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,01_DOMAIN_MODEL,03_CONDUIT_MIDDLEWARE,06_DECISIONS}.md`,
 `OspreyFlow_Build/process/CLAUDE.md`, and under `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`,
 `apps/pages/test/govuk/document.test.ts`, `apps/pages/test/govuk/keyboard/document.spec.ts`,
-`apps/pages/test/govuk/scripts-off/document.spec.ts`, `apps/pages/server/{document,pageList,pages,headers,forward,app}.ts`,
+`apps/pages/test/govuk/scripts-off/document.spec.ts`, `apps/pages/test/govuk/document-add.test.ts`,
+`apps/pages/server/{document,pageList,pages,headers,forward,formUpload,csrf,config,app}.ts`,
 `apps/pages/server/views/{documentWords,notFoundWords}.ts`, `services/api/{app,document_reader,document_content,dossier}.py`,
 `packages/schemas/domain.py`, `packages/adapters/media_objectstore/__init__.py`, `apps/workspace/src/reader/DocumentReader.tsx`,
 `apps/workspace/src/dossier/HighlightedMessage.tsx`.
@@ -59,6 +63,8 @@ SPEC_08 = SPEC / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "document.test.ts"
+#: The adding rows' page test (slice GG3e).
+ADD_TEST = PAGES / "test" / "govuk" / "document-add.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "document.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "document.spec.ts"
 PAGE_MODULE = PAGES / "server" / "document.ts"
@@ -78,8 +84,11 @@ SECTION = "## Scenario DR"
 ID = re.compile(r"^DR\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(DR\d+): """)
 PAGE_TEST_NAME = "document.test.ts"
+ADD_TEST_NAME = "document-add.test.ts"
+#: The rows whose page test is the adding one.
+ADD_IDS = [f"DR{n}" for n in range(21, 37)]
 PATH = "/cases/document"
-EXPECTED_IDS = [f"DR{n}" for n in range(1, 21)]
+EXPECTED_IDS = [f"DR{n}" for n in range(1, 37)]
 JOURNEYS = ["A6", "B6"]
 ROW = "documents"
 ROW_NAME = "Documents: reader, a node's Messages, adding files"
@@ -113,6 +122,22 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the trees, the lists and the words": ("DR18",),
     "each check red against the real page with one thing changed": ("DR19",),
     "a PDF a download, never shown in the page": ("DR20",),
+    "one file added, streamed, a 303 to its reader": ("DR21",),
+    "the file never held": ("DR22",),
+    "the token first and right, before a byte": ("DR23",),
+    "fields before the file, one file, a file chosen": ("DR24",),
+    "the upload cap": ("DR25",),
+    "a kind the reader cannot show": ("DR26",),
+    "the markings offered": ("DR27",),
+    "a marking above the reader or the deployment": ("DR28",),
+    "the error summary, nothing sent": ("DR29",),
+    "the 409s told apart": ("DR30",),
+    "who is offered it": ("DR31",),
+    "nothing of the browser's sent": ("DR32",),
+    "no answer, a timeout, a store not writable": ("DR33",),
+    "the fixture refuses as the route does": ("DR34",),
+    "keyboard and scripts off": ("DR35",),
+    "one reader and one allow-list; each check red": ("DR36",),
 }
 
 
@@ -220,6 +245,7 @@ def inputs() -> dict[str, Any]:
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
+        "add_test": read(ADD_TEST),
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "words": read(WORDS),
@@ -249,19 +275,20 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the reader page is the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        if PAGE_TEST_NAME not in page_test:
-            found.append(f"{row_id} names no page test")
+        own = ADD_TEST_NAME if row_id in ADD_IDS else PAGE_TEST_NAME
+        if f"`{own}`" not in page_test:
+            found.append(f"{row_id} names no page test (its own is {own})")
     if list(rows) != EXPECTED_IDS:
         found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")
     for behaviour, ids in BRIEF.items():
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    named_in_tests = set(TITLE.findall(data["page_test"]))
+    named_in_tests = set(TITLE.findall(data["page_test"])) | set(TITLE.findall(data["add_test"]))
     for row_id in sorted(set(rows) - named_in_tests):
-        found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
+        found.append(f"{row_id} names its page test but no case of it is titled {row_id}")
     for row_id in sorted(named_in_tests - set(rows)):
-        found.append(f"{PAGE_TEST_NAME} has a case titled {row_id}, which is no scenario")
+        found.append(f"a page test has a case titled {row_id}, which is no scenario")
     return found
 
 
@@ -282,6 +309,10 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("a cut text", '"This is the start of the message: the rest was not loaded."'),
         ("one read", "reads `GET /v1/investigations/{case}/documents/{document}/reader` once and nothing else"),
         ("the file's second read", "audits as `read_document_file`"),
+        ("adding", "**Adding a file**"),
+        ("the stream", "**The file is streamed straight into the Conduit's route, never held**"),
+        ("no marking chosen", "**with none chosen**"),
+        ("the 303", "sends the person a `303` to the reader page of the new document"),
     ):
         if text not in section:
             found.append(f"the scenario does not say {label}: {text!r}")
@@ -343,7 +374,8 @@ def module_problems(data: dict[str, Any]) -> list[str]:
         ("its id", f'id: "{ROW}"'),
         ("its path", f'path: "{PATH}"'),
         ("the GOV.UK tree alone", 'trees: ["govuk"]'),
-        ("GET alone", 'methods: ["GET"]'),
+        ("GET and POST", 'methods: ["GET", "POST"]'),
+        ("a page that takes a file", "upload: true"),
     ):
         if needle not in text:
             found.append(f"the page module does not name {label}: {needle!r}")
@@ -570,7 +602,10 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the reader's path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/document"'), module_problems, "its path"),
     ("the page for both trees", _replace("page_module", 'trees: ["govuk"]', 'trees: ["default", "govuk"]'), module_problems, "GOV.UK tree alone"),
-    ("the page answering POST", _replace("page_module", 'methods: ["GET"]', 'methods: ["GET", "POST"]'), module_problems, "GET alone"),
+    ("the page answering GET alone", _replace("page_module", 'methods: ["GET", "POST"]', 'methods: ["GET"]'), module_problems, "GET and POST"),
+    ("the page not taking a file", _replace("page_module", "upload: true", "upload: false"), module_problems, "a page that takes a file"),
+    ("an adding row naming the reader's test", _in_section("| `document-add.test.ts` | GOV.UK |\n| DR22 |", "| `document.test.ts` | GOV.UK |\n| DR22 |"), scenario_problems, "DR21 names no page test"),
+    ("an adding case retitled", _replace("add_test", 'it("DR26: ', 'it("DR66: '), scenario_problems, "titled DR26"),
     ("the page under another row", _replace("page_module", f'id: "{ROW}"', 'id: "cases-and-views"'), module_problems, "its id"),
     (
         "the page left out of the table of pages",

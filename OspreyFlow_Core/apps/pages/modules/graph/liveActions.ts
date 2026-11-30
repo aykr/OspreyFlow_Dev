@@ -86,13 +86,20 @@ export const GROUP_LIVE_ACTIONS = [
 /** GG2g4's suppression mark, with its case in `keyboard/live-graph.spec.ts` (LM5). */
 export const SUPPRESSION_LIVE_ACTIONS = ["menu-item-mark-for-suppression"] as const;
 
+/** GG2h2's *Labels* menu and the legend's value icons, each with its case in `keyboard/live-graph.spec.ts` (LL1 and LL2). */
+export const LABEL_LIVE_ACTIONS = ["labels-menu-by-keyboard", "legend-says-which-value-icon-means-what-by-keyboard"] as const;
+
+/** GG3h's select-what-is-lit ids, each with its case in `keyboard/live-graph.spec.ts` (LT1 to LT3). */
+export const LIT_LIVE_ACTIONS = ["select-what-is-lit-then-save-as-a-view-by-keyboard", "undo-select-what-is-lit-by-keyboard", "undo-select-what-is-lit-from-the-selections-menu"] as const;
+
 /** Every `CANVAS_ACTIONS` id the live page offers. */
-export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS] as const;
+export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS, ...LABEL_LIVE_ACTIONS, ...LIT_LIVE_ACTIONS] as const;
 
 /** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
 export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"] as const;
 
-/** Every other canvas action, with the slice that will offer it on a page (as their briefs name them); `later` where no brief does yet. */
+/** Every other canvas action, with the slice that will offer it on a page (as their briefs name them); `unowned` where no brief does yet,
+ * which the backlog takes (I7a's table, `test/govuk/keyboard/pageRegistries.ts`, reads this list as it is). */
 export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "menu-item-manual-link": "GG2g2",
   "menu-item-manual-split": "GG2g2",
@@ -104,16 +111,11 @@ export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "path-selector-cycles-highlighted-path": "GG2f1",
   "overlay-dismiss-pathfinder-result": "GG2f1",
   "overlay-dismiss-pathfinder-error": "GG2f1",
-  "undo-select-what-is-lit-from-the-selections-menu": "GG2g4",
-  "select-what-is-lit-then-save-as-a-view-by-keyboard": "GG2g4",
-  "undo-select-what-is-lit-by-keyboard": "GG2g4",
   "icons-menu-by-keyboard": "GG3d1",
   "icon-picture-from-file": "GG3d1",
-  "legend-says-which-value-icon-means-what-by-keyboard": "GG3d1",
-  "labels-menu-by-keyboard": "later",
   "match-strictness-by-keyboard": "GG4i3",
-  "hide-and-show-the-toolbar-by-keyboard": "later",
-  "t-on-the-canvas-hides-and-shows-the-toolbar": "later",
+  "hide-and-show-the-toolbar-by-keyboard": "unowned",
+  "t-on-the-canvas-hides-and-shows-the-toolbar": "unowned",
 };
 
 interface ItemLike {
@@ -127,9 +129,17 @@ interface LinkLike {
   target: string;
 }
 
-/** What an item is called on this page: the default label, or its type, never its id. */
+// The reader's label choice (GG2h2's *Labels*, `liveLabels.ts`): the page module gives it once; with none given, nothing is chosen.
+let chosenLabel: (node: ItemLike) => string | null = () => null;
+
+/** Names items by the reader's label choice from now on (`chosenLabelFrom` over the page's own store). */
+export function useChosenLabels(chosen: (node: ItemLike) => string | null): void {
+  chosenLabel = chosen;
+}
+
+/** What an item is called on this page: the label the reader chose for its type, else the default label, else its type, never its id. */
 export function itemLabel(node: ItemLike): string {
-  return namedLabel(node as never) ?? LIVE_ACTION_WORDS.noName(node.type);
+  return chosenLabel(node) ?? namedLabel(node as never) ?? LIVE_ACTION_WORDS.noName(node.type);
 }
 
 /** What the live region says of the focused item: its label, its type and its links on the canvas, as the workspace canvas says it. */

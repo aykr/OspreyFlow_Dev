@@ -240,6 +240,24 @@
 .figure-chart__label { fill: var(--text-primary); font-size: var(--fs-13); text-anchor: end; }
 .figure-chart__value { fill: var(--text-primary); font-size: var(--fs-13); }
 
+/* A case's timeline on the GOV.UK tree (spec/02 section 2.0f, slice GG3c), under the same rule. Over time, upright bars on a time axis:
+   each `rect`'s place, width and height are its attributes. By weekday and hour, a grid of cells, each on a fixed five-step scale of
+   the data ramp by its share of the largest cell (`--0`: no event). Each is followed in the page by a table of the same figures. */
+.timeline-chart { display: block; width: 100%; max-width: 48rem; height: auto; margin: var(--sp-8) 0; }
+.timeline-chart__bar { fill: var(--seq-4); }
+.timeline-chart__axis { fill: var(--text-secondary); font-size: var(--fs-11); }
+.timeline-chart__axis--end { text-anchor: end; }
+.timeline-grid { display: block; width: 100%; max-width: 40rem; height: auto; margin: var(--sp-8) 0; }
+.timeline-grid__day { fill: var(--text-secondary); font-size: var(--fs-11); text-anchor: end; }
+.timeline-grid__hour { fill: var(--text-secondary); font-size: var(--fs-11); }
+.timeline-grid__cell { stroke: var(--border-subtle); stroke-width: 1; }
+.timeline-grid__cell--0 { fill: var(--surface-sunken); }
+.timeline-grid__cell--1 { fill: var(--seq-2); }
+.timeline-grid__cell--2 { fill: var(--seq-3); }
+.timeline-grid__cell--3 { fill: var(--seq-4); }
+.timeline-grid__cell--4 { fill: var(--seq-5); }
+.timeline-grid__cell--5 { fill: var(--seq-6); }
+
 .histogram { display: flex; align-items: flex-end; gap: 1px; height: 48px; }
 .histogram__bar { flex: 1; background: var(--seq-4); border-radius: var(--r-control) var(--r-control) 0 0; cursor: pointer; }
 /* Data, so the data ramp, deeper on hover and when pressed (ADR-097, DESIGN.md §3.5). */
@@ -923,6 +941,10 @@
    and never colour alone (the bar is a shape; the row says aria-selected). A dimmed row keeps full
    contrast and says "Dimmed by filter" in words. */
 .matrix-view { position: absolute; inset: 0; overflow: auto; padding: var(--sp-16) var(--sp-24); background: var(--surface-app); }
+/* A Matrix that is a section in a page's flow, after the graph (the page service's live-graph.njk and saved-view.njk), not the
+   workspace's overlay: absolute there, it covered the whole viewport and took every pointer event from the graph and its controls
+   (GRAPH2 review). */
+.matrix-view--in-flow { position: static; inset: auto; }
 .matrix-view__heading { margin: 0 0 var(--sp-4); font-size: var(--fs-16); }
 .matrix-view__subheading { margin: var(--sp-16) 0 var(--sp-8); font-size: var(--fs-14); }
 .matrix-view__intro { margin: 0; max-width: 72ch; font-size: var(--fs-13); color: var(--text-secondary); }
