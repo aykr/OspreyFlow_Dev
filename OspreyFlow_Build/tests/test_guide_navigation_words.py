@@ -62,6 +62,12 @@ ADMIN_SECTIONS = [
     item["label"]
     for group in json.loads((SRC / "admin" / "sections.json").read_text(encoding="utf-8"))["groups"]
     for item in group["sections"]
+] + [
+    # The page service's own Admin sections (`apps/pages/server/admin/*.ts`), each labelled as its section declares it: one
+    # that the React place does not have (Themes, ADR-152 Amendment 6) is a section the guides name too.
+    m.group(1)
+    for p in sorted((CORE / "apps" / "pages" / "server" / "admin").glob("*.ts"))
+    for m in re.finditer(r'^  label: "([^"]+)",$', p.read_text(encoding="utf-8"), re.M)
 ]
 
 
