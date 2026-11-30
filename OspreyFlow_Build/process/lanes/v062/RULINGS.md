@@ -3,6 +3,14 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 06:20 UTC: eight units moving now; the server's first proof since 28 November (the owner, in chat)
+
+1. **Cut:** ASK2 (`catchup/ask`), EXT1 (`catchup/extras`, carrying GRAPH2 and MAP1), INS1 (`catchup/inspect`, carrying ADM2, ADM3 and GRAPH2) and DOC1b (GR1e2 and IS5g2 alone). Each acceptance is the unit's own new tests, none of them on another unit's branch, and none of them naming the Build folder.
+2. **STU2, MOD1, LOAD1 and ADM2 no longer wait for STU1's merge.** Each starts on STU1's green tip (`lane/slice-STU1`, `5e93e4af`), which its round 1 merges first.
+3. **Round 1 for a server-reviewed unit is the minimum:** merge, bring main in, run the row's checks, fix only what stops them.
+4. **Each unit goes to the server the moment its checks are green**, in stacks of three in the owner's merge order, without waiting for its light seat.
+5. **STU1's first server run, `c6df14e7d7d80a54`, ran nothing.** The runner answered, but the shield did not hold: this account reached port 38517, which uid 1003 listens on. It is resent when the owner clears that. Its container checks went to the build account as `bf2b2b735c23ada0`.
+
 ## 30 November 2026, 05:25 UTC: the sites list, GG3j, the rules parts, Reports and DOC1a's loose parts (the owner, in chat)
 
 1. **GG5e1's sites diff is not in 0.7.0; it moves to 0.7.1.** As written, it would list the label of a site marked above the reader's clearance. MAP1 merges with the list "not available", a known gap (RL2 5e). The part is not cut. Backlog row 76.
