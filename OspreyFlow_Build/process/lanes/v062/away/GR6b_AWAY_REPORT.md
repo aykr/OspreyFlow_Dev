@@ -170,3 +170,10 @@ Notes on the vitest rows:
 - The owner's question above.
 - **The line fix this report asks for still stands.** There are 10 files of count and route pins, and every later part
   that adds a row edits them all; the merges today showed the cost. That fix is the conductor's.
+
+### The unit review (REP1), 30 November 2026
+
+- **Level with `origin/main` at `d0027a2a4`**, in `catchup/reports-rv`, with all 16 parts of the unit (tips `away/GR6b`,
+  `away/RM1e` and `away/GR6a1`) merged together for the first time.
+- **Tests**, through `~/osprey-d246/d246_ns.sh` at nice 19: all of `tests/glass_trees` 2,230 passed, 24 skipped; the page service's vitest 1,729 of 1,734 (the 5 are not this unit's: CS61, GV3 and GV19 time out under load in files the unit does not touch and pass alone, 125/125 with the unit's own reports files; the two traversal probes, `foundation.test.ts` and `assetsTraversal.test.ts`, are red on main too); Playwright `keyboard/` and `scripts-off/` 187/187; `test_pages_setting.py` 555 passed; lint, typecheck and `scripts.page_goldens --check` exit 0; design, UI words, route coverage, citation and test-file coverage checks exit 0.
+- **Fixed here:** DF8 and the shared `FEEDS_TAB_ORDER` (DK1, DO1) now hold GR6a1's Published place before the person's own place.
