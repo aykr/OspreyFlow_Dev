@@ -4,7 +4,7 @@
 // arrive on the stream's snapshot, as the real `sync` sends them. The keys are three cases of `keyboard/live-graph.spec.ts`; with scripts
 // off, `scripts-off/match-strictness.spec.ts`. Only Chromium runs here.
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
@@ -159,8 +159,9 @@ test("RS5: two readers of different clearance: the second reader's page is sent 
   await withLive(
     assets,
     async (server) => {
-      const first = await (await browser.newContext()).newPage();
-      const second = await (await browser.newContext()).newPage();
+      const contexts = [await browser.newContext(), await browser.newContext()];
+      const first = await (contexts[0] as BrowserContext).newPage();
+      const second = await (contexts[1] as BrowserContext).newPage();
       await viaProxy(first.context());
       await viaProxy(second.context());
       await opened(first, server);
@@ -179,6 +180,7 @@ test("RS5: two readers of different clearance: the second reader's page is sent 
       await expect(group(second)).toContainText("Dana J. Whitlock");
       await expect(second.locator("body")).not.toContainText(/group was shown as one|items were affected|were split/);
       await expect(group(first)).not.toContainText("Dana J. Whitlock");
+      for (const context of contexts) await context.close();
     },
     { readers: 2, levelsByReader: ["editor", "editor"], rightsByReader: [RIGHTS("analyst"), RIGHTS("cleared")], resolution: { readers: ["analyst", "cleared"], stored: 0.99 } },
   );
