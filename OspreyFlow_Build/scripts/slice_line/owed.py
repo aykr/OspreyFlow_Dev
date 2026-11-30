@@ -38,6 +38,28 @@ from pathlib import Path
 
 DATA = Path(os.environ.get("OSPREY_SLICE_HOME") or Path.home() / ".ospreyflow" / "slice-line")
 PAID = "live-paid.json"
+#: The owner's own file (the line's data folder: no agent writes it): owed files he releases by one ruling, one a line,
+#: `<test file>\t<YYYY-MM-DD>\t<the ruling's words>` (the owner, 30 November 2026: files the server cannot run as it is).
+#: A released file is not owed; it is never counted as paid, and list and check name it as released.
+RELEASED = "live_released.tsv"
+
+
+def released(data: Path = DATA) -> dict[str, str]:
+    """The owner's released files -> his ruling's date and words; {} when the file is absent. A line not in the shape is
+    refused by raising Unreadable, so a malformed list never releases anything by accident."""
+    f = data / RELEASED
+    if not f.exists() or f.is_symlink():
+        return {}
+    out: dict[str, str] = {}
+    for n, line in enumerate(f.read_text().splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) != 3 or not parts[0].startswith("tests/") or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", parts[1]) \
+                or not parts[2].strip():
+            raise Unreadable(f"{f}: line {n} is not `<test file>\\t<YYYY-MM-DD>\\t<ruling>`")
+        out[parts[0]] = f"{parts[1]}: {parts[2].strip()}"
+    return out
 
 
 class Unreadable(Exception):
@@ -78,7 +100,13 @@ def outstanding(data: Path = DATA) -> tuple[dict[str, dict], list[str]]:
             paid = _json(data / PAID)
         except Unreadable as e:
             problems.append(str(e))
-    return {t: o for t, o in owing.items() if not (isinstance(paid.get(t), dict) and str(paid[t].get("at", "")) > o["at"])}, problems
+    try:
+        let_go = released(data)
+    except Unreadable as e:
+        problems.append(str(e))
+        let_go = {}
+    return {t: o for t, o in owing.items() if t not in let_go
+            and not (isinstance(paid.get(t), dict) and str(paid[t].get("at", "")) > o["at"])}, problems
 
 
 def record_paid(tests: list[str], merge: str, log: str, data: Path = DATA, tested_at: str | None = None) -> None:
