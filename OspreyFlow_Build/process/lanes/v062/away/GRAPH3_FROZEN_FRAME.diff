@@ -1,0 +1,630 @@
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/ask-actions.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/ask-actions.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/ask-actions.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/ask-actions.test.ts
+@@ -313,8 +313,8 @@
+     for (const said of [W.capTitle, W.capSays, W.nothingAdded, W.keepsAll]) expect(text).toContain(said);
+     expect(writeCountProblems(writes(w.conduit), 1)).toEqual([]);
+     // The choices in order: Save as a view (its form, the name filled), then Save a smaller view…, then the way back.
+-    const choices = stopsOf(res.text).slice(2);
+-    expect(choices).toEqual(["input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, W.saveSmaller, W.toConversation, "Back to the case", "Back to Home"]);
++    const choices = stopsOf(res.text).slice(3);
++    expect(choices).toEqual(["input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, W.saveSmaller, W.toConversation, "Back to the case", "Back to Home", "Accessibility statement", "Cookies"]);
+     expect(actionForms(res.text).map((f) => [f.action, f.answer, f.name])).toEqual([["save", SHOWN, shownName]]);
+     expect(mainOf(res.text)).toContain(`href="/cases?case=${CASE}#saved-views"`);
+     expect(itemIdProblems(res.text)).toEqual([]);
+@@ -480,14 +480,14 @@
+   it("AC70: each action's form is a stop in the page's order, its name labelled, and the page needs no script", async () => {
+     const editor = await getAs(await signedIn());
+     expect(stopsOf(editor.text)).toEqual([
+-      "Skip to main content", "Sign out", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%",
++      "Skip to main content", "The Glass", "Sign out", "Your account", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%",
+       `${W.showAll} for “Who is Vance linked to?”`, "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`,
+       `${W.showAll} for “Where is the Kestrel mentioned?”`, "input view-name-5", `${W.saveAsView} for “Where is the Kestrel mentioned?”`,
+-      "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home",
++      "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies",
+     ]);
+     expect(/<script\b(?![^>]*type="application\/json")/.test(editor.text) || /\son[a-z]+\s*=/i.test(editor.text) || /\sstyle\s*=/i.test(editor.text)).toBe(false);
+     const viewer = await getAs(await signedIn({ as: "junior" }));
+-    expect(stopsOf(viewer.text)).toEqual(["Skip to main content", "Sign out", "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, "input view-name-4", `${W.saveAsView} for “Where is the Kestrel mentioned?”`, "Back to the case", "Back to Home"]);
++    expect(stopsOf(viewer.text)).toEqual(["Skip to main content", "The Glass", "Sign out", "Your account", "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, "input view-name-4", `${W.saveAsView} for “Where is the Kestrel mentioned?”`, "Back to the case", "Back to Home", "Accessibility statement", "Cookies"]);
+     // With scripts off, Show all lands on the live page's sentence that the graph needs scripts, after the banner.
+     const w = await signedIn();
+     await show(w, SHOWN);
+@@ -495,7 +495,7 @@
+     expect(live.indexOf(W.put(3))).toBeGreaterThan(-1);
+     expect(live.indexOf(W.needsScripts)).toBeGreaterThan(live.indexOf(W.put(3)));
+     // The plant: a button out of the tab order.
+-    expect(stopsOf(planted(editor.text, 'value="show">', 'value="show" tabindex="-1">'))).toHaveLength(14);
++    expect(stopsOf(planted(editor.text, 'value="show">', 'value="show" tabindex="-1">'))).toHaveLength(18);
+   });
+ 
+   it("AC71: the live page's module selects the answer's nodes that are on the canvas, in the answer's order, and nothing for any other answer", () => {
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/boards-matches.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/boards-matches.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/boards-matches.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/boards-matches.test.ts
+@@ -22,6 +22,7 @@
+  * Each check is red against the real page or calls with one thing changed (BD70, rule 15). The keyboard and scripts-off cases are
+  * `keyboard/boards.spec.ts` BK11 and `scripts-off/boards.spec.ts` BO5 (BD68).
+  */
++import { FRAME_READS } from "../support/frameRead.js";
+ import type { Express } from "express";
+ import { afterEach, describe, expect, it } from "vitest";
+ 
+@@ -227,7 +228,7 @@
+     w.conduit.calls.splice(0);
+     const asked = await getAs(w, same?.href ?? "");
+     expect(asked.status).toBe(200);
+-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`]);
++    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`, ...FRAME_READS]);
+     expect(h1Of(asked.text)).toBe("R. Halloran is Rory Halloran?");
+     expect(mainText(asked.text)).toContain("R. Halloran is Rory Halloran: this keeps a link in this case. Nothing is merged and neither item is changed. It cannot be undone here; withdrawing the drawn item takes it with it.");
+     const form = formsOf(asked.text)[0];
+@@ -336,7 +337,7 @@
+   it("BD66: one render asks the board, its matches, the drawn watches and /v1/me once each; a part that fails says so and the rest is drawn", async () => {
+     const w = await world();
+     await getAs(w, boardOf());
+-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`, `GET ${base}/drawn-watches`, "GET /v1/me", `GET ${base}/boards/b-quay/pictures`, `GET ${base}/boards/b-quay/promotions`]);
++    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`, `GET ${base}/drawn-watches`, "GET /v1/me", `GET ${base}/boards/b-quay/pictures`, `GET ${base}/boards/b-quay/promotions`, ...FRAME_READS]);
+     for (const options of [{ matches_answer: { status: 500, body: {} } }, { matches_no_answer: true }, { matches_answer: { status: 200, body: { suggestions: "x", more: false } } }] as WorldOptions[]) {
+       const f = await world(options);
+       const res = await getAs(f, boardOf());
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/boards-promote.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/boards-promote.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/boards-promote.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/boards-promote.test.ts
+@@ -25,6 +25,7 @@
+  *  - a fixture that grants what the real routes refuse                                        -> BD100
+  * Each check is red against the real page or calls with one thing changed (BD101, rule 15).
+  */
++import { FRAME_READS } from "../support/frameRead.js";
+ import type { Express } from "express";
+ import { afterEach, describe, expect, it } from "vitest";
+ 
+@@ -230,7 +231,7 @@
+     w.conduit.calls.splice(0);
+     const sheet = await getAs(w, sheetOf());
+     expect(sheet.status).toBe(200);
+-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/promotion-sheet`]);
++    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/promotion-sheet`, ...FRAME_READS]);
+     for (const options of [{ rights: ["investigate", "draw_on_boards"] }, { editorCases: [CASE] }] as WorldOptions[]) {
+       const o = await world(options);
+       const unknown = await getAs(o, NOWHERE);
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/case-map.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/case-map.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/case-map.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/case-map.test.ts
+@@ -25,6 +25,7 @@
+  *  - the page in the Default tree, its path not in the route list once                                                  -> MP34
+  * MP31 (the keyboard) is the browser's alone (`case-map.spec.ts`).
+  */
++import { FRAME_READS } from "../support/frameRead.js";
+ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+ import { dirname, join } from "node:path";
+ import { fileURLToPath } from "node:url";
+@@ -366,7 +367,7 @@
+     await getAs(w, mapPath("v-depots"));
+     // The places' four reads; then GG5d1's three, for the place search's gazetteers (MP39 holds them).
+     expect(calls(w.conduit).slice(0, 4)).toEqual([`GET /v1/investigations/${CASE}/views/v-depots`, "GET /v1/ontology", "GET /v1/map/providers", "POST /v1/analytics/geometries"]);
+-    expect(calls(w.conduit).slice(4)).toEqual(["GET /v1/me/rights", `GET /v1/investigations/${CASE}/map/gazetteers`, `GET /v1/investigations/${CASE}/datasets`]);
++    expect(calls(w.conduit).slice(4)).toEqual(["GET /v1/me/rights", `GET /v1/investigations/${CASE}/map/gazetteers`, `GET /v1/investigations/${CASE}/datasets`, ...FRAME_READS]);
+     const asked = (JSON.parse(w.conduit.calls[3]?.body ?? "{}") as { geometry_refs: string[] }).geometry_refs;
+     expect([...asked].sort()).toEqual(Array.from({ length: 12 }, (_, i) => `g-${i + 1}`).sort());
+     expect(new Set(asked).size).toBe(asked.length);
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/connections.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/connections.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/connections.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/connections.test.ts
+@@ -18,6 +18,9 @@
+  *  - each check above red against the real page with one thing changed                                                   -> EX21
+  *  - a field neither drawn nor named as left out                                                                           -> EX22
+  */
++import { FRAME_READS } from "../support/frameRead.js";
++import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
++import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
+ import { readFileSync } from "node:fs";
+ import { dirname, join } from "node:path";
+ import { fileURLToPath } from "node:url";
+@@ -113,12 +116,12 @@
+     const blank = await getAs(w, q(ROUTE_CASE));
+     expect(blank.status).toBe(200);
+     // The page's first render asks only for the case itself (its gate), and draws the form.
+-    expect(calls(w.conduit)).toEqual([GATE(ROUTE_CASE)]);
+-    expect(focusable(blank.text).map((s) => `${s.tag}: ${s.text}`).slice(2)).toEqual(["input: ", "input: ", "button: Find matches", "a: Find paths", "a: Back to the case", "a: Back to Home"]);
++    expect(calls(w.conduit)).toEqual([GATE(ROUTE_CASE), ...FRAME_READS]);
++    expect(focusable(blank.text).map((s) => `${s.tag}: ${s.text}`).slice(3)).toEqual(["input: ", "input: ", "button: Find matches", "a: Find paths", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+     w.conduit.calls.splice(0);
+     const matched = await getAs(w, q(ROUTE_CASE, { from_name: "halloran", to_name: "clearwater", step: "match" }));
+     expect(matched.status).toBe(200);
+-    expect(calls(w.conduit)).toEqual([SUGGEST(ROUTE_CASE, "halloran"), SUGGEST(ROUTE_CASE, "clearwater")]);
++    expect(calls(w.conduit)).toEqual([SUGGEST(ROUTE_CASE, "halloran"), SUGGEST(ROUTE_CASE, "clearwater"), ...FRAME_READS]);
+     expect(radiosOf(matched.text, "from")).toEqual([
+       { label: "R. Halloran (Endpoint)", value: "r-halloran" },
+       { label: "Halloran Logistics (Person)", value: "r-halloran-2" },
+@@ -127,12 +130,12 @@
+     // One match is chosen for the reader; two are not.
+     expect(mainOf(matched.text)).toMatch(/<input\b[^>]*value="r-clearwater"[^>]*checked/);
+     expect(mainOf(matched.text)).not.toMatch(/<input\b[^>]*value="r-halloran"[^>]*checked/);
+-    expect(focusable(matched.text).map((s) => `${s.tag}: ${s.text}`).at(-4)).toBe("button: Find connections");
++    expect(focusable(matched.text).map((s) => `${s.tag}: ${s.text}`).at(-4 - FOOTER_TAB_STOPS.length)).toBe("button: Find connections");
+     w.conduit.calls.splice(0);
+     const found = await getAs(w, q(ROUTE_CASE, FIND("r-halloran", "r-clearwater")));
+     expect(found.status).toBe(200);
+     expect(bodyProblems(calls(w.conduit), [CONNECT(ROUTE_CASE, "r-halloran", "r-clearwater")])).toEqual([]);
+-    expect(calls(w.conduit)).toHaveLength(1);
++    expect(calls(w.conduit)).toHaveLength(1 + FRAME_READS.length);
+     expect(mainText(found.text)).toContain("R. Halloran and Clearwater Freight are 2 degrees apart.");
+     expect(routeGroups(found.text)).toEqual([{ heading: "At 2 degrees", said: [], routes: [TWO] }]);
+     expect(linksOf(found.text).map((l) => l.text)).toContain("Show routes at 3 degrees");
+@@ -163,7 +166,7 @@
+     expect(next?.href).toBe(`${q(ROUTE_CASE, FIND("r-halloran", "r-clearwater", { upto: "4" }))}#routes`);
+     w.conduit.calls.splice(0);
+     const four = await getAs(w, q(ROUTE_CASE, FIND("r-halloran", "r-clearwater", { upto: "4" })));
+-    expect(calls(w.conduit)).toHaveLength(3);
++    expect(calls(w.conduit)).toHaveLength(3 + FRAME_READS.length);
+     expect(routeGroups(four.text).at(-1)).toEqual({ heading: "At 4 degrees", said: ["No route at exactly 4 degrees."], routes: [] });
+     const eight = await getAs(w, q(ROUTE_CASE, FIND("r-halloran", "r-clearwater", { upto: "8" })));
+     expect(routeGroups(eight.text).map((g) => g.heading)).toEqual(["At 2 degrees", "At 3 degrees", "At 4 degrees", "At 5 degrees", "At 6 degrees", "At 7 degrees", "At 8 degrees"]);
+@@ -171,7 +174,7 @@
+     // A widening no further than the fewest is the fewest alone.
+     w.conduit.calls.splice(0);
+     const same = await getAs(w, q(ROUTE_CASE, FIND("r-halloran", "r-clearwater", { upto: "2" })));
+-    expect(calls(w.conduit)).toHaveLength(1);
++    expect(calls(w.conduit)).toHaveLength(1 + FRAME_READS.length);
+     expect(routeGroups(same.text)).toHaveLength(1);
+   });
+ 
+@@ -330,6 +333,7 @@
+     expect(focusable(matched.text).map((s) => `${s.tag}: ${s.text}`)).toEqual([
+       "a: Skip to main content",
+       "button: Sign out",
++      "a: Your account",
+       "input: ",
+       "input: ",
+       "button: Find matches",
+@@ -340,9 +344,10 @@
+       "a: Find paths",
+       "a: Back to the case",
+       "a: Back to Home",
++      ...FOOTER_TAB_STOPS,
+     ]);
+     const found = await getAs(w, q(ROUTE_CASE, FIND("r-halloran", "r-clearwater")));
+-    expect(focusable(found.text).map((s) => `${s.tag}: ${s.text}`).slice(2)).toEqual(["input: ", "input: ", "button: Find matches", "a: Show routes at 3 degrees", "a: Find paths", "a: Back to the case", "a: Back to Home"]);
++    expect(focusable(found.text).map((s) => `${s.tag}: ${s.text}`).slice(3)).toEqual(["input: ", "input: ", "button: Find matches", "a: Show routes at 3 degrees", "a: Find paths", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+   });
+ 
+   it("EX19: the GOV.UK tree serves the page and the Default tree does not; the lists and the case page name it", async () => {
+@@ -376,7 +381,7 @@
+   it("EX20: each read as the person with nothing of the browser's; markup drawn as text; a hidden end answers as an unknown one", async () => {
+     const w = await world();
+     const res = await getAs(w, q(ROUTE_CASE, { from_name: "<b>hal</b>", to_name: "clearwater", step: "match" })).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
+-    expect(w.conduit.calls).toHaveLength(2);
++    expect(w.conduit.calls).toHaveLength(2 + FRAME_READS.length);
+     for (const call of w.conduit.calls) {
+       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
+       for (const header of ["cookie", "origin", "referer", "x-csrf-token"]) expect(call.headers[header], header).toBeUndefined();
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/explore.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/explore.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/explore.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/explore.test.ts
+@@ -25,6 +25,9 @@
+  *  - each check above shown red against the real page with one thing changed                                               -> EX21
+  *  - a field neither drawn nor named as left out, a left-out field that changes the page                                    -> EX22
+  */
++import { FRAME_READS } from "../support/frameRead.js";
++import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
++import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
+ import { readFileSync } from "node:fs";
+ import { dirname, join } from "node:path";
+ import { fileURLToPath } from "node:url";
+@@ -91,6 +94,7 @@
+   `GET ${ex(caseId, "busiest-days")}?limit=10&offset=${o.days ?? 0}`,
+   `GET ${ex(caseId, "groups")}`,
+   `GET ${ex(caseId, "whats-new")}`,
++  ...FRAME_READS,
+ ];
+ 
+ // ------------------------------------------------------------------------------------------------ what each block must be
+@@ -436,6 +440,7 @@
+     expect(focusable(res.text).map((s) => `${s.tag}: ${s.text}`)).toEqual([
+       "a: Skip to main content",
+       "button: Sign out",
++      "a: Your account",
+       "a: Show the next 10 most connected",
+       "a: Order · 3,200",
+       "a: Endpoint · 2",
+@@ -446,6 +451,7 @@
+       "a: Find paths",
+       "a: Back to the case",
+       "a: Back to Home",
++      ...FOOTER_TAB_STOPS,
+     ]);
+     expect(mainOf(res.text).match(/<h2 id="[a-z]+">[^<]+<\/h2>/g)).toEqual([
+       '<h2 id="holds">What this case holds</h2>',
+@@ -495,7 +501,7 @@
+     depot.nodes[3]!.properties["name"] = "<b>Ashby</b> & <script>x()</script>";
+     const w = await world({ cases: [depot] });
+     const res = await getAs(w, pageOf(CASE)).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x").set("X-Forwarded-For", "203.0.113.9");
+-    expect(w.conduit.calls).toHaveLength(6);
++    expect(w.conduit.calls).toHaveLength(6 + FRAME_READS.length);
+     for (const call of w.conduit.calls) {
+       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
+       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/graph-seed.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/graph-seed.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/graph-seed.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/graph-seed.test.ts
+@@ -18,6 +18,7 @@
+  *  - a fixture that accepts a Viewer's add, or refuses an unknown key the model drops                                         -> GW135
+  *  - each check shown red against the real page                                                                               -> GW136
+  */
++import { FRAME_READS } from "../support/frameRead.js";
+ import type { Express } from "express";
+ import { afterEach, describe, expect, it } from "vitest";
+ 
+@@ -114,7 +115,7 @@
+     const page = await getAs(w, searchPath(CASE));
+     expect(page.status).toBe(200);
+     // The case list is read once, after the search, for the reader's level.
+-    expect(calls(w.conduit).map((c) => c.split(" ").slice(0, 2).join(" "))).toEqual([`POST /v1/investigations/${CASE}/search`, "GET /v1/investigations"]);
++    expect(calls(w.conduit).map((c) => c.split(" ").slice(0, 2).join(" "))).toEqual([`POST /v1/investigations/${CASE}/search`, "GET /v1/investigations", ...FRAME_READS]);
+     const forms = addFormsOf(page.text);
+     expect(forms.map((f) => [f.node, f.button])).toEqual([
+       ["n-pier-office", "Add Pier office to the case's graph"],
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/live-frame.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/live-frame.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/live-frame.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/live-frame.test.ts
+@@ -14,6 +14,7 @@
+  *  - the frame given anything of the case's to ask with                                            -> GW144
+  *  - a style attribute in the markup; each check red with one thing changed                        -> GW145
+  */
++import { FRAME_READS } from "../support/frameRead.js";
+ import { readFileSync } from "node:fs";
+ import { dirname, join } from "node:path";
+ import { fileURLToPath } from "node:url";
+@@ -85,6 +86,7 @@
+   }));
+ }
+ const NAMES = ["Inspector", "Metrics", "Query builder", "Find connections"];
++const INSPECTOR = { inspector: "Select an item or a link on the graph to see it here." };
+ 
+ /** What the frame on this page must be: the four slots in order, each named and, unless filled, empty in words (GW137, GW139). */
+ function frameProblems(html: string, filled: Record<string, string> = {}): string[] {
+@@ -115,7 +117,7 @@
+     const w = await world();
+     const res = await request(w.app).get(PATH).set("Cookie", w.cookie);
+     expect(res.status).toBe(200);
+-    expect(frameProblems(res.text)).toEqual([]);
++    expect(frameProblems(res.text, INSPECTOR)).toEqual([]);
+     expect(LIVE_PANEL_WORDS.empty).toBe("Nothing to show here yet.");
+   });
+ 
+@@ -169,6 +171,7 @@
+       `GET /v1/investigations/${CASE}`,
+       `GET /v1/investigations/${CASE}/views`,
+       `GET /v1/investigations/${CASE}/resolution/threshold`,
++      ...FRAME_READS,
+     ]);
+     expect(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1]).not.toMatch(/panel|inspector|metrics/);
+   });
+@@ -176,7 +179,7 @@
+   it("GW145: no style attribute; each check is red against the real page with one thing changed", async () => {
+     const w = await world();
+     const html = (await request(w.app).get(PATH).set("Cookie", w.cookie)).text;
+-    expect(frameProblems(html)).toEqual([]);
++    expect(frameProblems(html, INSPECTOR)).toEqual([]);
+     expect(markupProblems(html)).toEqual([]);
+     expect(frameProblems(html.replace(/<section class="panel-frames__slot" data-panel-slot="metrics"[\s\S]*?<\/section>/, ""))).not.toEqual([]);
+     expect(frameProblems(html.replace("Nothing to show here yet.", "Metrics will be here."))).not.toEqual([]);
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/map-places.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/map-places.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/map-places.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/map-places.test.ts
+@@ -18,6 +18,7 @@
+  *  - one reader's search served to another                                                            -> MP46
+  *  - an id in the page's text                                                                          -> MP47
+  */
++import { FRAME_READS } from "../support/frameRead.js";
+ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+ import { dirname, join } from "node:path";
+ import { fileURLToPath } from "node:url";
+@@ -255,6 +256,7 @@
+       "GET /v1/me/rights",
+       `GET /v1/investigations/${CASE}/map/gazetteers`,
+       `GET /v1/investigations/${CASE}/datasets`,
++      ...FRAME_READS,
+     ]);
+   });
+ 
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/match-strictness.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/match-strictness.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/match-strictness.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/match-strictness.test.ts
+@@ -8,6 +8,7 @@
+  * `PUT` itself, then `303`. The module's explanation call (`modules/graph/liveExplain.ts`) runs here over a fake forwarder, and the fixture
+  * Conduit is held to each refusal the real routes made, asked as they were asked.
+  */
++import { FRAME_READS } from "../support/frameRead.js";
+ import { dirname, join } from "node:path";
+ import { fileURLToPath } from "node:url";
+ 
+@@ -97,7 +98,7 @@
+     const res = await getAs(e);
+     expect(res.status).toBe(200);
+     // The case, its views, then the setting and the reader's level: each once.
+-    expect(e.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, "GET /v1/investigations"]);
++    expect(e.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, "GET /v1/investigations", ...FRAME_READS]);
+     expect(e.fixture.calls.map((c) => `${c.method} ${c.path}`)).toEqual([`GET /v1/investigations/${CASE}/resolution/threshold`]);
+     // Drawn after the canvas region and outside it (the region stays hidden without scripts).
+     const html = res.text;
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/ownership.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/ownership.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/ownership.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/ownership.test.ts
+@@ -33,6 +33,9 @@
+  * Every planted fault is the real page (or the real view, or the real answer) with one thing changed, run through the same function that
+  * finds nothing in the real one (OW21, rule 15).
+  */
++import { FRAME_READS } from "../support/frameRead.js";
++import { FOOTER_HREFS } from "../support/footerStops.js";
++import { GLASS_PLACE_HREFS } from "../support/frameRead.js";
+ import { readFileSync } from "node:fs";
+ import { createServer } from "node:http";
+ import type { AddressInfo } from "node:net";
+@@ -500,7 +503,7 @@
+     const e = await world();
+     const res = await getAs(e, findOf("Aegean"));
+     expect(res.status).toBe(200);
+-    expect(calls(e.conduit)).toEqual([RIGHTS, SUGGEST]);
++    expect(calls(e.conduit)).toEqual([RIGHTS, SUGGEST, ...FRAME_READS]);
+     expect(JSON.parse(e.conduit.calls[1]?.body ?? "")).toEqual({ query: "Aegean", ...WORLD.suggest_body });
+     expect(suggestBody("Aegean")).toEqual({ query: "Aegean", ...WORLD.suggest_body });
+     // The hidden "Aegean Hidden Freight" is not sent, so not offered: one match, the trust, a link to its page by name and type.
+@@ -630,7 +633,7 @@
+   it("OW7: the threshold 40 is one trace at 40, said in the line, kept in the field, and a party below it is no longer named", async () => {
+     const e = await world();
+     const res = await getAs(e, entityOf("n-halcyon", "Organisation", "40"));
+-    expect(calls(e.conduit)).toEqual([KYC("n-halcyon"), TRACE("n-halcyon", 40)]);
++    expect(calls(e.conduit)).toEqual([KYC("n-halcyon"), TRACE("n-halcyon", 40), ...FRAME_READS]);
+     expect(lineProblems(res.text, LINE_40, [CYCLE])).toEqual([]);
+     expect(LINE_40).not.toContain("Dana Reed");
+     expect(res.text).toMatch(/<input class="[^"]*" id="threshold" name="threshold" type="text" inputmode="decimal" value="40">/);
+@@ -638,7 +641,7 @@
+     // With no threshold given, 25 is asked, as the route's default and the React place's.
+     e.conduit.calls.splice(0);
+     await getAs(e, entityOf("n-halcyon", "Organisation"));
+-    expect(calls(e.conduit)).toEqual([KYC("n-halcyon"), TRACE("n-halcyon", 25)]);
++    expect(calls(e.conduit)).toEqual([KYC("n-halcyon"), TRACE("n-halcyon", 25), ...FRAME_READS]);
+   });
+ 
+   it("OW8: a threshold of 0, 150 or not a number is the React place's sentence in an error summary, the value kept, and nothing is asked", async () => {
+@@ -682,7 +685,7 @@
+     const e = await world();
+     const res = await getAs(e, entityOf("n-petrov", "Person"));
+     expect(res.status).toBe(200);
+-    expect(calls(e.conduit)).toEqual([KYC("n-petrov")]);
++    expect(calls(e.conduit)).toEqual([KYC("n-petrov"), ...FRAME_READS]);
+     expect(headings(mainOf(res.text)).map((h) => h.text)).toEqual(["A. Petrov", "Due diligence: A. Petrov"]);
+     expect(res.text).not.toContain('id="threshold"');
+     expect(ownersTable(res.text)).toBeUndefined();
+@@ -824,7 +827,7 @@
+     for (const [path, want] of reads) {
+       e.conduit.calls.splice(0);
+       await getAs(e, path).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
+-      expect(calls(e.conduit), path).toEqual(want);
++      expect(calls(e.conduit), path).toEqual([...want, ...FRAME_READS]);
+       for (const call of e.conduit.calls) {
+         expect(call.headers["authorization"]).toBe(`Bearer ${e.token}`);
+         for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
+@@ -896,11 +899,11 @@
+       expect(scriptsOffProblems(res.text), path).toEqual([]);
+       expect(res.text, path).toMatch(/<script type="application\/json" id="page-data"[^>]*>\{"page":"ownership"\}<\/script>/);
+     }
+-    expect(stopsOf((await getAs(e, formOf())).text)).toEqual(["#main", "button: Sign out", "input: #q", "button: Find", back, "/"]);
+-    expect(stopsOf((await getAs(e, findOf("Aegean"))).text)).toEqual(["#main", "button: Sign out", "input: #q", "button: Find", entityOf("n-trust", "Organisation"), back, "/"]);
+-    expect(stopsOf((await getAs(e, entityOf("n-halcyon", "Organisation"))).text)).toEqual(["#main", "button: Sign out", "input: #threshold", "button: Trace again", formOf(), back, "/"]);
+-    expect(stopsOf((await getAs(e, entityOf("n-petrov", "Person"))).text)).toEqual(["#main", "button: Sign out", formOf(), back, "/"]);
+-    expect(stopsOf((await getAs(e, findOf("A"))).text)).toEqual(["#main", "button: Sign out", "#q", "input: #q", "button: Find", back, "/"]);
++    expect(stopsOf((await getAs(e, formOf())).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "button: Sign out", "/account", "input: #q", "button: Find", back, "/", ...FOOTER_HREFS]);
++    expect(stopsOf((await getAs(e, findOf("Aegean"))).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "button: Sign out", "/account", "input: #q", "button: Find", entityOf("n-trust", "Organisation"), back, "/", ...FOOTER_HREFS]);
++    expect(stopsOf((await getAs(e, entityOf("n-halcyon", "Organisation"))).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "button: Sign out", "/account", "input: #threshold", "button: Trace again", formOf(), back, "/", ...FOOTER_HREFS]);
++    expect(stopsOf((await getAs(e, entityOf("n-petrov", "Person"))).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "button: Sign out", "/account", formOf(), back, "/", ...FOOTER_HREFS]);
++    expect(stopsOf((await getAs(e, findOf("A"))).text)).toEqual(["#main", "button: Sign out", "/account", "#q", "input: #q", "button: Find", back, "/", ...FOOTER_HREFS]);
+   });
+ 
+   it("OW18: a failed read draws nothing of a part (502); an ended session says to sign in again (401)", async () => {
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/paths.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/paths.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/paths.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/paths.test.ts
+@@ -16,6 +16,9 @@
+  *  - a skipped heading, a table with no caption, an inline style; each check above shown red with one thing changed          -> EX32
+  *  - B21's journey not run on this tree                                                                                       -> EX36
+  */
++import { FRAME_READS } from "../support/frameRead.js";
++import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
++import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
+ import { afterEach, describe, expect, it } from "vitest";
+ 
+ import { PAGES } from "../../server/pageList.js";
+@@ -73,11 +76,11 @@
+     const w = await world();
+     const blank = await getAs(w, q(ROUTE_CASE));
+     expect(blank.status).toBe(200);
+-    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${ROUTE_CASE}`]);
++    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${ROUTE_CASE}`, ...FRAME_READS]);
+     w.conduit.calls.splice(0);
+     const matched = await getAs(w, q(ROUTE_CASE, { from_name: "halloran", to_name: "clearwater", links: "6", routes: "3", step: "match" }));
+     expect(matched.status).toBe(200);
+-    expect(calls(w.conduit)).toEqual([SUGGEST(ROUTE_CASE, "halloran"), SUGGEST(ROUTE_CASE, "clearwater")]);
++    expect(calls(w.conduit)).toEqual([SUGGEST(ROUTE_CASE, "halloran"), SUGGEST(ROUTE_CASE, "clearwater"), ...FRAME_READS]);
+     // The figures typed are kept in the form, and the matches are radios.
+     expect(mainOf(matched.text)).toMatch(/name="links"[^>]*value="6"/);
+     expect(mainOf(matched.text)).toMatch(/name="routes"[^>]*value="3"/);
+@@ -231,7 +234,7 @@
+       expect(scriptsOffProblems(res.text), JSON.stringify(step)).toEqual([]);
+     }
+     const blank = await getAs(w, q(ROUTE_CASE));
+-    expect(focusable(blank.text).map((s) => `${s.tag}: ${s.text}`).slice(2)).toEqual(["input: ", "input: ", "input: ", "input: ", "button: Find matches", "a: Back to the case", "a: Back to Home"]);
++    expect(focusable(blank.text).map((s) => `${s.tag}: ${s.text}`).slice(3)).toEqual(["input: ", "input: ", "input: ", "input: ", "button: Find matches", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+     // The planted faults, each at the real page or the real calls.
+     const found = (await getAs(w, q(ROUTE_CASE, FIND("r-halloran", "r-clearwater", { routes: "3" })))).text;
+     expect(routesOf(found)).toEqual({ rows: ROUTES_TWO, steps: STEPS_TWO });
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/patterns-ask.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/patterns-ask.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/patterns-ask.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/patterns-ask.test.ts
+@@ -26,6 +26,7 @@
+  *  - the fixture accepting what the route refuses, or in another order                                       -> PQ36
+  * Each check is red with one thing changed (PQ37, rule 15).
+  */
++import { FRAME_READS } from "../support/frameRead.js";
+ import { readFileSync } from "node:fs";
+ import { createServer } from "node:http";
+ import type { AddressInfo } from "node:net";
+@@ -341,7 +342,7 @@
+     const e = await world();
+     const res = await getAs(e, builderOf());
+     expect(res.status).toBe(200);
+-    expect(calls(e.conduit)).toEqual(FRAME);
++    expect(calls(e.conduit)).toEqual([...FRAME, ...FRAME_READS]);
+     expect(formProblems(res.text)).toEqual([]);
+     expect(mainText(res.text)).toContain("The model may take up to 15 minutes to answer. Keep this page open, and press Propose a pattern once.");
+     expect(mainText(res.text)).toContain("At most 1,000 characters.");
+@@ -351,7 +352,7 @@
+     const e = await world();
+     const res = await postAs(e, asking(`  ${LINES}  `));
+     expect(res.status).toBe(200);
+-    expect(calls(e.conduit)).toEqual([...FRAME, ASK]);
++    expect(calls(e.conduit)).toEqual([...FRAME, ASK, ...FRAME_READS]);
+     expect(bodiesOf(e.conduit, ASK)).toEqual([{ question: LINES }]);
+     expect(stateOf(res.text)).toEqual(drawn("analyst|lines"));
+     expect(rowsOf(res.text)).toEqual(["a: an Endpoint, where name is “Northgate depot desk”", "b: an Endpoint, where name is “Harbour supplies desk”", "c: an Endpoint"]);
+@@ -390,7 +391,7 @@
+     const state = stateOf(proposed.text) as PatternBuilderState;
+     e.conduit.calls.splice(0);
+     const counted = await postAs(e, [["step", "count"], ["pattern", json(state)]]);
+-    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW]);
++    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW, ...FRAME_READS]);
+     expect(textOf(/<p id="pattern-count"[^>]*>([\s\S]*?)<\/p>/.exec(mainOf(counted.text))?.[1] ?? "")).toBe("About 1,200 items: too many to show here. Add a condition or pin a part.");
+     // The lines proposal, counted by the person: the preview's own count, the same as the route counted it for the proposal, and only
+     // now is Run offered.
+@@ -398,7 +399,7 @@
+     expect(formNamed(lines.text, "Run the pattern")).toBeUndefined();
+     e.conduit.calls.splice(0);
+     const linesCounted = await postAs(e, [["step", "count"], ["pattern", json(stateOf(lines.text) as PatternBuilderState)]]);
+-    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW]);
++    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW, ...FRAME_READS]);
+     expect(textOf(/<p id="pattern-count"[^>]*>([\s\S]*?)<\/p>/.exec(mainOf(linesCounted.text))?.[1] ?? "")).toBe("About 5 items");
+     expect(formNamed(linesCounted.text, "Run the pattern")).toBeDefined();
+   });
+@@ -422,7 +423,7 @@
+     e.conduit.calls.splice(0);
+     const restored = await postAs(e, (restore as { fields: [string, string][] }).fields.filter(([n]) => n !== "_csrf"));
+     expect(restored.status).toBe(200);
+-    expect(calls(e.conduit)).toEqual(FRAME);
++    expect(calls(e.conduit)).toEqual([...FRAME, ...FRAME_READS]);
+     expect(stateOf(restored.text)).toEqual(before);
+     expect(fieldOf(formNamed(restored.text, "Count the matches"), "saved")).toBe("pat-common");
+     expect(formNamed(restored.text, W.restore)).toBeUndefined();
+@@ -533,7 +534,7 @@
+     const e = await world({ reader: "engineer" });
+     const page = await getAs(e, builderOf());
+     expect(page.status).toBe(200);
+-    expect(calls(e.conduit)).toEqual(FRAME);
++    expect(calls(e.conduit)).toEqual([...FRAME, ...FRAME_READS]);
+     expect(formNamed(page.text, W.propose)).toBeUndefined();
+     expect(mainText(page.text)).not.toContain(W.heading);
+     e.conduit.calls.splice(0);
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/patterns.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/patterns.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/patterns.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/patterns.test.ts
+@@ -34,6 +34,7 @@
+  * Every planted fault is the real page with one thing changed, run through the same function that finds nothing in the real one (PQ22,
+  * rule 15); B19's whole journey is PQ23.
+  */
++import { FRAME_READS } from "../support/frameRead.js";
+ import { readFileSync } from "node:fs";
+ import { createServer } from "node:http";
+ import type { AddressInfo } from "node:net";
+@@ -357,7 +358,7 @@
+     const e = await world();
+     const res = await getAs(e, builderOf());
+     expect(res.status).toBe(200);
+-    expect(calls(e.conduit)).toEqual(FRAME);
++    expect(calls(e.conduit)).toEqual([...FRAME, ...FRAME_READS]);
+     expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "Query builder: Northgate deliveries" });
+     expect(mainText(res.text)).toContain("The pattern has no parts yet.");
+     const types = [...(/<select [^>]*name="type"[^>]*>([\s\S]*?)<\/select>/.exec(mainOf(res.text))?.[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
+@@ -370,7 +371,7 @@
+     const e = await world();
+     const res = await postAs(e, step("add-part", createEmptyPattern(), [["type", "Person"]]));
+     expect(res.status).toBe(200);
+-    expect(calls(e.conduit)).toEqual(FRAME);
++    expect(calls(e.conduit)).toEqual([...FRAME, ...FRAME_READS]);
+     expect(stateOf(res.text)).toEqual(addVariableNode(createEmptyPattern(), "Person"));
+     expect(rowsOf(res.text)).toEqual(["a: a Person"]);
+     const unknown = await getAs(e, NOWHERE);
+@@ -413,7 +414,7 @@
+     const e = await world();
+     const found = await postAs(e, step("find", createEmptyPattern(), [["q", "desk"]]));
+     expect(found.status).toBe(200);
+-    expect(calls(e.conduit)).toEqual([...FRAME, SEARCH]);
++    expect(calls(e.conduit)).toEqual([...FRAME, SEARCH, ...FRAME_READS]);
+     expect(bodiesOf(e.conduit, SEARCH)).toEqual([{ query: "desk" }]);
+     const pins = formsOf(found.text).filter((f) => f.button.startsWith("Pin in the pattern"));
+     expect(pins.map((f) => f.button)).toEqual(["Pin in the pattern Northgate depot desk", "Pin in the pattern Harbour supplies desk"]);
+@@ -422,7 +423,7 @@
+     expect(idProblems(found.text)).toEqual([]);
+     e.conduit.calls.splice(0);
+     const pinned = await postAs(e, pins[0]?.fields.filter(([n]) => n !== "_csrf") ?? []);
+-    expect(calls(e.conduit)).toEqual(FRAME);
++    expect(calls(e.conduit)).toEqual([...FRAME, ...FRAME_READS]);
+     expect(stateOf(pinned.text)).toEqual(pinnedA(createEmptyPattern()));
+     expect(rowsOf(pinned.text)).toEqual(["a: the Endpoint “Northgate depot desk”, pinned"]);
+     expect(idProblems(pinned.text)).toEqual([]);
+@@ -469,7 +470,7 @@
+     e.conduit.calls.splice(0);
+     const counted = await postAs(e, step("count", b19()));
+     expect(counted.status).toBe(200);
+-    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW]);
++    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW, ...FRAME_READS]);
+     expect(bodiesOf(e.conduit, PREVIEW)).toEqual([toPatternQuery(b19())]);
+     expect(countOf(counted.text)).toBe("About 4 items");
+     expect(formNamed(counted.text, "Run the pattern")).toBeDefined();
+@@ -479,7 +480,7 @@
+     const e = await world();
+     const ran = await postAs(e, step("run", b19()));
+     expect(ran.status).toBe(200);
+-    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW, RUN]);
++    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW, RUN, ...FRAME_READS]);
+     expect(bodiesOf(e.conduit, RUN)).toEqual([toPatternQuery(b19())]);
+     const run = WORLD.answers.run["analyst|b19"] as { subgraph: { nodes: never[] } };
+     expect(resultProblems(ran.text, run.subgraph.nodes, ["n-desk-a"])).toEqual([]);
+@@ -497,7 +498,7 @@
+     expect(formNamed(counted.text, "Run the pattern")).toBeUndefined();
+     e.conduit.calls.splice(0);
+     const ran = await postAs(e, step("run", openOrders()));
+-    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW]);
++    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW, ...FRAME_READS]);
+     expect(countOf(ran.text)).toBe("About 1,200 items: too many to show here. Add a condition or pin a part.");
+     expect(resultTable(ran.text)).toBeUndefined();
+     // The route turns a run into a job all the same (the count grew between the two): said so, never an empty result.
+@@ -680,7 +681,7 @@
+     e.conduit.calls.splice(0);
+     const loaded = await getAs(e, saved.headers["location"] as string);
+     expect(loaded.status).toBe(200);
+-    expect(calls(e.conduit)).toEqual([...FRAME, LOAD(made["pattern_id"] as string), RUN, RUN]);
++    expect(calls(e.conduit)).toEqual([...FRAME, LOAD(made["pattern_id"] as string), RUN, RUN, ...FRAME_READS]);
+     expect(bodiesOf(e.conduit, RUN)).toEqual([normalised(WORLD.patterns["pin-a"] as WirePattern), normalised(WORLD.patterns["pin-b"] as WirePattern)].map((p) => ({ ...p, nodes: p.nodes.map(({ where: _w, ...n }) => n) })));
+     expect(bannerOf(loaded.text)).toBe("Saved as version 1.");
+     expect(rowsOf(loaded.text)).toEqual(["a: the Endpoint “Northgate depot desk”, pinned", "b: the Endpoint “Harbour supplies desk”, pinned", "c: an Endpoint"]);
+diff --git a/OspreyFlow_Core/apps/pages/test/govuk/view-resolution.test.ts b/OspreyFlow_Core/apps/pages/test/govuk/view-resolution.test.ts
+--- a/OspreyFlow_Core/apps/pages/test/govuk/view-resolution.test.ts
++++ b/OspreyFlow_Core/apps/pages/test/govuk/view-resolution.test.ts
+@@ -3,6 +3,7 @@
+ // Against the real app, the saved view fixture (`savedViewConduit.ts`) and, in front of it, the reads a form is offered on (the person's
+ // rights and their case list, as the real routes answer them) and the manual fixture (`manualResolutionConduit.ts`, its bodies the real
+ // routes'). Synthetic throughout (rule 9): a supplier's contacts.
++import { FRAME_READ } from "../support/frameRead.js";
+ import { createServer, request as forward } from "node:http";
+ import type { Server } from "node:http";
+ import type { AddressInfo } from "node:net";
+@@ -141,7 +142,7 @@
+     for (const s of found) expect(s.options).toEqual(ITEMS.map((i) => [i.id, String(i.properties["name"])]));
+     // Never an item that is not the view's (Dara Whitley is the case's, not the view's).
+     expect(text).not.toContain("Dara Whitley");
+-    expect(w.reads).toEqual(["GET /v1/me/rights", "GET /v1/investigations"]);
++    expect(w.reads).toEqual(["GET /v1/me/rights", "GET /v1/investigations", FRAME_READ]);
+     expect(res.text).toContain(`name="_csrf" value="${w.csrf}"`);
+     expect(res.text).toContain(`action="${RESOLVE}"`);
+   });
