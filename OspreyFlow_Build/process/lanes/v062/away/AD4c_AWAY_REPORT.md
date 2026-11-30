@@ -90,6 +90,9 @@ the page suite was red in 39 cases, besides the two known probes. The fixes:
 - **`9a90582df`**, for the Python gates:
   - **GF2's FR20 met GG5b1.** `scripts/build.mjs` copied the whole `fonts.json`, which names GDS Transport, into every build. The
     built list now holds only its `map-glyphs` entries, which is all the glyph route reads.
+    **Found afterwards, while AD4e ran the whole suite:** that change broke `test/server/buildLayout.test.ts`'s MP20 plant, which
+    takes out the old `cpSync` line of `fonts.json`. The plant now takes out the new `writeFileSync` line (`d96111035` on AD4e,
+    cherry-picked here). It is red then green again: 12 of 12.
   - **The glyph-origin scan read `glyphs: "Place-name fonts"` in `adminMapsWords.ts` as a map style's template.** The key is now
     `glyphFonts`.
   - **The appearance's write routes fell under the place table's Glass catch-all.** So `administer_system` alone would have been
